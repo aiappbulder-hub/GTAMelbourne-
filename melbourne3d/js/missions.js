@@ -1154,12 +1154,20 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
       let at = giverSpot(def);
       if (opts?.at) { const q = spotOf(opts.at, [1.6, 1.0]); at = { x: q.x, y: q.y ?? controllerManager.getGroundHeight(q.x, q.z, 'person'), z: q.z }; }
       cut.giver = at;
+      // driven into the marker: the car stops where it is and you get out to talk (not when they're only on the phone, far off)
+      let carAt = null;
+      if (controllerManager.activeMode === 'car') {
+        const p0 = playerPos();
+        if (Math.hypot(p0.x - at.x, p0.z - at.z) < 40) { carAt = { x: p0.x, z: p0.z }; gameplay?.leaveCarNow?.(); }
+      }
       const person = controllerManager.entities.person;
       if (controllerManager.activeMode === 'person') {
-        // stand 1.7 m in front of the giver, facing them
+        // stand 1.7 m in front of the giver, facing them (out of a car: off to its side, so it isn't in the shot)
         const p = playerPos();
-        const d = Math.hypot(p.x - at.x, p.z - at.z) || 1;
-        person.position.set(at.x + ((p.x - at.x) / d) * 1.7, at.y ?? person.position.y, at.z + ((p.z - at.z) / d) * 1.7);
+        let ux = p.x - at.x, uz = p.z - at.z;
+        if (carAt) { const cx = carAt.x - at.x, cz = carAt.z - at.z; ux = -cz; uz = cx; }
+        const d = Math.hypot(ux, uz) || 1;
+        person.position.set(at.x + (ux / d) * 1.7, at.y ?? person.position.y, at.z + (uz / d) * 1.7);
         person.heading = Math.atan2(at.x - person.position.x, at.z - person.position.z);
         person.speed = 0;
       }
