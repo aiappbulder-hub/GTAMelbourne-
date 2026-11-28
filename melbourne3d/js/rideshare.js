@@ -19,7 +19,7 @@ export const CONFIG = {
   startWait: 530 // the joke: the first pickup's quoted wait, shown as a flavour line
 };
 const DESTS = [
-  ['MCG', 'the MCG'], ['QVM', 'Queen Vic Market'], ['CROWN', 'Crown'], ['ESPL_FITZROY', 'St Kilda Pier'], ['FEDSQ_PLAZA', 'Fed Square'],
+  ['YARRA_PARK', 'the MCG'], ['QVM', 'Queen Vic Market'], ['CROWN', 'Crown'], ['ESPL_FITZROY', 'St Kilda Pier'], ['FEDSQ_PLAZA', 'Fed Square'],
   ['LYGON_QB', 'Lygon St'], ['EUREKA', 'Eureka Tower'], ['SHRINE', 'the Shrine'], ['FSS', 'Flinders Street Station'], ['STATELIB', 'State Library'],
   ['EXHIB', 'the Exhibition Building'], ['MARVEL', 'Marvel Stadium'], ['STHCROSS', 'Southern Cross'], ['PARLIAMENT', 'Parliament House'],
   ['AP_PITS', 'Albert Park'], ['FAWKNER', 'Fawkner Park'], ['FLAGSTAFF', 'Flagstaff Gardens'], ['STPATS', "St Patrick's Cathedral"]
@@ -83,9 +83,12 @@ export function createRideshare({ controllerManager, missionSystem, mapSystem, s
     const f = S.fare, c = car().position;
     // a named spot a good way off, not the one we're standing at
     const opts = DESTS.filter((d) => Math.hypot(d.x - c.x, d.z - c.z) > 500).sort(() => Math.random() - 0.5);
-    const d = opts[0] || DESTS[0];
+    const d0 = opts[0] || DESTS[0];
+    gps = gps || createGps();
+    // set down on the nearest road, not at the place's own point (the MCG's, Parliament's and the Shrine's are inside them)
+    const q = gps.snap(d0.x, d0.z), d = q ? { ...d0, x: q.x, z: q.z } : d0;
     f.drop = d;
-    const r = (gps || (gps = createGps())).route(c.x, c.z, d.x, d.z);
+    const r = gps.route(c.x, c.z, d.x, d.z);
     f.dist = r ? r.length : Math.hypot(d.x - c.x, d.z - c.z) * 1.3;
     f.t0 = S.t; f.crashed = 0;
     pickMark.visible = false; ped.visible = false;

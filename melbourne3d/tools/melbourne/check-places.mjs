@@ -10,6 +10,10 @@ import { inWater, districtAt } from '../../js/melbourne-config.js';
 import { PLACES } from '../../js/story/places.js';
 import { polygonContains } from '../../js/building-collision.js';
 const { REAL_BUILDINGS } = await import('../../js/city-buildings.js');
+import { LANDMARKS, landmarkBox } from '../../js/landmark-sizes.js';
+// the landmarks' solid boxes (the MCG, Parliament, the Shrine...): a marker inside one can never be walked or driven into
+const LANDMARK_BOXES = LANDMARKS.filter((l) => GEO.landmarks[l[1]]).map((l) => ({ id: l[0], ...landmarkBox(l, GEO.landmarks[l[1]]) }));
+const landmarkAt = (x, z) => LANDMARK_BOXES.find((b) => x > b.minX && x < b.maxX && z > b.minZ && z < b.maxZ);
 
 const B = GEO.bounds;
 const poly = [[B[0], B[1]], [B[2], B[3]], [B[4], B[5]], [B[6], B[7]]];
@@ -32,7 +36,7 @@ function edgeDist(x, z) {
 }
 // buildings a place may sit inside on purpose (interiors, landmarks, stadiums): inside:true on the place, or a y (interior floor)
 // landmark centres that are not used as a job's marker or a spawn point (they label the district map): a building's middle is fine
-const LANDMARK_CENTRES = new Set(['STHCROSS', 'FEDSQ', 'STATELIB', 'QVM', 'PARLIAMENT', 'STPATS', 'CROWN', 'EUREKA', 'SHRINE']);
+const LANDMARK_CENTRES = new Set(['STHCROSS', 'FEDSQ', 'STATELIB', 'QVM', 'PARLIAMENT', 'STPATS', 'CROWN', 'EUREKA', 'SHRINE', 'MCG', 'EXHIB']); // (rideshare and delivery snap these to the nearest road)
 function buildingAt(x, z) {
   for (const b of REAL_BUILDINGS) {
     if (x < b.minX || x > b.maxX || z < b.minZ || z > b.maxZ) continue;
@@ -49,6 +53,8 @@ for (const [id, p] of Object.entries(PLACES)) {
     else if (edgeDist(p.x, p.z) < 60) problems.push(`${Math.round(edgeDist(p.x, p.z))} m from the map edge`);
     if (inWater(p.x, p.z) && !p.onWater) problems.push('on water');
     if (p.y === undefined && !p.inBuilding && !LANDMARK_CENTRES.has(id) && buildingAt(p.x, p.z)) problems.push('inside a building');
+    const lm = p.y === undefined && !p.inBuilding && !LANDMARK_CENTRES.has(id) && landmarkAt(p.x, p.z);
+    if (lm) problems.push(`inside the ${lm.id} landmark's collider`);
   }
   if (problems.length) bad++;
   console.log(`${problems.length ? 'FAIL' : 'ok  '} ${id.padEnd(15)} ${String(districtAt(p.x, p.z)).padEnd(16)} ${p.label}${problems.length ? '  <- ' + problems.join(', ') : ''}`);

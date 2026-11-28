@@ -56,7 +56,9 @@ export function createDeliveryJob({ controllerManager: cm, missionSystem, mapSys
     const g = getGps();
     // a restaurant not too far from the player (the nearest few, one at random)
     const spots = SPOTS.map((s) => ({ s, d: Math.hypot(s.x - pp.x, s.z - pp.z) })).sort((a, b) => a.d - b.d).slice(0, 4);
-    const from = spots[(Math.random() * spots.length) | 0].s;
+    const s0 = spots[(Math.random() * spots.length) | 0].s;
+    // collect on the nearest road (Parliament's and the Exhibition Building's own points are inside them)
+    const fq = g.snap(s0.x, s0.z), from = fq ? { ...s0, x: fq.x, z: fq.z } : s0;
     let drop = null;
     for (let i = 0; i < 20 && !drop; i++) {
       const a = Math.random() * Math.PI * 2, r = CONFIG.dropMin + Math.random() * (CONFIG.dropMax - CONFIG.dropMin);
