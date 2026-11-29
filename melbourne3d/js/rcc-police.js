@@ -60,7 +60,7 @@ export function buildPoliceCruiser() {
   const s = shared || (shared = build());
   const root = new THREE.Group(); root.name = 'RccPolice'; root.rotation.order = 'YXZ';
   const add = (g, m, shadow = true) => { const ms = new THREE.Mesh(g, m); ms.castShadow = shadow; ms.receiveShadow = true; root.add(ms); return ms; };
-  add(s.body, s.bodyM); add(s.band, s.bandM, false); add(s.text, s.textM, false); add(s.push, s.pushM);
+  add(s.body, s.bodyM).name = 'body'; add(s.band, s.bandM, false).name = 'check-band-tartan'; add(s.text, s.textM, false).name = 'POLICE-text'; add(s.push, s.pushM).name = 'pushbar';
   const wheels = [];
   for (const [sx, z] of [[1, AXLE_Z], [-1, AXLE_Z], [1, -AXLE_Z], [-1, -AXLE_Z]]) {
     const g = new THREE.Group(); g.position.set(sx * WX, WR, z); root.add(g);

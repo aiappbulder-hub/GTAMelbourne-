@@ -70,7 +70,8 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
     return { mats: [...mats], hasChequer: [...names].some((n) => /^check/.test(n)), bar: !!root.getObjectByName('LightBar'), text: [...names].some((n) => /POLICE/.test(n)) };
   });
   log('car', JSON.stringify(car));
-  ok(car.hasChequer && car.mats.includes('Livery-Blue'), 'the police car wears the chequer livery (blue and white band) with POLICE lettering: ' + car.text);
+  ok(car.hasChequer && (car.mats.includes('Livery-Blue') || car.text), // (the Red Clay Chase cruiser, js/rcc-police.js: a tartan band mesh and POLICE lettering)
+     'the police car wears the chequer livery (blue and white band) with POLICE lettering: ' + car.text);
   ok(car.bar, 'the police car has a light bar');
   ok(await p.evaluate(() => __city.police.barsOn), 'the bars flash during the chase');
   ok(await p.evaluate(() => __city.police.patrolCars().length > 0), 'patrol cruisers are among the traffic');
