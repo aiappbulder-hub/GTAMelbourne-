@@ -298,6 +298,7 @@ export function createPolice({ scene, controllerManager, wanted, gameplay, missi
 
   return {
     update,
+    dress, // (for checks: fit the light bar to a pursuit car's root)
     siren,
     tuning,
     /** wanted.js: a unit is leaving. true: its officers are out and it stays until they are back in (then drives on) */
