@@ -150,7 +150,7 @@ function lensPatch(sx, z0, z1, f0, f1, lift) { // headlight lens that follows th
 }
 
 // one wheel (tyre + rim + spokes + hub), vertex-coloured, as a single geometry: +x is outward
-function wheelGeometry() {
+export function wheelGeometry() {
   const prof = [[0.25, -0.125], [0.302, -0.131], [0.338, -0.112], [0.35, -0.07], [0.35, 0.07], [0.338, 0.112], [0.302, 0.131], [0.25, 0.125]];
   const tire = new THREE.LatheGeometry(prof.map((p) => new THREE.Vector2(p[0], p[1])), 24).rotateZ(-Math.PI / 2);
   const parts = [colored(plain(tire), 0x141416)];

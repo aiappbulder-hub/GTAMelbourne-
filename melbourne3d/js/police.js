@@ -18,6 +18,7 @@
 // None of this runs on a story job or in a cut scene: the police are off during jobs.
 import * as THREE from 'three/webgpu';
 import { lightbarActive } from './cars.js';
+import { setPoliceHalos } from './rcc-police.js';
 import { settings } from './settings.js';
 
 const CLASSIC = typeof location !== 'undefined' && new URLSearchParams(location.search).has('classic');
@@ -102,7 +103,7 @@ export function createPolice({ scene, controllerManager, wanted, gameplay, missi
     const root = p.root;
     if (!root || root.userData.vicpol) return;
     root.userData.vicpol = true;
-    root.traverse((o) => { if (o.isMesh && o.material?.name === 'Livery-Yellow') { o.material = o.material.clone(); o.material.color.setHex(0xf4f6f8); } }); // blue and white chequer, not blue and yellow
+    if (!root.userData.policeRoof) root.traverse((o) => { if (o.isMesh && o.material?.name === 'Livery-Yellow') { o.material = o.material.clone(); o.material.color.setHex(0xf4f6f8); } }); // blue and white chequer, not blue and yellow
     // the roof, from the glass: measured with the car at the origin facing +z
     const keep = { p: root.position.clone(), r: root.rotation.clone() };
     root.position.set(0, 0, 0);
@@ -112,8 +113,9 @@ export function createPolice({ scene, controllerManager, wanted, gameplay, missi
     root.traverse((o) => { if (o.isMesh) { const b = new THREE.Box3().setFromObject(o); all.union(b); if (o.material?.name === 'Glass') glass.union(b); } });
     root.position.copy(keep.p);
     root.rotation.copy(keep.r);
-    const roofY = glass.isEmpty() ? all.max.y - 0.1 : glass.max.y;
-    const zc = glass.isEmpty() ? 0 : (glass.min.z + glass.max.z) / 2;
+    const rr = root.userData.policeRoof; // (the Red Clay Chase cruiser knows where its roof is)
+    const roofY = rr ? rr.y : glass.isEmpty() ? all.max.y - 0.1 : glass.max.y;
+    const zc = rr ? rr.z : glass.isEmpty() ? 0 : (glass.min.z + glass.max.z) / 2;
     const bar = new THREE.Group();
     bar.name = 'LightBar';
     const box = (w, h, d, x, y, z, m) => { const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); mesh.position.set(x, y, z); bar.add(mesh); return mesh; };
@@ -122,6 +124,9 @@ export function createPolice({ scene, controllerManager, wanted, gameplay, missi
     box(0.46, 0.085, 0.26, 0.25, 0.085, 0, blueMat);
     box(0.05, 0.05, 0.24, 0, 0.07, 0, baseMat);
     bar.position.set(0, roofY + 0.005, zc + 0.05);
+    if (root.userData.halos) { // halos over the bar (shared materials, faded with the flash in lightbars())
+      for (const [x, m] of [[-0.25, root.userData.halos.red], [0.25, root.userData.halos.blue]]) { const sp = new THREE.Sprite(m); sp.position.set(x, 0.3, 0); sp.scale.set(1.6, 1.1, 1); bar.add(sp); }
+    }
     root.add(bar);
   }
 
@@ -274,6 +279,7 @@ export function createPolice({ scene, controllerManager, wanted, gameplay, missi
     const red = on && ph < 0.5 && strobe, blue = on && ph >= 0.5 && strobe;
     redMat.emissiveIntensity = red ? 5 : 0.08;
     blueMat.emissiveIntensity = blue ? 6 : 0.08;
+    setPoliceHalos(red ? 0.9 : 0, blue ? 0.9 : 0);
     // the nearest pursuit car lights the street
     let best = null, bd = 70;
     const cam = player().position;

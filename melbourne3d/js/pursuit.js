@@ -17,6 +17,10 @@ const STOP = 8; // never closer than this
 export function createPursuer({ scene, controllerManager, traffic = () => null, routeFrom = null }) {
   const models = new Map();
   async function loadModel(file, color) {
+    if (file === 'police') { // Victoria Police cruiser from Red Clay Chase's (js/rcc-police.js)
+      const { buildPoliceCruiser } = await import('./rcc-police.js');
+      return buildPoliceCruiser();
+    }
     if (!models.has(file)) {
       models.set(file, (async () => {
         const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
