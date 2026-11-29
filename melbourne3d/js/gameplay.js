@@ -310,6 +310,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
       root.name = 'PlayerCar_' + def.id;
       root.rotation.order = 'YXZ';
       root.add(def.root);
+      root.userData.driver = def.root.userData.driver || null; // (an open car: the player is drawn at its wheel)
       root.userData.panels = def.root.userData.panels || null; // (js/car-damage.js uses a car's own hood and door groups)
       const entry = { root, wheels: def.wheels || {} };
       modelCache.set(def.id, entry);
@@ -380,6 +381,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
   // a point by car c ({ x, z, h }): `along` metres forward of its middle, `out` metres out on the driver's side
   const besideCar = (c, along, out) => ({ x: c.x + Math.sin(c.h) * along - Math.cos(c.h) * out, z: c.z + Math.cos(c.h) * along + Math.sin(c.h) * out });
   let seq = null; // getting in: turning to the car, opening the door, (dragging the driver out,) sitting down
+  let driverShown = false; // the player's rig drawn at the wheel of an open car
   let stepOut = null; // getting out: climbing out of the seat
   let halted = null; // { v, s }: a car in the traffic the player is going for, braking to a stop (s m/s)
   let jacked = null; // the driver dragged out of it, on the ground and then running off
@@ -1903,6 +1905,14 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
       }
       sports.x = car.position.x; sports.z = car.position.z; sports.heading = car.heading;
     }
+    // an open-topped car (js/rcc-cars.js: root.userData.driver) shows the player's own rig at the wheel, hands on it
+    const dv = riding === 'sports' && cm.activeMode === 'car' && sports.mesh && !seq && sports.mesh.userData.driver;
+    if (dv && cast?.setRider) {
+      dv.spin.rotation.z = -(car.steerAngle || 0) * 4;
+      sports.mesh.updateMatrixWorld(true);
+      cast.setRider('player-car', cast.playerModel, { parent: dv.seat, seat: dv.hip, grips: dv.grips, dt, plain: true });
+      driverShown = true;
+    } else if (driverShown) { cast?.setRider('player-car', null, null); driverShown = false; }
 
     // the speedo, while driving
     const drivingNow = cm.activeMode === 'car';

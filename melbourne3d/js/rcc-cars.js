@@ -254,7 +254,22 @@ export function buildConvertible({ paintHex = 0xa60205 } = {}) {
     add(wg, wheelM, flip);
     wheels[name] = steer;
   }
+  // the driver's place (right-hand drive: -x). A steering wheel on a tilted column, and a seat group for the player's own
+  // rig (js/people.js setRider: the seated clip, hands solved onto `grips`: left, right); the wheel turns with the steering
+  const seat = new THREE.Group(); seat.name = 'driverSeat'; seat.position.set(-0.37, 0, 0); root.add(seat);
+  const column = new THREE.Group(); column.position.set(0, 0.835, -0.015); column.rotation.x = 0.4; seat.add(column);
+  const spin = new THREE.Group(); column.add(spin);
+  {
+    const RIM = 0.168;
+    const hub = new THREE.CylinderGeometry(0.045, 0.05, 0.03, 12); hub.rotateX(Math.PI / 2);
+    const wheelG = mergeGeometries([new THREE.TorusGeometry(RIM, 0.017, 6, 20), new THREE.BoxGeometry(RIM * 2, 0.026, 0.016), tf(new THREE.BoxGeometry(0.026, RIM, 0.016), 0, -RIM / 2, 0), hub, tf(new THREE.CylinderGeometry(0.028, 0.03, 0.3, 8), 0, 0, 0.16, Math.PI / 2)].map((g) => g.index ? g.toNonIndexed() : g));
+    add(wheelG, blackM, spin);
+  }
+  const grips = [new THREE.Object3D(), new THREE.Object3D()];
+  grips[0].position.set(0.165, 0.01, 0); grips[1].position.set(-0.165, 0.01, 0); // left (+x), right (-x) hand
+  spin.add(grips[0], grips[1]);
   root.userData.panels = panels;
+  root.userData.driver = { seat, spin, grips, hip: { y: 0.56, z: -0.33 } };
   return { root, wheels, panels, wheelbase: ZF - ZR };
 }
 
