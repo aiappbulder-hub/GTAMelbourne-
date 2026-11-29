@@ -260,27 +260,27 @@ export function createCarDamage({ scene, controllerManager, getPlayerBody, getPu
   const SHOT_DMG = 1.3, SHOTS_SMOKE = 4, SHOTS_DISABLE = 14;
   const dummy = new THREE.Object3D(), pcol = new THREE.Color();
   const mkInst = (geo, mat, n) => { const m = new THREE.InstancedMesh(geo, mat, n); m.frustumCulled = false; m.count = n; m.castShadow = false; dummy.scale.setScalar(0); dummy.updateMatrix(); for (let i = 0; i < n; i++) m.setMatrixAt(i, dummy.matrix); scene.add(m); return m; };
-  const chipMesh = mkInst(new THREE.BoxGeometry(0.035, 0.012, 0.035), new THREE.MeshBasicNodeMaterial({ color: 0xffffff }), 48);
-  const smokeMesh = mkInst(new THREE.IcosahedronGeometry(0.25, 0), new THREE.MeshBasicNodeMaterial({ color: 0x454545, transparent: true, opacity: 0.5, depthWrite: false }), 40);
+  const chipMesh = mkInst(new THREE.BoxGeometry(0.09, 0.03, 0.09), new THREE.MeshBasicNodeMaterial({ color: 0xffffff }), 48);
+  const smokeMesh = mkInst(new THREE.IcosahedronGeometry(0.4, 1), new THREE.MeshBasicNodeMaterial({ color: 0x8a8a8a, transparent: true, opacity: 0.85, depthWrite: false }), 40);
   chipMesh.setColorAt(0, pcol.set(0xffffff)); // (allocates the colour buffer)
   const chips = Array.from({ length: 48 }, () => ({ t: 0, life: 0, p: new THREE.Vector3(), v: new THREE.Vector3() }));
   const puffs = Array.from({ length: 40 }, () => ({ t: 0, life: 0, p: new THREE.Vector3(), v: new THREE.Vector3(), s: 1 }));
   let chipNext = 0, puffNext = 0;
   const emitters = []; // { get(): {x, y, z} | null, until, acc, rate }
   const extras = new Set(); // subjects of cars nobody drives (a parked player's car) that still need their panels stepped
-  function chipBurst(x, y, z, n = 7) {
+  function chipBurst(x, y, z, n = 10) {
     for (let i = 0; i < n; i++) {
-      const c = chips[chipNext++ % chips.length];
+      const c = chips[chipNext % chips.length], ci = chipNext++ % chips.length;
       c.t = 0; c.life = rand(0.35, 0.7); c.p.set(x, y, z);
       c.v.set(rand(-2.5, 2.5), rand(0.8, 3.5), rand(-2.5, 2.5));
-      chipMesh.setColorAt(chips.indexOf(c), pcol.set(Math.random() < 0.4 ? 0xaad4e8 : Math.random() < 0.5 ? 0xffd25a : 0xc8ccd0));
+      chipMesh.setColorAt(ci, pcol.set(Math.random() < 0.4 ? 0xaad4e8 : Math.random() < 0.5 ? 0xffd25a : 0xc8ccd0));
     }
     if (chipMesh.instanceColor) chipMesh.instanceColor.needsUpdate = true;
   }
   function puff(x, y, z) {
     const q = puffs[puffNext++ % puffs.length];
-    q.t = 0; q.life = rand(1.1, 1.8); q.s = rand(0.7, 1.2); q.p.set(x + rand(-0.15, 0.15), y, z + rand(-0.15, 0.15));
-    q.v.set(rand(-0.3, 0.3), rand(1.0, 1.8), rand(-0.3, 0.3));
+    q.t = 0; q.life = rand(1.6, 2.4); q.s = rand(1.0, 1.5); q.p.set(x + rand(-0.15, 0.15), y, z + rand(-0.15, 0.15));
+    q.v.set(rand(-0.3, 0.3), rand(1.3, 2.2), rand(-0.3, 0.3));
   }
   function stepFx(dt) {
     for (let i = 0; i < chips.length; i++) {
@@ -321,7 +321,7 @@ export function createCarDamage({ scene, controllerManager, getPlayerBody, getPu
     chipBurst(x, y, z);
     if (v) {
       const n = v.hits || 0;
-      if (n === 4) trafficPanel(v, { x: v.x, z: v.z, nx: 0, nz: 0, speed: 8 });
+      if (n >= 4 && !v._panelOff) { v._panelOff = true; v._dmgT = 0; trafficPanel(v, { x: v.x, z: v.z, nx: 0, nz: 0, speed: 8 }); } // (a panel comes off, once)
       if (n >= SHOTS_SMOKE) smoker(v, () => ((v.edge || v.parked) ? { x: v.x, y: getGround(v.x, v.z) + 1.0, z: v.z } : null), () => (n >= 8 ? 9 : 4));
       return;
     }
