@@ -981,6 +981,21 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
       const t = rayCar(v, cm.getGroundHeight(v.x, v.z, 'person') ?? 0, hl, hw, ox, oy, oz, dx, dy, dz, s0, best);
       if (t !== null) { best = t; hit = { kind: 'car', v }; }
     }
+    // the police pursuit cars and the player's parked car (the traffic's cars are above)
+    const pseudo = { x: 0, z: 0, yaw: 0, bodyType: 'sedan' };
+    for (const u of wanted ? wanted.units : []) {
+      const q = u.p;
+      if (!q.active || !q.root || !q.root.visible || !near(q.position.x, q.position.z, 3.5)) continue;
+      pseudo.x = q.position.x; pseudo.z = q.position.z; pseudo.yaw = q.heading;
+      const t = rayCar(pseudo, q.position.y, 2.35, 1.0, ox, oy, oz, dx, dy, dz, s0, best);
+      if (t !== null) { best = t; hit = { kind: 'pcar', p: q }; }
+    }
+    const sb = api.sportsBox();
+    if (sb && near(sb.x, sb.z, 3.5)) {
+      pseudo.x = sb.x; pseudo.z = sb.z; pseudo.yaw = sb.yaw;
+      const t = rayCar(pseudo, cm.getGroundHeight(sb.x, sb.z, 'person') ?? 0, sb.halfL, sb.halfW, ox, oy, oz, dx, dy, dz, s0, best);
+      if (t !== null) { best = t; hit = { kind: 'owncar', sb }; }
+    }
     // the ground, up to the nearest hit so far
     let prev = s0;
     for (let s = s0; s <= best + 1e-6; s += 0.5) {
@@ -1144,7 +1159,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     const h = trace(_co.x, _co.y, _co.z, _cd.x, _cd.y, _cd.z, range + from, from);
     const point = new THREE.Vector3(h.x, h.y, h.z);
     let kind = h.kind, assist = null;
-    if (h.kind === 'ped' || h.kind === 'gunman' || h.kind === 'car') point.addScaledVector(_cd, 0.05); // (just inside it: the muzzle's ray can't graze past)
+    if (h.kind === 'ped' || h.kind === 'gunman' || h.kind === 'car' || h.kind === 'pcar' || h.kind === 'owncar') point.addScaledVector(_cd, 0.05); // (just inside it: the muzzle's ray can't graze past)
     else if (assistCone > 0) {
       assist = assistTarget(_co, _cd, from, range + from);
       if (assist) { point.copy(assist.point); kind = assist.hit; }
@@ -1288,6 +1303,14 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
         hitKind = hitKind || 'car';
         if (w.pellets === 1 || !shotAt.has(hit.v)) trafficSystem.shootCar(hit.v);
         shotAt.add(hit.v);
+        api.carHit?.({ v: hit.v, x: hit.x, y: hit.y, z: hit.z });
+      } else if (hit.kind === 'pcar') {
+        hitKind = hitKind || 'car';
+        api.carHit?.({ root: hit.p.root, pos: hit.p.position, heading: hit.p.heading, p: hit.p, x: hit.x, y: hit.y, z: hit.z });
+      } else if (hit.kind === 'owncar') {
+        hitKind = hitKind || 'car';
+        const root = sports.mesh && sports.mesh.parent && sports.mesh.visible ? sports.mesh : taxiClone;
+        if (root) api.carHit?.({ root, pos: { x: hit.sb.x, z: hit.sb.z }, heading: hit.sb.yaw, own: true, x: hit.x, y: hit.y, z: hit.z });
       }
     }
     // recoil: the aim kicks up a little (the camera follows), more for the shotgun
@@ -1549,7 +1572,9 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     },
     // no shooting at you in a cut scene or with a choice up, in the intro, or indoors
     holdFire: () => !!missionSystem?.busy || document_.contains('cutscene') || document_.contains('cinematic') || document_.contains('in-room') || !!dying || testHooks.calm,
-    hurtPlayer
+    hurtPlayer,
+    // a hostile's bullet that hit the player's car (js/combat.js): the car takes it
+    playerCarShot(h) { const root = api.activeBody?.(); if (root) api.carHit?.({ root, pos: car.position, heading: car.heading, x: h.x, y: h.y, z: h.z }); }
   };
   const combat = createCombat({ cm, cast, trafficSystem, trace, fx, world });
 

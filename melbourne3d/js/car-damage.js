@@ -252,6 +252,99 @@ export function createCarDamage({ scene, controllerManager, getPlayerBody, getPu
     while (debris.length > MAX_DEBRIS) { const d = debris.shift(); scene.remove(d.mesh); if (d.piece) d.piece.st = 3; }
   }
 
+  // ---- bullets ------------------------------------------------------------------------------------------------------------
+  // A shot car: a burst of metal / glass chips at the hit point (one instanced mesh, 48 chips), the panel under the hit
+  // loosening on cars that have panels (the player's, the pursuit cars: the hood or a door, by where the bullet landed),
+  // a panel flying off a traffic car after a few hits, and smoke from the bonnet once it has taken enough. Traffic cars
+  // already stop for good after 8 hits (js/traffic.js shootCar); a pursuit car does after SHOTS_DISABLE.
+  const SHOT_DMG = 1.3, SHOTS_SMOKE = 4, SHOTS_DISABLE = 14;
+  const dummy = new THREE.Object3D(), pcol = new THREE.Color();
+  const mkInst = (geo, mat, n) => { const m = new THREE.InstancedMesh(geo, mat, n); m.frustumCulled = false; m.count = n; m.castShadow = false; dummy.scale.setScalar(0); dummy.updateMatrix(); for (let i = 0; i < n; i++) m.setMatrixAt(i, dummy.matrix); scene.add(m); return m; };
+  const chipMesh = mkInst(new THREE.BoxGeometry(0.035, 0.012, 0.035), new THREE.MeshBasicNodeMaterial({ color: 0xffffff }), 48);
+  const smokeMesh = mkInst(new THREE.IcosahedronGeometry(0.25, 0), new THREE.MeshBasicNodeMaterial({ color: 0x454545, transparent: true, opacity: 0.5, depthWrite: false }), 40);
+  chipMesh.setColorAt(0, pcol.set(0xffffff)); // (allocates the colour buffer)
+  const chips = Array.from({ length: 48 }, () => ({ t: 0, life: 0, p: new THREE.Vector3(), v: new THREE.Vector3() }));
+  const puffs = Array.from({ length: 40 }, () => ({ t: 0, life: 0, p: new THREE.Vector3(), v: new THREE.Vector3(), s: 1 }));
+  let chipNext = 0, puffNext = 0;
+  const emitters = []; // { get(): {x, y, z} | null, until, acc, rate }
+  const extras = new Set(); // subjects of cars nobody drives (a parked player's car) that still need their panels stepped
+  function chipBurst(x, y, z, n = 7) {
+    for (let i = 0; i < n; i++) {
+      const c = chips[chipNext++ % chips.length];
+      c.t = 0; c.life = rand(0.35, 0.7); c.p.set(x, y, z);
+      c.v.set(rand(-2.5, 2.5), rand(0.8, 3.5), rand(-2.5, 2.5));
+      chipMesh.setColorAt(chips.indexOf(c), pcol.set(Math.random() < 0.4 ? 0xaad4e8 : Math.random() < 0.5 ? 0xffd25a : 0xc8ccd0));
+    }
+    if (chipMesh.instanceColor) chipMesh.instanceColor.needsUpdate = true;
+  }
+  function puff(x, y, z) {
+    const q = puffs[puffNext++ % puffs.length];
+    q.t = 0; q.life = rand(1.1, 1.8); q.s = rand(0.7, 1.2); q.p.set(x + rand(-0.15, 0.15), y, z + rand(-0.15, 0.15));
+    q.v.set(rand(-0.3, 0.3), rand(1.0, 1.8), rand(-0.3, 0.3));
+  }
+  function stepFx(dt) {
+    for (let i = 0; i < chips.length; i++) {
+      const c = chips[i];
+      if (c.t < c.life) {
+        c.t += dt; c.v.y -= 12 * dt; c.p.addScaledVector(c.v, dt);
+        const g = getGround(c.p.x, c.p.z) + 0.02; if (c.p.y < g) { c.p.y = g; c.v.set(0, 0, 0); }
+        dummy.position.copy(c.p); dummy.rotation.set(c.t * 9, c.t * 7, 0); dummy.scale.setScalar(c.t < c.life ? 1 : 0);
+      } else dummy.scale.setScalar(0);
+      dummy.updateMatrix(); chipMesh.setMatrixAt(i, dummy.matrix);
+    }
+    chipMesh.instanceMatrix.needsUpdate = true;
+    for (let i = 0; i < puffs.length; i++) {
+      const q = puffs[i];
+      if (q.t < q.life) {
+        q.t += dt; q.p.addScaledVector(q.v, dt); q.v.multiplyScalar(Math.exp(-dt * 0.5));
+        const k = q.t / q.life;
+        dummy.position.copy(q.p); dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(q.s * (0.5 + 1.6 * k) * (1 - k * k * k));
+      } else dummy.scale.setScalar(0);
+      dummy.updateMatrix(); smokeMesh.setMatrixAt(i, dummy.matrix);
+    }
+    smokeMesh.instanceMatrix.needsUpdate = true;
+    const now = performance.now();
+    for (let i = emitters.length - 1; i >= 0; i--) {
+      const e = emitters[i], p = e.get();
+      if (!p || now > e.until) { emitters.splice(i, 1); continue; }
+      e.acc += dt * e.rate();
+      while (e.acc >= 1) { e.acc -= 1; puff(p.x, p.y, p.z); }
+    }
+  }
+  function smoker(key, get, rate) {
+    if (emitters.some((e) => e.key === key)) { emitters.find((e) => e.key === key).until = performance.now() + 60000; return; }
+    emitters.push({ key, get, rate, acc: 0, until: performance.now() + 60000 });
+  }
+  /** A bullet hit a car at world (x, y, z). `v`: a traffic car (js/traffic.js; its own hit count is v.hits, counted by
+   *  shootCar). Otherwise `root` is the body drawn, `pos` { x, z } and `heading` where it stands, `p` a pursuit car. */
+  function bulletHit({ v = null, root = null, pos = null, heading = 0, p = null, x, y, z, own = false }) {
+    chipBurst(x, y, z);
+    if (v) {
+      const n = v.hits || 0;
+      if (n === 4) trafficPanel(v, { x: v.x, z: v.z, nx: 0, nz: 0, speed: 8 });
+      if (n >= SHOTS_SMOKE) smoker(v, () => ((v.edge || v.parked) ? { x: v.x, y: getGround(v.x, v.z) + 1.0, z: v.z } : null), () => (n >= 8 ? 9 : 4));
+      return;
+    }
+    if (!root) return;
+    const s = subjectFor(root);
+    if (!s) return;
+    s.shots = (s.shots || 0) + 1;
+    const w = whereOf(s, x, z, pos, heading);
+    const piece = w && s.pieces.find((q) => q.name === (w === 'front' ? 'hood' : w === 'L' ? 'doorL' : 'doorR'));
+    if (piece && piece.st < 2) piece.dmg += SHOT_DMG;
+    if (own && root !== playerRoot) extras.add(s);
+    s.extHeading = heading;
+    if (s.shots >= SHOTS_SMOKE) {
+      const car = controllerManager.entities.car;
+      smoker(s, () => {
+        if (p) return p.active ? { x: p.position.x + Math.sin(p.heading) * 1.4, y: p.position.y + 1.1, z: p.position.z + Math.cos(p.heading) * 1.4 } : null;
+        if (root === playerRoot) return { x: car.position.x + Math.sin(car.heading) * 1.4, y: car.position.y + 1.1, z: car.position.z + Math.cos(car.heading) * 1.4 };
+        return root.parent ? { x: pos.x + Math.sin(heading) * 1.4, y: getGround(pos.x, pos.z) + 1.1, z: pos.z + Math.cos(heading) * 1.4 } : null;
+      }, () => (s.shots >= 10 ? 9 : 4));
+    }
+    if (p && s.shots >= SHOTS_DISABLE && p.disable) p.disable(); // (a pursuit car shot to bits stops)
+  }
+
   /** The collision listener (chained after the audio's): damage from a crash */
   function onImpact(ev) {
     const car = controllerManager.entities.car;
@@ -292,11 +385,16 @@ export function createCarDamage({ scene, controllerManager, getPlayerBody, getPu
       const s = subjects.get(r);
       if (s) { stepSubject(s, dt, p.speed, p.heading, Math.sin(p.heading) * p.speed, Math.cos(p.heading) * p.speed, false); if (!p.active) reset(s); }
     }
+    for (const s of extras) {
+      if (s.root === playerRoot || !s.root.parent) { extras.delete(s); continue; }
+      stepSubject(s, dt, 0, s.extHeading || 0, 0, 0, false);
+    }
     stepDebris(dt);
+    stepFx(dt);
   }
 
   return {
-    update, onImpact,
+    update, onImpact, bulletHit,
     /** Clear the player's car damage (respawn) */
     resetPlayer() { if (playerRoot) { const s = subjects.get(playerRoot); if (s) reset(s); } },
     /** Scripted: damage the player's car at 'front' | 'L' | 'R' by dv m/s */
@@ -306,7 +404,7 @@ export function createCarDamage({ scene, controllerManager, getPlayerBody, getPu
     debug() {
       const out = [];
       for (const [root, s] of subjects) out.push({ car: root.name || '?', parts: s.pieces.map((p) => `${p.name}:${['intact', 'open', 'off', 'gone'][p.st]}${p.st === 1 ? '@' + p.a.toFixed(2) : ''} dmg=${p.dmg.toFixed(1)}`) });
-      return { subjects: out, debris: debris.length };
+      return { subjects: out, debris: debris.length, shots: [...subjects.values()].map((q) => q.shots || 0), emitters: emitters.length };
     }
   };
 }

@@ -903,6 +903,7 @@ async function initApp() {
     controllerManager.setCollisionListener(chained);
     trafficSystem.setCollisionListener?.(chained);
     window.__city.carDamage = carDamage;
+    gameplay.carHit = (o) => carDamage.bulletHit(o); // (shots at cars: chips, panels, smoke)
   }
   // A pack of bikies on motorbikes, free roam and a job's call (js/bikies.js)
   const bikies = gameplay ? (await import('./bikies.js')).createBikies({ scene, trafficSystem, controllerManager, gameplay, missionSystem, cameraSystem, audioSystem, cast: castSystem }) : null;

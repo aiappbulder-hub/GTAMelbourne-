@@ -132,11 +132,13 @@ export function createPursuer({ scene, controllerManager, traffic = () => null, 
     return best;
   }
   /** A parked pursuer pulls out: it starts following from here (from `seed`, a route of points, when given) */
-  function release(seed = null) { parked = false; leaving = 0; trail = seed ? seed.map((q) => ({ x: q.x, y: q.y ?? terrainHeight(q.x, q.z), z: q.z })) : []; v = 0; }
+  function release(seed = null) { if (disabled) return; parked = false; leaving = 0; trail = seed ? seed.map((q) => ({ x: q.x, y: q.y ?? terrainHeight(q.x, q.z), z: q.z })) : []; v = 0; }
   /** Stop where it is and wait (its officers are out: js/police.js), solid */
   function park() { parked = true; leaving = 0; v = 0; }
+  let disabled = false; // shot to bits: it stops where it is for good (js/car-damage.js)
+  function disable() { disabled = true; parked = true; leaving = 0; v = 0; }
   /** Pull away along its heading and be gone: the unit has finished here (js/police.js) */
-  function driveOff() { parked = false; leaving = 0.001; trail = []; }
+  function driveOff() { if (disabled) return; parked = false; leaving = 0.001; trail = []; }
   let leaving = 0; // seconds spent driving off (0: not leaving)
   function update(dt) {
     if (!active) return;
@@ -255,6 +257,7 @@ export function createPursuer({ scene, controllerManager, traffic = () => null, 
     get role() { return roleState.role + (roleState.role === 'side' ? (roleState.side < 0 ? 'L' : 'R') : ''); },
     get roleFree() { return roleState.free; },
     park,
+    disable,
     driveOff,
     get leaving() { return leaving > 0; },
     /** The car's model group (null until it has loaded) */

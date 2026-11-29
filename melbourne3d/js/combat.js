@@ -97,7 +97,7 @@ export function createCombat({ cm, cast, trafficSystem, trace, fx, world }) {
         const px = m.x + vx * s, py = m.y + vy * s, pz = m.z + vz * s;
         if (Math.abs(px - P.x) < R && Math.abs(pz - P.z) < R && Math.hypot(px - P.x, pz - P.z) < R && py > P.y - 0.05 && py < P.y + (P.inCar ? 1.6 : 1.85)) { hit = { x: px, y: py, z: pz }; break; }
       }
-      if (hit) { hits++; fx.tracer(m.x, m.y, m.z, hit.x, hit.y, hit.z); }
+      if (hit) { hits++; fx.tracer(m.x, m.y, m.z, hit.x, hit.y, hit.z); if (P.inCar) world.playerCarShot?.(hit); }
       else {
         fx.tracer(m.x, m.y, m.z, h.x, h.y, h.z);
         if (h.kind !== 'none') fx.spark(h.x, h.y, h.z);
