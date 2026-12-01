@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GEO } from './geodata.js';
 import { terrainHeight } from './terrain.js';
 import { QUALITY } from './quality.js';
+import { districtAt } from './city-config.js';
 import { REAL_BUILDINGS } from './city-buildings.js';
 import { polygonContains } from './building-collision.js';
 
@@ -82,6 +83,32 @@ let roadCells = null, nodeGrid = null, tramGrid = null, bldGrid = null;
 
 function addTo(grid, k, v) { (grid.get(k) || grid.set(k, []).get(k)).push(v); }
 const inHoddle = (x, z) => x > HODDLE.x0 && x < HODDLE.x1 && z > HODDLE.z0 && z < HODDLE.z1;
+// Underground-power districts, then parks and water (rings with a bounding box each)
+const NO_POWER = new Set(['cbd', 'docklands', 'southbank', 'south_wharf', 'fishermans_bend', 'st_kilda_road']);
+let areas = null;
+function ringIn(r, x, z) {
+  let inside = false;
+  for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) if ((r[i + 1] > z) !== (r[j + 1] > z) && x < r[j] + (r[i] - r[j]) * (z - r[j + 1]) / (r[i + 1] - r[j + 1])) inside = !inside;
+  return inside;
+}
+function inArea(x, z) {
+  if (!areas) {
+    areas = [];
+    for (const a of [...(GEO.parks || []), ...(GEO.water || [])]) for (const r of a.rings || []) {
+      if (!r || r.length < 6 || typeof r[0] !== 'number') continue;
+      let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+      for (let i = 0; i < r.length; i += 2) { x0 = Math.min(x0, r[i]); x1 = Math.max(x1, r[i]); z0 = Math.min(z0, r[i + 1]); z1 = Math.max(z1, r[i + 1]); }
+      areas.push({ r, x0, x1, z0, z1 });
+    }
+  }
+  for (const a of areas) if (x >= a.x0 && x <= a.x1 && z >= a.z0 && z <= a.z1 && ringIn(a.r, x, z)) return true;
+  return false;
+}
+function crossesBuilding(a, b) {
+  const n = Math.ceil(Math.hypot(b[0] - a[0], b[2] - a[2]) / 4);
+  for (let s = 1; s < n; s++) if (inBuilding(a[0] + (b[0] - a[0]) * s / n, a[2] + (b[2] - a[2]) * s / n, 0)) return true;
+  return false;
+}
 
 function prepare() {
   roadCells = new Map();
@@ -164,7 +191,7 @@ function polesOf(road) {
       const nx = -uz * side, nz = ux * side; // from the centreline out to the pole
       const off = w / 2 + KERB_GAP;
       const x = cx + nx * off, z = cz + nz * off;
-      const ok = !inHoddle(x, z) && !anyNear(nodeGrid, cx, cz, 14) && !anyNear(tramGrid, x, z, 10) && !inBuilding(x, z, 1.2);
+      const ok = !inHoddle(x, z) && !NO_POWER.has(districtAt(x, z)) && !inArea(x, z) && !anyNear(nodeGrid, cx, cz, 14) && !anyNear(tramGrid, x, z, 10) && !inBuilding(x, z, 1.2);
       // local +x (towards the road) = (-nx, -nz): rotation about Y by yaw maps +x to (cos, -sin)
       if (ok) list.push({ x, z, yaw: Math.atan2(nz, -nx), vx: -nx, vz: -nz, variant: pickVariant(id, k), k, y: terrainHeight(x, z) - 0.1 });
       k++;
@@ -205,7 +232,7 @@ function buildCell(i, j, wireMat, poleMat) {
       const q = list[n + 1];
       if (q && q.k - p.k <= 2) {
         const d = Math.hypot(q.x - p.x, q.z - p.z);
-        if (d < MAX_SPAN) {
+        if (d < MAX_SPAN && !crossesBuilding([p.x, 0, p.z], [q.x, 0, q.z])) {
           const B = VARIANTS[q.variant].attach;
           const sag = Math.min(1.5, 0.55 + 0.45 * (d / 40) ** 2);
           for (let w = 0; w < 3; w++) catenary(wires, toWorld(p, A.hv[w]), toWorld(q, B.hv[w]), sag, WIRE_SEGS, ox, oz);
@@ -248,7 +275,7 @@ export function createPowerLines(scene, cameraSystem) {
   const root = new THREE.Group();
   root.name = 'PowerLines';
   scene.add(root);
-  const wireMat = new THREE.LineBasicNodeMaterial({ color: 0x15171a });
+  const wireMat = new THREE.LineBasicNodeMaterial({ color: 0x15171a, fog: true });
   const poleMat = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.9, metalness: 0.0 });
   const cells = new Map();
   const stats = { poles: 0, wireSegs: 0, cells: 0, ms: 0 };
