@@ -23,6 +23,7 @@ import { settings } from './settings.js';
 import { CityAudioSystem } from './audio-system.js';
 import { groundHooks, terrainHeight } from './terrain.js';
 import { freewayClearance } from './freeway-footprint.js';
+import { createDeferredCompile } from './deferred-compile.js';
 
 // Saved player positions, per city (the frames differ)
 const PLAYER_STATE_KEY = IS_MELBOURNE ? 'melbourne-player-state' : 'nyc-player-state';
@@ -1291,6 +1292,21 @@ async function initApp() {
     console.log(`[compilelog] ${stage}: ${entries.length} batches in ${Math.round(wallMs)}ms wall. By root: ${roots.join(', ')}. Slowest: ${slow.join(', ')}`);
   }
   const nextTask = () => (globalThis.scheduler?.yield ? globalThis.scheduler.yield() : new Promise((resolve) => setTimeout(resolve, 0)));
+  const FULL_COMPILE = new URLSearchParams(location.search).has('fullcompile');
+  const deferredCompile = FULL_COMPILE ? null : createDeferredCompile({
+    renderer, scene, camera: cameraSystem.camera,
+    // the view distance of the quality tier, within reason: farther meshes mostly share the near ones' shaders
+    radius: Math.min(Q.viewDist, 600),
+    critical: [controllerManager.entities.car?.mesh, controllerManager.entities.person?.mesh, controllerManager.getActiveEntity().mesh]
+  });
+  // Where the first frame may be seen from besides where the player loaded: a new free-roam game's taxi on Flinders
+  // St, a new story's arrival on Harbour Esplanade
+  const extraSpawnPoints = [];
+  if (freshPlayer && !new URLSearchParams(location.search).has('nointro')) {
+    extraSpawnPoints.push(FREE_START);
+    if (IS_MELBOURNE) extraSpawnPoints.push((await import('./story/places.js')).PLACES.M1_PLAYER);
+  }
+  window.__city.deferredCompile = deferredCompile?.status ?? null;
   async function precompileShaders() {
     await showLoadingStage('Preparing reflections and bloom...', 'postFX');
     // An empty frame first: it sets up the post-processing chain, which configures the scene pass's render target
@@ -1299,6 +1315,13 @@ async function initApp() {
     renderPipeline.render();
     scene.visible = true;
     markInit('postFX');
+
+    // Split compile (js/deferred-compile.js): the meshes the first frame can't see wait (hidden) until after it, and
+    // compile in the background once the game is playable. ?fullcompile compiles everything here, as before.
+    if (deferredCompile) {
+      const spawnPoints = [controllerManager.getActiveEntity().position, ...extraSpawnPoints];
+      deferredCompile.hold(spawnPoints);
+    }
 
     // Every visible object with frustum culling off (like the warm-up frame, see the loop). Plain meshes that share
     // a material share its shader, so one job compiles them in turn (the first build serves the rest); every
@@ -1315,7 +1338,7 @@ async function initApp() {
       if (!o.isMesh && !o.isLine && !o.isPoints && !o.isSprite) return;
       // Use the first visible chunk: the original representative may be in an inactive tree cell. Shadow stand-ins
       // only draw in the shadow maps (the warm-up frame compiles those).
-      if (o.userData.shadowProxy) return;
+      if (o.userData.shadowProxy || deferredCompile?.isHeld(o)) return;
       const pipeline = o.userData.sharesPipelineWith || o;
       if (pipelines.has(pipeline)) return;
       pipelines.add(pipeline);
@@ -1533,6 +1556,8 @@ async function initApp() {
       Promise.resolve(device && device.queue.onSubmittedWorkDone()).catch(() => {}).then(() => {
         markInit('gpu');
         console.log(`[init] ${initTimings.join(', ')}`);
+        // the rest of the shaders, in the background (js/deferred-compile.js)
+        deferredCompile?.start({ target: compileTarget, mrt: compileMRT });
         initTimings = null;
         setLoadingProgress(1);
         if (loadingOverlay) loadingOverlay.classList.add('hidden');
