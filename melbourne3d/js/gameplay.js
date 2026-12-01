@@ -2040,6 +2040,8 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
   const api = {
     update, beforeMode, weapons: WEAPONS,
     get driving() { return driving(); },
+    /** Every player car's handling by id ('taxi' is the controllers.js default, null here), for scripted handling checks */
+    carDrives() { const o = { taxi: null }; for (const d of CUSTOM_CARS) o[d.id] = d.drive; return o; },
     get inSports() { return riding === 'sports' && cm.activeMode === 'car'; },
     /** The speedo's full scale for the car being driven (km/h) */
     get topSpeedKmh() { return cm.activeMode === 'car' ? Math.round(((car.drive && car.drive.speed) || 50) * 3.6 / DISPLAY_DIV / 10) * 10 + 20 : 0; },
