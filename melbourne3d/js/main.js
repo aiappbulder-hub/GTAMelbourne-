@@ -177,6 +177,7 @@ async function initApp() {
   // Melbourne's trams on the real routes (js/trams.js)
   const tramSystem = IS_MELBOURNE ? await (await import('./trams.js')).createTramSystem(scene) : null;
   markInit('trams');
+  const streetFurniture = IS_MELBOURNE ? (await import('./street-furniture.js')).buildStreetFurniture(scene) : null; // tram stops, benches, bins (?nofurniture)
   // Melbourne visuals: station glow, laneways, Crown fire, (river boats: js/river-boats.js)
   let melbNight = null;
   let streetArt = null;
@@ -1407,6 +1408,7 @@ async function initApp() {
       cameraSystem.camera
     );
     highwayTraffic.update(dt, cameraSystem.camera, controllerManager.getActiveEntity(), controllerManager.activeMode);
+    streetFurniture?.update(cameraSystem.camera.position, dt);
     // trams stop for people, cars and the player on the track ahead
     if (tramSystem) tramSystem.update(dt, () => ({ peds: trafficSystem.peds, cars: trafficSystem.cars, player: controllerManager.getActiveEntity().position }), cameraSystem.camera.position);
     // the traffic slows and stops behind trams in its lane
