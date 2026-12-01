@@ -69,6 +69,16 @@ function policeLivery(meshes, root, bounds) {
 const POLICE_FIT = { hw: 0.93, bandZ: [-0.95, 1.05], bandY: 0.62, textY: 0.42, textZ: -0.15 };
 
 
+/** Replace position/normal attributes stored as quantized integers (KHR_mesh_quantization) with plain floats */
+function floatAttributes(g) {
+  for (const name of ['position', 'normal']) {
+    const at = g.attributes[name];
+    if (!at || (at.array instanceof Float32Array && !at.isInterleavedBufferAttribute)) continue;
+    const f = new Float32Array(at.count * at.itemSize);
+    for (let i = 0; i < at.count; i++) for (let c = 0; c < at.itemSize; c++) f[i * at.itemSize + c] = at.getComponent(i, c);
+    g.setAttribute(name, new THREE.BufferAttribute(f, at.itemSize));
+  }
+}
 /** Merge every mesh outside the wheel nodes into one mesh per material (a car is a handful of draw calls, not ~150) */
 function mergeByMaterial(root) {
   root.updateMatrixWorld(true);
@@ -78,6 +88,7 @@ function mergeByMaterial(root) {
     if (!o.isMesh) return;
     for (let a = o.parent; a; a = a.parent) if (/^Wheel_(FL|FR|RL|RR)(_Spin)?$/.test(a.name)) return;
     let g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+    floatAttributes(g); // (meshopt-quantized: Int16/Int8 normalized, which applyMatrix4 would clamp to the unit box)
     g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
     const only = new THREE.BufferGeometry();
     only.setAttribute('position', g.attributes.position);
