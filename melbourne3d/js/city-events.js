@@ -312,7 +312,8 @@ export function createCityEvents({ scene, controllerManager, cameraSystem, light
   }
 
   return {
-    update, trigger: (name, opts) => trigger(name, opts), get names() { return Object.keys(DEFS); },
+    update, overhear: (line) => { if (toastTimer <= 0) toast(`"${line}"`, 'overheard'); },
+    trigger: (name, opts) => trigger(name, opts), get names() { return Object.keys(DEFS); },
     get active() { return active.map((e) => ({ name: e.name, age: e.age, x: e.x, z: e.z, actors: e.actors.length, seen: e.seen })); },
     despawnAll() { [...active].forEach(despawn); }, get lastHeadline() { return lastHeadline; }, get actorCount() { return actors.length; }
   };

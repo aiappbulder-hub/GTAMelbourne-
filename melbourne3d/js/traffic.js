@@ -2415,6 +2415,9 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
     talkToPed: pedestrianSystem.talk,
     /** fn(ped, byPlayersCar, speed) is called when a car knocks a pedestrian down */
     setPedHitListener: pedestrianSystem.setHitListener,
+    /** fn(line, ped): a chat near the player has a line to overhear (js/pedestrian-system.js) */
+    setOverheardListener: pedestrianSystem.setOverheardListener,
+    pedSocialDebug: pedestrianSystem.debug,
     nearestCar,
     setExternals,
     /** Blocks round the player (one car and one pedestrian to each): { carBlocks, pedBlocks } */

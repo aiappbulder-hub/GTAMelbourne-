@@ -5,6 +5,7 @@ import { createPedestrianRoutes } from './pedestrian-routes.js';
 import { PersonCrowd, PersonRig, PEDESTRIAN_DIVE_DURATION } from './pedestrians.js';
 import { createMelbourneCharacterRig, MELBOURNE_CHARACTER_PRESETS } from './character-presets.js';
 import { castHook, characterFor, isFemale } from './people.js';
+import { OVERHEARD } from './melbourne-lines.js';
 
 // Local pedestrian population: connected walks, curb queues, conversations and player avoidance.
 // Traffic supplies crossing permissions and view checks; this system owns the crowd and its animation.
@@ -82,6 +83,11 @@ function createPedestrianSystem(network, { player, nearEdges, nearSignals, mayCr
       restTime: 0,
       socialTime: 0,
       conversation: null,
+      activity: null, // 'phone' (looking at one) or 'lean' (waiting about) while clock < activityUntil
+      activityUntil: 0,
+      chatYaw: (hash(i, 12) < 0.5 ? -1 : 1) * (0.2 + hash(i, 13) * 0.2), // stands a little angled to whoever they talk to
+      chatT: NaN, // where along its track a chatting person shuffles to (1.2 m from the others)
+      glancer: hash(i, 11) < 0.55, // looks at the player when they pass close
       avoidUntil: 0,
       avoidCheck: 0,
       avoidSpeed: 0,
@@ -168,6 +174,8 @@ function createPedestrianSystem(network, { player, nearEdges, nearSignals, mayCr
     p.dead = false;
     p.fleeUntil = 0;
     p.talkUntil = 0;
+    p.activity = null;
+    p.activityUntil = 0;
     const rMinSq = rMin * rMin, rMaxSq = rMax * rMax, gapSq = QUEUE_GAP * QUEUE_GAP;
     for (let attempt = 0; attempt < 10; attempt++) {
       const crosswalk = p.crossesStreets && nearSignals.length > 0 && attempt < 5;
@@ -411,6 +419,8 @@ function createPedestrianSystem(network, { player, nearEdges, nearSignals, mayCr
       speed = 0;
     }
     p.dodgeTarget = dodgeTarget;
+    p.activityUntil = 0;
+    p.activity = null;
     if (p.conversation) endConversation(p.conversation);
     if (!p.resumeDir) p.resumeDir = p.dir;
     if (dir !== p.dir) turnPed(p, dir);
@@ -450,7 +460,13 @@ function createPedestrianSystem(network, { player, nearEdges, nearSignals, mayCr
     let vMax = avoiding ? p.avoidSpeed : p.pause > 0 || p.conversation ? 0 : p.speed;
     // the player's game (js/gameplay.js): running away from gunfire, standing to talk
     if (clock < p.fleeUntil) vMax = Math.max(vMax, p.fleeSpeed);
-    if (clock < p.talkUntil) vMax = 0;
+    if (clock < p.talkUntil || clock < p.activityUntil) vMax = 0;
+    // chatting people walk the last bit to 1.2 m from the others, slowly
+    let chatMove = 0;
+    if (p.conversation && p.chatT === p.chatT && !dodging && !diving) {
+      const off = p.chatT - p.t;
+      if (Math.abs(off) > 0.05) { chatMove = clamp(off, -0.8 * dt, 0.8 * dt); vMax = 0; p.v = 0; }
+    }
     if (dodging || diving) p.v = vMax = 0;
     if (!p.nextRoute) vMax = Math.min(vMax, Math.sqrt(2 * brake * ahead));
     let room = Infinity;
@@ -516,7 +532,7 @@ function createPedestrianSystem(network, { player, nearEdges, nearSignals, mayCr
     p.v += clamp(vMax - p.v, -(avoiding ? brake : 2 * brake) * dt, (avoiding ? PED_ESCAPE_ACCEL : PED_ACCEL) * dt);
     const movement = diving ? Math.min(Math.abs(p.diveT - p.t), PED_DODGE_SPEED * dt) : Math.min(p.v * dt, room);
     if (p.v * dt > room) p.v = 0;
-    let t = p.t + p.dir * movement;
+    let t = p.t + p.dir * movement + chatMove;
     const reachesCurb = !!p.node && curbProgress(p) <= KERB + 1e-6 && (p.dir > 0 ? t : p.len - t) >= KERB - 1e-6;
     p.waiting = !diving && reachesCurb && !canCross;
     if (p.waiting) {
@@ -563,11 +579,49 @@ function createPedestrianSystem(network, { player, nearEdges, nearSignals, mayCr
   }
 
   function endConversation(conversation) {
-    conversation.a.conversation = null;
-    conversation.a.socialTime = clock + 30 + Math.random() * 60;
-    conversation.b.conversation = null;
-    conversation.b.socialTime = clock + 30 + Math.random() * 60;
+    for (const m of conversation.members) {
+      m.conversation = null;
+      m.chatT = NaN;
+      m.socialTime = clock + 30 + Math.random() * 60;
+    }
     conversation.remaining = 0;
+  }
+  // (centre of the others in p's conversation, into _mate; false if none)
+  const _mate = { x: 0, z: 0 };
+  function mateOf(p) {
+    const members = p.conversation?.members;
+    if (!members) return false;
+    let n = 0;
+    _mate.x = _mate.z = 0;
+    for (const q of members) if (q !== p) { _mate.x += q.x; _mate.z += q.z; n++; }
+    if (!n) return false;
+    _mate.x /= n;
+    _mate.z /= n;
+    return true;
+  }
+  let overheardListener = null;
+  let nextOverheard = 20;
+  const NEAR_SOCIAL = 80; // m from the player: people further off just walk on
+  const CHAT_CAP = 5, ACTIVITY_CAP = 5; // at once near the player (modest, for phones)
+  /** Sets up a chat among members (all on one footpath track if they share it, who then shuffle to 1.2 m apart) */
+  function startChat(members, secs) {
+    const conv = { a: members[0], b: members[1], members, remaining: secs };
+    for (const m of members) {
+      m.conversation = conv;
+      m.activity = null;
+      m.activityUntil = 0;
+      m.v = 0;
+      m.chatT = NaN;
+    }
+    const route = members[0].route;
+    if (!members.some((m) => m.node || m.route !== route)) {
+      const sorted = members.slice().sort((x, y) => x.t - y.t);
+      let mid = 0;
+      for (const m of sorted) mid += m.t;
+      mid /= sorted.length;
+      sorted.forEach((m, k) => { m.chatT = clamp(mid + (k - (sorted.length - 1) / 2) * 1.2, 2.5, m.len - 2.5); });
+    }
+    return conv;
   }
 
   const meetingCells = new Map();
@@ -579,12 +633,34 @@ function createPedestrianSystem(network, { player, nearEdges, nearSignals, mayCr
     for (let i = 0; i < peds.length; i++) {
       const p = peds[i];
       const conversation = p.conversation;
+      if (p.activity && clock >= p.activityUntil) p.activity = null;
       if (!conversation || conversation.a !== p) continue;
       conversation.remaining -= dt;
       if (conversation.remaining <= 0) endConversation(conversation);
     }
     if (clock < nextMeeting) return;
     nextMeeting = clock + 1;
+    // how many are social near the player already, and whether a chat close by has something to say (an overheard line)
+    let chats = 0, activities = 0;
+    for (let i = 0; i < peds.length; i++) {
+      const p = peds[i];
+      if (!p.placed) continue;
+      const dx = p.x - focusX, dz = p.z - focusZ, dSq = dx * dx + dz * dz;
+      if (dSq > NEAR_SOCIAL * NEAR_SOCIAL) continue;
+      if (p.activity) activities++;
+      if (p.conversation?.a === p) {
+        chats++;
+        if (clock >= nextOverheard && overheardListener && p.conversation.remaining > 3) {
+          for (const m of p.conversation.members) {
+            if ((m.x - focusX) ** 2 + (m.z - focusZ) ** 2 < 16 && Math.random() < 0.3) {
+              nextOverheard = clock + 18 + Math.random() * 20;
+              overheardListener(OVERHEARD[Math.floor(Math.random() * OVERHEARD.length)], m);
+              break;
+            }
+          }
+        }
+      }
+    }
     for (let i = 0; i < usedMeetingCells.length; i++) {
       const list = usedMeetingCells[i];
       list.length = 0;
@@ -596,25 +672,42 @@ function createPedestrianSystem(network, { player, nearEdges, nearSignals, mayCr
       const p = peds[i];
       if (!p.placed || p.node || !p.route?.edge || p.conversation || clock < p.socialTime || p.t < 6 || p.t > p.len - 6) continue;
       const ix = Math.floor(p.x * 0.5), iz = Math.floor(p.z * 0.5);
+      const near = (p.x - focusX) ** 2 + (p.z - focusZ) ** 2 < NEAR_SOCIAL * NEAR_SOCIAL;
       let partner = null;
-      for (let dx = -1; dx <= 1 && !partner; dx++) {
-        for (let dz = -1; dz <= 1 && !partner; dz++) {
+      for (let dx = -2; dx <= 2 && !partner; dx++) {
+        for (let dz = -2; dz <= 2 && !partner; dz++) {
           const list = meetingCells.get(meetingKey(ix + dx, iz + dz));
           if (!list) continue;
           for (let k = 0; k < list.length; k++) {
             const q = list[k];
-            if (q.conversation || p.route.block !== q.route.block) continue;
+            if (q.conversation || q.activity || p.route.block !== q.route.block) continue;
             const mdx = p.x - q.x, mdz = p.z - q.z;
             const distSq = mdx * mdx + mdz * mdz;
-            if (distSq < 0.5625 || distSq > 4 || Math.random() > 0.15) continue;
+            // close by: anyone; up to 4 m on the same track they walk to each other. Only a few at once near the player
+            const reach = p.route === q.route ? 16 : 4;
+            if (distSq < 0.5625 || distSq > reach || Math.random() > (distSq > 4 ? 0.05 : 0.15)) continue;
+            if (near && chats >= CHAT_CAP) continue;
             partner = q;
             break;
           }
         }
       }
       if (partner) {
-        p.conversation = partner.conversation = { a: p, b: partner, remaining: 6 + Math.random() * 6 };
-        p.v = partner.v = 0;
+        const members = [p, partner];
+        // sometimes a third joins from the same track
+        if (Math.random() < 0.3) {
+          const list = meetingCells.get(meetingKey(Math.floor(partner.x * 0.5), Math.floor(partner.z * 0.5)));
+          if (list) for (const r of list) if (r !== partner && !r.conversation && r.route === p.route && Math.hypot(r.x - p.x, r.z - p.z) < 3) { members.push(r); break; }
+        }
+        // (8-25 s near the player, where it shows; a short one out of sight)
+        startChat(members, near ? 8 + Math.random() * 17 : 6 + Math.random() * 6);
+        if (near) chats++;
+      } else if (near && activities < ACTIVITY_CAP && !p.activity && Math.random() < 0.012) {
+        // a phone user or a loiterer, standing on the footpath for a while
+        p.activity = Math.random() < 0.6 ? 'phone' : 'lean';
+        p.activityUntil = clock + 10 + Math.random() * 20;
+        p.v = 0;
+        activities++;
       } else {
         const key = meetingKey(ix, iz);
         let list = meetingCells.get(key);
@@ -655,7 +748,7 @@ function createPedestrianSystem(network, { player, nearEdges, nearSignals, mayCr
       return;
     }
     if (draw && castCandidates) castCandidates.push({ p, d2: distSq });
-    const partner = p.conversation && (p.conversation.a === p ? p.conversation.b : p.conversation.a);
+    const partner = p.conversation && mateOf(p) ? _mate : null;
     const sideStep = p.dodgeTarget - p.dodge;
     let fx = p.ux * p.dir, fz = p.uz * p.dir;
     const ahead = p.dir > 0 ? p.len - p.t : p.t, leg = p.nextRoute?.[p.nextLeg];
@@ -668,7 +761,7 @@ function createPedestrianSystem(network, { player, nearEdges, nearSignals, mayCr
       }
     }
     const heading = diving ? p.diveHeading : clock < p.talkUntil ? Math.atan2(p.talkX - p.x, p.talkZ - p.z)
-      : partner ? Math.atan2(partner.x - p.x, partner.z - p.z)
+      : partner ? Math.atan2(partner.x - p.x, partner.z - p.z) + p.chatYaw
       : Math.abs(sideStep) > 0.01 ? Math.atan2(p.uz * Math.sign(sideStep), -p.ux * Math.sign(sideStep))
       : Math.atan2(fx, fz);
     if (p.actor) {
@@ -689,7 +782,22 @@ function createPedestrianSystem(network, { player, nearEdges, nearSignals, mayCr
     }
     const adt = p.animDt;
     p.animDt = 0;
-    p.rig.update(adt, p.x, p.z, heading, pedGround, p, 0, draw, diving ? diveTime : -1);
+    // social poses: talking with the others, a phone, leaning; a glance at the player passing close
+    const rig = p.rig, still = p.v < 0.3 && !diving && !(p.chatT === p.chatT && Math.abs(p.chatT - p.t) > 0.3);
+    rig.wantTalk = partner && still ? 1 : 0;
+    rig.wantPhone = p.activity === 'phone' && still ? 1 : 0;
+    rig.wantLean = p.activity === 'lean' && still ? 1 : 0;
+    rig.sweep = p.conversation && p.conversation.members.length > 2 ? 0.55 : 0.3;
+    rig.wantLook = 0;
+    if (partner) {
+      rig.wantLook = 1;
+      rig.lookAt = -p.chatYaw * 0.9; // the head back towards them
+    } else if (p.glancer && distSq < 36 && !p.activity && clock >= p.fleeUntil) {
+      const rel = Math.atan2(focusX - p.x, focusZ - p.z) - rig.yaw;
+      const w = Math.atan2(Math.sin(rel), Math.cos(rel));
+      if (Math.abs(w) < 2) { rig.wantLook = 1; rig.lookAt = clamp(w, -1.1, 1.1); }
+    }
+    rig.update(adt, p.x, p.z, heading, pedGround, p, 0, draw, diving ? diveTime : -1);
     if (!draw) return;
     pedCrowd.add(p.rig, Math.sqrt(distSq));
   }
@@ -720,7 +828,7 @@ function createPedestrianSystem(network, { player, nearEdges, nearSignals, mayCr
           const cell = spaceGrid.get(cellKey(cx + i, cz + j));
           if (!cell) continue;
           for (const q of cell) {
-            if (q === p || (p.conversation && (p.conversation.a === q || p.conversation.b === q))) continue;
+            if (q === p || (p.conversation && p.conversation === q.conversation)) continue;
             const dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz);
             if (d >= (q.dead ? BODY_SPACE : SPACE) || d < 1e-4) continue;
             // which side of p (across its track) q is on: step the other way, harder the closer they are
@@ -805,6 +913,8 @@ function createPedestrianSystem(network, { player, nearEdges, nearSignals, mayCr
 
   // --- The player's game (js/gameplay.js) --------------------------------------------------------------------------
   function leaveConversation(p) {
+    p.activity = null;
+    p.activityUntil = 0;
     if (p.conversation) endConversation(p.conversation);
   }
   /** p is shot (or run down): crumples where they stand, leaning at most 0.6 rad from the way they face towards
@@ -858,13 +968,17 @@ function createPedestrianSystem(network, { player, nearEdges, nearSignals, mayCr
       const dx = p.x - x, dz = p.z - z;
       if (dx * dx + dz * dz > r2) continue;
       leaveConversation(p);
-      p.talkUntil = 0;
+      // turn to look at the noise first (a beat), then run; a second alarm while running just keeps them going
+      const startled = clock >= p.fleeUntil;
+      p.talkUntil = startled ? clock + 0.35 + Math.random() * 0.55 : 0;
+      p.talkX = x;
+      p.talkZ = z;
       p.pause = 0;
       // on a crosswalk's road run for the nearer end (at its kerbs they keep their way: walk() still holds them at a red)
       const onRoad = p.node && p.t > 2 && p.t < p.len - 2;
       const dir = p.node ? (onRoad ? (p.t < p.len * 0.5 ? -1 : 1) : p.dir) : dx * p.ux + dz * p.uz >= 0 ? 1 : -1;
       if (dir !== p.dir) { p.dir = dir; p.nextRoute = null; p.nextLeg = 0; }
-      p.fleeUntil = clock + secs * (0.7 + Math.random() * 0.6);
+      p.fleeUntil = Math.max(p.talkUntil, clock) + secs * (0.7 + Math.random() * 0.6);
       p.fleeSpeed = 3.6 + Math.random() * 1.6;
     }
   }
@@ -877,7 +991,51 @@ function createPedestrianSystem(network, { player, nearEdges, nearSignals, mayCr
     p.talkZ = z;
   }
 
-  return { peds, meshes: pedCrowd.meshes, update, kill, scare, talk, carContact, setHitListener: (fn) => { hitListener = fn; } };
+  /** Debug: the nearest walkers to (x, z) on one footpath stop to chat (n = 2 or 3), or one stands at a phone/leans */
+  function nearestOnFootpath(x, z, exclude = []) {
+    let best = null, bd = Infinity;
+    for (const p of peds) {
+      if (!p.placed || p.dead || p.node || !p.route?.edge || p.actor || exclude.includes(p)) continue;
+      const d = (p.x - x) ** 2 + (p.z - z) ** 2;
+      if (d < bd) { bd = d; best = p; }
+    }
+    return best;
+  }
+  function forceChat(x, z, n = 2) {
+    const first = nearestOnFootpath(x, z);
+    if (!first) return null;
+    leaveConversation(first);
+    first.t = clamp(first.t, 6, first.len - 6);
+    const members = [first];
+    for (let k = 1; k < n; k++) {
+      const q = nearestOnFootpath(x, z, members);
+      if (!q) break;
+      leaveConversation(q);
+      Object.assign(q, { ax: first.ax, az: first.az, ux: first.ux, uz: first.uz, len: first.len, node: null, side: first.side, line: first.line, route: first.route });
+      q.t = first.t + k * 1.8 * (k % 2 ? 1 : -1);
+      q.dir = -first.dir;
+      members.push(q);
+    }
+    startChat(members, 20);
+    for (const m of members) m.rig.placed = false;
+    return members;
+  }
+  function forceActivity(x, z, kind = 'phone') {
+    const p = nearestOnFootpath(x, z);
+    if (!p) return null;
+    leaveConversation(p);
+    p.activity = kind;
+    p.activityUntil = clock + 60;
+    p.v = 0;
+    return p;
+  }
+
+  return {
+    peds, meshes: pedCrowd.meshes, update, kill, scare, talk, carContact, setHitListener: (fn) => { hitListener = fn; },
+    /** fn(line, ped) is called when the player stands near a chat and might overhear it */
+    setOverheardListener: (fn) => { overheardListener = fn; },
+    debug: { forceChat, forceActivity }
+  };
 }
 
 export { createPedestrianSystem };
