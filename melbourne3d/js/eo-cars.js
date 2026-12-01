@@ -9,6 +9,7 @@
 // blue-and-white chequered (Sillitoe) band along both sides and "POLICE" on the doors, as in js/rcc-police.js.
 // The GLBs load the first time a car is wanted (gameplay's CUSTOM_CARS `load`), not at start-up.
 import * as THREE from 'three/webgpu';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { QUALITY } from './quality.js';
 
 const BASE = new URL('../assets/vehicles/eo/', import.meta.url).href;
@@ -49,8 +50,8 @@ function canvasTex(w, h, draw) {
   return t;
 }
 /** Victoria Police livery for the patrol sedan: white paint, tartan band and lettering on both flanks */
-function policeLivery(root, bounds) {
-  root.traverse((o) => { if (o.isMesh && o.material && (o.material.name === 'VehicleLiveryBodyBlack' || o.material.name === 'VehicleLiveryWhite')) o.material.color.setHex(0xf2f4f6); });
+function policeLivery(meshes, root, bounds) {
+  for (const o of meshes) if (o.material.name === 'VehicleLiveryBodyBlack' || o.material.name === 'VehicleLiveryWhite') o.material.color.setHex(0xf2f4f6);
   const hw = bounds.hw + 0.004;
   const plane = (w, h, x, y, z, sx) => { const g = new THREE.PlaneGeometry(w, h); g.rotateY(sx * Math.PI / 2); g.translate(x, y, z); return g; };
   const tartan = canvasTex(256, 16, (g) => { for (let r = 0; r < 2; r++) for (let k = 0; k < 32; k++) { g.fillStyle = (k + r) % 2 ? '#ffffff' : '#12399c'; g.fillRect(k * 8, r * 8, 8, 8); } });
@@ -62,10 +63,50 @@ function policeLivery(root, bounds) {
   };
   const bz = bounds.bandZ, bandLen = bz[1] - bz[0], zc = (bz[0] + bz[1]) / 2;
   decal([[plane(bandLen, 0.15, hw, bounds.bandY, zc, 1), 'check-band-L'], [plane(bandLen, 0.15, -hw, bounds.bandY, zc, -1), 'check-band-R']], tartan);
-  decal([[plane(0.95, 0.24, hw, bounds.textY, bounds.textZ, 1), 'POLICE-L'], [plane(0.95, 0.24, -hw, bounds.textY, bounds.textZ, -1), 'POLICE-R']], lettering, { transparent: true, alphaTest: 0.4 });
+  decal([[plane(0.8, 0.2, hw, bounds.textY, bounds.textZ, 1), 'POLICE-L'], [plane(0.8, 0.2, -hw, bounds.textY, bounds.textZ, -1), 'POLICE-R']], lettering, { transparent: true, alphaTest: 0.4 });
 }
 // where the livery sits on the patrol sedan's flanks (metres; half-width of the doors, band z span, heights)
-const POLICE_FIT = { hw: 0.93, bandZ: [-0.95, 1.05], bandY: 0.62, textY: 0.86, textZ: -0.15 };
+const POLICE_FIT = { hw: 0.93, bandZ: [-0.95, 1.05], bandY: 0.62, textY: 0.42, textZ: -0.15 };
+
+
+/** Merge every mesh outside the wheel nodes into one mesh per material (a car is a handful of draw calls, not ~150) */
+function mergeByMaterial(root) {
+  root.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(root.matrixWorld).invert();
+  const groups = new Map(), gone = [];
+  root.traverse((o) => {
+    if (!o.isMesh) return;
+    for (let a = o.parent; a; a = a.parent) if (/^Wheel_(FL|FR|RL|RR)(_Spin)?$/.test(a.name)) return;
+    let g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+    g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
+    const only = new THREE.BufferGeometry();
+    only.setAttribute('position', g.attributes.position);
+    if (g.attributes.normal) only.setAttribute('normal', g.attributes.normal); else { g.computeVertexNormals(); only.setAttribute('normal', g.attributes.normal); }
+    if (!groups.has(o.material)) groups.set(o.material, []);
+    groups.get(o.material).push(only);
+    gone.push(o);
+  });
+  for (const o of gone) o.removeFromParent();
+  const out = [];
+  for (const [m, list] of groups) {
+    const mesh = new THREE.Mesh(mergeGeometries(list), m);
+    mesh.name = 'merged-' + m.name; mesh.castShadow = m.name !== 'VehicleGlass' && m.name !== 'VehicleGlassTint'; mesh.receiveShadow = true;
+    mesh.renderOrder = m.transparent ? 1 : 0;
+    root.add(mesh); out.push(mesh);
+  }
+  return out;
+}
+/** The roof bar's red and blue flash in police.js's rhythm (0.8 s alternation, 12 Hz strobe), driven by the draw */
+function flashBar(meshes) {
+  const red = meshes.find((m) => m.material.name === 'VehicleEmergencyRed'), blue = meshes.find((m) => m.material.name === 'VehicleEmergencyBlue');
+  if (!red || !blue) return;
+  const tick = () => {
+    const t = performance.now() / 1000, ph = (t * 1.25) % 1, strobe = (t * 12) % 1 < 0.5;
+    red.material.emissiveIntensity = ph < 0.5 && strobe ? 5 : 0.08;
+    blue.material.emissiveIntensity = ph >= 0.5 && strobe ? 6 : 0.08;
+  };
+  red.onBeforeRender = tick;
+}
 
 const cache = new Map();
 /** { root, wheels } for gameplay.addCar's `load` */
@@ -86,7 +127,8 @@ export function loadEoCar(def) {
       o.material = flat.get(key);
       if (def.paint !== undefined && (o.material.name === 'VehiclePaint')) o.material.color.setHex(def.paint);
     });
-    if (def.police) policeLivery(root, POLICE_FIT);
+    const merged = mergeByMaterial(root);
+    if (def.police) { policeLivery(merged, root, POLICE_FIT); flashBar(merged); }
     // wheels: the steer node (Wheel_FL) and the spin node under it
     const wheels = {};
     for (const [key, id] of [['wheel-front-left', 'FL'], ['wheel-front-right', 'FR'], ['wheel-back-left', 'RL'], ['wheel-back-right', 'RR']]) {
