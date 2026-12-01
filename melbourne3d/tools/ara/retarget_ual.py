@@ -72,7 +72,6 @@ def process(ual):
     hipsT = tgt.data.bones['Hips'].head_local.z
     scale = hipsT / hipsS
     tgt.animation_data_create()
-    new = []
     bpy.context.view_layer.objects.active = tgt
     bpy.ops.object.mode_set(mode='POSE')
     src.animation_data_create()
@@ -144,7 +143,8 @@ for o in list(bpy.data.objects):
 tgt.animation_data.action = None
 for tr in list(tgt.animation_data.nla_tracks): tgt.animation_data.nla_tracks.remove(tr)
 for a in new:
-    tr = tgt.animation_data.nla_tracks.new(); tr.name = a.name; tr.strips.new(a.name, 0, a)
+    tr = tgt.animation_data.nla_tracks.new(); tr.name = a.name; st = tr.strips.new(a.name, 0, a)
+    if hasattr(st, 'action_slot') and len(a.slots): st.action_slot = a.slots[0]  # (Blender 4.4+: actions have slots)
 bpy.ops.export_scene.gltf(filepath=out, export_format='GLB', export_animations=True, export_animation_mode='NLA_TRACKS',
                           export_skins=False, export_force_sampling=True, export_optimize_animation_size=True,
                           export_frame_range=False, export_yup=True)
