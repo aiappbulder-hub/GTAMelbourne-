@@ -1,0 +1,6 @@
+Asphalt 02
+Source: https://polyhaven.com/a/asphalt_02  (API: https://api.polyhaven.com/files/asphalt_02)
+Author: Rob Tuytel
+Licence: CC0 1.0 (public domain), https://creativecommons.org/publicdomain/zero/1.0/
+Files: color.jpg = 1k Diffuse (re-encoded JPG q72); normal.jpg = 1k nor_gl downscaled to 512 px (q80);
+rough.jpg = 1k Rough downscaled to 512 px, grayscale (q80). Used as a world-space detail layer (js/pbr.js phGround).

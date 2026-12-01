@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { IS_MELBOURNE } from './city.js';
-import { pbrGround, pbrWall, pbrNormal, PBR_ON } from './pbr.js';
+import { pbrGround, pbrWall, pbrNormal, phGround, combineLayers, PBR_ON, PH_ON } from './pbr.js';
 import { Q, QUALITY, IS_MOBILE, LITE } from './quality.js'; // (transparent effects write the SSR targets only on high quality)
 import {
   Fn,
@@ -2010,7 +2010,7 @@ function createRoadSurfaceMaterial() {
   const waterFresnel = pow(float(1.0).sub(clamp(viewDir.y, 0.0, 1.0)), 5.0).mul(0.98).add(0.02);
 
   mat.aoNode = canyonSkyAONode();
-  const pbr = PBR_ON ? pbrGround('asphalt', 3.0, 0.9, 0.9) : null;
+  const pbr = combineLayers(PBR_ON ? pbrGround('asphalt', 3.0, 0.9, 0.9) : null, PH_ON ? phGround('asphalt', 7.0, 0.75, 0.7, 30, 110) : null);
 
   mat.colorNode = Fn(() => {
     const wx = positionWorld.x;
@@ -2314,7 +2314,7 @@ function createSidewalkMaterial() {
   const crack = lineAA(crackDist, 0.0012).mul(hasCrack).mul(smoothstep(0.004, 0.02, edgeDist));
 
   mat.aoNode = canyonSkyAONode();
-  const pbr = PBR_ON ? pbrGround('paver', 2.0, 0.85, 0.7) : null;
+  const pbr = combineLayers(PBR_ON ? pbrGround('paver', 2.0, 0.85, 0.7) : null, PH_ON ? phGround('concrete', 4.0, 0.7, 0.6, 20, 80) : null);
 
   mat.colorNode = Fn(() => {
     const wx = positionWorld.x;
@@ -2404,7 +2404,7 @@ function createCurbMaterial() {
   });
 
   mat.aoNode = canyonSkyAONode();
-  const pbr = PBR_ON ? pbrGround('cobble', 1.4, 1.0, 1.0) : null;
+  const pbr = combineLayers(PBR_ON ? pbrGround('cobble', 1.4, 1.0, 1.0) : null, PH_ON ? phGround('stone', 1.8, 0.7, 0.8, 15, 60) : null);
 
   mat.colorNode = Fn(() => {
     const wx = positionWorld.x;
