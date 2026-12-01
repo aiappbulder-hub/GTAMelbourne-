@@ -45,6 +45,12 @@ const UAL_KEYS = { Sprint: 'sprint_ual', Jog: 'jog', 'Jump start': 'jump_start',
 // the punches and the hit play on the upper body only (over whatever the legs are doing): the clips cut down to these bones
 const UAL_UPPER = ['punch_jab', 'punch_cross', 'hit_chest'];
 const UPPER_BONES = /^(Spine|Spine1|Spine2|Neck|Head|(Left|Right)(Shoulder|Arm|ForeArm|Hand))\.quaternion$/;
+// Body language for the story scenes, also Quaternius' (UAL 1 and 2, CC0), retargeted by the same script into assets/ara/talk-clips.glb: the clip's name
+// there -> the game's names for it (the Ara player's CMU 'Talk' and the idles stay for anything else). The seated talk keeps the chair idle's legs and
+// pelvis (a still pose of it) and takes only the upper body from the clip, so nobody floats off the seat
+const TALK_URL = new URL('talk-clips.glb', ARA_BASE);
+const TALK_KEYS = { 'UAL talk': ['talk', 'talk_cool', 'talk_assured', 'talk_angry', 'talk_excited', 'talk_nervous'], 'UAL fold arms': ['listen', 'listen_angry'],
+  'UAL yes': ['nod'], 'UAL no': ['deny', 'no'], 'UAL phone': ['phone'], 'UAL sit talk': ['sit_talk'], 'UAL rail call': ['call'] };
 const JOG_STRIDE = 5.75 * 0.9167, SPRINT_STRIDE = 7.2 * 0.6667; // metres a left-foot cycle covers (the planted foot's speed on Ara's legs, tools/ara/run-sheet.html)
 // Recoil per weapon: how far the muzzle flips up (rad), the gun is pulled back (m) and the torso rocks back (rad) at a shot
 const RECOIL = { pistol: { rise: 0.17, back: 0.05, torso: 0.07 }, uzi: { rise: 0.06, back: 0.035, torso: 0.035 }, shotgun: { rise: 0.3, back: 0.13, torso: 0.17 },
@@ -154,6 +160,29 @@ export function createCast({ scene, controllerManager }) {
     }
     return out;
   }).catch((e) => { console.warn('[people] no UAL clips', e); return null; }));
+  let talkLoad = null;
+  /** The talk clips by the game's names (a name may share a clip), or null if the file isn't there. `sit`: the chair idle, for the seated one's legs */
+  const loadTalk = () => talkLoad || (talkLoad = loader.loadAsync(TALK_URL.href).then((g) => {
+    const out = {};
+    for (const c of g.animations) {
+      c.tracks = c.tracks.filter((t) => t.name.endsWith('.quaternion') || t.name === 'Hips.position');
+      out[c.name] = c;
+    }
+    return out;
+  }).catch((e) => { console.warn('[people] no talk clips', e); return null; }));
+  /** The seated talk: the clip's upper body over the chair idle's pose at its first frame (legs, pelvis) held still */
+  function seatedTalk(talk, sit) {
+    const c = talk.clone();
+    const held = sit.tracks.filter((t) => !UPPER_BONES.test(t.name) && /\.(quaternion|position)$/.test(t.name)).map((t) => {
+      const n = t.getValueSize(), h = t.clone();
+      h.times = new Float32Array([0, talk.duration]);
+      h.values = new Float32Array([...t.values.slice(0, n), ...t.values.slice(0, n)]);
+      return h;
+    });
+    c.tracks = c.tracks.filter((t) => UPPER_BONES.test(t.name)).concat(held);
+    c.resetDuration();
+    return c;
+  }
   const loading = new Map();
   function loadPerson(id) {
     if (!loading.has(id)) {
@@ -166,6 +195,14 @@ export function createCast({ scene, controllerManager }) {
           ownClips.set(id, Object.fromEntries(Object.entries(ARA_CLIPS).filter(([, n]) => byName[n]).map(([k, n]) => [k, byName[n]])));
           const ual = await loadUal(); // (the others borrow the player's, so the player's set has them all before they're copied)
           if (ual) Object.assign(ownClips.get(id), ual);
+          const talk = await loadTalk();
+          if (talk) {
+            const mine = ownClips.get(id);
+            for (const [from, names] of Object.entries(TALK_KEYS)) {
+              const c = from === 'UAL sit talk' && mine.sit ? seatedTalk(talk[from], mine.sit) : talk[from];
+              if (c) for (const n of names) mine[n] = c;
+            }
+          }
         } else if (ara) {
           // no clips of their own: the player's (the same rig), the hips' travel scaled to this body's leg length
           await loadPerson('ara:player');
@@ -234,7 +271,7 @@ export function createCast({ scene, controllerManager }) {
     // load when the scene first wants them, in setActor)
   })();
   // gestures that play once and then hand back to whatever the person was doing
-  const ONCE = new Set(['wave', 'nod', 'deny', 'shrug', 'laugh', 'cheer', 'die']);
+  const ONCE = new Set(['wave', 'nod', 'deny', 'no', 'shrug', 'laugh', 'cheer', 'die']);
   // clips that play once from their start (the jump's take-off and landing) without the gesture rules of ONCE
   const ONESHOT = new Set(['jump_start', 'jump_land']);
   const oneShot = (n) => ONCE.has(n) || ONESHOT.has(n) || n.endsWith('_up');
@@ -820,12 +857,14 @@ export function createCast({ scene, controllerManager }) {
     const pole = new THREE.Vector3(0, -1, 0).addScaledVector(right, texting ? 0.35 : 0.9).addScaledVector(fwd, texting ? -0.3 : 0.15);
     pole.addScaledVector(dir, -pole.dot(dir)).normalize();
     const elbow = S.clone().addScaledVector(dir, along).addScaledVector(pole, up);
-    pointBone(B.R_UpperArm, B.R_Forearm, elbow.sub(S).normalize(), a.phoneW);
+    // (a call has the captured clip's own arm now: the arm is only solved for texting, or where that clip didn't load)
+    const solve = texting || !a.set.phone;
+    if (solve) pointBone(B.R_UpperArm, B.R_Forearm, elbow.sub(S).normalize(), a.phoneW);
     const E = B.R_Forearm.getWorldPosition(new THREE.Vector3());
-    pointBone(B.R_Forearm, B.R_Hand, T.clone().sub(E).normalize(), a.phoneW);
+    if (solve) pointBone(B.R_Forearm, B.R_Hand, T.clone().sub(E).normalize(), a.phoneW);
     // the fingers round the phone: up the side of the head on a call, forwards texting
     const mid = a.midFinger || (a.midFinger = a.root.getObjectByName('RightHandMiddle1'));
-    if (mid) pointBone(B.R_Hand, mid, (texting ? fwd.clone().add(_e.set(0, 0.35, 0)) : _e.set(0, 1, 0).addScaledVector(fwd, -0.25).addScaledVector(right, -0.15)).normalize(), a.phoneW);
+    if (mid && solve) pointBone(B.R_Hand, mid, (texting ? fwd.clone().add(_e.set(0, 0.35, 0)) : _e.set(0, 1, 0).addScaledVector(fwd, -0.25).addScaledVector(right, -0.15)).normalize(), a.phoneW);
     B.R_Hand.updateWorldMatrix(true, false);
     if (a.phoneW < 0.6) return;
     // the phone in the palm, screen to the face
