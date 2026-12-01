@@ -4,6 +4,7 @@ import { ALBERT_PARK, OPEN_PARK_LAWN_Y } from './race-track.js';
 import { createCarSounds } from './car-sounds.js';
 import { SPORTS_DRIVE } from './controllers.js';
 import { travelDrive, DISPLAY_DIV } from './travel-scale.js';
+import { specDrive as carSpecDrive } from './vehicle-specs.js';
 import { WEAPONS, WEAPON_BY_ID, weaponIconSVG } from './weapons.js';
 import { createCombat } from './combat.js';
 import { terrainHeight } from './terrain.js';
@@ -29,6 +30,9 @@ const CUSTOM_CARS = [
   { id: 'barrina', file: 'barrina', name: 'Barrina hatch', drive: drive(47, 5.6, 11.5, { wheelbase: 2.55 }), line: 'The Barrina. Zippy enough.' },
   { id: 'territorial', file: 'territorial', name: 'Fjord Territorial', drive: drive(45, 5, 9.5), line: 'The Territorial. A school-run tank.' }
 ];
+
+// Handling from the real-car specs in js/vehicle-specs.js (0-100, braking and grip tuned to comparable road-test figures)
+for (const d of CUSTOM_CARS) { const sd = carSpecDrive(d.id); if (sd) d.drive = sd; }
 
 // The player's game on foot and behind the wheel (Melbourne):
 // - Cars: F (or the touch CAR prompt) gets in the player's own taxi or any car in the traffic, and out again. From a
@@ -2050,7 +2054,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     activeBody() { return riding === 'sports' ? sports.mesh : riding === 'taxi' ? carMesh : null; },
     /** One more of the player's cars ({ id, name, root, line, wheelbase }): in the car button's cycle from now on */
     addCar(def) {
-      CUSTOM_CARS.splice(Math.min(1, CUSTOM_CARS.length), 0, { id: def.id, name: def.name, root: def.root, drive: def.handling ? drive(...def.handling, { wheelbase: def.wheelbase || 2.8 }) : drive(54, 6.6, 11.5, { wheelbase: def.wheelbase || 2.8 }), wheels: def.wheels, line: def.line || `Your ${def.name}.` });
+      CUSTOM_CARS.splice(Math.min(1, CUSTOM_CARS.length), 0, { id: def.id, name: def.name, root: def.root, drive: carSpecDrive(def.id, def.wheelbase ? { wheelbase: def.wheelbase } : {}) || (def.handling ? drive(...def.handling, { wheelbase: def.wheelbase || 2.8 }) : drive(54, 6.6, 11.5, { wheelbase: def.wheelbase || 2.8 })), wheels: def.wheels, line: def.line || `Your ${def.name}.` });
     },
     /** The player's parked sports car (or the parked taxi), for the player on foot to bump into */
     sportsBox() {

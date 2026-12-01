@@ -24,21 +24,21 @@ const base = { reverseSpeed: 11.5, rolling: 0.17, coast: 0.6, wheelbase: 2.76 };
 // pitch / roll: body lean (radians per full acceleration, radians per g of cornering), soft cars lean more
 export const SPECS = {
   taxi: { real: { model: 'Toyota Camry 2.5 (taxi spec)', zeroTo100: 9.0, brake100: 39 },
-    top: 130, accel: 7.38, power: 15, brake: 7.06, lat: 1.36, pitch: 0.04, roll: 0.06 },
+    top: 130, accel: 6.75, power: 15, brake: 7.36, lat: 1.36, pitch: 0.04, roll: 0.06 },
   barrina: { real: { model: 'VW Golf GTI Mk7 (hot hatch)', zeroTo100: 6.4, brake100: 36 },
-    top: 190, accel: 9.02, power: 17, brake: 7.69, lat: 1.6, pitch: 0.035, roll: 0.05, wheelbase: 2.55 },
+    top: 190, accel: 8.51, power: 17, brake: 7.99, lat: 1.6, pitch: 0.035, roll: 0.05, wheelbase: 2.55 },
   comodo: { real: { model: 'Holden Commodore SS (VF)', zeroTo100: 5.2, brake100: 37 },
-    top: 210, accel: 10.89, power: 17, brake: 7.47, lat: 1.5, pitch: 0.04, roll: 0.055 },
+    top: 210, accel: 10.38, power: 17, brake: 7.77, lat: 1.5, pitch: 0.04, roll: 0.055 },
   police: { real: { model: 'Ford Falcon XR6 Turbo (pursuit)', zeroTo100: 6.0, brake100: 38 },
-    top: 210, accel: 9.56, power: 17, brake: 7.26, lat: 1.5, pitch: 0.04, roll: 0.055 },
+    top: 210, accel: 9.05, power: 17, brake: 7.56, lat: 1.5, pitch: 0.04, roll: 0.055 },
   strainger: { real: { model: 'Ford Ranger 3.2 diesel (ute)', zeroTo100: 10.0, brake100: 42 },
-    top: 150, accel: 6.13, power: 17, brake: 6.52, lat: 1.25, pitch: 0.05, roll: 0.075, wheelbase: 3.2 },
+    top: 150, accel: 5.58, power: 17, brake: 6.82, lat: 1.25, pitch: 0.05, roll: 0.075, wheelbase: 3.2 },
   territorial: { real: { model: 'Kia Carnival (van / people mover)', zeroTo100: 9.5, brake100: 41 },
-    top: 150, accel: 6.39, power: 17, brake: 6.69, lat: 1.2, pitch: 0.05, roll: 0.08 },
+    top: 150, accel: 5.85, power: 17, brake: 6.99, lat: 1.2, pitch: 0.05, roll: 0.08 },
   'rcc-roadster': { real: { model: 'BMW Z4 sDrive30i (convertible)', zeroTo100: 5.5, brake100: 36 },
-    top: 230, accel: 10.35, power: 17, brake: 7.69, lat: 1.6, pitch: 0.035, roll: 0.045, wheelbase: 2.7 },
+    top: 230, accel: 9.84, power: 17, brake: 7.99, lat: 1.6, pitch: 0.035, roll: 0.045, wheelbase: 2.7 },
   clubbie: { real: { model: 'Audi R8 V10 (supercar)', zeroTo100: 3.8, brake100: 33 },
-    top: 273, accel: 10.79, power: 30, brake: 8.57, lat: 1.8, pitch: 0.03, roll: 0.035, wheelbase: 2.7, drag: 0.0005 }
+    top: 273, accel: 10.65, power: 30, brake: 8.74, lat: 1.8, pitch: 0.03, roll: 0.035, wheelbase: 2.7 }
 };
 // the braking distance the game car should manage from 100 on the speedo (see the note at the top)
 for (const s of Object.values(SPECS)) s.real.brakeGame = Math.round(s.real.brake100 * DISPLAY_DIV ** 2);
@@ -51,6 +51,6 @@ export function specDrive(id, extra = {}) {
   // the downforce term in controllers.js adds ~7% grip at the circle test's speed
   const grip = s.lat * G / K / 1.07;
   return travelDrive({ ...base, wheelbase: s.wheelbase || base.wheelbase, speed: s.top * DISPLAY_DIV / 3.6 / K,
-    acceleration: s.accel, powerSpeed: s.power, brake: s.brake, drag: s.drag ?? 0.00074,
+    acceleration: s.accel, powerSpeed: s.power, brake: s.brake, drag: s.drag ?? 0.0002,
     grip, cornering: grip * 1.05, pitch: s.pitch, roll: s.roll, ...extra });
 }

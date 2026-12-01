@@ -39,15 +39,17 @@ const SPAWN_X = SPAWN.x;
 const groundCollider = { type: 'ground' };
 
 import { travelDrive } from './travel-scale.js';
+import { specDrive, wetGrip, wetBrake } from './vehicle-specs.js';
 
-const CAR_DRIVE = travelDrive({
+// (the taxi's handling is the 'taxi' spec in js/vehicle-specs.js; these figures are the fallback)
+const CAR_DRIVE = specDrive('taxi') || travelDrive({
   speed: 50, reverseSpeed: 11.5, acceleration: 6.5, // (v36: 36 m/s and 4.5; about +40% so crossing the CBD is quick)
   powerSpeed: 20, // Above 72 km/h, engine power limits acceleration.
   rolling: 0.18, drag: 0.0012, coast: 0.6, brake: 9,
   wheelbase: 2.76, grip: 15, cornering: 17 // Wheelbase (m), tire and steering acceleration limits (m/s²).
 }); // (scaled by TRAVEL_SCALE, js/travel-scale.js)
 // The sports car (the HSB Clubbie R8, js/gameplay.js): about 280 km/h shown (136 m/s real), twice the pull, harder brakes, more grip
-export const SPORTS_DRIVE = travelDrive({
+export const SPORTS_DRIVE = specDrive('clubbie') || travelDrive({
   speed: 105, reverseSpeed: 13, acceleration: 13, // (v36: 78 m/s and 9.5)
   powerSpeed: 40, // power-limited above ~144 km/h
   rolling: 0.15, drag: 0.0005, coast: 0.5, brake: 15,
@@ -1240,7 +1242,10 @@ class ThirdPersonControllerManager {
 
   updateCar(dt) {
     // the car's handling: its own (the sports car, js/gameplay.js) or the standard set
-    const D = this.entities.car.drive || CAR_DRIVE;
+    const D0 = this.entities.car.drive || CAR_DRIVE;
+    // wet roads (js/vehicle-specs.js): less grip, and the brakes bite less
+    const wg = wetGrip(), wb = wetBrake();
+    const D = wg < 1 ? { ...D0, brake: D0.brake * wb, grip: D0.grip * wg, cornering: D0.cornering * wg } : D0;
     if (dt <= 0) return;
     const c = this.entities.car;
 
@@ -1316,8 +1321,10 @@ class ThirdPersonControllerManager {
       c.position.z += (nextCos * c.speed + c.vz) * step;
       this.resolveHorizontalCollision(c.position, 1.35, c);
 
-      const targetPitch = -Math.max(-1, Math.min(1, acceleration / D.acceleration)) * 0.026;
-      const targetRoll = Math.max(-0.09, Math.min(0.09, correction / step * 0.012));
+      // Weight transfer: the nose dips under braking and the tail squats on the throttle (D.pitch, radians at full
+      // acceleration); the body rolls out of a corner with the lateral acceleration (D.roll, radians per g)
+      const targetPitch = -Math.max(-1, Math.min(1, acceleration / D.acceleration)) * (D.pitch ?? 0.026);
+      const targetRoll = Math.max(-0.12, Math.min(0.12, c.speed * c.angularVel / 9.81 * (D.roll ?? 0.04)));
       c.pitchVel += ((targetPitch - c.chassisPivot.rotation.x) * 68 - c.pitchVel * 11.2) * step;
       c.rollVel += ((targetRoll - c.chassisPivot.rotation.z) * 68 - c.rollVel * 11.2) * step;
       c.chassisPivot.rotation.x = Math.max(-0.22, Math.min(0.22, c.chassisPivot.rotation.x + c.pitchVel * step));

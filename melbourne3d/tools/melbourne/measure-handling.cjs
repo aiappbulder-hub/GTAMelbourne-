@@ -22,7 +22,7 @@ const { chromium } = require('playwright');
       reset(d); c.speed = 100 * KMH; run({ backward: 1 }, 1 / 120, () => c.speed <= 0.05, 30); o.brake = dist;
       reset(d); c.speed = 50 * KMH; let g = 0, n = 0;
       run({ forward: 1, left: 1 }, 1 / 60, (t) => { if (c.speed > 50 * KMH) cm.keys.forward = 0; else cm.keys.forward = 1; if (t > 3) { g += c.speed * c.angularVel; n++; } return false; }, 6);
-      o.latg = Math.abs(g / n) / 9.81;
+      o.latg = Math.abs(g / n) / 9.81; o.roll = c.chassisPivot.rotation.z; reset(d); run({ forward: 1 }, 1 / 60, (t) => t > 1.5, 2); o.squat = c.chassisPivot.rotation.x; c.speed = 50; run({ backward: 1 }, 1 / 60, (t) => t > 0.8, 1); o.dive = c.chassisPivot.rotation.x;
       out[id] = o;
     }
     return out;
