@@ -1233,6 +1233,10 @@ class PersonRig {
     this.lean = 0; // standing weight: +1 on the left leg .. -1 on the right
     this.leanTarget = 0;
     this.leanCount = 0;
+    // social poses (set by the owner each frame: wantTalk/wantPhone/wantLean 0..1, lookAt a yaw offset to glance at, in
+    // radians from the body's heading, with wantLook 0..1) and the eased amounts that show
+    this.wantTalk = 0; this.wantPhone = 0; this.wantLean = 0; this.wantLook = 0; this.lookAt = 0; this.sweep = 0.3;
+    this.talkAmt = 0; this.phoneAmt = 0; this.leanAmt = 0; this.lookAmt = 0; this.lookYaw = 0;
     this.time = seed * 7.3;
     this.leanAt = this.time + IDLE.minHold * hash01(seed + 0.5);
     this.diving = false;
@@ -1347,6 +1351,11 @@ class PersonRig {
     this.gait += (Math.min(1, speed / 0.9) - this.gait) * _e22;
     this.run += (smooth(2.3, 3.6, speed) - this.run) * _e30;
     this.updateLean();
+    this.talkAmt += (this.wantTalk - this.talkAmt) * _e10;
+    this.phoneAmt += (this.wantPhone - this.phoneAmt) * _e10;
+    this.leanAmt += (this.wantLean - this.leanAmt) * _e10;
+    this.lookAmt += (this.wantLook - this.lookAmt) * _e15;
+    this.lookYaw += (this.lookAt - this.lookYaw) * _e15;
 
     if (air > 0.03) this.updateAirborne(x, z, ground, owner, air);
     else this.updateGait(dt, x, z, heading, yawErr, ground, owner);
@@ -1753,13 +1762,24 @@ class PersonRig {
     // Chest counter-rotates against the pelvis and leans into the walk; the head stays level, looking ahead (and into
     // turns), or around now and then standing
     const breathe = Math.sin(this.time * 1.7) * 0.008 * idle;
+    // social: talking people lean in a little and shake with a laugh now and then (about every 9-13 s, for ~1 s); phone
+    // users hunch over, leaners sit back
+    const talk = this.talkAmt * idle, phone = this.phoneAmt * idle, lounge = this.leanAmt * idle;
+    const lp = (this.time * (0.085 + 0.02 * hash01(this.seed + 3.1)) + hash01(this.seed)) % 1;
+    const laugh = talk * smooth(0, 0.02, lp) * (1 - smooth(0.08, 0.11, lp));
+    const laughShake = laugh * Math.sin(this.time * 17) * 0.025;
     _qChest.copy(_qPelvis)
       .multiply(qY(_q, this.shoulderYaw - this.pelvisYaw - 1.2 * this.pelvisYaw))
-      .multiply(qX(_q, 0.015 + 0.03 * g + 0.14 * run + breathe))
+      .multiply(qX(_q, 0.015 + 0.03 * g + 0.14 * run + breathe + 0.05 * talk + 0.12 * phone - 0.1 * lounge - 0.1 * laugh + laughShake))
       .multiply(qZ(_q, -0.8 * this.pelvisRoll));
     this.writeBone(BONE.CHEST, _qChest, this.jointFrom(BONE.PELVIS, BONE.CHEST, _qPelvis, _pelvis, _chest));
-    const look = Math.sin(this.time * 0.37 + this.seed) * 0.25 * idle * idle;
-    qY(_qa, yaw + this.headTurn + look).multiply(qX(_q, 0.05 - 0.1 * run));
+    const look = Math.sin(this.time * 0.37 + this.seed) * 0.25 * idle * idle * (1 - phone);
+    // talking: the head turns between the others (a slow, uneven sweep), nodding as it goes; a glance at the player
+    const sweepNow = Math.sin(this.time * 0.9 + this.seed * 2.1) + 0.5 * Math.sin(this.time * 2.3 + this.seed);
+    const headYaw = look + talk * this.sweep * sweepNow + this.lookAmt * this.lookYaw;
+    const headPitch = 0.05 - 0.1 * run + 0.08 * talk * Math.sin(this.time * 3.1 + this.seed) + 0.5 * phone
+      + 0.1 * lounge * Math.sin(this.time * 0.5 + this.seed) - 0.45 * laugh;
+    qY(_qa, yaw + this.headTurn + headYaw).multiply(qX(_q, headPitch));
     this.writeBone(BONE.HEAD, _qa, this.jointFrom(BONE.CHEST, BONE.HEAD, _qChest, _chest, _v));
 
     // Arms swing against the legs, a little behind them (elbows bend more on the forward swing, ~90 degrees running).
@@ -1770,12 +1790,18 @@ class PersonRig {
     for (let i = 0; i < 2; i++) {
       const side = SIDES[i];
       const sw = -side * this.arm * swingAmp;
-      const flex = lerp(0.06 + (sw > 0 ? sw : sw * 0.7) + idle * 0.02 + run * 0.1, 1.42, this.aim);
+      // talking: the hands gesture in bursts (each arm on its own beat); a phone in one hand held up, the other arm across
+      // the body; leaning: arms folded
+      const beat = Math.max(0, Math.sin(this.time * 1.3 + this.seed * 1.7 + i * 2.4));
+      const gest = talk * (0.25 + 0.75 * beat * beat) * (0.5 + 0.5 * Math.sin(this.time * 4.4 + i + this.seed));
+      const phoneArm = i === 0 ? phone : 0;
+      const flex = lerp(0.06 + (sw > 0 ? sw : sw * 0.7) + idle * 0.02 + run * 0.1 + 0.75 * gest + 0.55 * phoneArm
+        + 0.5 * laugh * (1 - i) + 0.35 * phone * i + 0.45 * lounge, 1.42, this.aim);
       const abduction = lerp(0.1 + (this.girth - 1) * 0.35 + run * 0.02, -0.22, this.aim);
       this.jointFrom(BONE.CHEST, LIMB.upperArm[i], _qChest, _chest, _shoulder);
       _qUpper.copy(_qChest).multiply(qZ(_q, side * (abduction - ARM_BIND_ABDUCTION))).multiply(qX(_q, -flex)).multiply(qY(_q, -side * 0.45 * run * (1 - this.aim)));
       this.writeBone(LIMB.upperArm[i], _qUpper, _shoulder);
-      const elbow = lerp(0.2 + 0.55 * Math.max(0, flex) + 0.1 * g + run * 1.0, 0.12, this.aim);
+      const elbow = lerp(0.2 + 0.55 * Math.max(0, flex) + 0.1 * g + run * 1.0 + 0.7 * gest + 1.1 * phoneArm + 0.5 * phone * i + 1.1 * lounge, 0.12, this.aim);
       this.jointFrom(LIMB.upperArm[i], LIMB.forearm[i], _qUpper, _shoulder, _v);
       this.writeBone(LIMB.forearm[i], _q2.copy(_qUpper).multiply(qX(_q, -elbow)), _v);
     }
