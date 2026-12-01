@@ -266,7 +266,7 @@ export function createPowerLines(scene, cameraSystem) {
       const near = dx * dx + dz * dz < RADIUS * RADIUS;
       let c = cells.get(k);
       if (c === undefined) {
-        if (!near || built) continue;
+        if (!near || built >= 3) continue;
         const t = performance.now();
         const g = buildCell(i, j, wireMat, poleMat);
         stats.ms += performance.now() - t; built++;
