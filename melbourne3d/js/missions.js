@@ -136,7 +136,7 @@ const MISSIONS = [
   },
   {
     id: 'M6', act: '2004', name: 'Tobacco Wars', call: ['Kaz', "They burnt my shop. Clarendon Street at Whiteman, in Southbank. Now."], giver: 'Kaz', crew: 'Broadmeadows', start: { place: 'CLAR_WHITE' }, reward: 5000,
-    cut: [['Kaz', 'The Nomads know it was us. They burnt our shop last night.'],
+    cut: [['Kaz', 'The Nomads know it was us. They burnt our shop last night.', 'talk_angry'],
       ['You', "That's not my fight."],
       ['Kaz', "It is now. Their stock is in a warehouse on the South Wharf, and so is the rest of Vince's book."],
       ['Kaz', 'Set the charge, grab the pages, then get well clear. Make it loud.']],
@@ -169,8 +169,8 @@ const MISSIONS = [
   {
     id: 'M8', act: '2004', name: 'Harbour Run', call: ['Kaz', "It's all coming down. Flinders Street at Queen. Hurry."], giver: 'Kaz', crew: 'Broadmeadows', start: { grid: ['Flinders St', 'Queen St'] }, reward: 10000,
     chain: true, begin: { card: ['FLINDERS STREET', 'Kestrel raided the Brighton house'], quick: true }, // (straight on from the café, five kilometres away)
-    cut: [['Kaz', 'Kestrel raided the Brighton house. They know the book is gone, and so do both crews.'],
-      ['Kaz', "There's a boat waiting off Harbour Esplanade. Be on it in two and a half minutes, or don't bother."]],
+    cut: [['Kaz', 'Kestrel raided the Brighton house. They know the book is gone, and so do both crews.', 'talk_nervous'],
+      ['Kaz', "There's a boat waiting off Harbour Esplanade. Be on it in two and a half minutes, or don't bother.", 'talk_angry']],
     steps: [
       { text: 'Get to the boat off Harbour Esplanade, Docklands!', at: { cross: ['HARBOUR ESPLANADE', 'COLLINS STREET'] }, r: 14, time: 150, ambush: { n: 3, weapons: ['uzi', 'pistol', 'm4'] } }
     ],
@@ -253,12 +253,12 @@ const MISSIONS = [
       [16, 'Davo', "Nico will be there. The nephew. He was twelve when you left and he's been angry about it ever since."],
       [30, 'Davo', "Don't let Vince pour for you. He does it to see if your hand shakes."]],
     cut: [['Vince', 'Twenty-two years, and you walk in at the primo. You always had manners.'],
-      ['Nico', "Manners. He left with your book, Zio. I remember."],
-      ['Vince', 'You were twelve. You remember gelato.'],
+      ['Nico', "Manners. He left with your book, Zio. I remember.", 'talk_angry'],
+      ['Vince', 'You were twelve. You remember gelato.', 'talk_cool'],
       ['Vince', "I'm dying, Callum. Slowly, which is the expensive way. When I go, Carlton goes to someone."],
-      ['Vince', "I'd rather it went to someone who sits still."],
+      ['Vince', "I'd rather it went to someone who sits still.", 'talk_cool'],
       ['You', "I didn't come back for Carlton."],
-      ['Vince', "Nobody comes back for Carlton. They come back, and it's still here."]],
+      ['Vince', "Nobody comes back for Carlton. They come back, and it's still here.", 'talk_cool']],
     outro: ['You', 'In Carlton, a promise to a dying man outranks a contract.'],
     steps: [
       { text: 'Shots from Lygon St! A white hatch is pulling away. Get in a car (F by any car, or the CAR button).', car: true,
@@ -410,7 +410,7 @@ const MISSIONS = [
           ['Sully', 'Someone who wants you in a cell, not in the river. I would start with who knew about tonight.']] } },
       { when: { davo_tails_kestrel: false }, text: 'A man steps out of the crowd.',
         talk: { who: 'Sully', at: { place: 'FEDSQ_PLAZA' }, lines: [
-          ['Sully', "Don't turn round. The name is Sully. Fifteen years in the job, twenty-one out of it, and I still know a raid when I see one go wrong."],
+          ['Sully', "Don't turn round. The name is Sully. Fifteen years in the job, twenty-one out of it, and I still know a raid when I see one go wrong.", 'talk_cool'],
           ['Sully', 'They knew which floorboard, Callum. Someone told them which floorboard.'],
           ['You', 'Someone inside.'],
           ['Sully', 'Someone who wants you in a cell, not in the river. I would start with who knew about tonight.']] } },
@@ -549,12 +549,12 @@ const MISSIONS = [
     begin: { card: ['BASS DROP', 'Under the CityLink · Punt Rd'], quick: true },
     ride: [[3, 'Kez', "It's in a car park under a freeway. In Melbourne that's called a venue."],
       [14, 'Kez', "The cops think it's a Pilates class. The Pilates class thinks it's a rave. Everyone's happy."]],
-    cut: [['Spud', 'Legend. Kez said you were coming. You have got to hear this. Actually you cannot, that is the problem.'],
+    cut: [['Spud', 'Legend. Kez said you were coming. You have got to hear this. Actually you cannot, that is the problem.', 'talk_excited'],
       ['You', 'Where is the music?'],
       ['Spud', "On a USB. Four years of sets. Rhys, my so-called roadie, grabbed it and legged it up Batman Ave to sell it to a bloke from Hawthorn."],
       ['You', 'Why Hawthorn?'],
-      ['Spud', 'Nobody in Hawthorn has ever danced. He thinks it is an investment.'],
-      ['Spud', "Get it back before the generator runs out of diesel. Rhys is slow. He's wearing a puffer jacket in this heat."]],
+      ['Spud', 'Nobody in Hawthorn has ever danced. He thinks it is an investment.', 'talk_excited'],
+      ['Spud', "Get it back before the generator runs out of diesel. Rhys is slow. He's wearing a puffer jacket in this heat.", 'talk_excited']],
     outro: ['Spud', 'The drop! Do you feel that in your chest? That is love, mate. Or the sub. Either way, free entry for life.'],
     steps: [
       { text: "Run Rhys down: he's on foot up Batman Ave by the river path, with the USB.", at: { place: 'RAVE_THIEF', kerb: true }, r: 6, time: 200,
