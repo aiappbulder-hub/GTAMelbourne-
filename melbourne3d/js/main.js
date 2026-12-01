@@ -1269,6 +1269,27 @@ async function initApp() {
   // Compile shaders behind the loading screen. Overlapping compileAsync() jobs keep compilation moving
   // while individual jobs yield to the browser.
   const COMPILE_POOL = 16;
+  // ?compilelog: per-batch compile times, summed by top-level scene object (jobs overlap, so they're wall times)
+  const COMPILE_LOG = new URLSearchParams(location.search).has('compilelog');
+  const compileLog = [];
+  const rootLabel = (o) => {
+    let r = o;
+    while (r.parent && r.parent !== scene) r = r.parent;
+    return r.name || r.type;
+  };
+  function logCompileTimes(stage, entries, wallMs) {
+    const byRoot = new Map();
+    for (const [ms, job] of entries) {
+      const k = rootLabel(job[0]);
+      const e = byRoot.get(k) || { ms: 0, n: 0 };
+      e.ms += ms; e.n++;
+      byRoot.set(k, e);
+    }
+    const roots = [...byRoot].sort((a, b) => b[1].ms - a[1].ms).map(([k, e]) => `${k} ${e.n}x ${Math.round(e.ms)}ms`);
+    const slow = entries.slice().sort((a, b) => b[0] - a[0]).slice(0, 12)
+      .map(([ms, job]) => `${rootLabel(job[0])}/${job[0].name || job[0].type}:${job[0].material?.type ?? 'multi'} ${Math.round(ms)}ms`);
+    console.log(`[compilelog] ${stage}: ${entries.length} batches in ${Math.round(wallMs)}ms wall. By root: ${roots.join(', ')}. Slowest: ${slow.join(', ')}`);
+  }
   const nextTask = () => (globalThis.scheduler?.yield ? globalThis.scheduler.yield() : new Promise((resolve) => setTimeout(resolve, 0)));
   async function precompileShaders() {
     await showLoadingStage('Preparing reflections and bloom...', 'postFX');
@@ -1329,13 +1350,17 @@ async function initApp() {
     const worker = async () => {
       while (next < jobs.length) {
         const job = jobs[next++];
+        const t0 = performance.now();
         for (const object of job) await compile(object);
+        if (COMPILE_LOG) compileLog.push([performance.now() - t0, job]);
         done++;
         if (loadingStatus) loadingStatus.textContent = `Compiling scene shaders... ${done} / ${jobs.length} batches`;
         setStageProgress(done / jobs.length);
       }
     };
+    const compileStart = performance.now();
     await Promise.all(Array.from({ length: COMPILE_POOL }, worker));
+    if (COMPILE_LOG) logCompileTimes('critical', compileLog, performance.now() - compileStart);
     renderer.setMRT(null);
     renderer.setRenderTarget(null);
     for (const o of culled) o.frustumCulled = true;
