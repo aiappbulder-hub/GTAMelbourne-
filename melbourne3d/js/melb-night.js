@@ -6,6 +6,9 @@ import { uniform, vec3, color as tslColor } from 'three/tsl';
 import { terrainHeight, drapeGeometry } from './terrain.js';
 import { REAL_BUILDINGS } from './city-buildings.js';
 import { QUALITY } from './quality.js';
+import { createCafeProps, PROPS_ON } from './cafe-props.js';
+import { phGround, PH_ON } from './pbr.js';
+import { texture, vec4 } from 'three/tsl';
 
 const LOW = QUALITY === 'low';
 
@@ -201,6 +204,11 @@ export function createMelbNight({ scene, lightingSystem }) {
     drapeGeometry(g, { maxEdge: 6, lift: SW_TOP + 0.015 });
     g.computeVertexNormals();
     const mat = new THREE.MeshStandardNodeMaterial({ map: stone, roughness: 0.55 });
+    if (PH_ON) { // Poly Haven stone paving detail (js/pbr.js), fading out with distance
+      const ph = phGround('stone', 1.6, 0.8, 0.8, 20, 70);
+      mat.colorNode = vec4(texture(stone).rgb.mul(ph.colorRatio), 1.0);
+      mat.roughnessNode = ph.roughRatio.mul(0.55);
+    }
     mat.polygonOffset = true; mat.polygonOffsetFactor = -1; mat.polygonOffsetUnits = -2;
     const ground = new THREE.Mesh(g, mat);
     ground.receiveShadow = true;
@@ -224,7 +232,15 @@ export function createMelbNight({ scene, lightingSystem }) {
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(1, 1, 1), pv = new THREE.Vector3();
   inst(bulbGeo, glowMat(0xffc870), bulbAt, ([x, y, z]) => pv.set(x, ty(x, z) + y, z));
   inst(binGeo, binMat, binAt, ([x, z]) => pv.set(x, ty(x, z) + 0.55, z));
-  inst(tabGeo, tabMat, tabAt, ([x, z]) => pv.set(x, ty(x, z), z));
+  if (PROPS_ON) {
+    // Poly Haven cafe table + two chairs (and a chalkboard beside every second one), js/cafe-props.js
+    const props = createCafeProps();
+    tabAt.forEach(([x, z], i) => {
+      props.add('cafe', x, ty(x, z), z, (i * 1.9) % 6.28);
+      if (i % 2 === 0) { const bx = x + (i % 4 === 0 ? 1.0 : -1.0), bz = z + 1.5; props.add('board', bx, ty(bx, bz), bz, Math.PI); }
+    });
+    props.commit(lanes);
+  } else inst(tabGeo, tabMat, tabAt, ([x, z]) => pv.set(x, ty(x, z), z));
   lanes.userData.box = { x0: lx0, x1: lx1, z0: lz0, z1: lz1 };
 
   // ---------- Crown fire pillars ----------

@@ -1,0 +1,4 @@
+Source: https://polyhaven.com/a/utility_box_02
+Author: James Ray Cock
+Licence: CC0 1.0
+Processing: 1k glTF, normal/ARM maps dropped, colour map 512 px JPG, simplified (meshopt) and quantised, repacked as GLB.

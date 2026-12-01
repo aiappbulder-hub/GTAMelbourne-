@@ -21,6 +21,7 @@ import { terrainHeight, liftInstances } from './terrain.js';
 import { REAL_TREES } from './city-trees.js';
 import { freewayClearance } from './freeway-footprint.js';
 import { placeStreetTrees } from './tree-placements.js';
+import { createCafeProps } from './cafe-props.js';
 import { pavedPlazaRects, centralParkClearings, parkTreeSites, parkLampSites } from './city-grid.js';
 
 // Instanced street furniture, traffic signals, trees and nearby light pools.
@@ -739,6 +740,59 @@ function buildStreetDetails(scene, colliders = []) {
   });
   mailboxInst.instanceMatrix.needsUpdate = true;
   group.add(mailboxInst);
+
+  // =========================================================================
+  // 6b. POLY HAVEN CAFE TABLES, CHALKBOARDS AND UTILITY BOXES (CC0, js/cafe-props.js): instanced, CBD first
+  //     Tables + chalkboards sit mid-block on the footpath (never within 14 m of a corner, so crossings and ramps stay
+  //     clear); utility boxes stand 4 m from a corner against the kerb side. All verified with isOnSidewalk.
+  // =========================================================================
+  if (IS_MELBOURNE) {
+    const SW_TOP = 0.22; // the footpath slab's top (js/city-grid.js)
+    const cafeSites = [], boxSites = [];
+    for (const b of BLOCKS || []) {
+      if (!b || !b.poly || b.poly.length < 3 || b.median || b.park > 0.6) continue;
+      const poly = b.poly;
+      for (let i = 0; i < poly.length; i++) {
+        const p0 = poly[i], p1 = poly[(i + 1) % poly.length];
+        const dx = p1.x - p0.x, dz = p1.z - p0.z, len = Math.hypot(dx, dz);
+        if (len < 30) continue;
+        const ux = dx / len, uz = dz / len;
+        const mx = (p0.x + p1.x) * 0.5, mz = (p0.z + p1.z) * 0.5;
+        let inx = -uz, inz = ux;
+        if (blockAt(mx + inx * 1.6, mz + inz * 1.6) !== b) { inx = uz; inz = -ux; }
+        if (blockAt(mx + inx * 1.6, mz + inz * 1.6) !== b) continue;
+        if (blockAt(mx - inx * 2.5, mz - inz * 2.5)) continue; // must front an open roadway
+        const yaw = Math.atan2(-inx, -inz); // model +Z points out to the street
+        const h = hashPos(mx, mz, 11);
+        const dC = Math.hypot(mx, mz - 150); // distance from the CBD
+        // a table pair + chalkboard on roughly one edge in four
+        if (len >= 40 && h > 0.72) {
+          const f = 0.35 + hashPos(mx, mz, 5) * 0.3;
+          const cx = p0.x + dx * f + inx * 2.5, cz = p0.z + dz * f + inz * 2.5;
+          if (isOnSidewalk(cx, cz, 1.4) && isClearOfPoles(cx, cz, 3.0)) cafeSites.push({ d: dC, cx, cz, ux, uz, yaw, inx, inz });
+        }
+        // utility box 4 m from the first corner of some edges
+        if (hashPos(mx, mz, 23) > 0.6) {
+          const bx = p0.x + ux * 4 + inx * 0.9, bz = p0.z + uz * 4 + inz * 0.9;
+          if (isOnSidewalk(bx, bz, 0.7) && isClearOfPoles(bx, bz, 2.0)) boxSites.push({ d: dC, bx, bz, yaw });
+        }
+      }
+    }
+    cafeSites.sort((a, c) => a.d - c.d);
+    boxSites.sort((a, c) => a.d - c.d);
+    const props = createCafeProps();
+    for (const c of cafeSites.slice(0, 40)) {
+      for (const k of [-1.1, 1.1]) {
+        const tx = c.cx + c.ux * k, tz = c.cz + c.uz * k;
+        props.add('cafe', tx, terrainHeight(tx, tz) + SW_TOP, tz, c.yaw + (k > 0 ? 0.4 : -0.3));
+      }
+      const bx = c.cx + c.ux * 3.0 + c.inx * 0.3, bz = c.cz + c.uz * 3.0 + c.inz * 0.3;
+      if (isOnSidewalk(bx, bz, 0.6)) props.add('board', bx, terrainHeight(bx, bz) + SW_TOP, bz, c.yaw);
+    }
+    for (const c of boxSites.slice(0, 40)) props.add('box', c.bx, terrainHeight(c.bx, c.bz) + SW_TOP, c.bz, c.yaw);
+    props.commit(group);
+    group.userData.cafeProps = props.counts();
+  }
 
   // =========================================================================
   // 7. LUSH TREES: PARKS & PLAZAS, CENTRAL PARK WOODLANDS, AVENUE & CROSS-STREET TREES
