@@ -1259,12 +1259,15 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     // The next line follows as soon as this one has really ended (the clip's `ended`, or the browser voice's `end`) plus a
     // short breath (GAP; longer after a question). `auto` is only the fallback if no end is ever reported.
     const mine = cut, k = cut.k;
+    cut.lineT = 0; cut.dur = 0; cut.ended = false;
     voices?.preload?.(cut.lines.slice(k, k + 3).map((l) => l[1]));
     const said = voices?.sayText(line, { subtitle: false, who, onEnd: (ok) => {
       if (!ok || cut !== mine || cut.k !== k) return;
+      cut.ended = true;
       cut.auto = 1e9; // (the timer below moves it on, not the frame count)
       setTimeout(() => { if (cut === mine && cut.k === k) advanceCut(); }, lineGap(line) * 1000);
     } });
+    cut.dur = said ? said.duration : 0.8 + line.length / 14 - 1;
     cut.auto = said ? said.duration * (said.speech ? 1.4 : 1) + 1.2 : 0.8 + line.length / 14; // (no voice at all: time to read it)
   }
   function advanceCut(skip = false) {
@@ -1568,6 +1571,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     }
     if (skipSure > 0) { skipSure -= dt; if (skipSure <= 0) skipSure = 0; }
     paintSkipJob();
+    if (cut) cut.lineT = (cut.lineT || 0) + dt;
     if (cut && cut.auto > 0) { cut.auto -= dt; if (cut.auto <= 0) advanceCut(); }
     if (bigT > 0) { bigT -= dt; if (bigT <= 0) elBig.style.opacity = '0'; }
     if (subT > 0) { subT -= dt; if (subT <= 0) elSub.textContent = ''; }
@@ -1595,13 +1599,19 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
         const acts = cut ? cutActions() : null;
         if (acts && acts.player !== cut.playerAct) { cut.playerAct = acts.player; cast.setPlayerAction(acts.player); }
         cast.setGiver(cut?.who || def.giver, at, p, acts && acts.giver, dt);
+        // who is talking to whom (heads turn to the speaker, the listeners nod: js/people.js convoLayer)
+        if (cut) {
+          const [who, text, given] = cut.lines[cut.k], giverName = cut.who || def.giver;
+          cast.setConversation({ k: cut.k, speaker: who, addressee: who === 'You' ? giverName : 'You', mood: moodOf(who, text, given), question: /\?\s*$/.test(text),
+            lineT: cut.lineT || 0, left: cut.ended ? 0 : Math.max(0, (cut.dur || 3) - (cut.lineT || 0)) });
+        } else cast.setConversation(null);
         // and whoever stands with them
         for (const [who, q] of Object.entries(cut?.spots || {})) {
           const key = `cut_${who}`;
           cutExtras.add(key);
           cast.setActor(key, STORY_CAST[who], { ...q, heading: Math.atan2(p.x - q.x, p.z - q.z), ease: 7 }, acts.extra === who ? acts.mood : 'listen');
         }
-      } else cast.setGiver(null);
+      } else { cast.setGiver(null); cast.setConversation?.(null); }
       if (!cut && cutExtras.size) hideCutExtras();
       // Davo on the kerb outside the pub (the first job), waving the player down; picked up, he's in the car
       const step = mission && !cut && mission.si >= 0 ? mission.def.steps[mission.si] : null;
