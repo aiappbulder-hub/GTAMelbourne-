@@ -134,3 +134,10 @@ them; the rest of the game is GPL-3.0).
   the panel states, thresholds and dynamics from js/game.js adapted into js/car-damage.js.
 - Car models: the lofted convertible and the sedan, pickup and van traffic shapes from js/car.js and js/traffic.js, rebuilt
   as merged geometry with our materials in js/rcc-cars.js (their MIT notice is at the top of that file).
+
+## Talking, listening and phone body language (assets/ara/talk-clips.glb)
+
+- Project: Universal Animation Library and Universal Animation Library 2 by Quaternius, https://quaternius.itch.io/universal-animation-library and
+  https://quaternius.itch.io/universal-animation-library-2. Licence: CC0 1.0.
+- Clips used, retargeted onto the Ara rig by tools/ara/retarget_ual.py: Idle_Talking_Loop, Sitting_Talking_Loop (UAL 1);
+  Idle_FoldArms_Loop, Idle_No_Loop, Yes, Idle_TalkingPhone_Loop (UAL 2).
