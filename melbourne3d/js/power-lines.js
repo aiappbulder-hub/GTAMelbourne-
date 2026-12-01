@@ -173,6 +173,8 @@ function nearestWall(x, z, r) {
 
 // Poles of one road, deterministic from the road itself so every cell sees the same ones
 const roadPoles = new Map();
+const DBG = { base: 0, kept: 0, district: 0, area: 0, spansTotal: 0, spansCross: 0, spansLong: 0 };
+const districts = {};
 function pickVariant(id, k) { const h = hash(id, k, 9.9); return h < 0.55 ? 0 : h < 0.75 ? 1 : h < 0.9 ? 2 : 3; }
 function polesOf(road) {
   let list = roadPoles.get(road.id);
@@ -191,7 +193,10 @@ function polesOf(road) {
       const nx = -uz * side, nz = ux * side; // from the centreline out to the pole
       const off = w / 2 + KERB_GAP;
       const x = cx + nx * off, z = cz + nz * off;
-      const ok = !inHoddle(x, z) && !NO_POWER.has(districtAt(x, z)) && !inArea(x, z) && !anyNear(nodeGrid, cx, cz, 14) && !anyNear(tramGrid, x, z, 10) && !inBuilding(x, z, 1.2);
+      const base = !inHoddle(x, z) && !anyNear(nodeGrid, cx, cz, 14) && !anyNear(tramGrid, x, z, 10) && !inBuilding(x, z, 1.2);
+      const dist = districtAt(x, z), isD = NO_POWER.has(dist), isA = base && !isD && inArea(x, z);
+      if (base) { DBG.base++; if (isD) { DBG.district++; districts[dist] = (districts[dist] || 0) + 1; } else if (isA) DBG.area++; else DBG.kept++; }
+      const ok = base && !isD && !isA;
       // local +x (towards the road) = (-nx, -nz): rotation about Y by yaw maps +x to (cos, -sin)
       if (ok) list.push({ x, z, yaw: Math.atan2(nz, -nx), vx: -nx, vz: -nz, variant: pickVariant(id, k), k, y: terrainHeight(x, z) - 0.1 });
       k++;
@@ -232,6 +237,8 @@ function buildCell(i, j, wireMat, poleMat) {
       const q = list[n + 1];
       if (q && q.k - p.k <= 2) {
         const d = Math.hypot(q.x - p.x, q.z - p.z);
+        if (d >= MAX_SPAN) DBG.spansLong++;
+        else { DBG.spansTotal++; if (crossesBuilding([p.x, 0, p.z], [q.x, 0, q.z])) DBG.spansCross++; }
         if (d < MAX_SPAN && !crossesBuilding([p.x, 0, p.z], [q.x, 0, q.z])) {
           const B = VARIANTS[q.variant].attach;
           const sag = Math.min(1.5, 0.55 + 0.45 * (d / 40) ** 2);
@@ -314,5 +321,16 @@ export function createPowerLines(scene, cameraSystem) {
     }
   };
   requestAnimationFrame(tick);
-  return { stats, root };
+  // Debug: build every cell within r of (x, z) now and report the counts and skip reasons
+  const debugCount = (x, z, r) => {
+    if (!roadCells) prepare();
+    roadPoles.clear(); for (const k in DBG) DBG[k] = 0; for (const k in districts) delete districts[k];
+    let poles = 0;
+    for (let i = cellOf(x - r); i <= cellOf(x + r); i++) for (let j = cellOf(z - r); j <= cellOf(z + r); j++) {
+      const g = buildCell(i, j, wireMat, poleMat);
+      if (g) g.traverse((o) => { if (o.isInstancedMesh) poles += o.count; });
+    }
+    return { poles, ...DBG, districts: { ...districts } };
+  };
+  return { stats, root, debugCount };
 }
