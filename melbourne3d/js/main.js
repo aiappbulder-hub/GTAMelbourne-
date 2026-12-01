@@ -892,6 +892,10 @@ async function initApp() {
   if (gameplay) {
     const rcc = (await import('./rcc-cars.js')).buildConvertible();
     gameplay.addCar({ id: 'rcc-roadster', name: 'Red Clay Roadster', root: rcc.root, wheels: rcc.wheels, handling: [60, 7.4, 13], wheelbase: rcc.wheelbase, line: 'The Red Clay Roadster. Hold on to your hood.' });
+    // Earth Online's cars (MIT, js/eo-cars.js): the GLBs load the first time the car button reaches them. addCar inserts after the
+    // first car, so they go in last to first to cycle in list order.
+    const eo = await import('./eo-cars.js');
+    for (const d of [...eo.EO_CARS].reverse()) gameplay.addCar({ id: d.id, name: d.name, load: () => eo.loadEoCar(d), handling: d.handling, wheelbase: d.wheelbase, line: d.line });
   }
   // Car damage: hood and doors come off (js/car-damage.js). It listens to the same crash events as the audio.
   const carDamage = IS_MELBOURNE && gameplay ? (await import('./car-damage.js')).createCarDamage({

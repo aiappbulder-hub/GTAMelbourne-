@@ -308,6 +308,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
   const modelCache = new Map();
   async function loadCarModel(def) {
     if (modelCache.has(def.id)) return modelCache.get(def.id);
+    if (def.load && !def.root) { const built = await def.load(); def = { ...def, root: built.root, wheels: built.wheels }; } // (a model fetched on first use: js/eo-cars.js)
     if (def.root) {
       // a car built elsewhere (a BeamNG mod, js/car-mods.js): its body as it is, no wheels to turn
       const root = new THREE.Group();
@@ -2054,7 +2055,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     activeBody() { return riding === 'sports' ? sports.mesh : riding === 'taxi' ? carMesh : null; },
     /** One more of the player's cars ({ id, name, root, line, wheelbase }): in the car button's cycle from now on */
     addCar(def) {
-      CUSTOM_CARS.splice(Math.min(1, CUSTOM_CARS.length), 0, { id: def.id, name: def.name, root: def.root, drive: carSpecDrive(def.id, def.wheelbase ? { wheelbase: def.wheelbase } : {}) || (def.handling ? drive(...def.handling, { wheelbase: def.wheelbase || 2.8 }) : drive(54, 6.6, 11.5, { wheelbase: def.wheelbase || 2.8 })), wheels: def.wheels, line: def.line || `Your ${def.name}.` });
+      CUSTOM_CARS.splice(Math.min(1, CUSTOM_CARS.length), 0, { id: def.id, name: def.name, root: def.root, load: def.load, drive: carSpecDrive(def.id, def.wheelbase ? { wheelbase: def.wheelbase } : {}) || (def.handling ? drive(...def.handling, { wheelbase: def.wheelbase || 2.8 }) : drive(54, 6.6, 11.5, { wheelbase: def.wheelbase || 2.8 })), wheels: def.wheels, line: def.line || `Your ${def.name}.` });
     },
     /** The player's parked sports car (or the parked taxi), for the player on foot to bump into */
     sportsBox() {
