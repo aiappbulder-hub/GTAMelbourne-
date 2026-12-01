@@ -1017,7 +1017,7 @@ function createPedestrianSystem(network, { player, nearEdges, nearSignals, mayCr
       members.push(q);
     }
     startChat(members, 20);
-    for (const m of members) m.rig.placed = false;
+    for (const m of members) { m.x = m.ax + m.ux * m.t + m.uz * m.lineCur; m.z = m.az + m.uz * m.t - m.ux * m.lineCur; m.rig.placed = false; }
     return members;
   }
   function forceActivity(x, z, kind = 'phone', exclude = []) {
