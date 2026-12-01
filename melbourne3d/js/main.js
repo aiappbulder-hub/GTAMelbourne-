@@ -231,6 +231,7 @@ async function initApp() {
   }
 
   const cameraSystem = new CameraSystem(renderer.domElement, controllerManager);
+  import('./power-lines.js').then((m) => { window.__power = m.createPowerLines(scene, cameraSystem); }); // suburban power poles and wires (?nopower skips)
   const touchControls = new TouchControls(controllerManager);
   const soundButton = document.getElementById('btn-sound');
   const audioSystem = new CityAudioSystem({ controllerManager, trafficSystem, highwayTraffic, streetDetails }, {
