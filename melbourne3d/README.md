@@ -52,6 +52,8 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
 
 ## Game
 
+- **Car handling** (`js/vehicle-specs.js`): every player car has a spec modelled on a comparable real car (taxi = Camry, Barrina = Golf GTI, Comodo = Commodore SS, police = Falcon XR6 Turbo, ute = Ranger, Territorial = Carnival van, Roadster = BMW Z4, Clubbie = Audi R8), tuned so 0-100 on the speedo and the 100-0 braking distance match its road-test figures (braking scaled by the speedo factor, see the file's header). Weight transfer: the nose dips under braking, the tail squats on the throttle and the body rolls out of corners (more in the ute and van). Rain cuts tyre grip 30% and brake bite 35% (`roadState.wet`, set by the weather in `js/lighting.js`). **Space is the handbrake**: the wheels lock and the tail steps out in a corner. `tools/melbourne/test-handling.cjs` checks each car (`measure-handling.cjs` prints the figures).
+
 - **Bikies** (`js/bikies.js`): a pack of 4-6 chopper riders rides the main roads in free roam (one pack at a time, every few
   minutes, never during a job). A virtual leader follows the road network's lanes and each bike follows its trail in a
   staggered formation. Shoot at them, hit one, punch one or ram a bike and the pack turns hostile: they pull up, get off and

@@ -23,6 +23,7 @@ import { SunLight } from 'three/addons/lights/SunLight.js';
 import { SunLightNode } from 'three/addons/lights/SunLightNode.js';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { cityUniforms } from './tsl-materials.js';
+import { roadState } from './vehicle-specs.js';
 
 // Poly Haven CC0 HDRIs (assets/hdri/CREDITS.md) used as image-based lighting only; the procedural sky stays the backdrop.
 // gain rescales each map's own brightness against the preset's envIntensity.
@@ -338,6 +339,7 @@ class LightingSystem {
     cityUniforms.uSkySunDir.value.copy(p.sunDir);
     cityUniforms.uInteriorGlow.value = p.interiorGlow;
     cityUniforms.uRoadWetness.value = Math.max(p.roadWetness, w.wet);
+    roadState.wet = w.wet; // (the player's cars lose grip on wet roads, js/vehicle-specs.js)
     cityUniforms.uCanyonBounce.value = p.canyonBounce;
 
     this.baseEnvIntensity = p.envIntensity * w.env;
