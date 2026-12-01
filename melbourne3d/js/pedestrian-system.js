@@ -1020,8 +1020,8 @@ function createPedestrianSystem(network, { player, nearEdges, nearSignals, mayCr
     for (const m of members) m.rig.placed = false;
     return members;
   }
-  function forceActivity(x, z, kind = 'phone') {
-    const p = nearestOnFootpath(x, z);
+  function forceActivity(x, z, kind = 'phone', exclude = []) {
+    const p = nearestOnFootpath(x, z, exclude);
     if (!p) return null;
     leaveConversation(p);
     p.activity = kind;
