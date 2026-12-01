@@ -184,7 +184,7 @@ export function buildStreetFurniture(scene) {
       }
       if (!side) continue;
       const nx = -tz * side, nz = tx * side; // across the road to the footpath
-      stopSpots.push([cx, cz]);
+      stopSpots.push([cx, cz, Math.atan2(tx, tz), side]);
       const cbd = Math.hypot(cx, cz - 150) < CBD_R * 1.1;
       const yaw = Math.atan2(-nz, nx); // local +X -> (nx, nz)
       if (cbd) {
@@ -278,6 +278,7 @@ export function buildStreetFurniture(scene) {
   const counts = { tramShelters: tramStops.shelter, tramPoles: tramStops.pole, bench: nBench, bin: nBin, hoop: nHoop, fountain: nFount, wheelie: nWheel, busShelter: nBus, instances: Object.values(list).reduce((s, a) => s + a.length, 0), cells: meshes.length, triangles };
   console.info('[street-furniture]', JSON.stringify(counts));
   group.userData.counts = counts;
+  group.userData.stops = stopSpots; // [x, z, track heading, side] (for tests and screenshots)
 
   let tick = 0;
   // hide cells beyond the draw distance (four times a second is plenty)
