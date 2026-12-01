@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import {
-  float, vec2, vec3, vec4, texture, positionWorld, normalWorldGeometry, cameraViewMatrix,
+  float, uniform, vec2, vec3, vec4, texture, positionWorld, normalWorldGeometry, cameraViewMatrix,
   abs, step, mix, clamp, sign, normalize, length, smoothstep, cameraPosition
 } from 'three/tsl';
 import { QUALITY, HEAVY_FX } from './quality.js';
@@ -40,6 +40,9 @@ const MEAN = {
 export const PH_ON = typeof location === 'undefined' || !new URLSearchParams(location.search).has('notex');
 const PH_FULL = PH_ON && QUALITY !== 'low';
 const PH_BASE = new URL('../assets/textures/polyhaven/', import.meta.url).href;
+// Runtime master strength of the Poly Haven layer (1 = on); window.__phMix.value = 0 turns it off live for before/after shots
+const phMix = uniform(1);
+if (typeof window !== 'undefined') window.__phMix = phMix;
 const PH = {
   asphalt: ['asphalt_02', [0.112, 0.11, 0.098], 0.77],
   stone: ['cobblestone_pavement', [0.151, 0.126, 0.099], 0.944],
@@ -109,14 +112,14 @@ export function phGround(key, metres, strength = 0.8, normalK = 0.8, fadeNear = 
   const [slug, mc, mr] = PH[key];
   const uv = positionWorld.xz.div(metres);
   const fade = float(1.0).sub(smoothstep(fadeNear, fadeFar, length(positionWorld.sub(cameraPosition))));
-  const k = fade.mul(strength);
+  const k = fade.mul(strength).mul(phMix);
   const c = texture(loadTex(slug, 'color', PH_BASE), uv).rgb;
   const ratio = clamp(c.div(vec3(mc[0], mc[1], mc[2])), 0.3, 2.4);
   const out = { colorRatio: mix(vec3(1.0), ratio, k), roughRatio: float(1.0), normalDelta: vec3(0.0) };
   if (PH_FULL) {
     const r = texture(loadTex(slug, 'rough', PH_BASE), uv).r;
     out.roughRatio = mix(float(1.0), clamp(r.div(mr), 0.5, 1.5), k);
-    const n = texture(loadTex(slug, 'normal', PH_BASE), uv).rg.mul(2.0).sub(1.0).mul(normalK).mul(fade);
+    const n = texture(loadTex(slug, 'normal', PH_BASE), uv).rg.mul(2.0).sub(1.0).mul(normalK).mul(fade).mul(phMix);
     out.normalDelta = cameraViewMatrix.mul(vec4(vec3(n.x, 0.0, n.y), 0.0)).xyz;
   }
   return out;
