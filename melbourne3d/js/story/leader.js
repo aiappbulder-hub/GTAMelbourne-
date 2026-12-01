@@ -9,8 +9,8 @@ export function createLeader({ scene, controllerManager, cast = null }) {
   async function loadModel(file, color) {
     if (!models.has(file)) {
       models.set(file, (async () => {
-        const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
-        return new GLTFLoader().loadAsync(new URL(`../../../models/custom/${file}.json`, import.meta.url).href);
+        const { gltfLoader } = await import('../gltf-loaders.js');
+        return gltfLoader.loadAsync(new URL(`../../../models/custom/${file}.json`, import.meta.url).href);
       })());
     }
     const gltf = await models.get(file);

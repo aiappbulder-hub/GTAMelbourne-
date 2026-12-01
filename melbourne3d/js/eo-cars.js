@@ -113,8 +113,8 @@ const cache = new Map();
 export function loadEoCar(def) {
   if (cache.has(def.id)) return cache.get(def.id);
   const p = (async () => {
-    const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
-    const gltf = await new GLTFLoader().loadAsync(`${BASE}${def.file}-lod${LOD}.glb`);
+    const { gltfLoader } = await import('./gltf-loaders.js');
+    const gltf = await gltfLoader.loadAsync(`${BASE}${def.file}-lod${LOD}.glb`);
     const root = gltf.scene;
     root.name = 'EoCar_' + def.id;
     const flat = new Map();

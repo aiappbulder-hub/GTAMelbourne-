@@ -87,8 +87,8 @@ export function createRace({ scene, controllerManager, missionSystem, teleportTo
   async function model(def) {
     if (!models.has(def.file)) {
       models.set(def.file, (async () => {
-        const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
-        return new GLTFLoader().loadAsync(new URL(`../../models/custom/${def.file}.json`, import.meta.url).href);
+        const { gltfLoader } = await import('./gltf-loaders.js');
+        return gltfLoader.loadAsync(new URL(`../../models/custom/${def.file}.json`, import.meta.url).href);
       })());
     }
     const gltf = await models.get(def.file);

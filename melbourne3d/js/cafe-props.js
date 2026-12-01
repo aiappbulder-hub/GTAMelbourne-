@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { gltfLoader } from './gltf-loaders.js';
 
 // Poly Haven CC0 street props (assets/props/, see CREDITS.md), lowest LOD: Outdoor Table Chair Set 01 (a table with two
 // chairs), Standing Chalkboard 01 and Utility Box 02, decimated to ~5k / 0.8k / 1.3k triangles with a 512 px colour map
@@ -15,7 +15,7 @@ const _cache = new Map();
 function loadProp(kind) {
   let p = _cache.get(kind);
   if (!p) {
-    p = new GLTFLoader().loadAsync(BASE + FILES[kind]).then((gltf) => {
+    p = gltfLoader.loadAsync(BASE + FILES[kind]).then((gltf) => {
       gltf.scene.updateMatrixWorld(true);
       const parts = []; // { geo, mat }: one entry per material, node transforms baked into the geometry
       gltf.scene.traverse((o) => {

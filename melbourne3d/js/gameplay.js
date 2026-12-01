@@ -321,8 +321,8 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
       modelCache.set(def.id, entry);
       return entry;
     }
-    const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
-    const gltf = await new GLTFLoader().loadAsync(new URL(`../../models/custom/${def.file}.json`, import.meta.url).href);
+    const { gltfLoader } = await import('./gltf-loaders.js');
+    const gltf = await gltfLoader.loadAsync(new URL(`../../models/custom/${def.file}.json`, import.meta.url).href);
     const root = new THREE.Group();
     root.name = 'PlayerCar_' + def.id;
     root.rotation.order = 'YXZ';

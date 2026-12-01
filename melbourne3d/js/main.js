@@ -23,6 +23,7 @@ import { settings } from './settings.js';
 import { CityAudioSystem } from './audio-system.js';
 import { groundHooks, terrainHeight } from './terrain.js';
 import { freewayClearance } from './freeway-footprint.js';
+import { initGltfLoaders } from './gltf-loaders.js';
 
 // Saved player positions, per city (the frames differ)
 const PLAYER_STATE_KEY = IS_MELBOURNE ? 'melbourne-player-state' : 'nyc-player-state';
@@ -129,6 +130,7 @@ async function initApp() {
   };
 
   await renderer.init();
+  initGltfLoaders(renderer); // KTX2 textures: the GPU's compressed format
   markInit('renderer');
 
   // 2. Scene, atmosphere and lighting

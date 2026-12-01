@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { terrainHeight, drapeGeometry } from './terrain.js';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { gltfLoader } from './gltf-loaders.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GEO } from './geodata.js';
 import { Q } from './quality.js';
@@ -87,7 +87,7 @@ function buildTracks(group) {
 // One geometry per material, in the tram's own frame (the model is 13 m long along z)
 async function loadTramParts() {
   const url = new URL('../../models/custom/tram.json', import.meta.url).href;
-  const gltf = await new GLTFLoader().loadAsync(url);
+  const gltf = await gltfLoader.loadAsync(url);
   gltf.scene.updateMatrixWorld(true);
   const byMat = new Map();
   gltf.scene.traverse((o) => {
