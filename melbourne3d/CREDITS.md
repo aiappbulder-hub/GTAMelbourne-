@@ -22,6 +22,19 @@ re-compressed (colour, NormalGL normal and roughness maps only).
 | glass | Facade001 | glass curtain-wall panes on towers (styles 2-4), 1K | CC0 |
 | corrugated | CorrugatedSteel009 | corrugated iron roofs | CC0 |
 
+## Poly Haven ground textures and street props (assets/textures/polyhaven/, assets/props/)
+
+All CC0 1.0 (public domain) from Poly Haven (https://polyhaven.com). Per-file notes in each folder's `PROVENANCE.txt`.
+
+| Asset (Poly Haven slug) | Author | Used for |
+|---|---|---|
+| Asphalt 02 (asphalt_02) | Rob Tuytel | road detail layer (js/pbr.js phGround) |
+| Cobblestone Pavement (cobblestone_pavement) | Charlotte Baglioni | kerb and laneway paving detail |
+| Concrete Pavement (concrete_pavement) | Charlotte Baglioni | footpath detail |
+| Outdoor Table Chair Set 01 (outdoor_table_chair_set_01) | James Ray Cock | cafe tables, assets/props/cafe-set.glb (decimated, 512 px colour map only) |
+| Standing Chalkboard 01 (standing_chalkboard_01) | ParzivalCG | chalkboards, assets/props/chalkboard.glb |
+| Utility Box 02 (utility_box_02) | James Ray Cock | footpath utility boxes, assets/props/utility-box.glb |
+
 ## Roof shapes (js/roofs.js)
 
 Gabled, hipped and pyramidal roof construction is ported from Streets-GL (https://github.com/StrandedKitty/streets-gl),

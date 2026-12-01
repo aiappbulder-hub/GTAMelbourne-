@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import {
-  float, vec2, vec3, vec4, texture, positionWorld, normalWorldGeometry, cameraViewMatrix,
-  abs, step, mix, clamp, sign, normalize
+  float, uniform, vec2, vec3, vec4, texture, positionWorld, normalWorldGeometry, cameraViewMatrix,
+  abs, step, mix, clamp, sign, normalize, length, smoothstep, cameraPosition
 } from 'three/tsl';
 import { QUALITY, HEAVY_FX } from './quality.js';
 
@@ -34,20 +34,35 @@ const MEAN = {
   glass: [[0.061, 0.074, 0.087], 0.055]
 };
 
+// Poly Haven CC0 ground detail (assets/textures/polyhaven/, see CREDITS.md): asphalt_02, cobblestone_pavement and
+// concrete_pavement, blended into the road, footpath, kerb and laneway shaders as world-space detail that fades to the
+// procedural look with distance. On every tier (colour only on low); ?notex turns it off (before/after comparisons).
+export const PH_ON = typeof location === 'undefined' || !new URLSearchParams(location.search).has('notex');
+const PH_FULL = PH_ON && QUALITY !== 'low';
+const PH_BASE = new URL('../assets/textures/polyhaven/', import.meta.url).href;
+// Runtime master strength of the Poly Haven layer (1 = on); window.__phMix.value = 0 turns it off live for before/after shots
+const phMix = uniform(1);
+if (typeof window !== 'undefined') window.__phMix = phMix;
+const PH = {
+  asphalt: ['asphalt_02', [0.112, 0.11, 0.098], 0.77],
+  stone: ['cobblestone_pavement', [0.151, 0.126, 0.099], 0.944],
+  concrete: ['concrete_pavement', [0.217, 0.178, 0.136], 0.862]
+};
+
 const _loader = new THREE.TextureLoader();
 const _cache = new Map();
-function loadTex(name, file) {
+function loadTex(name, file, base = BASE) {
   const key = name + '/' + file;
-  let t = _cache.get(key);
+  let t = _cache.get(base + key);
   if (!t) {
-    t = _loader.load(BASE + key + '.jpg');
+    t = _loader.load(base + key + '.jpg');
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.colorSpace = file === 'color' ? THREE.SRGBColorSpace : THREE.NoColorSpace;
     t.anisotropy = 8;
     t.generateMipmaps = true;
     t.minFilter = THREE.LinearMipmapLinearFilter;
     t.magFilter = THREE.LinearFilter;
-    _cache.set(key, t);
+    _cache.set(base + key, t);
   }
   return t;
 }
@@ -86,4 +101,32 @@ export function pbrWall(name, metres, strength = 1.0, normalK = 0.8) {
 /** Add a layer's normal perturbation to an existing view-space normal. */
 export function pbrNormal(baseViewNormal, layer, amount = 1.0) {
   return normalize(baseViewNormal.add(layer.normalDelta.mul(amount)));
+}
+
+/**
+ * Poly Haven detail layer on the ground (same shape as pbrGround). `metres` per repeat; the layer fades out between
+ * `fadeNear` and `fadeFar` metres from the camera (ratios go to 1, normal to 0), so no tiling shows far away.
+ * Low tier samples the colour map only.
+ */
+export function phGround(key, metres, strength = 0.8, normalK = 0.8, fadeNear = 25, fadeFar = 90) {
+  const [slug, mc, mr] = PH[key];
+  const uv = positionWorld.xz.div(metres);
+  const fade = float(1.0).sub(smoothstep(fadeNear, fadeFar, length(positionWorld.sub(cameraPosition))));
+  const k = fade.mul(strength).mul(phMix);
+  const c = texture(loadTex(slug, 'color', PH_BASE), uv).rgb;
+  const ratio = clamp(c.div(vec3(mc[0], mc[1], mc[2])), 0.3, 2.4);
+  const out = { colorRatio: mix(vec3(1.0), ratio, k), roughRatio: float(1.0), normalDelta: vec3(0.0) };
+  if (PH_FULL) {
+    const r = texture(loadTex(slug, 'rough', PH_BASE), uv).r;
+    out.roughRatio = mix(float(1.0), clamp(r.div(mr), 0.5, 1.5), k);
+    const n = texture(loadTex(slug, 'normal', PH_BASE), uv).rg.mul(2.0).sub(1.0).mul(normalK).mul(fade).mul(phMix);
+    out.normalDelta = cameraViewMatrix.mul(vec4(vec3(n.x, 0.0, n.y), 0.0)).xyz;
+  }
+  return out;
+}
+
+/** Multiply two detail layers together (either may be null); returns null when both are. */
+export function combineLayers(a, b) {
+  if (!a || !b) return a || b || null;
+  return { colorRatio: a.colorRatio.mul(b.colorRatio), roughRatio: a.roughRatio.mul(b.roughRatio), normalDelta: a.normalDelta.add(b.normalDelta) };
 }
