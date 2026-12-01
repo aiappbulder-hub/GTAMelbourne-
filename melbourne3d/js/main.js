@@ -1307,6 +1307,7 @@ async function initApp() {
     if (IS_MELBOURNE) extraSpawnPoints.push((await import('./story/places.js')).PLACES.M1_PLAYER);
   }
   window.__city.deferredCompile = deferredCompile?.status ?? null;
+  window.__deferredCompile = deferredCompile; // (scripted checks)
   async function precompileShaders() {
     await showLoadingStage('Preparing reflections and bloom...', 'postFX');
     // An empty frame first: it sets up the post-processing chain, which configures the scene pass's render target
@@ -1507,6 +1508,7 @@ async function initApp() {
     audioSystem.update(dt, elapsed, cameraSystem.camera, lightingSystem.activePresetId === 'midnight');
     voices?.update(dt);
     if (warmedUp) updateSceneCulling(cameraSystem.camera.position); // the warm-up frame draws every chunk
+    deferredCompile?.update(cameraSystem.camera.position, now); // held meshes the camera reaches early (js/deferred-compile.js)
     if (warmedUp && freeways) freeways.update(cameraSystem.camera.position, dt);
     if (warmedUp && freeways) freewayRescue(dt);
     // Unlit lamps (intensity 0: daytime, or beyond the lamp pools' reach) leave the clustered light lists, so the light

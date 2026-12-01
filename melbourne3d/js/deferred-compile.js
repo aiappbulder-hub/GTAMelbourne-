@@ -15,12 +15,14 @@
 //   deferred.hold([player.position]);                        // before the critical compile: held meshes are skipped by it
 //   ... compile the critical set, render the first frame ...
 //   deferred.start({ target, mrt });         // after the first frame: compiles and reveals the rest
-//   deferred.status                          // { held, batches, compiled, done, ms }
+//   deferred.update(camera.position);        // per frame: shows held meshes the camera gets close to
+//   deferred.status                          // { held, batches, compiled, done, ms, forced }
 //
 // Not thread-safe (nothing in the browser main thread is): call from the main thread only.
 
 const DEFER_LAYER = 31;
 const DEFER_MASK = 1 << DEFER_LAYER;
+const SLICE_MS = 6; // main-thread time per slice of the background compile
 
 // Scene roots (by object name, anywhere up the parent chain) that never block the loading screen, wherever they are
 const DEFERRED_ROOTS = new Set([
@@ -34,7 +36,7 @@ const DEFERRED_PREFIXES = ['EoCar_', 'Rcc'];
 
 const isDrawable = (o) => o.isMesh || o.isLine || o.isPoints || o.isSprite;
 const nextIdle = () => new Promise((resolve) => {
-  if (globalThis.requestIdleCallback) requestIdleCallback(() => resolve(), { timeout: 120 });
+  if (globalThis.requestIdleCallback) requestIdleCallback(() => resolve(), { timeout: 50 });
   else setTimeout(resolve, 16);
 });
 const nextTask = () => (globalThis.scheduler?.yield ? globalThis.scheduler.yield() : new Promise((resolve) => setTimeout(resolve, 0)));
@@ -48,7 +50,7 @@ const nextTask = () => (globalThis.scheduler?.yield ? globalThis.scheduler.yield
  * @param {THREE.Object3D[]} [o.critical] - subtrees always compiled up front (the player's entities)
  * @param {number} [o.pool] - batches compiling at once after the loop has started
  */
-export function createDeferredCompile({ renderer, scene, camera, radius, critical = [], pool = 3 }) {
+export function createDeferredCompile({ renderer, scene, camera, radius, critical = [], pool = 4 }) {
   let spawnPoints = [];
   const held = []; // [object, its own layer mask]
   const savedMask = new Map();
@@ -120,7 +122,8 @@ export function createDeferredCompile({ renderer, scene, camera, radius, critica
         defer = dist * dist > radiusSq;
       }
       if (!defer) return;
-      held.push([o, o.layers.mask, dist]);
+      const sph = worldSphere(o);
+      held.push([o, o.layers.mask, dist, sph ? [sph.x, sph.z, sph.r] : null]);
       savedMask.set(o, o.layers.mask);
       o.layers.mask = DEFER_MASK;
     });
@@ -161,24 +164,37 @@ export function createDeferredCompile({ renderer, scene, camera, radius, critica
   /** Compiles the held meshes in the background (nearest first), revealing each batch when it's ready. */
   async function start({ target = null, mrt = null } = {}) {
     const t0 = performance.now();
-    // Batches like the critical compile's: meshes sharing a material share its shader (the first build serves the
-    // rest, and chunks marked sharesPipelineWith need no build of their own); instanced meshes compile alone
+    startedAt = t0;
+    // Batches by material: meshes sharing a material and a vertex layout share its shader, so one compile serves
+    // them all (the rest build their render objects on their first draw, from the cached shader)
     const jobs = new Map();
     for (const [o, , dist] of held) {
-      const key = o.isInstancedMesh || Array.isArray(o.material) ? o : o.material;
+      const key = Array.isArray(o.material) ? o : o.material;
       let job = jobs.get(key);
       if (!job) jobs.set(key, (job = { compile: [], reveal: [], dist }));
       job.dist = Math.min(job.dist, dist);
       job.reveal.push(o);
-      if (!o.userData.sharesPipelineWith || job.compile.length === 0) job.compile.push(o);
+      // one compile per vertex layout: the same material on another attribute set is another shader
+      const g = o.geometry;
+      const layout = (o.isInstancedMesh ? (o.instanceColor ? 'IC' : 'I') : o.isSkinnedMesh ? 'S' : o.isBatchedMesh ? 'B' : o.type) +
+        (g ? Object.keys(g.attributes).join() + (g.index ? '+i' : '') + Object.keys(g.morphAttributes).join() : '');
+      if (!(job.layouts ||= new Set()).has(layout)) {
+        job.layouts.add(layout);
+        job.compile.push(o);
+      }
     }
     const queue = [...jobs.values()].sort((a, b) => a.dist - b.dist);
     status.batches = queue.length;
     let next = 0;
+    let sliceStart = performance.now();
     const worker = async () => {
       while (next < queue.length) {
         const job = queue[next++];
-        await nextIdle();
+        // time-sliced: a few ms of compile starts, then the frame gets the main thread back
+        if (performance.now() - sliceStart > SLICE_MS) {
+          await nextIdle();
+          sliceStart = performance.now();
+        }
         for (const o of job.compile) await compile(o, target, mrt);
         for (const o of job.reveal) reveal(o);
         status.compiled++;
@@ -193,5 +209,29 @@ export function createDeferredCompile({ renderer, scene, camera, radius, critica
     console.log(`[defer] compiled ${status.compiled} deferred batches (${status.held} meshes) in ${status.ms}ms after the first frame`);
   }
 
-  return { hold, start, status, isHeld: (o) => savedMask.has(o) };
+  // Safety net, per frame (throttled): a held mesh the camera has come close to (a teleport while the background
+  // compile is still going) is shown now and compiles on its first draw (a hitch, not a hole in the city); after
+  // GIVE_UP_MS everything still held is shown the same way (a very slow GPU must not hide the traffic for minutes)
+  const GIVE_UP_MS = 30000;
+  let nextCheck = 0, startedAt = 0, gaveUp = false;
+  function update(cameraPosition, now = performance.now()) {
+    if (!startedAt || status.done || gaveUp || now < nextCheck || savedMask.size === 0) return;
+    nextCheck = now + 500;
+    if (now - startedAt > GIVE_UP_MS) {
+      gaveUp = true;
+      console.warn(`[defer] showing the ${savedMask.size} meshes still compiling after ${GIVE_UP_MS / 1000}s`);
+      for (const o of [...savedMask.keys()]) reveal(o);
+      return;
+    }
+    const { x, z } = cameraPosition;
+    let n = 0;
+    for (const [o, , , sph] of held) {
+      if (!sph || !savedMask.has(o)) continue;
+      const dx = sph[0] - x, dz = sph[1] - z, r = radius * 0.5 + sph[2];
+      if (dx * dx + dz * dz < r * r) { reveal(o); n++; }
+    }
+    if (n) status.forced = (status.forced || 0) + n;
+  }
+
+  return { hold, start, update, status, isHeld: (o) => savedMask.has(o) };
 }
