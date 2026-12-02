@@ -123,7 +123,7 @@
           <h1>GTA Melbourne</h1>
           <a class="repo-link" href="https://github.com/aiappbulder-hub/GTAMelbourne-" target="_blank" rel="noopener noreferrer" aria-label="GTA Melbourne on GitHub (opens in a new tab)">GitHub <span aria-hidden="true">↗</span></a>
         </div>
-        <div class="brand-subtitle">three.js · WebGPU · TSL · <span id="hud-fps" class="fps-ok">60</span> fps</div>
+        <div class="brand-subtitle"><span id="hud-ver"></span>three.js · WebGPU · TSL · <span id="hud-fps" class="fps-ok">60</span> fps</div>
       </div>
     </div>
   </header>
@@ -337,5 +337,9 @@
     </div>
   </section>
 
+  <script>
+    // the game's version: the newest service-worker cache (sw.js VERSION), shown in the title bar
+    try { caches.keys().then(function (k) { var n = k.map(function (c) { var m = /^gta-melb-v(\d+)$/.exec(c); return m ? +m[1] : 0; }); var v = Math.max.apply(null, n.concat(0)); if (v) document.getElementById('hud-ver').textContent = 'v' + v + ' \u00B7 '; }); } catch (e) {}
+  </script>
 </body>
 </html>
