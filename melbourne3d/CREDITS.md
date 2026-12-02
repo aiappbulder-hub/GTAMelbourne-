@@ -166,3 +166,10 @@ them; the rest of the game is GPL-3.0).
   WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
   COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
   OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+## Performance tuning ideas (js/quality.js, js/post-processing.js, js/main.js)
+
+Threejs-Punk (https://github.com/andersonmancini/threejs-punk), MIT, Copyright 2026 Anderson Mancini and Sunag. No code
+copied; the approach was used: a per-device performance profile (phones get a capped view, fewer actors, smaller shadow
+tiles, no extra AA passes), post effects (SSR, AO, bloom) at reduced resolution, a static pixel-ratio cap on Safari / iOS,
+and a one-way step-down of render quality when the frame rate stays low.
