@@ -432,8 +432,18 @@ function setupSceneCulling(scene, roots, shadow = null, extraRoots = []) {
 const state = { culled: [] };
 
 // Per frame (after the warm-up frame, which must see everything): hide the chunks beyond their cull distance
+// The distance test only needs redoing once the camera has moved a few metres (chunk cull distances are 150 m and more),
+// so the set of drawn chunks is cached until then. ?nocullcache tests every frame again.
+const CULL_REFRESH_SQ = 4 * 4;
+const CULL_CACHE = typeof location === 'undefined' || !new URLSearchParams(location.search).has('nocullcache');
+let lastCullX = Infinity, lastCullY = Infinity, lastCullZ = Infinity;
 function updateSceneCulling(cameraPosition) {
   const { x, y, z } = cameraPosition;
+  if (CULL_CACHE) {
+    const mx = x - lastCullX, my = y - lastCullY, mz = z - lastCullZ;
+    if (mx * mx + my * my + mz * mz < CULL_REFRESH_SQ) return;
+    lastCullX = x; lastCullY = y; lastCullZ = z;
+  }
   for (const c of state.culled) {
     const dx = c.x - x;
     const dy = c.y - y;
