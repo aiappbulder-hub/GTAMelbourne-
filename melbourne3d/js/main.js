@@ -6,7 +6,7 @@ import { ClusteredLighting } from 'three/addons/lighting/ClusteredLighting.js';
 import { getLocationLabel, isTypingInField, ROADS, NYC_LANDMARKS, TELEPORT_LOCATIONS } from './city-config.js';
 import { buildCityGrid, getStreetGroundHeight } from './city-grid.js';
 import { IS_MELBOURNE } from './city.js';
-import { Q, QUALITY, LITE, QUALITY_SOURCE, GPU_NAME, QUALITY_LEVELS, setQuality, MANUAL_QUALITY, LOW_FPS, lowerTier, reloadWithAutoQuality, applyTierLive, rememberAutoQuality } from './quality.js';
+import { Q, QUALITY, LITE, QUALITY_SOURCE, GPU_NAME, QUALITY_LEVELS, setQuality, MANUAL_QUALITY, LOW_FPS, DISTRESS_FPS, DISTRESS_SECS, reloadLowered, takeLoweredNotice, IS_SAFARI_IOS, lowerTier, reloadWithAutoQuality, applyTierLive, rememberAutoQuality } from './quality.js';
 import { buildCityBlocks } from './buildings.js';
 import { buildStreetDetails } from './street-details.js';
 import { createTrafficSystem, createHighwayTraffic } from './traffic.js';
@@ -316,7 +316,7 @@ async function initApp() {
     const sceneMRT = mrt({
       output: output,
       normal: normalView,
-      velocity: velocity,
+      ...(Q.postScale === 1 ? { velocity } : {}), // (phones skip TRAA, so no velocity target)
       metalRough: vec2(roughness.lessThan(maxSSRRoughness).select(metalness.mul(ssrFade), 0), roughness)
     });
     sceneMRT.setBlendMode('normal', new THREE.BlendMode(THREE.MaterialBlending));
@@ -333,7 +333,7 @@ async function initApp() {
       roughnessNode: scenePassMetalRough.g,
       camera: cameraSystem.camera
     });
-    ssrPass.resolutionScale = 0.5;
+    ssrPass.resolutionScale = 0.5 * Q.postScale; // half resolution (x0.75 more on phones)
     ssrPass.blurQuality = 1;
     ssrPass.maxDistance.value = 42;
     ssrPass.thickness.value = 0.85;
@@ -512,8 +512,31 @@ async function initApp() {
     else { notch--; govSteps[notch].up(); }
     return true;
   };
+  // Distress: the notches above need 10 s of normal frames and ignore stalls over 1 s, so a phone at 1-5 fps (and a manual
+  // High pick, which never changed tier) stayed stuck. Here every frame counts (up to 5 s each): once ~4 s of frames after
+  // an 8 s grace average under DISTRESS_FPS, drop one tier (reload, so effects and materials are rebuilt) and toast it
+  // after the reload. Manual picks are lowered too (saved as the player's choice); only automatic picks step back up.
+  const noGovern = new URLSearchParams(location.search).has('nogovern');
+  let distressClock = 0, distressT = 0, distressN = 0, lowered = false;
+  const distressFrame = (rawDt) => {
+    if (noGovern || lowered || rawDt <= 0 || !warmedUp) return;
+    distressClock += Math.min(rawDt, 5);
+    if (distressClock < 8) return;
+    distressT += Math.min(rawDt, 5); distressN++;
+    if (distressT < DISTRESS_SECS) return;
+    const fps = distressN / distressT;
+    distressT = 0; distressN = 0;
+    if (fps >= DISTRESS_FPS) return;
+    const next = lowerTier(curTier);
+    if (!next) return;
+    lowered = true;
+    if (MANUAL_QUALITY) reloadLowered(next);
+    else { try { sessionStorage.setItem('gta-melbourne-lowered', next); } catch { /* storage unavailable */ } reloadWithAutoQuality(next); }
+  };
+  { const n = takeLoweredNotice(); if (n) setTimeout(() => qToast(n), 9000); }
   /** Called every frame with the real frame time */
   const governorFrame = (rawDt) => {
+    distressFrame(rawDt);
     if (rawDt <= 0 || rawDt > 1) return; // a stall (tab switch, shader compile) says nothing about the steady rate
     govClock += rawDt;
     if (govClock < 10) return; // warm-up

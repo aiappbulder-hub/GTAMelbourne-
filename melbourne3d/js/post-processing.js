@@ -20,6 +20,7 @@ import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { smaa } from 'three/addons/tsl/display/SMAANode.js';
 import { traa } from 'three/addons/tsl/display/TRAANode.js';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
+import { Q } from './quality.js';
 
 // Scene-linear color grading and lens bloom, composed in the existing final render pass.
 
@@ -41,18 +42,18 @@ function createScreenEffects(scenePass, camera, tier) {
   if (tier === 'full' && !qs.has('nogtao')) { // GTAO at high only
     const normal = tier === 'full' ? scenePass.getTextureNode('normal') : null;
     const aoPass = ao(depth, normal, camera);
-    aoPass.resolutionScale = 0.5;
+    aoPass.resolutionScale = 0.5 * Q.postScale; // phones: smaller still (js/quality.js)
     aoPass.radius.value = 1.1;
     aoPass.thickness.value = 1.2;
     aoPass.distanceExponent.value = 1.3;
     aoPass.distanceFallOff.value = 0.8;
     aoPass.scale.value = 1.15;
-    aoPass.samples.value = tier === 'full' ? 12 : 8;
+    aoPass.samples.value = Q.postScale < 1 ? 8 : tier === 'full' ? 12 : 8;
     // Mix toward white so AO deepens contact areas without crushing midtones.
     const aoTerm = mix(float(1), aoPass.getTextureNode().r, 0.85);
     color = vec4(color.rgb.mul(aoTerm), color.a);
   }
-  if (!qs.has('noaa')) {
+  if (!qs.has('noaa') && Q.postScale === 1) { // (phones: no MSAA, SMAA or TRAA)
     color = tier === 'full' ? traa(color, depth, scenePass.getTextureNode('velocity'), camera) : smaa(color);
   }
   return color;
@@ -76,7 +77,7 @@ function createPostProcessing(renderer, sceneColor, reflections) {
   const bloomInput = vec4(exposed.mul(float(8.0).div(max(peak, 8.0))), 1.0);
   const bloomPass = bloom(bloomInput, 0.24, 0.40, 1.20);
   bloomPass.smoothWidth.value = 0.30;
-  bloomPass.setResolutionScale(0.35);
+  bloomPass.setResolutionScale(0.35 * Q.postScale);
 
   const outputNode = Fn(() => {
     const color = exposed.add(bloomPass.rgb).toVar();

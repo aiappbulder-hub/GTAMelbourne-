@@ -35,6 +35,10 @@ function detectGpu() {
 export const IS_MOBILE = typeof navigator !== 'undefined' && (/Android|iPhone|iPad|iPod|Mobile|Silk/i.test(navigator.userAgent || '') ||
   (typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches) || (navigator.maxTouchPoints || 0) > 1);
 
+export const IS_SAFARI_IOS = typeof navigator !== 'undefined' && (/iPhone|iPad|iPod/.test(navigator.userAgent || '') ||
+  (/^((?!chrome|android|crios|fxios|edg).)*safari/i.test(navigator.userAgent || '') && /Apple/.test(navigator.vendor || '')) ||
+  (/Macintosh/.test(navigator.userAgent || '') && (navigator.maxTouchPoints || 0) > 1));
+
 function choose() {
   const fromUrl = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('quality') : null;
   if (LEVELS.includes(fromUrl)) return { level: fromUrl, source: 'url', gpu: '' };
@@ -72,13 +76,22 @@ const SETTINGS = {
     cameraFar: 60000, fogScale: 1.0, cars: 200, buses: 12, peds: 340, treeLod: 1.0, treeDist: 1.0, cullScale: 1.0, viewDist: Infinity
   }
 };
+// Phone profile (IS_MOBILE with Medium or High picked by hand or remembered): High at desktop settings froze phones at
+// 1-5 fps (60 km view, 200 cars, 2048 shadows, MSAA, full post). So a phone gets a capped view (cameraFar matched), about
+// 60% of the desktop traffic and people, 1024 shadow tiles, no MSAA/TRAA and the SSR, AO and bloom buffers smaller still
+// (postScale: x0.75 on the 0.5 and 0.35 they already have). Desktop is unchanged. Ideas after Threejs-Punk's performanceProfile (MIT, see CREDITS.md).
+const PHONE = {
+  medium: { viewDist: 1800, cameraFar: 2200, cars: 78, buses: 5, peds: 144, shadowTile: 1024, antialias: false, postScale: 0.75 },
+  high: { viewDist: 2500, cameraFar: 3000, cars: 120, buses: 7, peds: 204, shadowTile: 1024, antialias: false, postScale: 0.75 }
+};
 const LITE_OVERRIDES = { viewDist: 1200, cullScale: 0.4, treeDist: 0.3 };
-export const Q = { ...SETTINGS[QUALITY], density: 1, shadowReach: 1, ...(LITE ? LITE_OVERRIDES : {}) }; // density: live traffic/pedestrian multiplier (frame-rate governor)
+export const Q = { ...SETTINGS[QUALITY], postScale: 1, density: 1, shadowReach: 1, ...(IS_MOBILE ? PHONE[QUALITY] : {}), ...(LITE ? LITE_OVERRIDES : {}) }; // density: live traffic/pedestrian multiplier (frame-rate governor)
 // Render scale is relative to the device pixel ratio (sharp on retina/phone screens): the tier value is a cap
 // (high 2, medium 1.5, low 1 = at least one pixel per CSS pixel); never below 0.75 CSS px, even when stepping down.
 const DPR = typeof window !== 'undefined' ? (window.devicePixelRatio || 1) : 1;
 function scaleFor(t) {
-  const cap = Math.min(t.pixelRatio, 1.5); // never above 1.5 even on High (phones and laptops)
+  let cap = Math.min(t.pixelRatio, 1.5); // never above 1.5 even on High (phones and laptops)
+  if (IS_SAFARI_IOS && cap > 1.25) cap = 1.25; // Safari / iOS: a static cap (Threejs-Punk: extra resolution freezes Safari)
   return { pixelRatio: cap === 1 ? 1 : Math.min(DPR, cap), minPixelRatio: IS_MOBILE ? 0.6 : t.minPixelRatio };
 }
 { const r = scaleFor(LITE ? { ...SETTINGS[QUALITY], ...LITE_OVERRIDES } : SETTINGS[QUALITY]); Q.pixelRatio = Math.max(1, r.pixelRatio); Q.minPixelRatio = r.minPixelRatio; }
@@ -87,6 +100,8 @@ export const HEAVY_FX = QUALITY === 'high';
 
 /** Manual pick (URL or the Graphics menu): never stepped down automatically */
 export const MANUAL_QUALITY = QUALITY_SOURCE === 'url' || QUALITY_SOURCE === 'saved';
+/** Distress: median fps under this for DISTRESS_SECS drops the tier (a manual pick too), see main.js */
+export const DISTRESS_FPS = 20, DISTRESS_SECS = 4;
 /** Sustained-low-fps threshold: 25 on phones, 40 elsewhere */
 export const LOW_FPS = IS_MOBILE ? 25 : 40;
 
@@ -96,6 +111,22 @@ export function rememberAutoQuality(level) {
 }
 /** The next tier down from `level`, or null */
 export function lowerTier(level) { const i = LEVELS.indexOf(level); return i > 0 ? LEVELS[i - 1] : null; }
+/** The player's pick was too heavy: save the lower tier as their choice and reload (main.js shows the toast once) */
+export function reloadLowered(level) {
+  try { localStorage.setItem(KEY, level); sessionStorage.setItem('gta-melbourne-lowered', level); } catch { /* storage unavailable */ }
+  const url = new URL(location.href);
+  url.searchParams.delete('quality');
+  location.href = url.toString();
+}
+/** The lowered-tier toast text to show after the reload (once), or '' */
+export function takeLoweredNotice() {
+  try {
+    const l = sessionStorage.getItem('gta-melbourne-lowered');
+    if (!l) return '';
+    sessionStorage.removeItem('gta-melbourne-lowered');
+    return `Too heavy for this device: lowered to ${l[0].toUpperCase()}${l.slice(1)}`;
+  } catch { return ''; }
+}
 /** Reload with an automatic tier (only for what cannot be applied live: high -> medium) */
 export function reloadWithAutoQuality(level) {
   rememberAutoQuality(level);
@@ -106,7 +137,8 @@ export function reloadWithAutoQuality(level) {
 /** Apply a tier's cheap settings live onto Q (view distance, fog, camera far, render scale, shadows flag) */
 export function applyTierLive(level) {
   const t = SETTINGS[level];
-  Object.assign(Q, { viewDist: t.viewDist, fogScale: t.fogScale, cameraFar: t.cameraFar, shadows: t.shadows, postFX: t.postFX, treeDist: t.treeDist, cullScale: t.cullScale });
+  const ph = IS_MOBILE ? (PHONE[level] || {}) : {};
+  Object.assign(Q, { viewDist: ph.viewDist ?? t.viewDist, fogScale: t.fogScale, cameraFar: ph.cameraFar ?? t.cameraFar, shadows: t.shadows, postFX: t.postFX, treeDist: t.treeDist, cullScale: t.cullScale });
   const r = scaleFor(t); Q.pixelRatio = Math.max(1, r.pixelRatio); Q.minPixelRatio = r.minPixelRatio;
 }
 
