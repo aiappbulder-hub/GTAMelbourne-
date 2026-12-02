@@ -1,6 +1,6 @@
 // Service worker: caches the game for fast repeat loads and offline start. Relative URLs only (works under /<repo>/melbourne3d/).
 // Bump VERSION on each deploy: old caches are deleted on activate, and skipWaiting + clients.claim apply the new worker at once.
-const VERSION = 'v56';
+const VERSION = 'v54';
 const CACHE = `gta-melb-${VERSION}`;
 const CDN = 'https://cdn.jsdelivr.net/';
 
@@ -39,7 +39,7 @@ self.addEventListener('fetch', (e) => {
     const path = url.pathname;
     if (req.mode === 'navigate' || path.endsWith('/') || path.endsWith('/index.html') || path.endsWith('/manifest.webmanifest') || path.endsWith('/sw.js')) {
       e.respondWith(networkFirst(req));
-    } else if (/\.(js|mjs|css|glb|gltf|bin|gz|json|png|jpe?g|webp|ktx2|wasm|hdr|exr|wav|mp3|ogg|m4a|svg|woff2?)$/i.test(path)) {
+    } else if (/\.(js|mjs|css|glb|gltf|bin|gz|json|png|jpe?g|webp|ktx2|hdr|exr|wav|mp3|ogg|m4a|svg|woff2?)$/i.test(path)) {
       e.respondWith(cacheFirst(req));
     }
   } else if (url.href.startsWith(CDN) && /\.m?js$/.test(url.pathname)) {

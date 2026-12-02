@@ -8,7 +8,7 @@
 //  - Story characters: Vince and Kaz wait at their jobs (on the phone) and talk through the cut scene.
 // Until the files load (or if they fail) everything stays as it was.
 import * as THREE from 'three/webgpu';
-import { gltfLoader } from './gltf-loaders.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { Q } from './quality.js';
 import { WEAPON_BY_ID, buildWeaponModel } from './weapons.js';
@@ -139,7 +139,7 @@ function calmSeat(clip) {
 }
 
 export function createCast({ scene, controllerManager }) {
-  const loader = gltfLoader;
+  const loader = new GLTFLoader();
   const templates = new Map(); // id → glTF scene
   const ownClips = new Map(); // id → its own clips by the game's names (Ara characters)
   const clips = { m: null, f: null }; // name → AnimationClip

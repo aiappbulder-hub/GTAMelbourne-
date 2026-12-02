@@ -23,8 +23,8 @@ export function createPursuer({ scene, controllerManager, traffic = () => null, 
     }
     if (!models.has(file)) {
       models.set(file, (async () => {
-        const { gltfLoader } = await import('./gltf-loaders.js');
-        return gltfLoader.loadAsync(new URL(`../../models/custom/${file}.json`, import.meta.url).href);
+        const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
+        return new GLTFLoader().loadAsync(new URL(`../../models/custom/${file}.json`, import.meta.url).href);
       })());
     }
     const gltf = await models.get(file);

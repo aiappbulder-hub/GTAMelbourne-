@@ -23,8 +23,6 @@ import { settings } from './settings.js';
 import { CityAudioSystem } from './audio-system.js';
 import { groundHooks, terrainHeight } from './terrain.js';
 import { freewayClearance } from './freeway-footprint.js';
-import { initGltfLoaders } from './gltf-loaders.js';
-import { createDeferredCompile } from './deferred-compile.js';
 
 // Saved player positions, per city (the frames differ)
 const PLAYER_STATE_KEY = IS_MELBOURNE ? 'melbourne-player-state' : 'nyc-player-state';
@@ -131,7 +129,6 @@ async function initApp() {
   };
 
   await renderer.init();
-  initGltfLoaders(renderer); // KTX2 textures: the GPU's compressed format
   markInit('renderer');
 
   // 2. Scene, atmosphere and lighting
@@ -1272,44 +1269,7 @@ async function initApp() {
   // Compile shaders behind the loading screen. Overlapping compileAsync() jobs keep compilation moving
   // while individual jobs yield to the browser.
   const COMPILE_POOL = 16;
-  // ?compilelog: per-batch compile times, summed by top-level scene object (jobs overlap, so they're wall times)
-  const COMPILE_LOG = new URLSearchParams(location.search).has('compilelog');
-  const compileLog = [];
-  const rootLabel = (o) => {
-    let r = o;
-    while (r.parent && r.parent !== scene) r = r.parent;
-    return r.name || r.type;
-  };
-  function logCompileTimes(stage, entries, wallMs) {
-    const byRoot = new Map();
-    for (const [ms, job] of entries) {
-      const k = rootLabel(job[0]);
-      const e = byRoot.get(k) || { ms: 0, n: 0 };
-      e.ms += ms; e.n++;
-      byRoot.set(k, e);
-    }
-    const roots = [...byRoot].sort((a, b) => b[1].ms - a[1].ms).map(([k, e]) => `${k} ${e.n}x ${Math.round(e.ms)}ms`);
-    const slow = entries.slice().sort((a, b) => b[0] - a[0]).slice(0, 12)
-      .map(([ms, job]) => `${rootLabel(job[0])}/${job[0].name || job[0].type}:${job[0].material?.type ?? 'multi'} ${Math.round(ms)}ms`);
-    console.log(`[compilelog] ${stage}: ${entries.length} batches in ${Math.round(wallMs)}ms wall. By root: ${roots.join(', ')}. Slowest: ${slow.join(', ')}`);
-  }
   const nextTask = () => (globalThis.scheduler?.yield ? globalThis.scheduler.yield() : new Promise((resolve) => setTimeout(resolve, 0)));
-  const FULL_COMPILE = new URLSearchParams(location.search).has('fullcompile');
-  const deferredCompile = FULL_COMPILE ? null : createDeferredCompile({
-    renderer, scene, camera: cameraSystem.camera,
-    // the view distance of the quality tier, within reason: farther meshes mostly share the near ones' shaders
-    radius: Math.min(Q.viewDist, 600),
-    critical: [controllerManager.entities.car?.mesh, controllerManager.entities.person?.mesh, controllerManager.getActiveEntity().mesh]
-  });
-  // Where the first frame may be seen from besides where the player loaded: a new free-roam game's taxi on Flinders
-  // St, a new story's arrival on Harbour Esplanade
-  const extraSpawnPoints = [];
-  if (freshPlayer && !new URLSearchParams(location.search).has('nointro')) {
-    extraSpawnPoints.push(FREE_START);
-    if (IS_MELBOURNE) extraSpawnPoints.push((await import('./story/places.js')).PLACES.M1_PLAYER);
-  }
-  window.__city.deferredCompile = deferredCompile?.status ?? null;
-  window.__deferredCompile = deferredCompile; // (scripted checks)
   async function precompileShaders() {
     await showLoadingStage('Preparing reflections and bloom...', 'postFX');
     // An empty frame first: it sets up the post-processing chain, which configures the scene pass's render target
@@ -1318,13 +1278,6 @@ async function initApp() {
     renderPipeline.render();
     scene.visible = true;
     markInit('postFX');
-
-    // Split compile (js/deferred-compile.js): the meshes the first frame can't see wait (hidden) until after it, and
-    // compile in the background once the game is playable. ?fullcompile compiles everything here, as before.
-    if (deferredCompile) {
-      const spawnPoints = [controllerManager.getActiveEntity().position, ...extraSpawnPoints];
-      deferredCompile.hold(spawnPoints);
-    }
 
     // Every visible object with frustum culling off (like the warm-up frame, see the loop). Plain meshes that share
     // a material share its shader, so one job compiles them in turn (the first build serves the rest); every
@@ -1341,7 +1294,7 @@ async function initApp() {
       if (!o.isMesh && !o.isLine && !o.isPoints && !o.isSprite) return;
       // Use the first visible chunk: the original representative may be in an inactive tree cell. Shadow stand-ins
       // only draw in the shadow maps (the warm-up frame compiles those).
-      if (o.userData.shadowProxy || deferredCompile?.isHeld(o)) return;
+      if (o.userData.shadowProxy) return;
       const pipeline = o.userData.sharesPipelineWith || o;
       if (pipelines.has(pipeline)) return;
       pipelines.add(pipeline);
@@ -1376,17 +1329,13 @@ async function initApp() {
     const worker = async () => {
       while (next < jobs.length) {
         const job = jobs[next++];
-        const t0 = performance.now();
         for (const object of job) await compile(object);
-        if (COMPILE_LOG) compileLog.push([performance.now() - t0, job]);
         done++;
         if (loadingStatus) loadingStatus.textContent = `Compiling scene shaders... ${done} / ${jobs.length} batches`;
         setStageProgress(done / jobs.length);
       }
     };
-    const compileStart = performance.now();
     await Promise.all(Array.from({ length: COMPILE_POOL }, worker));
-    if (COMPILE_LOG) logCompileTimes('critical', compileLog, performance.now() - compileStart);
     renderer.setMRT(null);
     renderer.setRenderTarget(null);
     for (const o of culled) o.frustumCulled = true;
@@ -1510,7 +1459,6 @@ async function initApp() {
     audioSystem.update(dt, elapsed, cameraSystem.camera, lightingSystem.activePresetId === 'midnight');
     voices?.update(dt);
     if (warmedUp) updateSceneCulling(cameraSystem.camera.position); // the warm-up frame draws every chunk
-    deferredCompile?.update(cameraSystem.camera.position, now); // held meshes the camera reaches early (js/deferred-compile.js)
     if (warmedUp && freeways) freeways.update(cameraSystem.camera.position, dt);
     if (warmedUp && freeways) freewayRescue(dt);
     // Unlit lamps (intensity 0: daytime, or beyond the lamp pools' reach) leave the clustered light lists, so the light
@@ -1560,8 +1508,6 @@ async function initApp() {
       Promise.resolve(device && device.queue.onSubmittedWorkDone()).catch(() => {}).then(() => {
         markInit('gpu');
         console.log(`[init] ${initTimings.join(', ')}`);
-        // the rest of the shaders, in the background (js/deferred-compile.js)
-        deferredCompile?.start({ target: compileTarget, mrt: compileMRT });
         initTimings = null;
         setLoadingProgress(1);
         if (loadingOverlay) loadingOverlay.classList.add('hidden');

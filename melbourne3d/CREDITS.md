@@ -166,10 +166,3 @@ them; the rest of the game is GPL-3.0).
   WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
   COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
   OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-
-## Split start-up shader compile (js/deferred-compile.js)
-
-Technique adapted from Threejs-Punk (https://github.com/ektogamat/threejs-conference), `src/runtime/warmup.js`, MIT
-licence, Copyright 2026 Anderson Mancini and Sunag: only the first frame's critical set compiles behind the loading
-screen; the rest compiles after the game loop starts and stays hidden until its shaders are ready. No code was copied:
-the hiding (render layers), the spawn-distance split and the idle-time batching are this game's own.

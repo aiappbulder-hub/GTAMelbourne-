@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
-import { gltfLoader } from './gltf-loaders.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { LANDMARK_SITES } from './city-config.js';
 import { terrainRange } from './terrain.js';
 import { buildRailYard } from './rail-yard.js';
@@ -17,7 +18,7 @@ export async function buildMelbourneLandmarks(scene) {
   group.name = 'MelbourneLandmarks';
   scene.add(group);
   const colliders = [];
-  const loader = gltfLoader;
+  const loader = new GLTFLoader();
   const plinthMat = new THREE.MeshStandardNodeMaterial({ color: 0x8b877e, roughness: 0.9 });
   const box = new THREE.Box3(), size = new THREE.Vector3();
   await Promise.all([buildFlindersStreetStation(group, colliders, plinthMat), ...LANDMARKS.map(async ([id, site, long, short, height, axis]) => {
@@ -86,7 +87,7 @@ const FSS_BOXES = [ // colliders from the footprint: the long Flinders St wing a
 async function buildFlindersStreetStation(group, colliders, plinthMat) {
   const s = LANDMARK_SITES['Flinders Street Station'];
   if (!s) return;
-  const loader = gltfLoader;
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   let gltf;
   try {
     gltf = await loader.loadAsync(new URL('../assets/landmarks/flinders-station.glb', import.meta.url).href);
