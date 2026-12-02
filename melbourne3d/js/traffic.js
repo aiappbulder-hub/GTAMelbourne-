@@ -401,10 +401,16 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
   const carShadowInst = new THREE.InstancedMesh(unitPlane, contactShadowMat, NUM_CARS);
   carShadowInst.renderOrder = 998;
 
+  // Sun-shadow casters (Medium and up): the near-LOD bodies only. The far-LOD stand-ins (beyond CAR_PROXY_DISTANCE) and the
+  // wheels (their shadow is lost under the body's) stay out of the shadow cascades; the contact blob under every car
+  // (carShadowInst) is one draw call. ?fullcarshadows restores the old behaviour.
+  const FULL_CAR_SHADOWS = typeof location !== 'undefined' && new URLSearchParams(location.search).has('fullcarshadows');
   for (const m of bodyMeshes) m.castShadow = m.receiveShadow = true;
+  if (!FULL_CAR_SHADOWS) for (const b of Object.values(bodies)) b.far.castShadow = false;
   for (const m of policeLightbarMeshes) m.castShadow = true;
-  carWheelLeftInst.castShadow = carWheelLeftInst.receiveShadow = true;
-  carWheelRightInst.castShadow = carWheelRightInst.receiveShadow = true;
+  carWheelLeftInst.castShadow = carWheelLeftInst.receiveShadow = FULL_CAR_SHADOWS || false;
+  carWheelRightInst.castShadow = carWheelRightInst.receiveShadow = FULL_CAR_SHADOWS || false;
+  carWheelLeftInst.receiveShadow = carWheelRightInst.receiveShadow = true;
 
   group.add(
     ...bodyMeshes,
@@ -535,8 +541,8 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
   busShadowInst.renderOrder = 998;
 
   busBodyInst.castShadow = busBodyInst.receiveShadow = true;
-  busWheelLeftInst.castShadow = busWheelLeftInst.receiveShadow = true;
-  busWheelRightInst.castShadow = busWheelRightInst.receiveShadow = true;
+  busWheelLeftInst.castShadow = busWheelRightInst.castShadow = FULL_CAR_SHADOWS;
+  busWheelLeftInst.receiveShadow = busWheelRightInst.receiveShadow = true;
 
   const buses = [];
   for (let i = 0; i < NUM_BUSES; i++) {
@@ -2388,6 +2394,13 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
     syncInst(busWheelLeftInst, visibleBuses * 2);
     syncInst(busWheelRightInst, visibleBuses * 2);
     syncInst(busShadowInst, visibleBuses);
+    // buses cast sun shadows only while one is within 60 m of the view focus (they are few but huge, and one instanced
+    // mesh can't cull per instance); otherwise just the contact blob
+    if (!FULL_CAR_SHADOWS) {
+      let nearBus = false;
+      for (let i = 0; i < buses.length && !nearBus; i++) { const b = buses[i]; if (b.placed !== false && Math.hypot(b.x - focusX, b.z - focusZ) < 60) nearBus = true; }
+      busBodyInst.castShadow = nearBus;
+    }
     if (visibleBuses > 0) flagRange(busStates, visibleBuses);
     updateTrafficLights();
 
