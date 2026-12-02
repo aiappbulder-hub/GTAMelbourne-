@@ -18,7 +18,7 @@ import { GamepadControls } from './gamepad-controls.js';
 import { CameraSystem, CAMERA_PRESETS } from './cameras.js';
 import { LightingSystem } from './lighting.js';
 import { NYCMapSystem } from './nyc-map.js';
-import { setupSceneCulling, updateSceneCulling } from './scene-culling.js';
+import { setupSceneCulling, updateSceneCulling, cullStats } from './scene-culling.js';
 import { settings } from './settings.js';
 import { CityAudioSystem } from './audio-system.js';
 import { groundHooks, terrainHeight } from './terrain.js';
@@ -1373,6 +1373,19 @@ async function initApp() {
   let elapsed = 0;
   let frameCount = 0;
   let fpsTimer = 0;
+  // Live counts for the F3 overlay and tools/melbourne/profile-drive.cjs: vehicles in play (traffic + buses + pursuit +
+  // the player's car) and people on the street
+  function liveCounts() {
+    let veh = 0, ppl = 0;
+    for (const v of trafficSystem.cars) if (v.placed) veh++;
+    for (const v of trafficSystem.buses || []) if (v.placed !== false) veh++;
+    if (wanted?.units) veh += wanted.units.length;
+    if (controllerManager.activeMode === 'car') veh++;
+    for (const p of trafficSystem.peds) if (p.placed && !p.dead) ppl++;
+    return { veh, ppl, chunks: cullStats() };
+  }
+  window.__perfCounts = liveCounts;
+  let perfUpdateMs = 0, perfRenderMs = 0; // CPU ms of the JS update and of the render submit, last frame
   let nextPlayerSave = 0;
   let warmedUp = false; // see the first frame below
   const pooledLights = []; let nextLightScan = 0; // unlit lamps leave the clustered lighting (see the loop)
@@ -1380,7 +1393,8 @@ async function initApp() {
   if (elFps) elFps.textContent = '60';
 
   renderer.setAnimationLoop((now) => {
-    const rawDt = (now - lastTime) * 0.001;
+    const tFrame0 = performance.now();
+    const rawDt = window.__fixedDt || (now - lastTime) * 0.001; // (__fixedDt: the profiling harness, tools/melbourne/profile-drive.cjs)
     lastTime = now;
     const dt = Math.min(Math.max(rawDt, 0.001), 0.05);
     elapsed += dt;
@@ -1520,7 +1534,10 @@ async function initApp() {
       for (const o of culled) o.frustumCulled = true;
       markInit('warmup');
     }
+    const tRender0 = performance.now();
     renderPipeline.render();
+    perfUpdateMs = tRender0 - tFrame0; perfRenderMs = performance.now() - tRender0;
+    if (window.__perfHook) window.__perfHook(perfUpdateMs, perfRenderMs);
     if (!warmedUp) {
       warmedUp = true;
       markInit('firstFrame');

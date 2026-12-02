@@ -442,4 +442,11 @@ function updateSceneCulling(cameraPosition) {
   }
 }
 
-export { setupSceneCulling, updateSceneCulling, SHADOW_PROXY_LAYER };
+/** Counts for the F3 overlay and the profiling harness: distance-culled city chunks, and how many are drawn now */
+function cullStats() {
+  let visible = 0;
+  for (const c of state.culled) if (c.mesh.visible) visible++;
+  return { total: state.culled.length, visible };
+}
+
+export { setupSceneCulling, updateSceneCulling, cullStats, SHADOW_PROXY_LAYER };
