@@ -34,12 +34,12 @@ const LOOKS = {
 };
 
 // GTAO contact shadows multiplied into the lit colour, then SMAA (medium) or TRAA (high, needs a velocity MRT target).
-// ?nogtao / ?noaa switch each off for comparisons. Returns the colour to feed the grade/bloom.
+// ?ao switches GTAO on (off by default), ?noaa switches the anti-aliasing off. Returns the colour to feed the grade/bloom.
 function createScreenEffects(scenePass, camera, tier) {
   const qs = new URLSearchParams(location.search);
   let color = scenePass.getTextureNode('output');
   const depth = scenePass.getTextureNode('depth');
-  if (tier === 'full' && !qs.has('nogtao')) { // GTAO at high only
+  if (tier === 'full' && qs.has('ao') && !qs.has('nogtao')) { // GTAO: off by default (it costs a depth+normal pass and 12 taps per pixel), ?ao turns it on (High only)
     const normal = tier === 'full' ? scenePass.getTextureNode('normal') : null;
     const aoPass = ao(depth, normal, camera);
     aoPass.resolutionScale = 0.5 * Q.postScale; // phones: smaller still (js/quality.js)

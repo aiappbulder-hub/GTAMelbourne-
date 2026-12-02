@@ -6,7 +6,7 @@ import { ClusteredLighting } from 'three/addons/lighting/ClusteredLighting.js';
 import { getLocationLabel, isTypingInField, ROADS, NYC_LANDMARKS, TELEPORT_LOCATIONS } from './city-config.js';
 import { buildCityGrid, getStreetGroundHeight } from './city-grid.js';
 import { IS_MELBOURNE } from './city.js';
-import { Q, QUALITY, LITE, QUALITY_SOURCE, GPU_NAME, QUALITY_LEVELS, setQuality, MANUAL_QUALITY, LOW_FPS, DISTRESS_FPS, DISTRESS_SECS, reloadLowered, takeLoweredNotice, IS_SAFARI_IOS, lowerTier, reloadWithAutoQuality, applyTierLive, rememberAutoQuality } from './quality.js';
+import { Q, QUALITY, LITE, QUALITY_SOURCE, GPU_NAME, QUALITY_LEVELS, setQuality, MANUAL_QUALITY, LOW_FPS, DISTRESS_FPS, DISTRESS_SECS, reloadLowered, takeLoweredNotice, IS_SAFARI_IOS, IS_MOBILE, SHARPER, setSharper, lowerTier, reloadWithAutoQuality, applyTierLive, rememberAutoQuality } from './quality.js';
 import { buildCityBlocks } from './buildings.js';
 import { buildStreetDetails } from './street-details.js';
 import { createTrafficSystem, createHighwayTraffic } from './traffic.js';
@@ -403,6 +403,13 @@ async function initApp() {
     if (label) label.textContent = names[QUALITY];
     const note = document.getElementById('quality-note');
     if (note) note.textContent = GPU_NAME ? `Graphics card: ${GPU_NAME}` : '';
+    const sharperBtn = document.getElementById('btn-sharper');
+    if (sharperBtn && IS_MOBILE) {
+      sharperBtn.hidden = false;
+      sharperBtn.classList.toggle('active', SHARPER);
+      sharperBtn.setAttribute('aria-pressed', String(SHARPER));
+      sharperBtn.addEventListener('click', () => setSharper(!SHARPER));
+    }
     for (const b of document.querySelectorAll('[data-quality]')) {
       const level = b.dataset.quality;
       b.classList.toggle('active', level === QUALITY);
@@ -559,7 +566,12 @@ async function initApp() {
   const statEl = document.createElement('div');
   statEl.style.cssText = 'position:fixed;left:6px;top:6px;z-index:99;font:11px monospace;color:#9f9;background:#0009;padding:3px 6px;display:none;pointer-events:none;white-space:pre';
   document.body.appendChild(statEl);
-  window.addEventListener('keydown', (e) => { if (e.code === 'F3') { e.preventDefault(); statEl.style.display = statEl.style.display === 'none' ? 'block' : 'none'; } });
+  const toggleStats = () => { statEl.style.display = statEl.style.display === 'none' ? 'block' : 'none'; };
+  window.addEventListener('keydown', (e) => { if (e.code === 'F3') { e.preventDefault(); toggleStats(); } });
+  // phones have no F3: ?stats opens it at load, and a tap on the fps number in the title bar toggles it
+  if (new URLSearchParams(location.search).has('stats')) statEl.style.display = 'block';
+  if (elFps) { elFps.style.pointerEvents = 'auto'; elFps.addEventListener('click', toggleStats); }
+  const frameTimes = []; // [wall time ms, frame ms] of the last second, for the overlay's mean and worst
 
   const elMode = document.getElementById('hud-active-mode');
   const elCamera = document.getElementById('hud-active-camera');
@@ -1563,6 +1575,7 @@ async function initApp() {
     // Telemetry uses wall time, not the clamped simulation step, so slow frames and high-refresh displays report
     // their actual frame rate (updates DOM every 250ms).
     governorFrame(rawDt);
+    frameTimes.push(performance.now(), rawDt * 1000);
     frameCount++;
     fpsTimer += Math.max(0, rawDt);
     if (fpsTimer >= 0.25) {
@@ -1576,7 +1589,14 @@ async function initApp() {
 
       if (statEl.style.display !== 'none') {
         const ri = renderer.info.render;
-        statEl.textContent = `${currentFps} fps  ${curTier}${MANUAL_QUALITY ? ' (manual)' : ' (auto)'}  scale ${pixelRatio.toFixed(2)}\nnotch ${notch > govSteps.length ? govSteps.length + 1 : notch}/${govSteps.length + 1} ${NOTCH_NAMES[Math.min(notch > govSteps.length ? govSteps.length + 1 : notch, NOTCH_NAMES.length - 1)]}${manualOnlyScale ? ' (manual: scale only)' : ''}  gov ${govLastFps.toFixed(0)} fps\ncalls ${ri.drawCalls}  tris ${ri.triangles}`;
+        // frame time = wall time between frames; mean and worst over the last second
+        const cutoff = performance.now() - 1000;
+        while (frameTimes.length && frameTimes[0] < cutoff) frameTimes.splice(0, 2);
+        let fMean = 0, fWorst = 0;
+        for (let i = 1; i < frameTimes.length; i += 2) { fMean += frameTimes[i]; fWorst = Math.max(fWorst, frameTimes[i]); }
+        fMean = frameTimes.length ? fMean / (frameTimes.length / 2) : 0;
+        const lc = liveCounts();
+        statEl.textContent = `${currentFps} fps  frame ${fMean.toFixed(1)} ms mean  worst ${fWorst.toFixed(1)} ms (js ${perfUpdateMs.toFixed(1)}+render ${perfRenderMs.toFixed(1)})\nchunks ${lc.chunks.visible}/${lc.chunks.total}  vehicles ${lc.veh}  people ${lc.ppl}\n${curTier}${MANUAL_QUALITY ? ' (manual)' : ' (auto)'}  scale ${pixelRatio.toFixed(2)}\nnotch ${notch > govSteps.length ? govSteps.length + 1 : notch}/${govSteps.length + 1} ${NOTCH_NAMES[Math.min(notch > govSteps.length ? govSteps.length + 1 : notch, NOTCH_NAMES.length - 1)]}${manualOnlyScale ? ' (manual: scale only)' : ''}  gov ${govLastFps.toFixed(0)} fps\ncalls ${ri.drawCalls}  tris ${ri.triangles}`;
       }
       if (elFps) {
         elFps.textContent = String(currentFps);

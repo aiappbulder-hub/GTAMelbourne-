@@ -86,11 +86,32 @@ const PHONE = {
 };
 const LITE_OVERRIDES = { viewDist: 1200, cullScale: 0.4, treeDist: 0.3 };
 export const Q = { ...SETTINGS[QUALITY], postScale: 1, density: 1, shadowReach: 1, ...(IS_MOBILE ? PHONE[QUALITY] : {}), ...(LITE ? LITE_OVERRIDES : {}) }; // density: live traffic/pedestrian multiplier (frame-rate governor)
+// Phones: bloom (a 5-level blur chain plus the grade pass) is opt-in with ?bloom; without it a phone on Medium renders
+// straight to the screen with tone mapping, like Low. (The post pass itself can't be timed under swiftshader.)
+const PHONE_BLOOM = typeof location !== 'undefined' && new URLSearchParams(location.search).has('bloom');
+if (IS_MOBILE && Q.postFX === 'bloom' && !PHONE_BLOOM) Q.postFX = 'none';
 // Render scale is relative to the device pixel ratio (sharp on retina/phone screens): the tier value is a cap
 // (high 2, medium 1.5, low 1 = at least one pixel per CSS pixel); never below 0.75 CSS px, even when stepping down.
 const DPR = typeof window !== 'undefined' ? (window.devicePixelRatio || 1) : 1;
+// Phones render at 1.0 on every tier (the Medium/High 1.5-2.0 caps cost a phone 2-4x the pixels); the "Sharper (higher
+// resolution)" option in the Graphics menu (or ?sharper, ?nosharper) allows up to 1.5. The frame-rate governor (main.js)
+// only ever moves the scale between minPixelRatio and this cap, so the two don't fight.
+const SHARPER_KEY = 'gta-melbourne-sharper';
+export const SHARPER = (() => {
+  const q = typeof location !== 'undefined' ? new URLSearchParams(location.search) : new URLSearchParams();
+  if (q.has('nosharper')) return false;
+  if (q.has('sharper')) return true;
+  try { return localStorage.getItem(SHARPER_KEY) === '1'; } catch { return false; }
+})();
+export function setSharper(on) {
+  try { localStorage.setItem(SHARPER_KEY, on ? '1' : '0'); } catch { /* storage unavailable */ }
+  const url = new URL(location.href);
+  url.searchParams.delete('sharper'); url.searchParams.delete('nosharper');
+  location.href = url.toString();
+}
 function scaleFor(t) {
   let cap = Math.min(t.pixelRatio, 1.5); // never above 1.5 even on High (phones and laptops)
+  if (IS_MOBILE) cap = SHARPER ? 1.5 : 1.0; // phones: 1.0 unless Sharper
   if (IS_SAFARI_IOS && cap > 1.25) cap = 1.25; // Safari / iOS: a static cap (Threejs-Punk: extra resolution freezes Safari)
   return { pixelRatio: cap === 1 ? 1 : Math.min(DPR, cap), minPixelRatio: IS_MOBILE ? 0.6 : t.minPixelRatio };
 }
@@ -138,7 +159,7 @@ export function reloadWithAutoQuality(level) {
 export function applyTierLive(level) {
   const t = SETTINGS[level];
   const ph = IS_MOBILE ? (PHONE[level] || {}) : {};
-  Object.assign(Q, { viewDist: ph.viewDist ?? t.viewDist, fogScale: t.fogScale, cameraFar: ph.cameraFar ?? t.cameraFar, shadows: t.shadows, postFX: t.postFX, treeDist: t.treeDist, cullScale: t.cullScale });
+  Object.assign(Q, { viewDist: ph.viewDist ?? t.viewDist, fogScale: t.fogScale, cameraFar: ph.cameraFar ?? t.cameraFar, shadows: t.shadows, postFX: IS_MOBILE && t.postFX === 'bloom' && !PHONE_BLOOM ? 'none' : t.postFX, treeDist: t.treeDist, cullScale: t.cullScale });
   const r = scaleFor(t); Q.pixelRatio = Math.max(1, r.pixelRatio); Q.minPixelRatio = r.minPixelRatio;
 }
 
