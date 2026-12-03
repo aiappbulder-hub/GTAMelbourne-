@@ -3,7 +3,7 @@
 // on weaker GPUs; Low and Medium are there to pick when it isn't enough.
 //
 //   low:    1 px per CSS px, no antialiasing, no screen-space reflections, bloom or grade pass (direct render with
-//           tone mapping), no sun shadows, short draw distance, simpler trees sooner, 70 cars and 140 people
+//           tone mapping), no sun shadows, short draw distance, simpler trees sooner, 100 cars and 190 people
 //   medium: up to 1.5x, bloom and grade but no reflections, 1024 px shadow cascades, 130 cars and 240 people
 //   high:   up to 2x device pixels, Slop New York's full pipeline
 // Every level also scales its resolution down (and back up) by itself to hold a playable frame rate (main.js).
@@ -65,7 +65,7 @@ export const LITE = QUALITY === 'low' && (!!picked.lite || (typeof location !== 
 const SETTINGS = {
   low: {
     pixelRatio: 1.0, minPixelRatio: 0.75, antialias: false, postFX: 'none', shadows: false, shadowTile: 0,
-    cameraFar: 3500, fogScale: 2.2, cars: 70, buses: 4, peds: 140, treeLod: 0.45, treeDist: 0.35, cullScale: 0.5, viewDist: 1500
+    cameraFar: 3500, fogScale: 2.2, cars: 100, buses: 5, peds: 190, treeLod: 0.45, treeDist: 0.35, cullScale: 0.5, viewDist: 1500
   },
   medium: {
     pixelRatio: 1.5, minPixelRatio: 0.75, antialias: false, postFX: 'bloom', shadows: true, shadowTile: 1024,
@@ -111,9 +111,9 @@ export function setSharper(on) {
 }
 function scaleFor(t) {
   let cap = Math.min(t.pixelRatio, 1.5); // never above 1.5 even on High (phones and laptops)
-  if (IS_MOBILE) cap = SHARPER ? 1.5 : 1.0; // phones: 1.0 unless Sharper
+  if (IS_MOBILE) cap = SHARPER ? 1.6 : 1.3; // phones: 1.3 (1.0 looked blurry on a 3x screen), 1.6 with Sharper
   if (IS_SAFARI_IOS && cap > 1.25) cap = 1.25; // Safari / iOS: a static cap (Threejs-Punk: extra resolution freezes Safari)
-  return { pixelRatio: cap === 1 ? 1 : Math.min(DPR, cap), minPixelRatio: IS_MOBILE ? 0.6 : t.minPixelRatio };
+  return { pixelRatio: cap === 1 ? 1 : Math.min(DPR, cap), minPixelRatio: IS_MOBILE ? 0.9 : t.minPixelRatio };
 }
 { const r = scaleFor(LITE ? { ...SETTINGS[QUALITY], ...LITE_OVERRIDES } : SETTINGS[QUALITY]); Q.pixelRatio = Math.max(1, r.pixelRatio); Q.minPixelRatio = r.minPixelRatio; }
 // Today's heavy extras (PBR facades and roofs, HDRI lighting, new trees and water, GTAO) are High only

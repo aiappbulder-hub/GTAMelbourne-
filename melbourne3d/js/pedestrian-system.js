@@ -9,9 +9,9 @@ import { OVERHEARD } from './melbourne-lines.js';
 
 // Local pedestrian population: connected walks, curb queues, conversations and player avoidance.
 // Traffic supplies crossing permissions and view checks; this system owns the crowd and its animation.
-const NUM_PEDS = Math.round(Q.peds * 0.75); // 255 on high quality (js/quality.js's 340, thinned so people have room)
+const NUM_PEDS = Q.peds; // 255 on high quality (js/quality.js's 340, thinned so people have room)
 // (the same people kept nearer the player: a smaller area, so a busier street; they were spread over 320 m)
-const PED_RADIUS = 330;
+const PED_RADIUS = 230;
 const NEAR_RADIUS = 360;
 const PED_SPAWN_DISTANCE = 150;
 const PED_AVOID_INTERVAL = 0.12;
@@ -19,7 +19,8 @@ const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
 
 // One person to a city block round the player (density.pedBlocks, counted by js/traffic.js), spread out: a new one is
 // put at least PED_SPREAD m from everyone else, and one too many is taken away out of sight.
-const PED_SPREAD = 30;
+const PED_SPREAD = 9;
+const PEDS_PER_BLOCK = 4; // (was one to a block: the streets felt empty)
 
 function createPedestrianSystem(network, { player, nearEdges, nearSignals, mayCross, walkOn, visible, nearView, density = null }) {
   let clock = 0;
@@ -855,7 +856,7 @@ function createPedestrianSystem(network, { player, nearEdges, nearSignals, mayCr
     const pedLimit = Math.max(8, Math.ceil(NUM_PEDS * Q.density));
     let pedBudget = jump ? NUM_PEDS : 6;
     // one person to a block: no more spawns once there are that many, and one too many out of sight goes
-    const blockCap = density && density.pedBlocks ? Math.max(4, Math.round(density.pedBlocks * Math.min(1, Q.density))) : Infinity;
+    const blockCap = density && density.pedBlocks ? Math.max(12, Math.round(density.pedBlocks * PEDS_PER_BLOCK * Math.min(1, Q.density))) : Infinity;
     let out = 0;
     for (let i = 0; i < NUM_PEDS; i++) if (peds[i].placed && !peds[i].dead) out++;
     if (out > blockCap) {

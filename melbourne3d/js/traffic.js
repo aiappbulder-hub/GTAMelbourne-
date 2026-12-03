@@ -564,9 +564,9 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
   // Light traffic: a quarter of the fleet at most is out at once (one or two cars to a street block, a bus now and
   // then), and only on the main roads: narrow streets and laneways stay empty.
   // (it was 22% of the fleet over the whole 390 m disc: two or three cars in sight in the grid, none in the suburbs)
-  const MAX_CARS_OUT = Math.min(44, Math.max(12, Math.round(NUM_CARS * 0.45)));
+  const MAX_CARS_OUT = Math.min(80, Math.max(16, Math.round(NUM_CARS * 0.75)));
   const MAX_BUSES_OUT = Math.min(2, NUM_BUSES);
-  const MAX_PER_SEGMENT = 1; // (a driver at a junction favours a block without a car: one car to a block)
+  const MAX_PER_SEGMENT = 2; // (a driver at a junction favours a block without a car: one car to a block)
   // (the suburbs' roads are mostly single-lane collectors of half-width 4-6 m: only the narrowest ones (laneways, 2.4-2.6 m) are left out)
   const mainRoad = (e) => e.axis === 'ave' || e.lanes.length >= 2 || e.half >= 4;
   let carCap = MAX_CARS_OUT;
@@ -580,7 +580,7 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
   const density = { stamp: 0, carBlocks: 0, pedBlocks: 0 }; // (shared with the pedestrians)
   let carsOut = 0;
   let busesOut = 0;
-  const CBD_CARS = Math.max(8, Math.round(NUM_CARS * 0.5)); // at most this many vehicles in the grid at once
+  const CBD_CARS = Math.max(12, Math.round(NUM_CARS * 0.8)); // at most this many vehicles in the grid at once
   let cbdCount = 0;
   const nearCum = []; // running total of lane metres over nearEdges: spawn points are drawn in proportion to road length
   const nearSignals = [];
@@ -812,7 +812,7 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
     // where the network is sparse (the suburbs' few joined roads) fewer cars are out: about one to 400 lane metres, so they
     // are never packed onto a handful of streets
     // one car to a block (Q.density: the frame-rate governor)
-    carCap = clamp(nearBlocks.length, 3, Math.max(3, Math.round(MAX_CARS_OUT * Q.density)));
+    carCap = clamp(nearBlocks.length * 2, 3, Math.max(3, Math.round(MAX_CARS_OUT * Q.density)));
     density.stamp++;
     density.carBlocks = nearBlocks.length;
     density.pedBlocks = pedBlocks;
@@ -1834,9 +1834,9 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
   // Put v in a free lane around the focus. Normal replenishment protects the near view; teleports can fill it.
   // The spot is drawn in proportion to lane length (not per road piece), and of several candidates the one farthest from
   // every other vehicle wins, so cars end up evenly spaced over all the roads around, with none spawning in a bunch.
-  const SPAWN_GAP = 35; // least distance to any other vehicle at spawn
+  const SPAWN_GAP = 18; // least distance to any other vehicle at spawn
   const SPAWN_LANE_GAP = 28; // least gap to the car ahead or behind in the same lane (about 30 m bumper to bumper)
-  const SPAWN_EVERY = 1.2; // seconds between two spawns: cars never appear together
+  const SPAWN_EVERY = 0.5; // seconds between two spawns: cars never appear together
   let lastSpawnAt = -99, trafficClock = 0, jumping = false;
   function spawnVehicle(v, rMin, rMax, protectView) {
     const total = nearCum.length ? nearCum[nearCum.length - 1] : 0;
@@ -1875,7 +1875,7 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
       if (focusSpeed > 8 && ((x - focusX) * focusVX + (z - focusZ) * focusVZ) < 0 && Math.random() < Math.min(0.85, focusSpeed / 40)) continue;
       if (!laneClear(e.occ[lane], s, v.half + SPAWN_LANE_GAP)) continue;
       if (cbdCount >= CBD_CARS && inCbd(x, z)) continue;
-      if (!mainRoad(e) || segmentLoad(e) >= 1) continue; // (a block that has its car)
+      if (!mainRoad(e) || segmentLoad(e) >= MAX_PER_SEGMENT) continue; // (a block that has its cars)
       // distance to the nearest other vehicle in any lane or street: the farther the better
       let nn = 1e9;
       for (const o of vehicles) {
@@ -2264,7 +2264,7 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
     carsOut = busesOut = 0;
     for (const v of vehicles) if (v.edge && !v.driven) { if (inCbd(v.x, v.z)) cbdCount++; if (v.bus) busesOut++; else carsOut++; }
     // one car to a block round the player, and fewer when the frame-rate governor turns Q.density down
-    carCap = clamp(nearBlocks.length || carCap, 3, Math.max(3, Math.round(MAX_CARS_OUT * Q.density)));
+    carCap = clamp(nearBlocks.length * 2 || carCap, 3, Math.max(3, Math.round(MAX_CARS_OUT * Q.density)));
     let budget = jump ? vehicles.length : 4;
     for (let scanned = 0; scanned < vehicles.length && budget > 0; scanned++) {
       const v = vehicles[vehicleCursor];

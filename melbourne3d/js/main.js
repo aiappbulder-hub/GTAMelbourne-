@@ -232,7 +232,7 @@ async function initApp() {
   }
 
   const cameraSystem = new CameraSystem(renderer.domElement, controllerManager);
-  import('./power-lines.js').then((m) => { window.__power = m.createPowerLines(scene, cameraSystem); }); // suburban power poles and wires (?nopower skips)
+  if (new URLSearchParams(location.search).has('power')) import('./power-lines.js').then((m) => { window.__power = m.createPowerLines(scene, cameraSystem); }); // suburban power poles and wires (?nopower skips)
   const touchControls = new TouchControls(controllerManager);
   const soundButton = document.getElementById('btn-sound');
   const audioSystem = new CityAudioSystem({ controllerManager, trafficSystem, highwayTraffic, streetDetails }, {
@@ -435,7 +435,7 @@ async function initApp() {
     const next = lowerTier(curTier);
     if (!next) return false;
     // High -> Medium needs the effects pipeline and materials rebuilt (reload, remembered); Medium -> Low is live
-    if (curTier === 'high') { reloadWithAutoQuality(next); return true; }
+    if (curTier === 'high') { rememberAutoQuality(next); return false; } // (no reload mid-game: from the next visit; the governor steps down live now)
     applyTierLive(next);
     curTier = next;
     renderer.shadowMap.enabled = Q.shadows;
@@ -461,7 +461,7 @@ async function initApp() {
   const baseFx = { pipeline: renderPipeline, grade: colorGrade, tm: renderer.toneMapping, exposure: renderer.toneMappingExposure };
   const stashedMrt = [];
   const baseView = { viewDist: Q.viewDist, cullScale: Q.cullScale, shadowReach: Q.shadowReach };
-  const NOTCH_NAMES = ['full', 'no post FX', 'shadows small', 'no shadows', 'short view', 'low traffic', 'scaled'];
+  const NOTCH_NAMES = ['full', 'no post FX', 'shadows small', 'no shadows', 'short view', 'scaled'];
   const govSteps = [
     { // post FX off: render straight to the screen with tone mapping
       down() {
@@ -488,9 +488,8 @@ async function initApp() {
     { down() { if (Q.shadows) { renderer.shadowMap.enabled = false; lightingSystem.sunLight.castShadow = false; } },
       up() { if (Q.shadows) { renderer.shadowMap.enabled = true; lightingSystem.sunLight.castShadow = true; } } },
     { down() { Q.viewDist = Math.min(Q.viewDist, 1200); Q.cullScale = baseView.cullScale * 0.7; },
-      up() { Q.viewDist = baseView.viewDist; Q.cullScale = baseView.cullScale; } },
-    { down() { Q.density = 0.5; }, up() { Q.density = 1; } }
-  ];
+      up() { Q.viewDist = baseView.viewDist; Q.cullScale = baseView.cullScale; } }
+  ]; // (the governor no longer thins the traffic and people: empty streets were worse than a lower resolution)
   let notch = 0; // steps applied: 0 = the tier as chosen
   const govMax = govSteps.length + 1; // the last notch is the render scale (stepped continuously down to its floor)
   const manualOnlyScale = false; // a forced tier is only a ceiling: the governor still steps down from it
@@ -538,8 +537,11 @@ async function initApp() {
     const next = lowerTier(curTier);
     if (!next) return;
     lowered = true;
-    if (MANUAL_QUALITY) reloadLowered(next);
-    else { try { sessionStorage.setItem('gta-melbourne-lowered', next); } catch { /* storage unavailable */ } reloadWithAutoQuality(next); }
+    // No reload (players saw the game restart over and over): every live notch at once, and the lower tier from the
+    // next visit for an automatic pick
+    while (notch < govSteps.length) stepDown();
+    if (!MANUAL_QUALITY) rememberAutoQuality(next);
+    qToast('Running slow \u2014 effects turned down');
   };
   { const n = takeLoweredNotice(); if (n) setTimeout(() => qToast(n), 9000); }
   /** Called every frame with the real frame time */

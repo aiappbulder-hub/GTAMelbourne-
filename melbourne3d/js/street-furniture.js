@@ -149,6 +149,7 @@ export function buildStreetFurniture(scene) {
   const free = (x, z, r) => { for (const t of taken) if ((t[0] - x) ** 2 + (t[1] - z) ** 2 < r * r) return false; taken.push([x, z]); return true; };
   const keep = (h, p) => h < p * AMOUNT;
 
+  const NO_TRAM_STOPS = !new URLSearchParams(location.search).has('tramstops');
   // ---- tram stops, where js/trams.js halts its trams: every 300 m along each line ----
   const stopSpots = [];
   const tramStops = { shelter: 0, pole: 0 };
@@ -187,6 +188,7 @@ export function buildStreetFurniture(scene) {
       stopSpots.push([cx, cz, Math.atan2(tx, tz), side]);
       const cbd = Math.hypot(cx, cz - 150) < CBD_R * 1.1;
       const yaw = Math.atan2(-nz, nx); // local +X -> (nx, nz)
+      if (NO_TRAM_STOPS) continue; // (owner: no tram stop furniture; the trams still halt here)
       if (cbd) {
         const px = cx + nx * 2.65, pz = cz + nz * 2.65, h = terrainHeight(px, pz);
         add('platform', px, pz, yaw, h);
