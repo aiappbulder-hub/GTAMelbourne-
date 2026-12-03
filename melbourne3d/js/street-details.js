@@ -102,6 +102,9 @@ function createWalkSignalMaterial(clock) {
   return mat;
 }
 
+/** The street-light and signal poles by 8 m cell ('ix,iz' -> [{x, z}]), filled by buildStreetDetails */
+export const STREET_POLE_CELLS = { map: null, cell: 8 };
+
 function buildStreetDetails(scene, colliders = []) {
   const group = new THREE.Group();
   group.name = 'ManhattanStreetDetails';
@@ -193,6 +196,7 @@ function buildStreetDetails(scene, colliders = []) {
   // Only nearby poles can conflict, even with street furniture across the whole island.
   const POLE_CELL = 8;
   const poleCells = new Map();
+  STREET_POLE_CELLS.map = poleCells; // (js/power-lines.js keeps its poles clear of these)
   function addPole(x, z, width) {
     const key = Math.floor(x / POLE_CELL) + ',' + Math.floor(z / POLE_CELL);
     let cell = poleCells.get(key);

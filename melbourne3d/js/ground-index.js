@@ -8,7 +8,14 @@ const _v = new THREE.Vector3();
 
 export function buildGroundIndex(root) {
   root.updateWorldMatrix(true, true);
-  const tris = [];
+  // (one typed array sized for every triangle up front: pushing millions of floats into a plain array cost ~1 s)
+  let total = 0;
+  root.traverse((o) => {
+    if (!o.isMesh || (o.material && o.material.transparent) || !o.geometry.attributes.position) return;
+    total += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3;
+  });
+  const T = new Float32Array(Math.ceil(total) * 9);
+  let nt = 0;
   const cells = new Map();
   const big = [];
   root.traverse((o) => {
@@ -30,8 +37,8 @@ export function buildGroundIndex(root) {
       const ax = w[a], az = w[a + 2], bx = w[b], bz = w[b + 2], cx = w[c], cz = w[c + 2];
       const ny = (bz - az) * (cx - ax) - (bx - ax) * (cz - az);
       if (side === THREE.FrontSide ? !(ny > 0) : side === THREE.BackSide ? !(ny < 0) : ny === 0) continue;
-      const id = tris.length / 9;
-      tris.push(ax, w[a + 1], az, bx, w[b + 1], bz, cx, w[c + 1], cz);
+      const id = nt++, o9 = id * 9;
+      T[o9] = ax; T[o9 + 1] = w[a + 1]; T[o9 + 2] = az; T[o9 + 3] = bx; T[o9 + 4] = w[b + 1]; T[o9 + 5] = bz; T[o9 + 6] = cx; T[o9 + 7] = w[c + 1]; T[o9 + 8] = cz;
       const x0 = Math.floor(Math.min(ax, bx, cx) / CELL), x1 = Math.floor(Math.max(ax, bx, cx) / CELL);
       const z0 = Math.floor(Math.min(az, bz, cz) / CELL), z1 = Math.floor(Math.max(az, bz, cz) / CELL);
       if ((x1 - x0 + 1) * (z1 - z0 + 1) > 400) { big.push(id); continue; } // huge sheets (the sea, the lawns) are tested for every query
@@ -43,7 +50,6 @@ export function buildGroundIndex(root) {
       }
     }
   });
-  const T = Float32Array.from(tris);
   /** Highest surface y under (x, z) with lo < y < hi, or -Infinity */
   return function maxHit(x, z, lo, hi) {
     const l = cells.get(Math.floor(x / CELL) * 262144 + Math.floor(z / CELL));

@@ -62,6 +62,11 @@ const ACT1_CAST = { Gus: 'Male_Adult_07', Ruby: 'Business_Female_01', Nico: 'Mal
   Jules: 'Female_Adult_09', Dazza: 'Male_Adult_10', Inspector: 'Male_Adult_14', Collector: 'Male_Adult_05', Shane: 'Male_Adult_03',
   // the CityLink rave: Kez (the promoter), Spud (the DJ), Rhys (the roadie with the USB)
   Kez: 'Female_Adult_06', Spud: 'Male_Adult_18', Rhys: 'Male_Adult_12' };
+// Resolves when js/main.js hides the loading screen (at once outside the game, e.g. tools)
+function loaderDone() {
+  if (typeof window === 'undefined' || !document.getElementById('loading-overlay') || document.getElementById('loading-overlay').classList.contains('hidden')) return Promise.resolve();
+  return window.__loaderDone ||= new Promise((r) => { window.__loaderDoneResolve = r; });
+}
 const EAGER_CAST = ['Vince', 'Kaz', 'Mick'];
 export const STORY_CAST = CLASSIC ? { Vince: 'Male_Adult_03', Kaz: 'Female_Adult_04', Mick: 'Male_Adult_05', Davo: 'Male_Adult_10', ...ACT1_CAST }
   : { Vince: 'ara:vince', Kaz: 'ara:kaz', Mick: 'ara:mick', Davo: 'ara:davo', ...ACT1_CAST };
@@ -263,6 +268,9 @@ export function createCast({ scene, controllerManager }) {
   // the player and the story first, then the crowd one at a time
   (async () => {
     await Promise.all([loadClips('m'), loadClips('f'), loadPerson(PLAYER)]);
+    // The story cast and their clips (~20 MB) wait until the loading screen is gone, so they don't compete with the
+    // city's own downloads on a phone's connection (a scene that wants someone sooner loads them itself, in setActor)
+    await loaderDone();
     // (Davo is one job's: he loads when it wants him)
     await Promise.all([...EAGER_CAST.map((n) => loadPerson(STORY_CAST[n])), loadStory('m'), loadStory('f'), loadStory('m', 'sit'), loadStory('f', 'sit')]);
     storyLoaded = true;

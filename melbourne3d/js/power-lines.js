@@ -3,12 +3,13 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GEO } from './geodata.js';
 import { terrainHeight } from './terrain.js';
 import { QUALITY } from './quality.js';
-import { districtAt } from './city-config.js';
+import { districtAt, blockAt } from './city-config.js';
 import { REAL_BUILDINGS } from './city-buildings.js';
 import { polygonContains } from './building-collision.js';
+import { STREET_POLE_CELLS } from './street-details.js';
 
 // Melbourne's suburban power poles and overhead wires, built procedurally (no third-party models).
-//   - Four pole variants (timber with an arm and LV spreader, concrete with two arms, with a street-light bracket,
+//   - Four pole variants (timber with an arm and LV spreader, concrete with two arms, with a fuse box,
 //     with a pole-top transformer can), each ONE merged vertex-coloured geometry, drawn instanced (<= 4 draws per cell).
 //   - Poles stand 1.4 m outside the kerb on one side of each residential street (OSM centrelines, GEO.roads, width
 //     6.5 - 12.4 m, not highways) every 35-45 m, outside the Hoddle Grid (the CBD's power is underground). They skip
@@ -62,9 +63,9 @@ function makePole(variant) {
   } else {
     parts.push(box(0.9, 0.07, 0.1, 0.55, 8.0, 0, ARM)); // LV spreader
   }
-  if (variant === 2) { // street-light bracket over the kerb with a lamp head
-    parts.push(box(2.3, 0.08, 0.08, 1.15, 8.4, 0, STEEL, 0.1));
-    parts.push(box(0.7, 0.14, 0.3, 2.2, 8.8, 0, STEEL));
+  if (variant === 2) { // a stay-wire bracket and a fuse box (no street-light arm: the streets have their own lights, js/street-details.js)
+    parts.push(box(0.5, 0.08, 0.08, -0.3, 7.2, 0, STEEL));
+    parts.push(box(0.22, 0.4, 0.18, 0.2, 3.2, 0, STEEL));
   }
   if (variant === 3) { // pole-top transformer can, away from the road
     parts.push(cyl(0.34, 0.34, 1.0, 8, -0.5, 8.9, 0, CAN));
@@ -141,6 +142,16 @@ function prepare() {
   }
 }
 
+// A street light or signal pole (js/street-details.js) within r: a power pole there would stand beside it as a pair
+function nearStreetPole(x, z, r) {
+  const m = STREET_POLE_CELLS.map, C = STREET_POLE_CELLS.cell;
+  if (!m) return false;
+  for (let i = Math.floor((x - r) / C); i <= Math.floor((x + r) / C); i++) for (let j = Math.floor((z - r) / C); j <= Math.floor((z + r) / C); j++) {
+    const l = m.get(i + ',' + j);
+    if (l) for (const p of l) if ((p.x - x) ** 2 + (p.z - z) ** 2 < r * r) return true;
+  }
+  return false;
+}
 function anyNear(grid, x, z, r) {
   const r2 = r * r;
   for (let i = Math.floor((x - r) / G); i <= Math.floor((x + r) / G); i++) for (let j = Math.floor((z - r) / G); j <= Math.floor((z + r) / G); j++) {
@@ -173,7 +184,7 @@ function nearestWall(x, z, r) {
 
 // Poles of one road, deterministic from the road itself so every cell sees the same ones
 const roadPoles = new Map();
-const DBG = { base: 0, kept: 0, district: 0, area: 0, spansTotal: 0, spansCross: 0, spansLong: 0 };
+const DBG = { road: 0, base: 0, kept: 0, district: 0, area: 0, spansTotal: 0, spansCross: 0, spansLong: 0 };
 const districts = {};
 function pickVariant(id, k) { const h = hash(id, k, 9.9); return h < 0.55 ? 0 : h < 0.75 ? 1 : h < 0.9 ? 2 : 3; }
 function polesOf(road) {
@@ -189,11 +200,28 @@ function polesOf(road) {
     if (L < 0.1) continue;
     const ux = (bx - ax) / L, uz = (bz - az) / L;
     while (station <= acc + L) {
-      const t = station - acc, cx = ax + ux * t, cz = az + uz * t;
       const nx = -uz * side, nz = ux * side; // from the centreline out to the pole
-      const off = w / 2 + KERB_GAP;
-      const x = cx + nx * off, z = cz + nz * off;
-      const base = !inHoddle(x, z) && !anyNear(nodeGrid, cx, cz, 14) && !anyNear(tramGrid, x, z, 10) && !inBuilding(x, z, 1.2);
+      // On the drawn footpath, never the roadway or a median: OSM's width often differs from the drawn road (and a
+      // dual carriageway's other half or a crossing road can lie where the offset lands), so step out from the
+      // nominal kerb until the pole stands on a kerb island that isn't a median, with the roadway behind it. And never
+      // beside a street light or signal pole (js/street-details.js), where the two would stand as a pair: slide the
+      // pole a few metres along the kerb to clear it
+      let x = 0, z = 0, cx = 0, cz = 0, onPath = false, clear = false;
+      for (const shift of [0, 5, -5, 9, -9]) {
+        const t = Math.max(0, Math.min(L, station - acc + shift));
+        cx = ax + ux * t; cz = az + uz * t;
+        onPath = false;
+        for (const extra of [0, 1.2, 2.4, 3.6]) {
+          const off = w / 2 + KERB_GAP + extra;
+          x = cx + nx * off; z = cz + nz * off;
+          const b = blockAt(x, z), b2 = blockAt(x + nx * 0.8, z + nz * 0.8);
+          if (b && !b.median && b2 === b) { onPath = true; break; }
+        }
+        clear = onPath && !nearStreetPole(x, z, 6);
+        if (clear) break;
+      }
+      if (!onPath) DBG.road++;
+      const base = clear && !inHoddle(x, z) && !anyNear(nodeGrid, cx, cz, 14) && !anyNear(tramGrid, x, z, 10) && !inBuilding(x, z, 1.2);
       const dist = districtAt(x, z), isD = NO_POWER.has(dist), isA = base && !isD && inArea(x, z);
       if (base) { DBG.base++; if (isD) { DBG.district++; districts[dist] = (districts[dist] || 0) + 1; } else if (isA) DBG.area++; else DBG.kept++; }
       const ok = base && !isD && !isA;
@@ -332,5 +360,5 @@ export function createPowerLines(scene, cameraSystem) {
     }
     return { poles, ...DBG, districts: { ...districts } };
   };
-  return { stats, root, debugCount };
+  return { stats, root, debugCount, poles: () => [...roadPoles.values()].flat() };
 }

@@ -1563,6 +1563,7 @@ async function initApp() {
         initTimings = null;
         setLoadingProgress(1);
         if (loadingOverlay) loadingOverlay.classList.add('hidden');
+        window.__loaderDoneResolve?.(); // (js/people.js: the story cast and clips download after this)
         if (intro) {
           if (intro.shouldAutoplay) intro.prompt();
           else if (missionSystem && !missionSystem.storyMode) freeRoamStart();

@@ -78,7 +78,21 @@ export function drapeGeometry(geometry, { maxEdge = 25, lift = 0 } = {}) {
   const PA = arrays[names.indexOf('position')];
   const index = geometry.index ? geometry.index.array : Uint32Array.from({ length: pos0.count }, (_, i) => i);
   let count = pos0.count;
-  const cache = new Map();
+  // Midpoint cache: an open-addressed hash of the edge (lo, hi) -> new vertex (a Map with 2^32-scaled float keys spent
+  // over a second of start-up here)
+  let hcap = 1 << 14;
+  while (hcap < pos0.count * 4) hcap <<= 1;
+  let hA = new Int32Array(hcap).fill(-1), hB = new Int32Array(hcap), hM = new Int32Array(hcap), hUsed = 0;
+  const slot = (a, b) => {
+    let h = (Math.imul(a, 0x9E3779B1) ^ Math.imul(b, 0x85EBCA77)) & (hcap - 1);
+    while (hA[h] !== -1 && (hA[h] !== a || hB[h] !== b)) h = (h + 1) & (hcap - 1);
+    return h;
+  };
+  const grow = () => {
+    const oA = hA, oB = hB, oM = hM;
+    hcap <<= 1; hA = new Int32Array(hcap).fill(-1); hB = new Int32Array(hcap); hM = new Int32Array(hcap);
+    for (let i = 0; i < oA.length; i++) if (oA[i] !== -1) { const h = slot(oA[i], oB[i]); hA[h] = oA[i]; hB[h] = oB[i]; hM[h] = oM[i]; }
+  };
   const edgeLong = (a, b) => {
     const posA = PA.data;
     const ax = posA[a * 3], az = posA[a * 3 + 2], bx = posA[b * 3], bz = posA[b * 3 + 2];
@@ -88,15 +102,19 @@ export function drapeGeometry(geometry, { maxEdge = 25, lift = 0 } = {}) {
     return l2 > maxEdge * maxEdge ? Math.sqrt(l2 + dy * dy) : 0;
   };
   const mid = (a, b) => {
-    const key = a < b ? a * 4294967296 + b : b * 4294967296 + a;
-    let m = cache.get(key);
-    if (m === undefined) {
+    if (a > b) { const t = a; a = b; b = t; }
+    let h = slot(a, b);
+    let m;
+    if (hA[h] !== -1) m = hM[h];
+    else {
+      if ((hUsed + 1) * 2 > hcap) { grow(); h = slot(a, b); }
+      hA[h] = a; hB[h] = b; hUsed++;
       if (count >= cap) {
         cap *= 2;
         for (const A of arrays) { const d = new Float64Array(cap * A.size); d.set(A.data); A.data = d; }
       }
       m = count++;
-      cache.set(key, m);
+      hM[h] = m;
       for (const A of arrays) { const D = A.data, s = A.size; for (let c = 0; c < s; c++) D[m * s + c] = (D[a * s + c] + D[b * s + c]) / 2; }
     }
     return m;
