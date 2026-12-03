@@ -6,22 +6,20 @@ import * as THREE from 'three/webgpu';
 const CELL = 8;
 const _v = new THREE.Vector3();
 
-export function buildGroundIndex(root) {
-  root.updateWorldMatrix(true, true);
+const groundMesh = (o) => o.isMesh && !(o.material && o.material.transparent) && !!o.geometry.attributes.position;
+
+/** The index over every mesh under root; or, with rect { x0, x1, z0, z1 }, over the triangles reaching into it only */
+export function buildGroundIndex(root, rect = null, meshes = null) {
+  if (!meshes) { root.updateWorldMatrix(true, true); meshes = []; root.traverse((o) => { if (groundMesh(o)) meshes.push(o); }); }
   // (one typed array sized for every triangle up front: pushing millions of floats into a plain array cost ~1 s)
   let total = 0;
-  root.traverse((o) => {
-    if (!o.isMesh || (o.material && o.material.transparent) || !o.geometry.attributes.position) return;
-    total += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3;
-  });
+  for (const o of meshes) total += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3;
   const T = new Float32Array(Math.ceil(total) * 9);
   let nt = 0;
   const cells = new Map();
   const big = [];
-  root.traverse((o) => {
-    if (!o.isMesh || (o.material && o.material.transparent)) return;
+  for (const o of meshes) {
     const pos = o.geometry.attributes.position, idx = o.geometry.index;
-    if (!pos) return;
     const mat = Array.isArray(o.material) ? o.material[0] : o.material;
     const side = mat ? mat.side : THREE.FrontSide;
     const wm = o.matrixWorld;
@@ -35,6 +33,7 @@ export function buildGroundIndex(root) {
     for (let t = 0; t + 2 < total; t += 3) {
       const a = (ia ? ia[t] : t) * 3, b = (ia ? ia[t + 1] : t + 1) * 3, c = (ia ? ia[t + 2] : t + 2) * 3;
       const ax = w[a], az = w[a + 2], bx = w[b], bz = w[b + 2], cx = w[c], cz = w[c + 2];
+      if (rect && (Math.max(ax, bx, cx) < rect.x0 || Math.min(ax, bx, cx) > rect.x1 || Math.max(az, bz, cz) < rect.z0 || Math.min(az, bz, cz) > rect.z1)) continue;
       const ny = (bz - az) * (cx - ax) - (bx - ax) * (cz - az);
       if (side === THREE.FrontSide ? !(ny > 0) : side === THREE.BackSide ? !(ny < 0) : ny === 0) continue;
       const id = nt++, o9 = id * 9;
@@ -49,7 +48,7 @@ export function buildGroundIndex(root) {
         l.push(id);
       }
     }
-  });
+  }
   /** Highest surface y under (x, z) with lo < y < hi, or -Infinity */
   return function maxHit(x, z, lo, hi) {
     const l = cells.get(Math.floor(x / CELL) * 262144 + Math.floor(z / CELL));
@@ -74,5 +73,31 @@ const KEY = '__groundIndex';
 export function groundIndexFor(scene) {
   const grid = scene.getObjectByName('MelbourneCityGrid');
   if (!grid) return null;
-  return grid.userData[KEY] ||= buildGroundIndex(grid);
+  return grid.userData[KEY] ||= lazyGroundIndex(grid);
+}
+
+// Built a 550 m tile at a time, when a query first lands in it, from the meshes whose bounds reach into the tile (the
+// city's ground is split into 550 m chunks by js/scene-culling.js before anything asks): the river path, the dogs and
+// the park paths only ever ask about a few tiles, where the whole city took ~0.7 s to index at start-up
+const TILE = 550;
+function lazyGroundIndex(root) {
+  root.updateWorldMatrix(true, true);
+  const meshes = [];
+  root.traverse((o) => {
+    if (!groundMesh(o)) return;
+    const g = o.geometry;
+    if (!g.boundingBox) g.computeBoundingBox();
+    meshes.push({ o, box: g.boundingBox.clone().applyMatrix4(o.matrixWorld) });
+  });
+  const tiles = new Map();
+  return function maxHit(x, z, lo, hi) {
+    const i = Math.floor(x / TILE), j = Math.floor(z / TILE), k = i * 65536 + j;
+    let f = tiles.get(k);
+    if (!f) {
+      const rect = { x0: i * TILE - 1, x1: (i + 1) * TILE + 1, z0: j * TILE - 1, z1: (j + 1) * TILE + 1 };
+      const here = meshes.filter(({ box: b }) => b.max.x >= rect.x0 && b.min.x <= rect.x1 && b.max.z >= rect.z0 && b.min.z <= rect.z1).map((m) => m.o);
+      tiles.set(k, f = buildGroundIndex(root, rect, here));
+    }
+    return f(x, z, lo, hi);
+  };
 }

@@ -1304,7 +1304,8 @@ async function initApp() {
 
   // Compile shaders behind the loading screen. Overlapping compileAsync() jobs keep compilation moving
   // while individual jobs yield to the browser.
-  const COMPILE_POOL = 16;
+  const COMPILE_LOG = /[?&]compilelog/.test(location.search) ? (window.__compileLog = []) : null; // (timing per job, in turn)
+  const COMPILE_POOL = COMPILE_LOG ? 1 : 16;
   const nextTask = () => (globalThis.scheduler?.yield ? globalThis.scheduler.yield() : new Promise((resolve) => setTimeout(resolve, 0)));
   async function precompileShaders() {
     await showLoadingStage('Preparing reflections and bloom...', 'postFX');
@@ -1322,6 +1323,19 @@ async function initApp() {
     const jobs = [];
     const jobByMaterial = new Map();
     const pipelines = new Set();
+    const signatures = new Set();
+    const FULL_JOBS = /[?&]fullcompilejobs/.test(location.search);
+    const shaderSignature = (o) => {
+      const g = o.geometry, parts = [o.type, o.isInstancedMesh ? (o.instanceColor ? 'ic' : 'i') : '', o.receiveShadow ? 'r' : '', o.castShadow ? 'c' : '',
+        [].concat(o.material).map((m) => m && m.uuid).join(',')];
+      if (g) {
+        for (const [n, a] of Object.entries(g.attributes)) parts.push(n + a.itemSize + (a.normalized ? 'n' : '') + (a.array?.constructor?.name || '') + (a.isInstancedBufferAttribute ? 'I' : ''));
+        for (const n of Object.keys(g.morphAttributes || {})) parts.push('m' + n + g.morphAttributes[n].length);
+        if (Array.isArray(o.material)) parts.push(g.groups.map((gr) => gr.materialIndex).join('.'));
+      }
+      if (o.isSkinnedMesh) parts.push('bones' + (o.skeleton?.bones.length || 0));
+      return parts.join('|');
+    };
     scene.traverseVisible((o) => {
       if (o.frustumCulled) {
         culled.push(o);
@@ -1334,6 +1348,14 @@ async function initApp() {
       const pipeline = o.userData.sharesPipelineWith || o;
       if (pipelines.has(pipeline)) return;
       pipelines.add(pipeline);
+      // Objects whose material(s), kind and vertex layout all match build the same shaders: one of them compiles them
+      // for all (the old way compiled every object, 1659 jobs for 89 pipelines; ?fullcompilejobs for it). Anything
+      // this misses is compiled by the warm-up frame anyway
+      if (!FULL_JOBS) {
+        const key = shaderSignature(o);
+        if (signatures.has(key)) return;
+        signatures.add(key);
+      }
       if (o.isInstancedMesh || Array.isArray(o.material)) {
         jobs.push([o]);
         return;
@@ -1355,7 +1377,9 @@ async function initApp() {
       // which must not be mid-step for two of them in the same microtask checkpoint
       await nextTask();
       try {
+        const t0 = performance.now(), p0 = renderer._pipelines?.caches?.size || 0;
         await renderer.compileAsync(object, cameraSystem.camera, scene);
+        if (COMPILE_LOG) { let path = object.name || object.type; for (let o = object.parent; o && o !== scene; o = o.parent) path = (o.name || o.type) + '/' + path; COMPILE_LOG.push([Math.round(performance.now() - t0), (renderer._pipelines?.caches?.size || 0) - p0, path, [].concat(object.material).map((m) => m && (m.name || m.type)).join(',')]); }
       } catch (e) {
         console.warn('[compile]', e); // the warm-up frame compiles it instead
       }
