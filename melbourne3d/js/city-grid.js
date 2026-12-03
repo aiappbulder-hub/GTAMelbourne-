@@ -57,7 +57,7 @@ import {
   createTunnelShadeMaterial
 } from './tsl-materials.js';
 import { createRoadPaintChunkBuilder } from './road-paint.js';
-import { drapeGroup, terrainHeight as terrainY } from './terrain.js';
+import { drapeGroupAsync, terrainHeight as terrainY } from './terrain.js';
 import { buildCityRoadWay } from './city-road-bridge.js';
 import { GEO } from './geodata.js';
 import { FREEWAYS } from './freeway-data.js';
@@ -3896,10 +3896,12 @@ function buildMelbourneGrid(scene) {
 
   const roadPaint = createRoadPaintChunkBuilder('RoadMarkings');
   batchStaticGroupMeshes(group, new Set([waterMat, roadMat, lawnMat]));
-  drapeGroup(group, { skip: new Set([waterMesh]) }); // the hills (js/terrain.js)
+  // the hills (js/terrain.js): draped by background workers while the rest of the city is built (main.js awaits `draped`
+  // before the visibility set-up, the first thing to read these meshes)
+  const draped = drapeGroupAsync(group, { skip: new Set([waterMesh]) });
   scene.add(group);
   console.info(`[melbourne] ground: ${waters.length} water bodies, ${BLOCKS.length} kerb islands (${rectSlabs.length} rectangular), ${pavedRects.length} parks, ${treeSites.length} park trees, ${lampMatrices.length} lamps`);
-  return { group, sidewalks: roadSidewalks, footprints, highwayLanes: [], colliders: [], roadPaint };
+  return { group, sidewalks: roadSidewalks, footprints, highwayLanes: [], colliders: [], roadPaint, draped };
 }
 
 export {
