@@ -1,4 +1,54 @@
+// Big outlines (an irregular kerb island, a park, a long building: some have hundreds of corners) get a lazy grid of
+// their edges, so a test only looks at the edges near the point: the road network's set-up spent ~0.6 s scanning whole
+// rings. Same answers (the same edges that could matter are tested); small outlines are scanned as before.
+const ACC_MIN = 40, ACC_CELL = 6;
+function edgeGrid(polygon) {
+  let n = polygon.outer.length;
+  for (const h of polygon.holes) n += h.length;
+  if (n < ACC_MIN) return null;
+  const acc = polygon._edgeGrid;
+  if (acc && acc.n === n && acc.outer === polygon.outer) return acc;
+  const rows = new Map(), cells = new Map(), edges = [];
+  let gx0 = Infinity, gx1 = -Infinity, gz0 = Infinity, gz1 = -Infinity;
+  for (let r = -1; r < polygon.holes.length; r++) {
+    const ring = r < 0 ? polygon.outer : polygon.holes[r];
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const a = ring[j], b = ring[i], id = edges.length / 2;
+      edges.push(a, b);
+      const z0 = Math.floor(Math.min(a.z, b.z) / ACC_CELL), z1 = Math.floor(Math.max(a.z, b.z) / ACC_CELL);
+      const x0 = Math.floor(Math.min(a.x, b.x) / ACC_CELL), x1 = Math.floor(Math.max(a.x, b.x) / ACC_CELL);
+      gx0 = Math.min(gx0, x0); gx1 = Math.max(gx1, x1); gz0 = Math.min(gz0, z0); gz1 = Math.max(gz1, z1);
+      for (let zz = z0; zz <= z1; zz++) (rows.get(zz) || rows.set(zz, []).get(zz)).push(id);
+      // the cells along the edge (not its bounding box: some outlines run kilometres out to the horizon), covered
+      // conservatively: each half-cell piece of it adds the cells of its own bounds
+      const L = Math.hypot(b.x - a.x, b.z - a.z), steps = Math.max(1, Math.ceil(L / (ACC_CELL * 0.5)));
+      for (let s = 0; s < steps; s++) {
+        const t0 = s / steps, t1 = (s + 1) / steps;
+        const px = a.x + (b.x - a.x) * t0, pz = a.z + (b.z - a.z) * t0, qx = a.x + (b.x - a.x) * t1, qz = a.z + (b.z - a.z) * t1;
+        for (let xx = Math.floor(Math.min(px, qx) / ACC_CELL); xx <= Math.floor(Math.max(px, qx) / ACC_CELL); xx++) {
+          for (let zz = Math.floor(Math.min(pz, qz) / ACC_CELL); zz <= Math.floor(Math.max(pz, qz) / ACC_CELL); zz++) {
+            const k = xx * 1048576 + zz;
+            const l = cells.get(k) || cells.set(k, []).get(k);
+            if (l[l.length - 1] !== id) l.push(id);
+          }
+        }
+      }
+    }
+  }
+  return (polygon._edgeGrid = { n, outer: polygon.outer, rows, cells, edges, gx0, gx1, gz0, gz1, stamp: new Uint32Array(edges.length / 2), tick: 0 });
+}
+
 function polygonContains(polygon, x, z) {
+  const g = edgeGrid(polygon);
+  if (g) {
+    let inside = false;
+    const l = g.rows.get(Math.floor(z / ACC_CELL));
+    if (l) for (const id of l) {
+      const b = g.edges[id * 2], a = g.edges[id * 2 + 1]; // (a = ring[i], b = ring[j], as below)
+      if ((a.z > z) !== (b.z > z) && x < a.x + (b.x - a.x) * (z - a.z) / (b.z - a.z)) inside = !inside;
+    }
+    return inside;
+  }
   let inside = false;
   for (let r = -1; r < polygon.holes.length; r++) {
     const ring = r < 0 ? polygon.outer : polygon.holes[r];
@@ -10,29 +60,58 @@ function polygonContains(polygon, x, z) {
   return inside;
 }
 
+// One edge (a -> b) against the box (half sizes hx, hz about (x, z), turned by cs, sn)
+function edgeHitsBox(a, b, x, z, hx, hz, cs, sn) {
+  const ax = (a.x - x) * cs - (a.z - z) * sn, az = (a.x - x) * sn + (a.z - z) * cs;
+  const dx = (b.x - a.x) * cs - (b.z - a.z) * sn, dz = (b.x - a.x) * sn + (b.z - a.z) * cs;
+  let lo = 0, hi = 1;
+  if (Math.abs(dx) < 1e-10) {
+    if (Math.abs(ax) >= hx) return false;
+  } else {
+    const t0 = (-hx - ax) / dx, t1 = (hx - ax) / dx;
+    lo = Math.max(lo, Math.min(t0, t1)); hi = Math.min(hi, Math.max(t0, t1));
+  }
+  if (Math.abs(dz) < 1e-10) {
+    if (Math.abs(az) >= hz) return false;
+  } else {
+    const t0 = (-hz - az) / dz, t1 = (hz - az) / dz;
+    lo = Math.max(lo, Math.min(t0, t1)); hi = Math.min(hi, Math.max(t0, t1));
+  }
+  return hi - lo > 1e-10;
+}
+
 // Test the actual outline, including courtyards, after the caller's cheap bounds check.
 function polygonBoxOverlaps(polygon, x, z, hx, hz, cs = 1, sn = 0) {
   if (polygonContains(polygon, x, z)) return true;
+  const g = edgeGrid(polygon);
+  if (g) {
+    // the edges in the cells the box's bounds reach into (any turn: its bounding square), each tested once
+    const rx = sn === 0 ? hx : Math.hypot(hx, hz), rz = sn === 0 ? hz : rx;
+    // (clamped to the outline's own cells; a box that covers many of them scans the edges instead)
+    const cx0 = Math.max(g.gx0, Math.floor((x - rx) / ACC_CELL)), cx1 = Math.min(g.gx1, Math.floor((x + rx) / ACC_CELL));
+    const cz0 = Math.max(g.gz0, Math.floor((z - rz) / ACC_CELL)), cz1 = Math.min(g.gz1, Math.floor((z + rz) / ACC_CELL));
+    if (!(cx0 <= cx1 && cz0 <= cz1)) return false; // (NaN, or no edge's cell anywhere near: no edge can cross the box)
+    if ((cx1 - cx0 + 1) * (cz1 - cz0 + 1) > g.edges.length) {
+      for (let id = 0; id < g.edges.length / 2; id++) if (edgeHitsBox(g.edges[id * 2], g.edges[id * 2 + 1], x, z, hx, hz, cs, sn)) return true;
+      return false;
+    }
+    const tick = g.tick = (g.tick + 1) >>> 0 || 1;
+    for (let xx = cx0; xx <= cx1; xx++) {
+      for (let zz = cz0; zz <= cz1; zz++) {
+        const l = g.cells.get(xx * 1048576 + zz);
+        if (l) for (const id of l) {
+          if (g.stamp[id] === tick) continue;
+          g.stamp[id] = tick;
+          if (edgeHitsBox(g.edges[id * 2], g.edges[id * 2 + 1], x, z, hx, hz, cs, sn)) return true;
+        }
+      }
+    }
+    return false;
+  }
   for (let r = -1; r < polygon.holes.length; r++) {
     const ring = r < 0 ? polygon.outer : polygon.holes[r];
     for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-      const a = ring[j], b = ring[i];
-      const ax = (a.x - x) * cs - (a.z - z) * sn, az = (a.x - x) * sn + (a.z - z) * cs;
-      const dx = (b.x - a.x) * cs - (b.z - a.z) * sn, dz = (b.x - a.x) * sn + (b.z - a.z) * cs;
-      let lo = 0, hi = 1;
-      if (Math.abs(dx) < 1e-10) {
-        if (Math.abs(ax) >= hx) continue;
-      } else {
-        const t0 = (-hx - ax) / dx, t1 = (hx - ax) / dx;
-        lo = Math.max(lo, Math.min(t0, t1)); hi = Math.min(hi, Math.max(t0, t1));
-      }
-      if (Math.abs(dz) < 1e-10) {
-        if (Math.abs(az) >= hz) continue;
-      } else {
-        const t0 = (-hz - az) / dz, t1 = (hz - az) / dz;
-        lo = Math.max(lo, Math.min(t0, t1)); hi = Math.min(hi, Math.max(t0, t1));
-      }
-      if (hi - lo > 1e-10) return true;
+      if (edgeHitsBox(ring[j], ring[i], x, z, hx, hz, cs, sn)) return true;
     }
   }
   return false;
