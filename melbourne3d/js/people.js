@@ -1076,6 +1076,49 @@ export function createCast({ scene, controllerManager }) {
     const Kn = K.getWorldPosition(new THREE.Vector3());
     pointBone(K, F, T.clone().sub(Kn).normalize(), 1);
   }
+  // Feet on the ground each one stands on (a kerb, a slope, a step), as the walking of the open-world browser games does:
+  // the ground under each foot is read, the hips drop so the lower foot reaches its ground, and the other leg is solved
+  // (two bones, knee forward) to lift its foot onto its own; the foot keeps the clip's angle. The steps are eased, so
+  // stepping up a kerb is a blend over a tenth of a second, not a pop. w: 0..1 (0 in the air). ?nofootik turns it off
+  const FOOT_IK = typeof location === 'undefined' || !/[?&]nofootik/.test(location.search);
+  const _gf = new THREE.Vector3(), _gt = new THREE.Vector3(), _gq = new THREE.Quaternion(), _gp = new THREE.Quaternion();
+  function groundFeet(a, dt, w = 1) {
+    if (!FOOT_IK || !controllerManager || a.dead || a.fall > 0) return;
+    const L = a.footL === undefined ? (a.footL = a.root.getObjectByName('LeftFoot') || null) : a.footL;
+    const R = a.footR === undefined ? (a.footR = a.root.getObjectByName('RightFoot') || null) : a.footR;
+    if (!L || !R) return;
+    a.group.updateMatrixWorld(true);
+    // (measured from the ground under the body's own centre, so a body placed a little off the ground stays as placed)
+    const y0 = a.group.position.y, P = a.group.position;
+    const ref = controllerManager.getGroundHeight(P.x, P.z, 'person', y0 + 0.4);
+    if (!Number.isFinite(ref)) return;
+    const d = [L, R].map((F) => {
+      F.getWorldPosition(_gf);
+      const g = controllerManager.getGroundHeight(_gf.x, _gf.z, 'person', ref + 0.4);
+      return Number.isFinite(g) ? THREE.MathUtils.clamp(g - ref, -0.35, 0.35) * w : 0;
+    });
+    const k = dt > 0 ? Math.min(1, dt * 14) : 1;
+    a.fdL = a.fdL === undefined ? d[0] : a.fdL + (d[0] - a.fdL) * k;
+    a.fdR = a.fdR === undefined ? d[1] : a.fdR + (d[1] - a.fdR) * k;
+    const drop = Math.min(0, a.fdL, a.fdR);
+    if (drop < 0) { a.group.position.y += drop; a.group.updateMatrixWorld(true); }
+    const fwd = _gt.set(Math.sin(a.heading), 0, Math.cos(a.heading)).clone();
+    [[L, a.fdL, true], [R, a.fdR, false]].forEach(([F, dy, left]) => {
+      const up = dy - drop;
+      if (up < 0.004) return;
+      F.getWorldPosition(_gf);
+      F.getWorldQuaternion(_gq);
+      // (recorded in the body layer's undo list: a bone the clip doesn't key would otherwise keep this frame's solve)
+      const U = a.root.getObjectByName(left ? 'LeftUpLeg' : 'RightUpLeg'), K = a.root.getObjectByName(left ? 'LeftLeg' : 'RightLeg');
+      if (!U || !K) return;
+      const recs = [U, K, F].map((b) => [b, layerRec(a, b)]);
+      legTo(a, left, _gf.clone().setY(_gf.y + up), fwd);
+      F.parent.getWorldQuaternion(_gp);
+      F.quaternion.copy(_gp.invert().multiply(_gq)); // (the foot keeps its world angle from the clip)
+      F.updateWorldMatrix(false, true);
+      for (const [b, rec] of recs) rec.post = (rec.post || new THREE.Quaternion()).copy(b.quaternion);
+    });
+  }
   function rideBike(a, bike, dt) {
     const piv = bike.leanPivot, fr = bike.bikeFrame;
     play(a, has(a, 'sit') ? 'sit' : 'idle');
@@ -1270,6 +1313,7 @@ export function createCast({ scene, controllerManager }) {
       twist: (turning ? THREE.MathUtils.clamp(resid * 0.4, -0.5, 0.5) : 0) + (punchW ? (gs.punchLeft ? -1 : 1) * punchW * (gs.punchLeft ? 0.25 : 0.55) : 0) + fl * (a.flinchSide || 1) * 0.28,
       bank, protract: a.acts.jog ? runW * 0.15 * (1 - gs.raise) : 0, airK: a.jumpClips ? 0 : a.airK, vy: p.verticalVel, land: a.jumpClips && a.landT > 0 ? 0 : a.land, crouch: a.land * 0.1 + fl * 0.03 + (a.airK > 0.1 ? 0.03 * a.airK : 0)
     });
+    groundFeet(a, dt, 1 - a.airK);
     convoLayer(a, dt, false);
     a.group.updateMatrixWorld(true);
     poseGun(a, weapon, dt);
@@ -1310,6 +1354,7 @@ export function createCast({ scene, controllerManager }) {
     place(a, at.x, at.y ?? 0, at.z, heading, dt || 0.016);
     tickActor(a, dt);
     convoLayer(a, dt, true);
+    groundFeet(a, dt); // (after the conversation layer, which first undoes last frame's layers)
     faceLife(a, dt);
     posePhone(a, dt || 0.016);
   }
