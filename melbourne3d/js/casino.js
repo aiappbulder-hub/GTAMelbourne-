@@ -25,7 +25,8 @@ const FA = { x: -912, z: 513 }, FB = { x: -829, z: 493 };
 const FM = { x: (FA.x + FB.x) / 2, z: (FA.z + FB.z) / 2 };
 const FL = Math.hypot(FB.x - FA.x, FB.z - FA.z);
 const FN = { x: (FB.z - FA.z) / FL, z: -(FB.x - FA.x) / FL }; // the outward normal (towards the river, -z)
-const STAND_OUT = { x: FM.x + FN.x * 2.4, z: FM.z + FN.z * 2.4, heading: Math.atan2(FN.x, FN.z) };
+const OUT = 0.8; // the facade drawn stands this far out from the footprint's line
+const STAND_OUT = { x: FM.x + FN.x * (OUT + 2.4), z: FM.z + FN.z * (OUT + 2.4), heading: Math.atan2(FN.x, FN.z) };
 const DOOR_X = -972;
 const DOOR_IN = { x: DOOR_X, z: z0 };
 const ARRIVE = { x: DOOR_X, z: z0 + 2.4, heading: 0 };
@@ -431,10 +432,10 @@ export function createCasino({ scene, controllerManager, cameraSystem, lightingS
     const oMesh = new THREE.Mesh(oB.geometry(), new THREE.MeshBasicNodeMaterial({ vertexColors: true, fog: false }));
     const sTex = signTexture('CROWN CASINO', { fg: '#ffd27a', bg: '#120c06', glow: 10, font: '700 96px "Playfair Display", Georgia, serif', w: 1024, h: 170 });
     const sign = new THREE.Mesh(new THREE.PlaneGeometry(9.4, 1.56), new THREE.MeshBasicNodeMaterial({ map: sTex, fog: false }));
-    sign.position.set(0, 6.25, -3.2); sign.rotation.y = Math.PI; // faces the promenade (-z)
+    sign.position.set(0, 6.45, -3.25); sign.rotation.y = Math.PI; // faces the promenade (-z)
     const signBack = new THREE.Mesh(new THREE.BoxGeometry(9.7, 1.8, 0.2), new THREE.MeshBasicNodeMaterial({ color: 0x120c06, fog: false }));
-    signBack.position.set(0, 6.25, -3.08);
-    for (const x of [-3.5, 3.5]) { const post = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.9, 0.15), new THREE.MeshBasicNodeMaterial({ color: 0xc9a24a, fog: false })); post.position.set(x, 5.6, -3.1); outside.add(post); }
+    signBack.position.set(0, 6.45, -3.12);
+    for (const x of [-3.5, 3.5]) { const post = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.9, 0.15), new THREE.MeshBasicNodeMaterial({ color: 0xc9a24a, fog: false })); post.position.set(x, 5.7, -3.1); outside.add(post); }
     outside.add(oMesh, sign, signBack);
   }
   const gc = document.createElement('canvas');
@@ -444,7 +445,7 @@ export function createCasino({ scene, controllerManager, cameraSystem, lightingS
   const glow = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 3.6).rotateX(-Math.PI / 2), new THREE.MeshBasicNodeMaterial({ map: glowTex, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false }));
   glow.position.set(0, 0.06, -2.4); glow.renderOrder = 3;
   outside.add(glow);
-  outside.position.set(FM.x, groundY, FM.z);
+  outside.position.set(FM.x + FN.x * OUT, groundY, FM.z + FN.z * OUT);
   outside.rotation.y = Math.atan2(-FN.x, -FN.z); // local -z onto the outward normal
 
   const group = new THREE.Group();

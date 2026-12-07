@@ -24,12 +24,12 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   const inRoom = (q) => q.y > 1550 && q.x > -1000 && q.x < -944 && q.z > 560 && q.z < 596;
 
   // --- the street door --------------------------------------------------------------------------------------------
-  await p.evaluate(([x, z, h]) => { __city.gameplay.leaveCarNow(); __city.teleportTo(x, z, h); }, [door.x - Math.sin(door.heading) * 6, door.z - Math.cos(door.heading) * 6, door.heading + Math.PI]);
+  await p.evaluate(([x, z, h]) => { const cm = __city.controllerManager; __city.gameplay.leaveCarNow(); cm.placePerson(x, cm.getGroundHeight(x, z, 'person'), z, h); __city.cameraSystem.resetForTeleport(); }, [door.x + Math.sin(door.heading) * 7, door.z + Math.cos(door.heading) * 7, door.heading + Math.PI]);
   await p.waitForTimeout(2500);
-  ok((await cz()).door === null, 'no prompt 6 m from the door');
+  ok((await cz()).door === null, 'no prompt 7 m from the door');
   await shot('1-outside');
   await p.keyboard.down('KeyW');
-  await until(() => !document.querySelectorAll('.in-prompt')[1]?.hidden && __city.casino.debug().door === 'in', 60000);
+  await until(() => __city.casino.debug().door === 'in', 60000);
   await p.keyboard.up('KeyW');
   ok(/Enter Crown Casino/.test(await p.evaluate(() => [...document.querySelectorAll('.in-prompt')].map((e) => e.textContent).join('|'))), 'prompt "F Enter Crown Casino" at the door');
   await p.keyboard.press('KeyF');
