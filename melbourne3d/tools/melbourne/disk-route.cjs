@@ -12,9 +12,9 @@ module.exports = async function diskRoute(ctx, port = 8765, root = ROOT, fallbac
     const u = new URL(route.request().url());
     let f = path.join(root, decodeURIComponent(u.pathname));
     if (!f.startsWith(root)) return route.fulfill({ status: 403 });
-    if (fs.existsSync(f) && fs.statSync(f).isDirectory()) f = path.join(f, 'index.html');
-    if (!fs.existsSync(f) && fallback) f = path.join(fallback, decodeURIComponent(u.pathname)); // (the game folder's ../models, as the site serves them)
-    if (!fs.existsSync(f)) return route.fulfill({ status: 404, body: 'not found' });
+    const file = (g) => { if (fs.existsSync(g) && fs.statSync(g).isDirectory()) g = path.join(g, 'index.html'); return fs.existsSync(g) && fs.statSync(g).isFile() ? g : null; };
+    f = file(f) || (fallback && file(path.join(fallback, decodeURIComponent(u.pathname)))); // (the game folder's ../models, as the site serves them)
+    if (!f) return route.fulfill({ status: 404, body: 'not found' });
     route.fulfill({ status: 200, body: fs.readFileSync(f), headers: { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' } });
   });
 };

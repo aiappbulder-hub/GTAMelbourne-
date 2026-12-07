@@ -158,18 +158,20 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
 - **Taking a car** (`js/gameplay.js`): you walk to the door, reach for it and sit before you can drive (about 1.3 s).
   A car with someone in it brakes to a stop, the driver is pulled out, goes down, gets up and runs. Getting out is a
   short step from the seat. F beside your own car (or one a job left for you) takes that one, not a passing car.
-- **The Bolte and West Gate Bridges** (`js/landmark-bridges.js`, `js/lower-yarra.js`): landmarks past the map's west
-  edge, built full size where they really stand. The Bolte: twin decks between two 140 m silver pylons with crowns of
-  lights. The West Gate: a 336 m cable-stayed span 58 m over the river, a single central plane of stays from two steel
-  towers, on 2.6 km of approach viaducts. The game's water data stopped at the Bolte, so `lower-yarra.js` carries the
-  Yarra on (hand-traced from its real course) under both bridges to its mouth channel, spliced into the river's outline
-  at load (`js/melbourne-geodata.js` calls it; `tools/melbourne/build-geodata.mjs` writes that call). Scenery only: no
-  roads, traffic or ground on them. Two draw calls. `tools/melbourne/view.cjs` takes screenshots from any camera spot
-  (and `TIME=midnight`) for checking how things look.
+- **The Bolte and West Gate Bridges** (`js/landmark-bridges.js`, `js/big-bridges.js`): built full size where they
+  really stand, and drivable: the freeway decks under them are the real OSM carriageways, lifted by
+  `tools/melbourne/build-freeways.mjs` (`BIG_BRIDGES`) to 58 m at the West Gate's middle and 27 m on the Bolte, with no
+  viaduct pillars inside the river spans. The structures are fitted to those decks at load. The West Gate: a steel box
+  girder over the 336 m main span, four river piers, and two portal towers whose legs stand outside the deck, joined by
+  struts above and below it, with a red warning light on top and four stays each way. The Bolte: two 140 m silver pylons
+  in the median, with a cross-girder and crowns of lights. Both have solid tower and pier colliders. The West Gate Tunnel
+  is closed at its Footscray portal (`closeWestGateTunnel` in `js/freeway-data.js`): its inbound tube keeps only the
+  climb out onto the freeway, and its outbound tube is a short stub. `tools/melbourne/view.cjs` takes screenshots from
+  any camera spot (and `TIME=midnight`) for checking how things look.
 - **Bridges** (`js/bridges.js`, `tools/melbourne/find-bridges.mjs`, test `tools/melbourne/test-bridges.cjs`): Princes
   Bridge (three iron arches, bluestone piers, lamp standards), Queens Bridge (five girder spans, an iron balustrade and
-  triple-globe lamp standards) and the Spencer St, Swan St, Punt Rd, Kings Way, Charles Grimes, Dynon Rd and Wurundjeri Way
-  (north) bridges have decks, kerbs, footpaths and solid railings. The concrete bridges are faced in pale precast panels
+  triple-globe lamp standards) and the Spencer St, Swan St, Punt Rd, Kings Way, Charles Grimes, Dynon Rd, Wurundjeri Way
+  (north), Footscray Rd (over the Moonee Ponds Creek and the Maribyrnong), Hopkins St, Sims St and Douglas Pde bridges have decks, kerbs, footpaths and solid railings. The concrete bridges are faced in pale precast panels
   with a coping lip, a solid parapet and steel handrail, modern LED street lights, and a warm light strip under the fascia
   that glows over the water at night. Decks are flat at road level, because traffic, trams and lane paint are drawn at a fixed height; all bridge
   geometry hangs off one `DECK_Y` constant in `bridges.js` (the height of the roadway, with the water and piers measured
@@ -178,8 +180,7 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
   game has no water physics (the ground is y = 0 everywhere), so a person or car can also cross the river's surface with
   no bridge; the AI traffic graph (`road-network.js`) drops every bridge edge (none joins a network of 12 edges, so
   no AI car or tram-lane traffic uses the bridges yet); Kings Way's road data stops at the quay and resumes 170 m south
-  behind Southbank's buildings, so its deck ends on the south bank without a road; Footscray Rd's crossing lies past the
-  west edge of the map; the footbridges aren't built yet.
+  behind Southbank's buildings, so its deck ends on the south bank without a road; the footbridges aren't built yet.
 - **The Book** (`js/empire.js`): press **K** or the Book button once the Quiet Room is yours.
   - *Ledger:* the eleven territories, your share of each (the Grid from the bar and the King St doors, Carlton from
     Vince, North Melbourne from Kaz), what that pays a day, and Kestrel's interest in you.
@@ -340,13 +341,14 @@ City of Melbourne's portal can't be reached from the build machine.
 
 | Step | Writes |
 |---|---|
-| `node tools/melbourne/fetch-osm.mjs` | `tools/data/osm-tiles/` (154 tiles, about 180 MB, not committed) |
-| `node tools/melbourne/build-buildings.mjs` | `js/melbourne-building-geodata.js` + `.bin.gz`: 26,590 footprints with heights (NYB1) |
-| `node tools/melbourne/build-trees.mjs` | `js/melbourne-tree-geodata.js` + `.bin.gz`: 15,853 trees (NYT1) |
-| `node --max-old-space-size=8192 tools/melbourne/build-geodata.mjs` | `js/melbourne-geodata.js` (about 1.8 MB) |
+| `node tools/melbourne/fetch-osm.mjs` | `tools/data/osm-tiles/` (294 tiles, about 220 MB, not committed) |
+| `node tools/melbourne/build-buildings.mjs` | `js/melbourne-building-geodata.js` + `.bin.gz`: 35,007 footprints with heights (NYB1) |
+| `node tools/melbourne/build-trees.mjs` | `js/melbourne-tree-geodata.js` + `.bin.gz`: 25,506 trees (NYT1) |
+| `node --max-old-space-size=8192 tools/melbourne/build-geodata.mjs` | `js/melbourne-geodata.js` (about 2.6 MB) |
 | `node tools/melbourne/preview-map.mjs out.svg [x0 z0 x1 z1]` | an SVG of the lot, for checking a build |
 
-- **Area:** 144.935–144.990 E, 37.800–37.867 S: the Hoddle Grid, Southbank, Docklands, South Melbourne, Albert Park
+- **Area:** 144.885–144.990 E, 37.800–37.867 S: Footscray, Seddon, Yarraville, Spotswood, the docks of West
+  Melbourne and Coode Island, the lower Yarra and its mouth, the Hoddle Grid, Southbank, Docklands, South Melbourne, Albert Park
   and its lake and Grand Prix circuit, St Kilda Road, the edges of Carlton, Fitzroy, East Melbourne, Middle Park and
   St Kilda, the Domain, Yarra Park and the MCG, and Port Phillip Bay's shore (the sea built from the OSM coastline).
 - **Frame** (`tools/melbourne/osm.mjs`): metres, x = grid east along Collins St, z = grid south, origin at Swanston and
@@ -360,3 +362,14 @@ City of Melbourne's portal can't be reached from the build machine.
   and covered with lots. Inside the Hoddle Grid only the grid's own measured street lines are stamped, so its blocks are
   exact rectangles, and the buildings there are clipped to their blocks' property lines (the real streets wander a few
   metres off the straight lines).
+
+## Running the browser tests without a web server
+
+The tests in `tools/melbourne/test-*.cjs` load the game in headless Chromium from `http://localhost:<port>`. Where no
+local server can run, preload `tools/melbourne/disk-hook.cjs`: it answers those requests from the files on disk
+(port 8765 serves the repo root, port 8801 serves `melbourne3d/` with the repo root as a fallback for `../models`):
+
+    NODE_OPTIONS="--require $PWD/tools/melbourne/disk-hook.cjs" PORT=8801 node tools/melbourne/test-bridges.cjs
+    NODE_OPTIONS="--require $PWD/tools/melbourne/disk-hook.cjs" PORT=8765 node tools/melbourne/test-terrain.cjs
+
+Use 8801 for tests whose URL starts at `index.html`, and 8765 for those whose URL starts at `/melbourne3d/`.

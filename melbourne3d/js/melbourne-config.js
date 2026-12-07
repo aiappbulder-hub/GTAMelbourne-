@@ -243,10 +243,42 @@ const riverZ = (x) => {
   }
   return best === Infinity ? 600 : best;
 };
+// Real coordinates -> world metres (the frame of tools/melbourne/osm.mjs), for missions and places placed by lon/lat
+const fromLonLat = (() => {
+  const { lat0, lon0, bearingDeg } = GEO.frame;
+  const A = 6378137.0, E2 = 6.69437999014e-3, phi = (lat0 * Math.PI) / 180, s0 = Math.sin(phi);
+  const KX = (Math.PI / 180) * (A / Math.sqrt(1 - E2 * s0 * s0)) * Math.cos(phi);
+  const KY = (Math.PI / 180) * ((A * (1 - E2)) / Math.pow(1 - E2 * s0 * s0, 1.5));
+  const t = (bearingDeg * Math.PI) / 180, c = Math.cos(t), sn = Math.sin(t);
+  return (lon, lat) => {
+    const e = (lon - lon0) * KX, n = (lat - lat0) * KY;
+    return { x: e * c - n * sn, z: -(e * sn + n * c) };
+  };
+})();
+
+// The suburbs west of the Maribyrnong and the docks between it and Docklands (the map's west end), by real lon/lat:
+// nearest of a few suburb centres west of the river (the Maribyrnong, then the Yarra below their meeting)
+const toLonLat = (() => {
+  const p = fromLonLat(GEO.frame.lon0 + 0.01, GEO.frame.lat0), q = fromLonLat(GEO.frame.lon0, GEO.frame.lat0 + 0.01);
+  const det = p.x * q.z - p.z * q.x;
+  return (x, z) => [GEO.frame.lon0 + (0.01 * (x * q.z - z * q.x)) / det, GEO.frame.lat0 + (0.01 * (p.x * z - p.z * x)) / det];
+})();
+const WEST_SUBURBS = [['footscray', 144.8995, -37.7995], ['seddon', 144.8905, -37.8075], ['yarraville', 144.892, -37.816], ['spotswood', 144.886, -37.83]];
+function westDistrict(x, z) {
+  const [lon, lat] = toLonLat(x, z);
+  if (lon < 144.905) {
+    let best = null, bd = Infinity;
+    for (const [id, lo, la] of WEST_SUBURBS) { const d = ((lo - lon) * 0.79) ** 2 + (la - lat) ** 2; if (d < bd) { bd = d; best = id; } }
+    return best;
+  }
+  if (lon < 144.922 && lat > -37.822) return lat > -37.809 ? 'west_melbourne' : 'coode_island';
+  return null;
+}
 // Neighbourhoods along their real boundaries: the Yarra, Victoria St / Victoria Pde, Nicholson St, Smith St, Punt Rd,
 // Elizabeth St and the Docklands rail line
 function districtAt(x, z) {
   const m = 12;
+  if (x < -2200) { const w = westDistrict(x, z); if (w) return w; }
   if (x > EXT.minX - m && x < EXT.maxX + m && z > EXT.minZ - m && z < EXT.maxZ + m) return 'cbd';
   if (z < riverZ(x)) {
     // north of the river
@@ -280,7 +312,8 @@ const DISTRICT_NAMES = {
   cbd: 'Melbourne CBD', docklands: 'Docklands', southbank: 'Southbank', south_wharf: 'South Wharf', domain: 'Kings Domain',
   richmond: 'Richmond', fitzroy: 'Fitzroy', east_melbourne: 'East Melbourne', north_melbourne: 'North Melbourne', carlton: 'Carlton',
   st_kilda: 'St Kilda', albert_park: 'Albert Park', middle_park: 'Middle Park', st_kilda_road: 'St Kilda Road', collingwood: 'Collingwood', fishermans_bend: 'Fishermans Bend', south_yarra: 'South Yarra',
-  port_melbourne: 'Port Melbourne', south_melbourne: 'South Melbourne'
+  port_melbourne: 'Port Melbourne', south_melbourne: 'South Melbourne', footscray: 'Footscray', seddon: 'Seddon', yarraville: 'Yarraville',
+  spotswood: 'Spotswood', coode_island: 'Coode Island', west_melbourne: 'West Melbourne'
 };
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -328,19 +361,6 @@ const TELEPORT_LOCATIONS = {
 };
 // Spawn on Swanston St between Collins and Bourke, facing south toward Flinders Street Station
 const SPAWN = { x: swan, z: (zOf('Collins Street') + zOf('Bourke Street')) / 2 };
-
-// Real coordinates -> world metres (the frame of tools/melbourne/osm.mjs), for missions and places placed by lon/lat
-const fromLonLat = (() => {
-  const { lat0, lon0, bearingDeg } = GEO.frame;
-  const A = 6378137.0, E2 = 6.69437999014e-3, phi = (lat0 * Math.PI) / 180, s0 = Math.sin(phi);
-  const KX = (Math.PI / 180) * (A / Math.sqrt(1 - E2 * s0 * s0)) * Math.cos(phi);
-  const KY = (Math.PI / 180) * ((A * (1 - E2)) / Math.pow(1 - E2 * s0 * s0, 1.5));
-  const t = (bearingDeg * Math.PI) / 180, c = Math.cos(t), sn = Math.sin(t);
-  return (lon, lat) => {
-    const e = (lon - lon0) * KX, n = (lat - lat0) * KY;
-    return { x: e * c - n * sn, z: -(e * sn + n * c) };
-  };
-})();
 
 // Fixed scenic cameras (cameras.js): eye and target in world metres, in place of New York's vantage points (the ids
 // are the engine's preset slots)

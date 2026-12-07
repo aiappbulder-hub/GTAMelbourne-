@@ -85,7 +85,7 @@ let roadCells = null, nodeGrid = null, tramGrid = null, bldGrid = null;
 function addTo(grid, k, v) { (grid.get(k) || grid.set(k, []).get(k)).push(v); }
 const inHoddle = (x, z) => x > HODDLE.x0 && x < HODDLE.x1 && z > HODDLE.z0 && z < HODDLE.z1;
 // Underground-power districts, then parks and water (rings with a bounding box each)
-const NO_POWER = new Set(['cbd', 'docklands', 'southbank', 'south_wharf', 'fishermans_bend', 'st_kilda_road']);
+const NO_POWER = new Set(['cbd', 'docklands', 'southbank', 'south_wharf', 'fishermans_bend', 'st_kilda_road', 'coode_island', 'west_melbourne']);
 let areas = null;
 function ringIn(r, x, z) {
   let inside = false;
