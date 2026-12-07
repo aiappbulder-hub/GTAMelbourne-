@@ -36,9 +36,9 @@ const FADE = 0.32; // seconds each way
 const C = (hex) => { const c = new THREE.Color(hex); return [c.r, c.g, c.b]; };
 const hash = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
 
-function makeBuilder(lights, ambient, occluders, shade = true) {
+export function makeBuilder(lights, ambient, occluders, shade = true, room = ROOM) {
   const pos = [], nor = [], col = [], idx = [];
-  const { x0, x1, z0, z1, y: Y, h } = ROOM;
+  const { x0, x1, z0, z1, y: Y, h } = room;
   function lightAt(x, y, z, nx, ny, nz) {
     let r = ambient[0], g = ambient[1], b = ambient[2];
     for (const L of lights) {
@@ -125,7 +125,7 @@ function makeBuilder(lights, ambient, occluders, shade = true) {
 }
 
 // a small canvas sign: text on a board (the street sign), or glowing text on black (the neon)
-function signTexture(text, { fg, bg, glow = 0, font = '700 64px "Playfair Display", Georgia, serif', w = 768, h = 160 }) {
+export function signTexture(text, { fg, bg, glow = 0, font = '700 64px "Playfair Display", Georgia, serif', w = 768, h = 160 }) {
   const cv = document.createElement('canvas');
   cv.width = w; cv.height = h;
   const g = cv.getContext('2d');

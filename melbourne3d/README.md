@@ -133,6 +133,15 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
   the police are called off. A save made inside puts you back at the street door; the Jobs list and any teleport take you out.
   In *The Quiet Room* you go in to buy the bar from Gus and to sweep it for Kestrel's bug (under the bar, the booth lamp, the
   office phone); between jobs Ruby hands over the till at the bar. Test: `tools/melbourne/test-interior.cjs`.
+- **Crown Casino** (`js/casino.js`): a gilded entrance on Crown's river face (Southbank promenade: canopy, CROWN CASINO
+  sign, red carpet, rope posts). **F** there goes in, the same way as the Quiet Room (a sealed room high above Crown's
+  footprint, baked lamp light, the camera kept inside, police called off, a save inside puts you back at the door). The
+  gaming floor is 56 x 36 m: patterned carpet, gold coffered ceiling, marble pillars, a chandelier over every table, nine
+  tables (five blackjack, two roulette with turning wheels, two baccarat) each with a dealer, rows of pokies along the
+  walls and two islands, a few punters, and a cashier's cage under a neon sign. **F** at a table or machine opens its panel
+  and you play for your own cash: blackjack (hit F, stand G, double D; 3 to 2, dealer stands on 17), roulette (1-5: red,
+  black, odd, even, zero at 35 to 1), baccarat (1-3: player, banker at 0.95, tie at 8 to 1) and the pokies (F spins).
+  Up/Down changes the bet ($10 to $5,000), Esc stands up. Test: `tools/melbourne/test-casino.cjs`.
 - **Between jobs**: a few seconds after a job (or after the game loads) your phone rings: a card says who is calling,
   what they want and where the pink marker is (distance and compass direction). It comes up again if you stand about.
 - **New game** (toolbar): asks first, then wipes cash, progress, choices and the till and starts the story again from

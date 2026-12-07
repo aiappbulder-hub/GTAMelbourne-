@@ -1,0 +1,124 @@
+// tools/melbourne/test-casino.cjs: Crown Casino (js/casino.js). Walks up to the promenade door, goes in with F, checks the
+// floor, walls and tables stop the player, plays a hand of each game (money moves), saves inside (back at the door), goes out.
+// Serve the repository root (python3 -m http.server 8765), then: node tools/melbourne/test-casino.cjs [shots-dir]
+const { chromium } = require('playwright');
+const PORT = process.env.PORT || 8765;
+const SHOTS = process.argv[2] || null;
+const URL_ = `http://localhost:${PORT}/melbourne3d/index.html?webgl&quality=low&nointro&nofilm`;
+const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
+(async () => {
+  const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
+  const ctx = await b.newContext({ viewport: SHOTS ? { width: 960, height: 600 } : { width: 360, height: 230 } });
+  const p = await ctx.newPage();
+  const errs = []; p.on('pageerror', (e) => errs.push(e.message));
+  const ok = (c, w) => { log(c ? 'PASS' : 'FAIL', w); if (!c) process.exitCode = 1; };
+  const shot = async (n) => { if (SHOTS) await p.screenshot({ path: `${SHOTS}/${n}.png` }); };
+  await p.goto(URL_, { timeout: 120000 });
+  await p.waitForFunction(() => window.__city && __city.casino && __city.missions && __city.gameplay, null, { timeout: 480000 });
+  await p.waitForTimeout(3000);
+  const until = (fn, ms = 30000, arg) => p.waitForFunction(fn, arg, { timeout: ms * 10, polling: 250 });
+  const pos = () => p.evaluate(() => { const e = __city.controllerManager.entities.person.position; return { x: e.x, y: e.y, z: e.z }; });
+  const cz = () => p.evaluate(() => __city.casino.debug());
+  const place = (x, z, h) => p.evaluate(([x, z, h]) => { __city.controllerManager.placePerson(x, 1600, z, h); __city.cameraSystem.resetForTeleport(); }, [x, z, h]);
+  const door = await p.evaluate(() => __city.casino.door);
+  const inRoom = (q) => q.y > 1550 && q.x > -1000 && q.x < -944 && q.z > 560 && q.z < 596;
+
+  // --- the street door --------------------------------------------------------------------------------------------
+  await p.evaluate(([x, z, h]) => { __city.gameplay.leaveCarNow(); __city.teleportTo(x, z, h); }, [door.x - Math.sin(door.heading) * 6, door.z - Math.cos(door.heading) * 6, door.heading + Math.PI]);
+  await p.waitForTimeout(2500);
+  ok((await cz()).door === null, 'no prompt 6 m from the door');
+  await shot('1-outside');
+  await p.keyboard.down('KeyW');
+  await until(() => !document.querySelectorAll('.in-prompt')[1]?.hidden && __city.casino.debug().door === 'in', 60000);
+  await p.keyboard.up('KeyW');
+  ok(/Enter Crown Casino/.test(await p.evaluate(() => [...document.querySelectorAll('.in-prompt')].map((e) => e.textContent).join('|'))), 'prompt "F Enter Crown Casino" at the door');
+  await p.keyboard.press('KeyF');
+  await until(() => __city.casino.inside && !__city.casino.fading, 30000);
+  await p.waitForTimeout(3000);
+  let q = await pos();
+  ok(inRoom(q) && Math.abs(q.y - 1600) < 0.05, `inside, on the casino floor ${JSON.stringify(q)}`);
+  ok((await cz()).lit && await p.evaluate(() => document.body.classList.contains('in-room')), 'indoor light and in-room state on');
+  await shot('2-entrance');
+  // walk south into the first blackjack table: stopped by it
+  await p.keyboard.down('KeyW');
+  for (let k = 0, last = null; k < 12; k++) { await p.waitForTimeout(2500); const z = (await pos()).z; if (last !== null && Math.abs(z - last) < 0.01) break; last = z; }
+  await p.keyboard.up('KeyW');
+  q = await pos();
+  ok(inRoom(q) && q.z < 569.2, `stopped by the blackjack table (z ${q.z.toFixed(2)})`);
+  ok((await cz()).near === 'blackjack', 'beside a blackjack table');
+  const cam = await p.evaluate(() => { const c = __city.cameraSystem.camera.position; return { x: c.x, y: c.y, z: c.z }; });
+  ok(inRoom(cam) && cam.y < 1606.5, `camera inside the room ${JSON.stringify(cam)}`);
+
+  // --- the games ---------------------------------------------------------------------------------------------------
+  const money = () => p.evaluate(() => __city.missions.money);
+  await p.evaluate(() => __city.missions.addMoney(5000));
+  const m0 = await money();
+  await p.keyboard.press('KeyF');
+  ok((await cz()).game === 'blackjack', 'F opens the blackjack panel');
+  await p.keyboard.press('KeyF'); // deal
+  await p.waitForTimeout(300);
+  for (let i = 0; i < 4 && (await p.evaluate(() => __city.casino.game.phase)) === 'play'; i++) await p.keyboard.press('KeyG'); // stand
+  await p.waitForTimeout(400);
+  ok((await p.evaluate(() => __city.casino.game.phase)) === 'done', `a blackjack hand is settled: ${await p.evaluate(() => __city.casino.game.msg)}`);
+  await shot('3-blackjack');
+  const posBefore = await pos();
+  await p.keyboard.press('KeyW'); await p.waitForTimeout(600);
+  ok(Math.hypot((await pos()).x - posBefore.x, (await pos()).z - posBefore.z) < 0.05, 'the panel holds the player still');
+  await p.keyboard.press('Escape');
+  ok((await cz()).game === null, 'Esc leaves the table');
+  const m1 = await money();
+  ok([0, 100, -100, 150, 200, -200].includes(m1 - m0), `blackjack moved the money by a legal amount (${m1 - m0})`);
+  // roulette (the west one): stand on its north side
+  await place(-981, 576.4, 0); await p.waitForTimeout(1500);
+  ok((await cz()).near === 'roulette', 'beside a roulette table');
+  await p.keyboard.press('KeyF'); await p.keyboard.press('Digit1');
+  await until(() => __city.casino.game && __city.casino.game.phase === 'done', 20000);
+  ok(true, `roulette: ${await p.evaluate(() => __city.casino.game.msg)}`);
+  await shot('4-roulette');
+  await p.keyboard.press('Escape');
+  // baccarat
+  await place(-972, 575.6, 0); await p.waitForTimeout(1500);
+  ok((await cz()).near === 'baccarat', 'beside a baccarat table');
+  await p.keyboard.press('KeyF'); await p.keyboard.press('Digit2');
+  await p.waitForTimeout(300);
+  ok((await p.evaluate(() => __city.casino.game.phase)) === 'done', `baccarat: ${await p.evaluate(() => __city.casino.game.msg)}`);
+  await p.keyboard.press('Escape');
+  // pokies (west wall row)
+  await place(-998.6, 575, -Math.PI / 2); await p.waitForTimeout(1500);
+  ok((await cz()).near === 'pokies', 'in front of a pokie');
+  await p.keyboard.press('KeyF'); await p.keyboard.press('KeyF');
+  await until(() => __city.casino.game && __city.casino.game.phase === 'done', 20000);
+  ok(true, `pokies: ${await p.evaluate(() => __city.casino.game.msg)}`);
+  await shot('5-pokies');
+  await p.keyboard.press('Escape');
+  // not enough cash
+  await p.evaluate(() => __city.missions.addMoney(-__city.missions.money + 5));
+  await place(-972, 567.6, 0); await p.waitForTimeout(800);
+  await p.keyboard.press('KeyF'); await p.keyboard.press('KeyF');
+  ok(/Not enough cash/.test(await p.evaluate(() => __city.casino.game.msg)) && (await money()) === 5, 'no bet without the cash');
+  await p.keyboard.press('Escape');
+  await p.evaluate(() => __city.missions.addMoney(1000));
+
+  // --- views for the eye -------------------------------------------------------------------------------------------
+  if (SHOTS) {
+    for (const [n, x, z, h] of [['6-floor', -972, 563, 0], ['7-cage', -966, 589, Math.PI * 0.85], ['8-tables', -957, 574, -Math.PI / 2]]) {
+      await place(x, z, h); await p.waitForTimeout(4000); await shot(n);
+    }
+  }
+
+  // --- saved inside, then out -------------------------------------------------------------------------------------------
+  await place(-972, 561.6, Math.PI); await p.waitForTimeout(1500);
+  ok((await cz()).door === 'out', 'prompt at the inside door');
+  await p.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+  const sv = await p.evaluate(() => JSON.parse(localStorage.getItem('melbourne-player-state')).entities.person);
+  ok(sv.y < 100 && Math.hypot(sv.x - door.x, sv.z - door.z) < 0.3, `a save made inside puts you at the street door`);
+  await p.keyboard.press('KeyF');
+  await until(() => !__city.casino.inside && !__city.casino.fading, 30000);
+  await p.waitForTimeout(1500);
+  q = await pos();
+  ok(q.y < 100 && Math.hypot(q.x - door.x, q.z - door.z) < 1.5, `out on the promenade ${JSON.stringify(q)}`);
+  ok(!(await cz()).lit && await p.evaluate(() => !document.body.classList.contains('in-room')), 'indoor state cleared');
+  if (SHOTS) { await p.waitForTimeout(3000); await shot('9-out'); }
+  ok(!errs.length, `no page errors ${errs.slice(0, 3).join(' | ')}`);
+  await b.close();
+})().catch((e) => { console.error(e); process.exit(1); });

@@ -205,6 +205,7 @@ async function initApp() {
   let gameplay = null; // js/gameplay.js (Melbourne), created once the HUD is up
   let helipad = null; // js/helipad.js
   let interiors = null; // js/interiors.js: the Quiet Room
+  let casino = null; // js/casino.js: Crown Casino's gaming floor
   let race = null; // js/race.js, the Albert Park Grand Prix
   // Reuse teleport placement so saved players return at rest, close to their last positions.
   let freshPlayer = true; // no saved player: free roam spawns the taxi on Flinders St
@@ -224,7 +225,7 @@ async function initApp() {
 
   function savePlayerState() {
     try {
-      const entities = Object.fromEntries(Object.entries(controllerManager.entities).map(([mode, entity]) => [mode, interiors?.inside && mode === 'person' ? interiors.exitSpot : {
+      const entities = Object.fromEntries(Object.entries(controllerManager.entities).map(([mode, entity]) => [mode, (interiors?.inside || casino?.inside) && mode === 'person' ? (casino?.inside ? casino.exitSpot : interiors.exitSpot) : {
         x: entity.position.x, y: entity.position.y, z: entity.position.z, heading: entity.heading
       }])); // (saved inside the Quiet Room: back at its street door)
       localStorage.setItem(PLAYER_STATE_KEY, JSON.stringify({ version: 1, activeMode: controllerManager.activeMode, entities }));
@@ -909,6 +910,10 @@ async function initApp() {
   interiors = IS_MELBOURNE ? (await import('./interiors.js')).createInteriors({ scene, controllerManager, cameraSystem, lightingSystem, cast: castSystem, voices }) : null;
   window.__city.interiors = interiors;
   markInit('interiors');
+  // Crown Casino (js/casino.js): walk in from the Southbank promenade; the tables and pokies can be played
+  casino = IS_MELBOURNE ? (await import('./casino.js')).createCasino({ scene, controllerManager, cameraSystem, lightingSystem, cast: castSystem }) : null;
+  window.__city.casino = casino;
+  markInit('casino');
   const missionSystem = IS_MELBOURNE ? (await import('./missions.js')).createMissionSystem({ scene, controllerManager, mapSystem, cameraSystem, voices, cast: castSystem, stkilda, interiors }) : null;
   // The Book: territories, people and the daily take that Act I's choices bought (js/empire.js)
   const empire = missionSystem ? (await import('./empire.js')).createEmpire({ missionSystem, controllerManager, interiors }) : null;
@@ -919,6 +924,7 @@ async function initApp() {
   window.__city.wanted = wanted;
   markInit('wanted');
   interiors?.attach({ missionSystem, wanted, empire });
+  casino?.attach({ missionSystem, wanted });
   // Taking cars, guns and talking to people (js/gameplay.js)
   gameplay = IS_MELBOURNE ? (await import('./gameplay.js')).createGameplay({
     scene, renderer, controllerManager, cameraSystem, trafficSystem, missionSystem, selectMode, voices, cast: castSystem, audioSystem, wanted
@@ -1446,7 +1452,7 @@ async function initApp() {
     }
     controllerManager.update(dt, elapsed, cameraSystem.initialized ? cameraSystem.currentPos : null);
     // on foot, nobody walks through a car, a bus or a tram: pushed out of its footprint
-    if (IS_MELBOURNE && controllerManager.activeMode === 'person' && !interiors?.inside) {
+    if (IS_MELBOURNE && controllerManager.activeMode === 'person' && !interiors?.inside && !casino?.inside) {
       const pp = controllerManager.entities.person.position;
       const boxes = [];
       for (const v of [...trafficSystem.cars, ...(trafficSystem.buses || [])]) {
@@ -1479,6 +1485,7 @@ async function initApp() {
     rideshare?.update(dt);
     missionSystem?.applyCamera(dt); // a job's cut scene takes the camera
     interiors?.postCamera(cameraSystem.camera); // (and in the bar, the camera stays inside it)
+    casino?.postCamera(cameraSystem.camera);
     streetDetails.signalClock.value = elapsed;
     trafficSystem.update(
       dt,
@@ -1526,12 +1533,13 @@ async function initApp() {
     rave?.update(dt, { camPos: cameraSystem.currentPos, player: controllerManager.getActiveEntity().position, music: window.__city.music, job: missionSystem?.jobName ?? null });
     if (empire) empire.update(dt);
     interiors?.update(dt, elapsed);
+    casino?.update(dt);
     if (wanted) wanted.update(dt);
     if (police) police.update(dt);
     carDamage?.update(dt);
     bikies?.update(dt);
     race?.update(dt);
-    if (!interiors?.inside) solids?.update(dt);
+    if (!interiors?.inside && !casino?.inside) solids?.update(dt);
     audioSystem.update(dt, elapsed, cameraSystem.camera, lightingSystem.activePresetId === 'midnight');
     voices?.update(dt);
     if (warmedUp) updateSceneCulling(cameraSystem.camera.position); // the warm-up frame draws every chunk
