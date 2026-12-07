@@ -1,0 +1,15 @@
+# The Melbourne Star's wheel (Docklands): the part that turns. Z-up, metres, origin at the hub; the wheel stands in the
+# x-z plane and turns about y. Two rims 6 m apart, 21 pairs of spokes, 21 glass cabins round the outside.
+R = 55
+N = 21
+def cx(i, r=R) = r * cos(2 * pi * i / N)
+def cz(i, r=R) = r * sin(2 * pi * i / N)
+rims = torus(R, 0.9, at=[(0, 0, 0)]) | rot(90, 0, 0) | move(0, 3, 0) | add(torus(R, 0.9) | rot(90, 0, 0) | move(0, -3, 0)) | mat("white_steel", color=(0.92, 0.93, 0.95), metallic=0.6, roughness=0.35)
+_brace = cyl(0.35, 6.4, segs=8, axis=y) | mat("white_steel", color=(0.92, 0.93, 0.95), metallic=0.6, roughness=0.35)
+braces = inst(_brace, at=[(cx(i + 0.5), 0, cz(i + 0.5)) for i in range(N)])
+_spoke = cyl(0.18, 52, segs=6, axis=x) | mat("cable", color=(0.75, 0.77, 0.8), metallic=0.8, roughness=0.3)
+spokesa = inst(_spoke, at=[(cx(i, 29), 2.5, cz(i, 29)) for i in range(N)], rot=[(0, -360 * i / N, 0) for i in range(N)])
+spokesb = inst(_spoke, at=[(cx(i + 0.5, 29), -2.5, cz(i + 0.5, 29)) for i in range(N)], rot=[(0, -360 * (i + 0.5) / N, 0) for i in range(N)])
+hub = cyl(3.2, 9, segs=24, axis=y) | mat("white_steel", color=(0.92, 0.93, 0.95), metallic=0.6, roughness=0.35)
+_cabin = sphere(2.6) | scale(1.5, 1.0, 1.15) | mat("cabin_glass", color=(0.55, 0.75, 0.9), emissive=(0.3, 0.55, 0.8), metallic=0.2, roughness=0.1)
+cabins = inst(_cabin, at=[(cx(i, R + 3.4), 0, cz(i, R + 3.4)) for i in range(N)])

@@ -142,6 +142,15 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
   and you play for your own cash: blackjack (hit F, stand G, double D; 3 to 2, dealer stands on 17), roulette (1-5: red,
   black, odd, even, zero at 35 to 1), baccarat (1-3: player, banker at 0.95, tie at 8 to 1) and the pokies (F spins).
   Up/Down changes the bet ($10 to $5,000), Esc stands up. Test: `tools/melbourne/test-casino.cjs`.
+- **The House Always Wins** (job B5, Act II): Ruby's casino heist. Meet her and Davo on the Southbank promenade outside
+  Crown, go in, sit at the baccarat table while the cameras swing, open Vellacott's box behind the cashier's cage, then the
+  alarm goes (the floor pulses red): out through the doors, take a car, lose the police car and get the bag to the Quiet
+  Room ($25,000). Steps can now be played in either room (`room: 'casino'`), and a `leave` step is done once you are out.
+  Test: `tools/melbourne/test-heist.cjs`.
+- **Forma landmarks** (`js/forma-landmarks.js`): the Melbourne Star (its wheel turns, once round in half an hour), State
+  Library Victoria (portico and reading-room dome), Melbourne Town Hall (clock tower and portico), Southern Cross Station's
+  dune roof and St Patrick's Cathedral (three spires), modelled at real size with Forma (`tools/forma/landmarks/*.forma`,
+  `assets/landmarks/forma/`) and standing on their OpenStreetMap outlines, which are their colliders.
 - **Between jobs**: a few seconds after a job (or after the game loads) your phone rings: a card says who is calling,
   what they want and where the pink marker is (distance and compass direction). It comes up again if you stand about.
 - **New game** (toolbar): asks first, then wipes cash, progress, choices and the till and starts the story again from

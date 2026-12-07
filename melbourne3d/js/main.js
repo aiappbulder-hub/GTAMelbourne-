@@ -23,6 +23,7 @@ import { settings } from './settings.js';
 import { CityAudioSystem } from './audio-system.js';
 import { groundHooks, terrainHeight } from './terrain.js';
 import { freewayClearance } from './freeway-footprint.js';
+import { updateFormaLandmarks } from './forma-landmarks.js';
 
 // Saved player positions, per city (the frames differ)
 const PLAYER_STATE_KEY = IS_MELBOURNE ? 'melbourne-player-state' : 'nyc-player-state';
@@ -914,7 +915,7 @@ async function initApp() {
   casino = IS_MELBOURNE ? (await import('./casino.js')).createCasino({ scene, controllerManager, cameraSystem, lightingSystem, cast: castSystem }) : null;
   window.__city.casino = casino;
   markInit('casino');
-  const missionSystem = IS_MELBOURNE ? (await import('./missions.js')).createMissionSystem({ scene, controllerManager, mapSystem, cameraSystem, voices, cast: castSystem, stkilda, interiors }) : null;
+  const missionSystem = IS_MELBOURNE ? (await import('./missions.js')).createMissionSystem({ scene, controllerManager, mapSystem, cameraSystem, voices, cast: castSystem, stkilda, interiors, casino }) : null;
   // The Book: territories, people and the daily take that Act I's choices bought (js/empire.js)
   const empire = missionSystem ? (await import('./empire.js')).createEmpire({ missionSystem, controllerManager, interiors }) : null;
   window.__city.empire = empire;
@@ -1534,6 +1535,7 @@ async function initApp() {
     if (empire) empire.update(dt);
     interiors?.update(dt, elapsed);
     casino?.update(dt);
+    if (IS_MELBOURNE) updateFormaLandmarks(elapsed);
     if (wanted) wanted.update(dt);
     if (police) police.update(dt);
     carDamage?.update(dt);

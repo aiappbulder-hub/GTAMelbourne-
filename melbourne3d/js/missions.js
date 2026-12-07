@@ -11,10 +11,11 @@ import { terrainHeight } from './terrain.js';
 import { describeChoice } from './story/choices.js';
 import { ARBORY_PLACES } from './arbory-afloat.js';
 import { RAVE_PLACES } from './citylink-rave.js';
+import { CASINO_PLACES } from './casino.js';
 
 // the places Act II's side jobs add: Arbory Afloat's deck (js/arbory-afloat.js), and Captain Dazza's spot on the Southbank
 // Promenade, on the river's south bank under Eureka
-Object.assign(PLACES, ARBORY_PLACES, RAVE_PLACES, { ARB_DAZZA: { x: -262, z: 450, label: 'Southbank Promenade, under Eureka', territory: 'SOUTHBANK' } });
+Object.assign(PLACES, ARBORY_PLACES, RAVE_PLACES, CASINO_PLACES, { ARB_DAZZA: { x: -262, z: 450, label: 'Southbank Promenade, under Eureka', territory: 'SOUTHBANK' } });
 
 // GTA Melbourne's story: "The Ferryman". Tonight, Callum Reid (the player) comes back to Melbourne by boat, twenty-two years
 // after he left the same way with Vince Lombardo's black book (who paid whom: police, a developer, a minister's office).
@@ -571,6 +572,37 @@ const MISSIONS = [
       { text: "Take the USB back to Spud at the DJ booth, under the viaduct, before the generator dies.", at: { place: 'RAVE_DJ' }, r: 5, time: 180,
         lines: [[4, 'Spud', 'Dirty South, Kez says. I say clean, and loud.'], [20, 'Kez', 'The bass is already rattling the footy club. Hurry.']] }
     ]
+  },
+  {
+    // Crown Casino (js/casino.js): Golden Reef wash Vellacott's money through the cashier's cage; Ruby knows which box
+    id: 'B5', act: 'Act II', name: 'The House Always Wins', call: ['Ruby', "Ruby. Crown, the river doors on the promenade. Wear the good shoes. We are going to rob a casino."],
+    giver: 'Ruby', crew: 'The Crossing', start: { place: 'CZ_MEET' }, reward: 25000, with: ['Davo'],
+    begin: { card: ['THE HOUSE ALWAYS WINS', 'Crown Casino · Southbank'], quick: true },
+    ride: [[3, 'Davo', "Ruby kept Vellacott's books for six years. She says she knows where he keeps the money he isn't supposed to have."],
+      [16, 'Davo', 'Crown. Every camera in Melbourne, and she picks Crown.']],
+    cut: [['Ruby', "Every Friday Golden Reef walk two hundred grand of Vellacott's money through that cashier's cage. It comes out clean on Monday.", 'talk_cool'],
+      ['Ruby', "Tonight it sits in a box behind the cage. Box forty-one. I set the combination myself, back when I was respectable."],
+      ['You', 'And the cameras?'],
+      ['Ruby', "My cousin runs the night shift in surveillance. He will be looking at the pokies for exactly two minutes. He hates pokies.", 'talk_assured'],
+      ['Davo', "I'll be on the street with the engine running. If the alarm goes, don't wait for me to say it's a bad idea."],
+      ['Ruby', 'Go in. Sit at the baccarat table. Look like money.']],
+    outro: ['Ruby', "Vellacott's clean money, in our dirty bar. Count it twice. He would."],
+    steps: [
+      { text: 'Go into Crown Casino: the gold doors on the promenade.', at: { place: 'CZ_DOOR' }, r: 3, foot: true, enter: true, room: 'casino' },
+      { text: 'Take a seat at the baccarat table between the pillars and look like money while the cameras swing.', at: { place: 'CZ_BACC' }, r: 1.7, wait: 5, foot: true, inside: true, room: 'casino',
+        lines: [[0.6, 'Ruby', "Earpiece on. Don't touch your ear, everyone who touches their ear is a cop."], [3.5, 'Ruby', 'Cameras are on the pokies. Now.']] },
+      { text: "Slip round the east end of the cashier's cage and open box forty-one. Stay in the marker.", at: { place: 'CZ_CAGE' }, r: 1.5, wait: 8, foot: true, inside: true, room: 'casino', time: 75,
+        lines: [[1.5, 'Ruby', "Four, one, one, nine. Vellacott's birthday. He thinks that's a secret."], [6, 'Ruby', 'Bag it. All of it. The fifties are heavier than you think.']] },
+      { text: 'The alarm is going! Get to the front doors and out onto the promenade.', at: { place: 'CZ_EXIT' }, r: 2.2, foot: true, inside: true, room: 'casino', time: 45, alarm: true,
+        lines: [[0.4, 'Ruby', "That's not my cousin. That's the box. Somebody put a sensor on box forty-one. Go!"]] },
+      { text: 'Out through the doors: F at the doors.', at: { place: 'CZ_EXIT' }, r: 2.5, leave: true, inside: true, room: 'casino', time: 30, keepTime: true },
+      { text: "Davo's out of the picture: a police car is coming down Southbank. Get a car, any car (F by one).", car: true, time: 60,
+        lines: [[1, 'Davo', "They've blocked me in on Whiteman Street. Take anything with wheels."]] },
+      { text: 'The police are on you. Lose them: get 250 m clear and stay clear.', evade: { lose: 250, hold: 8, speed: 30, file: 'police', color: 0xf4f6f8 }, time: 170,
+        lines: [[2, 'Ruby', 'Over the river. They hate the bridges at this hour.'], [25, 'Davo', 'Lose them in the lanes, mate. The lanes are ours.']] },
+      { text: 'Take the bag to the Quiet Room: Flinders Lane at Elizabeth St.', at: { place: 'HQ' }, r: 16, car: true,
+        lines: [[3, 'Ruby', 'Two hundred and eleven thousand. He was having a good week.'], [16, 'Davo', 'Not any more.']] }
+    ]
   }
 ];
 
@@ -666,7 +698,10 @@ body.cutscene .gm-skip { display: block; }
   font: 600 16px/1.4 Inter, system-ui, sans-serif; text-shadow: 0 2px 6px rgba(0,0,0,.85); pointer-events: none; }
 `;
 
-export function createMissionSystem({ scene, controllerManager, mapSystem, cameraSystem = null, voices = null, cast = null, stkilda = null, interiors = null }) {
+export function createMissionSystem({ scene, controllerManager, mapSystem, cameraSystem = null, voices = null, cast = null, stkilda = null, interiors = null, casino = null }) {
+  // the room a step is played in: room: 'casino' is Crown Casino's floor (js/casino.js), otherwise the Quiet Room (js/interiors.js)
+  const roomOf = (s) => (s && s.room === 'casino' ? casino : interiors);
+  const doorOf = (s) => (s && s.room === 'casino' ? 'CZ_DOOR' : 'QR_DOOR');
   const style = document.createElement('style');
   style.textContent = CSS;
   document.head.append(style);
@@ -990,6 +1025,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
   }, true);
   // everything a job set out in the world, put away (on a pass, a fail or a restart)
   function cleanup() {
+    casino?.setAlarm(false);
     if (cut) { // a conversation still playing (the job was left from the Jobs list)
       cut = null;
       elCut.hidden = true;
@@ -1345,6 +1381,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     if (m.si >= m.def.steps.length) return pass();
     const s = m.def.steps[m.si];
     if (s.time && !(s.keepTime && m.timer > 0)) m.timer = s.time;
+    if (s.alarm !== undefined) casino?.setAlarm(s.alarm); // (Crown Casino's alarm: the floor pulses red)
     if (!s.time && !s.keepTime) m.timer = 0;
     m.wait = 0;
     m.from = { x: playerPos().x, z: playerPos().z };
@@ -1689,10 +1726,10 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     m.stepT += dt;
     // an inside step's goal is in the room (y 1500): with the player out on the street, the marker and the GPS point at the street door instead
     if (s.inside || (s.at && resolve(s.at).y > 1000)) {
-      const out = !interiors?.inside, key = `${m.si}:${out}`;
+      const out = !roomOf(s)?.inside, key = `${m.si}:${out}`;
       if (m.doorPtr !== key) {
         m.doorPtr = key;
-        const g = out ? resolve({ place: 'QR_DOOR' }) : s.at ? resolve(s.at) : null;
+        const g = out ? resolve({ place: doorOf(s) }) : s.at ? resolve(s.at) : null;
         if (g) {
           placeMarker(goalMarker, g, out ? 3 : s.r);
           if (mapSystem) mapSystem.waypoint = { x: g.x, z: g.z, name: getLocationLabel(g.x, g.z) };
@@ -1861,11 +1898,13 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     } else if (s.at && s.steal && !stealOk) {
       elObjective.textContent = `${s.text} (You need the ute.)`;
     } else if (s.enter) {
-      done = !!interiors?.inside; // (the door of the Quiet Room: js/interiors.js)
+      done = !!roomOf(s)?.inside; // (the door of the Quiet Room, js/interiors.js, or with room: 'casino' Crown Casino's)
+    } else if (s.leave) {
+      done = !roomOf(s)?.inside && !roomOf(s)?.fading; // (out through the room's door, onto the street)
     } else if (s.at) {
       const g = resolve(s.at);
       const inside = Math.hypot(p.x - g.x, p.z - g.z) < s.r;
-      const modeOk = (!s.car || driving()) && (!s.foot || controllerManager.activeMode === 'person') && (!s.inside || !!interiors?.inside);
+      const modeOk = (!s.car || driving()) && (!s.foot || controllerManager.activeMode === 'person') && (!s.inside || !!roomOf(s)?.inside);
       if (inside && !modeOk && s.foot) elObjective.textContent = `${s.text} (Get out of the car first.)`;
       if (inside && modeOk) {
         if (s.wait) {

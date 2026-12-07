@@ -1,0 +1,16 @@
+# Melbourne Town Hall, Swanston St at Collins St: the main hall, the portico over the Swanston St footpath (-x) and the
+# clock tower on the corner (south-west, -x and -y). Z-up, metres, origin at the site's middle.
+main = box(57, 57, 19, at=(4, 0.1, 9.5)) | mat("sandstone", color=(0.8, 0.73, 0.58), roughness=0.85)
+cornice = box(58.5, 58.5, 1.2, at=(4, 0.1, 19.6)) | mat("sandstone_light", color=(0.88, 0.82, 0.68), roughness=0.8)
+mansard = box(52, 52, 5, at=(4, 0.1, 22.5)) | bevel(top_rim, 2.2, segs=1) | mat("slate", color=(0.26, 0.29, 0.32), metallic=0.2, roughness=0.6)
+porch_base = box(8.5, 17, 4, at=(-28.5, -0.6, 2)) | mat("sandstone_light", color=(0.88, 0.82, 0.68), roughness=0.8)
+porch_cols = cyl(0.75, 10, segs=16, z0=4, at=[(-31.5, -7.5 + i * 3.4, 0) for i in range(6)]) | mat("sandstone_light", color=(0.88, 0.82, 0.68), roughness=0.8)
+porch_top = box(8.5, 17.5, 3, at=(-28.5, -0.6, 15.5)) | mat("sandstone", color=(0.8, 0.73, 0.58), roughness=0.85)
+balustrade = box(8.5, 17.5, 1.2, at=(-28.5, -0.6, 17.6)) | mat("sandstone_light", color=(0.88, 0.82, 0.68), roughness=0.8)
+tower = box(10, 10, 36, at=(-19.5, -23.4, 18)) | mat("sandstone", color=(0.8, 0.73, 0.58), roughness=0.85)
+belfry = box(8.4, 8.4, 8, at=(-19.5, -23.4, 40)) | mat("sandstone_light", color=(0.88, 0.82, 0.68), roughness=0.8)
+clocks = cyl(2.3, 0.5, segs=28, axis=x, at=(-24.75, -23.4, 33)) | add(cyl(2.3, 0.5, segs=28, axis=y, at=(-19.5, -28.65, 33))) | mat("clock_face", color=(0.96, 0.94, 0.86), emissive=(0.6, 0.55, 0.4), roughness=0.4)
+spire = cone(6.2, 0.2, 12, segs=4) | rot(0, 0, 45) | move(-19.5, -23.4, 50) | mat("slate", color=(0.26, 0.29, 0.32), metallic=0.2, roughness=0.6)
+flagpole = cyl(0.15, 8, segs=8, z0=62, at=(-19.5, -23.4, 0)) | mat("white_steel", color=(0.92, 0.93, 0.95), metallic=0.6, roughness=0.35)
+_win = box(0.5, 2.2, 4.4) | mat("window", color=(0.12, 0.13, 0.16), emissive=(0.25, 0.18, 0.08), roughness=0.2)
+wins = inst(_win, at=[(-24.6, -18, 6), (-24.6, -18, 14), (-24.6, -12, 6), (-24.6, -12, 14), (-24.6, -6, 6), (-24.6, -6, 14), (-24.6, 0, 6), (-24.6, 0, 14), (-24.6, 6, 6), (-24.6, 6, 14), (-24.6, 12, 6), (-24.6, 12, 14), (-24.6, 18, 6), (-24.6, 18, 14)])

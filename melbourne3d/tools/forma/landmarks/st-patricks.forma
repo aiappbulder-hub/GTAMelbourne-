@@ -1,0 +1,17 @@
+# St Patrick's Cathedral, East Melbourne: the bluestone nave (west front at -x), transepts, the apse, the 105 m crossing
+# spire and the two west spires. Z-up, metres, origin at the site's middle; the nave runs along x.
+def gable(w, h, l) = extrude2d([(-w / 2, 0), (w / 2, 0), (0, h)], -l / 2, l / 2) | rot(90, 0, 0) | rot(0, 0, 90)
+nave = box(84, 24, 22, at=(-2, 0, 11)) | mat("bluestone", color=(0.34, 0.34, 0.37), roughness=0.85)
+nave_roof = gable(25, 11, 84) | move(-2, 0, 22) | mat("slate", color=(0.2, 0.22, 0.25), metallic=0.2, roughness=0.6)
+transept = box(22, 50, 22, at=(18, 0, 11)) | mat("bluestone", color=(0.34, 0.34, 0.37), roughness=0.85)
+transept_roof = gable(23, 11, 50) | rot(0, 0, 90) | move(18, 0, 22) | mat("slate", color=(0.2, 0.22, 0.25), metallic=0.2, roughness=0.6)
+apse = cyl(12, 22, segs=10, z0=0, at=(40, 0, 0)) | mat("bluestone", color=(0.34, 0.34, 0.37), roughness=0.85)
+apse_roof = cone(12.6, 0.5, 9, segs=10) | move(40, 0, 22) | mat("slate", color=(0.2, 0.22, 0.25), metallic=0.2, roughness=0.6)
+crossing = box(11, 11, 46, at=(18, 0, 23)) | mat("bluestone", color=(0.34, 0.34, 0.37), roughness=0.85)
+spire = cone(6.5, 0.2, 60, segs=8) | rot(0, 0, 22.5) | move(18, 0, 46) | mat("spire_stone", color=(0.4, 0.4, 0.43), roughness=0.75)
+towers = box(9, 9, 46, at=[(-45, -9.5, 23), (-45, 9.5, 23)]) | mat("bluestone", color=(0.34, 0.34, 0.37), roughness=0.85)
+spires = cone(5, 0.2, 36, segs=8, at=[(-45, -9.5, 0), (-45, 9.5, 0)]) | rot(0, 0, 0) | move(0, 0, 46) | mat("spire_stone", color=(0.4, 0.4, 0.43), roughness=0.75)
+rose = cyl(4.2, 0.6, segs=24, axis=x, at=(-44.2, 0, 16)) | mat("stained_glass", color=(0.35, 0.2, 0.55), emissive=(0.35, 0.18, 0.5), roughness=0.2)
+door = box(0.6, 5, 7, at=(-44.2, 0, 3.5)) | mat("oak", color=(0.25, 0.15, 0.08), roughness=0.6)
+_win = box(3.2, 0.5, 9) | mat("stained_glass", color=(0.35, 0.2, 0.55), emissive=(0.35, 0.18, 0.5), roughness=0.2)
+wins = inst(_win, at=[(-38, -12.05, 11), (-38, 12.05, 11), (-31, -12.05, 11), (-31, 12.05, 11), (-24, -12.05, 11), (-24, 12.05, 11), (-17, -12.05, 11), (-17, 12.05, 11), (-10, -12.05, 11), (-10, 12.05, 11), (-3, -12.05, 11), (-3, 12.05, 11), (4, -12.05, 11), (4, 12.05, 11)])

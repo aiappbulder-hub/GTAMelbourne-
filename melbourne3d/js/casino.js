@@ -32,6 +32,15 @@ const FN = { x: (FB.z - FA.z) / FL, z: -(FB.x - FA.x) / FL }; // the outward nor
 const OUT = 0.8; // the facade drawn stands this far out from the footprint's line
 const STAND_OUT = { x: FM.x + FN.x * (OUT + 2.4), z: FM.z + FN.z * (OUT + 2.4), heading: Math.atan2(FN.x, FN.z) };
 const DOOR_X = -972;
+// the story's places here (js/missions.js): the street door, the promenade beside it, and, on the casino's own floor
+// (y = the room's height), the baccarat table, behind the cashier's cage, and the front doors from inside
+export const CASINO_PLACES = {
+  CZ_DOOR: { x: STAND_OUT.x, z: STAND_OUT.z, label: 'Crown Casino, the doors on the Southbank promenade', territory: 'SBANK' },
+  CZ_MEET: { x: STAND_OUT.x + FN.x * 7 + (FB.x - FA.x) / FL * 6, z: STAND_OUT.z + FN.z * 7 + (FB.z - FA.z) / FL * 6, label: 'Southbank promenade, outside Crown Casino', territory: 'SBANK' },
+  CZ_BACC: { x: -972, z: 575.7, y: Y, label: 'Crown Casino, the baccarat table by the pillars (inside)', territory: 'SBANK' },
+  CZ_CAGE: { x: -965.5, z: 594.6, y: Y, label: "Crown Casino, behind the cashier's cage (inside)", territory: 'SBANK' },
+  CZ_EXIT: { x: DOOR_X, z: z0 + 1.4, y: Y, label: 'Crown Casino, the front doors from inside', territory: 'SBANK' }
+};
 const DOOR_IN = { x: DOOR_X, z: z0 };
 const ARRIVE = { x: DOOR_X, z: z0 + 2.4, heading: 0 };
 const REACH_OUT = 3.0, REACH_IN = 2.2, REACH_TABLE = 2.9, REACH_POKIE = 1.35;
@@ -491,6 +500,7 @@ export function createCasino({ scene, controllerManager, cameraSystem, lightingS
   // ---- state ----------------------------------------------------------------------------------------------------------
   let fade = null, promptFor = '', clock = 0, spinBoost = 0;
   let game = null; // { kind, phase, bet, ... }
+  let alarm = false; // a job's alarm: the room's light pulses red until you are out
   let betIx = 3;
   const saved = { on: false };
   const person = () => cm.entities.person;
@@ -531,6 +541,7 @@ export function createCasino({ scene, controllerManager, cameraSystem, lightingS
 
   function clearInside() {
     inside = false;
+    if (alarm) { alarm = false; roomMat.color.setScalar(1.7); carpetMat.color.setScalar(1.9); }
     room.visible = false;
     document.body.classList.remove('in-room');
     applyIndoorLight(false);
@@ -806,6 +817,7 @@ export function createCasino({ scene, controllerManager, cameraSystem, lightingS
       if (ref.wanted && (ref.wanted.stars > 0 || ref.wanted.heat > 0)) ref.wanted.reset();
       if (p.x < x0 + 0.3 || p.x > x1 - 0.3 || p.z < z0 + 0.3 || p.z > z1 - 0.3) { p.x = Math.min(x1 - 0.5, Math.max(x0 + 0.5, p.x)); p.z = Math.min(z1 - 0.5, Math.max(z0 + 0.5, p.z)); }
       showActors(true);
+      if (alarm) { const k = 0.5 + 0.5 * Math.sin(clock * 9); roomMat.color.setRGB(1.7 + k * 0.8, 1.7 - k * 0.9, 1.7 - k * 0.9); carpetMat.color.setRGB(1.9 + k * 0.6, 1.9 - k, 1.9 - k); }
       // the wheels turn; faster while your ball is in
       spinBoost = Math.max(0, spinBoost - dt * 0.35);
       for (const w of wheelMeshes) w.rotation.y += dt * (0.5 + spinBoost * 9);
@@ -870,6 +882,9 @@ export function createCasino({ scene, controllerManager, cameraSystem, lightingS
     postCamera,
     CASINO,
     attach(o) { Object.assign(ref, o); },
+    /** A job's alarm: the floor's light pulses red until the player is outside */
+    setAlarm(on) { alarm = !!on; if (!alarm) { roomMat.color.setScalar(1.7); carpetMat.color.setScalar(1.9); } },
+    get alarm() { return alarm; },
     get inside() { return inside; },
     propsReady,
     get fading() { return !!fade; },

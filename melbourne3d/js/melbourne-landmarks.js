@@ -4,6 +4,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { LANDMARK_SITES } from './city-config.js';
 import { terrainRange } from './terrain.js';
 import { buildRailYard } from './rail-yard.js';
+import { buildFormaLandmarks } from './forma-landmarks.js';
 
 // Melbourne's landmarks: the old game's Blender models (models/landmarks/*.json, made by tools/make_landmarks.py)
 // stood on their real sites (js/melbourne-geodata.js `landmarks`, from OpenStreetMap). The models were built in the old
@@ -21,7 +22,7 @@ export async function buildMelbourneLandmarks(scene) {
   const loader = new GLTFLoader();
   const plinthMat = new THREE.MeshStandardNodeMaterial({ color: 0x8b877e, roughness: 0.9 });
   const box = new THREE.Box3(), size = new THREE.Vector3();
-  await Promise.all([buildFlindersStreetStation(group, colliders, plinthMat), ...LANDMARKS.map(async ([id, site, long, short, height, axis]) => {
+  await Promise.all([buildFlindersStreetStation(group, colliders, plinthMat), buildFormaLandmarks(group, colliders), ...LANDMARKS.map(async ([id, site, long, short, height, axis]) => {
     const s0 = LANDMARK_SITES[site];
     if (!s0) return;
     const s = landmarkSite(id, s0);
