@@ -183,6 +183,8 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
   the route you drove and follows it with a siren; they are solid, you can't drive through them. Lose them (stay
   230 m clear for 10 s), cool off, or get BUSTED (stopped with a police car within 16 m for 2.5 s: 12% of your cash).
   There are twice as many police cars in the traffic.
+  Police cars in a chase keep apart: one behind another brakes for it, the side and front cars steer clear of each
+  other, and a new unit never spawns on top of one already there (`tools/melbourne/test-police-spacing.cjs`).
 - **Traffic spread** (`js/traffic.js`): traffic is light by design: about a fifth of the fleet is out at once, at most two cars per road segment, two buses, and only on main roads (wide, two-lane or avenue edges): narrow streets stay empty. The Yarra bridges (Princes, Queens, Spencer St, Swan St, Punt Rd, Charles Grimes) are rebuilt in `js/road-network.js` as two-way roads joined to the network (or with a turn-round loop at an end), so cars cross them (`tools/melbourne/test-bridge-traffic.cjs`). Cars are kept within 400 m of the camera and put back (recycled) when they fall
   outside it. A new spot is drawn in proportion to lane length over all the roads around (not per road piece), and of
   several candidates the one farthest from every other vehicle wins (at least 28 m from the nearest, 22 m clear in its own
@@ -243,6 +245,7 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
   - The **sports car**: the old game's HSB Clubbie R8 in red, parked on Elizabeth St by the first job ("Get the
     sports car" in the teleport menu brings it beside you). 0-100 km/h in 3 s, 281 km/h flat out, harder brakes, more
     grip; the view widens with speed and the speedo reads to 300.
+  - You start behind the wheel of the HSB Clubbie R8 (a fresh game, a story carried on, or a save made in a car).
   - **Car** button (or **X**): cycles your own cars: the taxi, the HSB Clubbie R8 (281 km/h), the Holdan Comodo SS,
     a Victoria Police pursuit car, the Fjord Strainger ute, the Barrina hatch and the Fjord Territorial (the old game's
     Blender models, each with its own handling); in a car it swaps on the spot, on foot it brings the next one round.

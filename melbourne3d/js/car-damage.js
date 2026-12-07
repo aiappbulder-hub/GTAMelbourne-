@@ -52,11 +52,17 @@ export function createCarDamage({ scene, controllerManager, getPlayerBody, getPu
     if (box.isEmpty()) box.set(new THREE.Vector3(-0.9, 0, -2.3), new THREE.Vector3(0.9, 1.4, 2.3));
     return box;
   }
+  // the car's meshes to cast rays at (not its sprites: the light-bar halos, which need a camera to be hit, and not the dents)
+  function bodyMeshes(root) {
+    const out = [];
+    root.traverse((o) => { if (o.isMesh && !o.isSprite && !o.userData.dmgOverlay) out.push(o); });
+    return out;
+  }
   // the top surface of the body at local (x, z), by a ray straight down (null: nothing there)
   function topAt(root, x, z, hi) {
     tmp.set(x, hi, z); root.localToWorld(tmp);
     ray.set(tmp, new THREE.Vector3(0, -1, 0));
-    const hits = ray.intersectObject(root, true).filter((h) => !h.object.userData.dmgOverlay);
+    const hits = ray.intersectObjects(bodyMeshes(root), false);
     if (!hits.length) return null;
     return root.worldToLocal(hits[0].point.clone()).y;
   }
@@ -64,7 +70,7 @@ export function createCarDamage({ scene, controllerManager, getPlayerBody, getPu
     tmp.set(sx * reach, y, z); root.localToWorld(tmp);
     const dir = new THREE.Vector3(-sx, 0, 0).transformDirection(root.matrixWorld);
     ray.set(tmp, dir);
-    const hits = ray.intersectObject(root, true).filter((h) => !h.object.userData.dmgOverlay);
+    const hits = ray.intersectObjects(bodyMeshes(root), false);
     if (!hits.length) return null;
     return Math.abs(root.worldToLocal(hits[0].point.clone()).x);
   }
