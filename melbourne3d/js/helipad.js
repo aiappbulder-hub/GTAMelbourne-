@@ -10,7 +10,7 @@
 //    river, it is back on the pad a few seconds after the player leaves it.
 //  - A helipad icon (blue disc, white H) on the minimap and the full map (js/nyc-map.js `extraIcons`).
 import * as THREE from 'three/webgpu';
-import { inWater } from './melbourne-config.js';
+import { inWater, ISLAND_BOUNDS } from './melbourne-config.js';
 import { cityUniforms } from './tsl-materials.js';
 
 const PAD_HALF = 7.5; // the pad is 15 m square
@@ -73,6 +73,9 @@ export function createHelipad({ scene, controllerManager: cm, mapSystem = null, 
   top.position.set(cx, PAD_Y + 0.012, cz);
   top.receiveShadow = true;
   group.add(slab, top);
+  // the pad stands on concrete piles down into the river (the quay is well above the water)
+  { const WLv = ISLAND_BOUNDS.waterLevel, h = PAD_Y - 0.5 - (WLv - 1.5);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const pl = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.6, h, 12), concrete); pl.position.set(cx + sx * (PAD_HALF - 1.5), PAD_Y - 0.5 - h / 2, cz + sz * (PAD_HALF - 1.5)); group.add(pl); } }
   for (const sx of [-1, 1]) {
     const d = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, PAD_HALF * 1.8, 14), drum);
     d.rotation.x = Math.PI / 2;

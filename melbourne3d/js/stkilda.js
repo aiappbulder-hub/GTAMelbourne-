@@ -8,7 +8,7 @@
 //    animations: talking with a shrug, listening, thinking, looking round).
 //  - The pier: a timber deck on piles with railings, walkable (controllerManager.extraGround), and the kiosk.
 import * as THREE from 'three/webgpu';
-import { ROADS, blockAt } from './city-config.js';
+import { ROADS, blockAt, ISLAND_BOUNDS } from './city-config.js';
 
 // St Kilda Pier's centreline, shore to the end, from OSM way 1032397305 (world metres)
 const PIER = [[-1458, 5246], [-1802, 5192], [-1828, 5187], [-1848, 5181], [-1866, 5170], [-1877, 5158]];
@@ -49,8 +49,9 @@ export function createStKilda({ scene, cast, controllerManager }) {
         const post = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.0, 0.1), rail);
         post.position.set(px, PIER_DECK_Y + 0.5, pz);
         group.add(post);
-        const p = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.25, 4.4, 8), pile);
-        p.position.set(px, PIER_DECK_Y - 2.4, pz);
+        const pileH = PIER_DECK_Y - 0.2 - (ISLAND_BOUNDS.waterLevel - 1.5); // (from under the deck down into the bay)
+        const p = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.25, pileH, 8), pile);
+        p.position.set(px, PIER_DECK_Y - 0.2 - pileH / 2, pz);
         group.add(p);
       }
     }

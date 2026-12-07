@@ -97,7 +97,9 @@ const MANHATTAN_COASTLINE = MAP_EDGE;
 const ISLAND_BOUNDS = (() => {
   let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
   for (const p of MAP_EDGE) { minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x); minZ = Math.min(minZ, p.z); maxZ = Math.max(maxZ, p.z); }
-  return { minX, maxX, minZ, maxZ, sidewalkHeight: 0.22, waterLevel: -1.6 };
+  // waterLevel: the Yarra, the harbour, the Maribyrnong and the bay, well below the quays and bridges (a real city
+  // bridge stands 5-7 m clear of the river); lakeLevel: the park lakes and ponds, just under their banks
+  return { minX, maxX, minZ, maxZ, sidewalkHeight: 0.22, waterLevel: -4.6, lakeLevel: -1.6 };
 })();
 function getIslandBoundsAtZ(z) {
   z = Math.max(ISLAND_BOUNDS.minZ + 0.01, Math.min(ISLAND_BOUNDS.maxZ - 0.01, z));

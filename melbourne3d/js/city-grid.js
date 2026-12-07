@@ -3615,6 +3615,41 @@ function buildMelbourneGrid(scene) {
   // the water bodies merged into separate, non-touching outlines (tools/melbourne/build-geodata.mjs): OSM's own pieces
   // share edges, which breaks the deck's triangulation when cut out as holes
   const waters = (GEO.waterOutlines || []).map((r) => [toPts(r)]).filter((r) => r[0].length >= 3);
+  // Each outline's level: the river system (any outline that OSM's river pieces lie along: the Yarra, Victoria Harbour,
+  // the Maribyrnong and the docks, joined into one body) at the river's level, well below the quays; the park lakes and
+  // ponds at LAKE, just under their banks, on water of their own over the river-level plane.
+  const LAKE = ISLAND_BOUNDS.lakeLevel ?? WL;
+  const riverPts = [];
+  for (const w of GEO.water || []) if (/^(river|wastewater|canal|drain|basin)$/.test(w.kind)) for (let i = 0; i < w.rings[0].length; i += 2) riverPts.push(w.rings[0][i], w.rings[0][i + 1]);
+  const levelOf = waters.map(([ring]) => {
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    for (const q of ring) { x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); z0 = Math.min(z0, q.z); z1 = Math.max(z1, q.z); }
+    let n = 0;
+    for (let i = 0; i < riverPts.length && n < 3; i += 2) {
+      const x = riverPts[i], z = riverPts[i + 1];
+      if (x < x0 - 2 || x > x1 + 2 || z < z0 - 2 || z > z1 + 2) continue;
+      if (pointInPolygonXZ(ring, x, z) || ring.some((q) => Math.abs(q.x - x) < 2.5 && Math.abs(q.z - z) < 2.5)) n++;
+    }
+    return n >= 3 ? WL : LAKE;
+  });
+  if (LAKE !== WL) {
+    const lakeGeos = [];
+    waters.forEach(([ring], i) => {
+      if (levelOf[i] === WL) return;
+      const sh = new THREE.Shape();
+      ring.forEach((p, k) => (k ? sh.lineTo(p.x, -p.z) : sh.moveTo(p.x, -p.z)));
+      sh.closePath();
+      const g = new THREE.ShapeGeometry(sh, 1);
+      g.rotateX(-Math.PI / 2);
+      g.translate(0, LAKE, 0);
+      lakeGeos.push(g);
+    });
+    if (lakeGeos.length) {
+      const lakes = new THREE.Mesh(mergeGeometries(lakeGeos.map((g) => (g.index ? g.toNonIndexed() : g))), waterMat);
+      lakes.name = 'Lakes';
+      group.add(lakes);
+    }
+  }
   const roadMat = createRoadSurfaceMaterial();
   {
     const R = 12000;
@@ -3671,18 +3706,33 @@ function buildMelbourneGrid(scene) {
   const quayMat = new THREE.MeshStandardNodeMaterial({ color: 0x4a4c4f, roughness: 0.9, metalness: 0.0 });
   {
     const pos = [];
+    // bluestone down to a dark wet band at the water line (vertex colours: dry stone, then the tide-darkened foot)
+    let wallLevel = WL;
+    const col = [];
+    const DRY = [0.36, 0.37, 0.39], WET = [0.16, 0.17, 0.16];
+    const band = (a, b, y0, y1, c) => {
+      pos.push(a.x, y0, a.z, b.x, y0, b.z, b.x, y1, b.z, a.x, y0, a.z, b.x, y1, b.z, a.x, y1, a.z);
+      // both faces: the water may lie on either side of a ring's winding
+      pos.push(a.x, y0, a.z, b.x, y1, b.z, b.x, y0, b.z, a.x, y0, a.z, a.x, y1, a.z, b.x, y1, b.z);
+      for (let k = 0; k < 12; k++) col.push(...c);
+    };
     const wall = (ring) => {
+      const wetTop = wallLevel + 0.7;
       for (let i = 0; i < ring.length; i++) {
         const a = ring[i], b = ring[(i + 1) % ring.length];
-        pos.push(a.x, 0.0, a.z, b.x, 0.0, b.z, b.x, WL - 0.6, b.z, a.x, 0.0, a.z, b.x, WL - 0.6, b.z, a.x, WL - 0.6, a.z);
-        // both faces: the water may lie on either side of a ring's winding
-        pos.push(a.x, 0.0, a.z, b.x, WL - 0.6, b.z, b.x, 0.0, b.z, a.x, 0.0, a.z, a.x, WL - 0.6, a.z, b.x, WL - 0.6, b.z);
+        // (stone shade varies a little wall by wall)
+        const k = 0.9 + 0.2 * (((a.x * 12.9898 + a.z * 78.233) % 1 + 1) % 1);
+        band(a, b, 0.0, wetTop, DRY.map((v) => v * k));
+        band(a, b, wetTop, wallLevel - 0.6, WET);
       }
     };
-    for (const rings of waters) rings.forEach(wall);
+    waters.forEach((rings, i) => { wallLevel = levelOf[i]; rings.forEach(wall); });
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     geo.computeVertexNormals();
+    quayMat.vertexColors = true;
+    quayMat.color.set(0xffffff);
     const walls = new THREE.Mesh(geo, quayMat);
     walls.receiveShadow = true;
     group.add(walls);

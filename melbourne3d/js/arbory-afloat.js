@@ -11,6 +11,7 @@
 import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { terrainHeight } from './terrain.js';
+import { ISLAND_BOUNDS } from './melbourne-config.js';
 
 // The north bank's quay below the station, from the Yarra's outline in js/melbourne-geodata.js: (-223.4, 357.4) to
 // (-154.6, 365.1)
@@ -21,7 +22,7 @@ const NX = -UZ, NZ = UX; // out over the river (south)
 const ALONG = 38; // metres from BANK_A to the middle of the pontoon
 const OFF = 8; // metres from the quay edge out to the pontoon's middle
 const HL = 13, HW = 5; // half length and half width of the deck
-export const DECK_Y = -0.9; // the deck's top (the river is at -1.6)
+export const DECK_Y = -0.9; // the deck's top, below the promenade (the river is further down: it stands on piles)
 const GANG = [-8, 8]; // the gangways' positions along the deck
 const GANG_LAND = -OFF - 0.6; // where a gangway lands on the quay (local z)
 const CX = BANK_A[0] + UX * ALONG + NX * OFF, CZ = BANK_A[1] + UZ * ALONG + NZ * OFF;
@@ -69,7 +70,11 @@ export function createArboryAfloat({ scene, controllerManager = null, cast = nul
   const Y = DECK_Y;
 
   // the pontoon: floats, the deck and its edge boards
-  box('float', 0, -1.55, 0, HL * 2 + 0.4, 1.0, HW * 2 + 0.4);
+  const RW = ISLAND_BOUNDS.waterLevel;
+  box('float', 0, RW + 0.05, 0, HL * 2 + 0.4, 1.0, HW * 2 + 0.4);
+  // the deck's frame and timber piles down to the pontoon on the water
+  box('dark', 0, Y - 0.45, 0, HL * 2, 0.5, HW * 2);
+  for (let x = -HL + 1; x <= HL - 1 + 1e-6; x += (HL * 2 - 2) / 4) for (const z of [-HW + 0.6, HW - 0.6]) cyl('dark', x, (Y - 0.7 + RW + 0.5) / 2, z, 0.2, 0.22, Y - 0.7 - (RW + 0.5), 8);
   box('timber', 0, Y - 0.08, 0, HL * 2, 0.16, HW * 2);
   for (const s of [-1, 1]) box('dark', 0, Y - 0.2, s * (HW + 0.18), HL * 2 + 0.4, 0.3, 0.12);
   // rails: posts and a top rail on the river side and the ends; the bank side open at the gangways

@@ -316,7 +316,7 @@ function buildBridge(F, others, C) {
     const queens = spec.style === 'queens';
     const girder = queens ? 'steel' : 'concrete';
     const pierKey = queens ? 'stone' : 'concrete';
-    const bottom = queens ? -1.15 : -1.05; // the girders' soffit, half a metre clear of the water
+    const bottom = queens ? -1.85 : -1.7; // the girders' soffit (deep plate or precast girders; the river is well below)
     local.slab('concrete', half * 2, len, -0.75, -0.3, 0, mid);
     for (const side of [-1, 1]) {
       // the fascia girder, its bottom flange, and the web stiffeners every 3 m (Queens Bridge); on the concrete bridges a
@@ -341,8 +341,11 @@ function buildBridge(F, others, C) {
     const T = queens ? 2.4 : 1.8;
     for (let k = 1; k < n; k++) {
       const z = w0 + ((w1 - w0) * k) / n;
-      local.slab(pierKey, half * 2 - T, T, WL - 1.2, bottom, 0, z);
-      for (const side of [-1, 1]) local.cyl(pierKey, T / 2, WL - 1.2, bottom, side * (half - T / 2), z, 14);
+      local.slab(pierKey, half * 2 - T, T, WL - 1.2, bottom - 0.6, 0, z);
+      for (const side of [-1, 1]) local.cyl(pierKey, T / 2, WL - 1.2, bottom - 0.6, side * (half - T / 2), z, 14);
+      // the pier's cap under the girders, a little wider than the pier, and a dark tide band at the water line
+      local.slab(queens ? 'stone' : 'concrete', half * 2 + 0.4, T + 0.6, bottom - 0.6, bottom, 0, z);
+      local.slab('shadow', half * 2 + 0.06, T + 0.06, WL - 0.3, WL + 0.6, 0, z);
     }
     // abutment walls at the banks
     for (const z of [w0 - 0.4, w1 + 0.4]) local.slab(pierKey, half * 2 + 1.0, 1.6, WL - 1.2, -0.3, 0, z);

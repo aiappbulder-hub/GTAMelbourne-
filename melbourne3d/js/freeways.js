@@ -28,7 +28,7 @@ import { terrainHeight } from './terrain.js';
 import { Q } from './quality.js';
 import { buildCityRoadWay } from './city-road-bridge.js';
 import { createFreewayMaterial } from './tsl-materials.js';
-import { fromLonLat } from './melbourne-config.js';
+import { fromLonLat, inWater, ISLAND_BOUNDS } from './melbourne-config.js';
 import { BIG_BRIDGES } from './big-bridges.js';
 
 const CELL = 500;
@@ -470,7 +470,8 @@ export function createFreeways({ scene }) {
             const off = n === 1 ? 0 : (k ? 1 : -1) * hw * 0.5;
             const px = a.x + a.nx * off, pz = a.z + a.nz * off;
             if (deckBetween(px, pz, a.t - 0.5, a.y - DECK_T - 0.2, w.wi, 1.0)) continue;
-            L.box(px, a.t - 0.5, pz, a.ux, a.uz, ph, ph, a.y - DECK_T, C.concrete);
+            const foot = inWater(px, pz) ? ISLAND_BOUNDS.waterLevel - 1.2 : a.t - 0.5; // (in the river: down into the water)
+            L.box(px, foot, pz, a.ux, a.uz, ph, ph, a.y - DECK_T, C.concrete);
             colliders.push({ minX: px - ph - 0.3, maxX: px + ph + 0.3, minZ: pz - ph - 0.3, maxZ: pz + ph + 0.3, minY: a.t - 1, maxY: a.y - DECK_T, freeway: true });
           }
           // (the crosshead only where no other deck runs through it, and its top 2 cm under the deck's underside)
