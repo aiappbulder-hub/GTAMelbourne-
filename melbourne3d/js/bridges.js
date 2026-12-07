@@ -67,7 +67,18 @@ export const BRIDGES = [
   { name: 'Hopkins Street Bridge', style: 'girder', a: [-4113, -3134.7], b: [-4200.3, -3173.8], road: 18, foot: 3.5, spans: 3 },
   // Sims Street over a drain, and Douglas Parade over Stony Creek (Spotswood)
   { name: 'Sims Street Bridge', style: 'girder', a: [-4340.4, -2892.1], b: [-4361, -2872.1], road: 12, foot: 2.5, spans: 1 },
-  { name: 'Douglas Parade Bridge', style: 'girder', a: [-6360.7, -896.2], b: [-6391.1, -850.3], road: 16, foot: 3, spans: 2 }
+  { name: 'Douglas Parade Bridge', style: 'girder', a: [-6360.7, -896.2], b: [-6391.1, -850.3], road: 16, foot: 3, spans: 2 },
+  // The footbridges (OSM's footways and cycleways over the river): road 0, the whole deck a footpath
+  // Sandridge Bridge: the old Port Melbourne railway bridge, now a wide promenade between deep steel through-girders
+  { name: 'Sandridge Bridge', style: 'sandridge', a: [-390, 342], b: [-571, 436], road: 0, foot: 6.5, spans: 3 },
+  // the Southgate footbridge (Southbank to Flinders Walk): a single shallow steel arch
+  { name: 'Southgate Footbridge', style: 'foot-arch', a: [-251, 352], b: [-292, 447], road: 0, foot: 2.6, arch: 'steel' },
+  // Morell Bridge (1899): one of the first reinforced-concrete arches in Victoria, with decorated spandrels
+  { name: 'Morell Bridge', style: 'foot-arch', a: [1112, 1766], b: [1065, 1855], road: 0, foot: 2.4, arch: 'concrete' },
+  // Docklands: Webb Bridge (a woven steel coil), Seafarers Bridge (leaning masts and stays), Jim Stynes Bridge
+  { name: 'Webb Bridge', style: 'webb', a: [-1879, 189], b: [-1886, 321], road: 0, foot: 2.4, spans: 4 },
+  { name: 'Seafarers Bridge', style: 'seafarers', a: [-1511, 381], b: [-1510, 508], road: 0, foot: 3, spans: 3 },
+  { name: 'Jim Stynes Bridge', style: 'foot-girder', a: [-1826, 220], b: [-1737, 279], road: 0, foot: 2.4, spans: 3 }
 ];
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -179,6 +190,139 @@ function railing(C, key, ox, z0, z1, y, step, gaps = []) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
+// The footbridges, in the bridge's local frame (x across, z along the axis, y up from the deck's top; the deck is
+// a footpath at FOOT_Y). Every one has its piers or arch down into the river, a handrail along both sides (the railing
+// colliders follow the same lines), and its own structure:
+//  - foot-arch: one or more shallow arches under the deck (steel or concrete), with spandrel faces and a balustrade;
+//  - sandridge: deep riveted through-girders above the deck on both sides, on bluestone piers, with tall figures;
+//  - webb: a coil of steel hoops woven over the deck, dense and tall at one end and loosening along it;
+//  - seafarers: two masts leaning out over the water with fans of stays to the deck edge;
+//  - foot-girder: a slim steel box girder with a glass balustrade.
+function buildFootbridge(L, F, gaps, railRuns) {
+  const { spec, s0, s1, half, waterStart: w0, waterEnd: w1 } = F;
+  const len = s1 - s0, mid = (s0 + s1) / 2, y = FOOT_Y;
+  const style = spec.style;
+  const tube = (key, a, b, r) => { // a round member from a to b ([x, y, z] local)
+    const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), l = d.length();
+    if (l < 1e-3) return;
+    const g = new THREE.CylinderGeometry(r, r, l, 6);
+    g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()));
+    g.translate((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2);
+    L.add(key, g);
+  };
+  // the deck's structure under the walkway
+  const under = style === 'sandridge' ? -1.6 : -0.9;
+  L.slab(style === 'foot-arch' && spec.arch === 'concrete' ? 'concrete' : 'steel', half * 2 - 0.4, len, under, -0.3, 0, mid);
+  // abutments at the banks
+  for (const z of [w0 - 0.4, w1 + 0.4]) L.slab('stone', half * 2 + 0.8, 1.6, WL - 1.2, -0.3, 0, z);
+  const piers = (n, key, T, bottom) => {
+    for (let k = 1; k < n; k++) {
+      const z = w0 + ((w1 - w0) * k) / n;
+      L.slab(key, half * 2 - T, T, WL - 1.2, bottom, 0, z);
+      for (const side of [-1, 1]) L.cyl(key, T / 2, WL - 1.2, bottom, side * (half - T / 2), z, 12);
+      L.slab('shadow', half * 2 + 0.04, T + 0.04, WL - 0.3, WL + 0.5, 0, z);
+    }
+  };
+  const rails = (key, step) => { for (const side of [-1, 1]) for (const [r0, r1] of railRuns(side * (half + 0.22))) railing(L, key, side * (half - 0.05), r0, r1, y, step, gaps); };
+
+  if (style === 'foot-arch') {
+    const key = spec.arch === 'concrete' ? 'concrete' : 'steel';
+    const n = spec.arches || 1, T = 3;
+    const spring = WL + 0.2, crown = under - 0.05;
+    const piersAt = Array.from({ length: n - 1 }, (_, k) => w0 + ((w1 - w0) * (k + 1)) / n);
+    const edges = [w0 + 0.4, ...piersAt.flatMap((z) => [z - T / 2, z + T / 2]), w1 - 0.4];
+    const yb = WL - 0.9, yt = y;
+    const shape = new THREE.Shape();
+    shape.moveTo(s0, yb); shape.lineTo(s1, yb); shape.lineTo(s1, yt); shape.lineTo(s0, yt); shape.closePath();
+    for (let k = 0; k < n; k++) {
+      const pts = archPoints(edges[2 * k], edges[2 * k + 1], spring, crown);
+      const hole = new THREE.Path();
+      hole.moveTo(edges[2 * k], yb + 0.2);
+      for (const [z, yy] of pts) hole.lineTo(z, yy);
+      hole.lineTo(edges[2 * k + 1], yb + 0.2);
+      hole.closePath();
+      shape.holes.push(hole);
+      L.add(key, vaultGeometry(pts, half * 2 - 0.2));
+      // the arch ribs, standing proud of each face
+      for (const side of [-1, 1]) for (let i = 0; i + 1 < pts.length; i++) {
+        const [za, ya] = pts[i], [zb, yb2] = pts[i + 1];
+        tube(key, [side * (half + 0.12), ya + 0.15, za], [side * (half + 0.12), yb2 + 0.15, zb], 0.22);
+      }
+      // concrete: the open spandrel posts of Morell Bridge; steel: slim hangers from the arch to the deck edge
+      for (let i = 1; i + 1 < pts.length; i += 2) {
+        const [zz, yy] = pts[i];
+        for (const side of [-1, 1]) L.box(key, 0.3, Math.max(0.1, under - yy), 0.3, side * (half - 0.2), (under + yy) / 2, zz);
+      }
+    }
+    const face = new THREE.ExtrudeGeometry(shape, { depth: 0.3, bevelEnabled: false, curveSegments: 1 });
+    face.rotateY(-Math.PI / 2);
+    for (const side of [-1, 1]) L.add(key, face.clone().translate(side > 0 ? half + 0.3 : -half, 0, 0));
+    for (const z of piersAt) { L.slab('stone', half * 2 + 0.6, T, WL - 1.2, under, 0, z); L.slab('shadow', half * 2 + 0.64, T + 0.04, WL - 0.3, WL + 0.5, 0, z); }
+    rails(key === 'concrete' ? 'iron' : 'steel', key === 'concrete' ? 0.3 : 1.2);
+    // lamps at the ends
+    for (const z of [w0 + 1.5, w1 - 1.5]) for (const side of [-1, 1]) lamp(L, side * (half - 0.35), y, z, key === 'concrete');
+  } else if (style === 'sandridge') {
+    piers(spec.spans || 3, 'stone', 3.2, under);
+    // the riveted through-girders: deep plate walls above the deck along both sides, with a top flange, stiffeners,
+    // and the dark ends rising over the abutments
+    for (const side of [-1, 1]) {
+      const x = side * (half - 0.4);
+      L.slab('steel', 0.45, len, under, y + 2.3, x, mid);
+      L.slab('steel', 1.1, len, y + 2.3, y + 2.5, x, mid);
+      L.slab('steel', 1.1, len, under - 0.2, under, x, mid);
+      for (let z = s0 + 1; z < s1 - 0.5; z += 2.5) L.slab('steel', 0.7, 0.18, under, y + 2.3, x - side * 0.2, z);
+    }
+    // the Travellers: tall slender figures (coloured panels on poles) standing along one side of the promenade
+    const cols = ['steel', 'iron', 'concrete'];
+    for (let i = 0, z = s0 + len * 0.2; z < s1 - len * 0.15; z += len * 0.12, i++) {
+      const x = (i % 2 ? 1 : -1) * (half - 2.4);
+      L.cyl('iron', 0.12, y, y + 3.2, x, z, 6);
+      L.box(cols[i % 3], 0.9, 3.8, 0.35, x, y + 4.8, z);
+      L.add('globe', new THREE.SphereGeometry(0.35, 8, 6).translate(x, y + 7.0, z));
+    }
+    // modern lamps along the girders' inner face
+    for (let z = s0 + 6; z < s1 - 3; z += 18) for (const side of [-1, 1]) ledLamp(L, side * (half - 1.0), y, z, -side);
+  } else if (style === 'webb') {
+    piers(spec.spans || 4, 'concrete', 1.4, under);
+    // the coil: hoops of steel tube over the deck, each a half-loop leaning along the axis; dense and tall at the start,
+    // lower and further apart towards the end, so the weave loosens into the plain deck
+    for (let z = s0 + 1.5, i = 0; z < s1 - 2; i++) {
+      const t = (z - s0) / len, H = 6.2 - t * 3.8, lean = 1.6 * Math.sin(i * 0.9);
+      const pts = [];
+      for (let k = 0; k <= 12; k++) {
+        const a = (Math.PI * k) / 12;
+        pts.push([-Math.cos(a) * (half + 0.3), y + Math.sin(a) * H, z + Math.sin(a) * lean]);
+      }
+      for (let k = 0; k + 1 < pts.length; k++) tube('steel', pts[k], pts[k + 1], 0.09);
+      z += 1.4 + t * 6;
+    }
+    // the long rails tying the hoops
+    for (const side of [-1, 1]) for (const hy of [1.2, 3.0]) tube('steel', [side * (half + 0.1), y + hy, s0 + 1.5], [side * (half + 0.1), y + hy * 0.6, s1 - 2], 0.07);
+    rails('steel', 1.5);
+  } else if (style === 'seafarers') {
+    piers(spec.spans || 3, 'concrete', 1.6, under);
+    // two tall masts on the downstream side leaning out over the water, each with a fan of stays to the deck's edge
+    for (const f of [0.3, 0.7]) {
+      const z = s0 + len * f, base = [-(half + 0.6), WL + 0.5, z], top = [-(half + 9), y + 26, z + (f < 0.5 ? -4 : 4)];
+      tube('steel', base, top, 0.45);
+      for (let k = -3; k <= 3; k++) if (k) tube('steel', [top[0], top[1] - 1.5, top[2]], [half - 0.2, y + 0.1, z + k * 7.5], 0.04);
+      L.slab('concrete', 2.2, 2.2, WL - 1.2, WL + 0.6, base[0], z);
+    }
+    rails('steel', 1.2);
+    for (let z = s0 + 5; z < s1 - 3; z += 16) ledLamp(L, half - 0.3, y, z, -1);
+  } else {
+    // foot-girder: a slim steel box with a glass-look balustrade (pale panels) and a steel handrail
+    piers(spec.spans || 3, 'concrete', 1.2, under);
+    for (const side of [-1, 1]) {
+      L.slab('steel', 0.3, len, under, y + 0.05, side * (half - 0.15), mid);
+      L.slab('fascia', 0.06, len - 1, y + 0.1, y + 1.0, side * (half - 0.1), mid);
+      L.slab('steel', 0.12, len - 1, y + 1.0, y + 1.1, side * (half - 0.1), mid);
+    }
+    for (let z = s0 + 4; z < s1 - 3; z += 15) ledLamp(L, half - 0.3, y, z, -1);
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
 // The bridge's frame and extents: its axis, the deck's reach (to 2.5 m onto the land past the water at each end, over
 // the quay walls) and the water along its centreline (between the abutments, where the piers go)
 function frameBridge(spec) {
@@ -239,8 +383,10 @@ function buildBridge(F, others, C) {
   const rd = spec.road / 2;
 
   // --- The deck: asphalt between the kerbs, raised footpaths with granite kerbs, the structure beneath -------------
-  local.slab('asphalt', spec.road + 0.02, len, -0.32, 0, 0, mid);
-  for (const side of [-1, 1]) {
+  const foot = spec.road === 0;
+  if (foot) local.slab('footpath', half * 2, len, -0.32, FOOT_Y, 0, mid);
+  else local.slab('asphalt', spec.road + 0.02, len, -0.32, 0, 0, mid);
+  if (!foot) for (const side of [-1, 1]) {
     local.slab('curb', 0.3, len, -0.32, FOOT_Y - 0.02, side * (rd + 0.15), mid);
     local.slab('footpath', spec.foot - 0.3, len, -0.32, FOOT_Y, side * (rd + 0.3 + (spec.foot - 0.3) / 2), mid);
   }
@@ -311,6 +457,8 @@ function buildBridge(F, others, C) {
     pedestal(w1 + 0.9, 2.2);
     // cast-iron balustrade: close-set balusters between the pedestals
     for (const side of [-1, 1]) railing(local, 'iron', side * (half + 0.22), s0 + 0.3, s1 - 0.3, yt, 0.32, gaps);
+  } else if (foot) {
+    buildFootbridge(local, F, gaps, railRuns);
   } else {
     // girder decks: Queens Bridge in painted steel plate girders on bluestone piers, the others in concrete
     const queens = spec.style === 'queens';
