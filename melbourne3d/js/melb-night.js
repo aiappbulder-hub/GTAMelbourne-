@@ -5,6 +5,7 @@ import * as THREE from 'three/webgpu';
 import { uniform, vec3, color as tslColor } from 'three/tsl';
 import { terrainHeight, drapeGeometry } from './terrain.js';
 import { REAL_BUILDINGS } from './city-buildings.js';
+import { crownFirePoints, FIRE_TOWER } from './crown-complex.js';
 import { QUALITY } from './quality.js';
 import { createCafeProps, PROPS_ON } from './cafe-props.js';
 import { phGround, PH_ON } from './pbr.js';
@@ -99,7 +100,6 @@ export function laneGaps(L, buildings = REAL_BUILDINGS) {
   return rows.map((r, i) => (keep[i] ? r : null));
 }
 
-const FIRE = [[-820, 463], [-926, 488], [-1115, 535]];
 
 function mergeTable() {
   const top = new THREE.CylinderGeometry(0.4, 0.4, 0.05, 10).translate(0, 0.75, 0);
@@ -243,34 +243,41 @@ export function createMelbNight({ scene, lightingSystem }) {
   } else inst(tabGeo, tabMat, tabAt, ([x, z]) => pv.set(x, ty(x, z), z));
   lanes.userData.box = { x0: lx0, x1: lx1, z0: lz0, z1: lz1 };
 
-  // ---------- Crown fire pillars ----------
+  // ---------- Crown's gas fire towers (positions: js/crown-complex.js) ----------
+  // 8 square towers of pale stone with a dark bronze fire head and a lit band at the base; at night each in turn
+  // throws a fireball: a white-hot core in an orange body and a red outer flame, with a glow, rising as it burns out
   const fire = new THREE.Group();
   root.add(fire);
   const pillars = [];
-  const pts = [];
-  { // 7 evenly spaced along the polyline
-    const segLen = []; let tot = 0;
-    for (let i = 1; i < FIRE.length; i++) { const l = Math.hypot(FIRE[i][0] - FIRE[i - 1][0], FIRE[i][1] - FIRE[i - 1][1]); segLen.push(l); tot += l; }
-    const N = 7;
-    for (let k = 0; k < N; k++) {
-      let d = tot * k / (N - 1) - 1e-3, i = 0;
-      d = Math.max(0, d);
-      while (i < segLen.length - 1 && d > segLen[i]) { d -= segLen[i]; i++; }
-      const t = Math.min(1, d / segLen[i]);
-      pts.push([FIRE[i][0] + (FIRE[i + 1][0] - FIRE[i][0]) * t, FIRE[i][1] + (FIRE[i + 1][1] - FIRE[i][1]) * t]);
-    }
+  {
+    const { w: TW, h: TH } = FIRE_TOWER;
+    const stoneM = new THREE.MeshStandardNodeMaterial({ color: 0xd6cab2, roughness: 0.75 });
+    const headM = new THREE.MeshStandardNodeMaterial({ color: 0x3a2c22, roughness: 0.4, metalness: 0.7 });
+    const bandM = new THREE.MeshBasicNodeMaterial({ color: 0xffc070 });
+    const shaft = new THREE.BoxGeometry(TW, TH, TW).translate(0, TH / 2, 0);
+    const plinth = new THREE.BoxGeometry(TW + 0.7, 0.9, TW + 0.7).translate(0, 0.45, 0);
+    const head = new THREE.BoxGeometry(TW + 0.5, 1.2, TW + 0.5).translate(0, TH + 0.6, 0);
+    const band = new THREE.BoxGeometry(TW + 0.06, 0.35, TW + 0.06).translate(0, 2.4, 0);
+    const grooves = new THREE.BoxGeometry(TW + 0.04, 0.12, TW + 0.04);
+    const blob = new THREE.IcosahedronGeometry(1, 2);
+    const flameMats = [[0xfff2c0, 1], [0xff9a2a, 0.8], [0xe2501c, 0.32]].map(([c, o]) => new THREE.MeshBasicNodeMaterial({ color: c, transparent: true, opacity: o, depthWrite: false, blending: THREE.AdditiveBlending }));
+    const gc = document.createElement('canvas'); gc.width = gc.height = 128;
+    { const g = gc.getContext('2d'), gr = g.createRadialGradient(64, 64, 2, 64, 64, 62); gr.addColorStop(0, 'rgba(255,200,110,0.9)'); gr.addColorStop(0.4, 'rgba(255,120,40,0.35)'); gr.addColorStop(1, 'rgba(255,80,20,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); }
+    const glowTex = new THREE.CanvasTexture(gc); glowTex.colorSpace = THREE.SRGBColorSpace;
+    const glowMat = new THREE.SpriteNodeMaterial({ map: glowTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+    crownFirePoints().forEach(([x, z, yaw], i) => {
+      const y = Math.max(0.1, terrainHeight(x, z));
+      const t = new THREE.Group(); t.position.set(x, y, z); t.rotation.y = yaw;
+      t.add(new THREE.Mesh(shaft, stoneM), new THREE.Mesh(plinth, headM), new THREE.Mesh(head, headM), new THREE.Mesh(band, bandM));
+      for (let gy = 4.5; gy < TH - 1; gy += 2.2) { const g = new THREE.Mesh(grooves, headM); g.position.y = gy; t.add(g); }
+      root.add(t); // (the towers always stand; only the fire is skipped far away)
+      const ball = new THREE.Group(); ball.position.set(x, y + TH + 1.2, z); ball.visible = false; ball.frustumCulled = false;
+      const parts = flameMats.map((m, k) => { const b2 = new THREE.Mesh(blob, m); b2.frustumCulled = false; ball.add(b2); return b2; });
+      const glow = new THREE.Sprite(glowMat); glow.frustumCulled = false; ball.add(glow);
+      fire.add(ball);
+      pillars.push({ f: ball, parts, glow, x, z, y: y + TH + 1.2, phase: i * 1.7, period: 11 + (i % 3) * 1.5 });
+    });
   }
-  const pilGeo = new THREE.CylinderGeometry(0.5, 0.7, 5, 8); pilGeo.translate(0, 2.5, 0);
-  const pilMat = new THREE.MeshStandardNodeMaterial({ color: 0x2b2b2e, roughness: 0.5, metalness: 0.6 });
-  const flameGeo = new THREE.ConeGeometry(1.1, 1, 8); flameGeo.translate(0, 0.5, 0);
-  const flameMat = new THREE.MeshBasicNodeMaterial({ color: 0xff8a1e, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
-  pts.forEach(([x, z], i) => {
-    const y = Math.max(0.1, terrainHeight(x, z));
-    const p = new THREE.Mesh(pilGeo, pilMat); p.position.set(x, y, z);
-    const f = new THREE.Mesh(flameGeo, flameMat); f.position.set(x, y + 5, z); f.visible = false; f.frustumCulled = false;
-    fire.add(p, f);
-    pillars.push({ f, x, z, y: y + 5, phase: i * 1.7, period: 11 + (i % 3) * 1.5 });
-  });
   let debugBurst = false;
   const fireLight = new THREE.PointLight(0xff8a30, 0, 70, 1.5);
   root.add(fireLight);
@@ -304,16 +311,24 @@ export function createMelbNight({ scene, lightingSystem }) {
       }
       p.f.visible = on > 0.02;
       if (p.f.visible) {
-        const flick = 1 + 0.15 * Math.sin(time * 40 + p.phase);
-        p.f.scale.set(1.3 + on * 0.7, (2 + on * 8) * flick, 1.3 + on * 0.7);
-        p.f.updateMatrixWorld(); // the scene's matrices are frozen after init, so refresh by hand
+        // the burst: grows fast, rises and thins as it burns out; three shells flicker at their own rates
+        const ph = debugBurst ? 1.1 : ((time + p.phase) % p.period), u = Math.min(1, ph / 2.2);
+        const rise = u * 6, size = 1.2 + on * 3.2;
+        p.parts.forEach((m, k) => {
+          const fl = 1 + 0.18 * Math.sin(time * (31 + k * 7) + p.phase * (k + 1));
+          const s = size * (0.55 + k * 0.32) * fl;
+          m.scale.set(s * (1 - u * 0.25), s * (1.9 + k * 0.35 + u), s * (1 - u * 0.25));
+          m.position.set(0.4 * Math.sin(time * 9 + k), rise * (0.5 + k * 0.25) + s * 0.9, 0.4 * Math.cos(time * 7 + k));
+        });
+        p.glow.scale.setScalar(10 + on * 18); p.glow.position.y = rise * 0.6 + 3;
+        p.f.updateMatrixWorld(true); // the scene's matrices are frozen after init, so refresh by hand
         const d = (camPos.x - p.x) ** 2 + (camPos.z - p.z) ** 2;
         if (d < bd) { bd = d; best = p; }
       }
     }
     if (best) {
       fireLight.position.set(best.x, best.y + 4, best.z);
-      fireLight.intensity = 1800 * Math.max(0.2, best.f.scale.y / 9);
+      fireLight.intensity = 2600 * Math.max(0.25, best.parts[0].scale.x / 3);
       fireLight.updateMatrixWorld();
     } else fireLight.intensity = 0;
   }

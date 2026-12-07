@@ -133,6 +133,14 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
   the police are called off. A save made inside puts you back at the street door; the Jobs list and any teleport take you out.
   In *The Quiet Room* you go in to buy the bar from Gus and to sweep it for Kestrel's bug (under the bar, the booth lamp, the
   office phone); between jobs Ruby hands over the till at the bar. Test: `tools/melbourne/test-interior.cjs`.
+- **Crown Melbourne's outside** (`js/crown-complex.js`): OSM gives the whole casino block the hotel tower's 162 m, so
+  `js/city-buildings.js` holds it to the podium's 26 m, and the complex is built on it: dark shopfront glass glowing
+  warm, a bronze-gold band and a white light-box parapet; the Whiteman St face washed purple with a row of neon crowns
+  and the red CROWN canopy over the driveway; the drum on the Clarendon St corner wrapped in the giant sunburst crown
+  sign; white drums with purple neon rings on the roof; a gold CROWN sign on the roof's river edge; Crown Towers (the
+  curved cream hotel tower, 152 m, with a lit crown on its spine) and a crown on Crown Metropol. The 8 gas fire towers
+  on the promenade (stone shafts with bronze heads, `js/melb-night.js`) each throw a fireball in turn at night;
+  `BURST=1 TIME=midnight node tools/melbourne/view.cjs ...` lights them all for a screenshot.
 - **Crown Casino** (`js/casino.js`): a gilded entrance on Crown's river face (Southbank promenade: canopy, CROWN CASINO
   sign, red carpet, rope posts). **F** there goes in, the same way as the Quiet Room (a sealed room high above Crown's
   footprint, baked lamp light, the camera kept inside, police called off, a save inside puts you back at the door). The
