@@ -53,7 +53,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
     ]) {
       const r = await p.evaluate(({ bi, trip }) => {
         const cm = __city.controllerManager, f = __city.bridges.bridges[bi];
-        const o = trip.o === 'foot' ? f.road / 2 + f.spec.foot / 2 : trip.o === '-foot' ? -(f.road / 2 + f.spec.foot / 2) : trip.o;
+        const o = trip.o === 'foot' ? f.road / 2 + f.spec.foot / 2 : trip.o === '-foot' ? -(f.road / 2 + f.spec.foot / 2) : trip.o || f.spec.lane || 0; // (spec.lane: a twin carriageway's lane, off the median)
         const dir = trip.dir;
         const sStart = dir > 0 ? f.s0 - 10 : f.s1 + 10, sGoal = dir > 0 ? f.s1 + 6 : f.s0 - 6;
         const P = (s) => ({ x: f.ax + f.ux * s + f.uz * o, z: f.az + f.uz * s - f.ux * o });
@@ -62,22 +62,24 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
         cm.setMode(trip.who);
         const e = cm.entities[trip.who];
         e.position.set(start.x, 0, start.z);
-        e.heading = heading; e.speed = trip.who === 'car' ? 8 : 0; e.vx = e.vz = 0;
+        e.heading = heading; e.speed = trip.who === 'car' ? 8 : 0; e.vx = e.vz = 0; e.angularVel = e.steerAngle = 0;
         cm.cameraYaw = heading;
         cm.keys.forward = 1; cm.keys.sprint = trip.who === 'person' ? 1 : 0;
-        let minY = Infinity, maxY = -Infinity, maxO = 0, reached = false, t = 0, onDeckSteps = 0;
+        let jump = null, prev = null, nearCar = 999, minY = Infinity, maxY = -Infinity, maxO = 0, reached = false, t = 0, onDeckSteps = 0;
         for (; t < 60 && !reached; t += 0.05) {
           cm.update(0.05, t);
           const dx = e.position.x - f.ax, dz = e.position.z - f.az, s = dx * f.ux + dz * f.uz, oo = dx * f.uz - dz * f.ux;
-          if (s >= f.s0 + 2 && s <= f.s1 - 2) { onDeckSteps++; minY = Math.min(minY, e.position.y); maxY = Math.max(maxY, e.position.y); maxO = Math.max(maxO, Math.abs(oo - o)); }
+          if (s >= f.s0 + 2 && s <= f.s1 - 2) { onDeckSteps++; minY = Math.min(minY, e.position.y); maxY = Math.max(maxY, e.position.y); if (!jump && Math.abs(oo - o) > 3) jump = [+t.toFixed(2), +s.toFixed(1), +oo.toFixed(1), +e.position.y.toFixed(1), +e.heading.toFixed(2), +(e.speed || 0).toFixed(1), cm.mode, prev]; maxO = Math.max(maxO, Math.abs(oo - o)); for (const c of (__city.trafficSystem?.cars || [])) if (c.x != null) nearCar = Math.min(nearCar, Math.hypot(c.x - e.position.x, c.z - e.position.z)); }
+          prev = [+s.toFixed(1), +oo.toFixed(1), +e.heading.toFixed(2)];
           if (dir > 0 ? s >= sGoal : s <= sGoal) reached = true;
         }
         cm.keys.forward = 0; cm.keys.sprint = 0; cm.resetInput && cm.resetInput();
         cm.setMode('car');
-        return { reached, t: +t.toFixed(1), minY: +minY.toFixed(2), maxY: +maxY.toFixed(2), drift: +maxO.toFixed(1), onDeckSteps };
+        return { reached, t: +t.toFixed(1), minY: +minY.toFixed(2), maxY: +maxY.toFixed(2), drift: +maxO.toFixed(1), onDeckSteps, deck: +(f.s1 - f.s0).toFixed(1), nearCar: +nearCar.toFixed(1), jump, h0: +heading.toFixed(2) };
       }, { bi, trip });
       const label = `${names[bi]}: ${trip.who} ${trip.o === 0 ? 'on the roadway' : 'on the footpath'} ${trip.dir > 0 ? 'there' : 'back'}`;
-      const good = r.reached && r.onDeckSteps > 10 && r.minY > -0.1 && r.maxY < 0.35 && r.drift < 6;
+      const good = r.reached && r.onDeckSteps > (r.deck < 20 ? 4 : 10) && // (a short deck, over a drain, is crossed in a few steps)
+         r.minY > -0.1 && r.maxY < 0.35 && r.drift < 6;
       ok(good, `${label} ${JSON.stringify(r)}`);
     }
   }

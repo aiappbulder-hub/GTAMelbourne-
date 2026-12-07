@@ -124,19 +124,20 @@ function buildWestGate(B, G, colliders) {
     for (const o of [-F.W * 0.55, F.W * 0.55]) { const p = F.at(s, o); B.column(p[0], p[2], F.ux, F.uz, -6, top - 2, tower ? 4.5 : 3, 4, tower ? 3.4 : 2.4, 3, C.concrete); }
     B.beam(F.at(s, -F.W, top - 1), F.at(s, F.W, top - 1), tower ? 7 : 4, 2, C.concrete);
   }
-  // the towers: two legs in the median leaning into one head (a single column where the median is narrow)
-  const legO = Math.max(0, Math.min(2.6, F.gap / 2 - 1.2)), legW = legO > 0.6 ? 2.2 : Math.max(0.8, F.gap - 0.4);
+  // the towers: two steel legs standing just outside the deck's edges and leaning in to a head over the middle, joined
+  // under the deck and again 15 m above it (a portal over the road: the carriageways run side by side, with no median)
   for (const sgn of [-1, 1]) {
-    const st = sgn * half, yd = F.deckY(st), head = yd + 45;
-    const legs = legO > 0.6 ? [-legO, legO] : [0];
-    for (const o of legs) {
-      B.beam(F.at(st, o, yd - DECK_T - 2.6), F.at(st, o * 0.4, head - 4), legW, 5, C.steel);
+    const st = sgn * half, yd = F.deckY(st), head = yd + 45, legO = F.W + 1.8;
+    for (const o of [-legO, legO]) {
+      B.beam(F.at(st, o, yd - DECK_T - 2.6), F.at(st, o * 0.12, head - 4), 2.4, 4.5, C.steel);
       const p = F.at(st, o);
-      colliders.push(box(p[0], p[2], Math.max(1.2, legW / 2 + 0.3), yd - 4, head, 'West Gate Bridge tower'));
+      colliders.push(box(p[0], p[2], 1.6, yd - 6, yd + 12, 'West Gate Bridge tower'));
     }
-    if (legs.length === 2) B.beam(F.at(st, -legO, yd + 15), F.at(st, legO, yd + 15), legO * 2, 2, C.steel);
+    const k = 15 / 45; // where the upper strut meets the leaning legs
+    B.beam(F.at(st, -legO * (1 - k * 0.88), yd + 15), F.at(st, legO * (1 - k * 0.88), yd + 15), 3, 2, C.steel);
+    B.beam(F.at(st, -legO, yd - DECK_T - 2), F.at(st, legO, yd - DECK_T - 2), 3.4, 2.4, C.steel);
     const hp = F.at(st, 0);
-    B.column(hp[0], hp[2], F.ux, F.uz, head - 7, head + 1.5, 3.2, Math.max(1.2, legO + 0.6), 2.6, Math.max(1, legO), C.steel);
+    B.column(hp[0], hp[2], F.ux, F.uz, head - 7, head + 1.5, 3.2, legO * 0.14 + 1.2, 2.6, legO * 0.12 + 0.8, C.steel);
     G.column(hp[0], hp[2], F.ux, F.uz, head + 1.5, head + 1.9, 0.5, 0.5, 0.5, 0.5, [1, 0.2, 0.2]); // aircraft warning light
     for (const dir of [-1, 1]) {
       const reach = dir === sgn ? b.side - 6 : half - 8; // outwards over the side span, inwards to near midspan

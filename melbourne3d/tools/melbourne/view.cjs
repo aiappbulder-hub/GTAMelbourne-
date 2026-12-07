@@ -5,7 +5,9 @@ const { chromium } = require('playwright');
 (async () => {
   const [out, ...views] = process.argv.slice(2);
   const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
-  const p = await (await b.newContext({ viewport: { width: 960, height: 600 } })).newPage();
+  const ctx = await b.newContext({ viewport: { width: 960, height: 600 } });
+  if (process.env.DISK) await require('./disk-route.cjs')(ctx, process.env.PORT || 8765); // (no web server: files from disk)
+  const p = await ctx.newPage();
   const errs = []; p.on('pageerror', (e) => errs.push(e.message.slice(0, 160)));
   await p.goto('http://localhost:' + (process.env.PORT || 8765) + '/melbourne3d/index.html?webgl&nointro&nofilm' + (process.env.Q || ''), { timeout: 120000 });
   await p.waitForFunction(() => window.__city && __city.gameplay, null, { timeout: 480000 });

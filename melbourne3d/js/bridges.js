@@ -57,7 +57,17 @@ export const BRIDGES = [
   { name: 'Wurundjeri Way Bridge (north)', style: 'girder', a: [-2159.4, -2068.2], b: [-2104.5, -2014.7], road: 21, foot: 2.5, spans: 2 },
   { name: 'Charles Grimes Bridge', style: 'girder', a: [-1854, 362], b: [-1844.3, 218], road: 12, foot: 3, spans: 4 },
   { name: 'Charles Grimes Bridge (east, south half)', style: 'girder', a: [-1834.2, 368.2], b: [-1825.5, 321], road: 12, foot: 3, spans: 2 },
-  { name: 'Charles Grimes Bridge (east, north half)', style: 'girder', a: [-1827.9, 326.3], b: [-1768.8, 254.6], road: 12, foot: 3, spans: 3 }
+  { name: 'Charles Grimes Bridge (east, north half)', style: 'girder', a: [-1827.9, 326.3], b: [-1768.8, 254.6], road: 12, foot: 3, spans: 3 },
+  // The west (the map reaches Spotswood): from tools/melbourne/find-bridges.mjs --all, each bank point 15 m further out
+  // Footscray Road over Moonee Ponds Creek: one deck over both carriageways (their centrelines 21 m apart)
+  { name: 'Footscray Road Bridge', style: 'girder', a: [-2377.0, -1518.8], b: [-2438.0, -1553.2], road: 39, foot: 2.5, spans: 2, lane: 10 }, // (lane: where tools/melbourne/test-bridges.cjs drives, off the median)
+  // Footscray Road over the Maribyrnong
+  { name: 'Footscray Road Maribyrnong Bridge', style: 'girder', a: [-4524.5, -2654.7], b: [-4599.2, -2716.5], road: 23, foot: 3, spans: 3 },
+  // Hopkins Street over the Maribyrnong (Footscray): both carriageways, 9 m apart
+  { name: 'Hopkins Street Bridge', style: 'girder', a: [-4113, -3134.7], b: [-4200.3, -3173.8], road: 18, foot: 3.5, spans: 3 },
+  // Sims Street over a drain, and Douglas Parade over Stony Creek (Spotswood)
+  { name: 'Sims Street Bridge', style: 'girder', a: [-4340.4, -2892.1], b: [-4361, -2872.1], road: 12, foot: 2.5, spans: 1 },
+  { name: 'Douglas Parade Bridge', style: 'girder', a: [-6360.7, -896.2], b: [-6391.1, -850.3], road: 16, foot: 3, spans: 2 }
 ];
 
 // ---------------------------------------------------------------------------------------------------------------------
