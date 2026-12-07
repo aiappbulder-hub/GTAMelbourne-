@@ -35,6 +35,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   await p.keyboard.press('KeyF');
   await until(() => __city.casino.inside && !__city.casino.fading, 30000);
   await p.waitForTimeout(3000);
+  ok(await p.evaluate(async () => { await __city.casino.propsReady; return __city.scene.getObjectByName('CrownCasino').getObjectsByProperty('isInstancedMesh', true).length > 10; }), 'the Forma props (tables, seats, pokies, chandeliers) loaded');
   let q = await pos();
   ok(inRoom(q) && Math.abs(q.y - 1600) < 0.05, `inside, on the casino floor ${JSON.stringify(q)}`);
   ok((await cz()).lit && await p.evaluate(() => document.body.classList.contains('in-room')), 'indoor light and in-room state on');

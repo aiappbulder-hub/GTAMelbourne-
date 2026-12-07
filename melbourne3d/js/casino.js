@@ -1,5 +1,9 @@
 import * as THREE from 'three/webgpu';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeBuilder, signTexture } from './interiors.js';
+
+const PROP_BASE = new URL('../assets/casino/', import.meta.url).href;
 
 // Crown Casino: a gaming floor you walk into from the Southbank promenade, with blackjack, roulette and baccarat
 // tables, banks of pokies and a cashier's cage. Every table and machine can be played for the player's own cash.
@@ -66,7 +70,6 @@ function canvas(w, h, draw) {
   return t;
 }
 const RED_NUMS = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
-const WHEEL = [0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23, 10, 5, 24, 16, 33, 1, 20, 14, 31, 9, 22, 18, 29, 7, 28, 12, 35, 3, 26];
 const numColour = (n) => (n === 0 ? '#1f8a4c' : RED_NUMS.has(n) ? '#b3171d' : '#111');
 
 function feltBlackjack() {
@@ -125,24 +128,6 @@ function feltBaccarat() {
     g.beginPath(); g.ellipse(w / 2, h / 2 + 10, 320, 110, 0, 0.15 * Math.PI, 0.85 * Math.PI); g.stroke();
     g.font = '600 24px Georgia, serif'; g.fillText('BANKER', w / 2, 330); g.fillText('PLAYER', w / 2, 400);
     g.font = '600 20px Georgia, serif'; g.fillText('TIE PAYS 8 TO 1', w / 2, 175);
-  });
-}
-function wheelTexture() {
-  return canvas(512, 512, (g, w) => {
-    const c = w / 2, R = c - 4;
-    g.fillStyle = '#4a2a12'; g.beginPath(); g.arc(c, c, R, 0, Math.PI * 2); g.fill();
-    const n = WHEEL.length;
-    for (let i = 0; i < n; i++) {
-      const a0 = (i / n) * Math.PI * 2, a1 = ((i + 1) / n) * Math.PI * 2;
-      g.fillStyle = numColour(WHEEL[i]);
-      g.beginPath(); g.moveTo(c, c); g.arc(c, c, R * 0.9, a0, a1); g.closePath(); g.fill();
-      g.save(); g.translate(c, c); g.rotate((a0 + a1) / 2 + Math.PI / 2);
-      g.fillStyle = '#fff'; g.font = '700 18px Georgia, serif'; g.textAlign = 'center'; g.fillText(String(WHEEL[i]), 0, -R * 0.8); g.restore();
-    }
-    g.fillStyle = '#6b4020'; g.beginPath(); g.arc(c, c, R * 0.55, 0, Math.PI * 2); g.fill();
-    g.fillStyle = '#c99a3a'; g.beginPath(); g.arc(c, c, R * 0.18, 0, Math.PI * 2); g.fill();
-    g.strokeStyle = '#d9b35a'; g.lineWidth = 6;
-    for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; g.beginPath(); g.moveTo(c, c); g.lineTo(c + Math.cos(a) * R * 0.5, c + Math.sin(a) * R * 0.5); g.stroke(); }
   });
 }
 function pokieScreen(variant) {
@@ -262,69 +247,28 @@ export function createCasino({ scene, controllerManager, cameraSystem, lightingS
   // a runner of plain red carpet in from the door
   B.box([DOOR_X - 1.2, Y, z0], [DOOR_X + 1.2, Y + 0.012, z0 + 4.5], C(0x7a0c14), { faces: '+y', step: 0.5 });
 
-  // ---- tables ---------------------------------------------------------------------------------------------------------
-  const RAIL = C(0x3b2010), BASE = C(0x1a0f08), STOOL = C(0x6a1420), CHIP = [C(0xcc2222), C(0x2266cc), C(0x22aa44), C(0x111111), C(0xffd84a), C(0xeeeeee)];
-  const chipStack = (x, z, y, n, k) => { for (let i = 0; i < n; i++) B.cyl(x, z, y + i * 0.012, y + i * 0.012 + 0.011, 0.02, 0.02, CHIP[(k + (i >> 2)) % 6], { seg: 6, emit: true }); };
-  const feltMeshes = []; // { kind, x, z }
-  const wheels = [];
-  const bjTops = []; // the half-round tops, built below as their own mesh
-  for (const [n, t] of TABLES.entries()) {
+  // ---- tables, seats, pokies, chandeliers: Forma models (assets/casino/, tools/forma/*.forma), placed here -------------
+  // placements: model -> [x, y, z, yaw]; drawn instanced once the models load (see loadProps below)
+  const PLACE = { 'blackjack-table': [], 'roulette-table': [], 'baccarat-table': [], 'casino-stool': [], 'casino-chair': [], pokie: [], chandelier: [] };
+  const rotors = []; // the roulette wheels' turning parts: [x, y, z]
+  const feltMeshes = [];
+  for (const t of TABLES) {
     const { x, z } = t;
+    PLACE[`${t.kind}-table`].push([x, Y, z, 0]);
     if (t.kind === 'blackjack') {
-      // a D-shaped table: the straight edge (the dealer's) to the south
-      B.box([x - 1.0, Y, z - 0.55], [x + 1.0, Y + 0.84, z + 0.3], BASE, { step: 0.5 });
-      B.box([x - 1.3, Y + 0.84, z + 0.3], [x + 1.3, Y + 0.9, z + 0.36], RAIL, { step: 0.5, faces: '+z+y' }); // the dealer's edge
-      bjTops.push({ x, z: z + 0.3 });
       for (let i = 0; i < 5; i++) { // stools on the players' arc
-        const a = Math.PI * (0.18 + i * 0.16), sx = x - Math.cos(a) * 1.7, sz = z + 0.3 - Math.sin(a) * 1.7;
-        B.cyl(sx, sz, Y + 0.72, Y + 0.8, 0.22, 0.22, STOOL, { seg: 10 });
-        B.cyl(sx, sz, Y, Y + 0.72, 0.03, 0.03, GOLD, { seg: 6, cap: false });
-        B.cyl(sx, sz, Y, Y + 0.04, 0.2, 0.2, GOLD, { seg: 8 });
+        const a = Math.PI * (0.18 + i * 0.16);
+        PLACE['casino-stool'].push([x - Math.cos(a) * 1.7, Y, z + 0.3 - Math.sin(a) * 1.7, 0]);
       }
-      chipStack(x - 0.5, z - 0.5, Y + 0.91, 6, n); chipStack(x + 0.4, z - 0.7, Y + 0.91, 9, n + 2);
-      B.box([x + 0.6, Y + 0.91, z + 0.02], [x + 0.85, Y + 1.05, z + 0.24], C(0x7a1a1a), { step: 1 }); // the shoe
-    } else if (t.kind === 'roulette') {
-      B.box([x - 1.7, Y, z - 0.85], [x + 1.7, Y + 0.82, z + 0.85], RAIL, { step: 0.5 });
-      B.box([x - 1.6, Y + 0.08, z - 0.75], [x + 1.6, Y + 0.82, z + 0.75], BASE, { step: 0.5, faces: '+x-x+z-z' });
-      B.box([x - 1.75, Y + 0.82, z - 0.9], [x + 1.75, Y + 0.9, z + 0.9], RAIL, { step: 0.5 });
-      // the wheel at the east end (the felt leaves room for it)
-      B.cyl(x + 1.17, z, Y + 0.9, Y + 1.02, 0.5, 0.55, C(0x4a2810), { seg: 20 });
-      wheels.push({ x: x + 1.17, z, y: Y + 1.025 });
-      chipStack(x - 0.9, z + 0.5, Y + 0.91, 7, n); chipStack(x - 0.2, z - 0.3, Y + 0.91, 4, n + 3); chipStack(x + 0.2, z + 0.1, Y + 0.91, 5, n + 1);
-    } else {
-      B.box([x - 1.6, Y, z - 0.8], [x + 1.6, Y + 0.84, z + 0.8], BASE, { step: 0.5 });
-      B.box([x - 1.78, Y + 0.84, z - 0.98], [x + 1.78, Y + 0.9, z + 0.98], RAIL, { step: 0.5 });
-      for (let i = 0; i < 6; i++) { // chairs along the north side
-        const sx = x - 1.4 + i * 0.56, sz = z - 1.45;
-        B.box([sx - 0.22, Y + 0.45, sz - 0.22], [sx + 0.22, Y + 0.55, sz + 0.22], STOOL, { step: 0.5 });
-        B.box([sx - 0.22, Y + 0.55, sz - 0.28], [sx + 0.22, Y + 1.15, sz - 0.2], STOOL, { step: 0.5 });
-        B.box([sx - 0.03, Y, sz - 0.03], [sx + 0.03, Y + 0.45, sz + 0.03], GOLD, { step: 1 });
-      }
-      chipStack(x - 0.3, z + 0.6, Y + 0.91, 10, n); chipStack(x + 0.3, z + 0.6, Y + 0.91, 8, n + 4);
-    }
+    } else if (t.kind === 'roulette') rotors.push([x + 1.17, Y + 0.92, z]);
+    else for (let i = 0; i < 6; i++) PLACE['casino-chair'].push([x - 1.4 + i * 0.56, Y, z - 1.5, Math.PI]); // facing the table
     feltMeshes.push(t);
-    // the chandelier: a gold ring of glowing drops on a chain
-    const cy = Y + 4.6;
-    B.box([x - 0.02, cy + 0.4, z - 0.02], [x + 0.02, Y + H - 0.35, z + 0.02], GOLD, { step: 2, faces: '+x+z' });
-    B.cyl(x, z, cy + 0.3, cy + 0.42, 0.9, 0.2, GOLD, { seg: 16 });
-    for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2; B.cyl(x + Math.cos(a) * 0.8, z + Math.sin(a) * 0.8, cy - 0.15, cy + 0.3, 0.05, 0.03, [1.8, 1.45, 0.95], { seg: 5, emit: true }); }
-    B.cyl(x, z, cy - 0.35, cy + 0.3, 0.18, 0.08, [1.9, 1.6, 1.1], { seg: 8, emit: true });
+    PLACE.chandelier.push([x, Y + 4.25, z, 0]);
+    B.box([x - 0.02, Y + 5.6, z - 0.02], [x + 0.02, Y + H - 0.35, z + 0.02], GOLD, { step: 2, faces: '+x+z' }); // its chain
   }
-
-  // ---- pokies ---------------------------------------------------------------------------------------------------------
-  const CAB = C(0x15151c), TRIM = C(0x8a8a98);
-  for (const [i, p] of POKIES.entries()) {
-    const f = p.face, bx = p.x - f * 0.38, fx = p.x + f * 0.32; // back, front
-    const lo = Math.min(bx, fx), hi = Math.max(bx, fx);
-    B.box([lo, Y, p.z - 0.42], [hi, Y + 1.0, p.z + 0.42], CAB, { step: 0.5 });
-    B.box([Math.min(bx, p.x + f * 0.05), Y + 1.0, p.z - 0.42], [Math.max(bx, p.x + f * 0.05), Y + 1.85, p.z + 0.42], CAB, { step: 0.5 });
-    B.box([lo, Y + 0.98, p.z - 0.42], [hi, Y + 1.02, p.z + 0.42], TRIM, { step: 1 });
-    const topper = [[1.6, 0.3, 1.4], [0.3, 1.2, 1.6], [1.7, 1.0, 0.3]][i % 3];
-    B.box([Math.min(bx, p.x), Y + 1.85, p.z - 0.4], [Math.max(bx, p.x), Y + 2.1, p.z + 0.4], topper, { step: 1, emit: true });
-    // a stool in front
-    const sx = p.x + f * 0.95;
-    B.cyl(sx, p.z, Y + 0.62, Y + 0.7, 0.2, 0.2, STOOL, { seg: 8 });
-    B.cyl(sx, p.z, Y, Y + 0.62, 0.03, 0.03, TRIM, { seg: 5, cap: false });
+  for (const p of POKIES) {
+    PLACE.pokie.push([p.x, Y, p.z, p.face > 0 ? 0 : Math.PI]);
+    PLACE['casino-stool'].push([p.x + p.face * 0.95, Y, p.z, 0]);
   }
 
   // ---- the cashier's cage ---------------------------------------------------------------------------------------------
@@ -346,7 +290,7 @@ export function createCasino({ scene, controllerManager, cameraSystem, lightingS
   const carpet = new THREE.Mesh(fg, carpetMat);
 
   // the felts: one plane per table, lit by its chandelier (a flat tint is near enough)
-  const fBJ = feltBlackjack(), fRO = feltRoulette(), fBA = feltBaccarat(), wheelTex = wheelTexture();
+  const fBJ = feltBlackjack(), fRO = feltRoulette(), fBA = feltBaccarat();
   const feltMat = (map) => { const m = new THREE.MeshBasicNodeMaterial({ map, transparent: false, alphaTest: 0.5, fog: false }); m.color.setRGB(1.05, 0.95, 0.85); return m; };
   const mBJ = feltMat(fBJ), mRO = feltMat(fRO), mBA = feltMat(fBA);
   const props = new THREE.Group();
@@ -355,28 +299,61 @@ export function createCasino({ scene, controllerManager, cameraSystem, lightingS
     if (t.kind === 'blackjack') { // the D: canvas 512x512, the arc from y=60 down; mapped onto 2.7 m square
       mesh = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 2.7), mBJ);
       mesh.rotation.set(-Math.PI / 2, 0, Math.PI); // canvas top (the dealer) to the south (+z)
-      mesh.position.set(t.x, Y + 0.905, t.z + 0.3 - 1.35 + (60 / 512) * 2.7);
+      mesh.position.set(t.x, Y + 0.886, t.z + 0.3 - 1.35 + (60 / 512) * 2.7);
     } else if (t.kind === 'roulette') {
       mesh = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 1.7), mRO);
       mesh.rotation.set(-Math.PI / 2, 0, Math.PI); // read from the north: canvas left at +x (the wheel's end)
-      mesh.position.set(t.x, Y + 0.905, t.z);
+      mesh.position.set(t.x, Y + 0.886, t.z);
     } else {
       mesh = new THREE.Mesh(new THREE.PlaneGeometry(3.5, 1.9), mBA);
       mesh.rotation.set(-Math.PI / 2, 0, Math.PI);
-      mesh.position.set(t.x, Y + 0.905, t.z);
+      mesh.position.set(t.x, Y + 0.886, t.z);
     }
     props.add(mesh);
   }
-  // the blackjack tables' half-round tops (the rail), flat-shaded in the rail's lit colour
-  {
-    const parts = bjTops.map(({ x, z }) => { const g = new THREE.CylinderGeometry(1.3, 1.3, 0.06, 24, 1, false, Math.PI / 2, Math.PI); g.translate(x, Y + 0.87, z); return g; });
-    const m = new THREE.MeshBasicNodeMaterial({ color: new THREE.Color().setRGB(RAIL[0] * 1.7, RAIL[1] * 1.7, RAIL[2] * 1.7), fog: false });
-    for (const g of parts) props.add(new THREE.Mesh(g, m));
+  // the Forma models: each merged per material, then one InstancedMesh per material for all its placements
+  const wheelMeshes = []; // (the roulette rotors, turned in update)
+  const propMat = (m) => {
+    const o = new THREE.MeshStandardNodeMaterial({ color: m.color, metalness: m.metalness ?? 0, roughness: m.roughness ?? 0.6, fog: false });
+    if (m.emissive && (m.emissive.r + m.emissive.g + m.emissive.b) > 0) { o.emissive.copy(m.emissive); o.emissiveIntensity = 1.6; }
+    return o;
+  };
+  async function loadModel(name) {
+    const gltf = await new GLTFLoader().loadAsync(PROP_BASE + name + '.glb');
+    gltf.scene.updateMatrixWorld(true);
+    const byMat = new Map();
+    gltf.scene.traverse((o) => {
+      if (!o.isMesh) return;
+      const g = o.geometry.clone().applyMatrix4(o.matrixWorld);
+      for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
+      const key = o.material.name || o.material.uuid;
+      if (!byMat.has(key)) byMat.set(key, { mat: propMat(o.material), geos: [] });
+      byMat.get(key).geos.push(g.index ? g.toNonIndexed() : g);
+    });
+    return [...byMat.values()].map(({ mat, geos }) => ({ mat, geo: mergeGeometries(geos) }));
   }
-  // the roulette wheels turn
-  const wheelMat = new THREE.MeshBasicNodeMaterial({ map: wheelTex, fog: false });
-  wheelMat.color.setScalar(1.1);
-  const wheelMeshes = wheels.map((w) => { const m = new THREE.Mesh(new THREE.CircleGeometry(0.47, 32), wheelMat); m.rotation.x = -Math.PI / 2; m.position.set(w.x, w.y, w.z); m.matrixAutoUpdate = true; props.add(m); return m; });
+  const _pm = new THREE.Matrix4(), _pq = new THREE.Quaternion(), _pv = new THREE.Vector3(), _ps = new THREE.Vector3(1, 1, 1), _up = new THREE.Vector3(0, 1, 0);
+  const propsReady = Promise.all([
+    ...Object.entries(PLACE).map(async ([name, list]) => {
+      if (!list.length) return;
+      for (const { mat, geo } of await loadModel(name)) {
+        const im = new THREE.InstancedMesh(geo, mat, list.length);
+        list.forEach(([x, y, z, yaw], k) => im.setMatrixAt(k, _pm.compose(_pv.set(x, y, z), _pq.setFromAxisAngle(_up, yaw), _ps)));
+        im.frustumCulled = false;
+        props.add(im);
+      }
+    }),
+    loadModel('roulette-rotor').then((parts) => {
+      for (const [x, y, z] of rotors) {
+        const g = new THREE.Group();
+        for (const { mat, geo } of parts) g.add(new THREE.Mesh(geo, mat));
+        g.position.set(x, y, z);
+        g.traverse((o) => { o.frustumCulled = false; });
+        props.add(g);
+        wheelMeshes.push(g);
+      }
+    })
+  ]).catch((e) => console.warn('casino props', e));
   // pokie screens: three themes, instanced
   const screenMats = [0, 1, 2].map((v) => new THREE.MeshBasicNodeMaterial({ map: pokieScreen(v), fog: false }));
   const screenGeo = new THREE.PlaneGeometry(0.62, 0.8);
@@ -388,7 +365,7 @@ export function createCasino({ scene, controllerManager, cameraSystem, lightingS
     list.forEach((p, k) => {
       _e.set(-0.12 * 0, p.face > 0 ? Math.PI / 2 : -Math.PI / 2, 0);
       _q.setFromEuler(_e);
-      _v.set(p.x + p.face * 0.055, Y + 1.43, p.z);
+      _v.set(p.x + p.face * 0.105, Y + 1.43, p.z);
       im.setMatrixAt(k, _m.compose(_v, _q, _s));
     });
     im.frustumCulled = false;
@@ -831,7 +808,7 @@ export function createCasino({ scene, controllerManager, cameraSystem, lightingS
       showActors(true);
       // the wheels turn; faster while your ball is in
       spinBoost = Math.max(0, spinBoost - dt * 0.35);
-      for (const w of wheelMeshes) w.rotation.z += dt * (0.5 + spinBoost * 9);
+      for (const w of wheelMeshes) w.rotation.y += dt * (0.5 + spinBoost * 9);
       for (const [i, m] of screenMats.entries()) m.color.setScalar(0.92 + 0.08 * Math.sin(clock * 3 + i * 2));
       // the games' timed parts
       if (game && game.phase === 'spin') {
@@ -894,6 +871,7 @@ export function createCasino({ scene, controllerManager, cameraSystem, lightingS
     CASINO,
     attach(o) { Object.assign(ref, o); },
     get inside() { return inside; },
+    propsReady,
     get fading() { return !!fade; },
     get game() { return game ? { kind: game.kind, phase: game.phase, msg: game.msg } : null; },
     /** Where a saved game puts the player when it is saved in here: the street door */

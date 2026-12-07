@@ -1,0 +1,6 @@
+# A tall gaming stool: padded seat, brass post, foot ring, weighted base. Z-up; origin on the floor at the post.
+seat = revolve([(0.0, 0.7), (0.21, 0.7), (0.23, 0.74), (0.22, 0.79), (0.15, 0.81), (0.0, 0.815)], segs=28) | mat("burgundy_leather", color=(0.42, 0.06, 0.1), roughness=0.5)
+post = cyl(0.028, 0.7, segs=12, z0=0) | mat("brass", color=(0.8, 0.62, 0.3), metallic=0.9, roughness=0.3)
+ring = torus(0.17, 0.012) | move(0, 0, 0.3) | mat("brass", color=(0.8, 0.62, 0.3), metallic=0.9, roughness=0.3)
+spokes = box(0.34, 0.015, 0.015, at=(0, 0, 0.3)) | mat("brass", color=(0.8, 0.62, 0.3), metallic=0.9, roughness=0.3)
+base = revolve([(0.0, 0.0), (0.21, 0.0), (0.2, 0.025), (0.06, 0.05), (0.0, 0.05)], segs=28) | mat("brass", color=(0.8, 0.62, 0.3), metallic=0.9, roughness=0.3)

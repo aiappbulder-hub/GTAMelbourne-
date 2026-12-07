@@ -173,3 +173,10 @@ Threejs-Punk (https://github.com/andersonmancini/threejs-punk), MIT, Copyright 2
 copied; the approach was used: a per-device performance profile (phones get a capped view, fewer actors, smaller shadow
 tiles, no extra AA passes), post effects (SSR, AO, bloom) at reduced resolution, a static pixel-ratio cap on Safari / iOS,
 and a one-way step-down of render quality when the frame rate stays low.
+
+## Crown Casino props (assets/casino/)
+
+Modelled for this game with **Forma** (https://github.com/wrong-nebula/forma, GPL-3.0), a headless 3D modelling tool:
+the blackjack, roulette and baccarat tables, the roulette wheel's rotor, the gaming stool, the baccarat chair, the pokie
+cabinet and the chandelier. Only the tool was used (no Forma code is in the game); the source scripts are in
+`tools/forma/*.forma`, and `forma eval --scene --out ../../assets/casino/<name>.glb <name>.forma` rebuilds each one.

@@ -1,0 +1,16 @@
+# The roulette wheel's turning part: a cone of 37 pockets, gold frets and the turret. Z-up, origin at the hub's base.
+G = 0
+def ang(i) = 360 * i / 37
+def px(i) = 0.36 * cos(2 * pi * i / 37)
+def py(i) = 0.36 * sin(2 * pi * i / 37)
+rotor = revolve([(0.44, 0.0), (0.44, 0.03), (0.40, 0.045), (0.27, 0.07), (0.12, 0.085), (0.0, 0.09)], segs=74) | mat("rotor_wood", color=(0.36, 0.2, 0.09), roughness=0.45)
+_red = box(0.07, 0.056, 0.012) | mat("pocket_red", color=(0.7, 0.06, 0.08), roughness=0.35)
+_black = box(0.07, 0.056, 0.012) | mat("pocket_black", color=(0.04, 0.04, 0.05), roughness=0.35)
+_fret = box(0.08, 0.006, 0.03) | mat("gold", color=(0.85, 0.66, 0.3), metallic=0.95, roughness=0.25)
+_arm = cyl(0.012, 0.2, segs=8, axis=x) | mat("gold", color=(0.85, 0.66, 0.3), metallic=0.95, roughness=0.25)
+reds = inst(_red, at=[(px(i), py(i), 0.046) for i in range(1, 36, 2)], rot=[(0, 0, ang(i)) for i in range(1, 36, 2)])
+blacks = inst(_black, at=[(px(i), py(i), 0.046) for i in range(2, 37, 2)], rot=[(0, 0, ang(i)) for i in range(2, 37, 2)])
+zero = box(0.07, 0.056, 0.012, at=(0.36, 0, 0.046)) | mat("pocket_green", color=(0.05, 0.5, 0.2), roughness=0.35)
+frets = inst(_fret, at=[(px(i + 0.5), py(i + 0.5), 0.055) for i in range(37)], rot=[(0, 0, ang(i + 0.5)) for i in range(37)])
+turret = revolve([(0.06, 0.08), (0.05, 0.12), (0.02, 0.16), (0.03, 0.2), (0.0, 0.22)], segs=24) | mat("gold", color=(0.85, 0.66, 0.3), metallic=0.95, roughness=0.25)
+arms = inst(_arm, at=[(0.1 * cos(pi * i / 2), 0.1 * sin(pi * i / 2), 0.17) for i in range(4)], rot=[(0, 0, 90 * i) for i in range(4)])

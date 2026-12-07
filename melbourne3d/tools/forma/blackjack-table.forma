@@ -1,0 +1,18 @@
+# Blackjack table. Z-up; origin on the floor under the table's reference point. The dealer's straight edge runs along y = -0.3,
+# the players' half-round to +y. The felt top stays plain: the game lays its printed felt (a canvas) over it.
+def arc(r, n, cy=-0.3) = [(r * cos(pi * i / n), cy + r * sin(pi * i / n)) for i in range(n + 1)]
+felt = extrude2d(arc(1.22, 40), 0.80, 0.88) | mat("felt_green", color=(0.05, 0.33, 0.19), roughness=0.95)
+apron = extrude2d(arc(1.18, 40), 0.55, 0.80) | mat("walnut", color=(0.24, 0.12, 0.05), roughness=0.4)
+rail = tube([(1.25 * cos(pi * i / 40), -0.3 + 1.25 * sin(pi * i / 40), 0.89) for i in range(41)], r=0.065) | mat("leather", color=(0.16, 0.06, 0.04), roughness=0.55)
+edge = box(2.6, 0.1, 0.1, at=(0, -0.33, 0.85)) | mat("walnut", color=(0.24, 0.12, 0.05), roughness=0.4)
+pedestal = box(1.6, 0.6, 0.56, at=(0, 0.1, 0.28)) | bevel(vertical, 0.1, segs=2) | mat("walnut", color=(0.24, 0.12, 0.05), roughness=0.4)
+plinth = box(1.8, 0.75, 0.06, at=(0, 0.1, 0.03)) | mat("brass", color=(0.8, 0.62, 0.3), metallic=0.9, roughness=0.3)
+footrail = tube([(1.45 * cos(pi * i / 30), -0.3 + 1.45 * sin(pi * i / 30), 0.2) for i in range(5, 26)], r=0.02) | mat("brass", color=(0.8, 0.62, 0.3), metallic=0.9, roughness=0.3)
+tray = box(1.0, 0.28, 0.05, at=(0, -0.12, 0.89)) | mat("tray", color=(0.08, 0.05, 0.03), roughness=0.5)
+_chip = cyl(0.019, 0.075, segs=16) | mat("chips_red", color=(0.75, 0.1, 0.1), roughness=0.4)
+_chipb = cyl(0.019, 0.075, segs=16) | mat("chips_blue", color=(0.12, 0.3, 0.75), roughness=0.4)
+_chipg = cyl(0.019, 0.075, segs=16) | mat("chips_green", color=(0.1, 0.55, 0.25), roughness=0.4)
+chipsr = inst(_chip, at=[(-0.42 + i * 0.1, -0.15, 0.94) for i in range(3)])
+chipsb = inst(_chipb, at=[(-0.12 + i * 0.1, -0.15, 0.94) for i in range(3)])
+chipsg = inst(_chipg, at=[(0.18 + i * 0.1, -0.15, 0.94) for i in range(3)])
+shoe = box(0.2, 0.32, 0.13, at=(0.85, -0.12, 0.945)) | bevel(top_rim, 0.03) | mat("shoe_red", color=(0.45, 0.07, 0.07), roughness=0.4)

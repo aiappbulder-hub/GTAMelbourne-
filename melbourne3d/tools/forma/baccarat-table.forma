@@ -1,0 +1,8 @@
+# Baccarat table: an oval 3.5 x 1.9 m. Z-up; origin on the floor under the middle. The felt stays plain (the game's canvas goes over it).
+def oval(a, b, n) = [(a * cos(2 * pi * i / n), b * sin(2 * pi * i / n)) for i in range(n)]
+felt = extrude2d(oval(1.7, 0.9, 64), 0.8, 0.88) | mat("felt_blue", color=(0.05, 0.2, 0.36), roughness=0.95)
+apron = extrude2d(oval(1.66, 0.86, 64), 0.55, 0.8) | mat("walnut", color=(0.24, 0.12, 0.05), roughness=0.4)
+rail = tube([(1.74 * cos(2 * pi * i / 64), 0.94 * sin(2 * pi * i / 64), 0.89) for i in range(65)], r=0.065) | mat("leather", color=(0.16, 0.06, 0.04), roughness=0.55)
+pedestals = box(0.5, 0.5, 0.56, at=[(-0.9, 0, 0.28), (0.9, 0, 0.28)]) | bevel(vertical, 0.08, segs=2) | mat("walnut", color=(0.24, 0.12, 0.05), roughness=0.4)
+feet = cyl(0.42, 0.05, segs=24, at=[(-0.9, 0, 0.025), (0.9, 0, 0.025)]) | mat("brass", color=(0.8, 0.62, 0.3), metallic=0.9, roughness=0.3)
+tray = box(1.1, 0.3, 0.05, at=(0, -0.62, 0.89)) | mat("tray", color=(0.08, 0.05, 0.03), roughness=0.5)

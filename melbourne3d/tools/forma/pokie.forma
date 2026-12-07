@@ -1,0 +1,8 @@
+# A pokie (slot machine) cabinet, the screen facing +x. Z-up; origin on the floor under the cabinet's middle. The screen glass
+# is left blank: the game puts its own lit screens in front of it.
+cabinet = extrude2d([(-0.38, 0.0), (0.32, 0.0), (0.32, 0.92), (0.24, 1.0), (0.08, 1.02), (0.06, 1.88), (-0.38, 1.88)], -0.41, 0.41) | rot(90, 0, 0) | mat("cabinet", color=(0.07, 0.07, 0.09), metallic=0.4, roughness=0.35)
+trim = box(0.04, 0.86, 1.0, at=(0.08, 0, 1.43)) | mat("chrome", color=(0.75, 0.75, 0.8), metallic=1.0, roughness=0.2)
+deck = box(0.3, 0.78, 0.04, at=(0.18, 0, 1.0)) | rot(0, -15, 0) | mat("chrome", color=(0.75, 0.75, 0.8), metallic=1.0, roughness=0.2)
+buttons = cyl(0.025, 0.03, segs=12, at=[(0.2, -0.27 + i * 0.09, 1.03) for i in range(7)]) | mat("buttons", color=(1.0, 0.75, 0.2), emissive=(1.0, 0.6, 0.1), roughness=0.3)
+topper = box(0.36, 0.84, 0.28, at=(-0.14, 0, 2.02)) | bevel(top_rim, 0.06, segs=2) | mat("topper", color=(0.9, 0.2, 0.6), emissive=(0.9, 0.2, 0.6), roughness=0.4)
+tray = box(0.12, 0.5, 0.08, at=(0.36, 0, 0.52)) | mat("chrome", color=(0.75, 0.75, 0.8), metallic=1.0, roughness=0.2)

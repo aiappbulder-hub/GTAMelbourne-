@@ -1,0 +1,5 @@
+# A baccarat chair: padded seat and back on brass legs, facing +y. Z-up; origin on the floor under the seat's middle.
+seat = box(0.46, 0.44, 0.1, at=(0, 0, 0.5)) | bevel(all, 0.03, segs=2) | mat("burgundy_leather", color=(0.42, 0.06, 0.1), roughness=0.5)
+back = box(0.44, 0.08, 0.5, at=(0, -0.22, 0.8)) | bevel(all, 0.03, segs=2) | mat("burgundy_leather", color=(0.42, 0.06, 0.1), roughness=0.5)
+frame = box(0.48, 0.05, 0.04, at=(0, -0.26, 1.06)) | mat("brass", color=(0.8, 0.62, 0.3), metallic=0.9, roughness=0.3)
+legs = cyl(0.018, 0.45, segs=10, z0=0, at=[(-0.19, -0.18, 0), (0.19, -0.18, 0), (-0.19, 0.18, 0), (0.19, 0.18, 0)]) | mat("brass", color=(0.8, 0.62, 0.3), metallic=0.9, roughness=0.3)

@@ -1,0 +1,10 @@
+# Roulette table, 3.5 x 1.8 m. Z-up; origin on the floor under the middle. The wheel's bowl is at x = +1.17 (the turning
+# rotor is its own model, roulette-rotor). The felt top stays plain: the game lays its printed layout over it.
+_frame = box(3.5, 1.8, 0.1, at=(0, 0, 0.85)) | bevel(vertical, 0.2, segs=3)
+_hole = box(3.2, 1.5, 0.4, at=(0, 0, 0.9)) | bevel(vertical, 0.12, segs=2)
+rail = _frame | cut(_hole) | mat("walnut", color=(0.24, 0.12, 0.05), roughness=0.35)
+felt = box(3.24, 1.54, 0.06, at=(0, 0, 0.85)) | bevel(vertical, 0.12, segs=2) | mat("felt_green", color=(0.05, 0.33, 0.19), roughness=0.95)
+body = box(3.1, 1.4, 0.62, at=(0, 0, 0.5)) | bevel(vertical, 0.1, segs=2) | mat("walnut_dark", color=(0.14, 0.07, 0.03), roughness=0.45)
+kick = box(3.0, 1.3, 0.18, at=(0, 0, 0.09)) | mat("brass", color=(0.8, 0.62, 0.3), metallic=0.9, roughness=0.3)
+bowl = revolve([(0.0, 0.86), (0.6, 0.86), (0.6, 1.02), (0.56, 1.04), (0.5, 1.0), (0.47, 0.93), (0.0, 0.92)], segs=48) | move(1.17, 0, 0) | mat("bowl_wood", color=(0.3, 0.16, 0.07), roughness=0.3)
+track = torus(0.52, 0.012) | move(1.17, 0, 1.0) | mat("brass", color=(0.8, 0.62, 0.3), metallic=0.9, roughness=0.3)

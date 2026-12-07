@@ -1,0 +1,8 @@
+# A chandelier: two gold rings of glowing crystal drops round a lit column. Z-up; origin at its lowest point.
+_drop = cone(0.04, 0.0, 0.14) | rot(180, 0, 0) | mat("crystal", color=(1.0, 0.9, 0.7), emissive=(1.0, 0.82, 0.55), roughness=0.1)
+ring1 = torus(0.8, 0.025) | move(0, 0, 0.35) | mat("gold", color=(0.85, 0.66, 0.3), metallic=0.95, roughness=0.25)
+ring2 = torus(0.5, 0.02) | move(0, 0, 0.6) | mat("gold", color=(0.85, 0.66, 0.3), metallic=0.95, roughness=0.25)
+drops1 = inst(_drop, at=[(0.8 * cos(2 * pi * i / 16), 0.8 * sin(2 * pi * i / 16), 0.28) for i in range(16)])
+drops2 = inst(_drop, at=[(0.5 * cos(2 * pi * i / 10), 0.5 * sin(2 * pi * i / 10), 0.53) for i in range(10)])
+column = revolve([(0.0, 0.0), (0.06, 0.05), (0.16, 0.3), (0.12, 0.6), (0.05, 0.9), (0.03, 1.4), (0.0, 1.4)], segs=20) | mat("crystal", color=(1.0, 0.9, 0.7), emissive=(1.0, 0.82, 0.55), roughness=0.1)
+arms = tube([(0.0, 0.0, 0.8), (0.4, 0.0, 0.5), (0.8, 0.0, 0.35)], r=0.015) | radial(6) | mat("gold", color=(0.85, 0.66, 0.3), metallic=0.95, roughness=0.25)
