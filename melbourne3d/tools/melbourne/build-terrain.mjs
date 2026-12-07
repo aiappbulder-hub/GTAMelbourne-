@@ -16,7 +16,7 @@ const GEO_FILE = fileURLToPath(new URL('../../js/melbourne-geodata.js', import.m
 const BRIDGES_FILE = fileURLToPath(new URL('../../js/bridges.js', import.meta.url));
 
 const CELL = 25;
-const X0 = -4600, Z0 = -2600, X1 = 2600, Z1 = 6200;
+const X0 = -8800, Z0 = -4100, X1 = 2600, Z1 = 6200; // (the west reaches Spotswood: tools/melbourne/fetch-osm.mjs' box)
 const NX = Math.round((X1 - X0) / CELL) + 1, NZ = Math.round((Z1 - Z0) / CELL) + 1;
 const MAX_SLOPE = 0.08;
 const UNIT = 0.25; // stored as quarter metres in a byte (0 .. 63.75 m)
@@ -79,7 +79,18 @@ const SPOTS = [
   [-37.7990, 144.9400, 6, 'Racecourse Rd'],
   [-37.8225, 144.9890, 12, 'Yarra Park'],
   [-37.8260, 144.9440, 2, 'Fishermans Bend'],
-  [-37.8470, 144.9480, 2, 'Beacon Cove']
+  [-37.8470, 144.9480, 2, 'Beacon Cove'],
+  // the west, past the Maribyrnong: low and flat by the river, rising gently to Footscray and Seddon
+  [-37.8000, 144.9000, 14, 'Footscray'],
+  [-37.8010, 144.9060, 5, 'Footscray river front'],
+  [-37.8070, 144.8930, 17, 'Seddon'],
+  [-37.8150, 144.8900, 12, 'Yarraville'],
+  [-37.8080, 144.8820, 15, 'Kingsville'],
+  [-37.8290, 144.8870, 5, 'Spotswood'],
+  [-37.8180, 144.9100, 2, 'Coode Island'],
+  [-37.8230, 144.9200, 2, 'Appleton Dock'],
+  [-37.8350, 144.9150, 2, 'Port Melbourne west'],
+  [-37.8100, 144.9150, 3, 'West Footscray Rd docks']
 ].map(([lat, lon, h, name]) => { const [x, z] = toWorld(lon, lat); return { x, z, h, name }; });
 
 // --- clamp inputs ----------------------------------------------------------------------------------------------------

@@ -31,6 +31,16 @@ const q = (v) => Math.round(v * 10) / 10;
 const { nodes, ways } = loadOSM();
 
 const STREET = new Set(['trunk', 'trunk_link', 'primary', 'primary_link', 'secondary', 'secondary_link', 'tertiary', 'tertiary_link', 'unclassified', 'residential', 'living_street', 'service']);
+// The two big bridges over the lower Yarra stand far higher than a viaduct's layers say: their decks follow the real
+// profile (js/landmark-bridges.js puts the towers, pylons and stays on them), by distance from the middle of the main span
+const BIG_BRIDGES = {
+  'West Gate Bridge': { c: toWorld(144.8975, -37.8294), top: 58, half: 312, drop: 3 }, // 336 m main span + 144 m side spans
+  'Bolte Bridge': { c: toWorld(144.9319, -37.8203), top: 27, half: 245, drop: 5 } // the 490 m main bridge
+};
+const bigProfile = (b) => ([x, z]) => {
+  const d = Math.hypot(x - b.c[0], z - b.c[1]);
+  return d <= b.half ? b.top - b.drop * (d / b.half) ** 2 : Math.max(7, b.top - b.drop - RAMP_SLOPE * 0.95 * (d - b.half));
+};
 const fw = [];
 const streetNodes = new Set();
 const streetSegs = [];
@@ -46,7 +56,8 @@ for (const w of ways.values()) {
     const lanes = num(t.lanes) || (t.highway === 'motorway' ? 3 : 1);
     const width = Math.max(6.5, Math.min(22, lanes * 3.5 + 2.5));
     const target = tunnel ? -(10 + Math.max(0, -layer - 1) * 1) : bridge || layer >= 1 ? 7 + Math.max(0, layer - 1) * 6 : 0;
-    fw.push({ id: w.id, name: t.name || t.ref || '', kind: t.highway === 'motorway' ? 0 : 1, lanes, width, ids, target, tunnel });
+    const big = BIG_BRIDGES[t['bridge:name']];
+    fw.push({ id: w.id, name: t.name || t.ref || '', kind: t.highway === 'motorway' ? 0 : 1, lanes, width, ids, target, tunnel, profile: big && bigProfile(big) });
   } else if (STREET.has(t.highway) && !tunnel && !bridge && !((num(t.layer) || 0) < 0)) {
     for (const id of w.nodes) streetNodes.add(id);
     if (t.highway !== 'service') {
@@ -66,7 +77,7 @@ for (const f of fw) {
   for (let i = 0; i < f.ids.length; i++) {
     const id = f.ids[i];
     if (!P.has(id)) P.set(id, toWorld(...nodes.get(id)));
-    (T.get(id) || T.set(id, []).get(id)).push(f.target);
+    (T.get(id) || T.set(id, []).get(id)).push(f.profile ? f.profile(P.get(id)) : f.target);
     if (i) {
       const a = f.ids[i - 1], pa = P.get(a), pb = P.get(id), L = Math.hypot(pb[0] - pa[0], pb[1] - pa[1]);
       (adj.get(a) || adj.set(a, []).get(a)).push([id, L]);

@@ -28,6 +28,8 @@ import { terrainHeight } from './terrain.js';
 import { Q } from './quality.js';
 import { buildCityRoadWay } from './city-road-bridge.js';
 import { createFreewayMaterial } from './tsl-materials.js';
+import { fromLonLat } from './melbourne-config.js';
+import { BIG_BRIDGES } from './big-bridges.js';
 
 const CELL = 500;
 const INDEX = 32; // ground-query grid
@@ -36,6 +38,10 @@ const DECK_T = 1.4; // a viaduct deck's depth
 const BARRIER_H = 1.0;
 const HIGH_EDGE = 4; // a deck higher than this keeps solid barriers (falling off); lower ones are drive-through
 const PILLAR_EVERY = 4; // samples (about 32 m)
+// the spans of the West Gate and Bolte Bridges, carried by their own towers and piers (js/landmark-bridges.js): no
+// freeway pillars under them
+const BIG_SPANS = Object.values(BIG_BRIDGES).map((b) => ({ ...fromLonLat(b.lon, b.lat), r: b.clear }));
+const inBigSpan = (x, z) => BIG_SPANS.some((b) => Math.hypot(x - b.x, z - b.z) < b.r);
 const LAMP_EVERY = 6; // samples (about 48 m)
 const TUNNEL_SEEN = 260;
 
@@ -457,14 +463,15 @@ export function createFreeways({ scene }) {
         // the deck's underside
         L.quad(E(a, -hw - 0.2, -DECK_T), E(a, hw + 0.2, -DECK_T), E(b, hw + 0.2, -DECK_T), E(b, -hw - 0.2, -DECK_T), C.concrete);
         // pillars (and a crosshead under the deck) every few samples, where the deck stands clear of the ground
-        if ((w.opts && w.opts.piers ? w.opts.piers.includes(i) : i % PILLAR_EVERY === 0) && a.h > 3.2) {
+        if ((w.opts && w.opts.piers ? w.opts.piers.includes(i) : i % PILLAR_EVERY === 0) && a.h > 3.2 && !inBigSpan(a.x, a.z)) {
           const n = hw > 7 ? 2 : 1;
+          const ph = 0.8 + Math.max(0, a.h - 10) * 0.025; // (thicker under a high deck: 1.6 m square at 10 m, 4 m at 58 m)
           for (let k = 0; k < n; k++) {
             const off = n === 1 ? 0 : (k ? 1 : -1) * hw * 0.5;
             const px = a.x + a.nx * off, pz = a.z + a.nz * off;
             if (deckBetween(px, pz, a.t - 0.5, a.y - DECK_T - 0.2, w.wi, 1.0)) continue;
-            L.box(px, a.t - 0.5, pz, a.ux, a.uz, 0.8, 0.8, a.y - DECK_T, C.concrete);
-            colliders.push({ minX: px - 1.1, maxX: px + 1.1, minZ: pz - 1.1, maxZ: pz + 1.1, minY: a.t - 1, maxY: a.y - DECK_T, freeway: true });
+            L.box(px, a.t - 0.5, pz, a.ux, a.uz, ph, ph, a.y - DECK_T, C.concrete);
+            colliders.push({ minX: px - ph - 0.3, maxX: px + ph + 0.3, minZ: pz - ph - 0.3, maxZ: pz + ph + 0.3, minY: a.t - 1, maxY: a.y - DECK_T, freeway: true });
           }
           // (the crosshead only where no other deck runs through it, and its top 2 cm under the deck's underside)
           if (![-0.85, 0, 0.85].some((f) => deckBetween(a.x + a.nx * hw * f, a.z + a.nz * hw * f, a.y - DECK_T - 1.0, a.y - DECK_T, w.wi, 0.3)))

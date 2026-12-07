@@ -9,6 +9,12 @@
 // the edge; the rest of it (and the tube beyond, way 87, out of bounds) no longer carries traffic, and the cutting's
 // outline is added to the trenches (the holes in the land deck, js/city-grid.js), and the kerb islands and parks over it
 // are cut round it (js/freeway-block-patches.js, by tools/melbourne/patch-cuttings.mjs).
+//
+// The West Gate Tunnel (2025) dives under Yarraville at its east portal, near (-5174, -2222), and runs on underground far
+// past the map's west edge: the same dead end. There the two tubes are closed: the outbound one is cut to a short stub at
+// the portal, at the ground, and the inbound one keeps only its climb out of the portal, from the ground; the portal's
+// open cutting (a hole in the land deck) and its water hole go with them. The elevated road over Footscray Rd and the
+// river comes down to the ground there instead.
 import { FREEWAYS as RAW } from './melbourne-freeways.js';
 import { BLOCK_PATCHES } from './freeway-block-patches.js';
 
@@ -16,6 +22,43 @@ const GRADE = 0.06; // the steepest grade on the network (tools/melbourne/refine
 const COVERED = -2.7; // deeper than this under the ground a way is cut-and-cover (refine-freeways.mjs)
 const BURNLEY_START = [-247.9, 1125.7]; // the Burnley Tunnel's first sample (way 37)
 const BURNLEY_EXIT = [1521.5, 1632.4]; // where it now comes up (a street, clear of the kerb islands either side)
+
+const WGT_PORTAL = [-5174, -2222]; // the West Gate Tunnel's east portal
+
+function closeWestGateTunnel(raw) {
+  const ways = raw.ways.slice();
+  const near = (x, z, r) => Math.hypot(x - WGT_PORTAL[0], z - WGT_PORTAL[1]) < r;
+  let closed = 0;
+  ways.forEach((w, wi) => {
+    const [name, kind, width, lanes, flat, opts] = w;
+    if (!/West Gate Tunnel/.test(name)) return;
+    const n = flat.length / 4, h = (i) => flat[i * 4 + 2];
+    if (Math.min(...Array.from({ length: n }, (_, i) => h(i))) > -3) return; // not a tube
+    const map = (keep) => (opts && opts.street ? { ...opts, street: opts.street.map((i) => i - keep[0]).filter((i) => i >= 0 && i < keep.length) } : opts);
+    let keep;
+    if (near(flat[0], flat[1], 30)) { // leaving the portal: a stub of its first samples, at the ground
+      keep = [0, 1];
+    } else if (near(flat[(n - 1) * 4], flat[(n - 1) * 4 + 1], 30)) { // arriving at it: only the climb out, from the ground
+      let k = n - 1;
+      while (k > 0 && h(k - 1) >= 0) k--;
+      keep = Array.from({ length: n - k }, (_, i) => k + i);
+    } else return;
+    const f = keep.flatMap((i) => [flat[i * 4], flat[i * 4 + 1], Math.max(0, h(i)), 0]);
+    // from the ground at its start, at no more than GRADE
+    let run = 0;
+    f[2] = 0;
+    for (let i = 1; i < f.length / 4; i++) {
+      run += Math.hypot(f[i * 4] - f[i * 4 - 4], f[i * 4 + 1] - f[i * 4 - 3]);
+      f[i * 4 + 2] = Math.round(Math.min(f[i * 4 + 2], GRADE * run) * 10) / 10;
+    }
+    ways[wi] = [name, kind, width, lanes, f, map(keep)];
+    closed++;
+  });
+  if (!closed) return raw;
+  const centre = (r) => { let x = 0, z = 0; for (let i = 0; i < r.length; i += 2) { x += r[i]; z += r[i + 1]; } return [(x * 2) / r.length, (z * 2) / r.length]; };
+  const away = (r) => !near(...centre(r), 400);
+  return { ...raw, ways, trenches: (raw.trenches || []).filter(away), waterHoles: raw.waterHoles && raw.waterHoles.filter(away) };
+}
 
 function patch(raw) {
   const ways = raw.ways.slice(), trenches = (raw.trenches || []).slice();
@@ -61,5 +104,5 @@ function patch(raw) {
 // The refine pass's kerb-island patches, before the ones cut round the cuttings changed here (tools/melbourne/
 // patch-cuttings.mjs, js/freeway-block-patches.js), which replace them block by block
 export const RAW_PATCHES = RAW.blockPatches || {};
-const patched = patch(RAW);
+const patched = patch(closeWestGateTunnel(RAW));
 export const FREEWAYS = { ...patched, blockPatches: { ...RAW_PATCHES, ...BLOCK_PATCHES } };

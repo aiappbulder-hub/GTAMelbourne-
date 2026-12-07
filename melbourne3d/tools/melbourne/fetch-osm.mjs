@@ -13,7 +13,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const DIR = fileURLToPath(new URL('../data/osm-tiles/', import.meta.url));
-const BOX = process.argv.length >= 6 ? process.argv.slice(2, 6).map(Number) : [144.935, -37.867, 144.990, -37.800];
+const BOX = process.argv.length >= 6 ? process.argv.slice(2, 6).map(Number) : [144.885, -37.867, 144.990, -37.800];
 const STEP = 0.005;
 const UA = 'GTAMelbourne-mapbuild/1.0 (github.com/aiappbulder-hub/GTAMelbourne-)';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
