@@ -423,6 +423,14 @@ export function createCasino({ scene, controllerManager, cameraSystem, lightingS
     signBack.position.set(0, 6.45, -3.12);
     for (const x of [-3.5, 3.5]) { const post = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.9, 0.15), new THREE.MeshBasicNodeMaterial({ color: 0xc9a24a, fog: false })); post.position.set(x, 5.7, -3.1); outside.add(post); }
     outside.add(oMesh, sign, signBack);
+    // CROWN in gold on the roof's river edge (the building is 28 m tall), so the casino can be found from across the river
+    const roofTex = signTexture('CROWN', { fg: '#ffd27a', bg: '#120c06', glow: 26, font: '700 150px "Playfair Display", Georgia, serif', w: 1024, h: 200 });
+    const roofSign = new THREE.Mesh(new THREE.PlaneGeometry(34, 6.6), new THREE.MeshBasicNodeMaterial({ map: roofTex, fog: false }));
+    roofSign.position.set(0, 32.4, -1.4); roofSign.rotation.y = Math.PI;
+    const roofBack = new THREE.Mesh(new THREE.BoxGeometry(34.6, 7.2, 0.5), new THREE.MeshBasicNodeMaterial({ color: 0x120c06, fog: false }));
+    roofBack.position.set(0, 32.4, -1.1);
+    outside.add(roofSign, roofBack);
+    for (const x of [-14, 0, 14]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(0.4, 4.2, 0.4), new THREE.MeshBasicNodeMaterial({ color: 0x2a2520, fog: false })); leg.position.set(x, 27.4, -0.9); outside.add(leg); }
   }
   const gc = document.createElement('canvas');
   gc.width = gc.height = 128;

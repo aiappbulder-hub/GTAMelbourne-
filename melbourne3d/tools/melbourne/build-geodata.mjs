@@ -306,7 +306,19 @@ const blocks = makeBlocks({ land, roads: cut, sidewalk: SIDEWALK, log });
 const waterOutlines = (() => {
   const M = 220;
   const wr = new Raster(bb.x0 - M, bb.z0 - M, bb.x1 + M, bb.z1 + M, 1);
-  for (const wt of water) wr.fillRing(wt.rings[0], 1);
+  for (const wt of water) if (wt.kind !== 'sea') wr.fillRing(wt.rings[0], 1);
+  // The bay stays out, and so does a 2 m strip along the coastline: since the map reaches the river mouth, the Yarra's
+  // water joins the bay, and traced as one body with it the outline ran out to the horizon and crossed the coast (the
+  // land deck's outer edge) hundreds of times, which made its triangulation fail and pave over every river and lake.
+  if (seaRing) {
+    wr.fillRing(seaRing, 0);
+    const C = 2;
+    for (let i = 0; i + 1 < coast.length; i++) {
+      const [ax, az] = coast[i], [bx, bz] = coast[i + 1], L = Math.hypot(bx - ax, bz - az) || 1;
+      const nx = (-(bz - az) / L) * C, nz = ((bx - ax) / L) * C, ex = ((bx - ax) / L) * C, ez = ((bz - az) / L) * C;
+      wr.fillRing([[ax - ex + nx, az - ez + nz], [bx + ex + nx, bz + ez + nz], [bx + ex - nx, bz + ez - nz], [ax - ex - nx, az - ez - nz]], 0);
+    }
+  }
   const bodies = makeBlocks({ land: wr, roads: [], sidewalk: 1, log: () => {} });
   // the bay's own outline is left out: the land deck's outer edge follows the coast instead (landOuter)
   const inSea = (poly) => seaRing && poly.filter((q) => pointInRing(q, seaRing)).length > poly.length * 0.5;
