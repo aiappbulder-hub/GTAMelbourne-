@@ -17,7 +17,7 @@ const STOP = 8; // never closer than this
 // steering roles (side / front) steer clear of each other instead of piling into the same spot
 const LIVE = new Set();
 
-export function createPursuer({ scene, controllerManager, traffic = () => null, routeFrom = null }) {
+export function createPursuer({ scene, controllerManager, traffic = () => null, routeFrom = null, overtake = false }) {
   const models = new Map();
   async function loadModel(file, color) {
     if (file === 'police') { // Victoria Police cruiser from Red Clay Chase's (js/rcc-police.js)
@@ -51,6 +51,10 @@ export function createPursuer({ scene, controllerManager, traffic = () => null, 
   let token = 0;
   let parked = false; // waiting at the kerb until release()
   let info = null;
+  // `overtake` (the rival, js/rival.js): stuck behind a car, it swings out `lat` metres to its right (into the oncoming
+  // lane: traffic keeps left) and passes, then tucks back in. The route stays where it is; only the car sits off it.
+  let lat = 0, stuckT = 0;
+  const latPos = () => (lat ? { x: pos.x - Math.cos(heading) * lat, y: pos.y, z: pos.z + Math.sin(heading) * lat } : pos);
   // Role (set by wanted.js from how many cars are chasing): 'tail' follows the player's route and taps the bumper now and
   // then; 'side' (side = -1 left, 1 right) draws level and leans in; 'front' gets ahead and brake-checks. Side and front
   // cars steer freely beside/ahead of the player and fall back to the route when a building is in the way.
@@ -74,6 +78,7 @@ export function createPursuer({ scene, controllerManager, traffic = () => null, 
   /** Start tailing from (x, z, heading): a dark sedan by default */
   async function start({ x, z, heading: h = 0, file = 'comodo', color = 0x2b2f33, speed = 30, wait = false, stopGap = STOP, seed = null }) {
     const my = ++token;
+    lat = 0; stuckT = 0;
     active = true;
     leaving = 0;
     parked = wait;
@@ -128,12 +133,12 @@ export function createPursuer({ scene, controllerManager, traffic = () => null, 
     return worst;
   }
   // how far ahead the nearest car in the traffic is, in the pursuer's path (Infinity: none within 30 m)
-  function carAhead() {
-    const fx = Math.sin(heading), fz = Math.cos(heading);
+  function carAhead(off = lat) {
+    const fx = Math.sin(heading), fz = Math.cos(heading), ox = pos.x - Math.cos(heading) * off, oz = pos.z + Math.sin(heading) * off;
     let best = Infinity;
     for (const c of traffic()?.cars || []) {
       if (c.driven || !(c.edge || c.parked)) continue;
-      const dx = c.x - pos.x, dz = c.z - pos.z;
+      const dx = c.x - ox, dz = c.z - oz;
       const along = dx * fx + dz * fz, side = Math.abs(dx * fz - dz * fx);
       if (along > 1 && along < 30 && side < 2.2) best = Math.min(best, along);
     }
@@ -181,9 +186,17 @@ export function createPursuer({ scene, controllerManager, traffic = () => null, 
     want = Math.min(want, mine + Math.sqrt(2 * 8 * Math.max(0, gap - gapStop)));
     if (gap < GAP) want = Math.min(want, gap < (GAP + gapStop) / 2 ? Math.min(mine, 2) : mine);
     // and for a car in front: brake to stop 6 m behind it
-    const ahead = carAhead();
+    let ahead = carAhead();
+    if (overtake) {
+      const lane = carAhead(0), out = carAhead(3.4);
+      stuckT = lane < 16 && v < 6 ? stuckT + dt : Math.max(0, stuckT - dt);
+      const goOut = out > 24 && (stuckT > 0.7 || (lat > 0.3 && lane < 26));
+      lat += Math.max(-2.4 * dt, Math.min(2.4 * dt, (goOut ? 3.4 : 0) - lat));
+      if (lat > 0.3 && !goOut && lane < 9) lat = Math.max(lat, 1.5); // (don't tuck back in on top of it)
+      ahead = carAhead();
+    }
     if (ahead < Infinity) want = Math.min(want, Math.sqrt(2 * 8 * Math.max(0, ahead - 6)));
-    info = { want: +want.toFixed(1), ahead: ahead === Infinity ? null : +ahead.toFixed(1), gap: +gap.toFixed(1), bend: +bend.toFixed(2), trail: trail.length, dt: +dt.toFixed(3) };
+    info = { lat: +lat.toFixed(1), want: +want.toFixed(1), ahead: ahead === Infinity ? null : +ahead.toFixed(1), gap: +gap.toFixed(1), bend: +bend.toFixed(2), trail: trail.length, dt: +dt.toFixed(3) };
     v += Math.max(-11 * dt, Math.min(5.5 * dt, want - v));
     v = Math.max(0, v);
     // drive along the trail
@@ -263,8 +276,8 @@ export function createPursuer({ scene, controllerManager, traffic = () => null, 
   const solidKey = { kind: 'police' };
   function place(dt) {
     if (!car) return;
-    const fx = Math.sin(heading) * 2, fz = Math.cos(heading) * 2, hF = terrainHeight(pos.x + fx, pos.z + fz), hB = terrainHeight(pos.x - fx, pos.z - fz);
-    car.root.position.set(pos.x, Math.max((hF + hB) / 2, pos.y || 0), pos.z);
+    const P = latPos(), fx = Math.sin(heading) * 2, fz = Math.cos(heading) * 2, hF = terrainHeight(P.x + fx, P.z + fz), hB = terrainHeight(P.x - fx, P.z - fz);
+    car.root.position.set(P.x, Math.max((hF + hB) / 2, pos.y || 0), P.z);
     car.root.rotation.set(-Math.atan2(hF - hB, 4), heading, 0); // (nose up on a rise)
     for (const w of car.wheels) w.rotation.x += (v * dt) / 0.33;
   }
@@ -285,15 +298,16 @@ export function createPursuer({ scene, controllerManager, traffic = () => null, 
     get parked() { return parked; },
     update,
     get active() { return active; },
-    get position() { return pos; },
+    get position() { return latPos(); },
     get speed() { return v; },
     get info() { return info; },
     get heading() { return heading; },
     /** Straight-line distance to the player */
-    distance() { const p = player().position; return Math.hypot(p.x - pos.x, p.z - pos.z); },
+    distance() { const p = player().position, q = latPos(); return Math.hypot(p.x - q.x, p.z - q.z); },
     /** Its footprint, for the player on foot to bump into */
     box() {
-      return active && car ? { key: solidKey, kind: 'police', x: pos.x, z: pos.z, yaw: heading, halfL: 2.3, halfW: 0.95, speed: v, mass: 1800,
+      const q = latPos();
+      return active && car ? { key: solidKey, kind: 'police', x: q.x, z: q.z, yaw: heading, halfL: 2.3, halfW: 0.95, speed: v, mass: 1800,
         bump: (s) => { v = Math.max(0, Math.min(v, s)); } } : null;
     }
   };

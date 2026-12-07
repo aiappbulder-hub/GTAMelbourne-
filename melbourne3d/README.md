@@ -54,6 +54,12 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
 
 - **Car handling** (`js/vehicle-specs.js`): every player car has a spec modelled on a comparable real car (taxi = Camry, Barrina = Golf GTI, Comodo = Commodore SS, police = Falcon XR6 Turbo, ute = Ranger, Territorial = Carnival van, Roadster = BMW Z4, Clubbie = Audi R8), tuned so 0-100 on the speedo and the 100-0 braking distance match its road-test figures (braking scaled by the speedo factor, see the file's header). Weight transfer: the nose dips under braking, the tail squats on the throttle and the body rolls out of corners (more in the ute and van). Rain cuts tyre grip 30% and brake bite 35% (`roadState.wet`, set by the weather in `js/lighting.js`). **Space is the handbrake**: the wheels lock and the tail steps out in a corner. `tools/melbourne/test-handling.cjs` checks each car (`measure-handling.cjs` prints the figures).
 
+- **The rival** (`js/rival.js`): Snake, a rival crew's driver, comes after the player in free roam in a black Comodo
+  (first about 2 minutes in, then every 3-5 minutes). He follows the route the player drove (`js/pursuit.js`, with
+  `overtake: true` so he swings out round stopped traffic), tails and rams, and when the player stops he gets out with a
+  gun (`js/combat.js`). Kill him for $400, or stay 280 m clear for 12 s to lose him; jobs, cut scenes, police stars and the
+  helicopter call him off. One car and one gunman, about 0.003 ms of script a frame. `?norival` turns him off;
+  `window.__city.rival.spawnNow()` brings him at once; `tools/melbourne/test-rival.cjs` checks it.
 - **Bikies** (`js/bikies.js`): a pack of 4-6 chopper riders rides the main roads in free roam (one pack at a time, every few
   minutes, never during a job). A virtual leader follows the road network's lanes and each bike follows its trail in a
   staggered formation. Shoot at them, hit one, punch one or ram a bike and the pack turns hostile: they pull up, get off and
@@ -188,7 +194,13 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
   game has no water physics (the ground is y = 0 everywhere), so a person or car can also cross the river's surface with
   no bridge; the AI traffic graph (`road-network.js`) drops every bridge edge (none joins a network of 12 edges, so
   no AI car or tram-lane traffic uses the bridges yet); Kings Way's road data stops at the quay and resumes 170 m south
-  behind Southbank's buildings, so its deck ends on the south bank without a road; the footbridges aren't built yet.
+  behind Southbank's buildings, so its deck ends on the south bank without a road. The river, harbour and bay sit at
+  `ISLAND_BOUNDS.waterLevel` (-4.6 m) and the park lakes at `lakeLevel` (-1.6 m, their own meshes); the quay walls run
+  down to the water with a wet tide band, girder bridges are deeper and their piers reach the water with caps and a tide
+  stain, and freeway pillars, the helipad, St Kilda pier and Arbory Afloat stand on piles in it.
+- **Footbridges** (`buildFootbridge` in `js/bridges.js`, for specs with `road: 0`): Sandridge (the old rail bridge, three
+  spans), Southgate (steel arch), Morell (concrete arch), Webb (the woven Docklands tube), Seafarers and Jim Stynes
+  (Docklands). The Birrarung Marr bridge is left out: its 5 m deck failed the walk-and-drive checks.
 - **The Book** (`js/empire.js`): press **K** or the Book button once the Quiet Room is yours.
   - *Ledger:* the eleven territories, your share of each (the Grid from the bar and the King St doors, Carlton from
     Vince, North Melbourne from Kaz), what that pays a day, and Kestrel's interest in you.

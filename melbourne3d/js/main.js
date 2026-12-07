@@ -965,6 +965,9 @@ async function initApp() {
   // A pack of bikies on motorbikes, free roam and a job's call (js/bikies.js)
   const bikies = gameplay ? (await import('./bikies.js')).createBikies({ scene, trafficSystem, controllerManager, gameplay, missionSystem, cameraSystem, audioSystem, cast: castSystem }) : null;
   if (bikies) { gameplay.bikies = bikies; window.__city.bikies = bikies; scene.add(bikies.group); }
+  // Snake, a rival crew's driver who now and then comes after you in free roam (js/rival.js)
+  const rival = gameplay ? (await import('./rival.js')).createRival({ scene, controllerManager, trafficSystem, gameplay, missionSystem, wanted }) : null;
+  window.__city.rival = rival;
   if (missionSystem && gameplay) missionSystem.attach(gameplay, trafficSystem);
   // The heliport by Crown, with the player's helicopter parked on it (js/helipad.js)
   helipad = IS_MELBOURNE ? (await import('./helipad.js')).createHelipad({ scene, controllerManager, mapSystem, selectMode }) : null;
@@ -982,6 +985,7 @@ async function initApp() {
       const tail = missionSystem?.pursuerBox?.();
       if (tail) out.push(tail);
       if (wanted) for (const bx of wanted.boxes()) if (bx.key) out.push(bx);
+      const rb = window.__city.rival?.box(); if (rb) out.push(rb);
     });
     window.__city.solids = solids;
     window.__city.tramSystem = tramSystem;
@@ -1480,6 +1484,7 @@ async function initApp() {
       const tail = missionSystem?.pursuerBox?.();
       if (tail) boxes.push(tail);
       if (wanted) boxes.push(...wanted.boxes());
+      { const rb = rival?.box(); if (rb) boxes.push(rb); }
       // a sports car of the player's own, parked
       const sp = gameplay?.sportsBox?.();
       if (sp) boxes.push(sp);
@@ -1517,6 +1522,7 @@ async function initApp() {
       const tail = missionSystem?.pursuerBox?.(); // (and behind police and mission cars, which the knocked traffic can't pass through)
       if (tail) ext.push(tail);
       if (wanted) for (const bx of wanted.boxes()) if (bx.key) ext.push(bx);
+      { const rb = rival?.box(); if (rb) ext.push(rb); }
       trafficSystem.setExternals(ext);
     }
     if (!document.hidden && now >= nextPlayerSave) {
@@ -1550,6 +1556,7 @@ async function initApp() {
     if (police) police.update(dt);
     carDamage?.update(dt);
     bikies?.update(dt);
+    rival?.update(dt);
     race?.update(dt);
     if (!interiors?.inside && !casino?.inside) solids?.update(dt);
     audioSystem.update(dt, elapsed, cameraSystem.camera, lightingSystem.activePresetId === 'midnight');
