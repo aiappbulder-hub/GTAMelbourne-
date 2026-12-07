@@ -158,10 +158,20 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
 - **Taking a car** (`js/gameplay.js`): you walk to the door, reach for it and sit before you can drive (about 1.3 s).
   A car with someone in it brakes to a stop, the driver is pulled out, goes down, gets up and runs. Getting out is a
   short step from the seat. F beside your own car (or one a job left for you) takes that one, not a passing car.
+- **The Bolte and West Gate Bridges** (`js/landmark-bridges.js`, `js/lower-yarra.js`): landmarks past the map's west
+  edge, built full size where they really stand. The Bolte: twin decks between two 140 m silver pylons with crowns of
+  lights. The West Gate: a 336 m cable-stayed span 58 m over the river, a single central plane of stays from two steel
+  towers, on 2.6 km of approach viaducts. The game's water data stopped at the Bolte, so `lower-yarra.js` carries the
+  Yarra on (hand-traced from its real course) under both bridges to its mouth channel, spliced into the river's outline
+  at load (`js/melbourne-geodata.js` calls it; `tools/melbourne/build-geodata.mjs` writes that call). Scenery only: no
+  roads, traffic or ground on them. Two draw calls. `tools/melbourne/view.cjs` takes screenshots from any camera spot
+  (and `TIME=midnight`) for checking how things look.
 - **Bridges** (`js/bridges.js`, `tools/melbourne/find-bridges.mjs`, test `tools/melbourne/test-bridges.cjs`): Princes
-  Bridge (three iron arches, bluestone piers, lamp standards), Queens Bridge (five girder spans) and the Spencer St, Swan St,
-  Punt Rd, Kings Way, Charles Grimes, Dynon Rd and Wurundjeri Way (north) bridges have decks, kerbs, footpaths and solid
-  railings. Decks are flat at road level, because traffic, trams and lane paint are drawn at a fixed height; all bridge
+  Bridge (three iron arches, bluestone piers, lamp standards), Queens Bridge (five girder spans, an iron balustrade and
+  triple-globe lamp standards) and the Spencer St, Swan St, Punt Rd, Kings Way, Charles Grimes, Dynon Rd and Wurundjeri Way
+  (north) bridges have decks, kerbs, footpaths and solid railings. The concrete bridges are faced in pale precast panels
+  with a coping lip, a solid parapet and steel handrail, modern LED street lights, and a warm light strip under the fascia
+  that glows over the water at night. Decks are flat at road level, because traffic, trams and lane paint are drawn at a fixed height; all bridge
   geometry hangs off one `DECK_Y` constant in `bridges.js` (the height of the roadway, with the water and piers measured
   from it) so terrain elevation can move it. `find-bridges.mjs --all` lists every wet stretch of road on the whole map;
   `test-bridges.cjs` checks that each one lies on a deck, and walks and drives every bridge both ways. Known gaps: the

@@ -4,8 +4,12 @@
 //
 //  - Princes Bridge (Swanston St / St Kilda Rd): three low iron arches between bluestone piers with cutwaters, a cast-
 //    iron balustrade, and lamp standards on pedestals over the piers and abutments.
-//  - Queens Bridge (Queens Bridge St): a low, flat five-span plate-girder bridge on bluestone piers.
-//  - Spencer St, Swan St and Charles Grimes Bridges: a plain concrete girder deck on rounded piers.
+//  - Queens Bridge (Queens Bridge St): a low, flat five-span plate-girder bridge on bluestone piers, with an iron
+//    balustrade and triple-globe lamp standards on bluestone plinths.
+//  - Spencer St, Swan St, Punt Rd, Kings Way, Dynon Rd and Charles Grimes Bridges: a concrete girder deck on rounded
+//    piers, faced in pale precast panels with a coping lip and a warm light strip under it (it glows over the water at
+//    night), a solid parapet with a steel handrail, and modern LED street lights.
+// (The Bolte and West Gate Bridges, past the map's west edge, are landmarks: js/landmark-bridges.js.)
 //
 // The decks are flat at road level (y = 0, the land deck's height), not cambered: AI traffic (js/traffic.js), the trams
 // and their rails and wires (js/trams.js) and the road paint (js/road-paint.js) are all drawn at fixed heights above
@@ -133,6 +137,16 @@ function lamp(C, x, y, z, triple) {
   } else {
     C.add('globe', new THREE.SphereGeometry(0.28, 8, 6).translate(x, y + 5.35, z));
   }
+}
+
+// A modern street light (the concrete bridges): a slim tapered pole, a short outreach arm over the roadway (dir: -1 or 1
+// across), and a flat LED head
+function ledLamp(C, x, y, z, dir) {
+  C.cyl('steel', 0.16, y, y + 0.5, x, z, 8);
+  C.add('steel', new THREE.CylinderGeometry(0.07, 0.12, 7.6, 8).translate(x, y + 0.5 + 3.8, z));
+  C.box('steel', 1.6, 0.08, 0.08, x + dir * 0.75, y + 8.05, z);
+  C.box('steel', 0.62, 0.12, 0.26, x + dir * 1.55, y + 8.02, z);
+  C.box('globe', 0.54, 0.04, 0.2, x + dir * 1.55, y + 7.95, z);
 }
 
 // A railing along one side (x = ox) from z0 to z1 on a base at y, skipping the stretches in `gaps` ([z0, z1] pairs):
@@ -295,8 +309,15 @@ function buildBridge(F, others, C) {
     const bottom = queens ? -1.15 : -1.05; // the girders' soffit, half a metre clear of the water
     local.slab('concrete', half * 2, len, -0.75, -0.3, 0, mid);
     for (const side of [-1, 1]) {
-      // the fascia girder, its bottom flange, and the web stiffeners every 3 m (Queens Bridge)
-      local.slab(girder, 0.5, len, bottom, 0.32, side * (half + 0.25), mid);
+      // the fascia girder, its bottom flange, and the web stiffeners every 3 m (Queens Bridge); on the concrete bridges a
+      // pale precast fascia panel with a coping lip standing proud along its top, a shadow line under the lip, and a
+      // warm light strip tucked under the panel's foot that glows over the water at night
+      local.slab(queens ? girder : 'fascia', 0.5, len, bottom, 0.32, side * (half + 0.25), mid);
+      if (!queens) {
+        local.slab('fascia', 0.72, len, 0.1, 0.36, side * (half + 0.36), mid);
+        local.slab('shadow', 0.06, len, -0.12, 0.1, side * (half + 0.53), mid);
+        local.slab('globe', 0.1, len, bottom - 0.06, bottom + 0.02, side * (half + 0.48), mid);
+      }
       if (queens) {
         local.slab(girder, 0.9, len, bottom, bottom + 0.12, side * (half + 0.35), mid);
         local.slab(girder, 0.9, len, 0.2, 0.32, side * (half + 0.35), mid);
@@ -315,11 +336,24 @@ function buildBridge(F, others, C) {
     }
     // abutment walls at the banks
     for (const z of [w0 - 0.4, w1 + 0.4]) local.slab(pierKey, half * 2 + 1.0, 1.6, WL - 1.2, -0.3, 0, z);
-    // a steel railing on the girder, and lamps every ~25 m on both sides
-    const lampEvery = (s1 - s0) / Math.max(2, Math.round((s1 - s0) / 25));
+    // Queens Bridge: an iron balustrade and the heritage triple-globe lamp standards on little bluestone plinths.
+    // The concrete bridges: a solid precast parapet with a steel handrail on posts, and modern LED street lights.
+    const lampEvery = (s1 - s0) / Math.max(2, Math.round((s1 - s0) / (queens ? 22 : 28)));
     for (const side of [-1, 1]) {
-      for (const [r0, r1] of railRuns(side * (half + 0.22))) railing(local, 'steel', side * (half + 0.22), r0, r1, 0.32, queens ? 1.8 : 2.4);
-      for (let z = s0 + lampEvery / 2; z < s1; z += lampEvery) if (lampClear(side * (half + 0.25), z)) lamp(local, side * (half + 0.25), 0.32, z, false);
+      const ox = side * (half + 0.22);
+      for (const [r0, r1] of railRuns(ox)) {
+        if (queens) { railing(local, 'iron', ox, r0, r1, 0.32, 0.36); continue; }
+        const L = r1 - r0, zc = (r0 + r1) / 2;
+        local.slab('fascia', 0.34, L, 0.32, 1.0, ox, zc); // the parapet
+        local.slab('fascia', 0.44, L, 1.0, 1.06, ox, zc); // its capping
+        local.box('steel', 0.09, 0.09, L, ox, 1.3, zc); // the handrail
+        for (let z = r0 + 0.2; z <= r1 - 0.1; z += 2.4) local.box('steel', 0.06, 0.26, 0.06, ox, 1.18, z);
+      }
+      for (let z = s0 + lampEvery / 2; z < s1; z += lampEvery) {
+        if (!lampClear(side * (half + 0.25), z)) continue;
+        if (queens) { local.slab('stone', 0.9, 0.9, 0.32, 1.1, side * (half + 0.25), z); lamp(local, side * (half + 0.25), 1.1, z, true); }
+        else ledLamp(local, side * (half + 0.3), 1.06, z, -side);
+      }
     }
   }
 
@@ -365,6 +399,8 @@ export function createBridges({ scene }) {
     iron: new THREE.MeshStandardNodeMaterial({ color: 0x5a675e, roughness: 0.55, metalness: 0.4 }), // Princes Bridge's ironwork
     steel: new THREE.MeshStandardNodeMaterial({ color: 0x66707a, roughness: 0.5, metalness: 0.45 }),
     concrete: new THREE.MeshStandardNodeMaterial({ color: 0x9a968e, roughness: 0.85, metalness: 0.0 }),
+    fascia: new THREE.MeshStandardNodeMaterial({ color: 0xc4bfb4, roughness: 0.8, metalness: 0.0 }), // the precast panels and parapets
+    shadow: new THREE.MeshStandardNodeMaterial({ color: 0x2c2d2f, roughness: 0.9, metalness: 0.0 }),
     globe: createParkLampGlobeMaterial()
   };
   let triangles = 0;

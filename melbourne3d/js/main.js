@@ -190,6 +190,9 @@ async function initApp() {
   const bridges = IS_MELBOURNE ? (await import('./bridges.js')).createBridges({ scene }) : null;
   markInit('bridges');
   if (bridges) allColliders.push(...bridges.colliders);
+  // and the Bolte and West Gate Bridges, landmarks past the map's west edge over the lower Yarra (js/landmark-bridges.js)
+  const landmarkBridges = IS_MELBOURNE ? (await import('./landmark-bridges.js')).createLandmarkBridges({ scene }) : null;
+  if (landmarkBridges) allColliders.push(...landmarkBridges.colliders);
   if (freeways) allColliders.push(...freeways.colliders);
 
   // 4. Initialize Third-Person Controllers (Person, Car, Cyclist, Helicopter) & Multi-Camera System
