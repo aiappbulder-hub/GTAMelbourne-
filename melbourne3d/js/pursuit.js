@@ -13,6 +13,9 @@ import { polygonContains } from './building-collision.js';
 const CRUMB = 3; // metres between trail points
 const GAP = 18; // how close it follows (metres of trail)
 const STOP = 8; // never closer than this
+// Every pursuer on the road, so they keep apart: one behind another brakes for it like any car in front, and the free
+// steering roles (side / front) steer clear of each other instead of piling into the same spot
+const LIVE = new Set();
 
 export function createPursuer({ scene, controllerManager, traffic = () => null, routeFrom = null }) {
   const models = new Map();
@@ -65,6 +68,8 @@ export function createPursuer({ scene, controllerManager, traffic = () => null, 
     return false;
   }
   let gapStop = STOP; // this one's own closest following distance (police units keep different gaps)
+  let extraGap = 0; // how much further back than STOP this unit sits (its place in the queue)
+  const me = { get pos() { return pos; }, get heading() { return heading; }, get v() { return v; } };
 
   /** Start tailing from (x, z, heading): a dark sedan by default */
   async function start({ x, z, heading: h = 0, file = 'comodo', color = 0x2b2f33, speed = 30, wait = false, stopGap = STOP, seed = null }) {
@@ -78,6 +83,8 @@ export function createPursuer({ scene, controllerManager, traffic = () => null, 
     vMax = speed;
     trail = seed ? seed.map((q) => ({ x: q.x, y: q.y ?? terrainHeight(q.x, q.z), z: q.z })) : []; // (a unit starts on the route the player drove)
     gapStop = stopGap;
+    extraGap = Math.max(0, stopGap - STOP);
+    LIVE.add(me);
     if (seed && seed.length > 1) heading = Math.atan2(seed[1].x - seed[0].x, seed[1].z - seed[0].z);
     if (!car || car.file !== file) {
       if (car) scene.remove(car.root);
@@ -91,6 +98,7 @@ export function createPursuer({ scene, controllerManager, traffic = () => null, 
   }
   function stop() {
     token++;
+    LIVE.delete(me);
     active = false;
     leaving = 0;
     trail = [];
@@ -128,6 +136,12 @@ export function createPursuer({ scene, controllerManager, traffic = () => null, 
       const dx = c.x - pos.x, dz = c.z - pos.z;
       const along = dx * fx + dz * fz, side = Math.abs(dx * fz - dz * fx);
       if (along > 1 && along < 30 && side < 2.2) best = Math.min(best, along);
+    }
+    for (const o of LIVE) { // the other police cars
+      if (o === me) continue;
+      const dx = o.pos.x - pos.x, dz = o.pos.z - pos.z;
+      const along = dx * fx + dz * fz, side = Math.abs(dx * fz - dz * fx);
+      if (along > 1 && along < 30 && side < 2.4) best = Math.min(best, along);
     }
     return best;
   }
@@ -197,7 +211,7 @@ export function createPursuer({ scene, controllerManager, traffic = () => null, 
     if (R.role === 'tail') {
       // between bumper taps it sits back; a tap closes right up (the player's car and this one are solid: js/vehicle-solids.js)
       if (R.phaseT <= 0) { R.phase = R.phase === 1 ? 0 : (Math.random() < 0.35 + 0.65 * R.intensity ? 1 : 0); R.phaseT = R.phase ? 1.4 + Math.random() : (3 + Math.random() * 2.5) * (1.8 - 0.8 * R.intensity); }
-      gapStop = R.phase === 1 ? 4.4 : Math.max(STOP, 11 - 4 * R.intensity);
+      gapStop = R.phase === 1 ? 4.4 + extraGap * 0.5 : Math.max(STOP, 11 - 4 * R.intensity) + extraGap;
       R.free = false;
       return false;
     }
@@ -212,7 +226,13 @@ export function createPursuer({ scene, controllerManager, traffic = () => null, 
       if (R.phaseT <= 0) { R.brake = !R.brake; R.phaseT = R.brake ? 0.9 + Math.random() * 0.6 : 2.5 + Math.random() * 2; }
       along = 11; lat = 0;
     }
-    const tx = P.x + fx * along + rx * lat, tz = P.z + fz * along + rz * lat;
+    let tx = P.x + fx * along + rx * lat, tz = P.z + fz * along + rz * lat;
+    // keep clear of the other police cars: their spot pushes this one's target away
+    for (const o of LIVE) {
+      if (o === me) continue;
+      const ox = pos.x - o.pos.x, oz = pos.z - o.pos.z, d = Math.hypot(ox, oz);
+      if (d > 0.01 && d < 8) { tx += (ox / d) * (8 - d) * 0.9; tz += (oz / d) * (8 - d) * 0.9; }
+    }
     const dx = tx - pos.x, dz = tz - pos.z, D = Math.hypot(dx, dz);
     if (D > 70 || R.blockT > 0) { // too far to steer freely, or a building was in the way: back on the route
       R.blockT = Math.max(0, R.blockT - dt);

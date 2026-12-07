@@ -999,8 +999,12 @@ async function initApp() {
     if (new URLSearchParams(location.search).has('nointro')) return;
     selectMode('car');
     if (freshPlayer) teleportTo(FREE_START.x, FREE_START.z, FREE_START.heading);
-    // The game starts behind the wheel of the HSB Clubbie R8, not the taxi (the car button still cycles to the taxi)
-    if (controllerManager.entities.car?.label === 'Melbourne Taxi') gameplay?.cycleCar();
+    startInClubbie();
+  }
+  // The game starts behind the wheel of the HSB Clubbie R8, not the taxi, however it starts (free roam, a story game
+  // carried on, a save made in a car); the car button still cycles to the taxi. On foot, the car button brings the Clubbie.
+  function startInClubbie() {
+    if (controllerManager.activeMode === 'car' && controllerManager.entities.car?.label === 'Melbourne Taxi') gameplay?.cycleCar();
   }
   const areaCards = IS_MELBOURNE ? (await import('./area-cards.js')).createAreaCards({ controllerManager }) : null;
   window.__city.areaCards = areaCards;
@@ -1604,7 +1608,7 @@ async function initApp() {
         if (intro) {
           if (intro.shouldAutoplay) intro.prompt();
           else if (missionSystem && !missionSystem.storyMode) freeRoamStart();
-          else intro.skip();
+          else { intro.skip(); startInClubbie(); }
         }
         audioSystem.ready = true;
       });

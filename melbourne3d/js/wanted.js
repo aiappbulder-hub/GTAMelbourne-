@@ -141,6 +141,8 @@ export function createWanted({ scene, controllerManager, trafficSystem, voices =
     if (rp.along < 45 && spawnWait < 12) return false; // too close to be believable: wait for the player to move (up to 12 s)
     const seed = history.slice(rp.index);
     if (seed.length < 2) return false;
+    // not on top of a unit already there (two spawning on the same stretch of route came out stacked)
+    if (units.some((u) => u.p.active && Math.hypot(u.p.position.x - seed[0].x, u.p.position.z - seed[0].z) < 14)) return false;
     const n = units.length;
     const p = createPursuer({ scene, controllerManager, traffic: () => trafficSystem, routeFrom: (x, z) => routeFrom(x, z) });
     p.start({ x: seed[0].x, z: seed[0].z, file: 'police', color: 0xf4f6f8, speed: 28 + stars * 3 + Math.random() * 3, stopGap: 9 + n * 4, seed: seed.slice(1) });
