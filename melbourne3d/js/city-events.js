@@ -309,6 +309,7 @@ export function createCityEvents({ scene, controllerManager, cameraSystem, light
     }
     accMesh.count = accN; accMesh.instanceMatrix.needsUpdate = true; if (accMesh.instanceColor) accMesh.instanceColor.needsUpdate = true;
     fxMesh.count = fxN; fxMesh.instanceMatrix.needsUpdate = true; if (fxMesh.instanceColor) fxMesh.instanceColor.needsUpdate = true;
+    accMesh.visible = accN > 0; fxMesh.visible = fxN > 0; // (no instances: skip the draw call)
   }
 
   return {

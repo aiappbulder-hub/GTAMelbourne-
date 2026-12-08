@@ -244,6 +244,7 @@ export async function createTramSystem(scene) {
     }
     for (const m of meshes) { m.count = order.length; m.instanceMatrix.needsUpdate = true; }
     for (const m of signMeshes) m.count = signs;
+    if (cam) for (const m of meshes) m.visible = m.count > 0; // (an instanced mesh with no instances still costs a draw call; all shown at load for the shader precompile)
   }
   trams.forEach((t, i) => place(i, t));
   compact(null);

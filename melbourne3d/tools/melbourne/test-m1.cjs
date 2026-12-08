@@ -25,7 +25,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   await p.goto(URL_, { timeout: 120000 }); await ready();
   let st = await p.evaluate(() => ({ prog: __city.missions.progress, money: __city.missions.money, flags: __city.missions.flags, v2: !!localStorage.getItem('gta-melbourne3d-save-v2') }));
   ok(st.prog === 0 && st.money === 12345 && JSON.stringify(st.flags) === '{}' && st.v2, `1.1 v1 save migrated (cash kept; the new story starts from the top) ${JSON.stringify(st)}`);
-  ok((await p.evaluate(() => __city.missions.missions.length)) === 13 && (await p.evaluate(() => __city.missions.missions[0].name)) === 'Low Tide', '1.4 Low Tide is job 1 of 13');
+  ok((await p.evaluate(() => __city.missions.missions.length)) === 18 && (await p.evaluate(() => __city.missions.missions[0].name)) === 'Low Tide', '1.4 Low Tide is job 1 of 18');
 
   // to M1's marker: it starts (black card), then the cut scene
   await p.evaluate(() => { const q = __city.missions.jumpTo(0); __city.teleportTo(q.x + 2, q.z + 2, 0); });
@@ -120,7 +120,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   // the hand-over: the next job (Laneway Hustle) is the pink marker, the Jobs list says so, replaying Low Tide keeps the progress,
   // and walking into the marker starts it
   const nxt = await p.evaluate(() => ({ line: document.querySelector('.job-progress')?.textContent, rows: [...document.querySelectorAll('.job-row')].slice(0, 3).map((r) => r.className.replace(/.*(job-\w+)$/, '$1')) }));
-  ok(/1 of 13 jobs done. Next: Laneway Hustle/.test(nxt.line) && nxt.rows.join() === 'job-done,job-next,job-locked', `Jobs list: done / next / locked ${JSON.stringify(nxt)}`);
+  ok(/1 of 18 jobs done. Next: Laneway Hustle/.test(nxt.line) && nxt.rows.join() === 'job-done,job-next,job-locked', `Jobs list: done / next / locked ${JSON.stringify(nxt)}`);
   await p.evaluate(() => { const q = __city.missions.jumpTo(0); __city.teleportTo(q.x + 40, q.z + 40, 0); });
   ok((await p.evaluate(() => __city.missions.progress)) === 1, 'replaying an old job from the list does not wind progress back');
   await p.evaluate(() => { __city.missions.jumpTo(1); const g = __city.missions.jumpTo(1); __city.teleportTo(g.x + 40, g.z + 40, 0); });

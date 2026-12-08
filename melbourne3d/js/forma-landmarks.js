@@ -207,7 +207,12 @@ const glowing = []; // { m, k }: lit_* materials and the glass cladding, turned 
 
 /** Turns the Melbourne Star's wheel and lights the lit_* materials after dark (main.js, each frame) */
 export function updateFormaLandmarks(elapsed, night = 0) {
-  for (const { w, rate } of wheels) w.rotation.z = -elapsed * rate;
+  for (const { w, rate } of wheels) {
+    w.rotation.z = -elapsed * rate;
+    // (the landmarks are static scene children: main.js does not update their world matrices each frame, so the
+    // wheel refreshes its own here, or it never turned on screen)
+    if (w.parent) w.updateMatrixWorld(true);
+  }
   for (const { m, k } of glowing) m.emissiveIntensity = k * (0.06 + 0.94 * night);
 }
 

@@ -129,7 +129,8 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   await p.evaluate(() => __city.refreshJobs());
   const rows = await p.evaluate(() => [...document.querySelectorAll('.job-row')].map((r) => ({ cls: r.className.replace(/.*(job-\w+)$/, '$1'), name: r.querySelector('.pop-name').textContent, dis: r.disabled })));
   const nDone = rows.filter((r) => r.cls === 'job-done').length, nNext = rows.filter((r) => r.cls === 'job-next').length, nLocked = rows.filter((r) => r.cls === 'job-locked' && r.dis).length;
-  ok(rows.length === 13 && nDone === prog && nNext === (prog < 13 ? 1 : 0) && nLocked === 13 - prog - (prog < 13 ? 1 : 0), `Jobs list: ${nDone} done, ${nNext} next, ${nLocked} locked at progress ${prog}`);
+  const N = 18; // (Act II's five jobs follow Act I's thirteen)
+  ok(rows.length === N && nDone === prog && nNext === (prog < N ? 1 : 0) && nLocked === N - prog - (prog < N ? 1 : 0), `Jobs list: ${nDone} done, ${nNext} next, ${nLocked} locked at progress ${prog}`);
   await p.setViewportSize({ width: 380, height: 760 });
   await p.waitForTimeout(5000); // (the 'walked off the job' banner goes)
   await p.evaluate(() => { document.getElementById('teleport-popover').showPopover(); document.querySelector('.job-progress').scrollIntoView(); });

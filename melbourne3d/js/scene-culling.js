@@ -405,9 +405,15 @@ function setupSceneCulling(scene, roots, shadow = null, extraRoots = []) {
       if (!isStaticMesh(o) || o.isInstancedMesh || o.userData.shadowProxy || Array.isArray(o.material)) return;
       if (!o.geometry.attributes.position || o.geometry.groups.length > 1) return;
       const g = o.geometry;
-      if (triangleCount(g) < 12000) return;
       if (!g.boundingSphere) g.computeBoundingSphere();
-      if (g.boundingSphere.radius * o.matrixWorld.getMaxScaleOnAxis() < 500) return;
+      if (triangleCount(g) < 12000 || g.boundingSphere.radius * o.matrixWorld.getMaxScaleOnAxis() < 500) {
+        // Too small to split, but opted in to the view-distance cap (the building cells of building-footprints.js:
+        // the many small ones were drawn kilometres past the view distance, ~60-75 draw calls on Low)
+        if (o.userData.viewCap && Q.viewDist < Infinity && !o.userData.noViewCap && o.userData.cullDistance === undefined) {
+          pushCulled(o, g.boundingSphere.clone().applyMatrix4(o.matrixWorld), Q.viewDist);
+        }
+        return;
+      }
       plain.push(o);
     });
   }
