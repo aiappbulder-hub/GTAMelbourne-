@@ -197,6 +197,9 @@ async function initApp() {
   const crownComplex = IS_MELBOURNE ? (await import('./crown-complex.js')).createCrownComplex({ scene }) : null;
   if (crownComplex) allColliders.push(...crownComplex.colliders);
   if (freeways) allColliders.push(...freeways.colliders);
+  // the railway's bridges over the streets (js/rail-overpasses.js): kept clear of the buildings, solid for the player
+  const railOverpasses = IS_MELBOURNE ? (await import('./rail-overpasses.js')).createRailOverpasses({ scene, colliders: allColliders }) : null;
+  if (railOverpasses) allColliders.push(...railOverpasses.colliders);
 
   // 4. Initialize Third-Person Controllers (Person, Car, Cyclist, Helicopter) & Multi-Camera System
   await showLoadingStage('Preparing player, vehicles and controls...', 'controllers');
@@ -847,7 +850,7 @@ async function initApp() {
   }
 
   // Hooks for scripted checks (tools and the browser console): teleport, switch modes and cameras
-  window.__city = { scene, renderer, controllerManager, cameraSystem, trafficSystem, teleportTo, bridges, freeways, highwayTraffic, get map() { return mapSystem; }, selectCamera: (id) => selectCamera(id, true) };
+  window.__city = { scene, renderer, controllerManager, cameraSystem, trafficSystem, teleportTo, bridges, railOverpasses, freeways, highwayTraffic, get map() { return mapSystem; }, selectCamera: (id) => selectCamera(id, true) };
 
   const mapSystem = new NYCMapSystem({
     controllerManager,
