@@ -125,6 +125,12 @@ them; the rest of the game is GPL-3.0).
   geometry modelled on the real bowl (Yuncken Freeman, 1959). Sited on the "Sidney Myer Music Bowl Reserve" park outline from
   OpenStreetMap (© OpenStreetMap contributors, ODbL). No third-party assets or code.
 
+## Rail overpasses (js/rail-overpasses.js, js/rail-overpass-data.js)
+
+- Built for this game: the girder decks, piers, abutments, bluestone embankments, tracks and masts are procedural geometry
+  and TSL materials. Where the railway crosses the streets, its tracks and their names: OpenStreetMap (© OpenStreetMap
+  contributors, ODbL), by `tools/melbourne/build-rail-overpasses.mjs`. No third-party assets or code.
+
 ## Red Clay Chase (js/pursuit.js, js/wanted.js, js/car-damage.js, js/rcc-cars.js)
 
 - Project: Red Clay Chase by noclipepe, https://github.com/noclipepe/red-clay-chase. Licence: MIT, Copyright (c) 2026 noclipepe.

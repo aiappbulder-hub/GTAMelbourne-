@@ -198,6 +198,21 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
   `ISLAND_BOUNDS.waterLevel` (-4.6 m) and the park lakes at `lakeLevel` (-1.6 m, their own meshes); the quay walls run
   down to the water with a wet tide band, girder bridges are deeper and their piers reach the water with caps and a tide
   stain, and freeway pillars, the helipad, St Kilda pier and Arbory Afloat stand on piles in it.
+- **Rail overpasses** (`js/rail-overpasses.js`, data `js/rail-overpass-data.js` from
+  `tools/melbourne/build-rail-overpasses.mjs`): where OSM has the railway on a bridge over one of the game's streets, the
+  railway goes over it (the streets stay at grade, like every road): Dudley St, Lloyd St and Radcliffe St in the North and
+  West Melbourne yards, the Flinders Street Viaduct over Flinders St, Spencer St, Kings Way, William St and Queens Bridge
+  St, Jolimont Rd, Punt Rd, and in Footscray Napier, Nicholson, Victoria, Sims and Maribyrnong Sts, Dynon Rd and Francis St
+  (16 bridges). Parallel tracks crossing one street are one deck: steel plate girders with a ballasted slab, concrete
+  parapets, sleepers and rails, portal masts on the electrified lines and LED battens under the girders. The soffit is
+  6.2 m over the ground (the tram wires hang at 5.6 m). Round columns under a headstock stand only where the formation is
+  clear of every road, footpath, freeway and the river (the generator marks each 2 m sample); each deck end has a
+  concrete abutment and a bluestone-walled embankment that ramps down 1 in 5, cut short at the next street. Wherever a
+  building's collider stands in the way at deck height (the viaduct runs behind some Flinders St buildings), the deck
+  breaks off. Columns, abutments, embankments and decks (from the soffit up) are solid. The roads that go over the
+  railway (Dynon Rd and La Trobe St over the yards, Batman Ave, Hopkins St) are not built: there are no track corridors
+  under them. Rebuild the data after a geodata change:
+  `GEO_DATA=<osm data dir> node tools/melbourne/build-rail-overpasses.mjs`.
 - **Footbridges** (`buildFootbridge` in `js/bridges.js`, for specs with `road: 0`): Sandridge (the old rail bridge, three
   spans), Southgate (steel arch), Morell (concrete arch), Webb (the woven Docklands tube), Seafarers and Jim Stynes
   (Docklands). The Birrarung Marr bridge is left out: its 5 m deck failed the walk-and-drive checks.
