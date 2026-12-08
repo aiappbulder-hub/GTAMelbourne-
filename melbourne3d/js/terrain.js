@@ -28,6 +28,22 @@ export function terrainHeight(x, z) {
   return GRID[k] * (1 - u) * (1 - v) + GRID[k + 1] * u * (1 - v) + GRID[k + NX] * (1 - u) * v + GRID[k + NX + 1] * u * v;
 }
 
+/**
+ * Where the straight line from (ax, az) to (bx, bz) crosses the terrain grid's lines: sorted fractions along it, 0 and 1
+ * included. The bilinear terrain bends along those lines, so a thin overlay (the tram rails) cut there and draped
+ * follows the ground instead of cutting a chord under a crest (a chord over a 12.5 m piece sagged up to 11 cm).
+ */
+export function terrainBreaks(ax, az, bx, bz) {
+  const ts = [0, 1];
+  if (TERRAIN_FLAT) return ts;
+  for (const [p, q, o, e] of [[ax, bx, X0, X1], [az, bz, Z0, Z1]]) {
+    if (Math.abs(q - p) < 1e-6) continue;
+    const lo = Math.max(o, Math.min(p, q)), hi = Math.min(e, Math.max(p, q)); // (inside the grid: outside it is flat)
+    for (let g = Math.ceil((lo - o) / CELL) * CELL + o; g < hi; g += CELL) { const t = (g - p) / (q - p); if (t > 1e-4 && t < 1 - 1e-4) ts.push(t); }
+  }
+  return ts.sort((a, b) => a - b);
+}
+
 /** Layered surfaces under the terrain or over it (the freeways' tunnels and decks, js/freeways.js): fn(x, z, y) returns
  * the surface for something at height y there, or null. The cameras use floorAt so they follow a car into a tunnel. */
 export const groundHooks = { under: null };

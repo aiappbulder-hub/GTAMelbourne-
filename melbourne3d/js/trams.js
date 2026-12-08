@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { terrainHeight, drapeGeometry } from './terrain.js';
+import { terrainHeight, drapeGeometry, terrainBreaks } from './terrain.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GEO } from './geodata.js';
@@ -15,7 +15,7 @@ import { freewayClearance } from './freeway-footprint.js';
 
 const GAUGE = 1.435;
 const RAIL_W = 0.075;
-const RAIL_Y = 0.012;
+const RAIL_Y = 0.022; // (1 cm over the road paint, js/road-paint.js, which is 0.012 up: level with it, the two fought where a line crosses the track)
 const WIRE_Y = 5.6;
 const CRUISE = 11; // m/s (40 km/h)
 const ACCEL = 1.1;
@@ -48,9 +48,15 @@ function buildTracks(group) {
       const nx = -d.y, nz = d.x;
       for (const side of [-GAUGE / 2, GAUGE / 2]) {
         const o0 = side - RAIL_W / 2, o1 = side + RAIL_W / 2;
-        const ax0 = a.x + nx * o0, az0 = a.y + nz * o0, ax1 = a.x + nx * o1, az1 = a.y + nz * o1;
-        const bx0 = b.x + nx * o0, bz0 = b.y + nz * o0, bx1 = b.x + nx * o1, bz1 = b.y + nz * o1;
-        rails.push(ax0, RAIL_Y, az0, bx1, RAIL_Y, bz1, bx0, RAIL_Y, bz0, ax0, RAIL_Y, az0, ax1, RAIL_Y, az1, bx1, RAIL_Y, bz1);
+        // cut where the rail crosses the terrain grid's lines, where the ground bends (js/terrain.js terrainBreaks):
+        // draped in straight pieces between the bends, the rail stays on the road instead of sagging into a crest
+        const ts = terrainBreaks(a.x + nx * side, a.y + nz * side, b.x + nx * side, b.y + nz * side);
+        for (let k = 0; k + 1 < ts.length; k++) {
+          const p = a.clone().lerp(b, ts[k]), q = a.clone().lerp(b, ts[k + 1]);
+          const ax0 = p.x + nx * o0, az0 = p.y + nz * o0, ax1 = p.x + nx * o1, az1 = p.y + nz * o1;
+          const bx0 = q.x + nx * o0, bz0 = q.y + nz * o0, bx1 = q.x + nx * o1, bz1 = q.y + nz * o1;
+          rails.push(ax0, RAIL_Y, az0, bx1, RAIL_Y, bz1, bx0, RAIL_Y, bz0, ax0, RAIL_Y, az0, ax1, RAIL_Y, az1, bx1, RAIL_Y, bz1);
+        }
       }
       // the wire dips under a freeway's deck (js/freeway-footprint.js): 0.3 m under its underside, in pieces of 6 m or
       // less where one is near, instead of running through the slab
@@ -70,7 +76,7 @@ function buildTracks(group) {
   // the strips are wound either way round: make every normal point up
   const n = railGeo.attributes.normal;
   for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 1, 0);
-  drapeGeometry(railGeo, { maxEdge: 12.5, lift: 0.03 }); // along the hills (js/terrain.js)
+  drapeGeometry(railGeo, { maxEdge: 6, lift: 0.03 }); // along the hills (js/terrain.js), within ~6 mm of the ground
   const railMesh = new THREE.Mesh(railGeo, new THREE.MeshStandardNodeMaterial({ color: 0x8a8c8f, metalness: 0.85, roughness: 0.32 }));
   railMesh.receiveShadow = true;
   railMesh.name = 'TramRails';
