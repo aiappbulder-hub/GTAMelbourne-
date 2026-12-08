@@ -1448,6 +1448,7 @@ export function createCast({ scene, controllerManager }) {
     tickActor(a, dt);
     if (o.vest) dressBikie(a);
     if (o.officer) dressOfficer(a);
+    if (o.tint && !a.tinted) tintBody(a, o.tint);
     faceLife(a, dt, false);
     const gs = a.gs;
     gs.id = o.weapon; gs.armed = !!o.armed && !o.dead; gs.aiming = !!o.aiming; gs.yaw = o.yaw ?? o.heading; gs.pitch = o.pitch || 0;
@@ -1465,6 +1466,16 @@ export function createCast({ scene, controllerManager }) {
     a.group.updateMatrixWorld(true);
     poseGun(a, gs, dt);
     return { muzzle: gs.muzzleValid ? gs.muzzle : null, held: Object.entries(gs.models).find(([, g]) => g.visible)?.[0] || null };
+  }
+  // A darker outfit (the rival's gunman, js/rival.js): this one's body material (clothes and hands; the head keeps its own)
+  // multiplied by `tint`, so a suit reads as black and the hands as gloved
+  function tintBody(a, tint) {
+    a.tinted = true;
+    a.root.traverse((o) => {
+      if (!o.isMesh || !o.material || !/body/i.test(o.material.name || '')) return;
+      o.material = o.material.clone();
+      o.material.color.multiply(new THREE.Color(tint));
+    });
   }
   // A bikie's vest: a black block round the chest with a patch on the back, carried by the spine bone (bikies ride and fight in it)
   const vestMat = new THREE.MeshStandardNodeMaterial({ color: 0x0e0e10, roughness: 0.8, metalness: 0.1 });

@@ -471,6 +471,21 @@ function drawEdgeArrow(ctx, x, y, w, h, margin) {
 }
 
 // A helipad: a white H on a blue disc
+// A live blip (centred map coordinates); off the radar (beyond ex, ey) it sits on the edge, smaller
+function drawBlip(ctx, x, y, color, ex, ey) {
+  const k = Math.max(Math.abs(x) / ex, Math.abs(y) / ey, 1);
+  const r = k > 1 ? 3.5 : 5;
+  x /= k; y /= k;
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
+  ctx.beginPath();
+  ctx.arc(x, y, r + 1.6, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fill();
+}
+
 function drawHelipadIcon(ctx, x, y, r) {
   ctx.fillStyle = MAP.halo;
   ctx.beginPath();
@@ -1151,6 +1166,7 @@ class NYCMapSystem {
     // GPS route to the active waypoint (an arrow on the radar's edge when it's off the radar)
     this.drawGps(ctx, ent, v, 3, 4.5, true);
     for (const ic of this.extraIcons) {
+      if (ic.kind === 'blip') continue;
       const ix = toX(ic.x), iy = toY(ic.z);
       if (Math.abs(ix) < w * 0.48 && Math.abs(iy) < h * 0.48) drawHelipadIcon(ctx, ix, iy, 6);
     }
@@ -1170,6 +1186,9 @@ class NYCMapSystem {
         ctx.fill();
       }
     }
+
+    // live blips (the rival, js/rival.js): a coloured dot, held on the radar's edge when it's off the radar
+    for (const ic of this.extraIcons) if (ic.kind === 'blip' && ic.on) drawBlip(ctx, toX(ic.x), toY(ic.z), ic.color, w * 0.46, h * 0.46);
 
     // Camera FOV Cone & Player Arrow at center (0, 0)
     const camDir = this.cameraSystem.currentLookAt.clone().sub(this.cameraSystem.currentPos);
@@ -1239,7 +1258,10 @@ class NYCMapSystem {
 
     // GPS route on the full map
     this.drawGps(ctx, ent, v, 4, 7, false);
-    for (const ic of this.extraIcons) drawHelipadIcon(ctx, toX(ic.x), toY(ic.z), 8);
+    for (const ic of this.extraIcons) {
+      if (ic.kind !== 'blip') drawHelipadIcon(ctx, toX(ic.x), toY(ic.z), 8);
+      else if (ic.on) drawBlip(ctx, toX(ic.x), toY(ic.z), ic.color, Infinity, Infinity);
+    }
 
     // Live Player Blip & Heading Arrow, with a slow pulse to find it at a glance
     const px = toX(ent.position.x);

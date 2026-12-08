@@ -17,7 +17,9 @@ const STOP = 8; // never closer than this
 // steering roles (side / front) steer clear of each other instead of piling into the same spot
 const LIVE = new Set();
 
-export function createPursuer({ scene, controllerManager, traffic = () => null, routeFrom = null, overtake = false }) {
+// crumbOk(x, z): whether a point the player has reached goes on the trail (the rival skips a player's footpath steps);
+// roadOk(x, z): whether a point is on the roadway (an overtake only swings out onto road)
+export function createPursuer({ scene, controllerManager, traffic = () => null, routeFrom = null, overtake = false, crumbOk = null, roadOk = null }) {
   const models = new Map();
   async function loadModel(file, color) {
     if (file === 'police') { // Victoria Police cruiser from Red Clay Chase's (js/rcc-police.js)
@@ -60,8 +62,14 @@ export function createPursuer({ scene, controllerManager, traffic = () => null, 
   // cars steer freely beside/ahead of the player and fall back to the route when a building is in the way.
   const roleState = { role: 'tail', side: 1, phase: 0, phaseT: 0, free: false, blockT: 0, intensity: 0.5, brake: false };
   function setRole(role, side = 1, intensity = 0.5) {
-    if (roleState.role !== role || roleState.side !== side) { roleState.phase = 0; roleState.phaseT = 0; roleState.free = false; roleState.brake = false; }
+    if (roleState.role !== role || roleState.side !== side) { if (roleState.free) rejoin(); roleState.phase = 0; roleState.phaseT = 0; roleState.free = false; roleState.brake = false; }
     roleState.role = role; roleState.side = side; roleState.intensity = intensity;
+  }
+  // back on the route after steering freely: from where it is now, not from the crumbs dropped since it left the route
+  // (they start back where it went free, so it would turn round for them)
+  function rejoin() {
+    const seed = routeFrom?.(pos.x, pos.z);
+    trail = seed ? seed.map((q) => ({ ...q })) : trail.filter((q) => (q.x - pos.x) * Math.sin(heading) + (q.z - pos.z) * Math.cos(heading) > 0);
   }
   function blocked(x, z) {
     const near = controllerManager.nearColliders?.(x, z, 3) || [];
@@ -174,7 +182,7 @@ export function createPursuer({ scene, controllerManager, traffic = () => null, 
     // drop a trail point wherever the player has got to
     const p = player().position;
     const last = trail.length ? trail[trail.length - 1] : pos;
-    if (Math.hypot(p.x - last.x, p.z - last.z) >= CRUMB) trail.push({ x: p.x, y: p.y, z: p.z });
+    if (Math.hypot(p.x - last.x, p.z - last.z) >= CRUMB && (!crumbOk || crumbOk(p.x, p.z))) trail.push({ x: p.x, y: p.y, z: p.z });
     if (!car) return;
     if (roleDrive(dt)) return;
     // how fast: its top speed, less for a bend ahead, less again if it's caught up or there's a car in front
@@ -190,7 +198,13 @@ export function createPursuer({ scene, controllerManager, traffic = () => null, 
     if (overtake) {
       const lane = carAhead(0), out = carAhead(3.4);
       stuckT = lane < 16 && v < 6 ? stuckT + dt : Math.max(0, stuckT - dt);
-      const goOut = out > 24 && (stuckT > 0.7 || (lat > 0.3 && lane < 26));
+      let goOut = out > 24 && (stuckT > 0.7 || (lat > 0.3 && lane < 26));
+      // only onto road: the out lane checked a little ahead before swinging out, and kept checked while out
+      if (goOut && roadOk) {
+        const rx = -Math.cos(heading) * 3.4, rz = Math.sin(heading) * 3.4, fx = Math.sin(heading), fz = Math.cos(heading);
+        goOut = roadOk(pos.x + rx + fx * 8, pos.z + rz + fz * 8) && (lat > 0.3 || (roadOk(pos.x + rx + fx * 2, pos.z + rz + fz * 2) && roadOk(pos.x + rx + fx * 16, pos.z + rz + fz * 16)));
+        if (!goOut && lat <= 0.3) stuckT = 0; // (try again in a moment)
+      }
       lat += Math.max(-2.4 * dt, Math.min(2.4 * dt, (goOut ? 3.4 : 0) - lat));
       if (lat > 0.3 && !goOut && lane < 9) lat = Math.max(lat, 1.5); // (don't tuck back in on top of it)
       ahead = carAhead();
@@ -225,7 +239,8 @@ export function createPursuer({ scene, controllerManager, traffic = () => null, 
       // between bumper taps it sits back; a tap closes right up (the player's car and this one are solid: js/vehicle-solids.js)
       if (R.phaseT <= 0) { R.phase = R.phase === 1 ? 0 : (Math.random() < 0.35 + 0.65 * R.intensity ? 1 : 0); R.phaseT = R.phase ? 1.4 + Math.random() : (3 + Math.random() * 2.5) * (1.8 - 0.8 * R.intensity); }
       gapStop = R.phase === 1 ? 4.4 + extraGap * 0.5 : Math.max(STOP, 11 - 4 * R.intensity) + extraGap;
-      R.free = false;
+      // back from steering freely (a side or front role)
+      if (R.free) { R.free = false; rejoin(); }
       return false;
     }
     if (!inCar || mine < 3) { R.free = false; return false; }

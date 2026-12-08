@@ -27,11 +27,11 @@ export function createCombat({ cm, cast, trafficSystem, trace, fx, world }) {
   const free = (x, z, r = 0.5) => cm.nearColliders(x, z, r).every((c) => !(x > c.minX - r && x < c.maxX + r && z > c.minZ - r && z < c.maxZ + r && (c.minY ?? 0) - (c.groundY ?? 0) < 2 && (c.maxY === undefined || c.maxY > 0.3)));
 
   /** One armed hostile at (x, z) */
-  function spawn({ x, z, weapon = 'pistol', model, hp = 90, heading = 0, sight, aggro = false }) {
+  function spawn({ x, z, weapon = 'pistol', model, hp = 90, heading = 0, sight, aggro = false, tint = 0 }) {
     const id = model || MODELS[serial % MODELS.length];
     const g = { kind: 'gunman', key: `gunman${serial++}`, model: id, x, z, y: groundAt(x, z), heading, yaw: heading, pitch: 0, weapon, hp, maxHp: hp, dead: false,
       placed: true, alert: !!aggro, sees: false, seeT: Math.random() * 0.3, lastSeen: 0, react: 0, phase: 'idle', phaseT: 0, shots: 0, shotT: 0, strafe: Math.random() < 0.5 ? 1 : -1,
-      strafeT: rand(1, 2.5), speed: 0, aiming: false, fired: false, hurtT: 0, deadT: 0, sight: sight || WEAPON_BY_ID[weapon].npc.sight, visible: false, shotsFired: 0, held: null };
+      strafeT: rand(1, 2.5), speed: 0, aiming: false, fired: false, hurtT: 0, deadT: 0, sight: sight || WEAPON_BY_ID[weapon].npc.sight, visible: false, shotsFired: 0, held: null, tint };
     cast?.preload?.([id]);
     list.push(g);
     return g;
@@ -51,6 +51,13 @@ export function createCombat({ cm, cast, trafficSystem, trace, fx, world }) {
   function clear() {
     for (const g of list) cast?.setGunman(g.key, g.model, null);
     list.length = 0;
+  }
+  /** Take one gunman away at once (hidden, out of the fight) */
+  function remove(g) {
+    const i = list.indexOf(g);
+    if (i < 0) return;
+    cast?.setGunman(g.key, g.model, null);
+    list.splice(i, 1);
   }
   function hurt(g, dmg, fromX, fromZ) {
     if (g.dead) return;
@@ -120,7 +127,7 @@ export function createCombat({ cm, cast, trafficSystem, trace, fx, world }) {
       if (g.dead) {
         g.deadT += dt;
         if (g.deadT > 45) { cast?.setGunman(g.key, g.model, null); list.splice(i, 1); continue; }
-        g.visible = !!cast?.setGunman(g.key, g.model, { x: g.x, y: g.y, z: g.z, heading: g.heading, dead: true, weapon: g.weapon, vest: g.biker, officer: !!g.cop, dt });
+        g.visible = !!cast?.setGunman(g.key, g.model, { x: g.x, y: g.y, z: g.z, heading: g.heading, dead: true, weapon: g.weapon, vest: g.biker, officer: !!g.cop, tint: g.tint, dt });
         continue;
       }
       if (g.mounted) { g.fired = false; continue; } // riding a bike: js/bikies.js moves and draws him until he gets off
@@ -187,15 +194,23 @@ export function createCombat({ cm, cast, trafficSystem, trace, fx, world }) {
       g.y = groundAt(g.x, g.z);
       const pitch = engaged ? Math.atan2(P.y + 1.1 - (g.y + 1.45), Math.max(1, d)) : 0;
       const r2 = cast?.setGunman(g.key, g.model, { x: g.x, y: g.y, z: g.z, heading: g.heading, speed: g.speed, weapon: g.weapon, armed: g.cop ? !!g.cop.fire : true,
-        aiming: g.aiming && engaged, vest: g.biker, officer: !!g.cop, yaw: g.heading, pitch, fire: g.fired, hurt: g.hurtT > 0, dt });
+        aiming: g.aiming && engaged, vest: g.biker, officer: !!g.cop, tint: g.tint, yaw: g.heading, pitch, fire: g.fired, hurt: g.hurtT > 0, dt });
       g.visible = !!r2;
       g.held = r2?.held || null;
       g.muzzle = r2?.muzzle ? { x: r2.muzzle.x, y: r2.muzzle.y, z: r2.muzzle.z } : null;
     }
   }
 
+  /** One shot at the player from muzzle m with no gunman behind it (a drive-by from a car window, js/rival.js): the same
+   *  traced bullet as a gunman's, the weapon's npc numbers overridden by `opts` (e.g. a lower dmg) */
+  function shootFrom(m, weapon, opts = {}) {
+    const P = world.player(), w = WEAPON_BY_ID[weapon];
+    if (P.dead || world.holdFire()) return;
+    shoot({ x: m.x, z: m.z, hurtT: 0 }, m, { x: P.x, y: P.y + (P.inCar ? 0.8 : 1.15), z: P.z, speed: P.speed, inCar: P.inCar }, w, { ...w.npc, ...opts });
+  }
+
   return {
-    list, spawn, spawnGroup, clear, hurt, blast, update,
+    list, spawn, spawnGroup, clear, remove, hurt, blast, update, shootFrom,
     get alive() { return list.filter((g) => !g.dead).length; },
     /** For checks */
     debug() { return list.map((g) => ({ key: g.key, x: g.x, z: g.z, hp: g.hp, dead: g.dead, alert: g.alert, sees: g.sees, phase: g.phase, aiming: g.aiming, visible: g.visible, held: g.held, shots: g.shotsFired })); }
