@@ -17,7 +17,8 @@ import { terrainRange } from './terrain.js';
 //  - Southern Cross Station: the dune roof on its columns.
 //  - St Patrick's Cathedral: nave, transepts, apse and the three spires.
 //  - Marvel Stadium: the bowl, the roof open over the field, its two arched trusses, the corner ramps, the signs.
-//  - Melbourne Central: the podium, the glass cone and Coop's Shot Tower inside it.
+//  - Melbourne Central: the podium, the glass cone and Coop's Shot Tower inside it, the 211 m tower with its pyramid crown
+//    and the station's entrance on Swanston St.
 //  - Rod Laver Arena: the round arena, its glazed band, the ribbed dome with the retractable leaves, the blue eave ring.
 //  - Federation Square: its buildings in the triangle-grid cladding, the Atrium, the shards, the deck and the big screen.
 //
@@ -35,12 +36,13 @@ const DEFS = [
   { id: 'stpatricks', site: "St Patrick's Cathedral", file: 'st-patricks', yaw: 0.418, ring: true, height: 106 },
   // (the surveyed stadium, centred on the site: its concourse deck around it stays)
   { id: 'marvel', site: 'Marvel Stadium', file: 'marvel-stadium', yaw: 0, ring: true, height: 57, replaces: [[-1618, -438.1]] },
-  // the surveyed 66 m block is the whole centre: the podium (24 m) takes its outline, the cone its middle; the 211 m
-  // Melbourne Central tower in its west corner stays
-  { id: 'melbcentral', site: 'Shot Tower', file: 'melbourne-central', yaw: 0, replaces: [[-118.2, -629.6]],
+  // the surveyed 66 m block is the whole centre: the podium (24 m) takes its outline, the cone its middle; the surveyed
+  // 211 m tower in its north-west corner becomes the model's own tower (with its crown)
+  { id: 'melbcentral', site: 'Shot Tower', file: 'melbourne-central', yaw: 0, replaces: [[-118.2, -629.6], [-198, -617]],
     parts: [{ outer: [[-216, -674], [-20, -674], [-20, -668], [-22, -667], [-22, -659], [-26, -659], [-25, -639], [-69, -639], [-69, -614],
       [-78, -614], [-78, -598], [-92, -598], [-92, -584], [-192, -584], [-162, -614], [-163, -622]], world: true, top: 25.2 },
-    { box: [-15.5, 15.5, -15.5, 15.5], top: 66 }] },
+    { box: [-15.5, 15.5, -15.5, 15.5], top: 66 },
+    { outer: [[-127.5, -8.3], [-98, 22.2], [-70.5, -4.3], [-70.5, -11.3], [-101.5, -40.8], [-127.5, -13.8]], top: 206 }] },
   { id: 'rla', site: 'Rod Laver Arena', file: 'rod-laver-arena', yaw: 0, ring: true, height: 30, replaces: [[777.9, 989.4]] },
   { id: 'fedsq', site: 'Federation Square', file: 'federation-square', yaw: 0, ground: 'abs', partsFile: 'federation-square.colliders.json',
     replaces: [[28, 261.5], [71.5, 264.25], [45.25, 358], [121.5, 366.75], [123, 280], [163.25, 298.25], [161.75, 337.5], [163, 365.75], [207, 314], [208.75, 395.5]] }
