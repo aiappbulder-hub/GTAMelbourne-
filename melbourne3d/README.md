@@ -56,10 +56,18 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
 
 - **The rival** (`js/rival.js`): Snake, a rival crew's driver, comes after the player in free roam in a black Comodo
   (first about 2 minutes in, then every 3-5 minutes). He follows the route the player drove (`js/pursuit.js`, with
-  `overtake: true` so he swings out round stopped traffic), tails and rams, and when the player stops he gets out with a
-  gun (`js/combat.js`). Kill him for $400, or stay 280 m clear for 12 s to lose him; jobs, cut scenes, police stars and the
-  helicopter call him off. One car and one gunman, about 0.003 ms of script a frame. `?norival` turns him off;
-  `window.__city.rival.spawnNow()` brings him at once; `tools/melbourne/test-rival.cjs` checks it.
+  `overtake: true` so he swings out round stopped traffic, only where the out lane is road), tails and rams, and now and
+  then pulls level for a drive-by: DRIVE-BY flashes on his HUD tag and a line warns a second before three pistol shots
+  (5 hp each at most, traced like any gunman's: `combat.shootFrom`). When the player stops he gets out of his driver's
+  (right-hand) door with a gun (`js/combat.js`), in a black suit and gloves (`tint` on a gunman, `js/people.js`); drive
+  off while he's by his car and he gets back in. A player on foot is followed only along the road (footpath steps are
+  left off his route): he pulls up at the kerb and comes on foot. A red blip on the minimap and the full map
+  (`extraIcons` kind `blip`, `js/nyc-map.js`), his engine in the city audio (`extraMotors`, `js/audio-sources.js`) and a
+  synthesised tyre squeal when he swings out or brakes hard. His tag sits under the wanted stars, below the speedo while
+  driving, and higher up on a phone. Kill him for $400, or stay 280 m clear for 12 s to lose him; jobs, cut scenes, police
+  stars and the helicopter call him off. One car and one gunman; his own update is about 0.003 ms a frame. `?norival`
+  turns him off; `window.__city.rival.spawnNow()` brings him at once (`driveByNow()` for the drive-by);
+  `tools/melbourne/test-rival.cjs` checks it all.
 - **Bikies** (`js/bikies.js`): a pack of 4-6 chopper riders rides the main roads in free roam (one pack at a time, every few
   minutes, never during a job). A virtual leader follows the road network's lanes and each bike follows its trail in a
   staggered formation. Shoot at them, hit one, punch one or ram a bike and the pack turns hostile: they pull up, get off and
