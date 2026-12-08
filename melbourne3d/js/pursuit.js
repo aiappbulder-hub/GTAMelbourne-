@@ -17,7 +17,9 @@ const STOP = 8; // never closer than this
 // steering roles (side / front) steer clear of each other instead of piling into the same spot
 const LIVE = new Set();
 
-export function createPursuer({ scene, controllerManager, traffic = () => null, routeFrom = null, overtake = false }) {
+// crumbOk(x, z): whether a point the player has reached goes on the trail (the rival skips a player's footpath steps);
+// roadOk(x, z): whether a point is on the roadway (an overtake only swings out onto road)
+export function createPursuer({ scene, controllerManager, traffic = () => null, routeFrom = null, overtake = false, crumbOk = null, roadOk = null }) {
   const models = new Map();
   async function loadModel(file, color) {
     if (file === 'police') { // Victoria Police cruiser from Red Clay Chase's (js/rcc-police.js)
@@ -174,7 +176,7 @@ export function createPursuer({ scene, controllerManager, traffic = () => null, 
     // drop a trail point wherever the player has got to
     const p = player().position;
     const last = trail.length ? trail[trail.length - 1] : pos;
-    if (Math.hypot(p.x - last.x, p.z - last.z) >= CRUMB) trail.push({ x: p.x, y: p.y, z: p.z });
+    if (Math.hypot(p.x - last.x, p.z - last.z) >= CRUMB && (!crumbOk || crumbOk(p.x, p.z))) trail.push({ x: p.x, y: p.y, z: p.z });
     if (!car) return;
     if (roleDrive(dt)) return;
     // how fast: its top speed, less for a bend ahead, less again if it's caught up or there's a car in front
@@ -190,7 +192,13 @@ export function createPursuer({ scene, controllerManager, traffic = () => null, 
     if (overtake) {
       const lane = carAhead(0), out = carAhead(3.4);
       stuckT = lane < 16 && v < 6 ? stuckT + dt : Math.max(0, stuckT - dt);
-      const goOut = out > 24 && (stuckT > 0.7 || (lat > 0.3 && lane < 26));
+      let goOut = out > 24 && (stuckT > 0.7 || (lat > 0.3 && lane < 26));
+      // only onto road: the out lane checked a little ahead before swinging out, and kept checked while out
+      if (goOut && roadOk) {
+        const rx = -Math.cos(heading) * 3.4, rz = Math.sin(heading) * 3.4, fx = Math.sin(heading), fz = Math.cos(heading);
+        goOut = roadOk(pos.x + rx + fx * 8, pos.z + rz + fz * 8) && (lat > 0.3 || (roadOk(pos.x + rx + fx * 2, pos.z + rz + fz * 2) && roadOk(pos.x + rx + fx * 16, pos.z + rz + fz * 16)));
+        if (!goOut && lat <= 0.3) stuckT = 0; // (try again in a moment)
+      }
       lat += Math.max(-2.4 * dt, Math.min(2.4 * dt, (goOut ? 3.4 : 0) - lat));
       if (lat > 0.3 && !goOut && lane < 9) lat = Math.max(lat, 1.5); // (don't tuck back in on top of it)
       ahead = carAhead();

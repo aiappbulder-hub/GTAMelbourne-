@@ -97,6 +97,8 @@ class CityAudioSources {
     this.sirens = new NearestSources(2);
     this.people = new NearestSources(6);
     this.signals = new NearestSources(2);
+    // engines driven by game code rather than the traffic (the rival's car, js/rival.js): { on, x, y, z, speed (m/s), acc, heading, kind }
+    this.extraMotors = [];
     this.snapshot = {
       motors: this.motors.items, sirens: this.sirens.items,
       people: this.people.items, signals: this.signals.items, traffic: 0, motion: 0
@@ -206,6 +208,10 @@ class CityAudioSources {
         car.v, roadLoad(car.v, car.acc, 1.6), car.yaw, false, false, seedAt(2000 + i), car.v < 0.5);
     }
     this.snapshot.traffic = unit(this.snapshot.traffic / 16);
+    for (let i = 0; i < this.extraMotors.length; i++) {
+      const m = this.extraMotors[i];
+      if (m.on) this.motor(m, m.kind || 'sedan', m.x, m.y + 0.7, m.z, m.speed, roadLoad(m.speed, m.acc || 0, 3), m.heading, false, false, seedAt(3000 + i), false, m.gain ?? 1);
+    }
 
     for (let i = 0; i < this.peds.length; i++) {
       const ped = this.peds[i];

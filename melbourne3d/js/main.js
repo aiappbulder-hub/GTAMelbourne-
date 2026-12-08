@@ -966,7 +966,7 @@ async function initApp() {
   const bikies = gameplay ? (await import('./bikies.js')).createBikies({ scene, trafficSystem, controllerManager, gameplay, missionSystem, cameraSystem, audioSystem, cast: castSystem }) : null;
   if (bikies) { gameplay.bikies = bikies; window.__city.bikies = bikies; scene.add(bikies.group); }
   // Snake, a rival crew's driver who now and then comes after you in free roam (js/rival.js)
-  const rival = gameplay ? (await import('./rival.js')).createRival({ scene, controllerManager, trafficSystem, gameplay, missionSystem, wanted }) : null;
+  const rival = gameplay ? (await import('./rival.js')).createRival({ scene, controllerManager, trafficSystem, gameplay, missionSystem, wanted, mapSystem, audioSystem }) : null;
   window.__city.rival = rival;
   if (missionSystem && gameplay) missionSystem.attach(gameplay, trafficSystem);
   // The heliport by Crown, with the player's helicopter parked on it (js/helipad.js)
