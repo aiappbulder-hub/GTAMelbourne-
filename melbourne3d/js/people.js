@@ -51,7 +51,7 @@ const UPPER_BONES = /^(Spine|Spine1|Spine2|Neck|Head|(Left|Right)(Shoulder|Arm|F
 const TALK_URL = new URL('talk-clips.glb', ARA_BASE);
 const TALK_KEYS = { 'UAL talk': ['talk', 'talk_cool', 'talk_assured', 'talk_angry', 'talk_excited', 'talk_nervous'], 'UAL fold arms': ['listen', 'listen_angry'],
   'UAL yes': ['nod'], 'UAL no': ['deny', 'no'], 'UAL phone': ['phone'], 'UAL sit talk': ['sit_talk'], 'UAL rail call': ['call'] };
-const JOG_STRIDE = 5.75 * 0.9167, SPRINT_STRIDE = 7.2 * 0.6667; // metres a left-foot cycle covers (the planted foot's speed on Ara's legs, tools/ara/run-sheet.html)
+const JOG_STRIDE = 5.75 * 0.866, SPRINT_STRIDE = 7.2 * 0.6667; // metres a left-foot cycle covers (the planted foot's speed on Ara's legs, tools/ara/run-sheet.html)
 // Recoil per weapon: how far the muzzle flips up (rad), the gun is pulled back (m) and the torso rocks back (rad) at a shot
 const RECOIL = { pistol: { rise: 0.17, back: 0.05, torso: 0.07 }, uzi: { rise: 0.06, back: 0.035, torso: 0.035 }, shotgun: { rise: 0.3, back: 0.13, torso: 0.17 },
   m4: { rise: 0.09, back: 0.055, torso: 0.07 }, rocket: { rise: 0.36, back: 0.17, torso: 0.22 } };
