@@ -20,12 +20,19 @@ const DEFAULT_VIEWS = [
   const views = vs.length ? vs : DEFAULT_VIEWS;
   const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
   const ctx = await b.newContext({ viewport: { width: 960, height: 600 } });
+  // NOCLIP=1: hide EXT_clip_control, as Safari and Firefox do, so three falls back from the reversed depth buffer
+  if (process.env.NOCLIP) await ctx.addInitScript(() => {
+    const ge = WebGL2RenderingContext.prototype.getExtension, gs = WebGL2RenderingContext.prototype.getSupportedExtensions;
+    WebGL2RenderingContext.prototype.getExtension = function (n) { return /clip_control/i.test(n) ? null : ge.call(this, n); };
+    WebGL2RenderingContext.prototype.getSupportedExtensions = function () { return (gs.call(this) || []).filter((n) => !/clip_control/i.test(n)); };
+  });
   const p = await ctx.newPage();
   const errs = []; p.on('pageerror', (e) => errs.push(e.message.slice(0, 160)));
+  p.on('console', (m) => { if (/\[init\]|\[overlaps\]/.test(m.text())) console.log(m.text().slice(0, 900)); });
   await p.goto('http://localhost:' + (process.env.PORT || 8765) + '/melbourne3d/index.html?webgl&nointro&nofilm' + (process.env.Q || ''), { timeout: 120000 });
   await p.waitForFunction(() => window.__city && __city.gameplay, null, { timeout: 480000 });
   await p.waitForTimeout(6000);
-  console.log(JSON.stringify(await p.evaluate(() => ({ reversedDepth: __city.renderer.reversedDepthBuffer, near: __city.cameraSystem.camera.near, far: __city.cameraSystem.camera.far }))));
+  console.log(JSON.stringify(await p.evaluate(() => ({ reversedDepth: __city.renderer.reversedDepthBuffer, logDepth: __city.renderer.logarithmicDepthBuffer, near: __city.cameraSystem.camera.near, far: __city.cameraSystem.camera.far }))));
   for (const v of views) {
     const [name, pos, look] = v.split(':');
     const P = pos.split(',').map(Number), L = look.split(',').map(Number);

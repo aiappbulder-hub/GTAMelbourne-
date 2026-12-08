@@ -10,6 +10,7 @@ const { chromium } = require('playwright');
   const ctx = await b.newContext({ viewport: { width: 480, height: 300 } });
   const p = await ctx.newPage();
   const errs = []; p.on('pageerror', (e) => errs.push(e.message.slice(0, 160)));
+  p.on('console', (m) => { if (/\[init\]|\[overlaps\]/.test(m.text())) console.log(m.text().slice(0, 600)); });
   await p.goto('http://localhost:' + (process.env.PORT || 8765) + '/melbourne3d/index.html?webgl&nointro&nofilm' + (process.env.Q || ''), { timeout: 120000 });
   await p.waitForFunction(() => window.__city && __city.gameplay, null, { timeout: 480000 });
   console.log('loaded', Math.round((Date.now() - T0) / 1000) + 's');
@@ -36,7 +37,8 @@ const { chromium } = require('playwright');
       const g = o.geometry, P = g.attributes.position, I = g.index, n = I ? I.count : P.count, e = o.matrixWorld.elements;
       const W = (vi, off) => { const x = P.getX(vi), y = P.getY(vi), z = P.getZ(vi);
         v[off] = e[0] * x + e[4] * y + e[8] * z + e[12]; v[off + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]; v[off + 2] = e[2] * x + e[6] * y + e[10] * z + e[14]; };
-      const name = (o.name || '') + '|' + (o.material?.name || '') + '|' + (o.parent?.name || '');
+      const mc = o.material && !Array.isArray(o.material) && o.material.color ? '#' + o.material.color.getHexString() : '';
+      const name = (o.name || '') + '|' + (o.material?.name || mc) + '|' + (o.parent?.name || '');
       for (let t = 0; t + 2 < n; t += 3) {
         W(I ? I.getX(t) : t, 0); W(I ? I.getX(t + 1) : t + 1, 3); W(I ? I.getX(t + 2) : t + 2, 6);
         const minX = Math.min(v[0], v[3], v[6]), maxX = Math.max(v[0], v[3], v[6]), minZ = Math.min(v[2], v[5], v[8]), maxZ = Math.max(v[2], v[5], v[8]);
@@ -70,7 +72,7 @@ const { chromium } = require('playwright');
     out.samples = S.length; out.noRail = S.filter((s) => s.rail === -Infinity).length; out.noGround = S.filter((s) => s.ground === -Infinity && s.rail > -Infinity).length;
     const bad = ok.filter((s) => s.ground > s.rail - 0.005).sort((a, b) => (b.ground - b.rail) - (a.ground - a.rail));
     out.buried = bad.length; out.buried5cm = bad.filter((s) => s.ground - s.rail > 0.05).length;
-    out.byName = {}; for (const s of bad) out.byName[s.gname] = (out.byName[s.gname] || 0) + 1;
+    out.byName = {}; for (const s of bad) { const k = s.gname + ' ' + (s.ground - s.rail > 0.1 ? '>10cm' : '<10cm'); out.byName[k] = (out.byName[k] || 0) + 1; }
     const worst = [];
     for (const s of bad) { if (worst.length >= 40) break; if (worst.some((w) => Math.hypot(w.x - s.x, w.z - s.z) < 40)) continue; worst.push({ x: +s.x.toFixed(1), z: +s.z.toFixed(1), rail: +s.rail.toFixed(3), ground: +s.ground.toFixed(3), d: +(s.ground - s.rail).toFixed(3), g: s.gname }); }
     out.worst = worst;

@@ -130,6 +130,9 @@ async function initApp() {
   };
 
   await renderer.init();
+  // (WebGL without EXT_clip_control gets no reversed depth: its 24-bit fallback resolves ~17 cm at 1 km from a 0.35 m near
+  // plane, and roofs, paint and contact shadows flickered against the surfaces under them. Logarithmic depth instead.)
+  if (!renderer.reversedDepthBuffer) renderer.logarithmicDepthBuffer = true;
   markInit('renderer');
 
   // 2. Scene, atmosphere and lighting
@@ -272,6 +275,7 @@ async function initApp() {
     .map((name) => scene.getObjectByName(name))
     .filter(Boolean);
   setupSceneCulling(scene, cullingRoots, lightingSystem.sunLight.shadow, ['Trams'].map((n) => scene.getObjectByName(n)).filter(Boolean));
+  if (tramSystem) { const raised = tramSystem.settleRails(); markInit(`railsSettled(${raised})`); } // the rails onto the rendered ground (js/trams.js)
 
   // Initialize static world matrices once, including the chunks and shadow proxies created above.
   // Crowd, tree and building-detail animation changes instance/pose buffers, not Object3D transforms.

@@ -5,6 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GEO } from './geodata.js';
 import { Q } from './quality.js';
 import { freewayClearance } from './freeway-footprint.js';
+import { groundIndexFor } from './ground-index.js';
 
 // Melbourne's trams (js/melbourne-geodata.js `trams` and `tramTracks`, from OpenStreetMap):
 // - the rails of every at-grade track, as pairs of steel strips set into the road, and the overhead wire above them;
@@ -88,6 +89,38 @@ function buildTracks(group) {
   wireMesh.name = 'TramWires';
   group.add(wireMesh);
   return { rails: rails.length / 18, wires: wires.length / 6 };
+}
+
+// The rails are draped on the bare terrain, but the city's rendered ground is not always the terrain: OSM's tracks run a
+// few metres off the Hoddle Grid's measured street lines (Collins St east of Russell St, La Trobe St), cut kerb corners
+// on their curves and cross plazas and medians, where the footpath's paving stands 0.22-0.4 m up and buried them; and a
+// big triangle of the adaptively draped road deck can sit a few centimetres over the terrain in a hollow. Once the
+// ground is draped (main.js, after the scene's culling has cut it into tiles), every rail vertex is raised to the
+// rendered surface under it (js/ground-index.js: the city grid's deck, kerb islands, paving and parks, within 0.8 m of
+// the terrain, so not a freeway deck or a roof), so a rail crossing paving lies set into it, as in the Bourke St Mall.
+// Returns how many vertices were raised.
+function settleRails(scene) {
+  const maxHit = groundIndexFor(scene);
+  if (!maxHit) return 0;
+  const UP = RAIL_Y + 0.03; // the rail's top over the ground it was draped on (drapeGeometry's lift)
+  let raised = 0;
+  const done = new Set();
+  scene.traverse((o) => {
+    if (o.name !== 'TramRails' || !o.isMesh || done.has(o.geometry.attributes.position)) return;
+    done.add(o.geometry.attributes.position);
+    o.updateWorldMatrix(true, false);
+    const P = o.geometry.attributes.position, A = P.array, S = P.itemSize, e = o.matrixWorld.elements;
+    const dy = e[13]; // (the chunks are in world space, at most translated)
+    let changed = false;
+    for (let i = 0; i < P.count; i++) {
+      const x = A[i * S] + e[12], y = A[i * S + 1] + dy, z = A[i * S + 2] + e[14];
+      const base = y - UP;
+      const g = maxHit(x, z, base - 0.3, base + 0.8);
+      if (g > base + 0.004) { A[i * S + 1] = g + UP - dy; raised++; changed = true; }
+    }
+    if (changed) { P.needsUpdate = true; o.geometry.computeBoundingBox(); o.geometry.computeBoundingSphere(); }
+  });
+  return raised;
 }
 
 // One geometry per material, in the tram's own frame (the model is 13 m long along z)
@@ -284,5 +317,5 @@ export async function createTramSystem(scene) {
     }
     return out;
   }
-  return { group, update, trams, lines, footprints };
+  return { group, update, trams, lines, footprints, settleRails: () => settleRails(scene) };
 }
