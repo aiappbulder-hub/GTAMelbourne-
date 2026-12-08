@@ -125,6 +125,12 @@ them; the rest of the game is GPL-3.0).
   geometry modelled on the real bowl (Yuncken Freeman, 1959). Sited on the "Sidney Myer Music Bowl Reserve" park outline from
   OpenStreetMap (© OpenStreetMap contributors, ODbL). No third-party assets or code.
 
+## Rail overpasses (js/rail-overpasses.js, js/rail-overpass-data.js)
+
+- Built for this game: the girder decks, piers, abutments, bluestone embankments, tracks and masts are procedural geometry
+  and TSL materials. Where the railway crosses the streets, its tracks and their names: OpenStreetMap (© OpenStreetMap
+  contributors, ODbL), by `tools/melbourne/build-rail-overpasses.mjs`. No third-party assets or code.
+
 ## Red Clay Chase (js/pursuit.js, js/wanted.js, js/car-damage.js, js/rcc-cars.js)
 
 - Project: Red Clay Chase by noclipepe, https://github.com/noclipepe/red-clay-chase. Licence: MIT, Copyright (c) 2026 noclipepe.
@@ -179,5 +185,7 @@ and a one-way step-down of render quality when the frame rate stays low.
 Modelled for this game with **Forma** (https://github.com/wrong-nebula/forma, GPL-3.0), a headless 3D modelling tool:
 the blackjack, roulette and baccarat tables, the roulette wheel's rotor, the gaming stool, the baccarat chair, the pokie
 cabinet and the chandelier; and the landmarks in `assets/landmarks/forma/` (the Melbourne Star, State Library Victoria,
-Melbourne Town Hall, Southern Cross Station's roof, St Patrick's Cathedral; scripts in `tools/forma/landmarks/`). Only the tool was used (no Forma code is in the game); the source scripts are in
+Melbourne Town Hall, Southern Cross Station's roof, St Patrick's Cathedral, Marvel Stadium, Melbourne Central's cone with
+Coop's Shot Tower, Federation Square and Rod Laver Arena; scripts in `tools/forma/landmarks/`, the last four written out by the
+`gen_*.py` beside them from the OpenStreetMap outlines and the game's terrain). Only the tool was used (no Forma code is in the game); the source scripts are in
 `tools/forma/*.forma`, and `forma eval --scene --out ../../assets/casino/<name>.glb <name>.forma` rebuilds each one.

@@ -10,9 +10,8 @@ shadows, screen-space reflections, bloom and a filmic grade.
 
 1. **Data in Melbourne, in the engine's formats.** *(done: see below)*
 2. **The engine on Melbourne.** *(running: see "The city switch")* Still to do: join the suburbs' road networks to the
-   CBD's everywhere (St Kilda Rd and Kings Way don't connect yet), Melbourne street furniture in place of New York's
-   (subway entrances, steam stacks, hot-dog carts are parked off the map), laneways inside the grid, and the minimap's
-   water and labels.
+   CBD's everywhere (St Kilda Rd and Kings Way don't connect yet) and laneways inside the grid. (Melbourne's street
+   furniture has replaced New York's: see "Street furniture"; the minimap: see "Minimap / radar".)
 3. **Melbourne's own pieces:** trams on the real routes, Flinders Street Station, Eureka, the MCG and the other
    landmarks, the bridges over the Yarra, and the freeways (CityLink and the West Gate run on viaducts and in tunnels,
    so they are left out of the at-grade road graph for now).
@@ -52,14 +51,23 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
 
 ## Game
 
+- **Car models** (`models/custom/*.json`, built by `tools/make_models.py` in Blender: `pip install bpy`, then `python tools/make_models.py <outdir>` and copy the car .json files over; the tram and the old car are not rebuilt by it): lofted bodies with a rounded rocker, swage line and plan-view curve, tyres with sidewalls on dished rims (spokes, centre cap, brake disc and red calliper), headlights in dark housings with projector lamps and a DRL strip, red tail-light lenses with a brake bar and amber indicators, Victorian plates (navy on white, VICTORIA across the top; fictional plate text), mirrors and glass you can see the cabin through. Everything but the four `wheel-*` nodes is joined into one `body` node (a primitive per material), about 39 draw calls and 8-10k triangles a car (it was 77-141 draw calls and 12-15k). Names the code relies on are kept: the `Body` paint material (recoloured), `Glass` (the police light bar sits on it), `Livery-Yellow` (police.js), and the wheel nodes with their origins on the axles.
 - **Car handling** (`js/vehicle-specs.js`): every player car has a spec modelled on a comparable real car (taxi = Camry, Barrina = Golf GTI, Comodo = Commodore SS, police = Falcon XR6 Turbo, ute = Ranger, Territorial = Carnival van, Roadster = BMW Z4, Clubbie = Audi R8), tuned so 0-100 on the speedo and the 100-0 braking distance match its road-test figures (braking scaled by the speedo factor, see the file's header). Weight transfer: the nose dips under braking, the tail squats on the throttle and the body rolls out of corners (more in the ute and van). Rain cuts tyre grip 30% and brake bite 35% (`roadState.wet`, set by the weather in `js/lighting.js`). **Space is the handbrake**: the wheels lock and the tail steps out in a corner. `tools/melbourne/test-handling.cjs` checks each car (`measure-handling.cjs` prints the figures).
 
 - **The rival** (`js/rival.js`): Snake, a rival crew's driver, comes after the player in free roam in a black Comodo
   (first about 2 minutes in, then every 3-5 minutes). He follows the route the player drove (`js/pursuit.js`, with
-  `overtake: true` so he swings out round stopped traffic), tails and rams, and when the player stops he gets out with a
-  gun (`js/combat.js`). Kill him for $400, or stay 280 m clear for 12 s to lose him; jobs, cut scenes, police stars and the
-  helicopter call him off. One car and one gunman, about 0.003 ms of script a frame. `?norival` turns him off;
-  `window.__city.rival.spawnNow()` brings him at once; `tools/melbourne/test-rival.cjs` checks it.
+  `overtake: true` so he swings out round stopped traffic, only where the out lane is road), tails and rams, and now and
+  then pulls level for a drive-by: DRIVE-BY flashes on his HUD tag and a line warns a second before three pistol shots
+  (5 hp each at most, traced like any gunman's: `combat.shootFrom`). When the player stops he gets out of his driver's
+  (right-hand) door with a gun (`js/combat.js`), in a black suit and gloves (`tint` on a gunman, `js/people.js`); drive
+  off while he's by his car and he gets back in. A player on foot is followed only along the road (footpath steps are
+  left off his route): he pulls up at the kerb and comes on foot. A red blip on the minimap and the full map
+  (`extraIcons` kind `blip`, `js/nyc-map.js`), his engine in the city audio (`extraMotors`, `js/audio-sources.js`) and a
+  synthesised tyre squeal when he swings out or brakes hard. His tag sits under the wanted stars, below the speedo while
+  driving, and higher up on a phone. Kill him for $400, or stay 280 m clear for 12 s to lose him; jobs, cut scenes, police
+  stars and the helicopter call him off. One car and one gunman; his own update is 0.001-0.05 ms a frame (measured in the test). `?norival`
+  turns him off; `window.__city.rival.spawnNow()` brings him at once (`driveByNow()` for the drive-by);
+  `tools/melbourne/test-rival.cjs` checks it all.
 - **Bikies** (`js/bikies.js`): a pack of 4-6 chopper riders rides the main roads in free roam (one pack at a time, every few
   minutes, never during a job). A virtual leader follows the road network's lanes and each bike follows its trail in a
   staggered formation. Shoot at them, hit one, punch one or ram a bike and the pack turns hostile: they pull up, get off and
@@ -76,6 +84,28 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
   the marker to start. Saves are unchanged.
 - **Area cards** (`js/area-cards.js`): entering a new district fades its name in bottom-right for ~3 s (it must hold ~1.2 s,
   so borders don't flicker).
+- **Minimap / radar** (`js/nyc-map.js` `renderMinimap`, test `tools/melbourne/test-minimap.cjs`): GTA-style, it turns
+  with the camera (what is ahead on screen is up on the radar), the player a little below the middle, an **N** on the
+  rim towards true north. The ground is drawn from the same data as the 3D city: the land is `GEO.landOuter` with
+  `GEO.waterOutlines` cut out (the Yarra, Victoria Harbour, the Maribyrnong and the lakes as rendered, Port Phillip Bay
+  outside the coast), every street of `GEO.roads` along its centreline at its real width (arterials lighter: the same
+  centrelines the GPS and the traffic use, so the arrow sits on the street being driven, CBD to Spotswood), the Yarra's
+  road and foot bridges (`js/bridges.js`), and the freeways (`js/freeway-data.js`: CityLink, the West Gate, their ramps
+  and the Bolte and West Gate Bridges) in amber on a dark casing, tunnels dashed. Parks, kerb islands and building
+  footprints sit under them. Closer on foot, a little further out at speed, further still in the helicopter. Street
+  names stay upright as it turns. Backed at the device pixel ratio (up to 3) for crisp lines; the ground is cached in
+  a square around the player and only the turn is drawn each frame (~30 Hz). The full map (**M**) uses the same layers
+  and shows the western suburbs' and the bay's names.
+  - **Blips** (for other modules, e.g. the rival): `map.addBlip(id, { x, z, kind, color, icon, edge, size })` returns
+    the id; `map.updateBlip(id, { x, z })` moves it (adds it if missing); `map.removeBlip(id)`. `kind` picks the colour:
+    `'enemy'`/`'target'` red, `'rival'` red with a white ring, `'police'` flashing red/blue, `'mission'` yellow,
+    `'friend'` blue, `'pickup'` green (`color` overrides). `edge: true` keeps it on the radar's rim, towards it, while
+    it is off the radar; `icon` is one letter drawn in it. `map.addBlipSource(fn)` (returns a remover) adds a function
+    read every radar frame that returns an array of blips: the police cars on a chase are one (`js/main.js`). The map
+    object is `mapSystem` in `js/main.js` (passed to modules as `mapSystem`) and `window.__city.map`. Example:
+    `const id = mapSystem.addBlip('snake', { x, z, kind: 'rival', icon: 'S', edge: true })`, then each frame
+    `mapSystem.updateBlip('snake', { x: car.position.x, z: car.position.z })`, and `mapSystem.removeBlip('snake')`.
+    The GPS route and its waypoint stay `map.waypoint = { x, z, name }` (js/gps.js).
 - **Food delivery** (`js/delivery-job.js`): **L** starts a delivery shift (L again ends it): collect an order at a CBD restaurant (orange marker), deliver it to the blue marker before the timer ends; pay is distance plus a speed bonus. Any vehicle or on foot. `js/delivery-scooters.js` puts 2-5 delivery scooters on the CBD roads, and `js/river-path.js` a bike/foot path with cyclists along the Yarra's north bank.
 - **Rideshare** (`js/rideshare.js`): **P** in a car goes on shift (P again ends it). Stop in the green marker for a fare, then
   drive to a named spot (GPS route on the map); pay is distance plus a speed bonus, hard crashes cost stars. Cash is saved.
@@ -165,6 +195,22 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
   Library Victoria (portico and reading-room dome), Melbourne Town Hall (clock tower and portico), Southern Cross Station's
   dune roof and St Patrick's Cathedral (three spires), modelled at real size with Forma (`tools/forma/landmarks/*.forma`,
   `assets/landmarks/forma/`) and standing on their OpenStreetMap outlines, which are their colliders.
+  Three more: **Marvel Stadium** (the bowl on its OSM outline, two tiers of seats round the field, the fixed roof open
+  over the field with the two great arched trusses that carry it, the corner ramp drums, a clerestory band under the roof
+  and MARVEL STADIUM on a red band east and west); **Melbourne Central** (the 66 m surveyed block it was is now the
+  24 m podium on the same outline, with MELBOURNE CENTRAL on its Swanston and La Trobe St fronts, the glass cone over the
+  atrium, 66 m to its apex, with its steel lattice and Coop's Shot Tower inside; the 211 m Melbourne Central tower in the
+  north-west corner, dark glass between grey spandrels, a setback and a pyramid crown with lit edges and a mast; and the
+  station's entrance on Swanston St: a doorway under a glass canopy with MELBOURNE CENTRAL STATION and the blue sign); **Federation Square** (built but switched off for now, `off: true` in `js/forma-landmarks.js`, because its cladding still reads as noise from a distance; the old box model stands there meanwhile: its ten buildings on their OSM outlines: the leaning Western
+  Shard on the Flinders/Swanston corner, the second shard, ACMI, the glazed Atrium, the Ian Potter Centre, Deakin Edge
+  and the south buildings, in the triangle-grid cladding of sandstone, zinc and glass, on an ochre-paved plaza draped over the
+  ground, with the big screen on the plaza; the plaza is open to walk across and each building is its own collider).
+  And **Rod Laver Arena** (the round arena on its outline with a skirt down the slope, the glazed concourse band behind
+  white fins, the ribbed silver dome with the retractable leaves closed on their rails, a blue ring under the eave and
+  ROD LAVER ARENA over the west doors).
+  Materials named `lit_*` glow at night (signs, screens, the clerestory, the cone, the Atrium's glass), and a landmark's
+  meshes are merged by material at load (one draw call each). A landmark can name the surveyed buildings it replaces
+  (`replaces`, by centre) instead of clearing everything in its collider's box.
 - **Between jobs**: a few seconds after a job (or after the game loads) your phone rings: a card says who is calling,
   what they want and where the pink marker is (distance and compass direction). It comes up again if you stand about.
 - **New game** (toolbar): asks first, then wipes cash, progress, choices and the till and starts the story again from
@@ -198,6 +244,21 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
   `ISLAND_BOUNDS.waterLevel` (-4.6 m) and the park lakes at `lakeLevel` (-1.6 m, their own meshes); the quay walls run
   down to the water with a wet tide band, girder bridges are deeper and their piers reach the water with caps and a tide
   stain, and freeway pillars, the helipad, St Kilda pier and Arbory Afloat stand on piles in it.
+- **Rail overpasses** (`js/rail-overpasses.js`, data `js/rail-overpass-data.js` from
+  `tools/melbourne/build-rail-overpasses.mjs`): where OSM has the railway on a bridge over one of the game's streets, the
+  railway goes over it (the streets stay at grade, like every road): Dudley St, Lloyd St and Radcliffe St in the North and
+  West Melbourne yards, the Flinders Street Viaduct over Flinders St, Spencer St, Kings Way, William St and Queens Bridge
+  St, Jolimont Rd, Punt Rd, and in Footscray Napier, Nicholson, Victoria, Sims and Maribyrnong Sts, Dynon Rd and Francis St
+  (16 bridges). Parallel tracks crossing one street are one deck: steel plate girders with a ballasted slab, concrete
+  parapets, sleepers and rails, portal masts on the electrified lines and LED battens under the girders. The soffit is
+  6.2 m over the ground (the tram wires hang at 5.6 m). Round columns under a headstock stand only where the formation is
+  clear of every road, footpath, freeway and the river (the generator marks each 2 m sample); each deck end has a
+  concrete abutment and a bluestone-walled embankment that ramps down 1 in 5, cut short at the next street. Wherever a
+  building's collider stands in the way at deck height (the viaduct runs behind some Flinders St buildings), the deck
+  breaks off. Columns, abutments, embankments and decks (from the soffit up) are solid. The roads that go over the
+  railway (Dynon Rd and La Trobe St over the yards, Batman Ave, Hopkins St) are not built: there are no track corridors
+  under them. Rebuild the data after a geodata change:
+  `GEO_DATA=<osm data dir> node tools/melbourne/build-rail-overpasses.mjs`.
 - **Footbridges** (`buildFootbridge` in `js/bridges.js`, for specs with `road: 0`): Sandridge (the old rail bridge, three
   spans), Southgate (steel arch), Morell (concrete arch), Webb (the woven Docklands tube), Seafarers and Jim Stynes
   (Docklands). The Birrarung Marr bridge is left out: its 5 m deck failed the walk-and-drive checks.
@@ -341,6 +402,15 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
   in bluestone on the footpath slab, fitted row by row to the real gap between the surveyed building footprints
   (`laneGaps`), with festoon lights only where both walls stand, bins against a wall and cafe tables where it is wide
   enough. All lanes share four draw calls.
+- **Street furniture** (`js/street-furniture.js`, `js/street-signs.js`; `?nofurniture` skips the footpath pieces): CBD
+  footpaths carry timber-slat benches, green litter bins with a yellow-lidded recycling bin beside many, curved steel bike
+  hoops, drinking fountains, parking ticket machines at the kerb (charcoal, blue "P" top) and a few bike share docks
+  (a kiosk and six docks, four blue bikes); the suburbs have red-lid wheelie bins and bus shelters. Every kind is one
+  merged, vertex-coloured piece drawn instanced per 300 m cell, on the terrain, hidden beyond the tier's draw distance; none
+  are solid. Every signal mast on the Hoddle Grid carries two blue street name blades with the real names (the cross
+  street's over the traffic you are in, e.g. "Collins St" over "Swanston St"): one name atlas, one draw call for the
+  grid. Kerbs are Melbourne bluestone (cool blue-grey basalt). Tram stop platforms and shelters exist but are off by the
+  owner's choice (`?tramstops` shows them).
 - **Graphics quality** (`js/quality.js`): Picked by device on first run (phones, touch devices and weak GPUs start on Low, discrete GPUs on High) and stepped down a tier automatically if the frame rate stays under 40 for 3 s; GTAO, TRAA, HDRI lighting, PBR facades and roofs, the new trees and water are High only; **F3** toggles an FPS / draw-call overlay; the GFX menu in the toolbar picks High, Medium or Low (saved), or `?quality=`;
   dynamic resolution keeps any level playable.
 - **Melbourne, not New York:** Victoria Police chequers, PTV bus colours, Victorian plates, a Melbourne taxi, white

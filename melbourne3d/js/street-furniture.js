@@ -15,7 +15,8 @@ import { Q, QUALITY } from './quality.js';
 //     where the trams stop): a safety-zone platform with a glass shelter and a yellow/green PTV-style sign pole in the
 //     CBD, a plain stop pole on the footpath elsewhere
 //   - bus shelters on long footpath edges outside the CBD
-//   - CBD footpaths: timber-slat benches, green/silver bins, curved steel bike hoops, drinking fountains
+//   - CBD footpaths: timber-slat benches, green/silver bins with yellow-lidded recycling bins beside many, curved steel
+//     bike hoops, drinking fountains, parking ticket machines at the kerb and a few bike share docks
 //   - suburban footpaths: red-lid wheelie bins out the front of some houses
 //   ?nofurniture  skips all of it (before/after comparisons). Low places roughly 40% of the amount and draws nearer.
 const CELL = 300;
@@ -126,7 +127,42 @@ function makeBusShelter() { // local +Z = the street
   p.push(...signParts(false).map((g) => g.translate(2.1, 0, 0.3)));
   return merge(p);
 }
-const KINDS = { bench: makeBench, bin: makeBin, hoop: makeHoop, fountain: makeFountain, wheelie: makeWheelie, stopPole: makeStopPole, platform: makePlatform, shelter: makeShelter, busShelter: makeBusShelter };
+function makeRecycle() { // the yellow-lidded recycling bin that stands beside the green one
+  return merge([
+    cyl(0.25, 0.8, 0, 0.0, 0, 0x3c4246, 10), cyl(0.27, 0.08, 0, 0.8, 0, 0xf2c200, 10), cyl(0.2, 0.06, 0, 0.88, 0, DARK, 10),
+    box(0.3, 0.16, 0.02, 0, 0.55, 0.255, 0xf2c200), box(0.18, 0.03, 0.025, 0, 0.55, 0.26, DARK)
+  ]);
+}
+function makeMeter() { // a parking ticket machine: charcoal pillar, blue "P" panel on top, screen and keypad (+Z = footpath)
+  return merge([
+    box(0.42, 0.08, 0.34, 0, 0.04, 0, DARK), box(0.36, 1.32, 0.28, 0, 0.74, 0, 0x3a3f44),
+    box(0.37, 0.26, 0.29, 0, 1.53, 0, 0x1d56a8), box(0.14, 0.17, 0.3, 0, 1.53, 0, 0xffffff), box(0.07, 0.09, 0.305, 0.015, 1.55, 0, 0x1d56a8),
+    box(0.2, 0.13, 0.02, 0, 1.18, 0.145, 0x86b6c8), box(0.18, 0.14, 0.02, 0, 0.98, 0.145, 0x7d838a), box(0.08, 0.04, 0.02, 0, 0.84, 0.145, 0x111111)
+  ]);
+}
+// A bike share dock: a 6 m base rail of docking posts with a kiosk at one end and four blue bikes in the docks
+// (+Z = the street: the bikes stand nose-in to the posts, across the footpath edge)
+function makeBikeDock() {
+  const p = [box(6, 0.06, 0.32, 0, 0.03, 0, 0x6b7076)];
+  p.push(box(0.5, 1.9, 0.3, -3.35, 0.95, 0, 0x2a2e33), box(0.46, 0.7, 0.31, -3.35, 1.45, 0, 0x1f6fd1), box(0.3, 0.2, 0.315, -3.35, 1.0, 0, 0x9cc4d8));
+  const BLUE = 0x1f6fd1;
+  for (let i = 0; i < 6; i++) {
+    const x = -2.5 + i * 1.0;
+    p.push(box(0.12, 0.72, 0.16, x, 0.39, 0, 0x8c9298), box(0.14, 0.1, 0.18, x, 0.72, 0.02, DARK));
+    if (i === 2 || i === 5) continue; // two empty docks
+    const wheel = (z) => paint(new THREE.TorusGeometry(0.31, 0.022, 3, 12).rotateY(Math.PI / 2).translate(x, 0.34, z), 0x2a2a2a);
+    const fz = 0.55, rz = 1.6; // front wheel near the dock
+    p.push(wheel(fz), wheel(rz));
+    const V = (y, z) => new THREE.Vector3(x, y, z);
+    const head = V(0.95, fz + 0.18), bb = V(0.36, 1.1), seat = V(0.92, 1.3), axle = V(0.34, rz);
+    p.push(bar(V(0.34, fz), head, 0.02, BLUE), bar(head, bb, 0.03, BLUE), bar(head, seat, 0.022, BLUE)); // fork, down tube, top tube
+    p.push(bar(bb, seat, 0.025, BLUE), bar(bb, axle, 0.018, BLUE), bar(seat, axle, 0.018, BLUE)); // seat tube, stays
+    p.push(box(0.12, 0.05, 0.24, x, 1.0, 1.32, DARK), bar(seat, V(1.0, 1.32), 0.015, STEEL), box(0.55, 0.03, 0.03, x, 1.05, fz + 0.16, DARK)); // saddle, post, bars
+    p.push(box(0.32, 0.18, 0.24, x, 0.82, fz + 0.02, BLUE)); // the front basket
+  }
+  return merge(p);
+}
+const KINDS = { recycle: makeRecycle, meter: makeMeter, bikeDock: makeBikeDock, bench: makeBench, bin: makeBin, hoop: makeHoop, fountain: makeFountain, wheelie: makeWheelie, stopPole: makeStopPole, platform: makePlatform, shelter: makeShelter, busShelter: makeBusShelter };
 
 const hash = (x, z, s) => { const v = Math.sin(x * 127.1 + z * 311.7 + s * 74.7) * 43758.5453; return v - Math.floor(v); };
 const plazas = pavedPlazaRects || [];
@@ -203,7 +239,13 @@ export function buildStreetFurniture(scene) {
   }
 
   // ---- footpath edges (as js/cafe-props.js / js/street-details.js) ----
-  let nBench = 0, nBin = 0, nHoop = 0, nFount = 0, nWheel = 0, nBus = 0;
+  let nBench = 0, nBin = 0, nHoop = 0, nFount = 0, nWheel = 0, nBus = 0, nRecycle = 0, nMeter = 0, nDock = 0;
+  const docks = [];
+  // a green litter bin, and (often) the yellow-lidded recycling bin beside it
+  const addBin = (x, z, yaw, ux, uz, h) => {
+    add('bin', x, z, yaw); nBin++;
+    if (h > 0.4) { const rx = x - ux * 0.62, rz = z - uz * 0.62; if (onFootpath(rx, rz, 0.4) && free(rx, rz, 0.5)) { add('recycle', rx, rz, yaw); nRecycle++; } }
+  };
   for (const b of BLOCKS || []) {
     if (!b || !b.poly || b.poly.length < 3 || b.median || b.park > 0.6) continue;
     const poly = b.poly;
@@ -226,7 +268,7 @@ export function buildStreetFurniture(scene) {
             const [x, z] = at(0.5 - 0.15 * h(2), 2.3);
             if (onFootpath(x, z, 0.9) && free(x, z, 3)) {
               add('bench', x, z, yaw); nBench++;
-              if (keep(h(3), 0.7)) { const bx = x + ux * 1.6, bz = z + uz * 1.6; if (onFootpath(bx, bz, 0.5) && free(bx, bz, 1)) { add('bin', bx, bz, yaw); nBin++; } }
+              if (keep(h(3), 0.7)) { const bx = x + ux * 1.6, bz = z + uz * 1.6; if (onFootpath(bx, bz, 0.5) && free(bx, bz, 1)) addBin(bx, bz, yaw, ux, uz, h(14)); }
             }
           }
           if (keep(h(4), 0.25)) {
@@ -237,7 +279,23 @@ export function buildStreetFurniture(scene) {
           }
           if (keep(h(6), 0.06)) { const [x, z] = at(0.7, 2.0); if (onFootpath(x, z, 0.8) && free(x, z, 6)) { add('fountain', x, z, yaw); nFount++; } }
         }
-        if (len >= 50 && keep(h(7), 0.3)) { const [x, z] = at(0.82, 2.0); if (onFootpath(x, z, 0.8) && free(x, z, 3)) { add('bin', x, z, yaw); nBin++; } }
+        if (len >= 50 && keep(h(7), 0.3)) { const [x, z] = at(0.82, 2.0); if (onFootpath(x, z, 0.8) && free(x, z, 3)) addBin(x, z, yaw, ux, uz, h(15)); }
+        // parking ticket machines at the kerb, screen to the footpath (one or two along a block)
+        if (len >= 40) {
+          for (const [f, k] of [[0.36, 16], [0.64, 17]]) {
+            if (!keep(h(k), 0.32)) continue;
+            const [x, z] = at(f, 0.65);
+            if (onFootpath(x, z, 0.35) && free(x, z, 2.5)) { add('meter', x, z, yaw + Math.PI); nMeter++; }
+          }
+        }
+        // a bike share dock along the back of a wide footpath
+        if (len >= 70 && keep(h(18), 0.12)) {
+          const [x, z] = at(0.55, 3.3);
+          const ok = [-3.6, -1.5, 0, 1.5, 3.1].every((d) => onFootpath(x + ux * d, z + uz * d, 0.3) && onFootpath(x + ux * d - inx * 1.9, z + uz * d - inz * 1.9, 0.3));
+          const pts = [-3.4, -1.7, 0, 1.7, 3.2].flatMap((d) => [[x + ux * d, z + uz * d], [x + ux * d - inx * 1.6, z + uz * d - inz * 1.6]]);
+          const clear = pts.every(([px, pz]) => !taken.some((t) => (t[0] - px) ** 2 + (t[1] - pz) ** 2 < 1.6 * 1.6));
+          if (ok && clear && !docks.some((d) => (d[0] - x) ** 2 + (d[1] - z) ** 2 < 160 * 160)) { add('bikeDock', x, z, yaw); nDock++; docks.push([x, z]); taken.push(...pts); }
+        }
       } else if (dC > CBD_R * 1.3) {
         if (len >= 20 && keep(h(8), 0.4)) {
           const [x, z] = at(0.2 + 0.6 * h(9), 1.9);
@@ -268,7 +326,7 @@ export function buildStreetFurniture(scene) {
       const im = new THREE.InstancedMesh(geo, mat, arr.length);
       arr.forEach((it, i) => im.setMatrixAt(i, m4.compose(pv.set(it[0], it[1], it[2]), q.setFromAxisAngle(up, it[3]), sv)));
       im.name = 'Furniture_' + kind;
-      im.castShadow = kind === 'shelter' || kind === 'busShelter';
+      im.castShadow = kind === 'shelter' || kind === 'busShelter' || kind === 'bikeDock';
       im.receiveShadow = true;
       im.computeBoundingSphere();
       group.add(im);
@@ -277,7 +335,7 @@ export function buildStreetFurniture(scene) {
     }
   }
   scene.add(group);
-  const counts = { tramShelters: tramStops.shelter, tramPoles: tramStops.pole, bench: nBench, bin: nBin, hoop: nHoop, fountain: nFount, wheelie: nWheel, busShelter: nBus, instances: Object.values(list).reduce((s, a) => s + a.length, 0), cells: meshes.length, triangles };
+  const counts = { tramShelters: tramStops.shelter, tramPoles: tramStops.pole, bench: nBench, bin: nBin, hoop: nHoop, fountain: nFount, wheelie: nWheel, busShelter: nBus, recycle: nRecycle, meter: nMeter, bikeDock: nDock, instances: Object.values(list).reduce((s, a) => s + a.length, 0), cells: meshes.length, triangles };
   console.info('[street-furniture]', JSON.stringify(counts));
   group.userData.counts = counts;
   group.userData.stops = stopSpots; // [x, z, track heading, side] (for tests and screenshots)

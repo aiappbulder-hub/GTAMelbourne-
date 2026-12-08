@@ -197,6 +197,9 @@ async function initApp() {
   const crownComplex = IS_MELBOURNE ? (await import('./crown-complex.js')).createCrownComplex({ scene }) : null;
   if (crownComplex) allColliders.push(...crownComplex.colliders);
   if (freeways) allColliders.push(...freeways.colliders);
+  // the railway's bridges over the streets (js/rail-overpasses.js): kept clear of the buildings, solid for the player
+  const railOverpasses = IS_MELBOURNE ? (await import('./rail-overpasses.js')).createRailOverpasses({ scene, colliders: allColliders }) : null;
+  if (railOverpasses) allColliders.push(...railOverpasses.colliders);
 
   // 4. Initialize Third-Person Controllers (Person, Car, Cyclist, Helicopter) & Multi-Camera System
   await showLoadingStage('Preparing player, vehicles and controls...', 'controllers');
@@ -847,7 +850,7 @@ async function initApp() {
   }
 
   // Hooks for scripted checks (tools and the browser console): teleport, switch modes and cameras
-  window.__city = { scene, renderer, controllerManager, cameraSystem, trafficSystem, teleportTo, bridges, freeways, highwayTraffic, get map() { return mapSystem; }, selectCamera: (id) => selectCamera(id, true) };
+  window.__city = { scene, renderer, controllerManager, cameraSystem, trafficSystem, teleportTo, bridges, railOverpasses, freeways, highwayTraffic, get map() { return mapSystem; }, selectCamera: (id) => selectCamera(id, true) };
 
   const mapSystem = new NYCMapSystem({
     controllerManager,
@@ -941,6 +944,8 @@ async function initApp() {
   // Victoria Police up close: light bars, the siren, officers on foot (js/police.js)
   const police = wanted && gameplay ? (await import('./police.js')).createPolice({ scene, controllerManager, wanted, gameplay, missionSystem, lightingSystem, audioSystem, cast: castSystem }) : null;
   if (police) { wanted.attachPolice(police); window.__city.police = police; }
+  // The police cars on the radar and the full map (flashing red and blue, kept on the radar's rim when off it)
+  if (wanted) mapSystem.addBlipSource(() => wanted.units.filter((u) => u.p && u.p.active && u.p.position).map((u) => ({ x: u.p.position.x, z: u.p.position.z, kind: 'police', edge: true })));
   // The Red Clay Chase convertible joins the player's cars (js/rcc-cars.js; the car button cycles to it)
   if (gameplay) {
     const rcc = (await import('./rcc-cars.js')).buildConvertible();
@@ -966,7 +971,7 @@ async function initApp() {
   const bikies = gameplay ? (await import('./bikies.js')).createBikies({ scene, trafficSystem, controllerManager, gameplay, missionSystem, cameraSystem, audioSystem, cast: castSystem }) : null;
   if (bikies) { gameplay.bikies = bikies; window.__city.bikies = bikies; scene.add(bikies.group); }
   // Snake, a rival crew's driver who now and then comes after you in free roam (js/rival.js)
-  const rival = gameplay ? (await import('./rival.js')).createRival({ scene, controllerManager, trafficSystem, gameplay, missionSystem, wanted }) : null;
+  const rival = gameplay ? (await import('./rival.js')).createRival({ scene, controllerManager, trafficSystem, gameplay, missionSystem, wanted, mapSystem, audioSystem }) : null;
   window.__city.rival = rival;
   if (missionSystem && gameplay) missionSystem.attach(gameplay, trafficSystem);
   // The heliport by Crown, with the player's helicopter parked on it (js/helipad.js)
@@ -1551,7 +1556,7 @@ async function initApp() {
     if (empire) empire.update(dt);
     interiors?.update(dt, elapsed);
     casino?.update(dt);
-    if (IS_MELBOURNE) updateFormaLandmarks(elapsed);
+    if (IS_MELBOURNE) updateFormaLandmarks(elapsed, lightingSystem.uNightFactor.value);
     if (wanted) wanted.update(dt);
     if (police) police.update(dt);
     carDamage?.update(dt);

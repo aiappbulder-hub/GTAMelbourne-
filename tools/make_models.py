@@ -41,17 +41,20 @@ def mat(name, hexcol, emit=0.0, rough=0.5, metal=0.0, alpha=1.0):
     return m
 
 
-GLASS = lambda: mat("Glass", "#16202c", rough=0.05, metal=0.6, alpha=0.82)
+GLASS = lambda: mat("Glass", "#2b3b4a", rough=0.04, metal=0.55, alpha=0.72)
 TRIM = lambda: mat("Trim", "#1b1c20", rough=0.6)
 PLASTIC = lambda: mat("Plastic", "#2a2b30", rough=0.8)
 CHROME = lambda: mat("Chrome", "#e3e6ea", rough=0.12, metal=1.0)
 INTERIOR = lambda: mat("Interior", "#25262b", rough=0.9)
-HEAD = lambda: mat("HeadLight", "#fff8de", emit=2.5, rough=0.1)
+HEAD = lambda: mat("HeadLight", "#fff8de", emit=1.6, rough=0.1)
 DRL = lambda: mat("DRL", "#e8f4ff", emit=3.0)
 TAIL = lambda: mat("TailLight", "#d0121b", emit=1.4, rough=0.2)
+TAIL_LENS = lambda: mat("TailLens", "#7a0a10", emit=0.35, rough=0.1, metal=0.3)
+LENS = lambda: mat("Lens", "#c9d3dc", rough=0.05, metal=0.7)
+HOUSING = lambda: mat("Housing", "#0e0f12", rough=0.35, metal=0.4)
 INDIC = lambda: mat("Indicator", "#ff9a1a", emit=0.8)
 PLATE = lambda: mat("Plate", "#f4f4f2", rough=0.4)
-PLATE_TXT = lambda: mat("PlateText", "#1d3c8c", rough=0.4)
+PLATE_TXT = lambda: mat("PlateText", "#14286e", rough=0.4)  # Victorian plates: navy on white
 
 
 def reset():
@@ -139,6 +142,7 @@ def text(name, s, size, loc, rot, material, depth=0.01):
     cu.extrude = depth
     cu.align_x = "CENTER"
     cu.align_y = "CENTER"
+    cu.resolution_u = 2  # (low-poly glyphs: the default 12 steps per curve cost thousands of triangles)
     o = bpy.data.objects.new(name, cu)
     bpy.context.collection.objects.link(o)
     o.location = loc
@@ -171,32 +175,51 @@ def cut_arches(body, wheels_at, r, width):
 
 
 def wheel(name, r, w, loc, rim="#c9ccd1", spokes=5):
+    """A tyre with a rounded shoulder and a sidewall, a dished rim (lip, barrel, spokes, centre cap) and a brake disc
+    with a calliper behind it. Joined into one object with its origin on the axle (the game spins it about X)."""
     parts = []
-    t = cyl(name, r, w, loc, mat("Tyre", "#1a1b1e", rough=0.95), verts=24)
-    bevel(t, r * 0.12, 2, 30)
+    x, y, z = loc
+    side = 1 if x > 0 else -1
+    face = x + side * (w / 2)
+    # tyre: a tube with sidewalls down to the rim (the caps inset and their middles cut out), shoulders rounded
+    t = cyl(name, r, w, loc, mat("Tyre", "#1a1b1e", rough=0.95), verts=20)
+    bm = bmesh.new(); bm.from_mesh(t.data)
+    caps = [f for f in bm.faces if len(f.verts) > 4]
+    res = bmesh.ops.inset_individual(bm, faces=caps, thickness=r * .3, depth=-r * .04)
+    bmesh.ops.delete(bm, geom=caps, context="FACES")
+    bm.to_mesh(t.data); bm.free()
+    bevel(t, r * 0.1, 2, 30)
     parts.append(t)
     rm = mat("Rim-" + rim, rim, rough=0.25, metal=0.85)
-    side = 1 if loc[0] > 0 else -1
-    face = loc[0] + side * (w / 2)
-    parts.append(cyl(name + "-disc", r * 0.5, w * 0.6, (loc[0], loc[1], loc[2]), mat("Brake", "#5a5d63", rough=0.5, metal=0.6), verts=16))
-    parts.append(cyl(name + "-lip", r * 0.66, 0.04, (face - side * 0.02, loc[1], loc[2]), rm, verts=20))
-    parts.append(cyl(name + "-hub", r * 0.16, 0.06, (face, loc[1], loc[2]), rm, verts=10))
+    dish = .055  # how far the spokes sit in from the tyre's sidewall
+    # the rim's dark barrel (an open tube), the brake disc and calliper seen through the spokes
+    barrel = cyl(name + "-barrel", r * 0.7, w - .02, (x, y, z), mat("RimBarrel", "#0f1012", rough=.7, metal=.3), verts=16)
+    bm = bmesh.new(); bm.from_mesh(barrel.data)
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if len(f.verts) > 4], context="FACES_ONLY")
+    bm.to_mesh(barrel.data); bm.free()
+    parts.append(barrel)
+    parts.append(cyl(name + "-disc", r * 0.52, .03, (face - side * (dish + .06), y, z), mat("Brake", "#5a5d63", rough=0.5, metal=0.6), verts=14))
+    parts.append(box(name + "-caliper", (.05, r * .3, r * .2), (face - side * (dish + .03), y + r * .3, z + r * .25), mat("Caliper", "#b0262c", rough=.4), rot=(-.85, 0, 0)))
+    bpy.ops.mesh.primitive_torus_add(major_segments=20, minor_segments=4, major_radius=r * .69, minor_radius=.022,
+                                     location=(face - side * .018, y, z), rotation=(0, math.pi / 2, 0))
+    lip = active(); lip.name = name + "-lip"; lip.data.materials.append(rm)
+    parts.append(lip)
+    parts.append(cyl(name + "-cap", r * 0.15, 0.04, (face - side * (dish - .03), y, z), rm, verts=10))
     for k in range(spokes):
         a = k / spokes * math.tau
-        parts.append(box(name + f"-spoke{k}", (0.03, r * 0.11, r * 0.5),
-                         (face - side * 0.015, loc[1] + math.sin(a) * r * 0.32, loc[2] + math.cos(a) * r * 0.32), rm, rot=(-a, 0, 0)))
-    for o in parts:
-        o.select_set(True)
-    bpy.context.view_layer.objects.active = t
+        parts.append(box(name + f"-spoke{k}", (0.04, r * 0.1, r * 0.5),
+                         (face - side * (dish - .02), y + math.sin(a) * r * 0.37, z + math.cos(a) * r * 0.37), rm, rot=(-a, 0, 0)))
     for o in parts:
         bpy.context.view_layer.objects.active = o
         for m in list(o.modifiers):
             bpy.ops.object.modifier_apply(modifier=m.name)
-    bpy.context.view_layer.objects.active = t
     for o in parts:
         o.select_set(True)
+    bpy.context.view_layer.objects.active = t
     bpy.ops.object.join()
-    bpy.ops.object.origin_set(type="ORIGIN_GEOMETRY", center="BOUNDS")
+    # the origin on the axle (the tyre's middle), whatever the calliper adds to one side of the bounds
+    bpy.context.scene.cursor.location = loc
+    bpy.ops.object.origin_set(type="ORIGIN_CURSOR")
     t.name = name
     t.select_set(False)
     return t
@@ -209,66 +232,120 @@ def four_wheels(r, w, front_y, rear_y, half, rim="#c9ccd1", spokes=5):
 
 
 def plates(front_y, rear_y, zf, zr, txt="1AB 2CD"):
+    """Victorian number plates: navy characters on white, a thin navy rim and VICTORIA across the top (372 x 134 mm)."""
+    navy = PLATE_TXT()
     for y, z, rot in ((front_y, zf, (math.pi / 2, 0, 0)), (rear_y, zr, (math.pi / 2, 0, math.pi))):
-        box("plate", (0.52, 0.02, 0.13), (0, y, z), PLATE())
-        off = 0.012 if rot[2] else -0.012
-        text("plate-text", txt, 0.085, (0, y + off, z), rot, PLATE_TXT(), 0.004)
+        out = 1 if rot[2] else -1  # the plate's outward direction along Y
+        box("plate-rim", (0.385, 0.016, 0.145), (0, y - out * .004, z), navy)
+        box("plate", (0.372, 0.02, 0.134), (0, y, z), PLATE())
+        text("plate-text", txt, 0.075, (0, y + out * 0.0105, z - .008), rot, navy, 0)
+        text("plate-state", "VICTORIA", 0.022, (0, y + out * 0.0105, z + .048), rot, navy, 0)
 
 
-def export(name):
+def glb_to_json(glb, out):
+    """The game loads glTF JSON with the buffer embedded (models/custom/*.json): unpack the .glb into that."""
+    import json, base64, struct
+    data = open(glb, "rb").read()
+    n = struct.unpack_from("<I", data, 12)[0]
+    gltf = json.loads(data[20:20 + n])
+    bin_len = struct.unpack_from("<I", data, 20 + n)[0]
+    blob = data[28 + n:28 + n + bin_len]
+    gltf["buffers"] = [{"byteLength": len(blob), "uri": "data:application/octet-stream;base64," + base64.b64encode(blob).decode()}]
+    with open(out, "w") as f:
+        json.dump(gltf, f, separators=(",", ":"))
+    os.remove(glb)
+
+
+def export(name, json_out=None):
+    """Bake modifiers, join everything but the wheels into one 'body' object (one glTF mesh with a primitive per
+    material: a few dozen draw calls fewer per car than one node per part), smooth by angle, and write the glTF."""
     bpy.ops.object.select_all(action="DESELECT")
-    for o in list(bpy.context.scene.objects):
-        if o.type != "MESH":
-            continue
+    meshes = [o for o in bpy.context.scene.objects if o.type == "MESH"]
+    for o in meshes:
         bpy.context.view_layer.objects.active = o
         for m in list(o.modifiers):
             bpy.ops.object.modifier_apply(modifier=m.name)
-        # flat-shaded low poly, with smooth shading on rounded parts
+    rest = [o for o in meshes if not o.name.startswith("wheel-")]
+    main = next((o for o in rest if o.name == "body"), rest[0])
+    for o in rest:
         o.select_set(True)
+    bpy.context.view_layer.objects.active = main
+    bpy.ops.object.join()
+    bpy.ops.object.select_all(action="DESELECT")
+    main.name = "body"
+    for o in [o for o in bpy.context.scene.objects if o.type == "MESH"]:
+        o.select_set(True)
+        bpy.context.view_layer.objects.active = o
         bpy.ops.object.shade_auto_smooth(angle=math.radians(35))
+        for m in list(o.modifiers):
+            bpy.ops.object.modifier_apply(modifier=m.name)
         o.select_set(False)
     path = os.path.join(OUT, name + ".glb")
     bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", export_apply=True, export_yup=True)
+    final = json_out or os.path.join(OUT, name + ".json")
+    glb_to_json(path, final)
     tris = sum(len(p.vertices) - 2 for o in bpy.context.scene.objects if o.type == "MESH" for p in o.data.polygons)
-    print("exported", path, os.path.getsize(path), "bytes", tris, "tris")
+    print("exported", final, os.path.getsize(final), "bytes", tris, "tris")
 
 
 # ------------------------------------------------------------------ lofted body shell
 # A station is (y, width factor, bottom z, belt z, roof z or None, code for the gap to the next station):
 #   'n' painted (bonnet/boot)  'w' windscreen: glass across the top  's' side windows  'p' black B-pillar
+def plan(y, L0, L1):
+    """Plan-view curve of the sides: full width amidships, drawn in a few cm towards the bumpers."""
+    t = (2 * y - (L0 + L1)) / max(1e-6, L1 - L0)
+    return 1 - .028 * t ** 4
+
+
+def refine(stations):
+    """A station half way between each pair of stations of the same kind (both bonnet/boot or both cabin), so the
+    body's lines curve instead of breaking at a few hard creases. The windscreen gaps are left as they are."""
+    out = []
+    for a, b in zip(stations, stations[1:]):
+        out.append(a)
+        if (a[4] is None) == (b[4] is None) and b[0] - a[0] > .25:
+            m = tuple((p + q) / 2 for p, q in zip(a[:4], b[:4]))
+            top = None if a[4] is None else (a[4] + b[4]) / 2 + .008  # (a slightly domed roof)
+            out.append((*m, top, a[5]))
+    out.append(stations[-1])
+    return out
+
+
 def loft(name, stations, hw, paint, tumble=.74):
     me = bpy.data.meshes.new(name)
     bm = bmesh.new()
     rings = []
+    L0, L1 = stations[0][0], stations[-1][0]
     for y, f, zb, belt, top, _ in stations:
-        w = hw * f
-        if top is None:
-            side = [(w * .93, belt + .02), (w * .8, belt + .045), (w * .45, belt + .06)]
-            crown = belt + .065
-        else:
-            side = [(w * .92, belt + .03), (w * tumble, top - .05), (w * tumble * .66, top - .006)]
+        w = hw * f * plan(y, L0, L1)
+        if top is None:  # bonnet/boot: the wings roll over into a gently crowned panel
+            side = [(w * .93, belt + .02), (w * .8, belt + .045), (w * .58, belt + .058), (w * .3, belt + .064)]
+            crown = belt + .066
+        else:  # cabin: shoulder, side glass leaning in (tumblehome), rounded roof edge
+            side = [(w * .92, belt + .03), (w * tumble, top - .06), (w * tumble * .9, top - .018), (w * tumble * .58, top - .002)]
             crown = top
-        pts = [(w * .9, zb), (w, zb + .16), (w, belt - .1), (w * .975, belt)] + side
+        # sill, rocker, flank with a soft swage line, belt crease
+        pts = [(w * .88, zb), (w * .975, zb + .06), (w, zb + .19), (w * 1.0, belt - .13), (w * .993, belt - .045), (w * .968, belt)] + side
         ring = [bm.verts.new((0, y, zb))]
         ring += [bm.verts.new((x, y, z)) for x, z in pts]
         ring.append(bm.verts.new((0, y, crown)))
         ring += [bm.verts.new((-x, y, z)) for x, z in reversed(pts)]
         rings.append(ring)
     n = len(rings[0])
+    h = (n - 2) // 2  # points per half
     bm.verts.ensure_lookup_table()
-    mats = {"Body": 0, "Glass": 1, "Trim": 2, "Under": 3}
     for i in range(len(rings) - 1):
         code = stations[i][5]
         for j in range(n):
             k = (j + 1) % n
             f = bm.faces.new((rings[i][j], rings[i][k], rings[i + 1][k], rings[i + 1][j]))
-            strip = j if j < 8 else 15 - j
+            strip = j if j <= h else n - 1 - j
             m = 0
             if strip == 0:
                 m = 3
-            elif strip == 5:
+            elif strip == 7:  # side windows (or the black B-pillar)
                 m = {"s": 1, "p": 2}.get(code, 0)
-            elif strip in (6, 7) and code == "w":
+            elif strip >= 8 and code == "w":  # windscreen / rear window across the top
                 m = 1
             f.material_index = m
     bm.faces.new(rings[0][::-1]).material_index = 0
@@ -285,17 +362,18 @@ def loft(name, stations, hw, paint, tumble=.74):
 
 def body_at(stations, y):
     """Interpolated (width factor, belt) of the shell at y, for placing trim on the surface."""
+    L0, L1 = stations[0][0], stations[-1][0]
     for a, b in zip(stations, stations[1:]):
         if a[0] <= y <= b[0]:
             t = (y - a[0]) / (b[0] - a[0])
-            return a[1] + (b[1] - a[1]) * t, a[3] + (b[3] - a[3]) * t
+            return (a[1] + (b[1] - a[1]) * t) * plan(y, L0, L1), a[3] + (b[3] - a[3]) * t
     s = stations[0] if y < stations[0][0] else stations[-1]
-    return s[1], s[3]
+    return s[1] * plan(s[0], L0, L1), s[3]
 
 
 def car(spec):
     """spec: stations, W, paint, wr/ww wheel radius/width, front/rear axle y, doors (seam ys), mirror y, extras."""
-    st, W, s = spec["stations"], spec["W"], spec
+    st, W, s = refine(spec["stations"]), spec["W"], spec
     hw = W / 2
     paint = mat("Body", s["paint"], rough=0.22, metal=0.45)
     fa, ra, wr = s["front"], s["rear"], s["wr"]
@@ -315,7 +393,7 @@ def car(spec):
         if cab_end - ws > 1.6:
             box("seat-r", (.5, .38, .5), (sx * .36, ws + 1.75, flo + .3), INTERIOR(), bev=.05)
     box("dash", (W - .3, .3, .16), (0, ws + .3, wz - .02), INTERIOR(), bev=.04)
-    bpy.ops.mesh.primitive_torus_add(major_radius=.16, minor_radius=.022, location=(-.36, ws + .55, flo + .64), rotation=(1.1, 0, 0))
+    bpy.ops.mesh.primitive_torus_add(major_segments=16, minor_segments=5, major_radius=.16, minor_radius=.022, location=(-.36, ws + .55, flo + .64), rotation=(1.1, 0, 0))
     active().data.materials.append(TRIM())
     # side details: door shut lines, handles, mirrors, skirts, arch lips
     for sx in (-1, 1):
@@ -329,9 +407,9 @@ def car(spec):
         box("mirror-arm", (.14, .06, .04), (sx * (hw * f + .04), s["mirror"], belt + .07), TRIM())
         box("mirror", (.07, .14, .11), (sx * (hw * f + .12), s["mirror"] + .02, belt + .1), paint, bev=.025)
         box("mirror-glass", (.01, .1, .07), (sx * (hw * f + .12), s["mirror"] + .095, belt + .1), CHROME())
-        box("skirt", (.05, (ra - fa) - 2 * wr - .25, .07), (sx * (hw - .005), (fa + ra) / 2, st[2][2] + .06), PLASTIC(), bev=.015)
+        box("skirt", (.05, (ra - fa) - 2 * wr - .25, .07), (sx * (hw - .005), (fa + ra) / 2, spec["stations"][2][2] + .06), PLASTIC(), bev=.015)
         for y in (fa, ra):
-            bpy.ops.mesh.primitive_torus_add(major_radius=wr + .085, minor_radius=.025, location=(sx * (hw - .01), y, wr), rotation=(0, math.pi / 2, 0))
+            bpy.ops.mesh.primitive_torus_add(major_segments=28, minor_segments=6, major_radius=wr + .085, minor_radius=.025, location=(sx * (hw - .01), y, wr), rotation=(0, math.pi / 2, 0))
             o = active()
             bm = bmesh.new(); bm.from_mesh(o.data)
             bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.x > .012], context="VERTS")  # keep the upper half
@@ -341,12 +419,21 @@ def car(spec):
     f0, b0 = body_at(st, L0 + .01)
     hz = s.get("hz", b0 - .1)
     for sx in (-1, 1):
-        box("headlight", (.34, .14, .11), (sx * (hw * f0 - .24), L0 + .045, hz), HEAD(), bev=.03, rot=(0, 0, -sx * .2))
-        box("headlight-inner", (.12, .02, .07), (sx * (hw * f0 - .2), L0 - .03, hz), CHROME())
-        box("drl", (.3, .02, .02), (sx * (hw * f0 - .24), L0 - .03, hz - .08), DRL())
-        cyl("foglight", .045, .04, (sx * (hw * f0 - .2), L0 - .005, st[0][2] + .1), HEAD(), axis="Y", verts=12)
+        # headlight: a dark glossy housing with two projector lamps and a daytime-running strip along its top
+        hx = sx * (hw * f0 - .24)
+        box("headlight", (.36, .12, .13), (hx, L0 + .04, hz), HOUSING(), bev=.03, rot=(0, 0, -sx * .2))
+        box("headlight-lens", (.32, .02, .1), (hx, L0 - .022, hz + .004), LENS(), rot=(0, 0, -sx * .2))
+        for dx in (-.07, .07):
+            cyl("headlight-lamp", .033, .02, (hx + dx, L0 - .03 - sx * dx * .2, hz + .012), HEAD(), axis="Y", verts=12)
+        box("drl", (.26, .02, .012), (hx, L0 - .03, hz - .036), DRL(), rot=(0, 0, -sx * .2))
+        box("indicator", (.07, .03, .05), (sx * (hw * f0 - .03), L0 + .05, hz), INDIC())
+        cyl("foglight", .036, .04, (sx * (hw * f0 - .2), L0 - .005, st[0][2] + .1), LENS(), axis="Y", verts=12)
         fl, bl = body_at(st, L1 - .01)
-        box("taillight", (.36, .14, .1), (sx * (hw * fl - .23), L1 - .045, s.get("tz", bl - .1)), TAIL(), bev=.03, rot=(0, 0, sx * .2))
+        tz, tx = s.get("tz", bl - .1), sx * (hw * fl - .23)
+        # tail light: a deep red lens with a bright brake-light bar in it and an amber indicator under it
+        box("taillight", (.38, .17, .13), (tx, L1 - .045, tz), TAIL_LENS(), bev=.03, rot=(0, 0, sx * .2))
+        box("taillight-bar", (.3, .02, .032), (tx, L1 + .042, tz + .025), TAIL(), rot=(0, 0, sx * .2))
+        box("indicator-rear", (.12, .02, .028), (tx - sx * .04, L1 + .042, tz - .03), INDIC(), rot=(0, 0, sx * .2))
         box("reverse", (.1, .02, .05), (sx * (hw * fl - .42), L1 + .025, s.get("tz", bl - .1)), mat("Reverse", "#f2f2f2", emit=.3))
         box("reflector", (.12, .02, .04), (sx * (hw * fl - .2), L1 + .01, st[-1][2] + .12), TAIL())
     gw = s.get("grille", .9)
@@ -449,10 +536,12 @@ def make_clubbie():
           (.6, 1, .2, .86, 1.29, "w"), (1.55, 1, .2, .88, None, "n"), (L - .25, 1, .22, .9, None, "n"),
           (L - .06, .96, .26, .86, None, "n"), (L, .9, .34, .8, None, "n")]
     car(dict(stations=st, W=1.92, paint="#d32f2f", wr=.36, ww=.3, front=-1.55, rear=1.5, doors=(-.7, .65), handles=(.35,),
-             mirror=-.62, rim="#2b2d33", spokes=10, exhaust=[-.62, -.48, .48, .62], tumble=.7, plate="CLUBBY"))
+             mirror=-.62, rim="#5a5e66", spokes=10, exhaust=[-.62, -.48, .48, .62], tumble=.7, plate="CLUBBY"))
     white = mat("Stripe", "#f2f2f2", rough=.3)
     for x in (-.17, .17):
-        box("stripe-bonnet", (.13, 1.7, .008), (x, -1.55, .855), white)
+        # along the bonnet's slope (crown .83 at the nose to .905 at the scuttle)
+        y0, z0, y1, z1 = -2.2, .826, -.8, .912
+        box("stripe-bonnet", (.13, math.hypot(y1 - y0, z1 - z0), .008), (x, (y0 + y1) / 2, (z0 + z1) / 2), white, rot=(math.atan2(z1 - z0, y1 - y0), 0, 0))
         box("stripe-roof", (.13, .7, .008), (x, .27, 1.305), white)
         box("stripe-boot", (.13, .75, .008), (x, 2.0, .915), white)
     box("scoop", (.5, .6, .07), (0, -1.45, .87), TRIM(), bev=.03)
@@ -495,7 +584,7 @@ def make_ute():
           (.15, 1, .42, 1.18, 1.89, "p"), (.27, 1, .42, 1.18, 1.89, "s"), (.85, 1, .42, 1.18, 1.86, "w"),
           (.9, 1, .42, 1.16, None, "n"), (L - .05, 1, .42, 1.16, None, "n"), (L, .97, .46, 1.14, None, "n")]
     paint = car(dict(stations=st, W=W, paint="#e8e8e8", wr=.44, ww=.34, front=-1.75, rear=1.6, doors=(-.95, .21, .88),
-                     handles=(-.3, .6), mirror=-.85, rim="#3a3c42", spokes=6, exhaust=[.6], tumble=.84, grille=1.1,
+                     handles=(-.3, .6), mirror=-.85, rim="#50535a", spokes=6, exhaust=[.6], tumble=.84, grille=1.1,
                      plate="4WD 4AU", hz=.98, grille_h=.26, splitter=False, fpz=.62))
     blk, plas = TRIM(), PLASTIC()
     belt = 1.16
