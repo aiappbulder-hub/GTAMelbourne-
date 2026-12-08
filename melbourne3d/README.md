@@ -65,7 +65,7 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
   (`extraIcons` kind `blip`, `js/nyc-map.js`), his engine in the city audio (`extraMotors`, `js/audio-sources.js`) and a
   synthesised tyre squeal when he swings out or brakes hard. His tag sits under the wanted stars, below the speedo while
   driving, and higher up on a phone. Kill him for $400, or stay 280 m clear for 12 s to lose him; jobs, cut scenes, police
-  stars and the helicopter call him off. One car and one gunman; his own update is about 0.003 ms a frame. `?norival`
+  stars and the helicopter call him off. One car and one gunman; his own update is 0.001-0.05 ms a frame (measured in the test). `?norival`
   turns him off; `window.__city.rival.spawnNow()` brings him at once (`driveByNow()` for the drive-by);
   `tools/melbourne/test-rival.cjs` checks it all.
 - **Bikies** (`js/bikies.js`): a pack of 4-6 chopper riders rides the main roads in free roam (one pack at a time, every few

@@ -119,7 +119,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   await p.waitForTimeout(3000);
   await p.evaluate(() => __city.teleportTo(-700, -219, Math.PI / 2));
   await p.waitForTimeout(5000);
-  await drive(20, 5);
+  await drive(36, 5);
   const s2 = await p.evaluate(() => __city.rival.spawnNow());
   ok(s2, 'on foot: spawnNow brings him in on the road behind');
   await loaded();

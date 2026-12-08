@@ -1,5 +1,5 @@
 // The rival: Snake, a driver for a rival crew, who now and then comes after the player in free roam. One car and one
-// gunman at most, so it costs about what one more traffic car does (his update is a few microseconds a frame).
+// gunman at most, so it costs about what one more traffic car does (his update measures 0.001-0.05 ms a frame).
 //
 //  hunt   he turns up well back on the road the player drove (as the police do: js/pursuit.js follows that route, so
 //         he never cuts through buildings), in a black sedan, and runs the player down: tails close and rams, swings out
@@ -224,7 +224,7 @@ export function createRival({ scene, controllerManager: cm, trafficSystem, gamep
     if (pursuer.active) {
       pursuer.update(dt);
       const q = pursuer.position, v = pursuer.speed, lat = pursuer.info?.lat || 0;
-      blip.on = true; blip.x = q.x; blip.z = q.z;
+      blip.on = phase !== 'after'; blip.x = q.x; blip.z = q.z;
       motor.on = phase !== 'after' && !pursuer.parked; motor.x = q.x; motor.y = q.y || 0; motor.z = q.z; motor.heading = pursuer.heading;
       motor.acc = (v - lastV) / Math.max(dt, 1e-3); motor.speed = v;
       // a squeal as he swings out to pass, or stands on the brakes
