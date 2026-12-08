@@ -10,9 +10,8 @@ shadows, screen-space reflections, bloom and a filmic grade.
 
 1. **Data in Melbourne, in the engine's formats.** *(done: see below)*
 2. **The engine on Melbourne.** *(running: see "The city switch")* Still to do: join the suburbs' road networks to the
-   CBD's everywhere (St Kilda Rd and Kings Way don't connect yet), Melbourne street furniture in place of New York's
-   (subway entrances, steam stacks, hot-dog carts are parked off the map), laneways inside the grid, and the minimap's
-   water and labels.
+   CBD's everywhere (St Kilda Rd and Kings Way don't connect yet), laneways inside the grid, and the minimap's water and
+   labels. (Melbourne's street furniture has replaced New York's: see "Street furniture".)
 3. **Melbourne's own pieces:** trams on the real routes, Flinders Street Station, Eureka, the MCG and the other
    landmarks, the bridges over the Yarra, and the freeways (CityLink and the West Gate run on viaducts and in tunnels,
    so they are left out of the at-grade road graph for now).
@@ -341,6 +340,15 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
   in bluestone on the footpath slab, fitted row by row to the real gap between the surveyed building footprints
   (`laneGaps`), with festoon lights only where both walls stand, bins against a wall and cafe tables where it is wide
   enough. All lanes share four draw calls.
+- **Street furniture** (`js/street-furniture.js`, `js/street-signs.js`; `?nofurniture` skips the footpath pieces): CBD
+  footpaths carry timber-slat benches, green litter bins with a yellow-lidded recycling bin beside many, curved steel bike
+  hoops, drinking fountains, parking ticket machines at the kerb (charcoal, blue "P" top) and a few bike share docks
+  (a kiosk and six docks, four blue bikes); the suburbs have red-lid wheelie bins and bus shelters. Every kind is one
+  merged, vertex-coloured piece drawn instanced per 300 m cell, on the terrain, hidden beyond the tier's draw distance; none
+  are solid. Every signal mast on the Hoddle Grid carries two blue street name blades with the real names (the cross
+  street's over the traffic you are in, e.g. "Collins St" over "Swanston St"): one name atlas, one draw call for the
+  grid. Kerbs are Melbourne bluestone (cool blue-grey basalt). Tram stop platforms and shelters exist but are off by the
+  owner's choice (`?tramstops` shows them).
 - **Graphics quality** (`js/quality.js`): Picked by device on first run (phones, touch devices and weak GPUs start on Low, discrete GPUs on High) and stepped down a tier automatically if the frame rate stays under 40 for 3 s; GTAO, TRAA, HDRI lighting, PBR facades and roofs, the new trees and water are High only; **F3** toggles an FPS / draw-call overlay; the GFX menu in the toolbar picks High, Medium or Low (saved), or `?quality=`;
   dynamic resolution keeps any level playable.
 - **Melbourne, not New York:** Victoria Police chequers, PTV bus colours, Victorian plates, a Melbourne taxi, white

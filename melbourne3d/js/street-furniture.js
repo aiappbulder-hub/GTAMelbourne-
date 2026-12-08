@@ -150,13 +150,14 @@ function makeBikeDock() {
     const x = -2.5 + i * 1.0;
     p.push(box(0.12, 0.72, 0.16, x, 0.39, 0, 0x8c9298), box(0.14, 0.1, 0.18, x, 0.72, 0.02, DARK));
     if (i === 2 || i === 5) continue; // two empty docks
-    const wheel = (z) => paint(new THREE.TorusGeometry(0.32, 0.03, 4, 12).rotateY(Math.PI / 2).translate(x, 0.34, z), 0x1b1b1b);
-    const fz = 0.55, rz = 1.55; // front wheel near the dock
+    const wheel = (z) => paint(new THREE.TorusGeometry(0.31, 0.022, 3, 12).rotateY(Math.PI / 2).translate(x, 0.34, z), 0x2a2a2a);
+    const fz = 0.55, rz = 1.6; // front wheel near the dock
     p.push(wheel(fz), wheel(rz));
     const V = (y, z) => new THREE.Vector3(x, y, z);
-    p.push(bar(V(0.34, fz), V(0.95, fz + 0.15), 0.025, BLUE), bar(V(0.95, fz + 0.15), V(0.5, 1.15), 0.03, BLUE)); // fork, down tube
-    p.push(bar(V(0.5, 1.15), V(0.95, 1.25), 0.025, BLUE), bar(V(0.5, 1.15), V(0.34, rz), 0.022, BLUE), bar(V(0.95, 1.25), V(0.34, rz), 0.022, BLUE));
-    p.push(box(0.12, 0.05, 0.24, x, 1.0, 1.3, DARK), box(0.55, 0.035, 0.035, x, 1.02, fz + 0.18, DARK)); // saddle, bars
+    const head = V(0.95, fz + 0.18), bb = V(0.36, 1.1), seat = V(0.92, 1.3), axle = V(0.34, rz);
+    p.push(bar(V(0.34, fz), head, 0.02, BLUE), bar(head, bb, 0.03, BLUE), bar(head, seat, 0.022, BLUE)); // fork, down tube, top tube
+    p.push(bar(bb, seat, 0.025, BLUE), bar(bb, axle, 0.018, BLUE), bar(seat, axle, 0.018, BLUE)); // seat tube, stays
+    p.push(box(0.12, 0.05, 0.24, x, 1.0, 1.32, DARK), bar(seat, V(1.0, 1.32), 0.015, STEEL), box(0.55, 0.03, 0.03, x, 1.05, fz + 0.16, DARK)); // saddle, post, bars
     p.push(box(0.32, 0.18, 0.24, x, 0.82, fz + 0.02, BLUE)); // the front basket
   }
   return merge(p);
@@ -282,7 +283,7 @@ export function buildStreetFurniture(scene) {
         // parking ticket machines at the kerb, screen to the footpath (one or two along a block)
         if (len >= 40) {
           for (const [f, k] of [[0.36, 16], [0.64, 17]]) {
-            if (!keep(h(k), 0.45)) continue;
+            if (!keep(h(k), 0.32)) continue;
             const [x, z] = at(f, 0.65);
             if (onFootpath(x, z, 0.35) && free(x, z, 2.5)) { add('meter', x, z, yaw + Math.PI); nMeter++; }
           }
