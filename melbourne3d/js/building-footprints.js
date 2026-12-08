@@ -106,6 +106,7 @@ function createBuildingFootprints(material, records, getNeighbours) {
     mesh.castShadow = mesh.receiveShadow = true;
     // Most cells are too small for scene-culling.js to pick them as big casters on its own: opt in to its stand-ins.
     mesh.userData.shadowStandIn = true;
+    mesh.userData.viewCap = true; // (scene-culling.js hides it beyond the tier's view distance, like the big cells it splits)
     if (first) mesh.userData.sharesPipelineWith = first;
     else first = mesh;
     group.add(mesh);
