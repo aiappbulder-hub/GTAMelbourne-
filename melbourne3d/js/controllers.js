@@ -1002,11 +1002,15 @@ class ThirdPersonControllerManager {
           if (vn > 0.5) {
             const headOn = Math.abs(sinH * nx + cosH * nz);
             const sideDot = cosH * nx - sinH * nz;
-            carEntity.vx = (carEntity.vx || 0) + nx * vn * 0.42;
-            carEntity.vz = (carEntity.vz || 0) + nz * vn * 0.42;
             if (headOn > 0.72) {
-              carEntity.speed = -carEntity.speed * 0.25;
+              // head on: the car stops dead with a small knock back (at most 1.5 m/s, whatever the speed: it used to
+              // bounce back at a quarter of its speed plus a push off the wall, and coast backwards for many seconds)
+              const slipN = (carEntity.vx || 0) * nx + (carEntity.vz || 0) * nz;
+              if (slipN < 0) { carEntity.vx -= nx * slipN; carEntity.vz -= nz * slipN; } // (no slip into the wall)
+              carEntity.speed = -Math.sign(carEntity.speed) * Math.min(1.5, Math.abs(carEntity.speed) * 0.08);
             } else {
+              carEntity.vx = (carEntity.vx || 0) + nx * vn * 0.42;
+              carEntity.vz = (carEntity.vz || 0) + nz * vn * 0.42;
               carEntity.speed *= (1.0 - 0.62 * headOn);
               carEntity.angularVel = (carEntity.angularVel || 0) + sideDot * (sinH * nx + cosH * nz >= 0 ? -1 : 1) * Math.min(3.2, vn * 0.22);
             }
@@ -1269,7 +1273,7 @@ class ThirdPersonControllerManager {
     const step = dt / steps;
     const steerResponse = 1 - Math.exp(-10 * step);
     const yawResponse = 1 - Math.exp(-8 * step);
-    const tireResponse = 1 - Math.exp(-4 * step);
+    const tireResponse = 1 - Math.exp(-9 * step); // (the tyres kill sideways slip in ~0.1 s: was 0.25 s, too drifty)
     for (let i = 0; i < steps; i++) {
       const sin = Math.sin(c.heading), cos = Math.cos(c.heading);
       const vx = sin * c.speed + c.vx, vz = cos * c.speed + c.vz;
@@ -1288,7 +1292,8 @@ class ThirdPersonControllerManager {
       const gripMax = D.grip * (1 - 0.2 * gm) * (1 + 0.3 * Math.min(1, Math.abs(forward) / D.speed));
       const grip = Math.sqrt(Math.max(0, gripMax ** 2 - tireAcceleration ** 2));
       // A handbrake slide preserves steering while reducing lateral grip; fade it out at low speed.
-      const handbrake = Math.max(forward * throttle < 0 ? Math.abs(throttle) * Math.min(1, Math.abs(forward) / 5) : 0,
+      // (the footbrake loosens the rear only a little: it used to count as a full handbrake and slid the car about)
+      const handbrake = Math.max(forward * throttle < 0 ? 0.25 * Math.abs(throttle) * Math.min(1, Math.abs(forward) / 5) : 0,
         pulling ? Math.min(1, Math.abs(forward) / 6) : 0);
       const lateralGrip = grip * (1 - 0.7 * handbrake);
       const steeringGrip = grip + (gripMax - grip) * handbrake;
