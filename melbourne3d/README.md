@@ -168,8 +168,10 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
   Three more: **Marvel Stadium** (the bowl on its OSM outline, two tiers of seats round the field, the fixed roof open
   over the field with the two great arched trusses that carry it, the corner ramp drums, a clerestory band under the roof
   and MARVEL STADIUM on a red band east and west); **Melbourne Central** (the 66 m surveyed block it was is now the
-  24 m podium on the same outline, with the glass cone over the atrium, 66 m to its apex, and Coop's Shot Tower inside;
-  the 211 m tower beside it stays); **Federation Square** (its ten buildings on their OSM outlines: the leaning Western
+  24 m podium on the same outline, with MELBOURNE CENTRAL on its Swanston and La Trobe St fronts, the glass cone over the
+  atrium, 66 m to its apex, with its steel lattice and Coop's Shot Tower inside; the 211 m Melbourne Central tower in the
+  north-west corner, dark glass between grey spandrels, a setback and a pyramid crown with lit edges and a mast; and the
+  station's entrance on Swanston St: a doorway under a glass canopy with MELBOURNE CENTRAL STATION and the blue sign); **Federation Square** (its ten buildings on their OSM outlines: the leaning Western
   Shard on the Flinders/Swanston corner, the second shard, ACMI, the glazed Atrium, the Ian Potter Centre, Deakin Edge
   and the south buildings, in the triangle-grid cladding of sandstone, zinc and glass, on an ochre deck that follows the
   ground, with the big screen on the plaza; the plaza is open to walk across and each building is its own collider).

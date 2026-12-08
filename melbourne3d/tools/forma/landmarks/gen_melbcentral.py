@@ -92,12 +92,12 @@ def tsc(k, d=0.0):
         out.append((round(tcx + dx * k + dx / l * d, 2), round(tcy + dy * k + dy / l * d, 2)))
     return out
 SH = 172.0   # the shaft's top (local: the model stands ~2.5 m above the street there)
-o(f'tower = extrude2d({P(tsc(1))}, -3.5, {SH}) | mat("lit_mct_glass", color=(0.13, 0.17, 0.24), emissive=(0.55, 0.47, 0.32), metallic=0.5, roughness=0.12)')
+o(f'tower = extrude2d({P(tsc(1))}, -3.5, {SH}) | mat("lit_mct_glass", color=(0.07, 0.09, 0.13), emissive=(0.55, 0.47, 0.32), metallic=0.25, roughness=0.18)')
 bands = [f'extrude2d({P(tsc(1, 0.25))}, {z:.1f}, {z + 1.3:.1f}, holes=[{P(tsc(1, -0.5))}])' for z in [6 + 3.8 * i for i in range(44)]]
-o('spandrels = ' + bands[0] + ''.join(f' | add({b})' for b in bands[1:]) + ' | mat("mct_spandrel", color=(0.46, 0.49, 0.53), metallic=0.4, roughness=0.5)')
+o('spandrels = ' + bands[0] + ''.join(f' | add({b})' for b in bands[1:]) + ' | mat("mct_spandrel", color=(0.3, 0.32, 0.36), metallic=0.4, roughness=0.5)')
 o(f'podium_t = extrude2d({P(tsc(1, 1.2))}, -3.5, 7) | mat("mct_base", color=(0.3, 0.32, 0.35), metallic=0.3, roughness=0.5)')
-o(f'setback = extrude2d({P(tsc(0.82))}, {SH - 0.5}, {SH + 14}) | mat("lit_mct_glass", color=(0.13, 0.17, 0.24), emissive=(0.55, 0.47, 0.32), metallic=0.5, roughness=0.12)')
-o(f'setback_cap = extrude2d({P(tsc(1, 0.3))}, {SH}, {SH + 1.4}) | add(extrude2d({P(tsc(0.82, 0.3))}, {SH + 13.5}, {SH + 15})) | mat("mct_spandrel", color=(0.46, 0.49, 0.53), metallic=0.4, roughness=0.5)')
+o(f'setback = extrude2d({P(tsc(0.82))}, {SH - 0.5}, {SH + 14}) | mat("lit_mct_glass", color=(0.07, 0.09, 0.13), emissive=(0.55, 0.47, 0.32), metallic=0.25, roughness=0.18)')
+o(f'setback_cap = extrude2d({P(tsc(1, 0.3))}, {SH}, {SH + 1.4}) | add(extrude2d({P(tsc(0.82, 0.3))}, {SH + 13.5}, {SH + 15})) | mat("mct_spandrel", color=(0.3, 0.32, 0.36), metallic=0.4, roughness=0.5)')
 CR0, CR1 = SH + 15, SH + 33
 o(f'crown = loft([({CR0:.1f}, {P(tsc(0.8))}), ({CR1:.1f}, {P(tsc(0.08))})]) | mat("mct_crown", color=(0.2, 0.24, 0.3), metallic=0.6, roughness=0.3)')
 edges = [f'tube([({x:.2f}, {y:.2f}, {CR0 + 0.3:.1f}), ({tcx + (x - tcx) * 0.1 / 0.8:.2f}, {tcy + (y - tcy) * 0.1 / 0.8:.2f}, {CR1 - 0.4:.1f})], r=0.35)' for x, y in tsc(0.8, 0.2)]
