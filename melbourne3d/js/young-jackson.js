@@ -7,6 +7,7 @@
 import * as THREE from 'three/webgpu';
 import { LANDMARK_SITES } from './city-config.js';
 import { terrainRange } from './terrain.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const SITE = 'Young and Jackson';
 const H = 13.5, GF = 4.6, FLOOR = 4.0; // wall height, ground-floor height, upper storeys
@@ -256,15 +257,44 @@ export function buildYoungJackson(scene) {
   const tableMat = std({ color: 0x2b2b2b, metalness: 0.6 });
   const tables = [[x1 - 8, z1 + 3.4], [x1 - 14, z1 + 3.4], [x1 - 20, z1 + 3.4]];
   const shirts = [0x3d5a80, 0xb5503c, 0x6b8f71, 0xd9b44a, 0x8a5a9a, 0xe0e0e0];
+  // (the shirts share one material, their colours as vertex colours; the heads one skin material: merged below)
+  const shirtMat = std({ color: 0xffffff, vertexColors: true }), skinMat = std({ color: 0xd8a98a });
+  const tint = (geo, hex) => {
+    const c = new THREE.Color(hex), n = geo.attributes.position.count, a = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b], i * 3);
+    geo.setAttribute('color', new THREE.BufferAttribute(a, 3));
+    return geo;
+  };
   let pi = 0;
   for (const [tx, tz] of tables) {
     mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.05, 12), tableMat, tx, 1.0, tz);
     mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.0, 6), tableMat, tx, 0.5, tz);
     for (const a of [0.6, 3.7]) {
       const px = tx + Math.cos(a) * 0.75, pz = tz + Math.sin(a) * 0.75;
-      mesh(new THREE.CapsuleGeometry(0.2, 0.45, 3, 8), std({ color: shirts[pi++ % shirts.length] }), px, 0.8, pz);
-      mesh(new THREE.SphereGeometry(0.14, 8, 6), std({ color: 0xd8a98a }), px, 1.38, pz);
+      mesh(tint(new THREE.CapsuleGeometry(0.2, 0.45, 3, 8), shirts[pi++ % shirts.length]), shirtMat, px, 0.8, pz);
+      mesh(new THREE.SphereGeometry(0.14, 8, 6), skinMat, px, 1.38, pz);
     }
+  }
+
+  // Static and close together: the plain meshes that share a material become one mesh each (the drinkers, tables and
+  // billboard frames were ~20 draw calls of a few hundred triangles at the city's busiest corner)
+  const byMat = new Map();
+  for (const o of root.children) {
+    if (!o.isMesh || o.isInstancedMesh || o.material.transparent) continue;
+    let list = byMat.get(o.material);
+    if (!list) byMat.set(o.material, (list = []));
+    list.push(o);
+  }
+  for (const [mat, list] of byMat) {
+    if (list.length < 2) continue;
+    const geos = list.map((o) => { o.updateMatrix(); const g = o.geometry.clone().applyMatrix4(o.matrix); return mat.vertexColors ? g : (g.deleteAttribute('color'), g); });
+    const merged = mergeGeometries(geos, false);
+    if (!merged) continue;
+    const m = new THREE.Mesh(merged, mat);
+    m.castShadow = list.some((o) => o.castShadow); m.receiveShadow = true;
+    for (const o of list) { root.remove(o); o.geometry.dispose(); }
+    for (const g of geos) g.dispose();
+    root.add(m);
   }
 
   // ---------- update ----------
