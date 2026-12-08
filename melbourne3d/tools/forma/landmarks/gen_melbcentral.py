@@ -75,7 +75,7 @@ o(f'roof_cap = cone(3.8, 0.4, 2.2, segs=16) | move(0, 0, 48.2) | {CAP}')
 o(f'shot_windows = box(0.6, 1.2, 2.2, at={P3([(5.0 * math.cos(a), 5.0 * math.sin(a), z) for z in (12, 20, 30, 38) for a in (0, math.pi / 2, math.pi, 3 * math.pi / 2)])}) | mat("lit_shot_win", color=(0.15, 0.12, 0.1), emissive=(0.9, 0.6, 0.3), roughness=0.3)')
 # MELBOURNE CENTRAL on the Swanston St front (east, +x) and over the La Trobe St side (north, +y)
 ex = max(p[0] for p in loc)
-o(f'sign_e = text3d("MELBOURNE CENTRAL", height=1.5, depth=0.4) | rot(90, 0, 0) | rot(0, 0, 90) | move(74.3, 23, 21) | {SIGN}')
+o(f'sign_e = text3d("MELBOURNE CENTRAL", height=1.3, depth=0.4) | rot(90, 0, 0) | rot(0, 0, 90) | move(74.3, 23.5, 21) | {SIGN}')
 ny = max(p[1] for p in loc)
 o(f'sign_n = text3d("MELBOURNE CENTRAL", height=3, depth=0.4) | rot(90, 0, 0) | rot(0, 0, 180) | move(-30, {ny + 0.5:.2f}, 21) | {SIGN}')
 
