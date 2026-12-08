@@ -35,7 +35,7 @@ const CSS = `
 .gm-rival.warn i { color: #fff; }
 @keyframes rivalWarn { 50% { opacity: .55; } }
 body:has(.gp-speedo.on) .gm-rival { top: 360px; }
-@media (max-width: 700px) { .gm-rival, body:has(.gp-speedo.on) .gm-rival { top: 150px; right: 10px; font-size: 10px; padding: 4px 8px; } }
+@media (max-width: 700px) { .gm-rival, body:has(.gp-speedo.on) .gm-rival { top: 196px; right: 10px; font-size: 10px; padding: 4px 8px; } }
 `;
 
 export function createRival({ scene, controllerManager: cm, trafficSystem, gameplay, missionSystem, wanted = null, mapSystem = null, audioSystem = null }) {
@@ -210,14 +210,14 @@ export function createRival({ scene, controllerManager: cm, trafficSystem, gamep
     const heat = (wanted?.stars || 0) > 0;
     if (phase === 'wait') {
       hideHud();
-      if (busy || heat || cm.activeMode === 'heli') return;
+      if (busy || heat || cm.activeMode === 'helicopter') return;
       record();
       nextAt -= dt;
       if (nextAt <= 0 && !spawn()) nextAt = 5; // (no route yet: try again shortly)
       return;
     }
     // called off: a job, a cut scene, the police on you, a helicopter
-    if (busy || (heat && phase === 'hunt') || cm.activeMode === 'heli') { end('off'); hideHud(); return; }
+    if (busy || (heat && phase === 'hunt') || cm.activeMode === 'helicopter') { end('off'); hideHud(); return; }
     record();
     t += dt;
     const e = player();

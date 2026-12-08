@@ -62,8 +62,14 @@ export function createPursuer({ scene, controllerManager, traffic = () => null, 
   // cars steer freely beside/ahead of the player and fall back to the route when a building is in the way.
   const roleState = { role: 'tail', side: 1, phase: 0, phaseT: 0, free: false, blockT: 0, intensity: 0.5, brake: false };
   function setRole(role, side = 1, intensity = 0.5) {
-    if (roleState.role !== role || roleState.side !== side) { roleState.phase = 0; roleState.phaseT = 0; roleState.free = false; roleState.brake = false; }
+    if (roleState.role !== role || roleState.side !== side) { if (roleState.free) rejoin(); roleState.phase = 0; roleState.phaseT = 0; roleState.free = false; roleState.brake = false; }
     roleState.role = role; roleState.side = side; roleState.intensity = intensity;
+  }
+  // back on the route after steering freely: from where it is now, not from the crumbs dropped since it left the route
+  // (they start back where it went free, so it would turn round for them)
+  function rejoin() {
+    const seed = routeFrom?.(pos.x, pos.z);
+    trail = seed ? seed.map((q) => ({ ...q })) : trail.filter((q) => (q.x - pos.x) * Math.sin(heading) + (q.z - pos.z) * Math.cos(heading) > 0);
   }
   function blocked(x, z) {
     const near = controllerManager.nearColliders?.(x, z, 3) || [];
@@ -233,7 +239,8 @@ export function createPursuer({ scene, controllerManager, traffic = () => null, 
       // between bumper taps it sits back; a tap closes right up (the player's car and this one are solid: js/vehicle-solids.js)
       if (R.phaseT <= 0) { R.phase = R.phase === 1 ? 0 : (Math.random() < 0.35 + 0.65 * R.intensity ? 1 : 0); R.phaseT = R.phase ? 1.4 + Math.random() : (3 + Math.random() * 2.5) * (1.8 - 0.8 * R.intensity); }
       gapStop = R.phase === 1 ? 4.4 + extraGap * 0.5 : Math.max(STOP, 11 - 4 * R.intensity) + extraGap;
-      R.free = false;
+      // back from steering freely (a side or front role)
+      if (R.free) { R.free = false; rejoin(); }
       return false;
     }
     if (!inCar || mine < 3) { R.free = false; return false; }
