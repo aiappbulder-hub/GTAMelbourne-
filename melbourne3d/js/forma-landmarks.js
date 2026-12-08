@@ -44,7 +44,12 @@ const wheels = []; // { w, rate }: the Star's wheel, turned by updateFormaLandma
 
 /** Turns the Melbourne Star's wheel (main.js, each frame) */
 export function updateFormaLandmarks(elapsed) {
-  for (const { w, rate } of wheels) w.rotation.z = -elapsed * rate;
+  for (const { w, rate } of wheels) {
+    w.rotation.z = -elapsed * rate;
+    // (the landmarks are static scene children: main.js does not update their world matrices each frame, so the
+    // wheel refreshes its own here, or it never turned on screen)
+    if (w.parent) w.updateMatrixWorld(true);
+  }
 }
 
 export async function buildFormaLandmarks(group, colliders) {
