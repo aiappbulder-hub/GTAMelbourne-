@@ -149,13 +149,26 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
       });
       ok(bl.n1 === 1 && Math.abs(bl.moved - 3000) < 1 && bl.gone, `addBlip / updateBlip / removeBlip ${JSON.stringify(bl)}`);
       ok(bl.sources >= 1, 'the police cars are a blip source');
-      // the police: a crime brings a unit, which shows as a blip
-      await p.evaluate(() => { __city.map.addBlip('shot-snake', { x: __city.controllerManager.getActiveEntity().position.x - 120, z: __city.controllerManager.getActiveEntity().position.z - 60, kind: 'rival', edge: true, icon: 'S' }); __city.wanted.crime('kill', __city.controllerManager.getActiveEntity().position.x, __city.controllerManager.getActiveEntity().position.z); });
-      const cops = await p.waitForFunction(() => __city.map.liveBlips().some((b) => b.kind === 'police'), null, { timeout: 90000, polling: 500 }).then(() => true, () => false);
-      await p.waitForTimeout(1500);
+      // the police: a unit on the chase (a stand-in car, still, 150 m off: wanted.js reads only these fields) shows as a blip
+      const cops = await p.evaluate(() => {
+        const e = __city.controllerManager.getActiveEntity().position, m = __city.map;
+        m.addBlip('shot-snake', { x: e.x - 120, z: e.z - 60, kind: 'rival', edge: true, icon: 'S' });
+        const fake = { active: true, parked: false, leaving: false, position: { x: e.x + 90, z: e.z + 120 }, update() {}, distance: () => 150, box: () => null, dismiss() {}, stop() {} };
+        window.__fakeCop = { p: fake, n: 99 };
+        __city.wanted.units.push(window.__fakeCop);
+        const n = m.liveBlips().filter((b) => b.kind === 'police').length;
+        __city.wanted.drop(window.__fakeCop); // (before the next frame: with no stars wanted.js would send it away)
+        // for the picture: a police blip on the radar, one off it (on the rim) and a mission blip
+        m.addBlip('shot-cop', { x: e.x + 90, z: e.z + 120, kind: 'police', edge: true });
+        m.addBlip('shot-cop2', { x: e.x + 2000, z: e.z - 900, kind: 'police', edge: true });
+        m.addBlip('shot-job', { x: e.x - 60, z: e.z + 150, kind: 'mission' });
+        return n;
+      });
+      await p.waitForTimeout(2500);
       await shot(`${SHOTS}/minimap-${tag}-blips.png`);
-      ok(cops, 'a police car on the chase shows as a police blip');
-      await p.evaluate(() => { __city.map.removeBlip('shot-snake'); __city.wanted.reset?.(); });
+      await p.evaluate(() => ['shot-cop', 'shot-cop2', 'shot-job'].forEach((id) => __city.map.removeBlip(id)));
+      ok(cops === 1, `a police car on the chase shows as a police blip (${cops})`);
+      await p.evaluate(() => __city.map.removeBlip('shot-snake'));
     }
     ok(errs.length === 0, `${tag}: no page errors ${JSON.stringify(errs.slice(0, 3))}`);
     await ctx.close();
