@@ -49,7 +49,7 @@ export const SPECS = {
   'eo-deliveryVan': { real: { model: 'Mercedes Sprinter (delivery van)', zeroTo100: 13, brake100: 45 },
     top: 150, accel: 4.3, power: 15, brake: 6.3, lat: 1.0, pitch: 0.06, roll: 0.1, wheelbase: 3.3 },
   'eo-boxTruck': { real: { model: 'Isuzu NPR (light box truck)', zeroTo100: 16, brake100: 50 },
-    top: 110, accel: 3.5, power: 14, brake: 5.8, lat: 0.85, pitch: 0.065, roll: 0.115, wheelbase: 4.32 },
+    top: 110, accel: 4.2, power: 14, brake: 5.8, lat: 0.85, pitch: 0.065, roll: 0.115, wheelbase: 4.32 },
   'eo-patrolSedan': { real: { model: 'Dodge Charger Pursuit', zeroTo100: 6.5, brake100: 38 },
     top: 210, accel: 8.6, power: 17, brake: 7.5, lat: 1.5, pitch: 0.04, roll: 0.055, wheelbase: 3.05 },
   'rcc-roadster': { real: { model: 'BMW Z4 sDrive30i (convertible)', zeroTo100: 5.5, brake100: 36 },
