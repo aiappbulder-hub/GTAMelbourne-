@@ -941,6 +941,8 @@ async function initApp() {
   // Victoria Police up close: light bars, the siren, officers on foot (js/police.js)
   const police = wanted && gameplay ? (await import('./police.js')).createPolice({ scene, controllerManager, wanted, gameplay, missionSystem, lightingSystem, audioSystem, cast: castSystem }) : null;
   if (police) { wanted.attachPolice(police); window.__city.police = police; }
+  // The police cars on the radar and the full map (flashing red and blue, kept on the radar's rim when off it)
+  if (wanted) mapSystem.addBlipSource(() => wanted.units.filter((u) => u.p && u.p.active && u.p.position).map((u) => ({ x: u.p.position.x, z: u.p.position.z, kind: 'police', edge: true })));
   // The Red Clay Chase convertible joins the player's cars (js/rcc-cars.js; the car button cycles to it)
   if (gameplay) {
     const rcc = (await import('./rcc-cars.js')).buildConvertible();
