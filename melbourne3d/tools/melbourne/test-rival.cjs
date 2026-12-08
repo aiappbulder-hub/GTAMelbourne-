@@ -63,7 +63,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   ok(r1.d.phase === 'hunt' || r1.d.phase === 'fight', `he is after the player (${r1.d.phase})`);
   ok(least < start - 40 || least < 30, `he closes in: from ${start} m to ${least} m`);
   ok(r1.d.blip && Math.hypot(r1.d.blip[0] - r1.d.pos[0], r1.d.blip[1] - r1.d.pos[1]) < 1, 'a minimap blip on him ' + JSON.stringify(r1.d.blip));
-  const icons = await p.evaluate(() => __city.map.extraIcons.filter((i) => i.kind === 'blip' && i.on).length);
+  const icons = await p.evaluate(() => __city.map.liveBlips().filter((b) => b.kind === 'rival').length);
   ok(icons === 1, 'the blip is in the map\'s icons');
   const motor = await p.evaluate(() => __city.audio.sources.extraMotors.some((m) => m.on));
   ok(motor && r1.d.motor, 'his engine is among the motors');
