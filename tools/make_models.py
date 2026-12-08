@@ -193,7 +193,7 @@ def wheel(name, r, w, loc, rim="#c9ccd1", spokes=5):
     rm = mat("Rim-" + rim, rim, rough=0.25, metal=0.85)
     dish = .055  # how far the spokes sit in from the tyre's sidewall
     # the rim's dark barrel (an open tube), the brake disc and calliper seen through the spokes
-    barrel = cyl(name + "-barrel", r * 0.7, w - .02, (x, y, z), mat("RimBarrel", "#202226", rough=.6, metal=.5), verts=16)
+    barrel = cyl(name + "-barrel", r * 0.7, w - .02, (x, y, z), mat("RimBarrel", "#0f1012", rough=.7, metal=.3), verts=16)
     bm = bmesh.new(); bm.from_mesh(barrel.data)
     bmesh.ops.delete(bm, geom=[f for f in bm.faces if len(f.verts) > 4], context="FACES_ONLY")
     bm.to_mesh(barrel.data); bm.free()
@@ -536,10 +536,12 @@ def make_clubbie():
           (.6, 1, .2, .86, 1.29, "w"), (1.55, 1, .2, .88, None, "n"), (L - .25, 1, .22, .9, None, "n"),
           (L - .06, .96, .26, .86, None, "n"), (L, .9, .34, .8, None, "n")]
     car(dict(stations=st, W=1.92, paint="#d32f2f", wr=.36, ww=.3, front=-1.55, rear=1.5, doors=(-.7, .65), handles=(.35,),
-             mirror=-.62, rim="#2b2d33", spokes=10, exhaust=[-.62, -.48, .48, .62], tumble=.7, plate="CLUBBY"))
+             mirror=-.62, rim="#5a5e66", spokes=10, exhaust=[-.62, -.48, .48, .62], tumble=.7, plate="CLUBBY"))
     white = mat("Stripe", "#f2f2f2", rough=.3)
     for x in (-.17, .17):
-        box("stripe-bonnet", (.13, 1.7, .008), (x, -1.55, .855), white)
+        # along the bonnet's slope (crown .83 at the nose to .905 at the scuttle)
+        y0, z0, y1, z1 = -2.2, .826, -.8, .912
+        box("stripe-bonnet", (.13, math.hypot(y1 - y0, z1 - z0), .008), (x, (y0 + y1) / 2, (z0 + z1) / 2), white, rot=(math.atan2(z1 - z0, y1 - y0), 0, 0))
         box("stripe-roof", (.13, .7, .008), (x, .27, 1.305), white)
         box("stripe-boot", (.13, .75, .008), (x, 2.0, .915), white)
     box("scoop", (.5, .6, .07), (0, -1.45, .87), TRIM(), bev=.03)
@@ -582,7 +584,7 @@ def make_ute():
           (.15, 1, .42, 1.18, 1.89, "p"), (.27, 1, .42, 1.18, 1.89, "s"), (.85, 1, .42, 1.18, 1.86, "w"),
           (.9, 1, .42, 1.16, None, "n"), (L - .05, 1, .42, 1.16, None, "n"), (L, .97, .46, 1.14, None, "n")]
     paint = car(dict(stations=st, W=W, paint="#e8e8e8", wr=.44, ww=.34, front=-1.75, rear=1.6, doors=(-.95, .21, .88),
-                     handles=(-.3, .6), mirror=-.85, rim="#3a3c42", spokes=6, exhaust=[.6], tumble=.84, grille=1.1,
+                     handles=(-.3, .6), mirror=-.85, rim="#50535a", spokes=6, exhaust=[.6], tumble=.84, grille=1.1,
                      plate="4WD 4AU", hz=.98, grille_h=.26, splitter=False, fpz=.62))
     blk, plas = TRIM(), PLASTIC()
     belt = 1.16
