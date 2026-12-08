@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { drapeGeometry } from './terrain.js';
+import { drapeGeometry, terrainBreaks } from './terrain.js';
 import { CROSSWALK } from './road-network.js';
 import { createRoadPaintMaterial } from './tsl-materials.js';
 import { IS_MELBOURNE } from './city.js';
@@ -48,10 +48,15 @@ function createRoadPaintChunkBuilder(name, { cellSize = PAINT_CELL_SIZE, cullDis
     // float over the hole in the ground)
     let cuts = false;
     for (let t = 0; t <= len && !cuts; t += 4) cuts = inFreewayCutting(ax + ((bx - ax) * t) / len, az + ((bz - az) * t) / len, 2);
+    // (otherwise cut where the line crosses the terrain grid, where the ground bends, js/terrain.js terrainBreaks: draped
+    // in straight pieces between the bends, the paint stays on the road instead of sinking into a crest)
     const parts = cuts ? Math.ceil(len / 2) : Math.max(1, Math.ceil(len / PAINT_MAX_SEGMENT));
-    for (let k = 0; k < parts; k++) {
-      const t0 = k / parts;
-      const t1 = (k + 1) / parts;
+    const even = Array.from({ length: parts + 1 }, (_, k) => k / parts);
+    const bends = cuts ? null : terrainBreaks(ax, az, bx, bz);
+    const ts = bends && bends.length > parts ? bends : even;
+    for (let k = 0; k + 1 < ts.length; k++) {
+      const t0 = ts[k];
+      const t1 = ts[k + 1];
       if (cuts && inFreewayCutting(ax + (bx - ax) * (t0 + t1) / 2, az + (bz - az) * (t0 + t1) / 2)) continue;
       pushQuad(
         ax + (bx - ax) * t0,
@@ -94,7 +99,7 @@ function createRoadPaintChunkBuilder(name, { cellSize = PAINT_CELL_SIZE, cullDis
           ? new THREE.Uint16BufferAttribute(cell.index, 1)
           : new THREE.Uint32BufferAttribute(cell.index, 1)
       );
-      drapeGeometry(geometry, { maxEdge: 12.5, lift: 0.03 }); // follow the hills (js/terrain.js)
+      drapeGeometry(geometry, { maxEdge: 6, lift: 0.03 }); // follow the hills (js/terrain.js), within ~6 mm of the ground
       geometry.computeBoundingSphere();
       if (geometry.boundingSphere) geometry.boundingSphere.radius += WIDEN_SPHERE_PAD;
 

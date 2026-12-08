@@ -1970,7 +1970,11 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
     const forwardDist = (c.x - c.prevX) * sinY + (c.z - c.prevZ) * cosY;
     const rawStep = forwardDist / spec.wheelRadius;
     c.wheelSpin = (c.wheelSpin + Math.sign(rawStep) * Math.min(Math.abs(rawStep), 0.48)) % (Math.PI * 2);
-    if (hasView && !visible(c.x, c.z, 18)) return;
+    // A car out of view is still placed (off screen the GPU clips it): every active car keeps its instance slot from
+    // frame to frame. Handing out slots to the visible cars only moved every car after one that left the view into
+    // another slot, and the High preset's TRAA pairs each slot with last frame's matrix in that slot (three's
+    // InstanceNode motion vectors): those cars got another car's motion for a frame and flickered.
+    const seen = !hasView || visible(c.x, c.z, 18);
 
     seat(c, rotY, 4.2);
     const near = Math.hypot(c.x - focusX, c.z - focusZ) < CAR_PROXY_DISTANCE;
@@ -2025,7 +2029,7 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
     const dxCam = c.x - camX;
     const dzCam = c.z - camZ;
     const distSq = dxCam * dxCam + dzCam * dzCam + camY * camY;
-    if (distSq < MAX_LIGHT_DIST_SQ) {
+    if (seen && distSq < MAX_LIGHT_DIST_SQ) {
       const d = Math.sqrt(distSq);
       const forwardDot = dxCam * camFwdX + dzCam * camFwdZ;
       const effDist = d + Math.max(0, 5.0 - forwardDot) * 3.2;

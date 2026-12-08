@@ -102,9 +102,50 @@ function yAt(line, s) {
   return a.y + (b.y - a.y) * k;
 }
 
+// Where the path meets a street (the bridges' approaches: Spencer St, Queen St, Swanston St at Princes Bridge...) it is
+// left out: a raised strip across the carriageway buried the road, its tram rails and its lane paint (it was drawn over
+// the bridges' decks). Near the path: every road (GEO.roads: [name, width, ..., flat points]) and tram track, as segments.
+const NEAR_ROADS = (() => {
+  const segs = [], x0 = CONFIG.x0 - 60, x1 = CONFIG.x1 + 60;
+  const add = (flat, half) => {
+    for (let i = 0; i + 3 < flat.length; i += 2) {
+      const ax = flat[i], az = flat[i + 1], bx = flat[i + 2], bz = flat[i + 3];
+      if (Math.max(ax, bx) < x0 || Math.min(ax, bx) > x1 || Math.max(az, bz) < -200 || Math.min(az, bz) > 1200) continue;
+      segs.push(ax, az, bx, bz, half);
+    }
+  };
+  for (const r of GEO.roads || []) if (Array.isArray(r) && Array.isArray(r[5])) add(r[5], Math.max(2.5, (r[1] || 7) / 2));
+  for (const t of GEO.tramTracks || []) add(t, 2.2); // (the track and the tram's swept width)
+  return segs;
+})();
+/** On a street's carriageway (or a tram track) at (x, z), widened by `pad` m */
+function onStreet(x, z, pad = 0) {
+  const S = NEAR_ROADS;
+  for (let i = 0; i < S.length; i += 5) {
+    const ax = S[i], az = S[i + 1], dx = S[i + 2] - ax, dz = S[i + 3] - az, h = S[i + 4] + pad;
+    const L = dx * dx + dz * dz || 1;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L));
+    const ex = ax + dx * t - x, ez = az + dz * t - z;
+    if (ex * ex + ez * ez < h * h) return true;
+  }
+  return false;
+}
+/** The line resampled every `step` m (x, z, y, cum), each point marked `street` if the path's width there meets a street */
+function resample(line, step = 2) {
+  const out = [], total = line[line.length - 1].cum, o = {};
+  for (let d = 0; ; d = Math.min(total, d + step)) {
+    pointAt(line, d, o);
+    out.push({ x: o.x, z: o.z, y: yAt(line, d), cum: d, street: onStreet(o.x, o.z, CONFIG.halfWidth) });
+    if (d >= total) break;
+  }
+  return out;
+}
+
 // ---------------------------------------------------------------------------------------------------------------------
-function buildStrip(line) {
+function buildStrip(coarse) {
+  const line = resample(coarse);
   const n = line.length, pos = [], idx = [], dpos = [], didx = [];
+  const open = (i) => !line[i].street && !line[Math.min(n - 1, i + 1)].street; // (the piece from i to i + 1 is drawn)
   const normal = (i) => {
     const a = line[Math.max(0, i - 1)], b = line[Math.min(n - 1, i + 1)];
     const dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1;
@@ -116,18 +157,20 @@ function buildStrip(line) {
       const x = p.x + nx * CONFIG.halfWidth * s, z = p.z + nz * CONFIG.halfWidth * s;
       pos.push(x, p.y + CONFIG.lift, z);
     }
-    if (i < n - 1) { const k = i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
+    if (i < n - 1 && open(i)) { const k = i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
   }
   // skirts down the two edges to the ground, so the path reads as a raised strip from the air
   const top = pos.length / 3;
   for (let i = 0; i < n; i++) for (let s2 = 0; s2 < 2; s2++) { const o = (i * 2 + s2) * 3; pos.push(pos[o], line[i].y - 0.03, pos[o + 2]); }
   for (let i = 0; i < n - 1; i++) for (let s2 = 0; s2 < 2; s2++) {
+    if (!open(i)) continue;
     const a = i * 2 + s2, b = a + 2, c = top + a, d = top + b;
     idx.push(a, c, b, b, c, d);
   }
   // dashes every 9 m, 3.5 m long, 0.16 m wide
   for (let d = 4; d < line[n - 1].cum - 4; d += 9) {
     const a = { ...pointAt(line, d) }, b = pointAt(line, d + 3.5), ya = yAt(line, d), yb = yAt(line, d + 3.5);
+    if (onStreet(a.x, a.z, CONFIG.halfWidth) || onStreet(b.x, b.z, CONFIG.halfWidth)) continue;
     const dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1, nx = -dz / l * 0.08, nz = dx / l * 0.08;
     const k = dpos.length / 3;
     for (const [px, pz, py] of [[a.x - nx, a.z - nz, ya], [a.x + nx, a.z + nz, ya], [b.x - nx, b.z - nz, yb], [b.x + nx, b.z + nz, yb]]) dpos.push(px, py + CONFIG.lift + 0.02, pz);
@@ -135,6 +178,7 @@ function buildStrip(line) {
   }
   // painted edge lines along both sides of the strip
   for (const s2 of [-1, 1]) for (let i = 0; i < n - 1; i++) {
+    if (!open(i)) continue;
     const a = line[i], b = line[i + 1], dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1, nx = -dz / l, nz = dx / l;
     const k = dpos.length / 3, o0 = (CONFIG.halfWidth - 0.3) * s2, o1 = (CONFIG.halfWidth - 0.14) * s2;
     for (const [px, pz, py] of [[a.x + nx * o0, a.z + nz * o0, a.y], [a.x + nx * o1, a.z + nz * o1, a.y], [b.x + nx * o0, b.z + nz * o0, b.y], [b.x + nx * o1, b.z + nz * o1, b.y]]) dpos.push(px, py + CONFIG.lift + 0.02, pz);

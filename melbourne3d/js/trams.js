@@ -1,10 +1,11 @@
 import * as THREE from 'three/webgpu';
-import { terrainHeight, drapeGeometry } from './terrain.js';
+import { terrainHeight, drapeGeometry, terrainBreaks } from './terrain.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GEO } from './geodata.js';
 import { Q } from './quality.js';
 import { freewayClearance } from './freeway-footprint.js';
+import { groundIndexFor } from './ground-index.js';
 
 // Melbourne's trams (js/melbourne-geodata.js `trams` and `tramTracks`, from OpenStreetMap):
 // - the rails of every at-grade track, as pairs of steel strips set into the road, and the overhead wire above them;
@@ -15,7 +16,7 @@ import { freewayClearance } from './freeway-footprint.js';
 
 const GAUGE = 1.435;
 const RAIL_W = 0.075;
-const RAIL_Y = 0.012;
+const RAIL_Y = 0.022; // (1 cm over the road paint, js/road-paint.js, which is 0.012 up: level with it, the two fought where a line crosses the track)
 const WIRE_Y = 5.6;
 const CRUISE = 11; // m/s (40 km/h)
 const ACCEL = 1.1;
@@ -48,9 +49,15 @@ function buildTracks(group) {
       const nx = -d.y, nz = d.x;
       for (const side of [-GAUGE / 2, GAUGE / 2]) {
         const o0 = side - RAIL_W / 2, o1 = side + RAIL_W / 2;
-        const ax0 = a.x + nx * o0, az0 = a.y + nz * o0, ax1 = a.x + nx * o1, az1 = a.y + nz * o1;
-        const bx0 = b.x + nx * o0, bz0 = b.y + nz * o0, bx1 = b.x + nx * o1, bz1 = b.y + nz * o1;
-        rails.push(ax0, RAIL_Y, az0, bx1, RAIL_Y, bz1, bx0, RAIL_Y, bz0, ax0, RAIL_Y, az0, ax1, RAIL_Y, az1, bx1, RAIL_Y, bz1);
+        // cut where the rail crosses the terrain grid's lines, where the ground bends (js/terrain.js terrainBreaks):
+        // draped in straight pieces between the bends, the rail stays on the road instead of sagging into a crest
+        const ts = terrainBreaks(a.x + nx * side, a.y + nz * side, b.x + nx * side, b.y + nz * side);
+        for (let k = 0; k + 1 < ts.length; k++) {
+          const p = a.clone().lerp(b, ts[k]), q = a.clone().lerp(b, ts[k + 1]);
+          const ax0 = p.x + nx * o0, az0 = p.y + nz * o0, ax1 = p.x + nx * o1, az1 = p.y + nz * o1;
+          const bx0 = q.x + nx * o0, bz0 = q.y + nz * o0, bx1 = q.x + nx * o1, bz1 = q.y + nz * o1;
+          rails.push(ax0, RAIL_Y, az0, bx1, RAIL_Y, bz1, bx0, RAIL_Y, bz0, ax0, RAIL_Y, az0, ax1, RAIL_Y, az1, bx1, RAIL_Y, bz1);
+        }
       }
       // the wire dips under a freeway's deck (js/freeway-footprint.js): 0.3 m under its underside, in pieces of 6 m or
       // less where one is near, instead of running through the slab
@@ -70,7 +77,7 @@ function buildTracks(group) {
   // the strips are wound either way round: make every normal point up
   const n = railGeo.attributes.normal;
   for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 1, 0);
-  drapeGeometry(railGeo, { maxEdge: 12.5, lift: 0.03 }); // along the hills (js/terrain.js)
+  drapeGeometry(railGeo, { maxEdge: 6, lift: 0.03 }); // along the hills (js/terrain.js), within ~6 mm of the ground
   const railMesh = new THREE.Mesh(railGeo, new THREE.MeshStandardNodeMaterial({ color: 0x8a8c8f, metalness: 0.85, roughness: 0.32 }));
   railMesh.receiveShadow = true;
   railMesh.name = 'TramRails';
@@ -82,6 +89,38 @@ function buildTracks(group) {
   wireMesh.name = 'TramWires';
   group.add(wireMesh);
   return { rails: rails.length / 18, wires: wires.length / 6 };
+}
+
+// The rails are draped on the bare terrain, but the city's rendered ground is not always the terrain: OSM's tracks run a
+// few metres off the Hoddle Grid's measured street lines (Collins St east of Russell St, La Trobe St), cut kerb corners
+// on their curves and cross plazas and medians, where the footpath's paving stands 0.22-0.4 m up and buried them; and a
+// big triangle of the adaptively draped road deck can sit a few centimetres over the terrain in a hollow. Once the
+// ground is draped (main.js, after the scene's culling has cut it into tiles), every rail vertex is raised to the
+// rendered surface under it (js/ground-index.js: the city grid's deck, kerb islands, paving and parks, within 0.8 m of
+// the terrain, so not a freeway deck or a roof), so a rail crossing paving lies set into it, as in the Bourke St Mall.
+// Returns how many vertices were raised.
+function settleRails(scene) {
+  const maxHit = groundIndexFor(scene);
+  if (!maxHit) return 0;
+  const UP = RAIL_Y + 0.03; // the rail's top over the ground it was draped on (drapeGeometry's lift)
+  let raised = 0;
+  const done = new Set();
+  scene.traverse((o) => {
+    if (o.name !== 'TramRails' || !o.isMesh || done.has(o.geometry.attributes.position)) return;
+    done.add(o.geometry.attributes.position);
+    o.updateWorldMatrix(true, false);
+    const P = o.geometry.attributes.position, A = P.array, S = P.itemSize, e = o.matrixWorld.elements;
+    const dy = e[13]; // (the chunks are in world space, at most translated)
+    let changed = false;
+    for (let i = 0; i < P.count; i++) {
+      const x = A[i * S] + e[12], y = A[i * S + 1] + dy, z = A[i * S + 2] + e[14];
+      const base = y - UP;
+      const g = maxHit(x, z, base - 0.3, base + 0.8);
+      if (g > base + 0.004) { A[i * S + 1] = g + UP - dy; raised++; changed = true; }
+    }
+    if (changed) { P.needsUpdate = true; o.geometry.computeBoundingBox(); o.geometry.computeBoundingSphere(); }
+  });
+  return raised;
 }
 
 // One geometry per material, in the tram's own frame (the model is 13 m long along z)
@@ -278,5 +317,5 @@ export async function createTramSystem(scene) {
     }
     return out;
   }
-  return { group, update, trams, lines, footprints };
+  return { group, update, trams, lines, footprints, settleRails: () => settleRails(scene) };
 }
