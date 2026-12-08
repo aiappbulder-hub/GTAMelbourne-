@@ -18,6 +18,7 @@ import { terrainRange } from './terrain.js';
 //  - St Patrick's Cathedral: nave, transepts, apse and the three spires.
 //  - Marvel Stadium: the bowl, the roof open over the field, its two arched trusses, the corner ramps, the signs.
 //  - Melbourne Central: the podium, the glass cone and Coop's Shot Tower inside it.
+//  - Rod Laver Arena: the round arena, its glazed band, the ribbed dome with the retractable leaves, the blue eave ring.
 //  - Federation Square: its buildings in the triangle-grid cladding, the Atrium, the shards, the deck and the big screen.
 //
 // Forma works Z-up; its glTF export is Y-up (Forma's +y is the city's -z, north). yaw turns a model about its site.
@@ -40,6 +41,7 @@ const DEFS = [
     parts: [{ outer: [[-216, -674], [-20, -674], [-20, -668], [-22, -667], [-22, -659], [-26, -659], [-25, -639], [-69, -639], [-69, -614],
       [-78, -614], [-78, -598], [-92, -598], [-92, -584], [-192, -584], [-162, -614], [-163, -622]], world: true, top: 25.2 },
     { box: [-15.5, 15.5, -15.5, 15.5], top: 66 }] },
+  { id: 'rla', site: 'Rod Laver Arena', file: 'rod-laver-arena', yaw: 0, ring: true, height: 30, replaces: [[777.9, 989.4]] },
   { id: 'fedsq', site: 'Federation Square', file: 'federation-square', yaw: 0, ground: 'abs', partsFile: 'federation-square.colliders.json',
     replaces: [[28, 261.5], [71.5, 264.25], [45.25, 358], [121.5, 366.75], [123, 280], [163.25, 298.25], [161.75, 337.5], [163, 365.75], [207, 314], [208.75, 395.5]] }
 ];
@@ -86,8 +88,8 @@ function mergeByMaterial(root) {
 // Federation Square's cladding: a triangle grid (1.5 m squares cut on alternating diagonals) of sandstone, zinc and
 // glass in the tones of each material's own mix, with dark joints. One 12 m tile, repeated; the glass gets a glow mask.
 const TRI_MIX = {
-  tri_sandstone: [['#c9a473', 5], ['#b98f5e', 4], ['#d8b98a', 3], ['#8d9196', 1], ['#3a4652', 1]],
-  tri_zinc: [['#9a9fa5', 5], ['#82878e', 4], ['#b4b8bc', 2], ['#c9a473', 1], ['#34414d', 2]],
+  tri_sandstone: [['#c9a473', 5], ['#bd9768', 4], ['#d4b283', 3], ['#a8a39a', 1], ['#5f6a74', 0.6]],
+  tri_zinc: [['#9a9fa5', 5], ['#8a8f96', 4], ['#aeb2b6', 3], ['#c2a274', 1], ['#4d5a66', 1]],
   tri_glass: [['#2c3a46', 6], ['#3d5160', 4], ['#55697a', 2], ['#9a9fa5', 1]]
 };
 const triTextures = new Map();
@@ -111,7 +113,7 @@ function triTexture(name) {
         : [[[x, y], [x + c, y], [x + c, y + c]], [[x, y], [x + c, y + c], [x, y + c]]];
       for (const t of tris) {
         const col = pick();
-        const lit = name === 'tri_glass' ? col !== '#9a9fa5' : col === '#34414d' || col === '#3a4652';
+        const lit = name === 'tri_glass' ? col !== '#9a9fa5' : col === '#4d5a66' || col === '#5f6a74';
         g.fillStyle = glow ? (lit ? `hsl(38, 70%, ${45 + rnd() * 30}%)` : '#000') : col;
         g.beginPath();
         // (inset a little towards the triangle's middle: the joints show)
