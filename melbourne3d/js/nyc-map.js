@@ -1384,7 +1384,7 @@ class NYCMapSystem {
     ctx.strokeStyle = MAP.halo;
     for (const l of c.labels || []) {
       const [x, y] = toS(l.x, l.z);
-      if (!inside(x, y, l.r * k + 2)) continue;
+      if (!inside(x, y, l.r * k + 2) || Math.hypot(x, y) < l.r * k + 12) continue; // (never over the player's arrow)
       let ang = l.ang + rot;
       ang = Math.atan2(Math.sin(ang), Math.cos(ang));
       if (ang > Math.PI * 0.5 + 0.01) ang -= Math.PI;

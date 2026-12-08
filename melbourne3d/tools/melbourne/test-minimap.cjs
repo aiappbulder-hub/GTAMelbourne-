@@ -20,7 +20,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
     const p = await ctx.newPage();
     const errs = [];
     p.on('pageerror', (e) => errs.push(e.message.slice(0, 200)));
-    await p.goto(`http://localhost:${process.env.PORT || 8801}/index.html?webgl&quality=low&nointro&nofilm`, { timeout: 120000 });
+    await p.goto(`http://localhost:${process.env.PORT || 8801}/index.html?webgl&quality=low&nointro&nofilm&police=1`, { timeout: 120000 });
     await p.waitForFunction(() => window.__city && __city.gameplay && __city.map && __city.wanted, null, { timeout: 480000 });
     await p.waitForTimeout(4000);
     const tag = phone ? 'phone' : 'desktop';
@@ -65,13 +65,18 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
         // 3. the radar 15 px straight below the player (behind the arrow) against the cached ground at that world point
         const cv = document.getElementById('minimap-canvas'), dpr = cv.width / cv.clientWidth;
         const ox = cv.clientWidth * 0.5, oy = Math.round(cv.clientHeight * 0.57), rot = map.miniRot, s = map.miniScale;
-        const sxp = 0, syp = 16;
-        // inverse turn: screen offset -> world offset
-        const lx = sxp * Math.cos(rot) + syp * Math.sin(rot), ly = -sxp * Math.sin(rot) + syp * Math.cos(rot);
-        const wx = px + lx / s, wz = pz + ly / s;
-        const radar = cv.getContext('2d').getImageData(Math.round((ox + sxp) * dpr), Math.round((oy + syp) * dpr), 1, 1).data;
-        const ccx = Math.round(((wx - c.cx) * c.s + c.half) * c.dpr), ccy = Math.round(((wz - c.cz) * c.s + c.half) * c.dpr);
-        const cache = c.ctx.getImageData(ccx, ccy, 1, 1).data;
+        // (a few spots behind and beside the arrow: a street name can lie over one; the closest match counts)
+        let radar = null, cache = null, bestD = Infinity;
+        for (const [sxp, syp] of [[0, 16], [-18, 20], [18, 20], [0, 30]]) {
+          // inverse turn: screen offset -> world offset
+          const lx = sxp * Math.cos(rot) + syp * Math.sin(rot), ly = -sxp * Math.sin(rot) + syp * Math.cos(rot);
+          const wx = px + lx / s, wz = pz + ly / s;
+          const rd = cv.getContext('2d').getImageData(Math.round((ox + sxp) * dpr), Math.round((oy + syp) * dpr), 1, 1).data;
+          const ccx = Math.round(((wx - c.cx) * c.s + c.half) * c.dpr), ccy = Math.round(((wz - c.cz) * c.s + c.half) * c.dpr);
+          const cc = c.ctx.getImageData(ccx, ccy, 1, 1).data;
+          const d = Math.abs(rd[0] - cc[0]) + Math.abs(rd[1] - cc[1]) + Math.abs(rd[2] - cc[2]);
+          if (d < bestD) { bestD = d; radar = rd; cache = cc; }
+        }
         // 4. camera forward vs the radar's turn
         const cam = __city.map.cameraSystem, fx = cam.currentLookAt.x - cam.currentPos.x, fz = cam.currentLookAt.z - cam.currentPos.z;
         const L = Math.hypot(fx, fz) || 1, upx = (fx / L) * Math.cos(rot) - (fz / L) * Math.sin(rot), upy = (fx / L) * Math.sin(rot) + (fz / L) * Math.cos(rot);
@@ -117,7 +122,12 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
           const d = g.getImageData(32, 32, 1, 1).data; return [d[0], d[1], d[2]];
         };
         const elevated = FREEWAYS.ways.filter((w) => /CityLink|West Gate Freeway/.test(w[0])).map((w) => { const f = w[4]; const i = 4 * Math.floor(f.length / 8); return { x: f[i], z: f[i + 1], h: f[i + 2], cov: f[i + 3] }; }).filter((q) => q.h > 4 && !q.cov);
-        return { yarra: probe(-200, 450), bay: probe(-3000, 4200), freeways: elevated.slice(0, 6).map((q) => probe(q.x, q.z)) };
+        // a spot in the Yarra by Southbank: the middle of the water across x = -250 (melbourne-config.js inWater)
+        const m = await import('/js/melbourne-config.js');
+        const wet = [];
+        for (let z = 250; z < 650; z += 2) if (m.inWater(-250, z)) wet.push(z);
+        const yz = wet.length ? wet[wet.length >> 1] : 450;
+        return { yz, yarra: probe(-250, yz), bay: probe(-3000, 4200), freeways: elevated.slice(0, 6).map((q) => probe(q.x, q.z)) };
       });
       log('ground', JSON.stringify(ground));
       const water = [10, 17, 24];
