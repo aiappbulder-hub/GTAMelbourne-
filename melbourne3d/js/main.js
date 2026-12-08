@@ -130,9 +130,6 @@ async function initApp() {
   };
 
   await renderer.init();
-  // (WebGL without EXT_clip_control gets no reversed depth: its 24-bit fallback resolves ~17 cm at 1 km from a 0.35 m near
-  // plane, and roofs, paint and contact shadows flickered against the surfaces under them. Logarithmic depth instead.)
-  if (!renderer.reversedDepthBuffer) renderer.logarithmicDepthBuffer = true;
   markInit('renderer');
 
   // 2. Scene, atmosphere and lighting

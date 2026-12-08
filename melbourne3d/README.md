@@ -336,9 +336,12 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
   surfaces under them (before: 15,600 of 325,000 samples buried, up to 48 cm; after: 139, mostly at kerb edges).
 - **Flicker** (`tools/melbourne/probe-flicker.cjs`: renders a view, moves the eye 4 mm, and marks pixels that change away
   from any edge): OSM's duplicate building outlines (about 25, several Docklands and CBD towers) are dropped and
-  same-height overlaps raised 0.4 m (`js/city-buildings.js`), so no two roofs or walls share a plane; browsers whose WebGL
-  lacks `EXT_clip_control` (no reversed depth buffer) get a logarithmic one instead of 24-bit depth (`js/main.js`); the
-  river path is left out where it crosses a street (it was drawn across the bridges' roads and rails).
+  same-height overlaps raised 0.4 m (`js/city-buildings.js`), so no two roofs or walls share a plane; the traffic's cars
+  keep their instance slots while out of view (`js/traffic.js`: High's TRAA pairs a slot with last frame's matrix in it,
+  so a car shuffled into another's slot flickered for a frame); the river path is left out where it crosses a street (it
+  was drawn across the bridges' roads and rails). `NOCLIP=1` runs the probe as a browser without `EXT_clip_control`
+  (no reversed depth buffer, 24-bit depth instead): a logarithmic depth buffer there turned a view from inside a building
+  black in a test, so it is not switched on.
 - **Landmarks** (`js/melbourne-landmarks.js`): the old game's models of Eureka, St Paul's,
   the MCG, Parliament, the Exhibition Building, the Shrine, the Arts Centre spire, Rialto and Fed Square, sized to the
   real buildings. **Flinders Street Station** has its own model (`assets/landmarks/flinders-station.glb`, 0.7 MB) built on
