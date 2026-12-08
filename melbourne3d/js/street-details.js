@@ -22,29 +22,10 @@ import { REAL_TREES } from './city-trees.js';
 import { freewayClearance } from './freeway-footprint.js';
 import { placeStreetTrees } from './tree-placements.js';
 import { createCafeProps } from './cafe-props.js';
+import { buildStreetNameBlades } from './street-signs.js';
 import { pavedPlazaRects, centralParkClearings, parkTreeSites, parkLampSites } from './city-grid.js';
 
 // Instanced street furniture, traffic signals, trees and nearby light pools.
-
-function createStreetSignBladeTexture(label) {
-  const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 64;
-  const ctx = c.getContext('2d');
-  ctx.fillStyle = '#0d6b3f';
-  ctx.fillRect(0, 0, 256, 64);
-  ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = 5;
-  ctx.strokeRect(4, 4, 248, 56);
-  ctx.fillStyle = '#ffffff';
-  ctx.font = '800 30px Inter, Arial, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(label, 128, 34);
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
 
 /**
  * TSL 3-Aspect Traffic Signal Lens Material (Red y=5.78, Amber y=5.42, Green y=5.06)
@@ -140,10 +121,6 @@ function buildStreetDetails(scene, colliders = []) {
   lampBulbGlow.colorNode = mix(color(0x8f918c), color(0xfff1d6).mul(2.1), smoothstep(0.4, 1.1, cityUniforms.uInteriorGlow));
   const pedGlobeGlow = new THREE.MeshBasicNodeMaterial();
   pedGlobeGlow.colorNode = mix(color(0xd4d2c8), color(0xffe4b0).mul(1.95), smoothstep(0.4, 1.1, cityUniforms.uInteriorGlow));
-  const streetBladeMat = new THREE.MeshStandardNodeMaterial({
-    map: createStreetSignBladeTexture('5TH AVE · 42 ST'),
-    roughness: 0.32
-  });
 
   // 12-inch three-section signal head (origin at its centre, y = 5.42): yellow housing, a tunnel visor over each lens
   // and a hanger to the mast arm, lenses on both faces (+-z) so it reads from both approaches; the lens material
@@ -185,7 +162,7 @@ function buildStreetDetails(scene, colliders = []) {
   const yellowBoxMatrices = [];
   const aveLensMatrices = [];
   const streetLensMatrices = [];
-  const streetBladeMatrices = [];
+  const streetBladeCorners = []; // street name blades on the masts (js/street-signs.js)
   const walkBoxMatrices = [];
   const audioSignals = [];
   const signalIntersections = [];
@@ -294,11 +271,8 @@ function buildStreetDetails(scene, colliders = []) {
         dummy.updateMatrix();
         poleMatrices.push(dummy.matrix.clone());
 
-        // NYC DOT Green Street Name Sign Blade mounted on pole (y = 4.65m)
-        dummy.position.set(px + c.armDir * 0.68, 4.65, pz);
-        dummy.scale.set(1.38, 0.34, 0.08);
-        dummy.updateMatrix();
-        streetBladeMatrices.push(dummy.matrix.clone());
+        // Street name blades with the real names (y = 4.65 m and above)
+        streetBladeCorners.push({ x: px, z: pz, y: 4.65, dx: c.armDir, dz: c.sz, street: st.name, avenue: ave.name });
 
         // Pedestrian "WALK / DON'T WALK" signal on the pole at crosswalk level (y = 3.15m), facing across the street
         dummy.position.set(px + c.armDir * 0.24, 3.15, pz);
@@ -518,7 +492,7 @@ function buildStreetDetails(scene, colliders = []) {
   addMatrixArrayInstanced(signalHousingGeo, signalHousingMat, yellowBoxMatrices);
   addMatrixArrayInstanced(signalLensGeo, aveSignalLensMat, aveLensMatrices, false);
   addMatrixArrayInstanced(signalLensGeo, streetSignalLensMat, streetLensMatrices, false);
-  addMatrixArrayInstanced(unitBox, streetBladeMat, streetBladeMatrices);
+  buildStreetNameBlades(group, streetBladeCorners);
   addMatrixArrayInstanced(walkHousingGeo, signalHousingMat, walkBoxMatrices);
   addMatrixArrayInstanced(walkPanelGeo, walkSignalGlow, walkBoxMatrices, false);
   addMatrixArrayInstanced(lampHousingGeo, poleMetalMat, lampHeadMatrices);

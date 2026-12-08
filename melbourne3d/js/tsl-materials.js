@@ -2415,7 +2415,8 @@ function createCurbMaterial() {
     const tone = noise2D(vec2(wx.mul(0.6), wz.mul(0.6)));
     const speckle = fadedDetail(camDist.lessThan(180.0), 0.0, () =>
       noise2D(vec2(wx.mul(18.0), wz.mul(18.0))).sub(0.5).mul(0.06).mul(detail));
-    const stone = mix(color(0x4c4c45), color(0x63635a), tone).add(speckle);
+    // (Melbourne: cool blue-grey bluestone, the basalt of the CBD's kerbs and laneways; New York: warm grey granite)
+    const stone = (IS_MELBOURNE ? mix(color(0x3f4347), color(0x565b60), tone) : mix(color(0x4c4c45), color(0x63635a), tone)).add(speckle);
 
     const joints = max(gridLine(wx, 1.5, 0.005), gridLine(wz, 1.5, 0.005)).mul(detail);
     const topFace = smoothstep(0.5, 0.85, normalWorldGeometry.y);
