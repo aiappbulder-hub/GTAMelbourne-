@@ -271,11 +271,13 @@ function buildCityBlocks(scene, landmarkColliders = []) {
   // Keep the authored landmark models; the survey supplies the surrounding buildings.
   const surveyedBuildings = REAL_BUILDINGS.filter((b) => !LANDMARK_RESERVE.some((h) =>
     b.polygons.some((p) => polygonContains({ outer: p.outer, holes: [] }, h.x, h.z)))
-    && !landmarkColliders.some((c) => b.minX < c.maxX && b.maxX > c.minX && b.minZ < c.maxZ && b.maxZ > c.minZ
+    // (a landmark that names the surveyed buildings it replaces, by their centres, leaves out just those: js/forma-landmarks.js)
+    && !landmarkColliders.some((c) => c.replaces ? c.replaces.some((r) => Math.abs(b.cx - r.x) < 2 && Math.abs(b.cz - r.z) < 2)
+      : b.minX < c.maxX && b.maxX > c.minX && b.minZ < c.maxZ && b.maxZ > c.minZ
       && b.polygons.some((p) => polygonBoxOverlaps(p, (c.minX + c.maxX) / 2, (c.minZ + c.maxZ) / 2,
         (c.maxX - c.minX) / 2, (c.maxZ - c.minZ) / 2))));
   const landmarkReserves = [...LANDMARK_RESERVE, ...landmarkColliders.map((c) =>
-    ({ x0: c.minX, x1: c.maxX, z0: c.minZ, z1: c.maxZ, height: c.maxY ?? Infinity }))];
+    ({ x0: c.minX, x1: c.maxX, z0: c.minZ, z1: c.maxZ, height: c.maxY ?? Infinity, exact: c.replaces && c.polygon }))];
   const hitR = (a, x0, x1, z0, z1) => a.x0 < x1 && a.x1 > x0 && a.z0 < z1 && a.z1 > z0;
   const buildingReserves = [];
   const reserveCells = new Map();
@@ -313,7 +315,7 @@ function buildCityBlocks(scene, landmarkColliders = []) {
   }
 
   for (const r of landmarkReserves) {
-    addReserve({ ...r, polygons: [{ outer: [
+    addReserve({ ...r, polygons: [r.exact || { outer: [
       { x: r.x0, z: r.z0 }, { x: r.x1, z: r.z0 }, { x: r.x1, z: r.z1 }, { x: r.x0, z: r.z1 }
     ], holes: [] }] });
   }

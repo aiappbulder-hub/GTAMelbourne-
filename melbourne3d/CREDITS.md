@@ -185,5 +185,7 @@ and a one-way step-down of render quality when the frame rate stays low.
 Modelled for this game with **Forma** (https://github.com/wrong-nebula/forma, GPL-3.0), a headless 3D modelling tool:
 the blackjack, roulette and baccarat tables, the roulette wheel's rotor, the gaming stool, the baccarat chair, the pokie
 cabinet and the chandelier; and the landmarks in `assets/landmarks/forma/` (the Melbourne Star, State Library Victoria,
-Melbourne Town Hall, Southern Cross Station's roof, St Patrick's Cathedral; scripts in `tools/forma/landmarks/`). Only the tool was used (no Forma code is in the game); the source scripts are in
+Melbourne Town Hall, Southern Cross Station's roof, St Patrick's Cathedral, Marvel Stadium, Melbourne Central's cone with
+Coop's Shot Tower, Federation Square and Rod Laver Arena; scripts in `tools/forma/landmarks/`, the last four written out by the
+`gen_*.py` beside them from the OpenStreetMap outlines and the game's terrain). Only the tool was used (no Forma code is in the game); the source scripts are in
 `tools/forma/*.forma`, and `forma eval --scene --out ../../assets/casino/<name>.glb <name>.forma` rebuilds each one.

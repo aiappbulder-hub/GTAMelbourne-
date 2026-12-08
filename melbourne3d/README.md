@@ -173,6 +173,22 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
   Library Victoria (portico and reading-room dome), Melbourne Town Hall (clock tower and portico), Southern Cross Station's
   dune roof and St Patrick's Cathedral (three spires), modelled at real size with Forma (`tools/forma/landmarks/*.forma`,
   `assets/landmarks/forma/`) and standing on their OpenStreetMap outlines, which are their colliders.
+  Three more: **Marvel Stadium** (the bowl on its OSM outline, two tiers of seats round the field, the fixed roof open
+  over the field with the two great arched trusses that carry it, the corner ramp drums, a clerestory band under the roof
+  and MARVEL STADIUM on a red band east and west); **Melbourne Central** (the 66 m surveyed block it was is now the
+  24 m podium on the same outline, with MELBOURNE CENTRAL on its Swanston and La Trobe St fronts, the glass cone over the
+  atrium, 66 m to its apex, with its steel lattice and Coop's Shot Tower inside; the 211 m Melbourne Central tower in the
+  north-west corner, dark glass between grey spandrels, a setback and a pyramid crown with lit edges and a mast; and the
+  station's entrance on Swanston St: a doorway under a glass canopy with MELBOURNE CENTRAL STATION and the blue sign); **Federation Square** (built but switched off for now, `off: true` in `js/forma-landmarks.js`, because its cladding still reads as noise from a distance; the old box model stands there meanwhile: its ten buildings on their OSM outlines: the leaning Western
+  Shard on the Flinders/Swanston corner, the second shard, ACMI, the glazed Atrium, the Ian Potter Centre, Deakin Edge
+  and the south buildings, in the triangle-grid cladding of sandstone, zinc and glass, on an ochre-paved plaza draped over the
+  ground, with the big screen on the plaza; the plaza is open to walk across and each building is its own collider).
+  And **Rod Laver Arena** (the round arena on its outline with a skirt down the slope, the glazed concourse band behind
+  white fins, the ribbed silver dome with the retractable leaves closed on their rails, a blue ring under the eave and
+  ROD LAVER ARENA over the west doors).
+  Materials named `lit_*` glow at night (signs, screens, the clerestory, the cone, the Atrium's glass), and a landmark's
+  meshes are merged by material at load (one draw call each). A landmark can name the surveyed buildings it replaces
+  (`replaces`, by centre) instead of clearing everything in its collider's box.
 - **Between jobs**: a few seconds after a job (or after the game loads) your phone rings: a card says who is calling,
   what they want and where the pink marker is (distance and compass direction). It comes up again if you stand about.
 - **New game** (toolbar): asks first, then wipes cash, progress, choices and the till and starts the story again from
