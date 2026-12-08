@@ -10,8 +10,8 @@ shadows, screen-space reflections, bloom and a filmic grade.
 
 1. **Data in Melbourne, in the engine's formats.** *(done: see below)*
 2. **The engine on Melbourne.** *(running: see "The city switch")* Still to do: join the suburbs' road networks to the
-   CBD's everywhere (St Kilda Rd and Kings Way don't connect yet), laneways inside the grid, and the minimap's water and
-   labels. (Melbourne's street furniture has replaced New York's: see "Street furniture".)
+   CBD's everywhere (St Kilda Rd and Kings Way don't connect yet) and laneways inside the grid. (Melbourne's street
+   furniture has replaced New York's: see "Street furniture"; the minimap: see "Minimap / radar".)
 3. **Melbourne's own pieces:** trams on the real routes, Flinders Street Station, Eureka, the MCG and the other
    landmarks, the bridges over the Yarra, and the freeways (CityLink and the West Gate run on viaducts and in tunnels,
    so they are left out of the at-grade road graph for now).
@@ -84,6 +84,28 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
   the marker to start. Saves are unchanged.
 - **Area cards** (`js/area-cards.js`): entering a new district fades its name in bottom-right for ~3 s (it must hold ~1.2 s,
   so borders don't flicker).
+- **Minimap / radar** (`js/nyc-map.js` `renderMinimap`, test `tools/melbourne/test-minimap.cjs`): GTA-style, it turns
+  with the camera (what is ahead on screen is up on the radar), the player a little below the middle, an **N** on the
+  rim towards true north. The ground is drawn from the same data as the 3D city: the land is `GEO.landOuter` with
+  `GEO.waterOutlines` cut out (the Yarra, Victoria Harbour, the Maribyrnong and the lakes as rendered, Port Phillip Bay
+  outside the coast), every street of `GEO.roads` along its centreline at its real width (arterials lighter: the same
+  centrelines the GPS and the traffic use, so the arrow sits on the street being driven, CBD to Spotswood), the Yarra's
+  road and foot bridges (`js/bridges.js`), and the freeways (`js/freeway-data.js`: CityLink, the West Gate, their ramps
+  and the Bolte and West Gate Bridges) in amber on a dark casing, tunnels dashed. Parks, kerb islands and building
+  footprints sit under them. Closer on foot, a little further out at speed, further still in the helicopter. Street
+  names stay upright as it turns. Backed at the device pixel ratio (up to 3) for crisp lines; the ground is cached in
+  a square around the player and only the turn is drawn each frame (~30 Hz). The full map (**M**) uses the same layers
+  and shows the western suburbs' and the bay's names.
+  - **Blips** (for other modules, e.g. the rival): `map.addBlip(id, { x, z, kind, color, icon, edge, size })` returns
+    the id; `map.updateBlip(id, { x, z })` moves it (adds it if missing); `map.removeBlip(id)`. `kind` picks the colour:
+    `'enemy'`/`'target'` red, `'rival'` red with a white ring, `'police'` flashing red/blue, `'mission'` yellow,
+    `'friend'` blue, `'pickup'` green (`color` overrides). `edge: true` keeps it on the radar's rim, towards it, while
+    it is off the radar; `icon` is one letter drawn in it. `map.addBlipSource(fn)` (returns a remover) adds a function
+    read every radar frame that returns an array of blips: the police cars on a chase are one (`js/main.js`). The map
+    object is `mapSystem` in `js/main.js` (passed to modules as `mapSystem`) and `window.__city.map`. Example:
+    `const id = mapSystem.addBlip('snake', { x, z, kind: 'rival', icon: 'S', edge: true })`, then each frame
+    `mapSystem.updateBlip('snake', { x: car.position.x, z: car.position.z })`, and `mapSystem.removeBlip('snake')`.
+    The GPS route and its waypoint stay `map.waypoint = { x, z, name }` (js/gps.js).
 - **Food delivery** (`js/delivery-job.js`): **L** starts a delivery shift (L again ends it): collect an order at a CBD restaurant (orange marker), deliver it to the blue marker before the timer ends; pay is distance plus a speed bonus. Any vehicle or on foot. `js/delivery-scooters.js` puts 2-5 delivery scooters on the CBD roads, and `js/river-path.js` a bike/foot path with cyclists along the Yarra's north bank.
 - **Rideshare** (`js/rideshare.js`): **P** in a car goes on shift (P again ends it). Stop in the green marker for a fare, then
   drive to a named spot (GPS route on the map); pay is distance plus a speed bonus, hard crashes cost stars. Cash is saved.

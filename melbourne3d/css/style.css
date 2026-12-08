@@ -1457,3 +1457,7 @@ body.touch-enabled .radar.radar { display: block; position: fixed; left: max(var
   top: calc(max(var(--edge), env(safe-area-inset-top)) + 136px); width: 136px; height: 104px; border-radius: 14px; z-index: 25; }
 body.touch-enabled .hud-bottom-left { display: block !important; }
 body.touch-enabled #hud-location { display: none; }
+/* Phones held sideways: the radar sits just under the brand, clear of the move stick in the bottom-left corner */
+@media (max-height: 500px) and (orientation: landscape) {
+  .radar.radar, body.touch-enabled .radar.radar { top: calc(max(var(--edge), env(safe-area-inset-top)) + 58px); }
+}

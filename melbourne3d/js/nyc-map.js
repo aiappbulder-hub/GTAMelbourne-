@@ -1,6 +1,8 @@
 import { GEO } from './geodata.js';
 import { IS_MELBOURNE } from './city.js';
 import { createGps } from './gps.js';
+import { FREEWAYS } from './freeway-data.js';
+import { BRIDGES as YARRA_BRIDGES } from './bridges.js';
 import {
   ROADS,
   BLOCKS,
@@ -39,6 +41,17 @@ const MIN_ZOOM = 0.015; // full map, pixels per metre: the whole harbour, Staten
 const MAX_ZOOM = 3.0; // single lots
 const RADAR_SCALE = 0.32; // radar pixels per metre on the ground (zooms out with altitude)
 const GRID_BEARING = (GEO.frame && GEO.frame.bearingDeg) || 29.02; // Manhattan's grid north, degrees east of true north
+// True north in the world frame (x east along the grid, z grid south): grid north turned by the grid's bearing
+const NORTH = { x: -Math.sin((GRID_BEARING * Math.PI) / 180), z: -Math.cos((GRID_BEARING * Math.PI) / 180) };
+// Real longitude & latitude -> world metres (the projection of tools/melbourne/osm.mjs, as melbourne-config.js fromLonLat)
+function worldOfLonLat(lon, lat) {
+  const { lat0 = 0, lon0 = 0 } = GEO.frame || {};
+  const A = 6378137.0, E2 = 6.69437999014e-3, phi = (lat0 * Math.PI) / 180, s0 = Math.sin(phi);
+  const KX = (Math.PI / 180) * (A / Math.sqrt(1 - E2 * s0 * s0)) * Math.cos(phi);
+  const KY = (Math.PI / 180) * ((A * (1 - E2)) / Math.pow(1 - E2 * s0 * s0, 1.5));
+  const t = (GRID_BEARING * Math.PI) / 180, e = (lon - lon0) * KX, n = (lat - lat0) * KY;
+  return { x: e * Math.cos(t) - n * Math.sin(t), z: -(e * Math.sin(t) + n * Math.cos(t)) };
+}
 
 // Map palette, shared by the radar & the atlas (in step with css/style.css): graphite ground with the streets a shade
 // lighter than the blocks they run between, muted parks & water; a taxi-yellow GPS route, white landmarks & player,
@@ -70,7 +83,17 @@ const MAP = {
   bridge: '#c08a3e',
   route: '#ffc21a',
   search: '#5fd0ff',
-  halo: 'rgba(8, 11, 15, 0.9)'
+  halo: 'rgba(8, 11, 15, 0.9)',
+  // Melbourne: the streets drawn along their real centrelines at their real widths (the same GEO.roads the 3D streets and
+  // the GPS use), the freeways (js/freeway-data.js) and the Yarra's bridges (js/bridges.js) on top
+  road: '#4b5563',
+  roadMajor: '#5a6574',
+  freewayCase: '#1a1208',
+  freeway: '#d08a32',
+  freewayLink: '#b8792e',
+  tunnel: 'rgba(208, 138, 50, 0.55)',
+  bridgeDeck: '#6b7686',
+  footbridge: '#8d97a5'
 };
 
 // Landmarks modelled by landmarks.js on their real OpenStreetMap lots (outlined in amber)
@@ -92,7 +115,12 @@ const AREA_LABELS = IS_MELBOURNE ? [
   ['EAST MELBOURNE', 1250, -350, 2], ['NORTH MELBOURNE', -1300, -1350, 2], ['SOUTH MELBOURNE', -1500, 1700, 2],
   ['KINGS DOMAIN', 300, 1500, 2], ['PILLARS OF WISDOM', 519, 1142, 2], ['YARRA PARK', 1300, 750, 2], ['SOUTH WHARF', -1350, 650, 2], ['WEST MELBOURNE', -2000, -1100, 2],
   ['ALBERT PARK', -1000, 3000, 2], ['ALBERT PARK LAKE', -650, 3650, 1], ['MIDDLE PARK', -2000, 3500, 2], ['ST KILDA', -300, 5400, 2],
-  ['PORT MELBOURNE', -3300, 1900, 2], ['ST KILDA ROAD', -60, 3300, 2]
+  ['PORT MELBOURNE', -3300, 1900, 2], ['ST KILDA ROAD', -60, 3300, 2],
+  // the west (the map reaches Spotswood): placed by their real longitude and latitude
+  ...[['FOOTSCRAY', 144.8995, -37.7995, 2], ['SEDDON', 144.8905, -37.8075, 2], ['YARRAVILLE', 144.892, -37.816, 2],
+    ['SPOTSWOOD', 144.886, -37.83, 2], ['COODE ISLAND', 144.913, -37.8155, 2], ['FISHERMANS BEND', 144.917, -37.829, 2],
+    ['MARIBYRNONG RIVER', 144.9055, -37.8085, 1], ['HOBSONS BAY', 144.903, -37.848, 1], ['PORT PHILLIP BAY', 144.94, -37.862, 1]
+  ].map(([t, lon, lat, k]) => { const p = worldOfLonLat(lon, lat); return [t, Math.round(p.x), Math.round(p.z), k]; })
 ] : [
   ['MANHATTAN', 120, -1500, 0], ['NEW JERSEY', -7000, 2000, 0], ['BROOKLYN', 7850, 8780, 0], ['QUEENS', 8810, -1680, 0],
   ['THE BRONX', 1010, -9640, 0], ['STATEN ISLAND', -1800, 19220, 0],
@@ -231,13 +259,68 @@ function mapLayers() {
   for (const ring of rings([RANDALLS_ISLAND_POLYGON, ROOSEVELT_ISLAND_POLYGON, GOVERNORS_ISLAND_POLYGON, LIBERTY_ISLAND_POLYGON,
     ELLIS_ISLAND_POLYGON, MILL_ROCK_POLYGON])) addRing(L.islands, ring);
 
-  // Melbourne: land all round the map's edge, and the Yarra, Victoria Harbour, the creek and the lakes
-  if (IS_MELBOURNE) addRing(L.fillers, [{ x: -60000, z: -60000 }, { x: 60000, z: -60000 }, { x: 60000, z: 60000 }, { x: -60000, z: 60000 }]);
+  // Melbourne: the land exactly as the 3D ground has it (js/city-grid.js, js/water.js): GEO.landOuter (the coast, with
+  // Port Phillip Bay outside it) with every water outline cut out of it (GEO.waterOutlines: the Yarra, Victoria Harbour,
+  // the Maribyrnong, the docks and the lakes as rendered, not OSM's raw pieces, which sit metres off the quays)
   L.water = new Path2D();
-  for (const w of GEO.water || []) for (const r of w.rings || []) {
-    const pts = [];
-    for (let i = 0; i < r.length; i += 2) pts.push({ x: r[i], z: r[i + 1] });
-    if (pts.length > 2) addRing(L.water, pts);
+  L.melbLand = null;
+  if (IS_MELBOURNE && GEO.landOuter) {
+    const flatRing = (path, r) => { if (r && r.length > 5) { path.moveTo(r[0], r[1]); for (let i = 2; i < r.length; i += 2) path.lineTo(r[i], r[i + 1]); path.closePath(); } };
+    L.melbLand = new Path2D();
+    flatRing(L.melbLand, GEO.landOuter);
+    for (const r of GEO.waterOutlines || []) { flatRing(L.melbLand, r); flatRing(L.water, r); }
+  } else {
+    for (const w of GEO.water || []) for (const r of w.rings || []) {
+      const pts = [];
+      for (let i = 0; i < r.length; i += 2) pts.push({ x: r[i], z: r[i + 1] });
+      if (pts.length > 2) addRing(L.water, pts);
+    }
+  }
+
+  // Melbourne's streets along their centrelines at their widths (by width, one stroke each), the freeways (elevated and
+  // at grade solid, tunnels dashed) and the Yarra's road and foot bridges
+  L.roads = null;
+  L.freeways = [];
+  L.bridgeDecks = [];
+  if (IS_MELBOURNE) {
+    L.roads = new Map();
+    for (const r of ROADS) {
+      if (!r.pts || r.pts.length < 2) continue;
+      const w = Math.max(4, Math.round((r.w || 8) / 2) * 2);
+      const major = !!r.highway || w >= 15; // arterials (OSM trunk & primary: Kings Way, Punt Rd, St Kilda Rd ...) and wide roads
+      const key = `${major ? 1 : 0}|${String(w).padStart(3, '0')}`;
+      let e = L.roads.get(key);
+      if (!e) L.roads.set(key, (e = { w, major, layer: new TiledLayer(1000) }));
+      e.layer.line(r.pts);
+    }
+    // minor roads first, then the arterials over them, narrowest first
+    L.roads = [...L.roads.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([, e]) => e);
+    for (const way of (FREEWAYS && FREEWAYS.ways) || []) {
+      const [, kind, width, , flat] = way;
+      if (!flat || flat.length < 8) continue;
+      // split into runs above ground (or at it) and in tunnels (covered, or deep in a cutting)
+      let run = null, runTunnel = null;
+      const flush = () => { if (run && run.pts.length > 1) L.freeways.push(run); };
+      for (let i = 0; i < flat.length; i += 4) {
+        const tunnel = flat[i + 3] > 0 || flat[i + 2] < -3;
+        const pt = { x: flat[i], z: flat[i + 1] };
+        if (tunnel !== runTunnel) {
+          const last = run && run.pts[run.pts.length - 1];
+          flush();
+          run = { pts: last ? [last] : [], tunnel, link: kind === 1, width: width || 12 };
+          runTunnel = tunnel;
+        }
+        run.pts.push(pt);
+      }
+      flush();
+    }
+    for (const f of L.freeways) { f.path = new Path2D(); addLine(f.path, f.pts); Object.assign(f, boundsOf(f.pts)); delete f.pts; }
+    for (const br of YARRA_BRIDGES || []) {
+      const path = new Path2D();
+      path.moveTo(br.a[0], br.a[1]);
+      path.lineTo(br.b[0], br.b[1]);
+      L.bridgeDecks.push({ path, width: (br.road || 0) + 2 * (br.foot || 0), foot: !br.road });
+    }
   }
 
   // Manhattan inside its bulkhead line, and its piers
@@ -470,22 +553,71 @@ function drawEdgeArrow(ctx, x, y, w, h, margin) {
   ctx.restore();
 }
 
-// A helipad: a white H on a blue disc
-// A live blip (centred map coordinates); off the radar (beyond ex, ey) it sits on the edge, smaller
-function drawBlip(ctx, x, y, color, ex, ey) {
-  const k = Math.max(Math.abs(x) / ex, Math.abs(y) / ey, 1);
-  const r = k > 1 ? 3.5 : 5;
-  x /= k; y /= k;
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
+// The point where the ray from the player's point (the origin) towards (x, y) meets a box (l, r, t, b: its sides from
+// the origin) inset by margin; (x, y) itself when that is inside
+function clampToBox(x, y, box, margin) {
+  const l = box.l + margin, r = box.r - margin, t = box.t + margin, b = box.b - margin;
+  let k = 1;
+  if (x > r) k = Math.min(k, r / x);
+  if (x < l) k = Math.min(k, l / x);
+  if (y > b) k = Math.min(k, b / y);
+  if (y < t) k = Math.min(k, t / y);
+  return [x * k, y * k];
+}
+
+// An arrow on the radar's rim pointing at an off-radar target (x, y: its offset from the player's point, in pixels)
+function drawEdgeArrowBox(ctx, x, y, box, margin, color) {
+  const [ex, ey] = clampToBox(x, y, box, margin);
+  ctx.save();
+  ctx.translate(ex, ey);
+  ctx.rotate(Math.atan2(y, x));
   ctx.beginPath();
-  ctx.arc(x, y, r + 1.6, 0, Math.PI * 2);
+  ctx.moveTo(7, 0);
+  ctx.lineTo(-5, 6);
+  ctx.lineTo(-2, 0);
+  ctx.lineTo(-5, -6);
+  ctx.closePath();
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = MAP.halo;
+  ctx.lineWidth = 3;
+  ctx.stroke();
+  ctx.fillStyle = color;
+  ctx.fill();
+  ctx.restore();
+}
+
+// Blip colours by kind (a blip's own `color` wins)
+const BLIP_COLORS = { enemy: '#e8413c', rival: '#ff3b30', target: '#e8413c', mission: '#ffc21a', friend: '#3f8cff', pickup: '#43c463', police: '#e8413c' };
+
+// A blip: a coloured disc on a dark halo (police flash red and blue), with an optional letter in it
+function drawBlip(ctx, x, y, b, now, k) {
+  const r = (b.size || (b.kind === 'rival' ? 5.5 : 4.5)) * k;
+  let color = b.color || BLIP_COLORS[b.kind] || '#e8413c';
+  if (b.kind === 'police' && !b.color) color = Math.floor(now / 250) % 2 ? '#e8413c' : '#3f7dff';
+  ctx.fillStyle = MAP.halo;
+  ctx.beginPath();
+  ctx.arc(x, y, r + 1.8, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = color;
   ctx.beginPath();
   ctx.arc(x, y, r, 0, Math.PI * 2);
   ctx.fill();
+  if (b.kind === 'rival' || b.ring) {
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1.3;
+    ctx.stroke();
+  }
+  if (b.icon && r >= 4.5) {
+    ctx.fillStyle = '#ffffff';
+    ctx.font = `800 ${Math.round(r * 1.35)}px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(b.icon).slice(0, 1), x, y + 0.5);
+    ctx.textBaseline = 'alphabetic';
+  }
 }
 
+// A helipad: a white H on a blue disc
 function drawHelipadIcon(ctx, x, y, r) {
   ctx.fillStyle = MAP.halo;
   ctx.beginPath();
@@ -530,6 +662,10 @@ class NYCMapSystem {
     this.gps = null; // the router over the road graph, built on first use (js/gps.js)
     this.route = null; // { pts, length, found, key, x, z, at }: the GPS route to the waypoint, recomputed as the player moves
     this.extraIcons = []; // { x, z }: helipad pins on the radar and the full map
+    this.blips = new Map(); // id -> { x, z, kind, ... }: addBlip / updateBlip / removeBlip
+    this.blipSources = new Set(); // functions giving live blips (the police cars, js/main.js)
+    this.blipSeq = 0;
+    this.miniRot = 0;
     this.controllerManager = controllerManager;
     this.cameraSystem = cameraSystem;
     this.allBlocks = allBlocks;
@@ -874,19 +1010,27 @@ class NYCMapSystem {
       ctx.stroke(L.islands);
     }
 
-    // 2. Piers, then Manhattan (roadway deck colour: the streets are the gaps between the blocks) in its bulkhead line
-    ctx.fillStyle = MAP.piers;
-    ctx.fill(L.piers);
-    ctx.fillStyle = MAP.streets;
-    ctx.fill(L.manhattan);
-    ctx.strokeStyle = MAP.shore;
-    ctx.lineWidth = px(isMinimap ? 1.6 : 2.0);
-    ctx.stroke(L.manhattan);
-    // Melbourne's rivers, harbour and lakes (islands in them are their holes)
-    ctx.fillStyle = MAP.water;
-    ctx.fill(L.water, 'evenodd');
-    ctx.strokeStyle = MAP.shore;
-    ctx.stroke(L.water);
+    if (L.melbLand) {
+      // 2. Melbourne: the land inside the coast, the rivers, docks and lakes cut out of it (the bay is the background)
+      ctx.fillStyle = MAP.land;
+      ctx.fill(L.melbLand, 'evenodd');
+      ctx.strokeStyle = MAP.shore;
+      ctx.lineWidth = px(isMinimap ? 1.3 : 1.2);
+      ctx.stroke(L.melbLand);
+    } else {
+      // 2. Piers, then Manhattan (roadway deck colour: the streets are the gaps between the blocks) in its bulkhead line
+      ctx.fillStyle = MAP.piers;
+      ctx.fill(L.piers);
+      ctx.fillStyle = MAP.streets;
+      ctx.fill(L.manhattan);
+      ctx.strokeStyle = MAP.shore;
+      ctx.lineWidth = px(isMinimap ? 1.6 : 2.0);
+      ctx.stroke(L.manhattan);
+      ctx.fillStyle = MAP.water;
+      ctx.fill(L.water, 'evenodd');
+      ctx.strokeStyle = MAP.shore;
+      ctx.stroke(L.water);
+    }
 
     // 3. Parkland, blocks (curb islands) and park blocks
     ctx.fillStyle = MAP.park;
@@ -950,17 +1094,55 @@ class NYCMapSystem {
       ctx.stroke(L.landmarks);
     }
 
+    // 7. Melbourne: every street at its real width (a pixel or more), the arterials lighter; the bridges over the Yarra
+    if (L.roads) {
+      for (const e of L.roads) {
+        if (!e.major && s < 0.05) continue;
+        ctx.strokeStyle = e.major ? MAP.roadMajor : MAP.road;
+        ctx.lineWidth = Math.max(e.w, px(e.major ? 1.5 : s < 0.12 ? 0.7 : 1.1));
+        e.layer.each(v, (p) => ctx.stroke(p));
+      }
+      ctx.lineCap = 'butt';
+      for (const br of L.bridgeDecks) {
+        if (br.foot && s < 0.08) continue;
+        ctx.strokeStyle = br.foot ? MAP.footbridge : MAP.bridgeDeck;
+        ctx.lineWidth = Math.max(br.width, px(br.foot ? 1 : 1.6));
+        ctx.stroke(br.path);
+      }
+      ctx.lineCap = 'round';
+      // the freeways: tunnels dashed under everything, then a dark casing and the amber deck (ramps a shade darker)
+      ctx.setLineDash([px(4), px(4)]);
+      ctx.strokeStyle = MAP.tunnel;
+      for (const f of L.freeways) {
+        if (!f.tunnel || !v.sees(f)) continue;
+        ctx.lineWidth = Math.max(px(1.4), f.width * 0.5);
+        ctx.stroke(f.path);
+      }
+      ctx.setLineDash([]);
+      for (const pass of [0, 1]) {
+        for (const f of L.freeways) {
+          if (f.tunnel || !v.sees(f)) continue;
+          const wpx = Math.max(f.width, px(f.link ? 1.6 : 2.4));
+          ctx.strokeStyle = pass ? (f.link ? MAP.freewayLink : MAP.freeway) : MAP.freewayCase;
+          ctx.lineWidth = pass ? wpx : wpx + px(1.6);
+          ctx.stroke(f.path);
+        }
+      }
+    }
+
     // 7. Main streets as lines at low zoom
-    if (s < 0.16) {
+    if (!L.roads && s < 0.16) {
       ctx.strokeStyle = MAP.mainRoads;
       ctx.lineWidth = px(s < 0.05 ? 0.7 : 1.1);
       L.mainRoads.each(v, (p) => ctx.stroke(p));
     }
 
-    // 8. Shore highways
-    ctx.strokeStyle = MAP.highway;
-    ctx.lineWidth = Math.max(px(isMinimap ? 2.4 : 1.6), 14);
-    ctx.stroke(L.highways);
+    // 8. Shore highways (New York; Melbourne's arterials are among its roads above)
+    if (!L.roads) {
+      ctx.strokeStyle = MAP.highway;
+      ctx.lineWidth = Math.max(px(isMinimap ? 2.4 : 1.6), 14);
+      ctx.stroke(L.highways);
+    }
 
     // 9. Bridges
     ctx.strokeStyle = MAP.bridge;
@@ -983,7 +1165,7 @@ class NYCMapSystem {
    * Street names along the streets (screen transform of view v): the best anchor of each street that fits its name,
    * one label per street per `sameNameGap` pixels, none overlapping another (or the boxes already in `placed`)
    */
-  drawRoadLabels(ctx, v, { fontPx = 10, maxLabels = 400, sameNameGap = 260, placed = [], majorOnly = false } = {}) {
+  drawRoadLabels(ctx, v, { fontPx = 10, maxLabels = 400, sameNameGap = 260, placed = [], majorOnly = false, collect = null } = {}) {
     const s = v.s;
     const q = this.searchHighlight;
     ctx.font = `600 ${fontPx}px ${FONT}`;
@@ -1031,14 +1213,17 @@ class NYCMapSystem {
       placed.push(box);
       if (same) same.push([X, Y]);
       else byName.set(c.l.text, [[X, Y]]);
+      const fill = c.hit ? MAP.search : c.l.highway ? '#e3a857' : c.l.major ? '#e8ebf0' : '#9ba5b3';
+      n++;
+      // (the radar keeps its labels in the world and draws them itself, upright as the map turns)
+      if (collect) { collect.push({ text: c.l.text, x: c.a.x, z: c.a.z, ang: c.a.ang, fill, r: Math.hypot(bx, by) }); continue; }
       ctx.save();
       ctx.translate(X, Y);
       ctx.rotate(c.a.ang);
-      ctx.fillStyle = c.hit ? MAP.search : c.l.highway ? '#e3a857' : c.l.major ? '#e8ebf0' : '#9ba5b3';
+      ctx.fillStyle = fill;
       ctx.strokeText(c.l.text, 0, 0);
       ctx.fillText(c.l.text, 0, 0);
       ctx.restore();
-      n++;
     }
     ctx.textBaseline = 'alphabetic';
   }
@@ -1095,10 +1280,11 @@ class NYCMapSystem {
     // Nothing to draw while the radar is hidden (narrow screens, clean view)
     if (!this.miniCanvas.offsetParent || document.body.classList.contains('hud-minimized')) return;
     const ctx = this.miniCtx;
-    // Radar size in CSS pixels, backed at the device pixel ratio (crisp street names on HiDPI screens)
+    // Radar size in CSS pixels, backed at the device pixel ratio (crisp on HiDPI and phone screens)
     const w = this.miniCanvas.clientWidth;
     const h = this.miniCanvas.clientHeight;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    if (!w || !h) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 3);
     const bw = Math.round(w * dpr);
     const bh = Math.round(h * dpr);
     if (this.miniCanvas.width !== bw || this.miniCanvas.height !== bh) {
@@ -1110,8 +1296,11 @@ class NYCMapSystem {
     const ent = this.controllerManager.getActiveEntity();
     const px = ent.position.x;
     const pz = ent.position.z;
-    // Ground-level radar shows ~800 m of the city; it zooms out as the camera climbs (helicopter)
-    const target = Math.max(0.05, RADAR_SCALE / (1 + Math.max(0, ent.position.y - 25) / 180));
+    const mode = this.controllerManager.activeMode;
+    // Zoom: closer on foot, ~800 m of the city in a car, a little further out at speed, and out as the camera climbs
+    const speed = Math.abs(ent.speed || 0);
+    const base = mode === 'person' ? RADAR_SCALE * 1.5 : RADAR_SCALE / (1 + Math.min(1, speed / 35) * 0.3);
+    const target = Math.max(0.05, base / (1 + Math.max(0, ent.position.y - 25) / 180));
     this.miniScale += (target - this.miniScale) * 0.08;
     const scale = this.miniScale;
 
@@ -1123,18 +1312,40 @@ class NYCMapSystem {
       }
     }
 
-    // Ground layers & street names come from a cached render twice the radar's size, redrawn when the player nears its
-    // edge or the zoom drifts (or the buildings arrive)
+    // The radar turns with the camera (what is ahead on screen is up on the radar), as in GTA. rot: the canvas rotation
+    // that takes the camera's forward direction in the world (sin a, cos a) to straight up.
+    const cam = this.cameraSystem;
+    let a = ent.heading || 0;
+    if (cam && cam.currentLookAt && cam.currentPos) {
+      const dx = cam.currentLookAt.x - cam.currentPos.x, dz = cam.currentLookAt.z - cam.currentPos.z;
+      if (dx * dx + dz * dz > 1e-6) a = Math.atan2(dx, dz);
+    }
+    const rot = a - Math.PI;
+    const cr = Math.cos(rot), sr = Math.sin(rot);
+    this.miniRot = rot;
+    // The player sits a little below the middle: more of the road ahead
+    const ox = w * 0.5, oy = Math.round(h * 0.57);
+    // world -> radar pixels from the player's point (unrotated canvas frame)
+    const toS = (x, z) => {
+      const lx = (x - px) * scale, ly = (z - pz) * scale;
+      return [lx * cr - ly * sr, lx * sr + ly * cr];
+    };
+    const box = { l: -ox, r: w - ox, t: -oy, b: h - oy };
+
+    // Ground layers come from a cached, unrotated, square render around the player, big enough for any turn of the
+    // radar, redrawn when the player nears its edge or the zoom drifts (or the buildings arrive). Street names are
+    // placed with it and drawn upright each frame.
+    const R = Math.hypot(Math.max(ox, w - ox), Math.max(oy, h - oy)); // farthest radar corner from the player
     const fp = footprintLayers(this.allBlocks);
     const version = fp ? fp.version : 0;
     let c = this.miniCache;
-    if (!c || c.version !== version || Math.abs(scale / c.s - 1) > 0.12 ||
-      Math.abs(px - c.cx) > w / c.s - w / (2 * scale) - 8 / scale ||
-      Math.abs(pz - c.cz) > h / c.s - h / (2 * scale) - 8 / scale) {
-      if (!c) {
-        c = this.miniCache = { canvas: document.createElement('canvas') };
-        c.canvas.width = bw * 2;
-        c.canvas.height = bh * 2;
+    const half = Math.ceil(R * 1.7); // the cache's half side, CSS pixels
+    const cdpr = Math.min(dpr, 1600 / (2 * half)); // (its backing store kept under ~1600 px a side)
+    if (!c || c.version !== version || c.half !== half || c.dpr !== cdpr || Math.abs(scale / c.s - 1) > 0.12 ||
+      Math.hypot(px - c.cx, pz - c.cz) * scale > half - R - 6) {
+      if (!c || c.half !== half || c.dpr !== cdpr) {
+        c = this.miniCache = { canvas: document.createElement('canvas'), half, dpr: cdpr };
+        c.canvas.width = c.canvas.height = Math.round(2 * half * cdpr);
         c.ctx = c.canvas.getContext('2d');
       }
       c.cx = px;
@@ -1143,61 +1354,94 @@ class NYCMapSystem {
       c.version = version;
       c.ctx.setTransform(1, 0, 0, 1, 0, 0);
       c.ctx.fillStyle = MAP.water;
-      c.ctx.fillRect(0, 0, bw * 2, bh * 2);
-      const cv = new MapView(px, pz, scale, w * 2, h * 2, dpr);
+      c.ctx.fillRect(0, 0, c.canvas.width, c.canvas.height);
+      const cv = new MapView(px, pz, scale, 2 * half, 2 * half, cdpr);
       this.drawWorld(c.ctx, cv, true);
-      cv.screen(c.ctx);
-      this.drawRoadLabels(c.ctx, cv, { fontPx: 9.5, maxLabels: 28, sameNameGap: 180 });
+      c.labels = [];
+      this.drawRoadLabels(c.ctx, cv, { fontPx: 9.5, maxLabels: 60, sameNameGap: 170, collect: c.labels });
     }
 
-    const v = new MapView(px, pz, scale, w, h, dpr);
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = MAP.water;
     ctx.fillRect(0, 0, bw, bh);
+    // the cached ground, turned about the player
+    ctx.setTransform(dpr * cr, dpr * sr, -dpr * sr, dpr * cr, dpr * ox, dpr * oy);
     const k = scale / c.s;
-    ctx.drawImage(c.canvas, dpr * ((c.cx - w / c.s - px) * scale + w * 0.5), dpr * ((c.cz - h / c.s - pz) * scale + h * 0.5),
-      dpr * w * 2 * k, dpr * h * 2 * k);
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(c.canvas, (c.cx - half / c.s - px) * scale, (c.cz - half / c.s - pz) * scale, 2 * half * k, 2 * half * k);
 
-    v.screen(ctx);
-    const toX = (wx) => v.toX(wx);
-    const toY = (wz) => v.toY(wz);
+    // From here on: CSS pixels from the player's point, unrotated (positions go through toS)
+    ctx.setTransform(dpr, 0, 0, dpr, dpr * ox, dpr * oy);
+    const inside = (x, y, m) => x > box.l + m && x < box.r - m && y > box.t + m && y < box.b - m;
 
-    // GPS route to the active waypoint (an arrow on the radar's edge when it's off the radar)
-    this.drawGps(ctx, ent, v, 3, 4.5, true);
+    // Street names, upright whichever way the radar faces
+    ctx.font = `600 9.5px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = MAP.halo;
+    for (const l of c.labels || []) {
+      const [x, y] = toS(l.x, l.z);
+      if (!inside(x, y, l.r * k + 2) || Math.hypot(x, y) < l.r * k + 12) continue; // (never over the player's arrow)
+      let ang = l.ang + rot;
+      ang = Math.atan2(Math.sin(ang), Math.cos(ang));
+      if (ang > Math.PI * 0.5 + 0.01) ang -= Math.PI;
+      else if (ang < -Math.PI * 0.5 - 0.01) ang += Math.PI;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(ang);
+      ctx.fillStyle = l.fill;
+      ctx.strokeText(l.text, 0, 0);
+      ctx.fillText(l.text, 0, 0);
+      ctx.restore();
+    }
+    ctx.textBaseline = 'alphabetic';
+
+    // GPS route to the active waypoint, and its blip (an arrow on the radar's edge when it's off the radar)
+    const wp = this.waypoint;
+    if (wp) {
+      const r = this.updateRoute(ent);
+      const [wx, wy] = toS(wp.x, wp.z);
+      if (r) drawRoute(ctx, 0, 0, r.pts.map((p) => toS(p.x, p.z)), wx, wy, 3);
+      if (inside(wx, wy, 7)) drawWaypoint(ctx, wx, wy, 4.5);
+      else drawEdgeArrowBox(ctx, wx, wy, box, 10, MAP.route);
+    }
     for (const ic of this.extraIcons) {
       if (ic.kind === 'blip') continue;
-      const ix = toX(ic.x), iy = toY(ic.z);
-      if (Math.abs(ix) < w * 0.48 && Math.abs(iy) < h * 0.48) drawHelipadIcon(ctx, ix, iy, 6);
+      const [ix, iy] = toS(ic.x, ic.z);
+      if (inside(ix, iy, 6)) drawHelipadIcon(ctx, ix, iy, 6);
     }
 
     // Landmark blips
     for (const lm of NYC_LANDMARKS) {
-      const lx = toX(lm.x);
-      const ly = toY(lm.z);
-      if (Math.abs(lx) < w * 0.48 && Math.abs(ly) < h * 0.48) {
-        ctx.fillStyle = MAP.halo;
-        ctx.beginPath();
-        ctx.arc(lx, ly, 4.5, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#ffffff';
-        ctx.beginPath();
-        ctx.arc(lx, ly, 2.8, 0, Math.PI * 2);
-        ctx.fill();
+      const [lx, ly] = toS(lm.x, lm.z);
+      if (!inside(lx, ly, 5)) continue;
+      ctx.fillStyle = MAP.halo;
+      ctx.beginPath();
+      ctx.arc(lx, ly, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(lx, ly, 2.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Blips: police, the rival, mission targets ... (addBlip / addBlipSource); important ones stay on the edge
+    const now = performance.now();
+    for (const b of this.liveBlips()) {
+      const [bx, by] = toS(b.x, b.z);
+      if (inside(bx, by, 6)) drawBlip(ctx, bx, by, b, now, 1);
+      else if (b.edge) {
+        const q = clampToBox(bx, by, box, 8);
+        drawBlip(ctx, q[0], q[1], b, now, 0.8);
       }
     }
 
-    // live blips (the rival, js/rival.js): a coloured dot, held on the radar's edge when it's off the radar
-    for (const ic of this.extraIcons) if (ic.kind === 'blip' && ic.on) drawBlip(ctx, toX(ic.x), toY(ic.z), ic.color, w * 0.46, h * 0.46);
-
-    // Camera FOV Cone & Player Arrow at center (0, 0)
-    const camDir = this.cameraSystem.currentLookAt.clone().sub(this.cameraSystem.currentPos);
-    const camAngle = Math.atan2(camDir.x, camDir.z);
-
-    ctx.save();
-    ctx.rotate(-camAngle + Math.PI);
+    // The camera's view cone (always straight up) and the player's arrow
     const grad = ctx.createRadialGradient(0, 0, 2, 0, 0, 58);
-    grad.addColorStop(0, 'rgba(255, 255, 255, 0.3)');
+    grad.addColorStop(0, 'rgba(255, 255, 255, 0.26)');
     grad.addColorStop(1, 'rgba(255, 255, 255, 0.0)');
     ctx.fillStyle = grad;
     ctx.beginPath();
@@ -1205,15 +1449,72 @@ class NYCMapSystem {
     ctx.arc(0, 0, 58, -Math.PI * 0.72, -Math.PI * 0.28);
     ctx.closePath();
     ctx.fill();
-    ctx.restore();
-
-    // Player heading arrow
     ctx.save();
-    ctx.rotate(-ent.heading + Math.PI);
+    ctx.rotate(rot - ent.heading + Math.PI);
     drawPlayerArrow(ctx, -9, 6.5, 7);
     ctx.restore();
 
+    // North: an N on the radar's rim, where true north is
+    const nx = NORTH.x * cr - NORTH.z * sr, ny = NORTH.x * sr + NORTH.z * cr;
+    const [qx, qy] = clampToBox(nx * 1e4, ny * 1e4, box, 13);
+    ctx.fillStyle = 'rgba(10, 12, 15, 0.82)';
+    ctx.beginPath();
+    ctx.arc(qx, qy, 8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = `800 9.5px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('N', qx, qy + 0.5);
+    ctx.textBaseline = 'alphabetic';
+
     ctx.restore();
+  }
+
+  // ---------------------------------------------------------------------------------------------------------------------
+  // Blips (README "Minimap"): other modules put markers on the radar and the full map.
+  //   map.addBlip(id, { x, z, kind, color, label, icon, edge, size })  -> id   kind: 'police' | 'enemy' | 'rival' |
+  //       'target' | 'mission' | 'friend' | 'pickup' (a colour each; `color` overrides). edge: true keeps it on the
+  //       radar's rim, pointing the way, while it is off the radar. icon: one letter drawn in it. size: radius, px.
+  //   map.updateBlip(id, { x, z, ... })   (merges; adds it if it is not there)
+  //   map.removeBlip(id)
+  //   map.addBlipSource(fn) -> remove()  fn() returns an array of blips ({ x, z, kind, ... }), read every radar frame
+  // ---------------------------------------------------------------------------------------------------------------------
+  addBlip(id, props = {}) {
+    if (id === undefined || id === null) id = `blip${++this.blipSeq}`;
+    this.blips.set(id, { kind: 'enemy', edge: false, ...props, id });
+    return id;
+  }
+
+  updateBlip(id, props = {}) {
+    const b = this.blips.get(id);
+    if (b) Object.assign(b, props);
+    else this.addBlip(id, props);
+    return id;
+  }
+
+  removeBlip(id) {
+    return this.blips.delete(id);
+  }
+
+  addBlipSource(fn) {
+    this.blipSources.add(fn);
+    return () => this.blipSources.delete(fn);
+  }
+
+  /** Every blip shown now: the fixed ones and those the sources give (bad entries skipped) */
+  liveBlips() {
+    const out = [];
+    for (const b of this.blips.values()) if (b && b.hidden !== true && Number.isFinite(b.x) && Number.isFinite(b.z)) out.push(b);
+    for (const fn of this.blipSources) {
+      let list;
+      try { list = fn(); } catch (e) { list = null; }
+      if (list) for (const b of list) if (b && Number.isFinite(b.x) && Number.isFinite(b.z)) out.push(b);
+    }
+    return out;
   }
 
   // =========================================================================
@@ -1258,10 +1559,9 @@ class NYCMapSystem {
 
     // GPS route on the full map
     this.drawGps(ctx, ent, v, 4, 7, false);
-    for (const ic of this.extraIcons) {
-      if (ic.kind !== 'blip') drawHelipadIcon(ctx, toX(ic.x), toY(ic.z), 8);
-      else if (ic.on) drawBlip(ctx, toX(ic.x), toY(ic.z), ic.color, Infinity, Infinity);
-    }
+    for (const ic of this.extraIcons) if (ic.kind !== 'blip') drawHelipadIcon(ctx, toX(ic.x), toY(ic.z), 8);
+    const now = performance.now();
+    for (const b of this.liveBlips()) drawBlip(ctx, toX(b.x), toY(b.z), b, now, 1.25);
 
     // Live Player Blip & Heading Arrow, with a slow pulse to find it at a glance
     const px = toX(ent.position.x);

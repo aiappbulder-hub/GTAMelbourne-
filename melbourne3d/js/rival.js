@@ -13,7 +13,7 @@
 //  end    dead: cash off him; or lost: stay 280 m clear for 12 s; a job, a cut scene, the police or the player's death
 //         call him off quietly
 //
-// A red blip on the minimap and the full map (js/nyc-map.js extraIcons), his engine in the city's audio
+// A red blip on the minimap and the full map (js/nyc-map.js addBlipSource), his engine in the city's audio
 // (js/audio-sources.js extraMotors) and a tyre squeal when he swings out or brakes hard (synthesised here).
 //
 // Free roam only. First visit 100-160 s into the game, then every 3-5 minutes after the last ends. ?norival turns it
@@ -64,7 +64,7 @@ export function createRival({ scene, controllerManager: cm, trafficSystem, gamep
 
   // his blip and his engine
   const blip = { kind: 'blip', on: false, x: 0, z: 0, color: '#ff3b30' };
-  mapSystem?.extraIcons?.push(blip);
+  mapSystem?.addBlipSource?.(() => (blip.on ? [{ x: blip.x, z: blip.z, kind: 'rival', icon: 'S', edge: true }] : null));
   const motor = { on: false, x: 0, y: 0, z: 0, speed: 0, acc: 0, heading: 0, kind: 'sedan', gain: 1.1 };
   audioSystem?.sources?.extraMotors?.push(motor);
   let noise = null;
