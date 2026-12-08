@@ -328,6 +328,17 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
 - **Steering**: more grip and a lock that falls off more gently with speed. The standard car turns a ~26 m circle at
   70 km/h, and both cars corner at about 1–1.4 g.
 - **Trams** (`js/trams.js`): 22 real routes from OpenStreetMap with rails and overhead wire, the old game's tram model.
+  The rails are cut where they cross the terrain grid's lines (`terrainBreaks` in `js/terrain.js`, the bends of the
+  bilinear ground) and draped in pieces of 6 m or less, so they no longer sag into crests (the road paint too); once the
+  ground is draped they are raised onto the rendered surface (`settleRails`, through `js/ground-index.js`), so where
+  OSM's track runs over a kerb island or paving it lies set into it instead of disappearing under it. They sit 1 cm over
+  the lane paint. `tools/melbourne/probe-tram-rails.cjs` samples both rails of every track each metre against the
+  surfaces under them (before: 15,600 of 325,000 samples buried, up to 48 cm; after: 139, mostly at kerb edges).
+- **Flicker** (`tools/melbourne/probe-flicker.cjs`: renders a view, moves the eye 4 mm, and marks pixels that change away
+  from any edge): OSM's duplicate building outlines (about 25, several Docklands and CBD towers) are dropped and
+  same-height overlaps raised 0.4 m (`js/city-buildings.js`), so no two roofs or walls share a plane; browsers whose WebGL
+  lacks `EXT_clip_control` (no reversed depth buffer) get a logarithmic one instead of 24-bit depth (`js/main.js`); the
+  river path is left out where it crosses a street (it was drawn across the bridges' roads and rails).
 - **Landmarks** (`js/melbourne-landmarks.js`): the old game's models of Eureka, St Paul's,
   the MCG, Parliament, the Exhibition Building, the Shrine, the Arts Centre spire, Rialto and Fed Square, sized to the
   real buildings. **Flinders Street Station** has its own model (`assets/landmarks/flinders-station.glb`, 0.7 MB) built on
