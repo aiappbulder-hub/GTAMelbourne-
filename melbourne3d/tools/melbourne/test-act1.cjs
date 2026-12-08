@@ -79,8 +79,8 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 
   await p.goto(URL_, { timeout: 120000 }); await ready();
   let d, st = await state();
-  ok(st.prog === FROM && (await p.evaluate(() => __city.missions.missions.length)) === 13, `13 jobs; the save starts at job ${FROM + 1} ${JSON.stringify(st)}`);
-  ok((await p.evaluate(() => __city.missions.missions.slice(8).map((m) => m.name).join(', '))) === "The Quiet Room, Sunday Lunch, Market Day, Doors, The Ferryman's Toll", 'Act I jobs in order');
+  ok(st.prog === FROM && (await p.evaluate(() => __city.missions.missions.length)) >= 13, `13+ jobs (Act II follows); the save starts at job ${FROM + 1} ${JSON.stringify(st)}`);
+  ok((await p.evaluate(() => __city.missions.missions.slice(8, 13).map((m) => m.name).join(', '))) === "The Quiet Room, Sunday Lunch, Market Day, Doors, The Ferryman's Toll", 'Act I jobs in order');
 
   // --- The Quiet Room ---------------------------------------------------------------------------------------------
   if (FROM <= 8) {
@@ -184,7 +184,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   await step(1, 90000); ok(true, 'FT in Davo\'s car: Kestrel behind');
   await car(-1500, -900); await p.waitForTimeout(1500); await ff(12); await step(2, 20000);
   await car(228, 237); await step(3); await outOfCar();
-  await tp(120, 270); await p.waitForTimeout(800); await ff(11);
+  await toGoal(); await ff(7); // (into the Fed Square plaza, within the step's 10 m: (120, 270) was 12 m out)
   await until(() => __city.missions.debug().inCut, 40000); ok((await dbg()).step === 4, 'FT blended in; Sully (the Davo-asked-around version)');
   await skip(); await until(() => __city.missions.debug().choice, 10000);
   await p.keyboard.press('Digit4'); await ff(9);
