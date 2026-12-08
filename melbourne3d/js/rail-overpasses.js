@@ -225,7 +225,7 @@ function buildBundle(spec, C, colliders, worldColliders) {
     i = j;
   }
   const girderTs = [];
-  const nG = Math.max(3, Math.round((half * 2) / 2.2) + 1);
+  const nG = Math.max(3, Math.round((half * 2) / 3.2) + 1);
   for (let g = 0; g < nG; g++) girderTs.push(-half + 0.25 + ((half * 2 - 0.5) * g) / (nG - 1));
   for (const [i, j] of runs) {
     const lo = (q) => soff[q], gTop = (q) => soff[q] + GIRDER, top = (q) => slabTop(q);
@@ -237,12 +237,12 @@ function buildBundle(spec, C, colliders, worldColliders) {
       sweep('concrete', i, j, ta, tb, top, (q) => top(q) + PARAPET, { bottom: null });
       sweep('concrete', i, j, s < 0 ? -half - 0.08 : half - 0.38, s < 0 ? -half + 0.38 : half + 0.08, (q) => top(q) + PARAPET, (q) => top(q) + PARAPET + 0.12, { bottom: null });
     }
-    // the plate girders: deep webs with a bottom flange; the outer two are the fascia, with stiffeners every 2 m
+    // the plate girders: deep webs with a bottom flange; the outer two are the fascia, with stiffeners every 4 m
     for (const [g, t] of girderTs.entries()) {
       const outer = g === 0 || g === girderTs.length - 1;
       sweep('steel', i, j, t - (outer ? 0.12 : 0.08), t + (outer ? 0.12 : 0.08), lo, gTop, { top: null });
       sweep('steel', i, j, t - 0.32, t + 0.32, lo, (q) => lo(q) + 0.07, { top: null });
-      if (outer) for (let q = i; q <= j; q++) boxAt('steel', q, t + (g === 0 ? -0.16 : 0.16), 0, soff[q] + 0.07, gTop(q) - 0.05, 0.12, 0.16);
+      if (outer) for (let q = i; q <= j; q += 2) boxAt('steel', q, t + (g === 0 ? -0.16 : 0.16), 0, soff[q] + 0.07, gTop(q) - 0.05, 0.12, 0.16);
     }
     // the tracks: a sleeper bed and two rails each
     for (const c of tr) {
