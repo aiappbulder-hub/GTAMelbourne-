@@ -12,8 +12,7 @@ export const LANDMARKS = [
   ['reb', 'Royal Exhibition Building', 155, 92, 68, 'x'],
   ['shrine', 'Shrine of Remembrance', 82, 80, 30, 'x'],
   ['arts', 'Arts Centre Melbourne', 30, 30, 162, 'x'],
-  ['rialto', 'Rialto', 46, 44, 251, 'x'],
-  ['fedsq', 'Federation Square', 150, 110, 26, 'x']
+  ['rialto', 'Rialto', 46, 44, 251, 'x']
 ];
 
 // where a landmark stands: its OSM site, except Parliament, whose site centre is pulled east by the gardens behind; its

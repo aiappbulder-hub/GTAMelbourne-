@@ -1551,7 +1551,7 @@ async function initApp() {
     if (empire) empire.update(dt);
     interiors?.update(dt, elapsed);
     casino?.update(dt);
-    if (IS_MELBOURNE) updateFormaLandmarks(elapsed);
+    if (IS_MELBOURNE) updateFormaLandmarks(elapsed, lightingSystem.uNightFactor.value);
     if (wanted) wanted.update(dt);
     if (police) police.update(dt);
     carDamage?.update(dt);
