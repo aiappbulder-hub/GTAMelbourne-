@@ -1167,7 +1167,8 @@ export function createCast({ scene, controllerManager }) {
     a.still = sp < 0.1 ? a.still + dt : 0;
     // speed as the feet should see it: a quick ease (a start is a couple of strides, a stop a step), and its rate of change
     const prevVs = a.vs ?? sp;
-    a.vs = prevVs + (sp - prevVs) * Math.min(1, dt * 9);
+    // (the controller's own speed now ramps with weight, so the gait follows it closely: a lag here would make the feet skate)
+    a.vs = prevVs + (sp - prevVs) * Math.min(1, dt * 30);
     a.acc = (a.acc || 0) + (dt > 0 ? (a.vs - prevVs) / dt - (a.acc || 0) : 0) * Math.min(1, dt * 6);
     // in the air (a jump or a drop), and the landing
     const air = p.position.y - controllerManager.getGroundHeight(p.position.x, p.position.z, 'person');
