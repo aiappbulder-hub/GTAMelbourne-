@@ -1,0 +1,4 @@
+# A dining chair: an upholstered seat and curved back on slim black legs. Z-up; origin on the floor; the sitter faces -y.
+seat = box(0.48, 0.48, 0.08, at=(0, 0, 0.47)) | bevel(all, 0.03, segs=2) | mat("chair_fabric", color=(0.36, 0.33, 0.29), roughness=0.9)
+back = box(0.48, 0.07, 0.42, at=(0, 0.22, 0.76)) | bevel(all, 0.03, segs=2) | mat("chair_fabric", color=(0.36, 0.33, 0.29), roughness=0.9)
+legs = cyl(0.016, 0.44, segs=8, at=[(-0.2, -0.2, 0.22), (0.2, -0.2, 0.22), (-0.2, 0.2, 0.22), (0.2, 0.2, 0.22)]) | mat("black_steel", color=(0.05, 0.05, 0.055), metallic=0.6, roughness=0.35)

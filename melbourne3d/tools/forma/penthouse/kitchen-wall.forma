@@ -1,0 +1,19 @@
+# The kitchen's back wall, 6.0 m: tall charcoal pantry and fridge columns at both ends, two built-in ovens, a bench run
+# between them with a marble top and splashback, a cooktop, and a lit brass open shelf. Z-up; origin on the floor at the
+# middle, the wall at +y (0.32 m); it faces -y.
+tall = box(1.2, 0.64, 2.6, at=[(-2.4, 0, 1.3), (2.4, 0, 1.3)]) | mat("charcoal_lacquer", color=(0.16, 0.16, 0.17), roughness=0.45)
+seams = box(0.01, 0.01, 2.5, at=[(-2.4, -0.322, 1.3), (2.4, -0.322, 1.3)]) | mat("black_steel", color=(0.05, 0.05, 0.055), metallic=0.6, roughness=0.35)
+ovens = box(0.6, 0.02, 0.6, at=[(1.92, -0.33, 1.05), (1.92, -0.33, 1.7)]) | mat("oven_glass", color=(0.03, 0.03, 0.035), metallic=0.4, roughness=0.1)
+handles = box(0.02, 0.03, 1.4, at=[(-1.86, -0.34, 1.2), (-2.94, -0.34, 1.2), (2.94, -0.34, 1.2)]) | mat("brass", color=(0.82, 0.64, 0.33), metallic=0.92, roughness=0.28)
+base = box(3.6, 0.62, 0.86, at=(0, 0, 0.47)) | mat("oak", color=(0.6, 0.43, 0.28), roughness=0.55)
+kick = box(3.58, 0.56, 0.04, at=(0, 0.02, 0.02)) | mat("black_steel", color=(0.05, 0.05, 0.055), metallic=0.6, roughness=0.35)
+grooves = box(0.01, 0.01, 0.82, at=[(-1.2, -0.312, 0.48), (-0.6, -0.312, 0.48), (0.0, -0.312, 0.48), (0.6, -0.312, 0.48), (1.2, -0.312, 0.48)]) | mat("black_steel", color=(0.05, 0.05, 0.055), metallic=0.6, roughness=0.35)
+bench = box(3.6, 0.66, 0.04, at=(0, -0.01, 0.92)) | mat("marble", color=(0.93, 0.92, 0.89), roughness=0.15)
+splash = box(3.6, 0.02, 1.08, at=(0, 0.31, 1.48)) | mat("marble", color=(0.93, 0.92, 0.89), roughness=0.15)
+cooktop = box(0.8, 0.5, 0.01, at=(-0.7, -0.02, 0.945)) | mat("oven_glass", color=(0.03, 0.03, 0.035), metallic=0.4, roughness=0.1)
+shelf = box(3.2, 0.26, 0.04, at=(0, 0.17, 1.7)) | mat("brass", color=(0.82, 0.64, 0.33), metallic=0.92, roughness=0.28)
+shelfglow = box(3.1, 0.03, 0.01, at=(0, 0.1, 1.675)) | mat("bulb", color=(1.0, 0.86, 0.6), emissive=(1.0, 0.8, 0.5))
+jars = cyl(0.06, 0.2, segs=12, at=[(-1.2, 0.17, 1.82), (-1.05, 0.17, 1.82), (-0.9, 0.17, 1.82)]) | mat("glassware", color=(0.85, 0.9, 0.92), roughness=0.05)
+bowls = cyl(0.12, 0.08, segs=16, at=[(0.6, 0.17, 1.76), (0.6, 0.17, 1.84)]) | mat("ceramic", color=(0.85, 0.83, 0.78), roughness=0.4)
+upper = box(3.6, 0.36, 0.5, at=(0, 0.14, 2.35)) | mat("charcoal_lacquer", color=(0.16, 0.16, 0.17), roughness=0.45)
+mixer = box(0.2, 0.3, 0.35, at=(1.2, 0.05, 1.115)) | mat("mixer_red", color=(0.6, 0.12, 0.1), roughness=0.35)
