@@ -214,6 +214,7 @@ export function createPolice({ scene, controllerManager, wanted, gameplay, missi
         g.cop.fire = shooting && !P.dead;
         g.cop.face = Math.atan2(P.x - g.x, P.z - g.z);
         g.cop.move = !shooting && D > 2 ? RUN : 0;
+        g.cop.goal = P; // (js/combat.js runs him there along the navmesh, js/navmesh.js)
       }
       // the arrest: close up on a player who is standing about
       if (tuning.arrest && !shooting && nearest < ARREST_DIST && pspeed < 2.5) {
@@ -228,6 +229,7 @@ export function createPolice({ scene, controllerManager, wanted, gameplay, missi
         g.cop.fire = false;
         g.cop.face = Math.atan2(dx, dz);
         g.cop.move = D > 2.2 ? RUN : 0;
+        g.cop.goal = p.position;
         if (D < 2.4 || crew.t > 25) board(g); else home = false;
       }
       if (home) endCrew(crew, true);

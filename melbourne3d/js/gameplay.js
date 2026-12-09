@@ -7,6 +7,7 @@ import { travelDrive, DISPLAY_DIV } from './travel-scale.js';
 import { specDrive as carSpecDrive } from './vehicle-specs.js';
 import { WEAPONS, WEAPON_BY_ID, weaponIconSVG } from './weapons.js';
 import { createCombat } from './combat.js';
+import { createNavigation } from './navmesh.js';
 import { terrainHeight } from './terrain.js';
 import { settings } from './settings.js';
 const inAlbertPark = (x, z) => x > ALBERT_PARK.minX && x < ALBERT_PARK.maxX && z > ALBERT_PARK.minZ && z < ALBERT_PARK.maxZ;
@@ -1581,7 +1582,9 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     // a hostile's bullet that hit the player's car (js/combat.js): the car takes it
     playerCarShot(h) { const root = api.activeBody?.(); if (root) api.carHit?.({ root, pos: car.position, heading: car.heading, x: h.x, y: h.y, z: h.z }); }
   };
-  const combat = createCombat({ cm, cast, trafficSystem, trace, fx, world });
+  // the on-foot AI's paths round buildings (js/navmesh.js: Recast, built lazily round the fight)
+  const nav = createNavigation({ cm, scene });
+  const combat = createCombat({ cm, cast, trafficSystem, trace, fx, world, nav });
 
   // ------------------------------------------------------------------------------------------------------------------
   // Talking
