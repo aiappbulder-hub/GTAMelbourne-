@@ -1,4 +1,4 @@
-// tools/melbourne/test-interior.cjs: the Quiet Room (js/interiors.js). Walks to the street door, goes in with F, checks the
+// tools/melbourne/test-interior.cjs: the Quiet Room (js/interiors.js). Walks into the street door (the walk-in cut scene), checks the
 // player is inside and can't walk through the bar or the walls, goes out, saves inside (comes back at the door), is moved
 // out by the Jobs list, then plays The Quiet Room's inside steps to the pass and collects the till from Ruby at the bar.
 // Serve the repository root (python3 -m http.server 8765), then: node tools/melbourne/test-interior.cjs
@@ -26,20 +26,29 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   const step = (n) => until((n) => __city.missions.debug().step === n, 30000, n);
   const inRoom = (q) => q.y > 1400 && q.x > -214.6 && q.x < -200.4 && q.z > 131.4 && q.z < 141.6;
   const at = (x, z, h) => p.evaluate(([x, z, h]) => { __city.gameplay.leaveCarNow(); __city.teleportTo(x, z, h); }, [x, z, h]);
+  // walk (W held) into a door until its cut scene (js/door-scene.js) starts, then wait for it to play out
+  const walkThrough = async () => {
+    await p.keyboard.down('KeyW');
+    await until(() => __city.doorScene.active, 60000);
+    await p.keyboard.up('KeyW');
+    await until(() => !__city.doorScene.active, 60000);
+  };
   const place = (x, z, h) => p.evaluate(([x, z, h]) => { __city.controllerManager.placePerson(x, 1500, z, h); __city.cameraSystem.resetForTeleport(); }, [x, z, h]);
 
   // --- the door ------------------------------------------------------------------------------------------------
   await at(-224, 137, Math.PI / 2);
   await p.waitForTimeout(1500);
   ok((await ii()).door === null, 'no prompt away from the door');
+  // walking into the door plays the cut scene: the door pulled open, through it (no key)
   await p.keyboard.down('KeyW');
-  await until(() => document.querySelector('.in-prompt') && !document.querySelector('.in-prompt').hidden, 60000);
+  await until(() => __city.doorScene.active, 60000);
   await p.keyboard.up('KeyW');
-  ok(/Go in/.test(await p.evaluate(() => document.querySelector('.in-prompt').textContent)), 'prompt "F Go in" beside the door');
   const y0 = (await pos()).y;
-  ok(y0 < 100 && Math.abs(y0 - (await p.evaluate(() => __city.controllerManager.getGroundHeight(__city.controllerManager.entities.person.position.x, __city.controllerManager.entities.person.position.z, 'person')))) < 0.05, `outside the door on the ground (y ${y0.toFixed(2)})`);
-  await p.keyboard.press('KeyF');
-  await until(() => __city.interiors.inside, 30000);
+  ok(y0 < 100, `the walk in starts outside, on the street (y ${y0.toFixed(2)})`);
+  ok(await p.evaluate(() => document.body.classList.contains('cinematic') && document.body.classList.contains('door-scene')), 'the cut scene: body.cinematic (the HUD hidden)');
+  await until(() => __city.doorScene.debug()?.beat === 'pull', 30000);
+  await until(() => !__city.doorScene.active, 60000);
+  ok(await p.evaluate(() => __city.interiors.inside && !document.body.classList.contains('cinematic')), 'walked in through the door, the cut scene over');
   await p.waitForTimeout(1500);
   let q = await pos();
   ok(inRoom(q), `inside the room ${JSON.stringify(q)}`);
@@ -64,14 +73,13 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   await p.keyboard.up('KeyS');
   q = await pos();
   ok(inRoom(q) && q.x < -213.2 && q.x > -214.5, `stopped by the west wall (x ${q.x.toFixed(2)})`);
-  await place(-213.4, 136.5, -Math.PI / 2);
+  await place(-211.6, 136.5, -Math.PI / 2);
   await p.waitForTimeout(1500);
-  ok((await ii()).door === 'out', 'prompt at the inside door');
   // saved inside: back at the door
   await p.evaluate(() => window.dispatchEvent(new Event('pagehide')));
   const sv = await p.evaluate(() => JSON.parse(localStorage.getItem('melbourne-player-state')).entities.person);
   ok(sv.y < 100 && Math.abs(sv.x + 218.3) < 0.2 && Math.abs(sv.z - 137) < 0.2, `a save made inside puts you at the street door ${JSON.stringify(sv)}`);
-  await p.keyboard.press('KeyF');
+  await walkThrough();
   await until(() => !__city.interiors.inside, 30000);
   await p.waitForTimeout(1500);
   q = await pos();
@@ -91,9 +99,9 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   await p.evaluate(() => __city.missions.skipCut());
   await step(0);
   ok(true, 'job 9 step 0: go in');
-  await at(-218.3, 137, Math.PI / 2);
+  await at(-220.8, 137, Math.PI / 2);
   await p.waitForTimeout(800);
-  await p.keyboard.press('KeyF');
+  await walkThrough();
   await step(1);
   ok((await ii()).inside, 'the door was the step: now inside, walk up to Gus');
   await place(-205.9, 136.5, Math.PI / 2); await p.waitForTimeout(800); await ff(1);
@@ -116,8 +124,8 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   await car(-230, 118); await step(7);
   await p.evaluate(() => __city.gameplay.exitCar());
   await until(() => __city.controllerManager.activeMode === 'person', 10000);
-  await at(-218.3, 137, Math.PI / 2); await p.waitForTimeout(800);
-  await p.keyboard.press('KeyF');
+  await at(-220.8, 137, Math.PI / 2); await p.waitForTimeout(800);
+  await walkThrough();
   await step(8);
   for (const [n, [x, z]] of [[9, [-205.9, 137.2]], [10, [-210.4, 137.0]], [11, [-205.2, 132.6]]]) {
     // (each spot: stand in it; the next step follows after a few seconds)

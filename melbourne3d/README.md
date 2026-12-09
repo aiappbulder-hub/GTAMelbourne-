@@ -162,13 +162,23 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
 - **Parks**: people stand on a park's paved walk (0.26 m) or its raised lawn (0.41 m) over the terrain, not at road level
   inside the grass (`controllerManager.parkGroundHeight`, from the parks' own surfaces in `js/city-grid.js`).
 - **Inside** (`js/interiors.js`): the Quiet Room, Gus's bar at Flinders Lane x Elizabeth St. A door on the building's
-  Elizabeth St face (sign, awning, a warm pool of light on the footpath): **F** (or tap the prompt) beside it on foot fades
-  to black and puts you in a small bar (counter and stools, bottle shelves, booth, tables, jukebox, back office door, neon),
-  lit by baked lamp light; **F** at the inside door goes out. The room is a sealed box a kilometre above the street, so no
+  Elizabeth St face (sign, awning, a warm pool of light on the footpath): walk into it on foot and you go in (see
+  *Walking in through doors* below) to a small bar (counter and stools, bottle shelves, booth, tables, jukebox, back office door, neon),
+  lit by baked lamp light; walking into the inside door goes out. The room is a sealed box a kilometre above the street, so no
   traffic, people, rain or sky reach it; walls and furniture are solid, the camera is kept inside, the minimap is hidden and
   the police are called off. A save made inside puts you back at the street door; the Jobs list and any teleport take you out.
   In *The Quiet Room* you go in to buy the bar from Gus and to sweep it for Kestrel's bug (under the bar, the booth lamp, the
   office phone); between jobs Ruby hands over the till at the bar. Test: `tools/melbourne/test-interior.cjs`.
+- **Walking in through doors** (`js/door-scene.js`): no key to go in or out. Walk on foot into a doorway (heading into it,
+  for a moment, so passing by does nothing; never with a wanted level, a gun up, gunmen on you, in a car, or when a job's step
+  doesn't want you in) and a short cut scene plays: letterbox bars, the HUD hidden, the keys held off; the camera cuts to a
+  shot outside the door, you walk the last steps (the real walk cycle, feet planted), reach for the handle (arm IK, the hand
+  on the handle as it moves) and pull the door open on its hinge, stepping back as it comes, then walk through into the dark;
+  the arrival plays from a shot inside, walking a couple of steps in while that door swings shut behind. The door leaves are
+  their own meshes (wood with lit glass at the Quiet Room, gold-framed glass at Crown and Eureka) with a lit doorway behind
+  them. The Eureka lift: a press of the call button, the brass doors slide apart on to a lit car, in, the ride (the floors
+  count), and the doors slide open at the other end. Any key or a tap skips to the end. **F** at a door still works (the same
+  cut scene). Frame sequences: `tools/melbourne/door-frames.cjs <casino|penthouse|quiet> <dir>`.
 - **Crown Melbourne's outside** (`js/crown-complex.js`): OSM gives the whole casino block the hotel tower's 162 m, so
   `js/city-buildings.js` holds it to the podium's 26 m, and the complex is built on it: dark shopfront glass glowing
   warm, a bronze-gold band and a white light-box parapet; the Whiteman St face washed purple with a row of neon crowns
@@ -178,7 +188,7 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
   on the promenade (stone shafts with bronze heads, `js/melb-night.js`) each throw a fireball in turn at night;
   `BURST=1 TIME=midnight node tools/melbourne/view.cjs ...` lights them all for a screenshot.
 - **Crown Casino** (`js/casino.js`): a gilded entrance on Crown's river face (Southbank promenade: canopy, CROWN CASINO
-  sign, red carpet, rope posts). **F** there goes in, the same way as the Quiet Room (a sealed room high above Crown's
+  sign, red carpet, rope posts). Walk into its glass doors to go in, the same way as the Quiet Room (a sealed room high above Crown's
   footprint, baked lamp light, the camera kept inside, police called off, a save inside puts you back at the door). The
   gaming floor is 56 x 36 m: patterned carpet, gold coffered ceiling, marble pillars, a chandelier over every table, nine
   tables (five blackjack, two roulette with turning wheels, two baccarat) each with a dealer, rows of pokies along the
@@ -187,9 +197,9 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
   black, odd, even, zero at 35 to 1), baccarat (1-3: player, banker at 0.95, tie at 8 to 1) and the pokies (F spins).
   Up/Down changes the bet ($10 to $5,000), Esc stands up. Test: `tools/melbourne/test-casino.cjs`.
 - **The Eureka penthouse** (`js/penthouse.js`): lobby doors with a canopy and an EUREKA sign on the tower's Riverside Quay
-  face (also in the teleport list as Eureka Tower). **F** (or **E**) there rides the lift up (a fade with the floors counting) to a two-level
+  face (also in the teleport list as Eureka Tower). Walk into its glass doors and you go in and ride the lift up (a fade with the floors counting) to a two-level
   apartment built where it really is, at the top of the tower 268 m up, so its floor-to-ceiling glass looks out over the
-  rendered city, the Yarra and the bay; **F** at the brass lift doors inside rides back down. A double-height living room
+  rendered city, the Yarra and the bay; walking into the brass lift doors inside calls the lift (they slide open) and rides back down. A double-height living room
   (warm oak floors, a cove-lit 7.4 m ceiling, black mullions), a sunken lounge with a modular U sofa, rug, marble coffee
   table, an arc lamp and a 110-inch TV on a nero marble wall (the footy on); a dining table for eight under a linear pendant;
   an open kitchen (waterfall marble island with four stools and brass pendants, a 6 m wall of pantry, ovens and bench); a
