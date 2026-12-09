@@ -376,11 +376,23 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
   - Start it from the Jobs list or the blue marker in the pits. There's a grid and a 3-2-1 countdown.
   - Rivals follow a curvature speed profile set against your car, pass slower cars and tuck in behind.
   - The HUD shows lap, position and time; the top three places pay a prize.
-- **Guns in hand** (`js/people.js`): the player and every armed hostile hold the weapon's own model.
-  - The pistol is held in the right hand (a straight arm along the aim, the left hand coming under it); the long guns
-    (Uzi, shotgun, M4, rocket launcher) are held at the shoulder when aimed and across the chest, muzzle down, otherwise,
-    both hands solved to the grip and the fore-end; fists put both fists up when aiming and punch with the arm.
+- **Guns in hand** (`js/people.js`, `js/arms.js`): the player and every armed hostile hold the weapon's own model.
+  - The gun is placed where a person holds it, then each arm is solved to it (two-bone IK with an elbow pole) and the hand
+    turned so the grip lies in the palm (the forearm takes half the wrist's roll). Aimed: the pistol out in both hands at
+    shoulder height (the left hand cupping the right), the Uzi in both hands at the chest, the shotgun and M4 with the
+    stock in the shoulder pocket and the torso bladed, the rocket launcher on the shoulder. Lowered: the pistol and the Uzi
+    in the right hand at the side, pointing down and ahead (higher on the run) and swinging with the clip's own arm swing,
+    damped; the long guns at low ready. The free arm swings with the walk or run.
+  - Fingers (Ara and Rocketbox rigs, frames worked out from the bind pose): three wrapped round the grip and the trigger
+    finger along the trigger; the other hand round the first or under the fore-end; free hands slightly curled, closing to
+    loose fists as a run quickens; fists for the fists.
+  - The raise eases over ~0.2 s, the aim follows the camera with a little lag (and the torso turns to it while the body
+    catches up), the recoil is a spring (a kick into the wrists and shoulders, a small overshoot back), and an aimed gun
+    sways with the breath. Reloads take the gun to the chest and the left hand to the belt and back.
   - Shots flash from the muzzle; a hostile's from his.
+  - Checking it: `tools/melbourne/arms-sheet.cjs` draws contact sheets (idle, walk, run, each weapon lowered, aimed,
+    firing, reloading, close-ups of the hands, hostiles) through `tools/ara/arms-sheet.html`, with no city loaded (seconds);
+    `tools/melbourne/arms-game-check.cjs` draws and aims every weapon in the real game and checks the hand is on the gun.
 - **The intro**:
   - Narrated in the player's own voice (Orpheus `cooper`, who also speaks your cut-scene lines).
   - Ground-level shots with the cast: Vince and his crew on Lygon Street, Kaz and her gang in Docklands at sunset,
