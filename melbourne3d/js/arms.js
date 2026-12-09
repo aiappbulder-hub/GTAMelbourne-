@@ -342,7 +342,7 @@ export function holdGun(a, gs, spec, g, dt, k) {
     let tgt = W.fore;
     if (rl > 0) {
       // a reload: the hand to the belt, to the magazine, a slap, back
-      W.mag.copy(G).addScaledVector(W.look, (H.fore[1] + H.grip[1]) * 0.35).addScaledVector(W.up, -0.12);
+      W.mag.copy(G).addScaledVector(W.look, ((H.fore || H.foreGrip)[1] + H.grip[1]) * 0.35).addScaledVector(W.up, -0.12);
       const P0 = W.lp.copy(W.fore);
       if (rl < 0.22) P0.lerp(W.belt, smoothK(rl / 0.22));
       else if (rl < 0.5) P0.copy(W.belt).lerp(W.mag, smoothK((rl - 0.22) / 0.28));

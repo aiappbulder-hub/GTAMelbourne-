@@ -1,7 +1,7 @@
 // tools/melbourne/arms-sheet.cjs: contact sheets of the player's arms, hands and weapon holds (tools/ara/arms-sheet.html):
 // idle, walk and run unarmed; each weapon lowered while walking, aimed, firing; from the front, side and back, close up.
 // No web server needed:  NODE_OPTIONS="--require ./tools/melbourne/disk-hook.cjs" OUT=/some/dir node tools/melbourne/arms-sheet.cjs [set ...]
-// Sets: unarmed, pistol, uzi, long, hands (close on the hands), seq (8 frames over a second of each), all (default: unarmed pistol uzi long)
+// Sets: unarmed, pistol, uzi, long, hands (close on the hands), gunmen (hostiles, js/combat.js), seq (8 frames over a second of each), all (default: unarmed pistol uzi long)
 const { chromium } = require('playwright');
 const fs = require('fs');
 const OUT = process.env.OUT || '/tmp/arms';
@@ -37,6 +37,11 @@ const SETS = {
     { label: 'm4 aim', weapon: 'm4', aim: [[0, true]], shots: [...['side', 'q'].map((view) => ({ t: 1.2, view, focus: 'R' })), ...['left', 'front'].map((view) => ({ t: 1.2, view, focus: 'L' }))] },
     { label: 'unarmed', weapon: null, shots: [...['side', 'front'].map((view) => ({ t: 1.2, view, focus: 'R' })), ...['left', 'front'].map((view) => ({ t: 1.2, view, focus: 'L' }))] }
   ],
+  gunmen: [
+    { label: 'gang uzi aim', who: 'Male_Adult_04', weapon: 'uzi', aim: [[0, true]], shots: [{ t: 1.2, view: 'front' }, { t: 1.2, view: 'side' }, { t: 1.2, view: 'side', focus: 'R', d: 0.6 }, { t: 1.2, view: 'left', focus: 'L', d: 0.6 }] },
+    { label: 'gang pistol walk', who: 'Male_Adult_10', weapon: 'pistol', speed: [[0, 1.5]], shots: [{ t: 1.6, view: 'front' }, { t: 1.6, view: 'side' }, { t: 1.9, view: 'q' }, { t: 1.6, view: 'side', focus: 'R', d: 0.6 }] },
+    { label: 'police pistol aim', who: 'ara:sgt', weapon: 'pistol', aim: [[0, true]], shots: [{ t: 1.2, view: 'front' }, { t: 1.2, view: 'side' }, { t: 1.2, view: 'q' }, { t: 1.2, view: 'side', focus: 'R', d: 0.6 }] }
+  ],
   seq: [
     { label: 'walk', weapon: null, speed: [[0, 1.5]], shots: Array.from({ length: 8 }, (_, i) => ({ t: 1 + i / 8, view: 'side', d: 3 })) },
     { label: 'run', weapon: null, speed: [[0, 5.5]], shots: Array.from({ length: 8 }, (_, i) => ({ t: 1 + i / 8, view: 'side', d: 3 })) },
@@ -58,7 +63,7 @@ const SETS = {
   p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text().slice(0, 200)); });
   await p.goto('http://localhost:' + (process.env.PORT || 8765) + '/melbourne3d/tools/ara/arms-sheet.html?w=' + (process.env.CW || 220), { timeout: 120000 });
   await p.waitForFunction(() => window.__ready, null, { timeout: 240000 });
-  console.log('loaded', await p.evaluate(() => window.load()));
+  console.log('loaded', await p.evaluate(() => window.load(['Male_Adult_04', 'Male_Adult_10', 'ara:sgt'])));
   for (const s of sets) {
     const r = await p.evaluate(({ rows, s }) => window.sheet(rows, s), { rows: SETS[s], s });
     const c = await p.$('canvas:last-of-type');

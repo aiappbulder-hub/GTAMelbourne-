@@ -7,7 +7,7 @@
 // close cameras on the upper body: for checking how the arms, hands and guns look (tools/melbourne/arms-sheet.cjs).
 //   await page.evaluate(() => window.sheet(rows, title))
 // rows: [{ label, weapon ('pistol' | 'uzi' | ... | null for unarmed), speed: [[t, v]], aim: [[t, bool]], fire: [t...], pitch,
-//          reload: [start s, seconds], yawOff (the aim this far left of the body, rad),
+//          who (a hostile's model id, drawn by setGunman instead of the player), reload: [start s, seconds], yawOff (the aim this far left of the body, rad),
 //          shots: [{ t, view: 'front' | 'side' | 'left' | 'back' | 'q' (front three-quarter, gun side) | 'over' (behind the right shoulder), d }] }]
 import * as THREE from 'three/webgpu';
 import { createCast } from '../../js/people.js';
@@ -28,7 +28,9 @@ const cm = { activeMode: 'person', entities: { person }, getGroundHeight: () => 
 const cast = createCast({ scene, controllerManager: cm });
 window.cast = cast;
 const dt = 1 / 30;
-window.load = async () => {
+window.load = async (ids = ['Male_Adult_04']) => {
+  for (const id of ids) for (let i = 0; i < 300 && !cast.setGunman('probe', id, { x: 0, y: -50, z: 0, heading: 0, speed: 0, weapon: 'pistol', dt }); i++) await new Promise((r) => setTimeout(r, 100));
+  cast.setGunman('probe', 'x', null);
   for (let i = 0; i < 600 && !(cast.ready && cast.actor('player')); i++) { cast.posePlayer(dt); await new Promise((r) => setTimeout(r, 100)); }
   return !!cast.actor('player');
 };
@@ -57,7 +59,12 @@ window.sheet = async (rows, title = '') => {
       const armed = !!row.weapon && t > -1.0;
       cast.setPlayerWeapon({ id: row.weapon || 'pistol', armed, aiming: aim, yaw: person.heading + (row.yawOff || 0), pitch: row.pitch || 0, kick, reload: row.reload ? Math.max(0, Math.min(0.999, (t - row.reload[0]) / row.reload[1])) * (t > row.reload[0] ? 1 : 0) : 0 });
       const t0 = performance.now();
-      cast.posePlayer(dt);
+      if (row.who) {
+        // a hostile (js/combat.js's setGunman) instead of the player: row.who is the model id
+        cm.activeMode = 'car'; cast.posePlayer(dt); cm.activeMode = 'person';
+        cast.setGunman('sheet', row.who, { x: person.position.x, y: 0, z: person.position.z, heading: person.heading, speed: person.speed, weapon: row.weapon || 'pistol',
+          armed: !!row.weapon, aiming: aim, yaw: person.heading + (row.yawOff || 0), pitch: row.pitch || 0, fire: kick, dt });
+      } else { cast.setGunman('sheet', 'x', null); cast.posePlayer(dt); }
       cast.tick(dt);
       ms.push(performance.now() - t0);
       t += dt;
@@ -73,7 +80,7 @@ window.sheet = async (rows, title = '') => {
         ql: fw.clone().sub(rt).normalize() }[s.view || 'front'];
       if (s.focus) {
         // close on a hand: s.focus 'R' or 'L'
-        const pl = cast.actor('player'), hb = pl.root.getObjectByName(s.focus === 'L' ? 'LeftHand' : 'RightHand');
+        const pl = cast.actor(row.who ? 'sheet' : 'player'), hb = pl.root.getObjectByName(s.focus === 'L' ? 'LeftHand' : 'RightHand') || pl.root.getObjectByName(s.focus === 'L' ? 'Bip01_L_Hand' : 'Bip01_R_Hand');
         const T = hb.getWorldPosition(new THREE.Vector3());
         cam.position.copy(T).addScaledVector(dir, s.d || 0.7).add(new THREE.Vector3(0, s.up || 0.1, 0));
         cam.lookAt(T);
