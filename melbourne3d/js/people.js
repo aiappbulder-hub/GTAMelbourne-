@@ -892,7 +892,9 @@ export function createCast({ scene, controllerManager }) {
   const smoothK = (k) => { k = Math.min(1, Math.max(0, k)); return k * k * (3 - 2 * k); };
   // how far the torso turns right for a weapon's stance (rad): the long guns bladed, the Uzi a little, the pistol square on
   const STANCE = { shotgun: 0.32, m4: 0.34, rocket: 0.3, uzi: 0.12 };
-  const stanceTwist = (gs, spec) => (STANCE[gs.shownId || gs.id] || 0) * (spec.twoHanded && gs.shownId !== 'uzi' ? 0.45 + 0.55 * gs.raise : gs.raise);
+  // (and while aiming, the upper body turns towards the aim when the body hasn't caught up with it yet: up to 35 degrees, positive left)
+  const stanceTwist = (gs, spec, a) => (STANCE[gs.shownId || gs.id] || 0) * (spec.twoHanded && gs.shownId !== 'uzi' ? 0.45 + 0.55 * gs.raise : gs.raise)
+    - THREE.MathUtils.clamp(wrapPi((gs.ay ?? gs.yaw) - a.heading), -0.6, 0.6) * gs.raise;
   // Holding the weapon gs describes (the player's, or a hostile's): the model in the hand (a short draw when the weapon
   // changes: it rises from the hip and the arms come up), the arms solved to hold it, the muzzle for the flash and tracers.
   //  - the pistol: the right arm straight along the aim, the left hand coming under it when aimed; lowered, it hangs
@@ -1246,7 +1248,7 @@ export function createCast({ scene, controllerManager }) {
     const gun = gs.armed && spec && !spec.melee;
     const pitchUp = gun ? gs.pitch * gs.raise : 0;
     const rec = RECOIL[gs.id] || { torso: 0.05 };
-    const blade = gun ? stanceTwist(gs, spec) : 0; // (a rifle's stance: the torso turned right, the left shoulder to the target)
+    const blade = gun ? stanceTwist(gs, spec, a) : 0; // (a rifle's stance: the torso turned right, the left shoulder to the target)
     a.flinchK = Math.max(0, (a.flinchK || 0) - dt * 3.2);
     const fl = a.layerHit ? 0 : a.flinchK * a.flinchK * (a.flinchK > 0.7 ? 1 : 0.7); // (a hit clip, when there is one, does the flinch)
     const punchW = !a.layerAct && gs.armed && spec?.melee && gs.punch > 0 ? Math.sin(Math.PI * Math.min(1, gs.punch)) : 0;
@@ -1254,7 +1256,7 @@ export function createCast({ scene, controllerManager }) {
       fwd: runLean * (1 - 0.6 * gs.raise) - pitchUp * 0.55 - (gun ? (gs.recoil || 0) * rec.torso : 0) - fl * 0.3 + punchW * 0.08 + (turning ? 0 : 0),
       head: -pitchUp * 0.5 - fl * 0.35,
       twist: (turning ? THREE.MathUtils.clamp(resid * 0.4, -0.5, 0.5) : 0) - blade + (punchW ? (gs.punchLeft ? -1 : 1) * punchW * (gs.punchLeft ? 0.25 : 0.55) : 0) + fl * (a.flinchSide || 1) * 0.28,
-      headTwist: blade * 0.8, bank, protract: a.acts.jog ? runW * 0.15 * (1 - gs.raise) : 0, airK: a.jumpClips ? 0 : a.airK, vy: p.verticalVel, land: a.jumpClips && a.landT > 0 ? 0 : a.land, crouch: a.land * 0.1 + fl * 0.03 + (a.airK > 0.1 ? 0.03 * a.airK : 0)
+      headTwist: (STANCE[gs.shownId] || 0) * gs.raise * 0.8 * (gun ? 1 : 0), bank, protract: a.acts.jog ? runW * 0.15 * (1 - gs.raise) : 0, airK: a.jumpClips ? 0 : a.airK, vy: p.verticalVel, land: a.jumpClips && a.landT > 0 ? 0 : a.land, crouch: a.land * 0.1 + fl * 0.03 + (a.airK > 0.1 ? 0.03 * a.airK : 0)
     });
     groundFeet(a, dt, 1 - a.airK);
     convoLayer(a, dt, false);
@@ -1403,9 +1405,9 @@ export function createCast({ scene, controllerManager }) {
     a.flinchK = Math.max(0, (a.flinchK || 0) - dt * 3.2);
     const spec = WEAPON_BY_ID[gs.id];
     if (!o.dead) {
-      const rec = RECOIL[gs.id] || { torso: 0.05 }, kk = gs.recoil || 0, blade = gs.armed && spec && !spec.melee ? stanceTwist(gs, spec) : 0, pitchUp = gs.armed && spec && !spec.melee ? gs.pitch * (gs.aiming ? 1 : 0) : 0;
+      const rec = RECOIL[gs.id] || { torso: 0.05 }, kk = gs.recoil || 0, blade = gs.armed && spec && !spec.melee ? stanceTwist(gs, spec, a) : 0, pitchUp = gs.armed && spec && !spec.melee ? gs.pitch * (gs.aiming ? 1 : 0) : 0;
       const fl = a.flinchK * a.flinchK;
-      bodyLayer(a, { fwd: -pitchUp * 0.55 - kk * rec.torso - fl * 0.3, head: -pitchUp * 0.5 - fl * 0.35, twist: fl * (a.flinchSide || 1) * 0.28 - blade, headTwist: blade * 0.8, crouch: fl * 0.03 });
+      bodyLayer(a, { fwd: -pitchUp * 0.55 - kk * rec.torso - fl * 0.3, head: -pitchUp * 0.5 - fl * 0.35, twist: fl * (a.flinchSide || 1) * 0.28 - blade, headTwist: (STANCE[gs.shownId] || 0) * gs.raise * 0.8, crouch: fl * 0.03 });
     }
     a.group.updateMatrixWorld(true);
     poseGun(a, gs, dt);

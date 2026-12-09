@@ -43,6 +43,9 @@ const SETS = {
     { label: 'pistol run', weapon: 'pistol', speed: [[0, 5]], shots: Array.from({ length: 8 }, (_, i) => ({ t: 1 + i / 8, view: 'side', d: 3 })) },
     { label: 'raise', weapon: 'pistol', aim: [[1, true]], shots: Array.from({ length: 8 }, (_, i) => ({ t: 0.95 + i * 0.05, view: 'q' })) },
     { label: 'uzi raise', weapon: 'uzi', aim: [[1, true]], shots: Array.from({ length: 8 }, (_, i) => ({ t: 0.95 + i * 0.05, view: 'q' })) },
+    { label: 'pistol reload', weapon: 'pistol', aim: [[0, true]], reload: [1, 1.2], shots: Array.from({ length: 8 }, (_, i) => ({ t: 1.05 + i * 0.15, view: 'q' })) },
+    { label: 'm4 reload', weapon: 'm4', aim: [[0, true]], reload: [1, 1.9], shots: Array.from({ length: 8 }, (_, i) => ({ t: 1.1 + i * 0.24, view: 'q' })) },
+    { label: 'aim 30deg left of body', weapon: 'm4', aim: [[0, true]], yawOff: 0.5, shots: ['front', 'q', 'side', 'over'].map((view) => ({ t: 1.2, view })).concat([{ t: 1.2, view: 'ql' }]) },
     { label: 'm4 burst', weapon: 'm4', aim: [[0, true]], fire: [1, 1.11, 1.22, 1.33], shots: Array.from({ length: 8 }, (_, i) => ({ t: 1.02 + i * 0.06, view: 'side' })) }
   ]
 };

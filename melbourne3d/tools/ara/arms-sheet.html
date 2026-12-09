@@ -7,6 +7,7 @@
 // close cameras on the upper body: for checking how the arms, hands and guns look (tools/melbourne/arms-sheet.cjs).
 //   await page.evaluate(() => window.sheet(rows, title))
 // rows: [{ label, weapon ('pistol' | 'uzi' | ... | null for unarmed), speed: [[t, v]], aim: [[t, bool]], fire: [t...], pitch,
+//          reload: [start s, seconds], yawOff (the aim this far left of the body, rad),
 //          shots: [{ t, view: 'front' | 'side' | 'left' | 'back' | 'q' (front three-quarter, gun side) | 'over' (behind the right shoulder), d }] }]
 import * as THREE from 'three/webgpu';
 import { createCast } from '../../js/people.js';
@@ -54,7 +55,7 @@ window.sheet = async (rows, title = '') => {
       let kick = false;
       while (fi < fireT.length && fireT[fi] <= t + 1e-6) { kick = true; fi++; }
       const armed = !!row.weapon && t > -1.0;
-      cast.setPlayerWeapon({ id: row.weapon || 'pistol', armed, aiming: aim, yaw: person.heading + (row.yawOff || 0), pitch: row.pitch || 0, kick, reload: row.reload ? at(row.reload, t, 0) : 0 });
+      cast.setPlayerWeapon({ id: row.weapon || 'pistol', armed, aiming: aim, yaw: person.heading + (row.yawOff || 0), pitch: row.pitch || 0, kick, reload: row.reload ? Math.max(0, Math.min(0.999, (t - row.reload[0]) / row.reload[1])) * (t > row.reload[0] ? 1 : 0) : 0 });
       const t0 = performance.now();
       cast.posePlayer(dt);
       cast.tick(dt);

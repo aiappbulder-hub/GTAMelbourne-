@@ -93,7 +93,7 @@ export const HAND_POSE = {
   // the shooting hand: three fingers wrapped round the grip, the index along the trigger, the thumb over the other side
   grip: { thumb: [-0.15, 0.1, 0.1], opp: 0.05, index: [0.85, 0.95, 0.3], middle: [1.45, 1.3, 0.3], ring: [1.5, 1.3, 0.3], pinky: [1.5, 1.25, 0.3] },
   // the support hand round the shooting hand (pistol), or round a fore-end
-  wrap: { thumb: [0.15, 0.2, 0.1], opp: 0.45, index: [0.95, 1.05, 0.55], middle: [1.0, 1.1, 0.6], ring: [1.05, 1.15, 0.6], pinky: [1.1, 1.2, 0.6] },
+  wrap: { thumb: [-0.1, 0.1, 0.1], opp: 0.05, index: [1.15, 1.0, 0.3], middle: [1.2, 1.05, 0.3], ring: [1.25, 1.05, 0.3], pinky: [1.3, 1.05, 0.3] },
   fore: { thumb: [0.0, 0.15, 0.1], opp: 0.1, index: [1.0, 0.9, 0.35], middle: [1.1, 0.95, 0.35], ring: [1.15, 1.0, 0.35], pinky: [1.2, 1.0, 0.35] }
 };
 const _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion();
@@ -260,14 +260,14 @@ export function holdGun(a, gs, spec, g, dt, k) {
   if (long) {
     // the butt to the shoulder pocket (just in from the shoulder joint); low ready: still at the shoulder, lower, muzzle down and across
     if (H.onShoulder) {
-      anchorAim = W.aimPos.copy(W.SR).addScaledVector(Y, 0.075).addScaledVector(W.inw, 0.035).addScaledVector(W.fwA, -0.01);
-      anchorLow = W.lowPos.copy(W.SR).addScaledVector(Y, 0.07).addScaledVector(W.inw, 0.03);
+      anchorAim = W.aimPos.copy(W.SR).addScaledVector(Y, 0.1).addScaledVector(W.inw, -0.015).addScaledVector(W.fwA, -0.01);
+      anchorLow = W.lowPos.copy(W.SR).addScaledVector(Y, 0.095).addScaledVector(W.inw, -0.02);
       W.lowLook.copy(W.fw).multiplyScalar(0.94).addScaledVector(Y, -0.33).normalize();
     } else {
       anchorAim = W.aimPos.copy(W.SR).addScaledVector(W.inw, 0.075).addScaledVector(W.fwA, 0.05).addScaledVector(Y, -0.035);
       anchorLow = W.lowPos.copy(W.SR).addScaledVector(W.inw, 0.06).addScaledVector(W.fw, 0.1).addScaledVector(Y, -0.12 - 0.03 * run);
       anchorLow.addScaledVector(osc, 0.15);
-      W.lowLook.copy(W.fw).multiplyScalar(0.78).addScaledVector(Y, -0.55 + 0.15 * run).addScaledVector(W.inw, 0.32).normalize();
+      W.lowLook.copy(W.fw).multiplyScalar(0.85).addScaledVector(Y, -0.45 + 0.12 * run).addScaledVector(W.inw, 0.3).normalize();
     }
   } else if (id === 'uzi') {
     // aimed: both hands, at the chest, elbows out. Lowered: in the right hand at the hip, pointing ahead and down
@@ -358,16 +358,16 @@ export function holdGun(a, gs, spec, g, dt, k) {
     W.pole.copy(Y).multiplyScalar(-1).addScaledVector(W.rt, id === 'uzi' ? -0.9 : -0.35).addScaledVector(W.fw, -0.1);
   } else {
     // the pistol: the left hand cups the right, fingers under the trigger guard, the thumb along the frame
-    W.F.copy(W.look).multiplyScalar(0.55).addScaledVector(W.up, -0.7).addScaledVector(W.x, -0.45);
-    W.P.copy(W.x).multiplyScalar(-1).addScaledVector(W.up, 0.25);
-    W.lp.copy(W.grip).addScaledVector(W.x, 0.035).addScaledVector(W.up, -0.012).addScaledVector(W.look, 0.0);
+    W.F.copy(W.look).multiplyScalar(0.6).addScaledVector(W.up, -0.78).addScaledVector(W.x, -0.15);
+    W.P.copy(W.x).multiplyScalar(-1);
+    W.lp.copy(W.grip).addScaledVector(W.x, 0.014).addScaledVector(W.up, -0.02).addScaledVector(W.look, 0.005);
     if (rl > 0) { // (the reload: to the belt for a magazine and up into the grip)
       W.mag.copy(W.grip).addScaledVector(W.up, -0.1);
       if (rl < 0.3) W.lp.lerp(W.belt, smoothK(rl / 0.3));
       else if (rl < 0.6) W.lp.copy(W.belt).lerp(W.mag, smoothK((rl - 0.3) / 0.3));
       else W.lp.copy(W.mag).lerp(W.lp, smoothK((rl - 0.6) / 0.4));
     }
-    wristFor(a, 'L', W.lp, W.F, W.P, W.wl, 0.85, 0.03);
+    wristFor(a, 'L', W.lp, W.F, W.P, W.wl, 0.72, 0.045);
     lw = smoothK(rr * 1.25 + (rl > 0 ? smoothK(Math.min(1, rl * 8, (1 - rl) * 8)) : 0)) * draw;
     W.pole.copy(Y).multiplyScalar(-1).addScaledVector(W.rt, -0.6).addScaledVector(W.fw, -0.2);
   }
