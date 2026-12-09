@@ -688,6 +688,53 @@ function buildCityBlocks(scene, landmarkColliders = []) {
     attribute.needsUpdate = true;
   }
 
+  // Stable instance slots: an item (cornice, water tower, HVAC unit, awning, sign, shed) keeps its slot for as long as
+  // its block stays in the streamed set; items that leave are hidden in place (zero scale, same position) and their
+  // slots reused by later arrivals. Re-packing the pools in distance order every 18 m moved almost every item into another
+  // slot, and the High preset's TRAA takes an instance's motion from last frame's matrix in the same slot (three's
+  // InstanceNode): on each restream every cornice, awning and sign in view was reprojected with another item's motion and
+  // the whole street flashed for a frame (tools/melbourne/probe-toggle.cjs counts these swaps).
+  const _hide = new THREE.Matrix4(), _hp = new THREE.Vector3(), _hq = new THREE.Quaternion(), _hs = new THREE.Vector3();
+  function slotPool(meshes, max) {
+    const slots = new Map(), free = [];
+    let top = 0, seen = new Set();
+    return {
+      begin() { seen = new Set(); },
+      get size() { return slots.size; },
+      // slot of `key` (kept from the last update, else a free one), or -1 when the pool is full
+      place(key) {
+        seen.add(key);
+        let k = slots.get(key);
+        if (k === undefined) {
+          k = free.length ? free.pop() : top < max ? top++ : -1;
+          if (k < 0) { seen.delete(key); return -1; }
+          slots.set(key, k);
+        }
+        return k;
+      },
+      end() {
+        for (const [key, k] of slots) {
+          if (seen.has(key)) continue;
+          slots.delete(key); free.push(k);
+          for (const m of meshes) {
+            m.getMatrixAt(k, _hide); _hide.decompose(_hp, _hq, _hs);
+            m.setMatrixAt(k, _hide.compose(_hp, _hq, _hs.set(0, 0, 0)));
+          }
+        }
+        free.sort((a, b) => b - a); // (lowest slots reused first)
+        while (free.length && free[0] === top - 1) { free.shift(); top--; } // (trailing free slots: drop the count)
+        for (const m of meshes) { m.count = top; flagRange(m.instanceMatrix, top); if (m.instanceColor) flagRange(m.instanceColor, top); }
+      }
+    };
+  }
+  const cornicePool = slotPool([corniceInst], MAX_CORNICES);
+  const wtPool = slotPool([legsInst, barrelInst, coneInst], MAX_WATER_TOWERS);
+  const hvacPool = slotPool([hvacInst], MAX_HVAC);
+  const awningPool = slotPool([awningInst], MAX_AWNINGS);
+  const signPools = signInsts.map((m) => slotPool([m], MAX_SIGNS_PER_THEME));
+  const shedPool = slotPool([shedInst], MAX_SHEDS);
+  const pools = [cornicePool, wtPool, hvacPool, awningPool, ...signPools, shedPool];
+
   function update(focusX, focusZ, force = false) {
     const dx = focusX - lastStreamX;
     const dz = focusZ - lastStreamZ;
@@ -706,118 +753,80 @@ function buildCityBlocks(scene, landmarkColliders = []) {
       return da - db;
     });
     activeAwnings.length = 0;
-
-    let corniceCount = 0;
-    let wtCount = 0;
-    let hvacCount = 0;
-    let awningCount = 0;
+    for (const pl of pools) pl.begin();
     let awningBlocks = 0;
-    let shedCount = 0;
-    const signCounts = signInsts.map(() => 0);
+    const put = (mesh, k) => { dummy.updateMatrix(); mesh.setMatrixAt(k, dummy.matrix); };
 
     for (const blk of nearbyBlocks) {
       const collectNearLights = blk.awnings.length > 0 && awningBlocks++ < 20;
 
       // 1. Stone cornices & setback ledges, hung just below their roof line (top 0.1h under it, so no two ledges or
       //    roofs share a plane) so roofs & terraces keep their own roofing instead of a stone lid
-      for (let i = 0; i < blk.cornices.length && corniceCount < MAX_CORNICES; i++) {
-        const c = blk.cornices[i];
+      for (const c of blk.cornices) {
+        const k = cornicePool.place(c);
+        if (k < 0) break;
         dummy.rotation.set(0, c.ry || 0, 0);
         dummy.position.set(c.x, c.y - c.h * 0.6, c.z);
         dummy.scale.set(c.w, c.h, c.d);
-        dummy.updateMatrix();
-        corniceInst.setMatrixAt(corniceCount++, dummy.matrix);
+        put(corniceInst, k);
       }
 
       // 2. Rooftop cedar water towers
-      for (let i = 0; i < blk.waterTowers.length && wtCount < MAX_WATER_TOWERS; i++) {
-        const wt = blk.waterTowers[i];
+      for (const wt of blk.waterTowers) {
+        const k = wtPool.place(wt);
+        if (k < 0) break;
         dummy.rotation.set(0, wt.ry || 0, 0);
         dummy.scale.set(1, 1, 1);
-
-        dummy.position.set(wt.x, wt.y + 1.3, wt.z);
-        dummy.updateMatrix();
-        legsInst.setMatrixAt(wtCount, dummy.matrix);
-
-        dummy.position.set(wt.x, wt.y + 4.2, wt.z);
-        dummy.updateMatrix();
-        barrelInst.setMatrixAt(wtCount, dummy.matrix);
-
-        dummy.position.set(wt.x, wt.y + 6.7, wt.z);
-        dummy.updateMatrix();
-        coneInst.setMatrixAt(wtCount, dummy.matrix);
-        wtCount++;
+        dummy.position.set(wt.x, wt.y + 1.3, wt.z); put(legsInst, k);
+        dummy.position.set(wt.x, wt.y + 4.2, wt.z); put(barrelInst, k);
+        dummy.position.set(wt.x, wt.y + 6.7, wt.z); put(coneInst, k);
       }
 
       // 3. Rooftop HVAC & mechanical bulkheads
-      for (let i = 0; i < blk.hvacUnits.length && hvacCount < MAX_HVAC; i++) {
-        const u = blk.hvacUnits[i];
+      for (const u of blk.hvacUnits) {
+        const k = hvacPool.place(u);
+        if (k < 0) break;
         dummy.rotation.set(0, u.ry || 0, 0);
         dummy.position.set(u.x, u.y + u.h * 0.5, u.z);
         dummy.scale.set(u.w, u.h, u.d);
-        dummy.updateMatrix();
-        hvacInst.setMatrixAt(hvacCount++, dummy.matrix);
+        put(hvacInst, k);
       }
 
       // 5. Retail awnings & illuminated storefront fascia signs
-      for (let i = 0; i < blk.awnings.length && awningCount < MAX_AWNINGS; i++) {
-        const a = blk.awnings[i];
+      for (const a of blk.awnings) {
+        const k = awningPool.place(a);
+        if (k < 0) break;
         dummy.rotation.set(0, a.ry || 0, 0);
         dummy.position.set(a.x, a.y, a.z);
         dummy.scale.set(a.w, 0.75, a.d);
-        dummy.updateMatrix();
-        awningInst.setMatrixAt(awningCount, dummy.matrix);
-        awningInst.setColorAt(awningCount, awningPalette[a.colorIdx % awningPalette.length]);
+        put(awningInst, k);
+        awningInst.setColorAt(k, awningPalette[a.colorIdx % awningPalette.length]);
 
         const themeIdx = a.colorIdx % signInsts.length;
-        if (signCounts[themeIdx] < MAX_SIGNS_PER_THEME) {
+        const ks = signPools[themeIdx].place(a);
+        if (ks >= 0) {
           dummy.position.set(a.x, a.y + 0.88, a.z);
           dummy.scale.set(0.28, 0.86, a.d * 0.92);
-          dummy.updateMatrix();
-          signInsts[themeIdx].setMatrixAt(signCounts[themeIdx]++, dummy.matrix);
+          put(signInsts[themeIdx], ks);
         }
         if (collectNearLights) {
           activeAwnings.push({ a, themeIdx, ry: a.ry || 0 });
         }
-        awningCount++;
       }
 
       // 6. Sidewalk construction sheds
-      for (let i = 0; i < blk.scaffoldSheds.length && shedCount < MAX_SHEDS; i++) {
-        const s = blk.scaffoldSheds[i];
-        dummy.rotation.set(0, s.ry || 0, 0);
-        dummy.position.set(s.x, s.y + 3.6, s.z);
-        dummy.scale.set(s.w, 0.85, s.d);
-        dummy.updateMatrix();
-        shedInst.setMatrixAt(shedCount++, dummy.matrix);
+      for (const sh of blk.scaffoldSheds) {
+        const k = shedPool.place(sh);
+        if (k < 0) break;
+        dummy.rotation.set(0, sh.ry || 0, 0);
+        dummy.position.set(sh.x, sh.y + 3.6, sh.z);
+        dummy.scale.set(sh.w, 0.85, sh.d);
+        put(shedInst, k);
       }
     }
     dummy.rotation.set(0, 0, 0);
-
-    corniceInst.count = corniceCount;
-    flagRange(corniceInst.instanceMatrix, corniceCount);
-
-    legsInst.count = wtCount;
-    barrelInst.count = wtCount;
-    coneInst.count = wtCount;
-    flagRange(legsInst.instanceMatrix, wtCount);
-    flagRange(barrelInst.instanceMatrix, wtCount);
-    flagRange(coneInst.instanceMatrix, wtCount);
-
-    hvacInst.count = hvacCount;
-    flagRange(hvacInst.instanceMatrix, hvacCount);
-
-    awningInst.count = awningCount;
-    flagRange(awningInst.instanceMatrix, awningCount);
-    if (awningInst.instanceColor) flagRange(awningInst.instanceColor, awningCount);
-
-    signInsts.forEach((sInst, idx) => {
-      sInst.count = signCounts[idx];
-      flagRange(sInst.instanceMatrix, signCounts[idx]);
-    });
-
-    shedInst.count = shedCount;
-    flagRange(shedInst.instanceMatrix, shedCount);
+    dummy.scale.set(1, 1, 1);
+    for (const pl of pools) pl.end();
   }
 
   function smoothFade(d, start, end) {
