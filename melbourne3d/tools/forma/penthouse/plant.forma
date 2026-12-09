@@ -1,0 +1,4 @@
+# A low plant: a bushy round planting in a wide white bowl (for benches, the terrace and the bathroom). Z-up; origin on the floor.
+pot = revolve([(0.0, 0.0), (0.18, 0.0), (0.28, 0.32), (0.26, 0.34), (0.0, 0.3)], segs=24) | mat("ceramic", color=(0.85, 0.83, 0.78), roughness=0.4)
+_bush = sphere(0.2) | decimate(ratio=0.12) | scale(1.0, 1.0, 0.8) | mat("leaf", color=(0.17, 0.33, 0.13), roughness=0.6)
+bush = inst(_bush, at=[(0.0, 0.0, 0.5), (0.14, 0.05, 0.42), (-0.12, 0.08, 0.44), (0.03, -0.14, 0.43), (-0.05, 0.02, 0.62)])

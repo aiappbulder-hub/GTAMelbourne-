@@ -1,0 +1,7 @@
+# A lounge chair in cognac leather on a black steel sled, with a sheepskin. Z-up; origin on the floor; the sitter faces -y.
+seat = box(0.8, 0.78, 0.18, at=(0, -0.02, 0.36)) | bevel(all, 0.06, segs=2) | mat("cognac", color=(0.5, 0.27, 0.13), roughness=0.55)
+back = box(0.8, 0.2, 0.58, at=(0, 0.36, 0.62)) | rot(-12, 0, 0) | bevel(all, 0.07, segs=2) | mat("cognac", color=(0.5, 0.27, 0.13), roughness=0.55)
+arms = box(0.08, 0.7, 0.04, at=[(-0.42, 0.0, 0.56), (0.42, 0.0, 0.56)]) | mat("oak", color=(0.6, 0.43, 0.28), roughness=0.55)
+sled = tube([(-0.42, -0.36, 0.0), (-0.42, 0.38, 0.0), (-0.42, 0.38, 0.27), (-0.42, -0.36, 0.27), (-0.42, -0.36, 0.56)], r=0.015) | mirror(x) | mat("black_steel", color=(0.05, 0.05, 0.055), metallic=0.6, roughness=0.35)
+sled2 = tube([(-0.42, -0.36, 0.0), (-0.42, 0.38, 0.0), (-0.42, 0.38, 0.27), (-0.42, -0.36, 0.27), (-0.42, -0.36, 0.56)], r=0.015) | mat("black_steel", color=(0.05, 0.05, 0.055), metallic=0.6, roughness=0.35)
+fleece = box(0.6, 0.5, 0.05, at=(0.05, 0.05, 0.47)) | bevel(all, 0.02) | mat("fleece", color=(0.93, 0.91, 0.86), roughness=1.0)

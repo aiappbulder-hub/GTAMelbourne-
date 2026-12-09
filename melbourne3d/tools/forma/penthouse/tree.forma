@@ -1,0 +1,6 @@
+# An indoor fiddle-leaf fig, 2.3 m, in a tall charcoal concrete pot. Z-up; origin on the floor at the pot.
+pot = revolve([(0.0, 0.0), (0.26, 0.0), (0.3, 0.55), (0.28, 0.58), (0.0, 0.56)], segs=24) | mat("pot_concrete", color=(0.25, 0.25, 0.25), roughness=0.85)
+soil = cyl(0.27, 0.02, segs=20, at=(0, 0, 0.56)) | mat("soil", color=(0.15, 0.1, 0.07), roughness=1.0)
+trunk = tube([(0, 0, 0.5), (0.03, 0.02, 1.1), (-0.02, 0.0, 1.6), (0.02, -0.02, 2.0)], r=0.03) | mat("bark", color=(0.33, 0.25, 0.18), roughness=0.9)
+_leaf = cyl(0.17, 0.02, segs=10, axis=y) | scale(1.0, 1.0, 1.35) | mat("leaf", color=(0.17, 0.33, 0.13), roughness=0.6)
+leaves = inst(_leaf, at=[((0.2 + 0.006 * i) * cos(2.4 * i), (0.2 + 0.006 * i) * sin(2.4 * i), 1.0 + 0.04 * i) for i in range(30)], rot=[(20 + 0.5 * i, 0, 137 * i) for i in range(30)])

@@ -186,6 +186,22 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
   and you play for your own cash: blackjack (hit F, stand G, double D; 3 to 2, dealer stands on 17), roulette (1-5: red,
   black, odd, even, zero at 35 to 1), baccarat (1-3: player, banker at 0.95, tie at 8 to 1) and the pokies (F spins).
   Up/Down changes the bet ($10 to $5,000), Esc stands up. Test: `tools/melbourne/test-casino.cjs`.
+- **The Eureka penthouse** (`js/penthouse.js`): lobby doors with a canopy and an EUREKA sign on the tower's Riverside Quay
+  face (also in the teleport list as Eureka Tower). **F** (or **E**) there rides the lift up (a fade with the floors counting) to a two-level
+  apartment built where it really is, at the top of the tower 268 m up, so its floor-to-ceiling glass looks out over the
+  rendered city, the Yarra and the bay; **F** at the brass lift doors inside rides back down. A double-height living room
+  (warm oak floors, a cove-lit 7.4 m ceiling, black mullions), a sunken lounge with a modular U sofa, rug, marble coffee
+  table, an arc lamp and a 110-inch TV on a nero marble wall (the footy on); a dining table for eight under a linear pendant;
+  an open kitchen (waterfall marble island with four stools and brass pendants, a 6 m wall of pantry, ovens and bench); a
+  home bar with a lit back bar; a floating oak stair with glass balustrades up to the mezzanine: the master bedroom (king
+  bed, lamps), a walk-in robe and a marble bathroom with a freestanding bath facing the bay; paintings, fiddle-leaf figs
+  and plants; and a west terrace with a lit plunge pool and sun loungers. The furniture is modelled with Forma
+  (`tools/forma/penthouse/*.forma`, `bash tools/forma/penthouse/build.sh` writes `assets/penthouse/*.glb`; about 42k
+  triangles, merged into one mesh per material). The shell's light is baked twice (daylight, and the lamps after dark)
+  and mixed with the night; the furniture is lit by the sun and sky and glows warm after dark. While you are inside, the
+  tower's model is swapped for a copy cut under the floor; its collider stops under the floor and starts again over the
+  roof. Layered floors (lounge, stair, mezzanine), solid walls, glass, balustrades and furniture; the camera is pulled in
+  front of any wall, glass or slab between it and you. Test: `tools/melbourne/test-penthouse.cjs`.
 - **The House Always Wins** (job B5, Act II): Ruby's casino heist. Meet her and Davo on the Southbank promenade outside
   Crown, go in, sit at the baccarat table while the cameras swing, open Vellacott's box behind the cashier's cage, then the
   alarm goes (the floor pulses red): out through the doors, take a car, lose the police car and get the bag to the Quiet
@@ -376,11 +392,23 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
   - Start it from the Jobs list or the blue marker in the pits. There's a grid and a 3-2-1 countdown.
   - Rivals follow a curvature speed profile set against your car, pass slower cars and tuck in behind.
   - The HUD shows lap, position and time; the top three places pay a prize.
-- **Guns in hand** (`js/people.js`): the player and every armed hostile hold the weapon's own model.
-  - The pistol is held in the right hand (a straight arm along the aim, the left hand coming under it); the long guns
-    (Uzi, shotgun, M4, rocket launcher) are held at the shoulder when aimed and across the chest, muzzle down, otherwise,
-    both hands solved to the grip and the fore-end; fists put both fists up when aiming and punch with the arm.
+- **Guns in hand** (`js/people.js`, `js/arms.js`): the player and every armed hostile hold the weapon's own model.
+  - The gun is placed where a person holds it, then each arm is solved to it (two-bone IK with an elbow pole) and the hand
+    turned so the grip lies in the palm (the forearm takes half the wrist's roll). Aimed: the pistol out in both hands at
+    shoulder height (the left hand cupping the right), the Uzi in both hands at the chest, the shotgun and M4 with the
+    stock in the shoulder pocket and the torso bladed, the rocket launcher on the shoulder. Lowered: the pistol and the Uzi
+    in the right hand at the side, pointing down and ahead (higher on the run) and swinging with the clip's own arm swing,
+    damped; the long guns at low ready. The free arm swings with the walk or run.
+  - Fingers (Ara and Rocketbox rigs, frames worked out from the bind pose): three wrapped round the grip and the trigger
+    finger along the trigger; the other hand round the first or under the fore-end; free hands slightly curled, closing to
+    loose fists as a run quickens; fists for the fists.
+  - The raise eases over ~0.2 s, the aim follows the camera with a little lag (and the torso turns to it while the body
+    catches up), the recoil is a spring (a kick into the wrists and shoulders, a small overshoot back), and an aimed gun
+    sways with the breath. Reloads take the gun to the chest and the left hand to the belt and back.
   - Shots flash from the muzzle; a hostile's from his.
+  - Checking it: `tools/melbourne/arms-sheet.cjs` draws contact sheets (idle, walk, run, each weapon lowered, aimed,
+    firing, reloading, close-ups of the hands, hostiles) through `tools/ara/arms-sheet.html`, with no city loaded (seconds);
+    `tools/melbourne/arms-game-check.cjs` draws and aims every weapon in the real game and checks the hand is on the gun.
 - **The intro**:
   - Narrated in the player's own voice (Orpheus `cooper`, who also speaks your cut-scene lines).
   - Ground-level shots with the cast: Vince and his crew on Lygon Street, Kaz and her gang in Docklands at sunset,

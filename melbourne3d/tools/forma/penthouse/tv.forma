@@ -1,0 +1,9 @@
+# A 110-inch TV on a long, low fluted-oak credenza. Z-up; origin on the floor at the middle; the screen faces -y. The
+# screen is black glass here (the game lays a moving picture over it).
+credenza = box(3.6, 0.5, 0.5, at=(0, 0, 0.3)) | bevel(vertical, 0.02) | mat("oak", color=(0.6, 0.43, 0.28), roughness=0.55)
+flutes = box(0.035, 0.03, 0.42, at=[(-1.75 + 0.1 * i, -0.255, 0.3) for i in range(36)]) | mat("oak", color=(0.6, 0.43, 0.28), roughness=0.55)
+legs = box(3.5, 0.44, 0.05, at=(0, 0, 0.025)) | mat("black_steel", color=(0.05, 0.05, 0.055), metallic=0.6, roughness=0.35)
+frame = box(2.48, 0.05, 1.42, at=(0, 0.12, 1.55)) | mat("tv_black", color=(0.02, 0.02, 0.025), metallic=0.3, roughness=0.3)
+speaker = box(1.4, 0.08, 0.08, at=(0, 0.0, 0.6)) | mat("charcoal", color=(0.14, 0.14, 0.15), roughness=0.7)
+vase = revolve([(0.0, 0.55), (0.06, 0.55), (0.1, 0.7), (0.06, 0.88), (0.04, 0.95), (0.0, 0.95)], segs=20) | move(-1.45, 0, 0) | mat("ceramic", color=(0.85, 0.83, 0.78), roughness=0.4)
+vase2 = revolve([(0.0, 0.55), (0.08, 0.55), (0.12, 0.64), (0.08, 0.74), (0.0, 0.74)], segs=20) | move(1.45, 0.05, 0) | mat("ceramic_dark", color=(0.18, 0.17, 0.16), roughness=0.5)

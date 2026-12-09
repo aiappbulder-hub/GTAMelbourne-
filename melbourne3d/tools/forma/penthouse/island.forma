@@ -1,0 +1,15 @@
+# The kitchen island: 4.0 x 1.2 m, a white marble benchtop that falls to the floor at both ends (waterfall), charcoal
+# cabinets on the cook's side (+y), an overhang with a fluted oak face on the stools' side (-y), a sink and a brass tap.
+# Z-up; origin on the floor at the middle.
+bench = box(4.0, 1.2, 0.04, at=(0, 0, 0.92)) | mat("marble", color=(0.93, 0.92, 0.89), roughness=0.15)
+ends = box(0.04, 1.2, 0.9, at=[(-1.98, 0, 0.45), (1.98, 0, 0.45)]) | mat("marble", color=(0.93, 0.92, 0.89), roughness=0.15)
+cabs = box(3.9, 0.85, 0.86, at=(0, 0.17, 0.47)) | mat("charcoal_lacquer", color=(0.16, 0.16, 0.17), roughness=0.45)
+kick = box(3.88, 0.8, 0.04, at=(0, 0.17, 0.02)) | mat("black_steel", color=(0.05, 0.05, 0.055), metallic=0.6, roughness=0.35)
+flutes = box(0.04, 0.03, 0.84, at=[(-1.9 + 0.08 * i, -0.27, 0.48) for i in range(48)]) | mat("oak", color=(0.6, 0.43, 0.28), roughness=0.55)
+pulls = box(0.5, 0.02, 0.015, at=[(-1.4, 0.6, 0.85), (-0.5, 0.6, 0.85), (0.4, 0.6, 0.85), (1.3, 0.6, 0.85)]) | mat("brass", color=(0.82, 0.64, 0.33), metallic=0.92, roughness=0.28)
+sink = box(0.7, 0.42, 0.012, at=(0.6, 0.25, 0.945)) | mat("sink", color=(0.12, 0.12, 0.13), metallic=0.4, roughness=0.3)
+tap = tube([(0.6, 0.5, 0.94), (0.6, 0.5, 1.28), (0.6, 0.38, 1.36), (0.6, 0.27, 1.3)], r=0.016) | mat("brass", color=(0.82, 0.64, 0.33), metallic=0.92, roughness=0.28)
+board = box(0.5, 0.32, 0.03, at=(-0.9, 0.15, 0.955)) | mat("oak", color=(0.6, 0.43, 0.28), roughness=0.55)
+fruit = sphere(0.045) | move(-0.35, -0.1, 0.985) | mat("lemon", color=(0.95, 0.8, 0.2), roughness=0.6)
+fruit2 = sphere(0.045) | move(-0.27, -0.05, 0.985) | mat("lemon", color=(0.95, 0.8, 0.2), roughness=0.6)
+fruit3 = sphere(0.045) | move(-0.31, -0.18, 0.985) | mat("lemon", color=(0.95, 0.8, 0.2), roughness=0.6)

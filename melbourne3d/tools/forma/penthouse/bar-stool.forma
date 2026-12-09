@@ -1,0 +1,7 @@
+# A counter stool: a cognac leather seat with a low back on a black steel frame with a brass footrest. Z-up; origin on
+# the floor; the sitter faces -y.
+seat = box(0.44, 0.42, 0.07, at=(0, 0, 0.72)) | bevel(all, 0.03, segs=2) | mat("cognac", color=(0.5, 0.27, 0.13), roughness=0.55)
+back = box(0.44, 0.05, 0.2, at=(0, 0.2, 0.86)) | bevel(all, 0.02, segs=2) | mat("cognac", color=(0.5, 0.27, 0.13), roughness=0.55)
+legs = cyl(0.014, 0.69, segs=8, at=[(-0.18, -0.17, 0.345), (0.18, -0.17, 0.345), (-0.18, 0.17, 0.345), (0.18, 0.17, 0.345)]) | mat("black_steel", color=(0.05, 0.05, 0.055), metallic=0.6, roughness=0.35)
+rest = box(0.36, 0.02, 0.02, at=[(0, -0.17, 0.25)]) | mat("brass", color=(0.82, 0.64, 0.33), metallic=0.92, roughness=0.28)
+rest2 = box(0.02, 0.34, 0.02, at=[(-0.18, 0, 0.25), (0.18, 0, 0.25)]) | mat("black_steel", color=(0.05, 0.05, 0.055), metallic=0.6, roughness=0.35)

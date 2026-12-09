@@ -1,0 +1,6 @@
+# A low coffee table: a rounded marble slab on a black steel base, with a brass bowl and a stack of books. Z-up; origin on the floor.
+top = box(1.7, 0.95, 0.06, at=(0, 0, 0.36)) | bevel(vertical, 0.3, segs=4) | mat("marble", color=(0.92, 0.91, 0.88), roughness=0.15)
+base = box(1.1, 0.5, 0.33, at=(0, 0, 0.165)) | bevel(vertical, 0.18, segs=3) | mat("black_steel", color=(0.05, 0.05, 0.055), metallic=0.6, roughness=0.35)
+bowl = revolve([(0.0, 0.39), (0.12, 0.39), (0.2, 0.45), (0.21, 0.48), (0.19, 0.48), (0.18, 0.455), (0.0, 0.43)], segs=24) | move(0.4, 0.05, 0) | mat("brass", color=(0.82, 0.64, 0.33), metallic=0.92, roughness=0.28)
+books = box(0.34, 0.26, 0.05, at=(-0.45, -0.1, 0.415)) | mat("book_a", color=(0.85, 0.82, 0.74), roughness=0.8)
+books2 = box(0.3, 0.24, 0.04, at=(-0.45, -0.1, 0.46)) | mat("book_b", color=(0.15, 0.25, 0.3), roughness=0.8)

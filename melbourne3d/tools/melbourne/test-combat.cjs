@@ -74,8 +74,11 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
     gp.selectSlot(slot);
     for (let t = 0; t < 1; t += 0.05) { gp.update(0.05); __city.cast.posePlayer(0.05); }
     const before = g.hp;
+    // hip fire spreads at random (the Uzi's +-0.05 rad can miss a person at 8 m), so pin the dice to the centre of the spread
+    const rnd = Math.random; Math.random = () => 0.5;
     gp.fire();
     for (let t = 0; t < 0.4; t += 0.05) { gp.update(0.05); __city.cast.posePlayer(0.05); } // (a punch lands a moment in)
+    Math.random = rnd;
     gm.clear();
     return { dmg: before - g.hp, weapon: gp.state.weapon, last: gp.state.lastShot && gp.state.lastShot.weapon };
   }, { slot, dist, SPOT });
