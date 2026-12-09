@@ -13,6 +13,7 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { Q } from './quality.js';
 import { WEAPON_BY_ID, buildWeaponModel } from './weapons.js';
 import { terrainHeight } from './terrain.js';
+import { holdGun, relaxHands } from './arms.js';
 
 const BASE = new URL('../assets/people/', import.meta.url);
 
@@ -659,6 +660,7 @@ export function createCast({ scene, controllerManager }) {
     // the head stays on the horizon (or follows the aim) while the torso bends
     const hd = (k.head || 0) - fwd * 0.55;
     if (hd) { swing(a, S.Neck, L, hd * 0.4); swing(a, S.Head, L, hd * 0.6); }
+    if (k.headTwist) { swing(a, S.Neck, AX.up, k.headTwist * 0.45); swing(a, S.Head, AX.up, k.headTwist * 0.55); } // (the head turned back to the aim over a bladed torso)
   }
 
   // A face that lives (Ara characters' blend shapes): a blink every 2-6 s, the lids closing and opening over 0.16 s, on top
@@ -888,6 +890,9 @@ export function createCast({ scene, controllerManager }) {
     ph.updateMatrixWorld(true);
   }
   const smoothK = (k) => { k = Math.min(1, Math.max(0, k)); return k * k * (3 - 2 * k); };
+  // how far the torso turns right for a weapon's stance (rad): the long guns bladed, the Uzi a little, the pistol square on
+  const STANCE = { shotgun: 0.32, m4: 0.34, rocket: 0.3, uzi: 0.12 };
+  const stanceTwist = (gs, spec) => (STANCE[gs.shownId || gs.id] || 0) * (spec.twoHanded && gs.shownId !== 'uzi' ? 0.45 + 0.55 * gs.raise : gs.raise);
   // Holding the weapon gs describes (the player's, or a hostile's): the model in the hand (a short draw when the weapon
   // changes: it rises from the hip and the arms come up), the arms solved to hold it, the muzzle for the flash and tracers.
   //  - the pistol: the right arm straight along the aim, the left hand coming under it when aimed; lowered, it hangs
@@ -898,26 +903,28 @@ export function createCast({ scene, controllerManager }) {
   function poseGun(a, gs, dt) {
     hideGuns(gs);
     gs.t = (gs.t || 0) + dt;
+    const fired = gs.kick >= 1; // (a shot this frame: setPlayerWeapon / setGunman set kick to 1)
     gs.kick = Math.max(0, gs.kick - dt * 7);
     gs.rl = 0;
-    if (!gs.armed || !WEAPON_BY_ID[gs.id]) { gs.raise = 0; gs.shownId = null; gs.drawK = 0; return; }
+    // how fast they go, eased: a lowered gun is carried higher on the run, free hands close to loose fists
+    const ek = 1 - Math.exp(-dt * 6), sp = a.vs ?? a.loco?.s ?? 0;
+    gs.runK = (gs.runK || 0) + (smoothK((sp - 2.2) / 2.5) - (gs.runK || 0)) * ek;
+    a.fistK = gs.runK;
+    if (!gs.armed || !WEAPON_BY_ID[gs.id]) { gs.raise = gs.raiseLin = 0; gs.shownId = null; gs.drawK = 0; relaxHands(a, a.fistK || 0); return; }
     // changing weapon: the gun in hand lowers (0.18 s), then the new one comes up (0.34 s): drawK is how far up the gun in hand is
     if (gs.shownId === null || !WEAPON_BY_ID[gs.shownId]) { gs.shownId = gs.id; gs.drawK = 0; }
     if (gs.shownId !== gs.id) { gs.drawK -= dt / 0.18; if (gs.drawK <= 0) { gs.drawK = 0; gs.shownId = gs.id; } }
     else gs.drawK = Math.min(1, gs.drawK + dt / 0.34);
     const spec = WEAPON_BY_ID[gs.shownId];
     const draw = smoothK(gs.drawK);
-    // (a gun carried while running comes up a little more slowly than one already in the aim)
-    gs.raise += ((gs.aiming ? 1 : 0) - gs.raise) * Math.min(1, dt * (gs.run > 0.5 ? 8 : 14));
+    // the raise: eased up over ~0.2 s (a little slower on the run) and down over ~0.3 s
+    gs.raiseLin = THREE.MathUtils.clamp((gs.raiseLin || 0) + (gs.aiming ? dt / (gs.run > 0.5 ? 0.26 : 0.18) : -dt / 0.3), 0, 1);
+    gs.raise = smoothK(gs.raiseLin);
     const B = bonesOf(a);
     if (!B.R_Hand || !B.R_Forearm || !B.R_UpperArm) return;
-    const rec = RECOIL[gs.shownId] || { rise: 0.1, back: 0.04, torso: 0.05 }, kick = gs.kick * gs.kick * (3 - 2 * gs.kick); // (the recoil: sharp, then settling)
     // a reload: progress 0..1 (js/gameplay.js); e is how far the gun is in towards the chest, plateaued through the middle
     const rl = gs.reload > 0 ? gs.reload : 0, rlE = rl > 0 ? smoothK(Math.min(1, rl * 6, (1 - rl) * 6)) : 0;
     gs.rl = rlE;
-    const pitch = gs.pitch + kick * rec.rise;
-    const cp = Math.cos(pitch);
-    const dir = new THREE.Vector3(Math.sin(gs.yaw) * cp, Math.sin(pitch) - 0.04, Math.cos(gs.yaw) * cp).normalize();
     const fw = new THREE.Vector3(Math.sin(gs.yaw), 0, Math.cos(gs.yaw)), right = new THREE.Vector3(-Math.cos(gs.yaw), 0, Math.sin(gs.yaw));
     if (spec.melee) {
       const head = a.head || (a.head = a.root.getObjectByName('Head'));
@@ -931,75 +938,11 @@ export function createCast({ scene, controllerManager }) {
         const T = H.clone().addScaledVector(fw, 0.26 + reach * w * 0.95).addScaledVector(right, (left ? 1 : -1) * (punching ? 0.03 : 0.15)).add(new THREE.Vector3(0, -0.3 - (punching ? 0.02 : 0.1), 0));
         reachArm(a, { x: T.x, y: T.y, z: T.z, left }, Math.max(0.75 * Math.max(gs.raise, 0.5), w));
       }
+      relaxHands(a, guard ? 1 : 0.5); // (fists, loosely closed when not up)
       return;
     }
     const g = gunModel(gs, gs.shownId);
-    let look;
-    const G = new THREE.Vector3();
-    const S = B.R_UpperArm.getWorldPosition(new THREE.Vector3());
-    const chest = S.clone().addScaledVector(fw, 0.27).addScaledVector(right, 0.02).add(new THREE.Vector3(0, -0.32, 0)); // (where a reload holds the gun)
-    const belt = S.clone().addScaledVector(fw, 0.12).addScaledVector(right, -0.34).add(new THREE.Vector3(0, -0.52, 0)); // (the magazines on the left hip)
-    const leftPath = (restPos, magPos) => {
-      // the left hand's trip for a reload: to the belt, to the gun's magazine, a slap at the charging handle, back to its place
-      const P = restPos.clone();
-      if (rl <= 0) return P;
-      if (rl < 0.22) return P.lerp(belt, smoothK(rl / 0.22));
-      if (rl < 0.5) return belt.clone().lerp(magPos, smoothK((rl - 0.22) / 0.28));
-      if (rl < 0.72) return magPos.clone().add(new THREE.Vector3(0, 0.05 * Math.sin((rl - 0.5) * 30), 0));
-      return magPos.clone().lerp(P, smoothK((rl - 0.72) / 0.28));
-    };
-    if (spec.twoHanded) {
-      const lowDir = new THREE.Vector3(fw.x * 0.55, -0.83, fw.z * 0.55).normalize();
-      // (the gun tips up and in to the chest for the reload)
-      const raiseR = gs.raise * (1 - 0.75 * rlE);
-      look = lowDir.lerp(dir, raiseR).normalize();
-      if (rlE > 0) look.y += rlE * 0.7, look.normalize();
-      const aimG = S.clone().addScaledVector(dir, spec.hold.f).addScaledVector(right, spec.hold.s).add(new THREE.Vector3(0, spec.hold.u, 0));
-      const lowG = S.clone().addScaledVector(fw, 0.17).addScaledVector(right, -0.09).add(new THREE.Vector3(0, -0.3, 0));
-      G.copy(lowG).lerp(aimG, raiseR);
-      G.lerp(chest, rlE * 0.8);
-      G.addScaledVector(dir, -kick * rec.back); // (the gun driven back into the shoulder by the recoil)
-      G.y -= (1 - draw) * 0.45;
-      const grip = G.clone().addScaledVector(look, -spec.hand.fwd);
-      const fore = G.clone().addScaledVector(look, spec.support - spec.hand.fwd * 0.5);
-      fore.y -= 0.025;
-      const mag = G.clone().addScaledVector(look, spec.support * 0.1).add(new THREE.Vector3(0, -0.1, 0));
-      let lp = leftPath(fore, mag);
-      if (gs.shownId === 'shotgun' && rl > 0.3 && rl < 0.9) lp = fore.clone().addScaledVector(look, -0.13 * (0.5 - 0.5 * Math.cos((rl - 0.3) / 0.6 * Math.PI * 4))); // pumped twice
-      reachArm(a, { x: grip.x, y: grip.y, z: grip.z, left: false }, draw);
-      reachArm(a, { x: lp.x, y: lp.y, z: lp.z, left: true }, draw);
-    } else {
-      // the pistol: one-handed, the arm straight along the aim; for the reload it comes in to the chest, the other hand loads it
-      if (rlE > 0.02) {
-        const T = S.clone().addScaledVector(fw, 0.3 + 0.12 * (1 - rlE)).addScaledVector(right, 0.03).add(new THREE.Vector3(0, -0.28, 0));
-        reachArm(a, { x: T.x, y: T.y, z: T.z, left: false }, smoothK(rlE) * draw);
-      }
-      if (gs.raise > 0.02) {
-        const w = gs.raise * draw * (1 - rlE);
-        pointBone(B.R_UpperArm, B.R_Forearm, dir, w);
-        pointBone(B.R_Forearm, B.R_Hand, dir, w);
-      }
-      B.R_Hand.updateWorldMatrix(true, false);
-      const hp = B.R_Hand.getWorldPosition(new THREE.Vector3()), fp = B.R_Forearm.getWorldPosition(new THREE.Vector3());
-      look = hp.clone().sub(fp).normalize().lerp(dir, gs.raise * (1 - rlE)).normalize();
-      if (rlE > 0) { look.y += rlE * 0.6; look.normalize(); }
-      G.copy(hp).addScaledVector(look, spec.hand.fwd);
-      G.y -= spec.hand.down * (1 - gs.raise * 0.5);
-      G.y -= (1 - draw) * 0.4;
-      G.addScaledVector(dir, -kick * rec.back);
-      if (rl > 0) {
-        const lp = leftPath(G.clone().addScaledVector(look, -0.07).add(new THREE.Vector3(0, -0.2, 0)), G.clone().add(new THREE.Vector3(0, -0.06, 0)));
-        reachArm(a, { x: lp.x, y: lp.y, z: lp.z, left: true }, smoothK(Math.min(1, rl * 8, (1 - rl) * 8)) * draw);
-      }
-    }
-    g.position.copy(G);
-    g.scale.setScalar(0.45 + 0.55 * draw);
-    g.lookAt(G.x + look.x, G.y + look.y, G.z + look.z);
-    g.visible = true;
-    g.updateMatrixWorld(true);
-    gs.muzzle.copy(G).addScaledVector(look, spec.muzzle * g.scale.x);
-    gs.muzzle.y += 0.04;
-    gs.muzzleValid = true;
+    holdGun(a, gs, spec, g, dt, { draw, rl, rlE, fired, rec: RECOIL[gs.shownId] || { rise: 0.1, back: 0.04 }, moving: smoothK(((a.vs ?? a.loco?.s) || 0) / 1.2), run: gs.runK || 0 });
   }
 
   // One arm reaching for a point in the world (a car's door handle, a driver's collar): the rig has no reaching clip, so
@@ -1303,15 +1246,15 @@ export function createCast({ scene, controllerManager }) {
     const gun = gs.armed && spec && !spec.melee;
     const pitchUp = gun ? gs.pitch * gs.raise : 0;
     const rec = RECOIL[gs.id] || { torso: 0.05 };
-    const kk = gs.kick * gs.kick * (3 - 2 * gs.kick);
+    const blade = gun ? stanceTwist(gs, spec) : 0; // (a rifle's stance: the torso turned right, the left shoulder to the target)
     a.flinchK = Math.max(0, (a.flinchK || 0) - dt * 3.2);
     const fl = a.layerHit ? 0 : a.flinchK * a.flinchK * (a.flinchK > 0.7 ? 1 : 0.7); // (a hit clip, when there is one, does the flinch)
     const punchW = !a.layerAct && gs.armed && spec?.melee && gs.punch > 0 ? Math.sin(Math.PI * Math.min(1, gs.punch)) : 0;
     bodyLayer(a, {
-      fwd: runLean * (1 - 0.6 * gs.raise) - pitchUp * 0.55 - (gun ? kk * rec.torso : 0) - fl * 0.3 + punchW * 0.08 + (turning ? 0 : 0),
+      fwd: runLean * (1 - 0.6 * gs.raise) - pitchUp * 0.55 - (gun ? (gs.recoil || 0) * rec.torso : 0) - fl * 0.3 + punchW * 0.08 + (turning ? 0 : 0),
       head: -pitchUp * 0.5 - fl * 0.35,
-      twist: (turning ? THREE.MathUtils.clamp(resid * 0.4, -0.5, 0.5) : 0) + (punchW ? (gs.punchLeft ? -1 : 1) * punchW * (gs.punchLeft ? 0.25 : 0.55) : 0) + fl * (a.flinchSide || 1) * 0.28,
-      bank, protract: a.acts.jog ? runW * 0.15 * (1 - gs.raise) : 0, airK: a.jumpClips ? 0 : a.airK, vy: p.verticalVel, land: a.jumpClips && a.landT > 0 ? 0 : a.land, crouch: a.land * 0.1 + fl * 0.03 + (a.airK > 0.1 ? 0.03 * a.airK : 0)
+      twist: (turning ? THREE.MathUtils.clamp(resid * 0.4, -0.5, 0.5) : 0) - blade + (punchW ? (gs.punchLeft ? -1 : 1) * punchW * (gs.punchLeft ? 0.25 : 0.55) : 0) + fl * (a.flinchSide || 1) * 0.28,
+      headTwist: blade * 0.8, bank, protract: a.acts.jog ? runW * 0.15 * (1 - gs.raise) : 0, airK: a.jumpClips ? 0 : a.airK, vy: p.verticalVel, land: a.jumpClips && a.landT > 0 ? 0 : a.land, crouch: a.land * 0.1 + fl * 0.03 + (a.airK > 0.1 ? 0.03 * a.airK : 0)
     });
     groundFeet(a, dt, 1 - a.airK);
     convoLayer(a, dt, false);
@@ -1450,6 +1393,7 @@ export function createCast({ scene, controllerManager }) {
     if (o.officer) dressOfficer(a);
     if (o.tint && !a.tinted) tintBody(a, o.tint);
     faceLife(a, dt, false);
+    a.vs = o.speed || 0;
     const gs = a.gs;
     gs.id = o.weapon; gs.armed = !!o.armed && !o.dead; gs.aiming = !!o.aiming; gs.yaw = o.yaw ?? o.heading; gs.pitch = o.pitch || 0;
     if (o.fire) gs.kick = 1;
@@ -1459,9 +1403,9 @@ export function createCast({ scene, controllerManager }) {
     a.flinchK = Math.max(0, (a.flinchK || 0) - dt * 3.2);
     const spec = WEAPON_BY_ID[gs.id];
     if (!o.dead) {
-      const rec = RECOIL[gs.id] || { torso: 0.05 }, kk = gs.kick * gs.kick * (3 - 2 * gs.kick), pitchUp = gs.armed && spec && !spec.melee ? gs.pitch * (gs.aiming ? 1 : 0) : 0;
+      const rec = RECOIL[gs.id] || { torso: 0.05 }, kk = gs.recoil || 0, blade = gs.armed && spec && !spec.melee ? stanceTwist(gs, spec) : 0, pitchUp = gs.armed && spec && !spec.melee ? gs.pitch * (gs.aiming ? 1 : 0) : 0;
       const fl = a.flinchK * a.flinchK;
-      bodyLayer(a, { fwd: -pitchUp * 0.55 - kk * rec.torso - fl * 0.3, head: -pitchUp * 0.5 - fl * 0.35, twist: fl * (a.flinchSide || 1) * 0.28, crouch: fl * 0.03 });
+      bodyLayer(a, { fwd: -pitchUp * 0.55 - kk * rec.torso - fl * 0.3, head: -pitchUp * 0.5 - fl * 0.35, twist: fl * (a.flinchSide || 1) * 0.28 - blade, headTwist: blade * 0.8, crouch: fl * 0.03 });
     }
     a.group.updateMatrixWorld(true);
     poseGun(a, gs, dt);
