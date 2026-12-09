@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { PLACES } from './story/places.js';
 import { STORY_CAST } from './people.js';
+import { makeSwingDoor, doorwayTexture } from './door-scene.js';
 
 // Interiors: the Quiet Room, Gus's bar at Flinders Lane x Elizabeth St (story place HQ, MILESTONES.md).
 //
@@ -141,7 +142,7 @@ export function signTexture(text, { fg, bg, glow = 0, font = '700 64px "Playfair
   return t;
 }
 
-export function createInteriors({ scene, controllerManager, cameraSystem, lightingSystem = null, cast = null, voices = null }) {
+export function createInteriors({ scene, controllerManager, cameraSystem, lightingSystem = null, cast = null, voices = null, doorScene = null }) {
   const cm = controllerManager;
   const { x0, x1, z0, z1, y: Y, h: H } = ROOM;
   const ref = { missionSystem: null, wanted: null, empire: null };
@@ -215,9 +216,7 @@ export function createInteriors({ scene, controllerManager, cameraSystem, lighti
   B.box([x0, Y, zc - 0.62], [x0 + 0.1, Y + 2.35, zc - 0.5], C(0x1b110a), { faces: '+x+z-z+y', step: 1 }); // frame
   B.box([x0, Y, zc + 0.5], [x0 + 0.1, Y + 2.35, zc + 0.62], C(0x1b110a), { faces: '+x+z-z+y', step: 1 });
   B.box([x0, Y + 2.2, zc - 0.62], [x0 + 0.1, Y + 2.35, zc + 0.62], C(0x1b110a), { faces: '+x-y', step: 1 });
-  B.box([x0 + 0.02, Y, zc - 0.5], [x0 + 0.06, Y + 2.2, zc + 0.5], C(0x4a2c18), { faces: '+x', step: 0.35 }); // the leaf
-  B.box([x0 + 0.06, Y + 1.15, zc - 0.34], [x0 + 0.075, Y + 2.05, zc + 0.34], [0.35, 0.5, 0.75], { faces: '+x', emit: true, step: 1 }); // glass, the street's blue
-  B.box([x0 + 0.06, Y + 1.0, zc + 0.36], [x0 + 0.12, Y + 1.04, zc + 0.46], C(0xd2a24a), { step: 1 }); // a brass handle
+  // (the leaf: makeSwingDoor below, opening into the room)
   B.box([x0 + 0.06, Y + 2.42, zc - 0.28], [x0 + 0.1, Y + 2.62, zc + 0.28], [0.1, 0.85, 0.3], { faces: '+x', emit: true, step: 1 }); // EXIT
 
   // ---- the bar --------------------------------------------------------------------------------------------------------
@@ -327,10 +326,7 @@ export function createInteriors({ scene, controllerManager, cameraSystem, lighti
   outB.box([FX - P, GY, DZ - 0.95], [FX, GY + 2.6, DZ - 0.78], FRAME, { step: 1 });
   outB.box([FX - P, GY, DZ + 0.78], [FX, GY + 2.6, DZ + 0.95], FRAME, { step: 1 });
   outB.box([FX - P, GY + 2.45, DZ - 0.95], [FX, GY + 2.6, DZ + 0.95], FRAME, { step: 1 });
-  outB.box([FX - 0.05, GY, DZ - 0.78], [FX, GY + 2.45, DZ + 0.78], C(0x3a2314), { faces: '-x', step: 1 }); // the door
-  outB.box([FX - 0.06, GY + 0.9, DZ - 0.6], [FX - 0.05, GY + 2.3, DZ + 0.6], [1.0, 0.62, 0.28], { faces: '-x', emit: true, step: 1 }); // lit glass
-  outB.box([FX - 0.06, GY + 0.95, DZ - 0.02], [FX - 0.055, GY + 2.3, DZ + 0.02], FRAME, { faces: '-x', step: 1 });
-  outB.box([FX - 0.1, GY + 1.0, DZ + 0.5], [FX - 0.04, GY + 1.04, DZ + 0.7], [0.85, 0.65, 0.28], { step: 1 }); // handle
+  // (the door: makeSwingDoor below, pulled open on to the street)
   // a striped awning over it, and the lamps either side
   outB.box([FX - 1.0, GY + 2.62, DZ - 1.25], [FX - 0.02, GY + 2.72, DZ + 1.25], C(0x1d3b2c), { step: 1, faces: '-x+y-y' });
   outB.box([FX - 1.0, GY + 2.42, DZ - 1.25], [FX - 0.9, GY + 2.72, DZ + 1.25], C(0x1d3b2c), { step: 1, faces: '-x' });
@@ -359,6 +355,17 @@ export function createInteriors({ scene, controllerManager, cameraSystem, lighti
   const group = new THREE.Group();
   group.name = 'Interiors';
   group.add(roomMesh, neon, outMesh, sign, signBack, glow);
+  // ---- the doors (js/door-scene.js): pulled open on to the street, and into the room from inside ----------------------
+  const WOODDOOR = { frame: 0x3a2314, panel: 0x3a2314, glass: 0xffa04a, glassFrom: 0.95, glassTo: 2.25, handle: 0xd2a24a, thick: 0.05 };
+  const outDoor = makeSwingDoor({ hinge: { x: FX - 0.03, y: GY, z: DZ - 0.78 }, t: { x: 0, z: 1 }, n: { x: -1, z: 0 }, w: 1.56, h: 2.45, style: WOODDOOR });
+  const outView = new THREE.Mesh(new THREE.PlaneGeometry(1.56, 2.45), new THREE.MeshBasicNodeMaterial({ map: doorwayTexture('#ffc27a', '#2a170c'), fog: false }));
+  outView.position.set(FX - 0.003, GY + 1.225, DZ); outView.rotation.y = -Math.PI / 2;
+  const inDoor = makeSwingDoor({ hinge: { x: x0 + 0.045, y: Y, z: DOOR_IN.z - 0.5 }, t: { x: 0, z: 1 }, n: { x: 1, z: 0 }, w: 1.0, h: 2.2, style: { ...WOODDOOR, panel: 0x4a2c18, frame: 0x4a2c18, glass: 0x5a7ab8, glassFrom: 1.15, glassTo: 2.05 } });
+  const inView = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 2.2), new THREE.MeshBasicNodeMaterial({ map: doorwayTexture('#9fb6e0', '#141c2a'), fog: false }));
+  inView.position.set(x0 + 0.012, Y + 1.1, DOOR_IN.z); inView.rotation.y = Math.PI / 2;
+  group.add(outDoor.root, outView);
+  roomMesh.add(inDoor.root, inView); // (drawn with the room)
+  const watchOut = {}, watchIn = {};
   roomMesh.visible = neon.visible = false; // until the player goes in (setInside)
   scene.add(group);
   group.updateMatrixWorld(true);
@@ -462,9 +469,18 @@ body.in-room #minimap-card { display: none; }
     cameraSystem?.resetForTeleport?.();
   }
 
-  function go(to) { // the doors: fade out, move, fade in
-    if (fade) return false;
+  function go(to) { // the doors: walked through (js/door-scene.js), or a fade out, a move and a fade in
+    if (fade || doorScene?.active) return false;
     if (to === 'in' ? !mayEnter() || inside : !inside || !mayLeave()) return false;
+    const p = person().position, near = to === 'in' ? Math.hypot(p.x - STAND_OUT.x, p.z - STAND_OUT.z) < 4 : Math.hypot(p.x - DOOR_IN.x, p.z - DOOR_IN.z) < 4;
+    if (doorScene && near) { // (shown out by a job from across the room: the fade)
+      const into = to === 'in';
+      return doorScene.play({
+        a: into ? { door: outDoor, y: groundY } : { door: inDoor, y: Y, camOut: 3.2, camSide: 1.6 },
+        swap: () => setInside(into),
+        b: into ? { door: inDoor, y: Y, to: ARRIVE, heading: ARRIVE.heading } : { door: outDoor, y: groundY, to: STAND_OUT, heading: STAND_OUT.heading + 1.3 }
+      });
+    }
     beginFade(to);
     return true;
   }
@@ -523,8 +539,13 @@ body.in-room #minimap-card { display: none; }
       const q = PLACES.QR_RUBY;
       cast?.setActor('qr_ruby', STORY_CAST.Ruby, { x: q.x, y: Y, z: q.z, heading: -Math.PI / 2, ease: 7 }, 'idle');
     } else if (inside) cast?.setActor('qr_ruby', null, null);
-    // the prompt
-    const k = fade ? null : doorNear();
+    // walking into the door takes you through (a cut scene: js/door-scene.js)
+    if (doorScene && !fade) {
+      if (!inside && doorScene.watch(watchOut, outDoor, { u0: -0.6, u1: 2.2, v: 2.6 }, dt, p.y < Y - 50 && mayEnter() && doorScene.calm())) go('in');
+      if (inside && doorScene.watch(watchIn, inDoor, { u0: -0.5, u1: 1.5, v: 1.6 }, dt, mayLeave())) go('out');
+    }
+    // the prompt (none with the walk-in doors: F still works at them)
+    const k = fade || doorScene ? null : doorNear();
     const label = k === 'in' ? 'Go in' : k === 'out' ? 'Go out' : '';
     if (label !== promptFor) {
       promptFor = label;
@@ -569,11 +590,13 @@ body.in-room #minimap-card { display: none; }
     ROOM,
     attach(o) { Object.assign(ref, o); },
     get inside() { return inside; },
-    get fading() { return !!fade; },
+    get fading() { return !!fade || !!doorScene?.active; },
     get triangles() { return B.verts; },
     /** Where a saved game puts the player when it is saved in here: the street door */
     get exitSpot() { return { x: STAND_OUT.x, y: groundY, z: STAND_OUT.z, heading: STAND_OUT.heading }; },
     get door() { return { ...STAND_OUT, y: groundY }; },
+    /** A few steps in from the street door, facing it (for scripted checks) */
+    exitApproach: { x: ROOM.x0 + 2.4, y: ROOM.y, z: DOOR_IN.z, heading: -Math.PI / 2 },
     /** Through the door now (scripted checks, no fade) */
     enter() { if (!inside) { setInside(true); fade = null; elFade.style.opacity = '0'; } },
     leave() { if (inside) { setInside(false); fade = null; elFade.style.opacity = '0'; } },
