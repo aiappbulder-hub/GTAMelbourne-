@@ -1,0 +1,7 @@
+# A freestanding stone bath, 1.8 m, oval with a soft lip, and a floor-standing brass spout at one end. Z-up; origin on
+# the floor at the middle; its long side runs along x.
+def oval(a, b, n) = [(a * cos(2 * pi * i / n), b * sin(2 * pi * i / n)) for i in range(n)]
+tub = loft([(0.0, oval(0.78, 0.36, 40)), (0.3, oval(0.86, 0.4, 40)), (0.58, oval(0.9, 0.43, 40))], segs=40) | mat("stone_white", color=(0.95, 0.94, 0.92), roughness=0.25)
+water = extrude2d(oval(0.82, 0.37, 40), 0.585, 0.59) | mat("bath_water", color=(0.55, 0.7, 0.72), roughness=0.05, metallic=0.2)
+spout = tube([(1.05, 0, 0.0), (1.05, 0, 0.9), (0.95, 0, 0.98), (0.82, 0, 0.92)], r=0.018) | mat("brass", color=(0.82, 0.64, 0.33), metallic=0.92, roughness=0.28)
+towel = box(0.45, 0.3, 0.08, at=(-0.55, 0.0, 0.62)) | bevel(all, 0.03) | mat("towel", color=(0.9, 0.88, 0.84), roughness=0.95)
