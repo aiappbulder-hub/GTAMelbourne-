@@ -98,7 +98,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   }
   if (process.env.SHOTS) {
     const OUT = process.env.SHOTS; fs.mkdirSync(OUT, { recursive: true });
-    if (process.env.CLEAN !== '0') await p.addStyleTag({ content: 'body > *:not(canvas) { display: none !important; }' });
+    if (process.env.CLEAN) await p.addStyleTag({ content: 'body > *:not(canvas) { display: none !important; }' });
     // the game runs on a fixed dt here, so each frame is 1/30 s of game time whatever the software renderer's speed
     await p.evaluate(() => { window.__fixedDt = 1 / 30; __city.controllerManager.entities.person.speed = 0; });
     const frames = (n) => p.evaluate((n) => new Promise((r) => { const f = () => (--n <= 0 ? r() : requestAnimationFrame(f)); f(); }), n);
