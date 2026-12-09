@@ -919,15 +919,18 @@ async function initApp() {
   markInit('deliveryScooters');
   window.__city.audio = audioSystem;
   // The Quiet Room, Gus's bar (js/interiors.js): a sealed room the player goes into through its door
-  interiors = IS_MELBOURNE ? (await import('./interiors.js')).createInteriors({ scene, controllerManager, cameraSystem, lightingSystem, cast: castSystem, voices }) : null;
+  // walking in through a door: a short cut scene (js/door-scene.js), shared by the Quiet Room, the casino and the penthouse
+  const doorScene = IS_MELBOURNE ? (await import('./door-scene.js')).createDoorScene({ cm: controllerManager, cameraSystem, cast: castSystem }) : null;
+  window.__city.doorScene = doorScene;
+  interiors = IS_MELBOURNE ? (await import('./interiors.js')).createInteriors({ scene, controllerManager, cameraSystem, lightingSystem, cast: castSystem, voices, doorScene }) : null;
   window.__city.interiors = interiors;
   markInit('interiors');
   // Crown Casino (js/casino.js): walk in from the Southbank promenade; the tables and pokies can be played
-  casino = IS_MELBOURNE ? (await import('./casino.js')).createCasino({ scene, controllerManager, cameraSystem, lightingSystem, cast: castSystem }) : null;
+  casino = IS_MELBOURNE ? (await import('./casino.js')).createCasino({ scene, controllerManager, cameraSystem, lightingSystem, cast: castSystem, doorScene }) : null;
   window.__city.casino = casino;
   markInit('casino');
   // The Eureka penthouse (js/penthouse.js): the lift from the lobby on Riverside Quay to the top of the tower
-  penthouse = IS_MELBOURNE ? (await import('./penthouse.js')).createPenthouse({ scene, controllerManager, cameraSystem, lightingSystem }) : null;
+  penthouse = IS_MELBOURNE ? (await import('./penthouse.js')).createPenthouse({ scene, controllerManager, cameraSystem, lightingSystem, doorScene }) : null;
   window.__city.penthouse = penthouse;
   const missionSystem = IS_MELBOURNE ? (await import('./missions.js')).createMissionSystem({ scene, controllerManager, mapSystem, cameraSystem, voices, cast: castSystem, stkilda, interiors, casino }) : null;
   // The Book: territories, people and the daily take that Act I's choices bought (js/empire.js)
@@ -1503,6 +1506,7 @@ async function initApp() {
     }
     if (castSystem && voices) castSystem.setVoiceLevel(voices.level || 0);
     castSystem?.tick(dt);
+    doorScene?.update(dt); // (a walk through a door: where the player is, before the cast poses them)
     castSystem?.posePlayer(dt);
     if (gameplay) gameplay.update(dt);
     cameraSystem.update(dt, elapsed);
@@ -1511,6 +1515,7 @@ async function initApp() {
     cityEvents?.update(dt, elapsed);
     rideshare?.update(dt);
     missionSystem?.applyCamera(dt); // a job's cut scene takes the camera
+    doorScene?.applyCamera();
     interiors?.postCamera(cameraSystem.camera); // (and in the bar, the camera stays inside it)
     casino?.postCamera(cameraSystem.camera);
     penthouse?.postCamera(cameraSystem.camera);

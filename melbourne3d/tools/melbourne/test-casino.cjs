@@ -1,4 +1,4 @@
-// tools/melbourne/test-casino.cjs: Crown Casino (js/casino.js). Walks up to the promenade door, goes in with F, checks the
+// tools/melbourne/test-casino.cjs: Crown Casino (js/casino.js). Walks into the promenade doors (the walk-in cut scene: js/door-scene.js), checks the
 // floor, walls and tables stop the player, plays a hand of each game (money moves), saves inside (back at the door), goes out.
 // Serve the repository root (python3 -m http.server 8765), then: node tools/melbourne/test-casino.cjs [shots-dir]
 const { chromium } = require('playwright');
@@ -29,11 +29,12 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   ok((await cz()).door === null, 'no prompt 7 m from the door');
   await shot('1-outside');
   await p.keyboard.down('KeyW');
-  await until(() => __city.casino.debug().door === 'in', 60000);
+  await until(() => __city.doorScene.active, 60000);
   await p.keyboard.up('KeyW');
-  ok(/Enter Crown Casino/.test(await p.evaluate(() => [...document.querySelectorAll('.in-prompt')].map((e) => e.textContent).join('|'))), 'prompt "F Enter Crown Casino" at the door');
-  await p.keyboard.press('KeyF');
-  await until(() => __city.casino.inside && !__city.casino.fading, 30000);
+  ok(await p.evaluate(() => document.body.classList.contains('cinematic') && !__city.casino.inside), 'walking into the doors starts the cut scene (no key)');
+  await until(() => __city.doorScene.debug()?.beat === 'pull', 30000);
+  ok(true, 'the door is pulled open on its hinge (the pull beat)');
+  await until(() => __city.casino.inside && !__city.casino.fading, 60000);
   await p.waitForTimeout(3000);
   ok(await p.evaluate(async () => { await __city.casino.propsReady; return __city.scene.getObjectByName('CrownCasino').getObjectsByProperty('isInstancedMesh', true).length > 10; }), 'the Forma props (tables, seats, pokies, chandeliers) loaded');
   let q = await pos();
@@ -108,13 +109,14 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   }
 
   // --- saved inside, then out -------------------------------------------------------------------------------------------
-  await place(-972, 561.6, Math.PI); await p.waitForTimeout(1500);
-  ok((await cz()).door === 'out', 'prompt at the inside door');
+  await place(-971.2, 563.2, Math.PI); await p.waitForTimeout(1500);
   await p.evaluate(() => window.dispatchEvent(new Event('pagehide')));
   const sv = await p.evaluate(() => JSON.parse(localStorage.getItem('melbourne-player-state')).entities.person);
   ok(sv.y < 100 && Math.hypot(sv.x - door.x, sv.z - door.z) < 0.3, `a save made inside puts you at the street door`);
-  await p.keyboard.press('KeyF');
-  await until(() => !__city.casino.inside && !__city.casino.fading, 30000);
+  await p.keyboard.down('KeyW');
+  await until(() => __city.doorScene.active, 60000);
+  await p.keyboard.up('KeyW');
+  await until(() => !__city.casino.inside && !__city.casino.fading, 60000);
   await p.waitForTimeout(1500);
   q = await pos();
   ok(q.y < 100 && Math.hypot(q.x - door.x, q.z - door.z) < 1.5, `out on the promenade ${JSON.stringify(q)}`);

@@ -3,6 +3,7 @@ import { attribute, mix, uniform, texture, vec3, vec4, uv } from 'three/tsl';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeBuilder, signTexture } from './interiors.js';
+import { makeSwingDoor, makeSlideDoor } from './door-scene.js';
 
 // The Eureka penthouse: a two-level luxury apartment at the top of Eureka Tower (Southbank), 268 m up, walked into from
 // the tower's lobby doors on Riverside Quay. Unlike the Quiet Room and Crown Casino (sealed rooms hung far above the map)
@@ -307,7 +308,7 @@ const SOLIDS = [
 ];
 for (const n of ['tree', 'plant']) for (const [x, y, z] of PLACE[n]) SOLIDS.push([x - 0.32, z - 0.32, x + 0.32, z + 0.32, y, 1.4]);
 
-export function createPenthouse({ scene, controllerManager, cameraSystem, lightingSystem = null }) {
+export function createPenthouse({ scene, controllerManager, cameraSystem, lightingSystem = null, doorScene = null }) {
   const cm = controllerManager;
   const ref = { missionSystem: null, wanted: null };
   let inside = false;
@@ -375,8 +376,7 @@ export function createPenthouse({ scene, controllerManager, cameraSystem, lighti
   // the lift core: charcoal stone, brass doors, a lit call panel; the doors' frame
   const coreFaces = [[[CORE.x0, 0, CORE.z0], [CORE.x1, H, CORE.z1]]];
   for (const [a, b] of coreFaces) darkB.box(a, b, TINT, { faces: '-x-z+z', step: 0.9 });
-  plain.box([CORE.x0 - 0.04, 0, LIFT.z - 0.75], [CORE.x0, 2.5, LIFT.z + 0.75], BRASS, { faces: '-x', step: 1 });
-  plain.box([CORE.x0 - 0.06, 0, LIFT.z - 0.012], [CORE.x0 - 0.04, 2.5, LIFT.z + 0.012], BLACK, { faces: '-x', step: 2 });
+  // (the lift's doors: makeSlideDoor below, sliding apart on to the lit car)
   plain.box([CORE.x0 - 0.08, 2.5, LIFT.z - 0.9], [CORE.x0, 2.65, LIFT.z + 0.9], BRASS, { step: 1 });
   plain.box([CORE.x0 - 0.08, 0, LIFT.z - 0.9], [CORE.x0, 2.5, LIFT.z - 0.78], BRASS, { step: 1 });
   plain.box([CORE.x0 - 0.08, 0, LIFT.z + 0.78], [CORE.x0, 2.5, LIFT.z + 0.9], BRASS, { step: 1 });
@@ -587,9 +587,32 @@ export function createPenthouse({ scene, controllerManager, cameraSystem, lighti
   outside.add(glow);
   outside.position.set(LOBBY.x, groundY, LOBBY.z);
 
+  // ---- the doors (js/door-scene.js): the lobby's glass doors, pulled open on Riverside Quay; the lift's, sliding apart ----
+  const lobbyDoor = makeSwingDoor({ hinge: { x: LOBBY.x + 1.3, y: groundY, z: LOBBY.z - 0.24 }, t: { x: -1, z: 0 }, n: { x: 0, z: -1 }, w: 1.3, h: 3.0,
+    style: { frame: 0xc9a24a, panel: 0xc9a24a, glass: 0x1c160e, glassOpacity: 0.4, glassFrom: 0.22, glassTo: 2.9, handle: 0xf0d58a } });
+  const liftDoor = makeSlideDoor({ left: { x: CORE.x0 - 0.05, y: 0, z: LIFT.z - 0.75 }, t: { x: 0, z: 1 }, n: { x: -1, z: 0 }, w: 1.5, h: 2.5,
+    button: { x: CORE.x0 - 0.03, y: Y + 1.22, z: LIFT.z + 1.1 }, style: { leaf: 0xb08a48 } });
+  {
+    // the lit car behind the lift doors (a painted view: the core is solid)
+    const cv = document.createElement('canvas'); cv.width = 128; cv.height = 212;
+    const g = cv.getContext('2d');
+    g.fillStyle = '#5a4a36'; g.fillRect(0, 0, 128, 212);
+    g.fillStyle = '#c9b48e'; g.fillRect(26, 20, 76, 160); // the back wall
+    g.fillStyle = '#8f7a58'; g.beginPath(); g.moveTo(0, 0); g.lineTo(26, 20); g.lineTo(26, 180); g.lineTo(0, 212); g.fill(); g.beginPath(); g.moveTo(128, 0); g.lineTo(102, 20); g.lineTo(102, 180); g.lineTo(128, 212); g.fill();
+    g.fillStyle = '#3a3026'; g.beginPath(); g.moveTo(0, 212); g.lineTo(26, 180); g.lineTo(102, 180); g.lineTo(128, 212); g.fill(); // the floor
+    g.fillStyle = '#fff4d8'; g.fillRect(36, 2, 56, 10); // the light
+    g.fillStyle = '#d9c7a2'; g.fillRect(40, 40, 48, 90); // a mirror
+    g.fillStyle = '#e6cf8f'; g.fillRect(26, 118, 76, 3); // the handrail
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+    const car = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 2.5), new THREE.MeshBasicNodeMaterial({ map: tex, fog: false }));
+    car.position.set(CORE.x0 - 0.02, 1.25, LIFT.z); car.rotation.y = -Math.PI / 2;
+    room.add(car, liftDoor.root);
+  }
+  const watchOut = {}, watchIn = {};
+
   const group = new THREE.Group();
   group.name = 'EurekaPenthouseAll';
-  group.add(room, outside);
+  group.add(room, outside, lobbyDoor.root);
   scene.add(group);
   group.updateMatrixWorld(true);
 
@@ -681,11 +704,22 @@ export function createPenthouse({ scene, controllerManager, cameraSystem, lighti
     cameraSystem?.resetForTeleport?.();
   }
   function go(to) {
-    if (fade) return false;
+    if (fade || doorScene?.active) return false;
     if (to === 'in' ? !mayEnter() || inside : !inside || !mayLeave()) return false;
-    fade = { to, t: 0, moved: false };
     elLabel.textContent = to === 'in' ? 'EUREKA  ·  PENTHOUSE LIFT' : 'EUREKA  ·  GOING DOWN';
     elFloor.textContent = to === 'in' ? 'G' : '88';
+    if (doorScene) {
+      // in through the lobby doors and into the lift (or into the lift and out through the lobby doors); the ride is the fade
+      const into = to === 'in';
+      return doorScene.play({
+        a: into ? { door: lobbyDoor, y: groundY } : { door: liftDoor, y: Y, camOut: 3.6, camSide: 1.8 },
+        swap: () => setInside(into),
+        hold: RIDE, fadeEl: elFade,
+        onHold: (k) => { const f = Math.round(into ? k * 88 : 88 - k * 88); elFloor.textContent = f <= 0 ? 'G' : String(f); },
+        b: into ? { door: liftDoor, y: Y, to: ARRIVE, heading: ARRIVE.heading } : { door: lobbyDoor, y: groundY, to: STAND_OUT, heading: STAND_OUT.heading - 1.3 }
+      });
+    }
+    fade = { to, t: 0, moved: false };
     cm.resetInput();
     return true;
   }
@@ -737,8 +771,13 @@ export function createPenthouse({ scene, controllerManager, cameraSystem, lighti
       const onPlate = p.x > XA && p.x < XB && p.z > ZA && p.z < ZB;
       if (!fade && ((!onTerr && !onPlate) || p.y < Y - 2)) { cm.placePerson(ARRIVE.x, Y, ARRIVE.z, ARRIVE.heading); cameraSystem?.resetForTeleport?.(); }
     }
+    // walking into the lobby doors, or the lift's, takes you through (a cut scene: js/door-scene.js)
+    if (doorScene && !fade) {
+      if (!inside && doorScene.watch(watchOut, lobbyDoor, { u0: -1.6, u1: 2.9, v: 2.8 }, dt, mayEnter() && Math.abs(p.y - groundY) < 3 && doorScene.calm())) go('in');
+      if (inside && doorScene.watch(watchIn, liftDoor, { u0: -0.3, u1: 1.8, v: 1.8 }, dt, mayLeave() && Math.abs(p.y - Y) < 1)) go('out');
+    }
     let label = '';
-    const k = doorNear();
+    const k = doorScene ? null : doorNear();
     if (k) label = k === 'in' ? 'Take the lift to the penthouse' : 'Take the lift down to the street';
     if (label !== promptFor) {
       promptFor = label;
@@ -796,13 +835,15 @@ export function createPenthouse({ scene, controllerManager, cameraSystem, lighti
     postCamera,
     attach(o) { Object.assign(ref, o); },
     get inside() { return inside; },
-    get fading() { return !!fade; },
+    get fading() { return !!fade || !!doorScene?.active; },
     propsReady,
     Y,
     /** Where a saved game puts the player when saved in here: the lobby doors */
     get exitSpot() { return { x: STAND_OUT.x, y: groundY, z: STAND_OUT.z, heading: STAND_OUT.heading }; },
     get door() { return { ...STAND_OUT, y: groundY }; },
     lift: { x: LIFT.x - 0.9, z: LIFT.z },
+    /** A few steps from the lift doors, facing them (for scripted checks) */
+    get exitApproach() { return { x: LIFT.x - 2.6, y: Y, z: LIFT.z, heading: Math.PI / 2 }; },
     bounds: { x0: TX0, x1: XB, z0: ZA, z1: ZB, y: Y, h: H, mz: MZ, mzz: MZZ, stair: STAIR },
     enter() { if (!inside) { setInside(true); fade = null; elFade.style.opacity = '0'; } },
     leave() { if (inside) { setInside(false); fade = null; elFade.style.opacity = '0'; } },

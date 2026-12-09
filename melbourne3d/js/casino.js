@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeBuilder, signTexture } from './interiors.js';
+import { makeSwingDoor, doorwayTexture } from './door-scene.js';
 
 const PROP_BASE = new URL('../assets/casino/', import.meta.url).href;
 
@@ -188,7 +189,7 @@ const BETS = [10, 25, 50, 100, 250, 500, 1000, 5000];
 const POKIE_SYMS = [['🍒', 0.3, 4], ['🍋', 0.25, 8], ['🔔', 0.18, 14], ['⭐', 0.14, 25], ['7', 0.08, 60], ['💎', 0.05, 150]];
 const spinSym = () => { let r = Math.random(); for (const s of POKIE_SYMS) { if ((r -= s[1]) < 0) return s; } return POKIE_SYMS[0]; };
 
-export function createCasino({ scene, controllerManager, cameraSystem, lightingSystem = null, cast = null }) {
+export function createCasino({ scene, controllerManager, cameraSystem, lightingSystem = null, cast = null, doorScene = null }) {
   const cm = controllerManager;
   const ref = { missionSystem: null, wanted: null };
   let inside = false;
@@ -250,8 +251,7 @@ export function createCasino({ scene, controllerManager, cameraSystem, lightingS
   B.box([DOOR_X - 1.9, Y, z0], [DOOR_X - 1.6, Y + 3.4, z0 + 0.15], GOLD, { step: 1 });
   B.box([DOOR_X + 1.6, Y, z0], [DOOR_X + 1.9, Y + 3.4, z0 + 0.15], GOLD, { step: 1 });
   B.box([DOOR_X - 1.9, Y + 3.4, z0], [DOOR_X + 1.9, Y + 3.7, z0 + 0.15], GOLD, { step: 1 });
-  B.box([DOOR_X - 1.6, Y, z0 + 0.02], [DOOR_X + 1.6, Y + 3.4, z0 + 0.05], [0.3, 0.42, 0.65], { faces: '+z', emit: true, step: 1 });
-  B.box([DOOR_X - 0.02, Y, z0 + 0.05], [DOOR_X + 0.02, Y + 3.4, z0 + 0.08], GOLD, { faces: '+z', step: 1 });
+  // (the glass doors themselves: makeSwingDoor below, opening into the room)
   B.box([DOOR_X - 0.35, Y + 3.85, z0 + 0.05], [DOOR_X + 0.35, Y + 4.1, z0 + 0.08], [0.1, 0.85, 0.3], { faces: '+z', emit: true, step: 1 });
   // a runner of plain red carpet in from the door
   B.box([DOOR_X - 1.2, Y, z0], [DOOR_X + 1.2, Y + 0.012, z0 + 4.5], C(0x7a0c14), { faces: '+y', step: 0.5 });
@@ -451,6 +451,22 @@ export function createCasino({ scene, controllerManager, cameraSystem, lightingS
   scene.add(group);
   group.updateMatrixWorld(true);
 
+  // ---- the doors (js/door-scene.js): glass leaves pulled open from the promenade, and into the room from inside -----------
+  const GLASS = { frame: 0xc9a24a, panel: 0xc9a24a, glass: 0x1c140c, glassOpacity: 0.4, glassFrom: 0.22, glassTo: 2.9, handle: 0xf0d58a, thick: 0.05 };
+  const inDoors = [1, -1].map((s) => makeSwingDoor({ hinge: { x: DOOR_X + s * 1.6, y: Y, z: z0 + 0.06 }, t: { x: -s, z: 0 }, n: { x: 0, z: 1 }, w: 1.6, h: 3.4,
+    style: { ...GLASS, glass: 0x34507a, glassOpacity: 0, glassTo: 3.3 } }));
+  const inView = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 3.4), new THREE.MeshBasicNodeMaterial({ map: doorwayTexture('#a8bce0', '#16202e'), fog: false }));
+  inView.position.set(DOOR_X, Y + 1.7, z0 + 0.012);
+  room.add(inView, ...inDoors.map((d) => d.root));
+  const _lw = (x, z) => outside.localToWorld(new THREE.Vector3(x, 0, z));
+  const outDoors = [1, -1].map((s) => {
+    const hp = _lw(s * 1.15, -0.24), fp = _lw(0, -0.24), np = _lw(0, -1.24);
+    const t = { x: (fp.x - hp.x) / 1.15, z: (fp.z - hp.z) / 1.15 }, n = { x: np.x - fp.x, z: np.z - fp.z };
+    return makeSwingDoor({ hinge: { x: hp.x, y: groundY, z: hp.z }, t, n, w: 1.15, h: 3.0, style: GLASS });
+  });
+  group.add(...outDoors.map((d) => d.root));
+  const watchOut = {}, watchIn = {};
+
   // ---- colliders and ground -----------------------------------------------------------------------------------------
   const walls = [[x0 - 1, z0 - 1, x0, z1 + 1], [x1, z0 - 1, x1 + 1, z1 + 1], [x0, z0 - 1, x1, z0], [x0, z1, x1, z1 + 1]]
     .map(([ax, az, bx, bz]) => ({ minX: ax, minZ: az, maxX: bx, maxZ: bz, minY: Y - 1, maxY: Y + H + 1, room: true }));
@@ -570,8 +586,16 @@ export function createCasino({ scene, controllerManager, cameraSystem, lightingS
     cameraSystem?.resetForTeleport?.();
   }
   function go(to) {
-    if (fade) return false;
+    if (fade || doorScene?.active) return false;
     if (to === 'in' ? !mayEnter() || inside : !inside || !mayLeave()) return false;
+    if (doorScene) {
+      const into = to === 'in';
+      return doorScene.play({
+        a: into ? { door: outDoors[0], y: groundY } : { door: inDoors[0], y: Y },
+        swap: () => setInside(into),
+        b: into ? { door: inDoors[0], y: Y, to: ARRIVE, heading: ARRIVE.heading } : { door: outDoors[0], y: groundY, to: STAND_OUT, heading: STAND_OUT.heading + 1.3 } // (turned along the promenade: the camera behind stays out of the building)
+      });
+    }
     fade = { to, t: 0, moved: false };
     cm.resetInput();
     return true;
@@ -845,12 +869,17 @@ export function createCasino({ scene, controllerManager, cameraSystem, lightingS
       if (game && game.table && Math.hypot(p.x - game.table.x, p.z - game.table.z) > (game.kind === 'pokies' ? 2.2 : 3.6)) closeGame();
       if (game) cm.resetInput();
     }
-    // the prompt
+    // walking into the doors takes you through (a cut scene: js/door-scene.js)
+    if (doorScene && !fade) {
+      if (!inside && doorScene.watch(watchOut, outDoors[0], { u0: -1.4, u1: 2.6, v: 2.6 }, dt, p.y < Y - 50 && mayEnter() && doorScene.calm())) go('in');
+      if (inside && doorScene.watch(watchIn, inDoors[0], { u0: -1.8, u1: 3.4, v: 1.6 }, dt, mayLeave())) go('out');
+    }
+    // the prompt (the doors need none: walk into them; F still works there)
     let label = '';
-    if (!fade && !game) {
+    if (!fade && !game && !doorScene?.active) {
       const k = doorNear();
-      if (k) label = k === 'in' ? 'Enter Crown Casino' : 'Leave the casino';
-      else { const t = gameNear(); if (t) label = `Play ${TITLES[t.kind]}`; }
+      if (k && !doorScene) label = k === 'in' ? 'Enter Crown Casino' : 'Leave the casino';
+      else if (!k) { const t = gameNear(); if (t) label = `Play ${TITLES[t.kind]}`; }
     }
     if (label !== promptFor) {
       promptFor = label;
@@ -895,11 +924,13 @@ export function createCasino({ scene, controllerManager, cameraSystem, lightingS
     get alarm() { return alarm; },
     get inside() { return inside; },
     propsReady,
-    get fading() { return !!fade; },
+    get fading() { return !!fade || !!doorScene?.active; },
     get game() { return game ? { kind: game.kind, phase: game.phase, msg: game.msg } : null; },
     /** Where a saved game puts the player when it is saved in here: the street door */
     get exitSpot() { return { x: STAND_OUT.x, y: groundY, z: STAND_OUT.z, heading: STAND_OUT.heading }; },
     get door() { return { ...STAND_OUT, y: groundY }; },
+    /** A few steps in from the front doors, facing them (for scripted checks) */
+    exitApproach: { x: DOOR_X + 0.8, y: Y, z: z0 + 2.8, heading: Math.PI },
     tables: TABLES,
     enter() { if (!inside) { setInside(true); fade = null; elFade.style.opacity = '0'; } },
     leave() { if (inside) { setInside(false); fade = null; elFade.style.opacity = '0'; } },

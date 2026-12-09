@@ -1,5 +1,5 @@
 // tools/melbourne/test-penthouse.cjs: the Eureka penthouse (js/penthouse.js). Walks up to the lobby doors on Riverside
-// Quay, rides the lift up with F, checks the floors (living, sunken lounge, stair, mezzanine, terrace), that walls, glass,
+// Quay, walks into them (the cut scene, the lift ride up), checks the floors (living, sunken lounge, stair, mezzanine, terrace), that walls, glass,
 // balustrades and furniture stop the player and the camera stays in, then rides back down.
 // Serve the repository root (python3 -m http.server 8765), then: node tools/melbourne/test-penthouse.cjs [shots-dir]
 // (or without a server: NODE_OPTIONS="--require $PWD/tools/melbourne/disk-hook.cjs" PORT=8765 node tools/melbourne/test-penthouse.cjs)
@@ -53,12 +53,12 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   await p.waitForTimeout(2500);
   ok((await ph()).door === null, 'no prompt 7 m from the lobby doors');
   await shot('1-lobby');
+  // walking into the lobby doors: the cut scene (js/door-scene.js), the lift ride, the lift doors sliding open (no key)
   await p.keyboard.down('KeyW');
-  await until(() => __city.penthouse.debug().door === 'in', 60000);
+  await until(() => __city.doorScene.active, 60000);
   await p.keyboard.up('KeyW');
-  ok(/lift to the penthouse/.test(await p.evaluate(() => [...document.querySelectorAll('.in-prompt')].map((e) => e.textContent).join('|'))), 'prompt "F Take the lift to the penthouse" at the doors');
-  await p.keyboard.press('KeyF');
-  await until(() => __city.penthouse.inside && !__city.penthouse.fading, 30000);
+  ok(await p.evaluate(() => document.body.classList.contains('cinematic')), 'walking into the lobby doors starts the cut scene');
+  await until(() => __city.penthouse.inside && !__city.penthouse.fading, 60000);
   await p.waitForTimeout(2500);
   let q = await pos();
   ok(inPlate(q) && Math.abs(q.y - Y) < 0.05, `up the lift: in the penthouse, on its floor ${fmt(q)}, ${(Y).toFixed(1)} m up`);
@@ -124,11 +124,13 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 
   // --- back down -----------------------------------------------------------------------------------------------------
   const lift = await p.evaluate(() => __city.penthouse.lift);
-  await place(lift.x - 0.3, 0, lift.z, Math.PI / 2);
+  await place(lift.x - 1.6, 0, lift.z, Math.PI / 2);
   await p.waitForTimeout(1500);
-  ok((await ph()).door === 'out' && /lift down/.test(await p.evaluate(() => [...document.querySelectorAll('.in-prompt')].map((e) => e.textContent).join('|'))), 'prompt "F Take the lift down" at the lift');
-  await p.keyboard.press('KeyF');
-  await until(() => !__city.penthouse.inside && !__city.penthouse.fading, 30000);
+  await p.keyboard.down('KeyW');
+  await until(() => __city.doorScene.active, 60000);
+  await p.keyboard.up('KeyW');
+  ok(true, 'walking into the lift doors calls the lift (they slide open)');
+  await until(() => !__city.penthouse.inside && !__city.penthouse.fading, 60000);
   await p.waitForTimeout(1500);
   q = await pos();
   ok(Math.hypot(q.x - door.x, q.z - door.z) < 1 && Math.abs(q.y - door.y) < 0.5, `back down on Riverside Quay by the doors (${q.x.toFixed(1)}, ${q.y.toFixed(2)}, ${q.z.toFixed(1)})`);

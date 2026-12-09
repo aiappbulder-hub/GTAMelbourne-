@@ -1135,7 +1135,8 @@ export function createCast({ scene, controllerManager }) {
       a.fall = o.fall || 0; // (shot dead: down on their back)
       a.dead = o.anim === 'die' && has(a, 'die'); // (a death clip: they fall in it, along the ground, not tipped over as one piece)
       if (a.dead) a.fall = 0;
-      play(a, has(a, o.anim) ? o.anim : 'idle', o.timeScale || 1, o.fade ?? 0.3);
+      if (o.speed != null) gait(a, o.speed, 'idle'); // (walked by a sequence: the gait at that speed, feet planted)
+      else play(a, has(a, o.anim) ? o.anim : 'idle', o.timeScale || 1, o.fade ?? 0.3);
       a.vh = o.heading;
       place(a, o.x, o.y, o.z, o.heading, dt, false);
       tickActor(a, dt);
