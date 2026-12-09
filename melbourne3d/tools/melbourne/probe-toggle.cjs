@@ -20,7 +20,7 @@ const PATHS = process.argv.slice(2).length ? process.argv.slice(2) : ['-1150,239
     const [A, B] = path.split(':').map((s) => s.split(',').map(Number));
     await p.evaluate(({ A, B, T, DRIVE }) => { if (T) document.querySelector(`[data-time="${T}"]`)?.click(); if (DRIVE) __city.controllerManager.setMode('car'); __city.teleportTo(A[0], A[1], Math.atan2(B[0] - A[0], B[1] - A[1])); }, { A, B, T: process.env.TIME || '', DRIVE: !!process.env.DRIVE });
     await p.waitForTimeout(8000);
-    const r = await p.evaluate(async ({ A, B, STEP, BLINK, ALL, DRIVE }) => {
+    const r = await p.evaluate(async ({ A, B, STEP, BLINK, ALL, DRIVE, MAXF }) => {
       const S = __city.scene, cm = __city.controllerManager;
       const dyn = /Traffic|Pedestrian|People|Tram(?!Rail)|Bird|Boat|Balloon|Dog|Scooter|Police|Rival|Bik|Cast|Heli|Player|Character|Rain|Cloud|Particle/i;
       const name = (o) => { const n = []; for (let q = o; q && q !== S; q = q.parent) n.push(q.name || q.type); return n.reverse().join('/').slice(-150); };
@@ -28,8 +28,30 @@ const PATHS = process.argv.slice(2).length ? process.argv.slice(2) : ['-1150,239
       const len = Math.hypot(B[0] - A[0], B[1] - A[1]), n = Math.floor(len / STEP);
       const dx = (B[0] - A[0]) / len, dz = (B[1] - A[1]) / len, head = Math.atan2(dx, dz);
       const hist = new Map(); const blinks = new Map();
+      // Instance slot swaps: a drawn slot whose instance jumps more than JUMP m from one frame to the next now holds
+      // another object. High's TRAA takes each slot's motion from last frame's matrix in that slot (three's
+      // InstanceNode), so a swapped object is reprojected with someone else's motion for a frame: it flickers.
+      const prevM = new Map(), swaps = new Map(); let frames = 0, totalSwaps = 0;
+      const JUMP = 12;
+      const slotScan = (o) => {
+        if (!o.isInstancedMesh || !drawn(o)) { prevM.delete(o); return; }
+        const a = o.instanceMatrix.array, n = o.count, pv = prevM.get(o);
+        if (pv) {
+          let k2 = 0;
+          for (let k = 0; k < Math.min(n, pv.n); k++) {
+            const i = k * 16;
+            const sa = a[i] * a[i] + a[i + 1] * a[i + 1] + a[i + 2] * a[i + 2], sb = pv.a[i] * pv.a[i] + pv.a[i + 1] * pv.a[i + 1] + pv.a[i + 2] * pv.a[i + 2];
+            if (sa < 1e-8 || sb < 1e-8) continue; // (hidden: zero-scaled)
+            const dx = a[i + 12] - pv.a[i + 12], dy = a[i + 13] - pv.a[i + 13], dz = a[i + 14] - pv.a[i + 14];
+            if (dx * dx + dy * dy + dz * dz > JUMP * JUMP) k2++;
+          }
+          if (k2) { const nm = name(o); swaps.set(nm, (swaps.get(nm) || 0) + k2); totalSwaps += k2; }
+        }
+        if (pv && pv.a.length === a.length) pv.a.set(a); else prevM.set(o, { a: a.slice(), n });
+        prevM.get(o).n = n;
+      };
       const car = DRIVE ? cm.getActiveEntity() : null;
-      for (let f = 0; f <= (DRIVE ? 4000 : n); f++) {
+      for (let f = 0; f <= (DRIVE ? MAXF : n); f++) {
         let x = A[0] + dx * f * STEP, z = A[1] + dz * f * STEP;
         if (DRIVE) { // DRIVE=m/s: the player's car runs down the line at that speed (the camera moves as in play)
           const t = (car.position.x - A[0]) * dx + (car.position.z - A[1]) * dz;
@@ -38,6 +60,8 @@ const PATHS = process.argv.slice(2).length ? process.argv.slice(2) : ['-1150,239
           x = car.position.x; z = car.position.z;
         } else cm.teleportActiveTo(x, z, head);
         await new Promise((res) => requestAnimationFrame(res));
+        frames++;
+        S.traverse(slotScan);
         S.traverse((o) => {
           if (!o.isMesh && !o.isLine && !o.isPoints) return;
           let h = hist.get(o);
@@ -58,10 +82,11 @@ const PATHS = process.argv.slice(2).length ? process.argv.slice(2) : ['-1150,239
         });
       }
       const top = [...blinks.values()].sort((a, b) => b.n - a.n)[0];
-      return { frames: n, seq: top ? top.st.slice(0, 14).map((q) => `f${q.f}:${q.k.split('|')[0]} player ${q.x},${q.z} cam ${q.cx},${q.cy},${q.cz}`) : [], blinks: [...blinks.values()].sort((a, b) => b.n - a.n).slice(0, 30).map((e) => `${e.n}x ${e.nm} [${[...e.keys].join(' ; ')}] at ${e.at.join(' ')}`) };
-    }, { A, B, STEP: +(process.env.STEP || 0.6), BLINK: +(process.env.BLINK || 8), ALL: !!process.env.ALL, DRIVE: +(process.env.DRIVE || 0) });
+      return { frames, totalSwaps, swaps: [...swaps.entries()].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([k, v]) => v + ' ' + k), seq: top ? top.st.slice(0, 14).map((q) => `f${q.f}:${q.k.split('|')[0]} player ${q.x},${q.z} cam ${q.cx},${q.cy},${q.cz}`) : [], blinks: [...blinks.values()].sort((a, b) => b.n - a.n).slice(0, 30).map((e) => `${e.n}x ${e.nm} [${[...e.keys].join(' ; ')}] at ${e.at.join(' ')}`) };
+    }, { A, B, STEP: +(process.env.STEP || 0.6), BLINK: +(process.env.BLINK || 8), ALL: !!process.env.ALL, DRIVE: +(process.env.DRIVE || 0), MAXF: +(process.env.MAXF || 400) });
     if (process.env.SEQ) console.log('top blinker states:\n  ' + r.seq.join('\n  '));
-    console.log(path, r.frames, 'frames; blinking meshes:', r.blinks.length ? '\n  ' + r.blinks.join('\n  ') : 'none');
+    console.log(path, r.frames, 'frames; instance slot swaps:', r.totalSwaps, `(${(r.totalSwaps / r.frames).toFixed(2)}/frame)` + (r.swaps.length ? '\n  ' + r.swaps.join('\n  ') : ''));
+    if (!process.env.SWAPS) console.log(path, 'blinking meshes:', r.blinks.length ? '\n  ' + r.blinks.join('\n  ') : 'none');
   }
   if (errs.length) console.log('errors', JSON.stringify(errs.slice(0, 3)));
   await b.close();

@@ -322,13 +322,13 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
       const palette = fleetStyles[bodyType];
       ({ col, style } = palette[counts[bodyType] % palette.length]);
     }
-    counts[bodyType]++;
+    const typeSlot = counts[bodyType]++; // (its own instance slot in its body type's meshes, for good)
 
     const kind = CAR_KINDS[bodyType];
     const car = createVehicle(false, kind.half, kind.halfWidth, kind.axle, CAR_DRIVER, 10 + (i % 5) * 0.9);
     // paint as float32 values, so renderCar() can tell whether an instance slot's paint changes by comparing
     const paint = [Math.fround(col.r), Math.fround(col.g), Math.fround(col.b)];
-    Object.assign(car, { isPolice, bodyType, paint, style, halfL: kind.halfL, mass: kind.mass, engine: kind.engine });
+    Object.assign(car, { isPolice, bodyType, typeSlot, ci: cars.length, paint, style, halfL: kind.halfL, mass: kind.mass, engine: kind.engine });
     cars.push(car);
   }
 
@@ -355,6 +355,7 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
     };
   }
   const bodyMeshes = Object.values(bodies).flatMap((b) => [b.near, b.far]);
+  for (const m of bodyMeshes) m.userData.used = new Uint8Array(m.instanceMatrix.count);
 
   const carWheelLeftInst = new THREE.InstancedMesh(carWheelLeftGeo, carWheelMat, NUM_CARS * 2);
   const carWheelRightInst = new THREE.InstancedMesh(carWheelRightGeo, carWheelMat, NUM_CARS * 2);
@@ -499,6 +500,7 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
     const inst = new THREE.InstancedMesh(geo, mats, n);
     inst.name = 'TrafficSedanModel';
     inst.count = 0;
+    inst.userData.used = new Uint8Array(n);
     inst.frustumCulled = false;
     inst.castShadow = old.castShadow;
     inst.receiveShadow = old.receiveShadow;
@@ -1910,7 +1912,18 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
   const litVehicles = [];
   let litVehicleCount = 0;
   let wheelCars = 0;
-  let visibleCars = 0;
+  let visibleCars = 0; // (the contact shadows' instance count: the highest drawn car's slot + 1)
+  const shadowUsed = new Uint8Array(NUM_CARS + 1);
+  // slots below the count that nothing was drawn in this frame: zero scale where they last stood
+  const hideUnused = (inst, used, n) => {
+    const a = inst.instanceMatrix.array;
+    for (let k = 0; k < n; k++) {
+      if (used[k]) { used[k] = 0; continue; }
+      const o = k * 16;
+      for (let j = 0; j < 12; j++) a[o + j] = 0;
+      a[o + 15] = 1;
+    }
+  };
   const policeDrawn = { sedan: 0, suv: 0 };
   let visibleBuses = 0;
   let updates = 0;
@@ -1979,7 +1992,13 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
     seat(c, rotY, 4.2);
     const near = Math.hypot(c.x - focusX, c.z - focusZ) < CAR_PROXY_DISTANCE;
     const bodyInst = near ? bodies[c.bodyType].near : bodies[c.bodyType].far;
-    const slot = bodyInst.count++;
+    // Each car keeps one slot in its type's near and far meshes (the other mesh's slot is hidden in place): handing out
+    // slots in turn moved every later car into another slot whenever one crossed the near/far distance, and TRAA pairs
+    // a slot with last frame's matrix in that slot, so those cars flickered for a frame (as the trams and building
+    // details did)
+    const slot = c.typeSlot;
+    bodyInst.userData.used[slot] = 1;
+    if (bodyInst.count <= slot) bodyInst.count = slot + 1;
 
     // (the player's car, or one it left, may stand up on a footpath)
     dummy.position.set(c.x, c.gy, c.z);
@@ -2017,7 +2036,9 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
     }
 
     // Soft Under-Car Contact Shadow (AO) stays flat on the asphalt, sized to the body kind
-    const visIdx = visibleCars++;
+    const visIdx = c.ci; // (its own slot, as the bodies)
+    shadowUsed[visIdx] = 1;
+    if (visibleCars <= visIdx) visibleCars = visIdx + 1;
     const [shadowW, shadowL, shadowZ] = bodies[c.bodyType].shadow;
     dummy.rotation.set(0, rotY, 0, 'YXZ');
     dummy.position.set(c.x + sinY * shadowZ, c.gy + 0.018, c.z + cosY * shadowZ);
@@ -2366,6 +2387,7 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
         }
         continue;
       }
+      hideUnused(m, m.userData.used, n);
       flagRange(m.instanceMatrix, n);
       if (dirtyPaint.has(m)) flagRange(m.geometry.attributes.paintColor, n);
       if (dirtyState.has(m)) flagRange(m.geometry.attributes.carState, n);
@@ -2392,6 +2414,7 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
     if (dirtyWheelStyles && wheelCars > 0) flagRange(carWheelStyles, wheelCars * 2);
     syncInst(policeLightbars.sedan, policeDrawn.sedan);
     syncInst(policeLightbars.suv, policeDrawn.suv);
+    hideUnused(carShadowInst, shadowUsed, visibleCars);
     syncInst(carShadowInst, visibleCars);
     syncInst(busBodyInst, visibleBuses);
     syncInst(busHeaderInst, visibleBuses);
