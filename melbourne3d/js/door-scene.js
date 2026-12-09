@@ -140,6 +140,7 @@ body.door-scene .intro-skip, body.door-scene .in-prompt { display: none !importa
   document.body.append(elFade, ...bars, elSkip);
 
   let sc = null; // the scene playing
+  let clock = 0, endedAt = -10; // (no way straight back in through the door just come out of)
   const person = () => cm.entities.person;
   const eye = new THREE.Vector3(), look = new THREE.Vector3();
 
@@ -227,6 +228,7 @@ body.door-scene .intro-skip, body.door-scene .in-prompt { display: none !importa
       cm.placePerson(last.x, s.spec.b.y, last.z, h);
     }
     sc = null;
+    endedAt = clock;
     s.fadeEl.style.opacity = '0';
     if (s.fadeEl !== elFade) s.fadeEl.style.opacity = '0';
     document.body.classList.remove('cinematic', 'door-scene');
@@ -238,6 +240,7 @@ body.door-scene .intro-skip, body.door-scene .in-prompt { display: none !importa
 
   // ---- each frame ----------------------------------------------------------------------------------------------------
   function update(dt) {
+    clock += dt;
     const s = sc;
     if (!s) return;
     cm.resetInput();
@@ -376,7 +379,8 @@ body.door-scene .intro-skip, body.door-scene .in-prompt { display: none !importa
   function watch(state, door, zone, dt, allowed) {
     const p = person();
     let into = false;
-    if (allowed && !sc && cm.activeMode === 'person') {
+    const k = cm.keys, steered = k.forward || k.backward || k.left || k.right; // (the player's own walk: not one to a car's door)
+    if (allowed && !sc && steered && clock - endedAt > 1.5 && cm.activeMode === 'person') {
       const dx = p.position.x - door.hinge.x, dz = p.position.z - door.hinge.z;
       const u = dx * door.t.x + dz * door.t.z, v = dx * door.n.x + dz * door.n.z;
       const fx = Math.sin(p.heading), fz = Math.cos(p.heading);
