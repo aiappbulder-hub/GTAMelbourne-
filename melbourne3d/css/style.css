@@ -1404,7 +1404,7 @@ body.touch-enabled .hud-top-right { top: max(var(--edge), env(safe-area-inset-to
 body.touch-enabled .toolbar { gap: 2px; padding: 4px; }
 body.touch-enabled .time-btn,
 body.touch-enabled .time-btn.active { height: 44px; min-width: 44px; padding: 0 8px; gap: 0; }
-body.touch-enabled .tool-btn { min-width: 44px; min-height: 44px; }
+body.touch-enabled .tool-btn { min-width: 44px; min-height: 44px; padding: 9px 10px; font-size: 12px; }
 body.touch-enabled .tool-label { display: none; }
 body.touch-enabled .hud-bottom-center { bottom: max(var(--edge), env(safe-area-inset-bottom)); }
 body.touch-enabled .mode-label { display: block; font-size: 10px; }
@@ -1416,7 +1416,7 @@ body.touch-enabled .camera-switch .icon-btn { width: 44px; height: 44px; }
 body.touch-enabled .hud-bottom-left { left: max(var(--edge), env(safe-area-inset-left)); bottom: calc(max(var(--edge), env(safe-area-inset-bottom)) + 254px); max-width: calc(100% - 2 * var(--edge)); }
 body.touch-enabled .fullmap-header { top: max(var(--edge), env(safe-area-inset-top)); left: max(var(--edge), env(safe-area-inset-left)); right: max(var(--edge), env(safe-area-inset-right)); }
 body.touch-enabled .map-controls .icon-btn { width: 44px; height: 44px; }
-body.touch-enabled .pop-item { min-height: 44px; }
+body.touch-enabled .pop-item { min-height: 44px; padding: 9px 10px; font-size: 12px; }
 
 @media (max-width: 360px) {
   body.touch-enabled .toolbar { width: 194px; height: auto; flex-wrap: wrap; justify-content: center; }
@@ -1460,4 +1460,60 @@ body.touch-enabled #hud-location { display: none; }
 /* Phones held sideways: the radar sits just under the brand, clear of the move stick in the bottom-left corner */
 @media (max-height: 500px) and (orientation: landscape) {
   .radar.radar, body.touch-enabled .radar.radar { top: calc(max(var(--edge), env(safe-area-inset-top)) + 58px); }
+}
+
+/* the GUN button's icon is an inline span: its svg ran tall and pushed the ammo count out of the button */
+body.touch-enabled .gp-gun .gp-icon { display: block; }
+
+/* Tablets (touch, wider than 700 px and taller than 500 px): the right column runs camera switch, cash, wanted, rival, speedometer
+   without overlaps; the look hint drops to the bottom right. */
+@media (min-width: 701px) and (min-height: 501px) {
+  body.touch-enabled { --hx: max(var(--edge), env(safe-area-inset-right)); --hy: calc(max(var(--edge), env(safe-area-inset-top)) + 62px); }
+  html body.touch-enabled .gm-money { top: calc(var(--hy) + 60px); right: var(--hx); }
+  html body.touch-enabled .gm-wanted { top: calc(var(--hy) + 88px); right: var(--hx); }
+  html body.touch-enabled .gm-rival, html body.touch-enabled:has(.gp-speedo.on) .gm-rival { top: calc(var(--hy) + 166px); right: var(--hx); }
+  html body.touch-enabled .gp-speedo { top: calc(var(--hy) + 200px); right: var(--hx); }
+  html body.touch-enabled .mu-touch { top: calc(var(--hy) + 360px); right: var(--hx); }
+  body.touch-enabled .touch-look-hint { top: auto; bottom: 8px; right: var(--hx); }
+}
+
+/* Phones held sideways (touch): one column of readouts under the toolbar on the right (cash, wanted, rival), the camera switch
+   under the radar on the left, and the action buttons in two thumb columns at the bottom right (js/gameplay.js, rival.js, music.js
+   keep their own desktop positions; these win only here). */
+@media (max-height: 500px) and (orientation: landscape) {
+  body.touch-enabled {
+    --hx: max(var(--edge), env(safe-area-inset-right));
+    --hy: calc(max(var(--edge), env(safe-area-inset-top)) + 58px);
+    --hb: max(var(--edge), env(safe-area-inset-bottom));
+  }
+  body.touch-enabled .brand-titles { display: none; }
+  body.touch-enabled .brand { padding: 0 8px; }
+  body.touch-enabled .hud-bottom-right { top: calc(var(--hy) + 108px); left: max(var(--edge), env(safe-area-inset-left)); right: auto; }
+  body.touch-enabled .cluster { width: auto; }
+  body.touch-enabled .camera-current { padding: 0; width: 44px; justify-content: center; }
+  body.touch-enabled .camera-current > span,
+  body.touch-enabled .camera-current kbd { display: none; }
+  body.touch-enabled .touch-look-hint,
+  body.touch-enabled .touch-caption { display: none; }
+  body.touch-enabled #touch-stick { width: 116px; height: 116px; }
+  body.touch-enabled .touch-actions { padding-bottom: 0; }
+  html body.touch-enabled .gm-money { top: var(--hy); right: var(--hx); }
+  html body.touch-enabled .gm-wanted { top: calc(var(--hy) + 28px); right: var(--hx); }
+  html body.touch-enabled .gm-rival, html body.touch-enabled:has(.gp-speedo.on) .gm-rival { top: calc(var(--hy) + 100px); right: var(--hx); }
+  html body.touch-enabled .gp-fire { right: calc(var(--hx) - 4px); bottom: calc(var(--hb) + 72px); width: 70px; height: 70px; }
+  html body.touch-enabled .gp-aim { right: calc(var(--hx) + 76px); bottom: var(--hb); width: 64px; height: 64px; }
+  html body.touch-enabled .gp-gun { right: calc(var(--hx) + 70px); bottom: calc(var(--hb) + 72px); width: 80px; height: 56px; }
+  html body.touch-enabled .gp-speedo { top: auto; right: var(--hx); bottom: var(--hb); width: 100px; height: 100px; }
+  html body.touch-enabled .gp-horn { right: calc(var(--hx) + 108px); bottom: var(--hb); width: 72px; height: 72px; }
+  html body.touch-enabled .mu-touch { top: auto; right: var(--hx); bottom: calc(var(--hb) + 108px); }
+  html body.touch-enabled .gp-strip { left: 140px; bottom: 100px; }
+  html body.touch-enabled .gm-skipjob { top: calc(var(--hy) + 28px); right: var(--hx); min-height: 44px; padding: 9px 10px; font-size: 12px; }
+  html body.touch-enabled .gp-hp { bottom: calc(var(--hb) + 68px); }
+}
+/* the toolbar is wider than a 667 px phone: tighter buttons, and the brand badge steps aside */
+@media (max-height: 500px) and (orientation: landscape) and (max-width: 760px) {
+  body.touch-enabled .hud-top-left { display: none; }
+  body.touch-enabled .time-btn, body.touch-enabled .time-btn.active { min-width: 40px; padding: 0 5px; }
+  body.touch-enabled .tool-btn { min-width: 40px; padding: 0 6px; }
+  body.touch-enabled .toolbar { gap: 0; padding: 3px; }
 }
