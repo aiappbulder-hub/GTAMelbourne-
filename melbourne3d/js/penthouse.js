@@ -453,7 +453,7 @@ export function createPenthouse({ scene, controllerManager, cameraSystem, lighti
     m.colorNode = vec4(alb.mul(bakeLight), 1);
     return m;
   };
-  const oakMap = oakTex(), marbleMap = marbleTex(), paverMap = paverTex();
+  const oakMap = oakTex(), marbleMap = marbleTex('#d4cec4', 'rgba(96,92,96,'), paverMap = paverTex();
   const meshes = [
     new THREE.Mesh(plain.geometry(), shellMat()), new THREE.Mesh(oakB.geometry(), shellMat(oakMap)),
     new THREE.Mesh(marbleB.geometry(), shellMat(marbleMap)), new THREE.Mesh(paverB.geometry(), shellMat(paverMap)), new THREE.Mesh(darkB.geometry(), shellMat(marbleTex('#2a2928', 'rgba(225,218,205,', 5))),
