@@ -224,27 +224,27 @@ export async function createTramSystem(scene) {
     t.cx = POS.x; t.cz = POS.z; t.yaw = yaw; // its footprint (for the traffic and the player, footprints())
     (t.m || (t.m = new THREE.Matrix4())).compose(POS, Qn, ONE);
   }
-  // Only the trams near the camera are drawn (and cast shadows): the nearest go in the first instance slots, the rest
-  // are cut off by the instance count; the destination signs (~7.5k triangles each) only on the closest few
+  // Only the trams near the camera are drawn (and cast shadows). Every tram keeps its own instance slot from frame to
+  // frame: the High preset's TRAA pairs each slot with last frame's matrix in that slot (three's InstanceNode motion
+  // vectors), so re-sorting by distance gave a tram another tram's motion and it shimmered. A tram out of range gets a
+  // zero-scale matrix (clipped for free); when none is in range the meshes are hidden, and the destination signs
+  // (~7.5k triangles each) are only counted up to the last slot of a tram within 160 m.
   const signMeshes = meshes.filter((m) => /dest/i.test(m.material.name || ''));
-  const order = [];
+  const HIDE = new THREE.Matrix4().makeScale(0, 0, 0);
   function compact(cam) {
     const cx = cam ? cam.x : 0, cz = cam ? cam.z : 0, r = cam ? Math.min(1200, Q.viewDist) : Infinity;
-    order.length = 0;
-    for (const t of trams) {
-      if (!t.m) continue;
+    let any = false, signs = 0;
+    for (let k = 0; k < trams.length; k++) {
+      const t = trams[k];
+      if (!t.m) { for (const m of meshes) m.setMatrixAt(k, HIDE); continue; }
       t.d2 = (t.cx - cx) * (t.cx - cx) + (t.cz - cz) * (t.cz - cz);
-      if (t.d2 < r * r) order.push(t);
+      const near = t.d2 < r * r;
+      if (near) { any = true; if (t.d2 < 160 * 160) signs = k + 1; }
+      for (const m of meshes) m.setMatrixAt(k, near ? t.m : HIDE);
     }
-    order.sort((a, b) => a.d2 - b.d2);
-    let signs = 0;
-    for (let k = 0; k < order.length; k++) {
-      if (order[k].d2 < 160 * 160) signs = k + 1;
-      for (const m of meshes) m.setMatrixAt(k, order[k].m);
-    }
-    for (const m of meshes) { m.count = order.length; m.instanceMatrix.needsUpdate = true; }
+    for (const m of meshes) { m.count = trams.length; m.instanceMatrix.needsUpdate = true; }
     for (const m of signMeshes) m.count = signs;
-    if (cam) for (const m of meshes) m.visible = m.count > 0; // (an instanced mesh with no instances still costs a draw call; all shown at load for the shader precompile)
+    if (cam) for (const m of meshes) m.visible = any && m.count > 0; // (an instanced mesh with no instances still costs a draw call; all shown at load for the shader precompile)
   }
   trams.forEach((t, i) => place(i, t));
   compact(null);
