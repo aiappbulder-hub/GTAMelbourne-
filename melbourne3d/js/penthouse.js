@@ -604,7 +604,7 @@ export function createPenthouse({ scene, controllerManager, cameraSystem, lighti
     box(TX0 - T, TZ0 - T, TX0, TZ1 + T, -1, 2.4), box(TX0, TZ0 - T, XA, TZ0, -1, 2.4), box(TX0, TZ1, XA, TZ1 + T, -1, 2.4),
     // the stair's sides (all the way down), and under its high end
     box(STAIR.x0 - 0.12, STAIR.z0, STAIR.x0, STAIR.z1, -1, MZ + 1.1), box(STAIR.x1, STAIR.z0, STAIR.x1 + 0.12, STAIR.z1, -1, MZ + 1.1),
-    box(STAIR.x0, 595.2, STAIR.x1, STAIR.z1, -1, 2.3),
+    box(STAIR.x0, 596.0, STAIR.x1, STAIR.z1, -1, 2.3),
     // the mezzanine's balustrade (upstairs only)
     box(XA, MZZ - 0.12, STAIR.x0, MZZ, MS, MZ + 1.1), box(STAIR.x1, MZZ - 0.12, XB, MZZ, MS, MZ + 1.1),
     // the media wall
