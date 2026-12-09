@@ -20,7 +20,7 @@ const PLAYER_R = 0.42; // metres: the bullet's hit radius round a standing playe
 const CAR_R = 1.15;
 const rand = (a, b) => a + Math.random() * (b - a);
 
-export function createCombat({ cm, cast, trafficSystem, trace, fx, world }) {
+export function createCombat({ cm, cast, trafficSystem, trace, fx, world, nav = null }) {
   const list = [];
   let serial = 0;
   const groundAt = (x, z) => cm.getGroundHeight(x, z, 'person') ?? 0;
@@ -145,7 +145,7 @@ export function createCombat({ cm, cast, trafficSystem, trace, fx, world }) {
       if (g.alert && (P.dead || ((d > 75 || g.lastSeen > 10) && !g.cop?.fire))) { g.alert = false; g.phase = 'idle'; g.aiming = false; }
       const engaged = (g.cop ? g.cop.fire && g.alert : g.alert) && !calm && !P.dead;
       // facing: round to the player when engaged
-      const want = engaged || g.hurtT > 0 ? Math.atan2(dxp, dzp) : g.cop?.face ?? g.heading;
+      const want = (engaged && (g.sees || !g.navDir)) || g.hurtT > 0 ? Math.atan2(dxp, dzp) : g.navDir ? Math.atan2(g.navDir.x, g.navDir.z) : g.cop?.face ?? g.heading;
       let dh = Math.atan2(Math.sin(want - g.heading), Math.cos(want - g.heading));
       g.heading += Math.max(-7 * dt, Math.min(7 * dt, dh));
       let move = 0, side = 0;
@@ -175,20 +175,41 @@ export function createCombat({ cm, cast, trafficSystem, trace, fx, world }) {
             }
           }
         } else if (g.alert && !g.sees) {
-          // lost the line: run at where they were
+          // lost the line: run round to the player (along the navmesh, round corners)
           move = 3.4;
         }
       } else if (g.phase !== 'idle') { g.phase = 'idle'; g.aiming = false; }
       if (g.cop && !engaged) { move = g.cop.move || 0; if (g.phase !== 'idle') { g.phase = 'idle'; g.aiming = false; } }
+      // where to go: the navmesh (js/navmesh.js) routes a chase, a close-up or an officer's run round buildings
+      let goal = null;
+      if (nav) {
+        if (g.alert || g.cop) nav.want(g.x, g.z, 25);
+        if (engaged && g.cover && g.coverT > 0) { g.coverT -= dt; goal = g.cover; move = 4; side = 0; if (g.coverT <= 0) g.cover = null; }
+        else if (engaged && !g.sees && move > 0) goal = P;
+        else if (engaged && move > 2) goal = P;
+        else if (g.cop && !engaged && move > 0 && g.cop.goal) goal = g.cop.goal;
+        // hurt badly: once, run to a spot out of the player's sight for a few seconds
+        if (engaged && !g.cover && !g.tookCover && g.hp < g.maxHp * 0.5 && g.sees) {
+          const c = nav.pointNear(g.x, g.z, 10, (x, z) => !los(x, groundAt(x, z) + 1.3, z, P.x, P.y + 1.2, P.z));
+          if (c) { g.cover = c; g.coverT = 4; g.tookCover = true; }
+        }
+      }
+      g.navDir = goal && move > 0 ? nav.follow(g, goal.x, goal.z, goal === P ? 2.5 : 0.6) : null;
+      if (!g.navDir && g.nav) g.nav.pts = null;
+      if (g.navDir && goal === g.cover && g.cover && Math.hypot(g.cover.x - g.x, g.cover.z - g.z) < 0.8) move = 0;
+      if (goal && !g.navDir) move = 0; // there
       // moving (not through walls)
-      const f = { x: Math.sin(g.heading), z: Math.cos(g.heading) }, r = { x: -f.z, z: f.x };
+      const f = g.navDir || { x: Math.sin(g.heading), z: Math.cos(g.heading) }, r = { x: -f.z, z: f.x };
       const vx = f.x * move + r.x * side, vz = f.z * move + r.z * side;
       const nx = g.x + vx * dt, nz = g.z + vz * dt;
       if (vx || vz) {
         if (free(nx, nz, 0.45)) { g.x = nx; g.z = nz; }
-        else if (free(nx, g.z, 0.45)) g.x = nx;
-        else if (free(g.x, nz, 0.45)) g.z = nz;
-        else g.strafe = -g.strafe;
+        else {
+          if (g.navDir) g.bumps = (g.bumps || 0) + 1; // (for checks: a step along a path that met a wall, sliding)
+          if (free(nx, g.z, 0.45)) g.x = nx;
+          else if (free(g.x, nz, 0.45)) g.z = nz;
+          else g.strafe = -g.strafe;
+        }
       }
       g.speed += (Math.hypot(vx, vz) - g.speed) * Math.min(1, dt * 6);
       g.y = groundAt(g.x, g.z);
@@ -199,6 +220,7 @@ export function createCombat({ cm, cast, trafficSystem, trace, fx, world }) {
       g.held = r2?.held || null;
       g.muzzle = r2?.muzzle ? { x: r2.muzzle.x, y: r2.muzzle.y, z: r2.muzzle.z } : null;
     }
+    nav?.update(dt);
   }
 
   /** One shot at the player from muzzle m with no gunman behind it (a drive-by from a car window, js/rival.js): the same
@@ -211,8 +233,9 @@ export function createCombat({ cm, cast, trafficSystem, trace, fx, world }) {
 
   return {
     list, spawn, spawnGroup, clear, remove, hurt, blast, update, shootFrom,
+    nav,
     get alive() { return list.filter((g) => !g.dead).length; },
     /** For checks */
-    debug() { return list.map((g) => ({ key: g.key, x: g.x, z: g.z, hp: g.hp, dead: g.dead, alert: g.alert, sees: g.sees, phase: g.phase, aiming: g.aiming, visible: g.visible, held: g.held, shots: g.shotsFired })); }
+    debug() { return list.map((g) => ({ key: g.key, x: g.x, z: g.z, hp: g.hp, dead: g.dead, alert: g.alert, sees: g.sees, phase: g.phase, aiming: g.aiming, visible: g.visible, held: g.held, shots: g.shotsFired, nav: g.nav?.mode || null, cover: !!g.cover, bumps: g.bumps || 0 })); }
   };
 }
