@@ -1404,7 +1404,7 @@ body.touch-enabled .hud-top-right { top: max(var(--edge), env(safe-area-inset-to
 body.touch-enabled .toolbar { gap: 2px; padding: 4px; }
 body.touch-enabled .time-btn,
 body.touch-enabled .time-btn.active { height: 44px; min-width: 44px; padding: 0 8px; gap: 0; }
-body.touch-enabled .tool-btn { min-width: 44px; min-height: 44px; }
+body.touch-enabled .tool-btn { min-width: 44px; min-height: 44px; padding: 9px 10px; font-size: 12px; }
 body.touch-enabled .tool-label { display: none; }
 body.touch-enabled .hud-bottom-center { bottom: max(var(--edge), env(safe-area-inset-bottom)); }
 body.touch-enabled .mode-label { display: block; font-size: 10px; }
@@ -1416,7 +1416,7 @@ body.touch-enabled .camera-switch .icon-btn { width: 44px; height: 44px; }
 body.touch-enabled .hud-bottom-left { left: max(var(--edge), env(safe-area-inset-left)); bottom: calc(max(var(--edge), env(safe-area-inset-bottom)) + 254px); max-width: calc(100% - 2 * var(--edge)); }
 body.touch-enabled .fullmap-header { top: max(var(--edge), env(safe-area-inset-top)); left: max(var(--edge), env(safe-area-inset-left)); right: max(var(--edge), env(safe-area-inset-right)); }
 body.touch-enabled .map-controls .icon-btn { width: 44px; height: 44px; }
-body.touch-enabled .pop-item { min-height: 44px; }
+body.touch-enabled .pop-item { min-height: 44px; padding: 9px 10px; font-size: 12px; }
 
 @media (max-width: 360px) {
   body.touch-enabled .toolbar { width: 194px; height: auto; flex-wrap: wrap; justify-content: center; }
@@ -1507,7 +1507,7 @@ body.touch-enabled .gp-gun .gp-icon { display: block; }
   html body.touch-enabled .gp-horn { right: calc(var(--hx) + 108px); bottom: var(--hb); width: 72px; height: 72px; }
   html body.touch-enabled .mu-touch { top: auto; right: var(--hx); bottom: calc(var(--hb) + 108px); }
   html body.touch-enabled .gp-strip { left: 140px; bottom: 100px; }
-  html body.touch-enabled .gm-skipjob { top: calc(var(--hy) + 28px); right: var(--hx); min-height: 44px; }
+  html body.touch-enabled .gm-skipjob { top: calc(var(--hy) + 28px); right: var(--hx); min-height: 44px; padding: 9px 10px; font-size: 12px; }
   html body.touch-enabled .gp-hp { bottom: calc(var(--hb) + 68px); }
 }
 /* the toolbar is wider than a 667 px phone: tighter buttons, and the brand badge steps aside */
