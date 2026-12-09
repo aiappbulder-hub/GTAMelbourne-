@@ -322,6 +322,10 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
   - Movement as in GTA: the keys go where the camera looks; jog by default, Shift to sprint, a light touch of the stick
     walks; the body turns smoothly into the direction of travel and slows into sharp turns; the camera swings round
     behind lazily.
+  - Weight (`updatePerson`): a quick first step, then the push fades with speed (about 0.8 s to a jog, 1.7 s to 90% of
+    a sprint); stops take a couple of slowing steps (a sprint stops in ~4 m); the turn rate falls with speed (a ~3 m arc
+    at a sprint); a sharp reverse at a run skids to a plant and pivots round. The gait blend follows the real speed, so
+    the feet don't skate. `tools/melbourne/test-run.cjs` measures it all (`STRICT=1` checks, `SHOTS=dir` frame strips).
   - **F** gets into your taxi or takes any car in the traffic (walking to the driver's door, the right-hand side,
     from a few metres away), and gets out again. A taken car keeps its own body and paint and stays parked where you
     leave it.

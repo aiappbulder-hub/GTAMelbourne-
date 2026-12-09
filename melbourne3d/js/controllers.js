@@ -1210,20 +1210,29 @@ class ThirdPersonControllerManager {
       } else {
         let d = moveYaw - p.heading;
         d = Math.atan2(Math.sin(d), Math.cos(d));
-        const turnRate = 11 - 5 * Math.min(1, Math.abs(p.speed) / SPRINT); // rad/s
+        const sp = Math.abs(p.speed);
+        // momentum: the faster you go the wider you turn (10 rad/s from a stand, 3 at a sprint: a ~3 m arc)
+        let turnRate = 10 - 7 * Math.min(1, sp / SPRINT); // rad/s
+        // a sharp reverse at a run: plant the feet and brake (skid), then pivot round once slow, rather than spinning on the spot
+        if (Math.abs(d) > 2.0 && sp > 3.2) p._skid = true;
+        if (p._skid && (sp < 1.4 || Math.abs(d) < 1.2)) p._skid = false;
+        if (p._skid) { turnRate = 0.6; targetSpeed = 0; }
+        else if (sp < 2) turnRate = 12; // (the pivot: slow, the body swings round quickly)
         p.heading += Math.sign(d) * Math.min(Math.abs(d), turnRate * dt);
         // slow into a sharp turn rather than skating round it
-        if (Math.abs(d) > 1.6) targetSpeed *= 0.35;
+        if (!p._skid && Math.abs(d) > 1.6) targetSpeed *= 0.35;
       }
-    }
+    } else p._skid = false;
     if (this.aiming) {
       let d = this.aimYaw - p.heading;
       d = Math.atan2(Math.sin(d), Math.cos(d));
       p.heading += Math.sign(d) * Math.min(Math.abs(d), 14 * dt);
     }
-    const speedUp = targetSpeed > Math.abs(p.speed);
-    const rate = speedUp ? (targetSpeed > JOG + 0.1 ? 6.5 : 9) : 13;
     const cur = Math.abs(p.speed);
+    const speedUp = targetSpeed > cur;
+    // Weight: a quick first step (7 m/s/s), then the push fades as the legs come up to speed (about 1 s to a jog, 2 to a full
+    // sprint); stopping takes a couple of slowing steps (10 m/s/s, a sprint stops in ~4 m), a skid bites harder. Aiming stays snappy
+    const rate = this.aiming ? (speedUp ? 9 : 13) : speedUp ? 7 - 4.2 * Math.min(1, cur / SPRINT) : p._skid ? 15 : 10;
     const next = cur + Math.max(-rate * dt, Math.min(rate * dt, targetSpeed - cur));
     p.speed = next;
     let dirX = Math.sin(p.heading), dirZ = Math.cos(p.heading);
