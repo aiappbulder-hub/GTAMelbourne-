@@ -381,8 +381,13 @@ body.door-scene .intro-skip, body.door-scene .in-prompt { display: none !importa
       const u = dx * door.t.x + dz * door.t.z, v = dx * door.n.x + dz * door.n.z;
       const fx = Math.sin(p.heading), fz = Math.cos(p.heading);
       const facing = -(fx * door.n.x + fz * door.n.z);
-      into = u > zone.u0 && u < zone.u1 && v > 0.1 && v < zone.v && Math.abs(p.speed) > 0.5 && facing > 0.55;
+      // really moving into it (the ground covered, not only the controller's speed: pressed against a wall, or just put
+      // somewhere, is not walking in)
+      const mx = state.px === undefined || dt <= 0 ? 0 : (p.position.x - state.px) / dt, mz = state.px === undefined || dt <= 0 ? 0 : (p.position.z - state.pz) / dt;
+      const inward = -(mx * door.n.x + mz * door.n.z);
+      into = u > zone.u0 && u < zone.u1 && v > 0.1 && v < zone.v && Math.abs(p.speed) > 0.5 && facing > 0.55 && inward > 0.4 && Math.hypot(mx, mz) < 12;
     }
+    state.px = p.position.x; state.pz = p.position.z;
     state.dwell = into ? (state.dwell || 0) + dt : 0;
     return state.dwell > 0.18;
   }
