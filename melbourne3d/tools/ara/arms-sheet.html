@@ -1,0 +1,104 @@
+<!doctype html>
+<meta charset="utf-8"><title>Player arms and weapon holds sheet</title>
+<style>body{margin:0;background:#666}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.webgpu.js","three/webgpu":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.webgpu.js","three/tsl":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.tsl.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
+<script type="module">
+// The player (js/people.js posePlayer, the Ara body) on a grey floor, driven as js/gameplay.js drives it (a fake controller), with
+// close cameras on the upper body: for checking how the arms, hands and guns look (tools/melbourne/arms-sheet.cjs).
+//   await page.evaluate(() => window.sheet(rows, title))
+// rows: [{ label, weapon ('pistol' | 'uzi' | ... | null for unarmed), speed: [[t, v]], aim: [[t, bool]], fire: [t...], pitch,
+//          who (a hostile's model id, drawn by setGunman instead of the player), reload: [start s, seconds], yawOff (the aim this far left of the body, rad),
+//          shots: [{ t, view: 'front' | 'side' | 'left' | 'back' | 'q' (front three-quarter, gun side) | 'over' (behind the right shoulder), d }] }]
+import * as THREE from 'three/webgpu';
+import { createCast } from '../../js/people.js';
+const W = +(new URLSearchParams(location.search).get('w') || 220), H = Math.round(W * 1.25);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x9aa6b2);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x555048, 1.5));
+const sun = new THREE.DirectionalLight(0xfff4e0, 2.4); sun.position.set(3, 6, 4); scene.add(sun);
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshBasicMaterial({ color: 0x6a6a6a })); floor.rotation.x = -Math.PI / 2; scene.add(floor);
+const grid = new THREE.GridHelper(400, 400, 0x777777, 0x727272); grid.position.y = 0.002; scene.add(grid);
+const renderer = new THREE.WebGPURenderer({ antialias: true, forceWebGL: true });
+renderer.setPixelRatio(1);
+renderer.setSize(W, H);
+await renderer.init();
+const cam = new THREE.PerspectiveCamera(30, W / H, 0.05, 80);
+const person = { position: new THREE.Vector3(0, 0, 0), heading: 0, speed: 0, verticalVel: 0 };
+const cm = { activeMode: 'person', entities: { person }, getGroundHeight: () => 0 };
+const cast = createCast({ scene, controllerManager: cm });
+window.cast = cast;
+const dt = 1 / 30;
+window.load = async (ids = ['Male_Adult_04']) => {
+  for (const id of ids) for (let i = 0; i < 300 && !cast.setGunman('probe', id, { x: 0, y: -50, z: 0, heading: 0, speed: 0, weapon: 'pistol', dt }); i++) await new Promise((r) => setTimeout(r, 100));
+  cast.setGunman('probe', 'x', null);
+  for (let i = 0; i < 600 && !(cast.ready && cast.actor('player')); i++) { cast.posePlayer(dt); await new Promise((r) => setTimeout(r, 100)); }
+  return !!cast.actor('player');
+};
+const out = document.createElement('canvas');
+document.body.appendChild(out);
+const at = (list, t, d) => { let v = d; for (const [tt, x] of list || []) if (t >= tt - 1e-6) v = x; return v; };
+window.sheet = async (rows, title = '') => {
+  const cols = Math.max(...rows.map((r) => r.shots.length)), top = 22;
+  out.width = cols * W; out.height = top + rows.length * H;
+  const g = out.getContext('2d');
+  g.fillStyle = '#444'; g.fillRect(0, 0, out.width, out.height);
+  g.font = '13px sans-serif'; g.fillStyle = '#fff'; g.fillText(title, 6, 16);
+  const ms = [];
+  for (let r = 0; r < rows.length; r++) {
+    const row = rows[r];
+    // a fresh start: the player at the origin facing +z, unarmed and still, for a second
+    person.position.set(0, 0, 0); person.heading = 0; person.speed = 0;
+    let t = -1.2, fi = 0, fireT = row.fire || [];
+    const step = () => {
+      const v = t < 0 ? 0 : at(row.speed, t, 0), aim = t < 0 ? false : at(row.aim, t, false);
+      person.speed = v; person.heading = row.heading || 0;
+      person._strafeX = Math.sin(person.heading); person._strafeZ = Math.cos(person.heading);
+      person.position.x += Math.sin(person.heading) * v * dt; person.position.z += Math.cos(person.heading) * v * dt;
+      let kick = false;
+      while (fi < fireT.length && fireT[fi] <= t + 1e-6) { kick = true; fi++; }
+      const armed = !!row.weapon && t > -1.0;
+      cast.setPlayerWeapon({ id: row.weapon || 'pistol', armed, aiming: aim, yaw: person.heading + (row.yawOff || 0), pitch: row.pitch || 0, kick, reload: row.reload ? Math.max(0, Math.min(0.999, (t - row.reload[0]) / row.reload[1])) * (t > row.reload[0] ? 1 : 0) : 0 });
+      const t0 = performance.now();
+      if (row.who) {
+        // a hostile (js/combat.js's setGunman) instead of the player: row.who is the model id
+        cm.activeMode = 'car'; cast.posePlayer(dt); cm.activeMode = 'person';
+        cast.setGunman('sheet', row.who, { x: person.position.x, y: 0, z: person.position.z, heading: person.heading, speed: person.speed, weapon: row.weapon || 'pistol',
+          armed: !!row.weapon, aiming: aim, yaw: person.heading + (row.yawOff || 0), pitch: row.pitch || 0, fire: kick, dt });
+      } else { cast.setGunman('sheet', 'x', null); cast.posePlayer(dt); }
+      cast.tick(dt);
+      ms.push(performance.now() - t0);
+      t += dt;
+    };
+    for (let c = 0; c < row.shots.length; c++) {
+      const s = row.shots[c];
+      while (t < s.t - 1e-6) step();
+      const P = person.position, h = person.heading;
+      const fw = new THREE.Vector3(Math.sin(h), 0, Math.cos(h)), rt = new THREE.Vector3(-Math.cos(h), 0, Math.sin(h));
+      const d = s.d || 2.7, y = s.y ?? 1.15;
+      const dir = { front: fw.clone(), back: fw.clone().negate(), side: rt.clone(), left: rt.clone().negate(),
+        q: fw.clone().add(rt).normalize(), over: fw.clone().negate().multiplyScalar(1).add(rt.clone().multiplyScalar(0.55)).normalize(),
+        ql: fw.clone().sub(rt).normalize() }[s.view || 'front'];
+      if (s.focus) {
+        // close on a hand: s.focus 'R' or 'L'
+        const pl = cast.actor(row.who ? 'sheet' : 'player'), hb = pl.root.getObjectByName(s.focus === 'L' ? 'LeftHand' : 'RightHand') || pl.root.getObjectByName(s.focus === 'L' ? 'Bip01_L_Hand' : 'Bip01_R_Hand');
+        const T = hb.getWorldPosition(new THREE.Vector3());
+        cam.position.copy(T).addScaledVector(dir, s.d || 0.7).add(new THREE.Vector3(0, s.up || 0.1, 0));
+        cam.lookAt(T);
+      } else {
+        cam.position.set(P.x, y + (s.up || 0.15), P.z).addScaledVector(dir, d);
+        cam.lookAt(P.x + (s.view === 'over' ? fw.x * 1.5 : 0), y, P.z + (s.view === 'over' ? fw.z * 1.5 : 0));
+      }
+      await new Promise((res) => requestAnimationFrame(res));
+      renderer.render(scene, cam);
+      const x = c * W, yy = top + r * H;
+      g.drawImage(renderer.domElement, x, yy);
+      g.fillStyle = '#000a'; g.fillRect(x, yy + H - 18, W, 18); g.fillStyle = '#fff'; g.font = '11px sans-serif';
+      g.fillText(`${c === 0 ? row.label + ' ' : ''}${s.view || 'front'} t${t.toFixed(2)}`, x + 3, yy + H - 5);
+      g.strokeStyle = '#222'; g.strokeRect(x + 0.5, yy + 0.5, W - 1, H - 1);
+    }
+  }
+  ms.sort((a, b) => a - b);
+  return { median: ms[ms.length >> 1], p95: ms[Math.floor(ms.length * 0.95)] };
+};
+window.__ready = true;
+</script>
