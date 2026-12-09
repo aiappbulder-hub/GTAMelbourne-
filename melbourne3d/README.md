@@ -431,6 +431,17 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
   was drawn across the bridges' roads and rails). `NOCLIP=1` runs the probe as a browser without `EXT_clip_control`
   (no reversed depth buffer, 24-bit depth instead): a logarithmic depth buffer there turned a view from inside a building
   black in a test, so it is not switched on.
+  Flinders St: the street had no z-fighting left (probe along it from Spencer to Spring St, at car and foot
+  height and from above: 0-14 px per view, 0-33 without `EXT_clip_control`); its flicker was High's TRAA. Three's
+  instanced meshes take their motion from last frame's matrix in the same slot, and several systems re-packed their
+  slots: the building details (`js/buildings.js`: cornices, awnings, shop signs, HVAC, water towers, sheds) were
+  re-sorted by distance every 18 m, so every one in view got another's motion for a frame and the street flashed; the
+  traffic's bodies shifted a slot whenever a car crossed the near/far distance, and the contact shadows whenever any car
+  appeared. All now keep their slots (items that leave are zero-scaled in place). `tools/melbourne/probe-toggle.cjs`
+  moves along a path and counts slot swaps (slots whose instance jumps over 12 m in a frame) and meshes that blink:
+  Flinders St from Elizabeth St to Swanston St, 10,303 building-detail swaps -> 0, traffic 1,487 -> 278 (wheels,
+  lightbars and buses still re-pack). `probe-flicker.cjs` takes `REL=1` (heights above the ground), `TIME`, `LUM`
+  (threshold), `TOGGLE=1` (per-frame state at a still camera) and `GPU=1` (the WebGPU backend on SwiftShader).
 - **Landmarks** (`js/melbourne-landmarks.js`): the old game's models of Eureka, St Paul's,
   the MCG, Parliament, the Exhibition Building, the Shrine, the Arts Centre spire, Rialto and Fed Square, sized to the
   real buildings. **Flinders Street Station** has its own model (`assets/landmarks/flinders-station.glb`, 0.7 MB) built on
