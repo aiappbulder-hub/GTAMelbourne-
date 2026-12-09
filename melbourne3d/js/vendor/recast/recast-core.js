@@ -1,3 +1,5 @@
+// @recast-navigation/core 0.44.0 (MIT, Isaac Mason; LICENSE beside this file), vendored for GTA Melbourne: the one change
+// is the dynamic import of @recast-navigation/wasm, pointed at the local ./recast-navigation.wasm.js.
 const instances = ['Recast', 'Detour', 'DetourNavMeshBuilder', 'DetourTileCacheBuilder', 'NavMeshImporter', 'NavMeshExporter', 'CrowdUtils', 'ChunkyTriMeshUtils', 'RecastDebugDraw', 'DetourDebugDraw'];
 const classes = ['rcConfig', 'rcContext', 'dtNavMeshParams', 'dtNavMeshCreateParams', 'RecastLinearAllocator', 'RecastFastLZCompressor', 'rcChunkyTriMesh', 'dtTileCacheParams', 'dtTileCacheLayerHeader', 'Vec3', 'BoolRef', 'IntRef', 'UnsignedIntRef', 'UnsignedCharRef', 'UnsignedShortRef', 'FloatRef', 'IntArray', 'UnsignedIntArray', 'UnsignedCharArray', 'UnsignedShortArray', 'FloatArray'];
 /**

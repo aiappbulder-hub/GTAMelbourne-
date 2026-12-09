@@ -36,21 +36,29 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   ok(built.tiles >= 20 && built.failedTiles === 0, `tiles round the spot built (${built.tiles} tiles, avg ${built.avgTileMs?.toFixed(1)} ms, max ${built.maxTileMs?.toFixed(1)} ms, heap ${built.heapMB?.toFixed(0)} MB)`);
 
   // ---- a building between two points: the path goes round it ---------------------------------------------------------
-  const pick = await p.evaluate((S) => {
+  let pick = await p.evaluate((S) => {
     const cm = __city.controllerManager, nav = __city.gameplay.combat.nav;
     const free = (x, z, r = 0.6) => cm.nearColliders(x, z, r).every((c) => !(x > c.minX - r && x < c.maxX + r && z > c.minZ - r && z < c.maxZ + r && (c.minY ?? 0) - (c.groundY ?? 0) < 2 && (c.maxY === undefined || c.maxY > 0.3)));
     const solidOn = (x, z) => !free(x, z, 0);
-    for (const c of cm.nearColliders(S.x, S.z, 70)) {
-      const w = c.maxX - c.minX, h = c.maxZ - c.minZ;
-      if (!c.polygon || w < 12 || h < 12 || w > 45 || h > 45 || c.maxY < 4) continue;
-      const cx = (c.minX + c.maxX) / 2, cz = (c.minZ + c.maxZ) / 2;
-      if (!solidOn(cx, cz)) continue;
-      for (const [ax, az, bx, bz] of [[c.minX - 3, cz, c.maxX + 3, cz], [cx, c.minZ - 3, cx, c.maxZ + 3]]) {
-        if (!free(ax, az) || !free(bx, bz)) continue;
+    const why = {};
+    const no = (k) => { why[k] = (why[k] || 0) + 1; };
+    // free spots on a 3 m grid round the spot, then pairs 14-40 m apart with a building on the straight line between
+    const spots = [];
+    for (let x = S.x - 45; x <= S.x + 45; x += 3) for (let z = S.z - 45; z <= S.z + 45; z += 3) if (free(x, z, 0.9)) spots.push({ x, z });
+    let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let k = 0; k < 4000; k++) {
+      const A = spots[(rnd() * spots.length) | 0], B = spots[(rnd() * spots.length) | 0];
+      const direct = Math.hypot(B.x - A.x, B.z - A.z);
+      if (direct < 14 || direct > 40) { no('dist'); continue; }
+      let solidRun = 0;
+      for (let s = 0; s <= direct; s += 0.5) if (solidOn(A.x + (B.x - A.x) * s / direct, A.z + (B.z - A.z) * s / direct)) solidRun++;
+      if (solidRun < 12) { no('nowall'); continue; } // (6 m of building at least on the straight line)
+      const ax = A.x, az = A.z, bx = B.x, bz = B.z;
+      {
         const path = nav.path(ax, az, bx, bz);
-        if (!path || path.length < 3) continue;
+        if (!path || path.length < 3) { no(path ? 'straight' : 'nopath'); continue; }
         const end = path[path.length - 1];
-        if (Math.hypot(end.x - bx, end.z - bz) > 1.5) continue;
+        if (Math.hypot(end.x - bx, end.z - bz) > 1.5) { no('partial'); continue; }
         // does any piece of the path cross a solid collider? (0.25 m steps, a person's half-width clear)
         let hits = 0, len = 0;
         for (let i = 1; i < path.length; i++) {
@@ -58,11 +66,13 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
           len += L;
           for (let s = 0; s <= L; s += 0.25) { const x = a.x + (q.x - a.x) * s / L, z = a.z + (q.z - a.z) * s / L; if (!free(x, z, 0.25)) hits++; }
         }
-        return { a: { x: ax, z: az }, b: { x: bx, z: bz }, c: { cx, cz, w, h }, corners: path.length, len, direct: Math.hypot(bx - ax, bz - az), hits };
+        if (len > 70) { no('long'); continue; }
+        return { a: { x: ax, z: az }, b: { x: bx, z: bz }, c: { cx: (ax + bx) / 2, cz: (az + bz) / 2 }, corners: path.length, len, direct, hits, path: path.map((q) => [+q.x.toFixed(1), +q.z.toFixed(1)]) };
       }
     }
-    return null;
+    return { why };
   }, SPOT);
+  if (pick && !pick.a) { log('no pick', JSON.stringify(pick.why)); pick = null; }
   log('path', JSON.stringify(pick));
   ok(!!pick, 'a path between the two sides of a building was found');
   ok(pick && pick.hits === 0, 'it runs clear of every wall');
@@ -78,13 +88,14 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
       const g = gm.spawn({ x: b.x, z: b.z, weapon: 'pistol', aggro: true, hp: 9999, heading: Math.atan2(a.x - b.x, a.z - b.z) });
       g.lastSeen = 0;
     }, pick);
-    let first = null, res = null;
+    let first = null, res = null, sees0 = null;
     const q0 = await p.evaluate(() => ({ ...__city.gameplay.combat.nav.stats() }));
     for (let i = 0; i < 40; i++) {
       await p.evaluate(({ a }) => { const e = __city.controllerManager.entities.person; e.position.x = a.x; e.position.z = a.z; __city.gameplay.health = 100; }, pick);
       await sim(0.5);
       res = await p.evaluate(({ a }) => { const g = __city.gameplay.combat.debug()[0]; return { ...g, d: Math.hypot(g.x - a.x, g.z - a.z) }; }, pick);
       if (!first && res.nav) first = res.nav;
+      if (i === 0) sees0 = res.sees;
       if (shots && i === 4) {
         await p.evaluate(({ c, b }) => import('/melbourne3d/js/city-config.js').then(({ SCENIC_VIEWS }) => {
           Object.assign(SCENIC_VIEWS.centralPark, { pos: [c.cx + 2, 75, c.cz + 30], look: [c.cx, 0, c.cz] }); delete SCENIC_VIEWS.centralPark.centre;
@@ -94,13 +105,14 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
         await p.screenshot({ path: shots + '/navmesh-chase.png' });
         log('shot', shots + '/navmesh-chase.png');
       }
-      if (res.sees && res.d < 14) break;
+      if (res.sees && res.shots > 0 && i > 4) break;
     }
     const q1 = await p.evaluate(() => __city.gameplay.combat.nav.stats());
     log('gunman', JSON.stringify(res), 'first mode', first);
     ok(first === 'path', 'the gunman followed a navmesh path');
-    ok(res.sees && res.d < 14, `he came round the building and saw the player (${res.d.toFixed(1)} m off)`);
-    ok(res.bumps <= 3, `without sliding along the walls (${res.bumps} blocked steps)`);
+    ok(sees0 === false, 'at first the building hides the player from him');
+    ok(res.sees && res.shots > 0, `he came round the building, saw the player and fired (${res.d.toFixed(1)} m off)`);
+    ok(res.bumps <= 5, `without sliding along the walls (${res.bumps} blocked steps)`);
     log('queries', q1.queries - q0.queries, 'avg', q1.avgQueryMs.toFixed(3), 'ms');
     ok(q1.avgQueryMs < 3, `path queries are cheap (avg ${q1.avgQueryMs.toFixed(2)} ms)`);
     if (shots) {

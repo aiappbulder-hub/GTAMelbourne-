@@ -156,7 +156,8 @@ export function createNavigation({ cm, scene }) {
       pmesh = R.allocPolyMesh();
       if (!R.buildPolyMesh(ctx, cset, cfg.maxVertsPerPoly, pmesh)) throw new Error('polymesh');
       dmesh = R.allocPolyMeshDetail();
-      if (!R.buildPolyMeshDetail(ctx, pmesh, chf, 0, cfg.detailSampleMaxError * CH, dmesh)) throw new Error('detail');
+      // (2 m height samples: a sample distance of 0 reads out of bounds in this WASM build)
+      if (!R.buildPolyMeshDetail(ctx, pmesh, chf, 2, CH, dmesh)) throw new Error('detail');
       if (pmesh.npolys() > 0) {
         for (let i = 0; i < pmesh.npolys(); i++) if (pmesh.areas(i) === WALK) { pmesh.setAreas(i, 0); pmesh.setFlags(i, 1); }
         const p = new R.NavMeshCreateParams();

@@ -347,6 +347,17 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
     a car; a shot hurts only if the traced bullet really passes through you. He stops when you are dead, 75 m away or out of
     sight for 10 s, and while a cut scene or choice is up. The Kestrel watchers and police stay as they were (the
     watchers fail the job on gunfire; the police are off during a job and have no foot officers with guns).
+  - **Navmesh** (`js/navmesh.js`, Recast/Detour through recast-navigation-js, vendored in `js/vendor/recast/`): gunmen,
+    officers on foot and Snake's gunman find their way round buildings instead of walking into walls. A hostile who loses
+    sight of you runs round the corner after you, one closing up from far off takes a path, officers run to you and back
+    to their car along paths, and a gunman hurt below half health once runs to a spot out of your sight for a few seconds.
+    The navmesh is tiled (24 m tiles, 0.25 m cells) and built lazily round the fight from the ground (`getGroundHeight`
+    on a 1 m grid, water cut out) and the static colliders (`nearColliders`: building outlines and boxes as flat lids the
+    Recast filters then leave out), 3 ms of building a frame, nearest first, at most 300 tiles kept. A tile takes about
+    3-7 ms (the first ~50 ms while the WASM warms up), the ~60 tiles round a fight ~0.3 s in all; a path query ~1 ms,
+    rationed to 6 a frame, each agent re-pathing every 1-1.5 s, when its goal moves or when it is stuck. The WASM
+    (130 KB gzipped, its 64 MB heap) loads only when the first gunman wants a path; if it fails the AI walks straight lines
+    as before. `?navmesh` draws the built tiles (green) and each agent's path (yellow). Check: `tools/melbourne/test-navmesh.cjs`.
   - **Health and dying**: 100 health, bar above the weapon panel; a hit takes 4-14; 6 s without one and it comes back at 5 a second.
     At 0: WASTED, a fade, then you wake up fit: on a job the job fails and you are back at its start marker; otherwise
     where you fell, 8% poorer (up to $500), the police off you.

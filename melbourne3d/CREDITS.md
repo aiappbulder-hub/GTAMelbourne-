@@ -1,5 +1,15 @@
 # Credits
 
+## Navigation meshes (js/vendor/recast/, js/navmesh.js)
+
+recast-navigation-js 0.44.0 (https://github.com/isaac-mason/recast-navigation-js), MIT, Copyright 2025 Isaac Mason
+(licence text in `js/vendor/recast/LICENSE`), a WebAssembly port of Recast & Detour
+(https://github.com/recastnavigation/recastnavigation, zlib licence, Copyright 2009 Mikko Mononen; its notice is kept at the
+top of `recast-navigation.wasm.js`). Vendored from npm: `@recast-navigation/core`'s ESM build (`recast-core.js`, its one
+dynamic import pointed at the local file) and `@recast-navigation/wasm`'s WASM build (`recast-navigation.wasm.js` and
+`.wasm`, unchanged). The per-tile build in `js/navmesh.js` follows `@recast-navigation/generators`'
+`generateTileNavMeshData` (MIT) with the game's own area marking.
+
 ## PBR textures (assets/pbr/)
 
 All CC0 1.0 (public domain) from ambientCG (https://ambientcg.com), 1K-JPG downloads, resized to 512 px and
