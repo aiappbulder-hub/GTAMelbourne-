@@ -186,6 +186,22 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
   and you play for your own cash: blackjack (hit F, stand G, double D; 3 to 2, dealer stands on 17), roulette (1-5: red,
   black, odd, even, zero at 35 to 1), baccarat (1-3: player, banker at 0.95, tie at 8 to 1) and the pokies (F spins).
   Up/Down changes the bet ($10 to $5,000), Esc stands up. Test: `tools/melbourne/test-casino.cjs`.
+- **The Eureka penthouse** (`js/penthouse.js`): lobby doors with a canopy and an EUREKA sign on the tower's Riverside Quay
+  face (also in the teleport list as Eureka Tower). **F** (or **E**) there rides the lift up (a fade with the floors counting) to a two-level
+  apartment built where it really is, at the top of the tower 268 m up, so its floor-to-ceiling glass looks out over the
+  rendered city, the Yarra and the bay; **F** at the brass lift doors inside rides back down. A double-height living room
+  (warm oak floors, a cove-lit 7.4 m ceiling, black mullions), a sunken lounge with a modular U sofa, rug, marble coffee
+  table, an arc lamp and a 110-inch TV on a nero marble wall (the footy on); a dining table for eight under a linear pendant;
+  an open kitchen (waterfall marble island with four stools and brass pendants, a 6 m wall of pantry, ovens and bench); a
+  home bar with a lit back bar; a floating oak stair with glass balustrades up to the mezzanine: the master bedroom (king
+  bed, lamps), a walk-in robe and a marble bathroom with a freestanding bath facing the bay; paintings, fiddle-leaf figs
+  and plants; and a west terrace with a lit plunge pool and sun loungers. The furniture is modelled with Forma
+  (`tools/forma/penthouse/*.forma`, `bash tools/forma/penthouse/build.sh` writes `assets/penthouse/*.glb`; about 42k
+  triangles, merged into one mesh per material). The shell's light is baked twice (daylight, and the lamps after dark)
+  and mixed with the night; the furniture is lit by the sun and sky and glows warm after dark. While you are inside, the
+  tower's model is swapped for a copy cut under the floor; its collider stops under the floor and starts again over the
+  roof. Layered floors (lounge, stair, mezzanine), solid walls, glass, balustrades and furniture; the camera is pulled in
+  front of any wall, glass or slab between it and you. Test: `tools/melbourne/test-penthouse.cjs`.
 - **The House Always Wins** (job B5, Act II): Ruby's casino heist. Meet her and Davo on the Southbank promenade outside
   Crown, go in, sit at the baccarat table while the cameras swing, open Vellacott's box behind the cashier's cage, then the
   alarm goes (the floor pulses red): out through the doors, take a car, lose the police car and get the bag to the Quiet

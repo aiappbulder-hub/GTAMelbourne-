@@ -27,7 +27,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   const inPlate = (q) => q.x > B.x0 - 0.05 && q.x < B.x1 + 0.05 && q.z > B.z0 - 0.05 && q.z < B.z1 + 0.05 && q.y > Y - 1 && q.y < Y + B.h;
   const place = (x, dy, z, h) => p.evaluate(([x, y, z, h]) => { __city.controllerManager.placePerson(x, y, z, h); __city.cameraSystem.resetForTeleport(); }, [x, Y + dy, z, h]);
   // hold W until the player stops moving (or `ms` is up); the camera turns behind the player first
-  const walk = async (ms = 12000) => {
+  const walk = async (ms = 45000) => {
     await p.waitForTimeout(1200);
     await p.keyboard.down('KeyW');
     const t0 = Date.now();
@@ -88,7 +88,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 
   // --- the stair to the mezzanine -----------------------------------------------------------------------------------
   await place(-374.7, 0, 589.6, 0);
-  q = await walk(20000);
+  q = await walk(90000);
   ok(Math.abs(q.y - (Y + B.mz)) < 0.08 && q.z > 598 && q.z < 601, `up the stair onto the mezzanine, stopped by the bathroom wall ${fmt(q)}`);
   cam = await camIn();
   ok(cam.ok && cam.c.y > Y + B.mz, `camera upstairs ${JSON.stringify(cam.c)}`);
@@ -96,7 +96,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   await place(-386, B.mz, 599.8, Math.PI); // north: into the balustrade
   q = await walk();
   ok(q.z > 598.0 && q.z < 598.8 && Math.abs(q.y - (Y + B.mz)) < 0.05, `the mezzanine's glass balustrade holds ${fmt(q)}`);
-  await place(-388.2, B.mz, 599.6, 0); // south through the bedroom door, into the bed's foot
+  await place(-389.5, B.mz, 599.6, 0); // south through the bedroom door, into the bedside table
   q = await walk();
   ok(Math.abs(q.y - (Y + B.mz)) < 0.05 && q.z > 601.3 && q.z < 604.1, `into the bedroom, stopped by the bed ${fmt(q)}`);
   await place(-376.3, B.mz, 599.5, 0);

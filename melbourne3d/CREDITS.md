@@ -189,3 +189,12 @@ Melbourne Town Hall, Southern Cross Station's roof, St Patrick's Cathedral, Marv
 Coop's Shot Tower, Federation Square and Rod Laver Arena; scripts in `tools/forma/landmarks/`, the last four written out by the
 `gen_*.py` beside them from the OpenStreetMap outlines and the game's terrain). Only the tool was used (no Forma code is in the game); the source scripts are in
 `tools/forma/*.forma`, and `forma eval --scene --out ../../assets/casino/<name>.glb <name>.forma` rebuilds each one.
+
+## Eureka penthouse furniture (assets/penthouse/)
+
+Also modelled for this game with **Forma** (https://github.com/wrong-nebula/forma, GPL-3.0): the modular sofa, coffee
+table, TV and credenza, dining table and chairs, linear and dome pendants, kitchen island, kitchen wall, counter stools,
+home bar, king bed with bedside lamps, walk-in robe, freestanding bath, double vanity, arc lamp, lounge chair, fiddle-leaf
+fig, bowl plant and sun lounger. Only the tool was used (no Forma code is in the game); the scripts are in
+`tools/forma/penthouse/*.forma` and `tools/forma/penthouse/build.sh` rebuilds them. The penthouse's textures (oak, marble,
+pavers, rug, paintings, the TV picture) are drawn in code (`js/penthouse.js`).
