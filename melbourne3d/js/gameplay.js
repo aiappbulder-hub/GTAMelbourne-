@@ -120,6 +120,13 @@ body.touch-enabled .gp-weapon { display: none; }
 .gp-hp span { position: absolute; left: 6px; top: 0; font: 800 9px/14px Inter, sans-serif; letter-spacing: .12em; color: #fff; text-shadow: 0 1px 2px #000; }
 .gp-hp.low i { background: linear-gradient(#ff2a1a, #a00); }
 .gp-hp[hidden] { display: none; }
+/* the shield: a blue bar just above the health bar (blue, as GASShooter's shield) */
+.gp-shield { position: fixed; left: 50%; bottom: 94px; transform: translateX(-50%); width: min(220px, 70vw); height: 8px; z-index: 30; border-radius: 4px; background: rgba(10,12,16,.72); border: 1px solid rgba(255,255,255,.25); overflow: hidden; pointer-events: none; }
+.gp-shield i { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; background: linear-gradient(#5ab4ff, #1f6fd1); transition: width .12s; }
+.gp-shield[hidden] { display: none; }
+.gp-headshot { position: fixed; left: 50%; top: 40%; transform: translate(-50%, 0); z-index: 31; font: 900 15px/1 Inter, sans-serif; letter-spacing: .2em; color: #ff2a1a; text-shadow: 0 1px 3px #000; pointer-events: none; opacity: 0; transition: opacity .15s; }
+.gp-headshot.on { opacity: 1; }
+.gp-cross.head::before { background: linear-gradient(45deg, transparent 42%, #ffd23f 42%, #ffd23f 58%, transparent 58%), linear-gradient(-45deg, transparent 42%, #ffd23f 42%, #ffd23f 58%, transparent 58%); }
 .gp-hurt { position: fixed; inset: 0; z-index: 28; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at center, rgba(180,0,0,0) 45%, rgba(180,0,0,.75) 100%); }
 .gp-wasted { position: fixed; inset: 0; z-index: 60; pointer-events: none; opacity: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
   background: radial-gradient(ellipse at center, rgba(40,0,0,.55), rgba(0,0,0,.92)); }
@@ -769,6 +776,11 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
   let armed = true;
   let wi = 0;
   const ammo = WEAPONS.map((w) => w.mag);
+  // Spread bloom (weapons.js `bloom`, `aimMod`): `bloom` is the extra spread (radians) built up by shots in a row; it fades
+  // back to 0 in BLOOM_FADE s once the player has stopped firing for 1.5 shots' time. Headshots: a player's bullet through
+  // a hostile's head does HEADSHOT_MULT x (GASShooter's GSDamageExecutionCalc). Both after tranek/GASShooter (MIT).
+  const BLOOM_FADE = 0.4, HEADSHOT_MULT = 1.5;
+  let bloom = 0, headshots = 0, headshotT = 0;
   let lastShot = null, hitMarkT = 0, cooldown = 0, reloading = 0, triggerHeld = false, aimHeld = false, raisedT = 0;
   let lockTarget = null, cycleTarget = false, freeYaw = null, freePitch = 0, armPitch = 0, armYaw = null, lastFireT = -1, aimFrame = 0;
   // Mouse aim: holding aim captures the mouse (pointer lock) and moving it turns the aim; letting go frees it
@@ -1218,6 +1230,13 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     bang: (kind, dist = 0) => bang(kind, dist)
   };
 
+  // a headshot: the crosshair's marker turns gold and HEADSHOT flashes
+  function headshot() {
+    headshots++;
+    headshotT = 0.6;
+    elHeadshot.classList.add('on');
+    elCross.classList.add('head');
+  }
   function fire() {
     if (missionSystem?.busy || document.body.classList.contains('cutscene') || document.body.classList.contains('cinematic')) return; // no shooting in a cut scene, the intro, or with a choice up
     if (seq || dying) return; // (getting into a car: both hands busy)
@@ -1277,7 +1296,9 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     if (haveAim) { dir.set(aimPt.x - mx, aimPt.y - my, aimPt.z - mz); if (dir.lengthSq() < 0.25) dir.set(Math.sin(yaw), 0, Math.cos(yaw)); }
     dir.normalize();
     // the spread: an aimed single shot after a pause goes exactly where the crosshair is; held or rapid fire spreads
-    const spread = aimHeld && w.pellets === 1 && clock - lastFireT > w.rate * 1.6 ? 0 : w.spread;
+    const pinned = aimHeld && w.pellets === 1 && clock - lastFireT > w.rate * 1.6;
+    const spread = pinned ? 0 : (w.spread + bloom) * (aimHeld ? w.aimMod ?? 1 : 1);
+    if (w.bloom) bloom = Math.min(w.bloom.max, bloom + w.bloom.inc); // (this shot's bloom shows in the next one)
     lastFireT = clock;
     const baseYaw = Math.atan2(dir.x, dir.z), basePitch = Math.asin(Math.max(-1, Math.min(1, dir.y)));
     const kick = w.kick ?? (w.id === 'shotgun' ? 0.05 : 0.012);
@@ -1302,9 +1323,12 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
       if (hit.kind === 'ped') {
         hitKind = 'ped';
         if (!hit.p.dead) { trafficSystem.killPed(hit.p, pp.x, pp.z); wanted?.crime('kill', hit.p.x, hit.p.z); }
+        if (hit.part === 'head') headshot();
       } else if (hit.kind === 'gunman') {
         hitKind = 'ped';
-        combat.hurt(hit.g, w.dmg, pp.x, pp.z);
+        const head = hit.part === 'head';
+        combat.hurt(hit.g, w.dmg * (head ? HEADSHOT_MULT : 1), pp.x, pp.z);
+        if (head) headshot();
       } else if (hit.kind === 'car') {
         hitKind = hitKind || 'car';
         if (w.pellets === 1 || !shotAt.has(hit.v)) trafficSystem.shootCar(hit.v);
@@ -1472,6 +1496,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     wi = i;
     armed = true;
     reloading = 0;
+    bloom = 0; // (a fresh weapon: no bloom)
     cooldown = Math.max(cooldown, 0.3); // (the draw)
     bang('draw');
     drawHud();
@@ -1493,13 +1518,24 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
   const elHp = div('gp-hp');
   elHp.innerHTML = '<i></i><span>HEALTH</span>';
   const elHpFill = elHp.firstChild;
+  // The shield (GASShooter's Shield / MaxShield / ShieldRegenRate): hits spend it before health; SHIELD_DELAY s after the
+  // last hit it refills at SHIELD_REGEN a second. Refilled with health on respawn.
+  const SHIELD_MAX = 50, SHIELD_DELAY = 4, SHIELD_REGEN = 10;
+  let shield = SHIELD_MAX, shieldShown = -1;
+  const elShield = div('gp-shield');
+  elShield.innerHTML = '<i></i>';
+  const elShieldFill = elShield.firstChild;
+  const elHeadshot = div('gp-headshot');
+  elHeadshot.textContent = 'HEADSHOT';
   const elHurt = div('gp-hurt');
   const elWasted = div('gp-wasted');
   elWasted.innerHTML = '<b>WASTED</b><small></small>';
   const document_ = document.body.classList;
   function hurtPlayer(dmg, fromX, fromZ) {
     if (dying || dmg <= 0 || document_.contains('cinematic') || document_.contains('in-room')) return;
-    hp = Math.max(0, hp - dmg);
+    const soak = Math.min(shield, dmg);
+    shield -= soak;
+    hp = Math.max(0, hp - (dmg - soak));
     lastHurt = clock;
     hurtGlow = Math.min(1, hurtGlow + 0.45);
     bang('hurt');
@@ -1536,6 +1572,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     const out = cm.teleportActiveTo(spot.x, spot.z, spot.h);
     cameraSystem.resetForTeleport?.();
     hp = HP_MAX;
+    shield = SHIELD_MAX;
     lastHurt = -99;
     ammo.forEach((_, i) => { ammo[i] = WEAPONS[i].mag; });
     reloading = 0;
@@ -1560,13 +1597,17 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
       if (+elWasted.style.opacity <= 0) elWasted.hidden = true;
     }
     if (clock - lastHurt > 6 && hp < HP_MAX) hp = Math.min(HP_MAX, hp + 5 * dt);
+    if (clock - lastHurt > SHIELD_DELAY && shield < SHIELD_MAX) shield = Math.min(SHIELD_MAX, shield + SHIELD_REGEN * dt);
+    const sh = Math.round(shield);
+    if (sh !== shieldShown) { shieldShown = sh; elShieldFill.style.width = `${(sh / SHIELD_MAX) * 100}%`; }
     const shown = Math.round(hp);
     if (shown !== hpShown) {
       hpShown = shown;
       elHpFill.style.width = `${shown}%`;
       elHp.classList.toggle('low', shown < 30);
     }
-    elHp.hidden = !(cm.activeMode === 'person' || cm.activeMode === 'car') || (hp >= HP_MAX && clock - lastHurt > 4 && !combat.alive);
+    elHp.hidden = !(cm.activeMode === 'person' || cm.activeMode === 'car') || (hp >= HP_MAX && shield >= SHIELD_MAX && clock - lastHurt > 4 && !combat.alive);
+    elShield.hidden = elHp.hidden;
   }
   // the aim accuracy test (js/aim-test.js): `calm` holds the hostiles' fire, `pre(dt)` runs at the top of each frame
   const testHooks = { calm: false, pre: null, crossNDC };
@@ -1863,7 +1904,11 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
       punch: punchT > 0 ? 1 - punchT / 0.3 : 0, punchLeft, kick: kickNow, reload: reloading > 0 && WEAPONS[wi].reload > 0 ? 1 - reloading / WEAPONS[wi].reload : 0 });
     kickNow = false;
     elCross.classList.toggle('lock', !!lockTarget);
-    if (hitMarkT > 0 && (hitMarkT -= dt) <= 0) elCross.classList.remove('hit');
+    if (hitMarkT > 0 && (hitMarkT -= dt) <= 0) { elCross.classList.remove('hit'); elCross.classList.remove('head'); }
+    if (headshotT > 0 && (headshotT -= dt) <= 0) elHeadshot.classList.remove('on');
+    // the bloom fades once the trigger has been let go for 1.5 shots; the crosshair widens with the current spread
+    if (bloom > 0 && clock - lastFireT > WEAPONS[wi].rate * 1.5) bloom = Math.max(0, bloom - (WEAPONS[wi].bloom?.max || bloom) / BLOOM_FADE * dt);
+    elCross.style.transform = `scale(${(1 + (WEAPONS[wi].spread + bloom) * (aimHeld ? WEAPONS[wi].aimMod ?? 1 : 1) * 14).toFixed(3)})`;
     if (triggerHeld && WEAPONS[wi].auto) fire();
     gunBtn.classList.toggle('on', onFoot);
 
@@ -2071,8 +2116,10 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     fire, switchWeapon, selectSlot, talk, tryEnter, exitCar, combat, hurtPlayer, explode, blastLog,
     get health() { return hp; },
     set health(v) { hp = v; },
+    get shield() { return shield; },
+    set shield(v) { shield = v; },
     get state() {
-      return { lastShot, armed, wi, weapon: WEAPONS[wi].id, hp, dying: !!dying, rockets: rockets.length, ammo: ammo[wi], cooldown, reloading, mode: cm.activeMode, approaching: !!approach, boarding: seq ? { t: seq.t, jack: seq.jack, kind: seq.r.kind } : null,
+      return { lastShot, armed, wi, weapon: WEAPONS[wi].id, hp, dying: !!dying, rockets: rockets.length, ammo: ammo[wi], cooldown, reloading, shield, bloom, spread: (WEAPONS[wi].spread + bloom) * (aimHeld ? WEAPONS[wi].aimMod ?? 1 : 1), headshots, mode: cm.activeMode, approaching: !!approach, boarding: seq ? { t: seq.t, jack: seq.jack, kind: seq.r.kind } : null,
         aimYaw: freeYaw, aimPitch: freePitch, aimHeld, steppingOut: !!stepOut, jacked: jacked ? { id: jacked.id, t: jacked.t, at: jacked.at } : null };
     }
   };
