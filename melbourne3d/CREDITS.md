@@ -208,3 +208,5 @@ home bar, king bed with bedside lamps, walk-in robe, freestanding bath, double v
 fig, bowl plant and sun lounger. Only the tool was used (no Forma code is in the game); the scripts are in
 `tools/forma/penthouse/*.forma` and `tools/forma/penthouse/build.sh` rebuilds them. The penthouse's textures (oak, marble,
 pavers, rug, paintings, the TV picture) are drawn in code (`js/penthouse.js`).
+
+- **tranek/GASShooter** (https://github.com/tranek/GASShooter), MIT, Dan Kestranek: three gunplay mechanics re-implemented in JS (no code copied): spread bloom (`GSGATA_Trace`: base spread plus a per-shot increment capped at a max, scaled while aiming), the x1.5 headshot multiplier (`GSDamageExecutionCalc`) and the regenerating shield (`GSAttributeSetBase`: Shield, MaxShield, ShieldRegenRate). See `js/weapons.js`, `js/gameplay.js`.

@@ -352,6 +352,7 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
       range, hurts hostiles and, close up, you. Fists: a punch for 24 (two punches put an ordinary person down).
     - Drawing a weapon takes 0.3 s (it rises from the hip and the arms come up) with a click; the panel shows the six
       slots, the icon, the name and the ammo and changes the moment you switch.
+  - **Bloom, headshots, shield** (ideas from tranek/GASShooter, MIT): held fire widens the spread (`bloom`/`aimMod` per weapon in `js/weapons.js`; the crosshair widens too, and it fades in ~0.4 s); a bullet through a hostile's head does x1.5 (gold marker, HEADSHOT); the player has a 50 point blue shield above the health bar that soaks hits first and refills ~4 s after the last one (`tools/melbourne/test-gunplay.cjs`).
   - **Hostiles shoot back** (`js/combat.js`): the Nomads of *Westside Bikies* (3, pistols and an Uzi) and *Tobacco Wars*
     (3 at the warehouse, Uzi, shotgun, pistol) are armed people who spawn round you when the step starts, and *Harbour
     Run* has 3 waiting at the boat (Uzi, pistol, M4) who open up as you come within 110 m. A hostile stands about until you

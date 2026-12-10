@@ -31,7 +31,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   const seen = await p.evaluate(() => __city.gameplay.combat.debug()[0]);
   log('hostile', JSON.stringify(seen));
   ok(seen.visible && seen.held === 'uzi', 'the hostile is drawn with an Uzi in his hands');
-  await p.evaluate(() => { __city.gameplay.health = 100; });
+  await p.evaluate(() => { __city.gameplay.health = 100; __city.gameplay.shield = 0; // (the shield would soak the hits this checks) });
   let hpMin = 100;
   for (let i = 0; i < 40; i++) { await sim(0.5); hpMin = Math.min(hpMin, await p.evaluate(() => __city.gameplay.state.hp)); if (hpMin < 90) break; }
   const g1 = await p.evaluate(() => __city.gameplay.combat.debug()[0]);
@@ -162,7 +162,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   log('job', JSON.stringify(job));
   ok(job.d.step === 1 && job.hostiles.length === 4, 'the Nomads step spawns four armed bikies (' + job.hostiles.join(' ') + ')');
   ok(/4 left/.test(job.step), 'the objective counts them: ' + job.step);
-  await p.evaluate(() => { __city.gameplay.health = 100; });
+  await p.evaluate(() => { __city.gameplay.health = 100; __city.gameplay.shield = 0; });
   let hpJob = 100;
   for (let i = 0; i < 120 && hpJob >= 100; i++) { await simJob(0.5); hpJob = await p.evaluate(() => __city.gameplay.state.hp); if (i % 8 === 7) await p.waitForTimeout(500); }
   const shooters = await p.evaluate(() => __city.gameplay.combat.debug().map((g) => ({ v: g.visible, a: g.alert, s: g.shots })));
