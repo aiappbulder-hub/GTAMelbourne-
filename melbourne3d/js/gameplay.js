@@ -570,13 +570,13 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
   /** The car button: the next of the player's cars. In a car it's a swap on the spot (keeping the speed); on foot the
    *  next car is brought round beside the player. A car taken from the traffic goes back to the traffic. */
   let cycling = false;
-  async function cycleCar() {
+  async function cycleCar(forceId = null) {
     if (cycling) return;
     cycling = true;
     try {
       const order = ['taxi', ...CUSTOM_CARS.map((d) => d.id)];
       const current = riding === 'sports' ? sports.def.id : riding === 'taxi' ? 'taxi' : lastRide === 'sports' ? sports.def.id : 'taxi';
-      const next = order[(order.indexOf(current) + 1) % order.length];
+      const next = forceId && order.includes(forceId) ? forceId : order[(order.indexOf(current) + 1) % order.length];
       if (cm.activeMode !== 'car') { await summon(next); return; }
       const speed = car.speed;
       // what's being driven now gives way

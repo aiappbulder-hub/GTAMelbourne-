@@ -1088,7 +1088,9 @@ async function initApp() {
   // The game starts behind the wheel of the HSB Clubbie R8, not the taxi, however it starts (free roam, a story game
   // carried on, a save made in a car); the car button still cycles to the taxi. On foot, the car button brings the Clubbie.
   function startInClubbie() {
-    if (controllerManager.activeMode === 'car' && controllerManager.entities.car?.label === 'Melbourne Taxi') gameplay?.cycleCar();
+    // (the owner's main car now: the Ford Mustang GT-R, 'skyline-mustang'; the Car button cycles on from it)
+    const c = controllerManager.entities.car;
+    if (controllerManager.activeMode === 'car' && c?.label === 'Melbourne Taxi') gameplay?.cycleCar('skyline-mustang');
   }
   const areaCards = IS_MELBOURNE ? (await import('./area-cards.js')).createAreaCards({ controllerManager }) : null;
   window.__city.areaCards = areaCards;
