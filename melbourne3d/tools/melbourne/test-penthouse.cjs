@@ -70,6 +70,9 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   // --- walls and furniture stop the player --------------------------------------------------------------------------
   q = await walk(); // west from the lift: past the island, into the back bar
   ok(inPlate(q) && q.x > -388.7 && q.x < -386 && Math.abs(q.y - Y) < 0.05, `walking west from the lift: stopped by the back bar ${fmt(q)}`);
+  // the drawn body (the cast's actor) walked with the player, not left standing where the walk-in ended
+  const body = await p.evaluate(() => { const a = __city.cast?.actor('player'); return a ? { x: a.group.position.x, y: a.group.position.y, z: a.group.position.z } : null; });
+  ok(!body || Math.hypot(body.x - q.x, body.z - q.z) < 0.3, `the body went with the player after the walk-in (body ${body && fmt(body)}, player ${fmt(q)})`);
   let cam = await camIn();
   ok(cam.ok, `camera inside ${JSON.stringify(cam.c)}`);
   await place(-380, 0, 587, Math.PI); // north, into the glass

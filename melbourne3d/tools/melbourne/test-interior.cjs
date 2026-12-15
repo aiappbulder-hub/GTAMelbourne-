@@ -65,6 +65,8 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   await p.keyboard.up('KeyW');
   q = await pos();
   ok(inRoom(q) && q.x < -204.0, `stopped by the bar/stools (x ${q.x.toFixed(2)})`);
+  { const body = await p.evaluate(() => { const a = __city.cast?.actor('player'); return a ? { x: a.group.position.x, z: a.group.position.z } : null; });
+    ok(!body || Math.hypot(body.x - q.x, body.z - q.z) < 0.3, `the body went with the player after the walk-in ${JSON.stringify(body)}`); }
   const cam = await p.evaluate(() => { const c = __city.cameraSystem.camera.position; return { x: c.x, y: c.y, z: c.z }; });
   ok(cam.x > -214.5 && cam.x < -200.5 && cam.z > 131.5 && cam.z < 141.5 && cam.y > 1500 && cam.y < 1503.2, `camera inside the room ${JSON.stringify(cam)}`);
   // (facing the west wall well clear of the door, which walking into would take you out through)
