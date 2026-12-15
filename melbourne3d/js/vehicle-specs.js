@@ -60,12 +60,14 @@ export const SPECS = {
   clubbie: { real: { model: 'Audi R8 V10 (supercar)', zeroTo100: 3.8, brake100: 33 },
     top: 273, accel: 10.65, power: 30, brake: 8.74, lat: 1.8, pitch: 0.03, roll: 0.035, wheelbase: 2.7, audio: 'skyline' },
   // Skyline Run's car (js/skyline-mustang.js): a RWD muscle car, quick and loose, less grip than the R8 so it drifts
-  'skyline-mustang': { real: { model: 'Ford Mustang Shelby GT500 (RWD muscle car)', zeroTo100: 3.7, brake100: 34 },
+  // (handling: 'skyline': its figures are Skyline Run's own, 0-100 in 2.6 s and 100-0 in 30 m)
+  'skyline-mustang': { real: { model: 'Skyline Run Mustang GT-R (Skyline Run handling)', zeroTo100: 2.6, brake100: 30 },
     top: 300, accel: 10.9, power: 32, brake: 8.5, lat: 1.62, pitch: 0.04, roll: 0.045, wheelbase: 2.72, audio: 'skyline',
     handling: 'skyline' }
 };
 // the braking distance the game car should manage from 100 on the speedo (see the note at the top)
-for (const s of Object.values(SPECS)) s.real.brakeGame = Math.round(s.real.brake100 * DISPLAY_DIV ** 2);
+// (Skyline handling keeps Skyline's times at DISPLAY_DIV x the speed, so its distances are DISPLAY_DIV x, not squared)
+for (const s of Object.values(SPECS)) s.real.brakeGame = Math.round(s.real.brake100 * DISPLAY_DIV ** (s.handling === 'skyline' ? 1 : 2));
 
 const G = 9.81, K = 1.3; // K: TRAVEL_SCALE
 /** The handling object (as controllers.js reads it) for a car id, or null when it has no spec */

@@ -188,6 +188,12 @@ class CameraSystem {
 
   update(dt, elapsed) {
     const entity = this.controllerManager.getActiveEntity();
+    // A car on Skyline Run's handling (js/skyline-handling.js) gets Skyline's own chase camera on the default preset
+    if (this.activePresetId === 'chase' && entity.type === 'car' && entity.drive?.handling === 'skyline' && entity.skyline) {
+      this.updateSkylineChase(entity, dt);
+      return;
+    }
+    this._sky = null;
     const desiredPos = this._desiredPos;
     const desiredLook = this._desiredLook;
 
@@ -444,6 +450,111 @@ class CameraSystem {
       this.camera.fov += (targetFov - this.camera.fov) * Math.min(1, dt * 2.5);
       this.camera.updateProjectionMatrix();
     }
+  }
+
+  /**
+   * Skyline Run's chase camera (skyline/src/camera.js track(), its default 'Close' view) on our world: the boom swings
+   * round lazily, looks ahead into a slide (up to .55 x the slip angle), stretches a little with speed, sits back under
+   * acceleration and forward under braking, widens the lens with speed and the boost, and rides the road with a light
+   * suspension sway. Speeds are in Skyline's m/s (world / DISPLAY_DIV). Mouse/touch orbit and zoom still apply; the arm is
+   * kept out of the ground (clampArm). Smoothing is all exponential in dt. No allocation.
+   */
+  updateSkylineChase(entity, dt) {
+    const S = this._sky || (this._sky = { reset: true });
+    const p = entity.skyline, H = entity.heading;
+    const clamp = (v, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, v));
+    const ease = (v) => { const u = clamp(v); return u * u * (3 - 2 * u); };
+    const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+    const follow = (value, target, hz, h) => value + (target - value) * (-Math.expm1(-hz * h));
+    if (this.userOrbitTimer > 0 && !this.isDragging) this.userOrbitTimer = Math.max(0, this.userOrbitTimer - dt);
+    if (!this.isDragging && this.userOrbitTimer <= 0) {
+      this.orbitYawOffset -= Math.round(this.orbitYawOffset / (Math.PI * 2)) * (Math.PI * 2);
+      this.orbitYawOffset += (0.0 - this.orbitYawOffset) * (1 - Math.exp(-dt * 2.2));
+    }
+    const sinH = Math.sin(H), cosH = Math.cos(H);
+    const Vx = sinH * entity.speed + (entity.vx || 0), Vz = cosH * entity.speed + (entity.vz || 0);
+    const speed = Math.hypot(Vx, Vz) / 1.8; // (Skyline m/s)
+    this.smoothedSpeed += (Math.abs(entity.speed) - this.smoothedSpeed) * (1 - Math.exp(-dt * 3.0));
+    const ratio = clamp(speed / 55), fast = ease((speed - 20) / 50);
+    const poseDt = Math.min(dt, 1 / 30);
+    const reset = S.reset || this.followEntity !== entity || !this.initialized || dt > 0.45;
+    this.followEntity = entity;
+    S.reset = false;
+    const moving = ease(speed / 5);
+    const smooth = (value, target, hz, h = dt) => reset || !moving || value === undefined ? target : target + (follow(value, target, hz, h) - target) * moving;
+    // Close view: distance 5.46, height 1.88, look .80, breathe .083, lens +3.6 with speed
+    const view = { distance: 5.46, height: 1.88, look: 0.8, breathe: 0.083, boost: 3.6 };
+    // look ahead into a slide: the velocity's angle off the nose
+    let target = H;
+    if (speed > 3) {
+      const slip = wrap(Math.atan2(Vx, Vz) - H);
+      if (Math.abs(slip) <= Math.PI * 0.6) target += clamp(slip, -0.9, 0.9) * 0.55 * (1 - 0.7 * fast);
+    }
+    const rate = 4.5 + 2.5 * ease((speed - 5) / 25) - 3.8 * fast;
+    S.heading = reset || S.heading === undefined ? target : target + smooth(wrap(S.heading - target), 0, rate);
+    const vertical = clamp((1.57 - this.camera.aspect) / 0.76);
+    const framing = clamp(speed / 100);
+    const preset = this.getActivePreset();
+    S.lens = smooth(S.lens, (preset.fov || 56) - 4.5 + 7 * vertical + 4.3 * (p.boost || 0) + view.boost * framing + NITRO.fovKick * 0.5 * (p.boost || 0), 2.5);
+    const zoom = this.zoomMultiplier;
+    const neutralArm = (view.distance - 0.22 * vertical + framing * view.breathe) * zoom;
+    const neutralRise = (view.height + 0.025 * vertical) * zoom + Math.sin(this.orbitPitchOffset - 0.09) * neutralArm * 0.85;
+    const steer = p.steerInput || 0;
+    const a = S.heading + this.orbitYawOffset - 0.16 * steer * ratio;
+    S.arm = smooth(S.arm, neutralArm, 3);
+    S.rise = smooth(S.rise, neutralRise, 3);
+    // the boom sits back under acceleration and comes forward under braking
+    const push = Math.max(-0.19, clamp((p.accel || 0) * 0.55 / 9.81, -0.6, 0.8) * moving * 0.62);
+    const backX = -Math.sin(a), backZ = -Math.cos(a);
+    S.lagX = smooth(S.lagX, backX * push, 3.5);
+    S.lagZ = smooth(S.lagZ, backZ * push, 3.5);
+    S.eyeX = smooth(S.eyeX, backX * S.arm + S.lagX, 18, poseDt);
+    S.eyeZ = smooth(S.eyeZ, backZ * S.arm + S.lagZ, 18, poseDt);
+    S.eyeY = smooth(S.eyeY, Math.max(0.46, S.rise), 10 - 5 * fast, poseDt);
+    const side = ease(Math.abs(wrap(this.orbitYawOffset)) / 0.85);
+    const ahead = 2.2 + 3 * ratio;
+    S.aimX = smooth(S.aimX, Math.sin(S.heading) * ahead * (1 - side), 14);
+    S.aimZ = smooth(S.aimZ, Math.cos(S.heading) * ahead * (1 - side), 14);
+    S.aimY = smooth(S.aimY, view.look, 8 - 4 * fast, poseDt);
+    // the car's height is eased (kerbs, ramps), as for the other follow cameras
+    this.followBaseY = reset ? entity.position.y : this.followBaseY + (entity.position.y - this.followBaseY) * (1 - Math.exp(-dt * 8.5));
+    const radius = Math.hypot(S.eyeX, S.eyeZ), scale = Math.max(1, (S.arm - 0.66) / Math.max(0.001, radius));
+    const ex = entity.position.x, ez = entity.position.z, by = this.followBaseY;
+    this.currentPos.set(ex + S.eyeX * scale, by + S.eyeY, ez + S.eyeZ * scale);
+    this.currentLookAt.set(ex + S.aimX, by + S.aimY, ez + S.aimZ);
+    this.followOffset.subVectors(this.currentPos, entity.position);
+    this.followLookOffset.subVectors(this.currentLookAt, entity.position);
+    this.initialized = true;
+    this.clampArm(entity, dt);
+    this.camera.position.copy(this.currentPos);
+    this.camera.lookAt(this.currentLookAt);
+    // Close keeps the original Slipstream framing: a slightly lower aim
+    const baseline = Math.atan2(neutralRise - view.look, neutralArm + ahead);
+    this.camera.rotateX((baseline - 0.186 - 0.024 * vertical) * (1 - side));
+    // road motion: heave, sway and bounce that scale with speed and load (camera.js roadMotion)
+    const shake = 0.62;
+    if (speed > 0) {
+      const load = clamp(Math.abs(p.accel || 0) / 10 + 0.45 * Math.abs(p.lateralAcc || 0) / 10);
+      const gain = shake * ease(speed / 10) * (0.72 + 0.28 * ease(speed / 31)) * (1 - 0.48 * fast) * (1 + 0.22 * load);
+      const t = p.time || 0, s = (S.dist = (S.dist || 0) + speed * dt);
+      const heave = 0.68 * Math.sin(6 * t + 0.09 * s) + 0.32 * Math.sin(11.4 * t + 0.122 * s + 0.8);
+      const sway = 0.69 * Math.sin(5.7 * t + 0.081 * s + 0.5) + 0.31 * Math.sin(11.2 * t + 0.128 * s);
+      const bounce = 0.76 * heave + 0.24 * Math.sin(15.4 * t + 0.085 * s + 1.2);
+      this.camera.position.y += 0.013 * gain * heave;
+      this.camera.rotateX(0.0055 * gain * bounce);
+      this.camera.rotateY(0.0031 * gain * sway);
+      this.camera.rotateZ(0.0042 * gain * (0.68 * sway + 0.32 * Math.sin(8.1 * t + 0.10 * s)));
+    }
+    // the nitro's extra shake (as in update())
+    const nitroOn = !!entity.nitroActive;
+    this._nitroK = (this._nitroK || 0) + ((nitroOn ? 1 : 0) - (this._nitroK || 0)) * Math.min(1, dt * (nitroOn ? 3 : 2));
+    if (this._nitroK > 0.01) {
+      const t = performance.now() * 0.001, k = NITRO.shake * this._nitroK;
+      this.camera.position.x += (Math.sin(t * 47) + Math.sin(t * 29.3)) * 0.5 * k;
+      this.camera.position.y += (Math.sin(t * 53.1) + Math.sin(t * 31.7)) * 0.5 * k;
+    }
+    this.aimSettled = false;
+    if (Math.abs(this.camera.fov - S.lens) > 0.01) { this.camera.fov = S.lens; this.camera.updateProjectionMatrix(); }
   }
 
   /**
