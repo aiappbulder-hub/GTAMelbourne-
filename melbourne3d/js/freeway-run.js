@@ -352,6 +352,7 @@ export function createFreewayRun({ scene, controllerManager: cm, cameraSystem, f
   // --- Start / stop ---------------------------------------------------------------------------------------------------
   function start() {
     if (missionSystem?.inCut) return false;
+    if (window.__city?.streetRace?.racing) window.__city.streetRace.end(); // one mode at a time
     prepare();
     if (state === 'idle') prevTime = lightingSystem?.activePresetId ?? null;
     if (cm.activeMode !== 'car') selectMode('car');

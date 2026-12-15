@@ -192,6 +192,7 @@ export function createStreetRace({ scene, controllerManager, missionSystem, tele
 
   async function start(i = 0) {
     if (state !== 'idle' || missionSystem?.inCut) return false;
+    const fr = window.__city?.freewayRun; if (fr && fr.state && fr.state !== 'idle') fr.stop(); // one mode at a time
     i = Math.max(0, Math.min(ROUTES.length - 1, i | 0));
     state = 'loading';
     route = ROUTES[i];
