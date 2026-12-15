@@ -221,3 +221,5 @@ free and never sold), Poly Haven's Asphalt 01 and Concrete Wall 004 (CC0), three
 **Left out** because their terms forbid redistribution: the BMW M8 (CC BY-NC-ND), the Cadillac Escalade (Sketchfab Standard)
 and the UltraDrive cars (Furai, Skyline R34, Supra, Veneno, M3 GTR). `skyline/src/extraFleet.js` puts recoloured licensed
 cars in their slots.
+
+- **Ford Mustang GT-R** by blakebella (https://sketchfab.com/3d-models/ford-mustang-gt-r-09680acc97da4d8eba10a2aa62e08312), CC BY-SA 4.0, via Skyline Run (its adapted model, `assets/skyline/mustang/`): a drivable player car in the city (`js/skyline-mustang.js`, loader ported from `skyline/src/car.js`, its shader replaced with three.js node materials). The adapted model stays under CC BY-SA 4.0.
