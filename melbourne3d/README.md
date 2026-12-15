@@ -582,6 +582,7 @@ steps in `tools/melbourne/test-street-race.cjs`.
   with `audio: 'skyline'` in `js/vehicle-specs.js` (on now for the Clubbie R8 and the Red Clay Roadster; add it to any spec).
 - `js/skid-marks.js`: tyre marks behind the rear wheels (ported from `skyline/src/skids.js`) when the player's car slides
   sideways, uses the handbrake at speed or brakes hard; one bounded mesh, basic material, WebGPU and WebGL2.
+- `js/skyline-fx.js`: Skyline Run's driving effects for the player's car (after `skyline/src/fx.js`, `exhaust.js`, `vapour.js`), as two pooled instanced billboard meshes with node materials (WebGPU and WebGL2): tyre smoke in a slide or handbrake (thinner in rain), rain spray on a wet road (`roadState.wet`), sparks and dust on collisions (`gameplay.fxCollision`, chained in main.js), exhaust backfire pops on lift-off and gear shifts (cars with the Skyline audio) and the nitro flame from the tailpipes (replaces the cones of `js/nitro.js`, which stay as a fallback). Pools are x0.6 on Medium and x0.3 on Low; nothing runs out of the car. Test: `tools/melbourne/test-skyline-fx.cjs` (`Q=low PORT=8791 SHOTDIR=...`).
 - Test: `tools/melbourne/test-skyline-audio.cjs` (serve the repo root, `PORT=8777 node ...`).
 
 ## Skyline Run traffic cars
