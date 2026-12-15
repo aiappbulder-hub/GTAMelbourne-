@@ -76,7 +76,7 @@ export function createFreewayDeckMaterial() {
 
   // --- wet: puddles in the low spots, deeper along the ruts -----------------------------------------------------------
   const depth = texture(puddles, wp.xz.mul(0.071)).r;
-  const thr = mix(float(-0.05), float(0.42), smoothstep(0.1, 1.0, wet));
+  const thr = mix(float(-0.05), float(0.24), smoothstep(0.1, 1.0, wet));
   const puddle = smoothstep(thr.add(0.06), thr.sub(0.06), depth.sub(wheel.mul(0.12))).mul(isAsphalt.add(isPaint.mul(0.6)))
     .mul(smoothstep(0.6, 0.9, n.y)).mul(step(0.1, wet)).toVar();
 
@@ -91,7 +91,7 @@ export function createFreewayDeckMaterial() {
     // expansion joints every 48 m (dark, a sliver of steel)
     const jd = abs(fract(along.div(48.0).add(0.5)).sub(0.5)).mul(48.0);
     const joint = float(1).sub(smoothstep(0.05, max(float(0.051), float(0.05).add(fwidth(along).mul(1.2))), jd)).mul(hasFrame);
-    const asphalt = a.mul(float(0.62)).mul(float(1).sub(wheel.mul(0.16)).sub(oil.mul(0.07))).mul(float(1).sub(joint.mul(0.55)));
+    const asphalt = a.mul(float(0.5)).mul(float(1).sub(wheel.mul(0.16)).sub(oil.mul(0.07))).mul(float(1).sub(joint.mul(0.55)));
     // lane paint: worn a little with the grain
     const paint = clamp(float(0.86).add(g1.sub(0.313).mul(2.5)), 0.6, 1.05);
     // concrete: tri-planar, with drip streaks and rust below the joints
@@ -108,8 +108,8 @@ export function createFreewayDeckMaterial() {
     const metal = float(0.9).add(cg.sub(0.462).mul(2.0));
     const k = asphalt.mul(isAsphalt).add(paint.mul(isPaint)).add(conc.mul(isConcrete)).add(metal.mul(isMetal));
     // rust staining from the drips on concrete (warm tint)
-    const rust = drip.mul(smoothstep(0.55, 0.8, grime)).mul(isConcrete).mul(0.7);
-    const tint = mix(vec3(1.0), vec3(0.86, 0.62, 0.44), rust).mul(mix(vec3(1.0), vec3(1.0, 0.96, 0.9), isAsphalt));
+    const rust = drip.mul(smoothstep(0.6, 0.85, grime)).mul(isConcrete).mul(0.45);
+    const tint = mix(vec3(1.0), vec3(0.86, 0.62, 0.44), rust).mul(mix(vec3(1.0), vec3(1.0, 0.95, 0.88), isAsphalt));
     // wet: darker, puddles darker still (their brightness comes from the reflection)
     const wetK = mix(float(1), float(0.66), film.mul(float(1).sub(isMetal))).mul(mix(float(1), float(0.4), puddle));
     return tint.mul(k).mul(wetK);
@@ -138,9 +138,9 @@ export function createFreewayDeckMaterial() {
     const albedo = vc.rgb.mul(ratio);
     const lampCol = vec3(1.0, 0.66, 0.34);
     const dx = lane.sub(fw.w).mul(3.6);
-    const pool = exp(fw.z.div(9.0).pow(2).add(dx.div(7.5).pow(2)).negate()).mul(hasFrame).mul(smoothstep(-0.3, 0.25, n.y));
-    const lit = pool.mul(2.4).add(0.07); // (a faint wash between the lamps)
-    const glint = puddle.mul(pool).mul(0.5).add(film.mul(pool).mul(0.06)); // the pools' sheen on wet asphalt
+    const pool = exp(fw.z.div(11.0).pow(2).add(dx.div(8.0).pow(2)).negate()).mul(hasFrame).mul(smoothstep(-0.3, 0.25, n.y));
+    const lit = pool.mul(7.0).add(0.05); // (a faint wash between the lamps)
+    const glint = puddle.mul(pool).mul(1.2).add(film.mul(pool).mul(0.12)); // the pools' sheen on wet asphalt
     const paintGlow = isPaint.mul(float(0.08).add(pool.mul(0.25)));
     return albedo.mul(lampCol).mul(lit).add(lampCol.mul(glint)).add(vec3(1.0, 0.97, 0.9).mul(paintGlow)).mul(night);
   })();
@@ -198,9 +198,9 @@ export function createGantrySignMaterial() {
       tx = x + 220;
     }
     c.fillStyle = white;
-    c.font = 'bold 84px Barlow, Arial, Helvetica, sans-serif';
-    c.fillText(s.lines[0], tx, y + 98, x + w - 170 - tx);
-    c.font = 'bold 62px Barlow, Arial, Helvetica, sans-serif';
+    c.font = 'bold 112px Barlow, Arial, Helvetica, sans-serif';
+    c.fillText(s.lines[0], tx, y + 100, x + w - 170 - tx);
+    c.font = 'bold 78px Barlow, Arial, Helvetica, sans-serif';
     c.fillText(s.lines[1], s.route ? tx : x + 50, y + 210, x + w - 170 - (s.route ? tx : x + 50));
     // the arrow: straight up (through), or up and right (an exit)
     c.save(); c.translate(x + w - 95, y + h / 2 + 30); if (s.exit) c.rotate(0.6);
