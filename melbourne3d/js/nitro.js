@@ -92,10 +92,11 @@ export function createNitroFlames(scene) {
   let level = 0;
   return {
     group,
+    replaced: false, // set by js/gameplay.js: the nitro flame is drawn by js/skyline-fx.js, so these cones stay hidden
     update(car, dt, time) {
       const on = !!car.nitroActive;
       level += ((on ? 1 : 0) - level) * Math.min(1, dt * (on ? 18 : 10));
-      group.visible = level > 0.02;
+      group.visible = level > 0.02 && !this.replaced;
       if (!group.visible) return;
       const sin = Math.sin(car.heading), cos = Math.cos(car.heading);
       const tail = car.nitroTail ?? 2.3;

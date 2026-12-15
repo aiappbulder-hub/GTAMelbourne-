@@ -6,6 +6,7 @@ import { SPORTS_DRIVE } from './controllers.js';
 import { travelDrive, DISPLAY_DIV } from './travel-scale.js';
 import { specDrive as carSpecDrive, SPECS, roadState } from './vehicle-specs.js';
 import { createSkidMarks } from './skid-marks.js';
+import { createSkylineFx } from './skyline-fx.js';
 import { createSkylineAudio } from './skyline-audio.js';
 import { WEAPONS, WEAPON_BY_ID, weaponIconSVG } from './weapons.js';
 import { createCombat } from './combat.js';
@@ -170,7 +171,7 @@ body.touch-enabled .gp-fire.on { display: block; }
 .gp-say small { display: block; color: #a0336b; font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
 `;
 
-export function createGameplay({ scene, renderer, controllerManager, cameraSystem, trafficSystem, missionSystem, selectMode, voices = null, cast = null, audioSystem = null, wanted = null, highwayTraffic = null }) {
+export function createGameplay({ scene, renderer, controllerManager, cameraSystem, trafficSystem, missionSystem, selectMode, voices = null, cast = null, audioSystem = null, wanted = null, highwayTraffic = null, lightingSystem = null }) {
   const style = document.createElement('style');
   style.textContent = CSS;
   document.head.append(style);
@@ -290,6 +291,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
   // Skyline Run's engine, squeal and pass-by sound (js/skyline-audio.js) for cars whose spec says audio: 'skyline'
   const skyAudio = audioSystem ? createSkylineAudio({ audioSystem, settings, getTraffic: () => (highwayTraffic ? [trafficSystem.cars, highwayTraffic.cars] : [trafficSystem.cars]) }) : null;
   const skids = createSkidMarks(scene);
+  const fx = createSkylineFx(scene); // tyre smoke, rain spray, sparks, backfire and nitro flames (js/skyline-fx.js)
   const skyCarOn = () => cm.activeMode === 'car' && riding === 'sports' && (sports.def.audio ?? SPECS[sports.def.id]?.audio) === 'skyline';
   let hornHinted = false;
 
@@ -2130,7 +2132,12 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
       skids.update(skyDt, { x: car.position.x, y: car.position.y, z: car.position.z, heading: hd, speed: car.speed,
         slipSpeed: (car.vx || 0) * Math.cos(hd) - (car.vz || 0) * Math.sin(hd), hand: !!kk.up,
         brake: car.speed > 1 ? !!kk.backward : car.speed < -1 ? !!kk.forward : false, wet: roadState.wet });
-    } else skids.update(skyDt, { speed: 0 });
+      fx.update(skyDt, { x: car.position.x, y: car.position.y, z: car.position.z, heading: hd, vx: car.vx || 0, vz: car.vz || 0, speed: car.speed,
+        slipSpeed: (car.vx || 0) * Math.cos(hd) - (car.vz || 0) * Math.sin(hd), hand: !!kk.up, throttle: kk.forward ? 1 : 0,
+        brake: car.speed > 1 ? !!kk.backward : false, wet: roadState.wet, night: lightingSystem?.uNightFactor?.value ?? 0, nitro: !!car.nitroActive,
+        gear: skyAudio?.gear?.gear || 0, exhaust: skyCarOn() });
+      if (cm._nitroFx) cm._nitroFx.replaced = true; // (the flames come from fx now, not the plain cones)
+    } else { skids.update(skyDt, { speed: 0 }); fx.update(skyDt, null); }
     if (skyAudio) {
       const on = skyCarOn();
       car.skylineVoice = on && !skyAudio.failed; // (the generic engine voice stays quiet while this one plays)
@@ -2173,7 +2180,9 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     carDrives() { const o = { taxi: null }; for (const d of CUSTOM_CARS) o[d.id] = d.drive; return o; },
     get inSports() { return riding === 'sports' && cm.activeMode === 'car'; },
     /** The speedo's full scale for the car being driven (km/h) */
-    skyAudio, skids,
+    skyAudio, skids, fx,
+    /** A collision event from the controller or traffic (js/main.js chains it): sparks if it involves the player's car */
+    fxCollision(ev) { if (cm.activeMode === 'car' && (ev.a === car || ev.b === car)) fx.collision(ev, car); },
     get topSpeedKmh() { return cm.activeMode === 'car' ? Math.round(((car.drive && car.drive.speed) || 50) * 3.6 / DISPLAY_DIV / 10) * 10 + 20 : 0; },
     summonSports, summon, cycleCar, placeCar, leaveCarNow, showcase,
     /** The body root drawn for the car being driven (js/car-damage.js hangs its panels on it); null for a car taken from the traffic */
