@@ -48,7 +48,7 @@ function makeMaterial(additive) {
   const eye = cameraViewMatrix.mul(vec4(pc.xyz, 1));
   const axis = cameraViewMatrix.mul(vec4(pv.xyz, 0)).xy;
   const lax = axis.length();
-  const along = axis.div(lax.max(0.0001));
+  const along = lax.greaterThan(0.001).select(axis.div(lax.max(0.001)), vec2(0, 1)); // (no axis: an upright billboard, not a collapsed quad)
   const across = vec2(along.y.negate(), along.x);
   const reach = pc.w.add(pv.w.mul(lax.min(1)));
   const off = across.mul(positionGeometry.x.mul(pc.w)).add(along.mul(positionGeometry.y.mul(reach)));
@@ -161,7 +161,7 @@ export function createSkylineFx(scene, opts = {}) {
     const speed = Math.abs(s.speed), vx = s.vx ?? fx * s.speed, vz = s.vz ?? fz * s.speed;
     const night = clamp(s.night || 0), wet = clamp(s.wet || 0);
     // daylight tint for the haze: pale grey in the day, dark and cool at night
-    const lit = 1.05 - 0.55 * night;
+    const lit = 1.0 - 0.2 * night;
     const slide = clamp((Math.abs(s.slipSpeed || 0) - 2.2) / 3.8);
     const burn = s.hand && speed > 2 ? 0.85 : 0;
     const smokeK = Math.max(slide, burn) * clamp((speed - 2) / 6) * (1 - 0.64 * wet);
