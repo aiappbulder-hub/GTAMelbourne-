@@ -98,7 +98,7 @@ function createPool(scene, name, max, additive, order) {
         let r = p.r, g = p.g, b = p.b;
         if (p.fire) { // hot blue core -> orange -> dark red tip (nitro); yellow-orange -> red (backfire). rgb stays under 1
           const m = (x, y, t) => x + (y - x) * clamp(t);
-          if (p.blue) { const c = clamp(u * 2.2), d = clamp(u * 1.6 - 0.35); r = m(m(0.2, 1, c), 0.55, d); g = m(m(0.5, 0.45, c), 0.06, d); b = m(m(1, 0.06, c), 0.02, d); }
+          if (p.blue) { const c = clamp(u * 2.2), d = clamp(u * 1.6 - 0.35); r = m(m(0.05, 1, c), 0.55, d); g = m(m(0.3, 0.42, c), 0.06, d); b = m(m(1, 0.04, c), 0.02, d); }
           else { const d = clamp(u * 1.3); r = m(1, 0.55, d); g = m(0.75, 0.07, d); b = m(0.25, 0.02, d); }
         }
         pc.setXYZW(n, p.x, p.y, p.z, p.s0 + (p.s1 - p.s0) * Math.sqrt(u));
@@ -174,8 +174,8 @@ export function createSkylineFx(scene, opts = {}) {
         carry.smoke[side]--;
         const k = wheels[side], bx = s.x - fx * L.axle + rx * L.track * k, bz = s.z - fz * L.axle + rz * L.track * k;
         haze.emit({ life: rnd(2.2, 2.8), x: bx + rnd(-0.1, 0.1), y: (s.y || 0) + 0.12, z: bz + rnd(-0.1, 0.1),
-          vx: vx * 0.85 + rx * k * rnd(0.3, 1.1) + rnd(-0.3, 0.3), vy: rnd(0.5, 1.2), vz: vz * 0.85 + rz * k * rnd(0.3, 1.1) + rnd(-0.3, 0.3),
-          s0: 1.0, s1: rnd(2.6, 3.4), a: clamp(0.45 + 0.15 * smokeK), fade: 1, r: (0.82 + brake * 0.08) * lit, g: 0.8 * lit, b: 0.78 * lit, drag: 2.4, grav: -0.1, kind: 0 });
+          vx: vx * 0.6 + rx * k * rnd(0.3, 1.1) + rnd(-0.3, 0.3), vy: rnd(0.5, 1.2), vz: vz * 0.6 + rz * k * rnd(0.3, 1.1) + rnd(-0.3, 0.3),
+          s0: 0.8, s1: rnd(2.2, 3.0), a: clamp(0.4 + 0.15 * smokeK), fade: 1, r: (0.82 + brake * 0.08) * lit, g: 0.8 * lit, b: 0.78 * lit, drag: 2.4, grav: -0.1, kind: 0 });
       }
     } else carry.smoke[0] = carry.smoke[1] = 0;
 
@@ -199,8 +199,8 @@ export function createSkylineFx(scene, opts = {}) {
         while (carry.nitro[i] >= 1) {
           carry.nitro[i]--;
           const p = pipes[i], back = rnd(7, 12);
-          glow.emit({ life: rnd(0.1, 0.2), x: p.x + vx * -0.01 + rnd(-0.03, 0.03), y: p.y + rnd(-0.03, 0.03), z: p.z, vx: vx * 0.85 - fx * back + rnd(-0.4, 0.4), vy: rnd(-0.1, 0.4), vz: vz * 0.85 - fz * back + rnd(-0.4, 0.4),
-            s0: 0.09, s1: 0.2, a: 0.75, fire: 1, blue: 1, ax: fx, az: fz, stretch: 1.1, drag: 3, grav: 0, kind: 0 });
+          glow.emit({ life: rnd(0.1, 0.2), x: p.x + vx * -0.01 + rnd(-0.03, 0.03), y: p.y + rnd(-0.03, 0.03), z: p.z, vx: vx * 0.85 - fx * back + rnd(-0.9, 0.9), vy: rnd(-0.2, 0.7), vz: vz * 0.85 - fz * back + rnd(-0.9, 0.9),
+            s0: 0.12, s1: 0.34, a: 0.4, fire: 1, blue: 1, ax: fx, az: fz, stretch: 1.6, drag: 3, grav: 0, kind: 0 });
         }
       }
       if (!wasNitro) for (const p of pipes) glow.emit({ life: 0.14, x: p.x, y: p.y, z: p.z, vx: vx, vy: 0, vz: vz, s0: 0.2, s1: 0.4, a: 0.8, fire: 1, blue: 1, kind: 0 }); // ignition flash
