@@ -67,7 +67,7 @@ export const SPECS = {
   // (handling: 'skyline': its figures are Skyline Run's own, 0-100 in 2.6 s and 100-0 in 30 m)
   // Highvale's own Mustang profile ('gtr' in Highvale's drivingProfiles.js: 0-100 in 3.4 s, 350 km/h); with Classic
   // handling on it goes back to Skyline Run's model (classicHandling: 'skyline', 0-100 in 2.6 s, ~300 km/h)
-  'skyline-mustang': { real: { model: 'Highvale Mustang GT-R (Highvale gtr profile)', zeroTo100: 3.4, brake100: 30 },
+  'skyline-mustang': { real: { model: 'Highvale Mustang GT-R (Highvale gtr profile)', zeroTo100: 3.4, brake100: 19 },
     top: 350, accel: 10.9, power: 32, brake: 8.5, lat: 1.62, mass: 1120, pitch: 0.04, roll: 0.045, wheelbase: 2.72, audio: 'skyline',
     highvale: 'gtr', classicHandling: 'skyline' }
 };

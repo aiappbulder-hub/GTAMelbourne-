@@ -9,6 +9,7 @@ const DEFAULTS = {
   sirens: true,     // siren sounds (only exist while police are on)
   footsteps: true,
   horns: true,      // horns and crashes
+  classicHandling: false, // the old driving model instead of Highvale's (js/highvale-handling.js, js/controllers.js updateCar)
   skylineLook: true // Skyline Run's image look while driving a car: speed blur, streak bloom, grade, vignette (js/post-processing.js)
 };
 // number options: [default, min, max]

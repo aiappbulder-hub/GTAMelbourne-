@@ -1383,6 +1383,13 @@ async function initApp() {
   selectTime(missionSystem && !missionSystem.storyMode ? 'twilight' : 'golden'); // free roam starts at early dusk
   weather.restore(); // a saved weather preset (Graphics menu); Real time does nothing
   {
+    const ch = document.getElementById('btn-classic-handling');
+    if (ch) { // Classic handling: the old driving model instead of Highvale's (js/highvale-handling.js)
+      const paintCh = () => { const on = settings.get('classicHandling'); ch.classList.toggle('active', on); ch.setAttribute('aria-pressed', String(on)); };
+      ch.addEventListener('click', () => settings.toggle('classicHandling'));
+      settings.onChange((k) => { if (k === 'classicHandling') paintCh(); });
+      paintCh();
+    }
     const lb = document.getElementById('btn-skyline-look');
     if (lb) {
       const paint = () => { const on = settings.get('skylineLook'); lb.classList.toggle('active', on); lb.setAttribute('aria-pressed', String(on)); };

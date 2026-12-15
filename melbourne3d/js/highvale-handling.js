@@ -73,9 +73,15 @@ export function highvaleTune(info = {}) {
   const grip = 1.08 * lat / 1.4;
   // Highvale stops from the tyres (about mu x g) plus a flat brake assist: size the assist for the spec's 100-0
   const need = (100 / 3.6) ** 2 / (2 * (info.brake100 || 40));
+  // tyre-limited braking (drivingTyres.js load sensitivity at a quarter of the weight per tyre); where the tyres alone
+  // would out-brake the spec the brake torque is cut to meet it, else the flat assist makes up the rest
+  const sens = clamp(1 - 0.16 * (mass * G / 4 - 3800) / 3800, 0.65, 1.25);
+  const tyreStop = grip * G * sens;
+  const radius = info.radius || 0.34;
+  const maxTorque = need < tyreStop + 0.3 ? max(0.4, need - 0.3) * mass * radius : src.maxTorque * mass / src.mass;
   return { ...src, mass, top, forwardLimit: (top - 18) / 3.6, accel, boost: 1.7 * accel, final: src.final * fd,
     turnG: clamp(1.63 * lat / 1.4, 1, 2.45), grip, drag: info.drag ?? 0.84, wing: info.wing ?? 0.3,
-    maxTorque: src.maxTorque * mass / src.mass, brakeAssist: max(0.3, need - grip * G * 0.98),
+    maxTorque, brakeAssist: max(0.3, need - tyreStop),
     torque: src.torque.map(([rpm, n]) => [rpm, n * scale]) };
 }
 
@@ -170,7 +176,7 @@ function tyreForces(c, h, grip, air, traction) {
   const frontWeight = normal * clamp((c.toRear - c.longitudinalG * c.cgHeight) / c.base, 0.12, 0.88);
   const frontLoad = frontWeight + air * t.mass * c.frontArea;
   const rearLoad = normal - frontWeight + air * t.mass * (t.wing - c.frontArea);
-  const brake = c.pedal * t.maxTorque * Math.sign(c.speed);
+  const brake = c.pedal * t.maxTorque * (c.brakeScale ?? 1) * Math.sign(c.speed); // (port: the brakes bite less in the wet)
   const excess = stability(c, forward);
   const correction = min(2400, excess * 4500 * 0.8) / front.radius;
   c.escActive = excess > 0;
@@ -307,7 +313,8 @@ function handling(c, h, u, hand, thrust) {
     const recovery = clamp((c.grip - 0.2) / 0.8);
     const assist = c.assists ? clamp((forward - 8) / 12) * recovery : 0;
     const geometric = c.speed * Math.tan(c.steer) / c.base;
-    const cornerG = mix(t.grip * 0.88, t.turnG, assist);
+    // (port: the assist's corner target falls with the road's grip, so rain and grass cut the cornering too)
+    const cornerG = mix(t.grip * 0.88, t.turnG, assist) * (c.surface ?? 1);
     const aim = input * min(forward * Math.tan(t.lock) / c.base, cornerG * G / max(1, forward));
     const torque = clamp((aim - c.yawRate) * t.yawGain, -6, 6);
     const align = clamp(sin(c.slip) * 4.5, -1.3 * G / max(u, 1), 1.3 * G / max(u, 1));
@@ -367,6 +374,7 @@ function stepDrive(c, h, turn, gas, back, hand, surfaceGrip, brakeScale, rough, 
   const hill = -G * sin(grade) * (c.gas > 0 ? 1 : clamp(u));
   const limiter = c.gear > 0 && c.gear < t.ratios.length && c.rpm > t.limit - 1;
   const driving = c.pedal <= 0.05 && (!hand || c.drifting) && !limiter;
+  c.surface = surfaceGrip; c.brakeScale = brakeScale;
   const tyres = tyreForces(c, h, surfaceGrip, air, driving ? power * c.gas : 0);
   const assist = c.gear > 0 ? t.accel * c.gas * clamp(1 - before * cos(c.slip) / t.forwardLimit) : 0;
   const thrust = tyres + (driving ? assist + extra + terminal + c.push : 0);
