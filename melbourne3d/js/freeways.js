@@ -27,7 +27,7 @@ import { FREEWAYS } from './freeway-data.js';
 import { terrainHeight } from './terrain.js';
 import { Q } from './quality.js';
 import { buildCityRoadWay } from './city-road-bridge.js';
-import { createFreewayMaterial } from './tsl-materials.js';
+import { createFreewayDeckMaterial, createGantrySignMaterial, signRect, SIGN_BACK_UV } from './freeway-look.js';
 import { fromLonLat, inWater, ISLAND_BOUNDS } from './melbourne-config.js';
 import { BIG_BRIDGES } from './big-bridges.js';
 
@@ -52,10 +52,28 @@ const C = {
 };
 
 class Buf {
-  constructor() { this.p = []; this.c = []; }
+  // (`ctx`, when set, is the segment being built: every vertex then gets the road frame the deck material reads, the
+  // `fw` attribute of js/freeway-look.js: lane coordinate, metres along, metres to the nearest lamp, that lamp's lane
+  // coordinate; `noLamp` keeps the lamp pools off what is built meanwhile (the piers, the poles))
+  constructor() { this.p = []; this.c = []; this.f = []; this.ctx = null; this.noLamp = false; }
+  fwOf(v) {
+    const s = this.ctx;
+    if (!s) return [0, 0, 999, 0];
+    const dx = v[0] - s.a.x, dz = v[2] - s.a.z;
+    const t = Math.max(0, Math.min(1, (dx * s.ux + dz * s.uz) / s.L));
+    const nx = s.a.nx + (s.b.nx - s.a.nx) * t, nz = s.a.nz + (s.b.nz - s.a.nz) * t, nl = Math.hypot(nx, nz) || 1;
+    const cx = s.a.x + (s.b.x - s.a.x) * t, cz = s.a.z + (s.b.z - s.a.z) * t;
+    const across = ((v[0] - cx) * nx + (v[2] - cz) * nz) / nl;
+    const near = t < 0.5 ? s.lampA : s.lampB;
+    return [(across + s.hw - 0.7) / s.laneW, s.da + t * s.L, this.noLamp ? 600 : s.ldA + (s.ldB - s.ldA) * t, near];
+  }
   // (the world frame is x east, z south, y up: seen from the front, a quad's corners listed a-b-c-d run clockwise in x-z
   // terms, so the triangles are stored a-c-b to face the right way)
-  tri(a, b, c, col) { this.p.push(...a, ...c, ...b); for (let i = 0; i < 3; i++) this.c.push(col[0], col[1], col[2]); }
+  tri(a, b, c, col) {
+    this.p.push(...a, ...c, ...b);
+    for (let i = 0; i < 3; i++) this.c.push(col[0], col[1], col[2]);
+    this.f.push(...this.fwOf(a), ...this.fwOf(c), ...this.fwOf(b));
+  }
   // a quad a-b-c-d (counter-clockwise seen from the front)
   quad(a, b, c, d, col) { this.tri(a, b, c, col); this.tri(a, c, d, col); }
   // both faces
@@ -73,6 +91,7 @@ class Buf {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
+    if (lit) g.setAttribute('fw', new THREE.Float32BufferAttribute(this.f, 4));
     if (lit) g.computeVertexNormals();
     g.computeBoundingSphere();
     return g;
@@ -84,9 +103,9 @@ export function createFreeways({ scene }) {
   group.name = 'Freeways';
   // (one dry asphalt material, js/tsl-materials.js, for the decks' own tops with their lane paint: no second road layer
   // over them to pop in and out or fight them for depth, and no puddles)
-  const litMat = createFreewayMaterial();
+  const litMat = createFreewayDeckMaterial();
   const glowMat = new THREE.MeshBasicNodeMaterial({ vertexColors: true });
-  litMat.name = 'FreewayLit'; glowMat.name = 'FreewayGlow';
+  glowMat.name = 'FreewayGlow';
   const cells = new Map();
   const cellOf = (x, z) => {
     const k = `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`;
@@ -302,6 +321,31 @@ export function createFreeways({ scene }) {
     return false;
   };
 
+  // The lamps (one side, alternating, every LAMP_EVERY original samples along the motorways) are placed first, so every
+  // vertex of a way knows its distance to the nearest one: the deck material's fake light pools (js/freeway-look.js)
+  for (const w of ways) {
+    const S = w.S, hw = w.hw;
+    w.cum = [0];
+    for (let i = 1; i < S.length; i++) w.cum.push(w.cum[i - 1] + Math.hypot(S[i].x - S[i - 1].x, S[i].z - S[i - 1].z));
+    w.laneW = (2 * hw - 1.4) / Math.max(1, Math.min(5, Math.round(w.lanes)));
+    w.lamps = new Map();
+    if (w.kind === 0) for (let i = 0; i + 1 < S.length; i++) {
+      const a = S[i];
+      if ((a.cov && S[i + 1].cov) || !(a.f === 0 && a.oi % LAMP_EVERY === 0)) continue;
+      const side = (a.oi / LAMP_EVERY) % 2 ? 1 : -1, o = side * (hw + 0.45);
+      const px = a.x + a.nx * o, pz = a.z + a.nz * o;
+      const hx = px - a.nx * side * 2.2, hz = pz - a.nz * side * 2.2;
+      if (!deckBetween(px, pz, a.y - 3, a.y + 11.5, w.wi) && !deckBetween(hx, hz, a.y + 1, a.y + 11.5, w.wi))
+        w.lamps.set(i, { side, px, pz, hx, hz, lx: (o - side * 2.2 + hw - 0.7) / w.laneW });
+    }
+    const at = [...w.lamps.keys()];
+    w.ld = S.map((s, i) => {
+      let best = 500, lx = 0;
+      for (const j of at) { const d = Math.abs(w.cum[i] - w.cum[j]); if (d < best) { best = d; lx = w.lamps.get(j).lx; } }
+      return [best, lx];
+    });
+  }
+
   for (const w of ways) {
     const S = w.S, hw = w.hw;
     const E = (s, o, dy = 0) => [s.x + s.nx * o, s.y + dy, s.z + s.nz * o];
@@ -353,6 +397,8 @@ export function createFreeways({ scene }) {
       const a = S[i], b = S[i + 1];
       const cell = cellOf((a.x + b.x) / 2, (a.z + b.z) / 2);
       const L = cell.lit, G = cell.glow;
+      L.ctx = { a, b, ux: (b.x - a.x) / (segLen(i) || 1), uz: (b.z - a.z) / (segLen(i) || 1), L: segLen(i) || 1, hw, laneW: w.laneW,
+        da: w.cum[i], ldA: w.ld[i][0], ldB: w.ld[i + 1][0], lampA: w.ld[i][1], lampB: w.ld[i + 1][1] };
       const covered = a.cov && b.cov;
       const raised = Math.min(a.h, b.h) > 0.3;
       const cut = !covered && Math.min(a.h, b.h) < -0.6;
@@ -471,27 +517,33 @@ export function createFreeways({ scene }) {
             const px = a.x + a.nx * off, pz = a.z + a.nz * off;
             if (deckBetween(px, pz, a.t - 0.5, a.y - DECK_T - 0.2, w.wi, 1.0)) continue;
             const foot = inWater(px, pz) ? ISLAND_BOUNDS.waterLevel - 1.2 : a.t - 0.5; // (in the river: down into the water)
+            L.noLamp = true;
             L.box(px, foot, pz, a.ux, a.uz, ph, ph, a.y - DECK_T, C.concrete);
+            L.noLamp = false;
             colliders.push({ minX: px - ph - 0.3, maxX: px + ph + 0.3, minZ: pz - ph - 0.3, maxZ: pz + ph + 0.3, minY: a.t - 1, maxY: a.y - DECK_T, freeway: true });
           }
           // (the crosshead only where no other deck runs through it, and its top 2 cm under the deck's underside)
+          L.noLamp = true;
           if (![-0.85, 0, 0.85].some((f) => deckBetween(a.x + a.nx * hw * f, a.z + a.nz * hw * f, a.y - DECK_T - 1.0, a.y - DECK_T, w.wi, 0.3)))
             L.box(a.x, a.y - DECK_T - 1.0, a.z, a.ux, a.uz, 0.9, hw * 0.85, a.y - DECK_T - 0.02, C.concrete);
+          L.noLamp = false;
         }
       }
       // lamp poles (one side, alternating), with a glowing head over the road
-      if (a.f === 0 && a.oi % LAMP_EVERY === 0 && w.kind === 0) {
-        const side = (a.oi / LAMP_EVERY) % 2 ? 1 : -1, o = side * (hw + 0.45);
-        const px = a.x + a.nx * o, pz = a.z + a.nz * o;
-        const hx = px - a.nx * side * 2.2, hz = pz - a.nz * side * 2.2;
-        if (!deckBetween(px, pz, a.y - 3, a.y + 11.5, w.wi) && !deckBetween(hx, hz, a.y + 1, a.y + 11.5, w.wi)) {
-          L.box(px, a.y + BARRIER_H, pz, a.ux, a.uz, 0.12, 0.12, a.y + 11, C.pole);
-          L.box((px + hx) / 2, a.y + 10.85, (pz + hz) / 2, -a.nz * side, a.nx * side, 1.15, 0.08, a.y + 11, C.pole);
-          G.box(hx, a.y + 10.65, hz, a.ux, a.uz, 0.45, 0.22, a.y + 10.85, C.lamp);
-        }
+      // (placed above, with the pools)
+      const lamp = w.lamps.get(i);
+      if (lamp) {
+        const { side, px, pz, hx, hz } = lamp;
+        L.noLamp = true;
+        L.box(px, a.y + BARRIER_H, pz, a.ux, a.uz, 0.12, 0.12, a.y + 11, C.pole);
+        L.box((px + hx) / 2, a.y + 10.85, (pz + hz) / 2, -a.nz * side, a.nx * side, 1.15, 0.08, a.y + 11, C.pole);
+        L.noLamp = false;
+        G.box(hx, a.y + 10.65, hz, a.ux, a.uz, 0.45, 0.22, a.y + 10.85, C.lamp);
       }
     }
   }
+
+  for (const c of cells.values()) c.lit.ctx = null;
 
   // A way's end that meets another way at an angle (a ramp leaving or joining, a split): a half-disc of deck beyond the
   // end, 2 cm under the road, filling the wedge-shaped gaps between the square end and the way it meets (the ground there
@@ -525,6 +577,63 @@ export function createFreeways({ scene }) {
     }
   }
 
+  // --- Overhead gantry signs (js/freeway-look.js): a steel gantry every ~650 m along the motorways, on a straight
+  // stretch clear of other decks, carrying one or two green route boards that face the traffic (the ways run in their
+  // direction of travel). The steel goes into the cells' lit meshes; every board is in one mesh with one atlas texture.
+  const signPos = [], signUv = [], signN = [];
+  {
+    const CBD = fromLonLat(144.9631, -37.8136);
+    const pick = (w, a) => {
+      const tx = CBD.x - a.x, tz = CBD.z - a.z, d = Math.hypot(tx, tz) || 1;
+      const wg = /west gate/i.test(w.name);
+      if ((a.ux * tx + a.uz * tz) / d > 0.35) return d < 2500 ? [7, wg ? 5 : 4] : [2, wg ? 5 : 4];
+      if (wg) return [0, 6];
+      return a.z < CBD.z ? [1, 0] : [3, 4];
+    };
+    const face = (pts, uvs, nx, nz) => {
+      for (const k of [0, 1, 2, 0, 2, 3]) { signPos.push(...pts[k]); signUv.push(...uvs[k]); signN.push(nx, 0, nz); }
+    };
+    for (const w of ways) {
+      if (w.kind !== 0 || w.S.length < 30) continue;
+      const S = w.S, hw = w.hw;
+      let next = 220;
+      for (let i = 2; i + 2 < S.length; i++) {
+        const a = S[i];
+        if (w.cum[i] < next || a.cov || S[i - 1].cov || S[i + 1].cov || a.h < -0.6 || w.lamps.has(i)) continue;
+        if (S[i - 2].ux * S[i + 2].ux + S[i - 2].uz * S[i + 2].uz < 0.995) continue; // (straight)
+        const o = hw - 0.05;
+        const lx = a.x - a.nx * o, lz = a.z - a.nz * o, rx = a.x + a.nx * o, rz = a.z + a.nz * o;
+        if ([[lx, lz], [rx, rz], [a.x, a.z]].some(([x, z]) => deckBetween(x, z, a.y + 0.5, a.y + 10.5, w.wi, 1.5))) continue;
+        if (surfaceAt(lx, lz, a.y, w.wi) !== null || surfaceAt(rx, rz, a.y, w.wi) !== null) continue;
+        next = w.cum[i] + 650;
+        const L = cellOf(a.x, a.z).lit;
+        for (const [x, z] of [[lx, lz], [rx, rz]]) {
+          L.box(x, a.y - 0.05, z, a.ux, a.uz, 0.2, 0.2, a.y + 9.45, C.pole);
+          colliders.push({ minX: x - 0.35, maxX: x + 0.35, minZ: z - 0.35, maxZ: z + 0.35, minY: a.y - 1, maxY: a.y + 9.5, freeway: true });
+        }
+        // the truss: top and bottom chords across the road
+        L.box(a.x, a.y + 9.0, a.z, a.nx, a.nz, o + 0.2, 0.3, a.y + 9.45, C.pole);
+        L.box(a.x + a.ux * 0.05, a.y + 6.2, a.z + a.uz * 0.05, a.nx, a.nz, o, 0.12, a.y + 6.4, C.pole);
+        // the boards (front facing back down the road, toward the oncoming traffic; +n is the drivers' right)
+        const pair = pick(w, a), two = hw > 6;
+        const bw = two ? Math.min(8.4, hw - 0.6) : Math.min(8.4, 2 * hw - 1.4), bh = bw / 3.29;
+        const centres = two ? [-(bw / 2 + 0.25), bw / 2 + 0.25] : [0];
+        centres.forEach((c, k) => {
+          const [u0, v0, u1, v1] = signRect(pair[k]);
+          const P = (off, y, back) => [a.x + a.nx * off - a.ux * (back ? 0.2 : 0.32), y, a.z + a.nz * off - a.uz * (back ? 0.2 : 0.32)];
+          const y0 = a.y + 6.45, y1 = y0 + bh;
+          face([P(c - bw / 2, y0), P(c + bw / 2, y0), P(c + bw / 2, y1), P(c - bw / 2, y1)], [[u0, v0], [u1, v0], [u1, v1], [u0, v1]], -a.ux, -a.uz);
+          const bk = SIGN_BACK_UV;
+          face([P(c - bw / 2, y0, 1), P(c - bw / 2, y1, 1), P(c + bw / 2, y1, 1), P(c + bw / 2, y0, 1)], [bk, bk, bk, bk], a.ux, a.uz);
+          // edges, so the board has thickness seen from the side
+          face([P(c - bw / 2, y0), P(c - bw / 2, y1), P(c - bw / 2, y1, 1), P(c - bw / 2, y0, 1)], [bk, bk, bk, bk], -a.nx, -a.nz);
+          face([P(c + bw / 2, y0), P(c + bw / 2, y0, 1), P(c + bw / 2, y1, 1), P(c + bw / 2, y1)], [bk, bk, bk, bk], a.nx, a.nz);
+          face([P(c - bw / 2, y1), P(c + bw / 2, y1), P(c + bw / 2, y1, 1), P(c - bw / 2, y1, 1)], [bk, bk, bk, bk], 0, 0);
+        });
+      }
+    }
+  }
+
   for (const c of cells.values()) {
     c.meshes = [];
     for (const [buf, mat, lit] of [[c.lit, litMat, true], [c.glow, glowMat, false]]) {
@@ -539,6 +648,17 @@ export function createFreeways({ scene }) {
       c.meshes.push(m);
     }
     c.lit = c.glow = null;
+  }
+  if (signPos.length) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(signPos, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(signN, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(signUv, 2));
+    g.computeBoundingSphere();
+    const m = new THREE.Mesh(g, createGantrySignMaterial());
+    m.name = 'FreewaySigns'; m.receiveShadow = true;
+    group.add(m);
+    triangles += signPos.length / 9;
   }
   scene.add(group);
 
@@ -588,5 +708,5 @@ export function createFreeways({ scene }) {
     return g.cov ? 'tunnel' : Math.min(g.ya - g.ta, g.yb - g.tb) < -0.6 ? 'cutting' : 'deck';
   }
 
-  return { group, colliders, groundHeight, surfaceAt, layerKind, lanes, update, stats: { cells: cells.size, meshes: group.children.length, triangles, colliders: colliders.length, lanes: lanes.length } };
+  return { group, colliders, groundHeight, surfaceAt, layerKind, lanes, update, stats: { signs: signPos.length / 18 / 5, cells: cells.size, meshes: group.children.length, triangles, colliders: colliders.length, lanes: lanes.length } };
 }
