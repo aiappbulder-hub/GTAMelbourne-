@@ -982,6 +982,20 @@ async function initApp() {
     window.__city.mustangSpot = { x: FREE_START.x + 16, z: FREE_START.z - 3.2, heading: FREE_START.heading };
     setTimeout(() => gameplay.showcase(sm.MUSTANG.id, __city.mustangSpot.x, __city.mustangSpot.z, __city.mustangSpot.heading)
       .catch((e) => console.warn('[mustang] failed to load', e)), 4000);
+    // Skyline Run's traffic cars, drivable (js/skyline-cars.js): after the Mustang on the car button, and parked in a row
+    // behind it on Flinders St as the "Skyline garage" (walk up and press F). __city.spawnCar(id) brings any player car round.
+    const sc = await import('./skyline-cars.js');
+    let after = sm.MUSTANG.id;
+    for (const d of sc.SKYLINE_CARS) {
+      gameplay.addCar({ id: d.id, name: d.name, wheelbase: d.wheelbase, line: d.line, load: () => sc.buildSkylineCar(d.id, { night: lightingSystem.uNightFactor }) }, after);
+      after = d.id;
+    }
+    window.__city.spawnCar = (id) => gameplay.summon(id);
+    const ms = __city.mustangSpot, fx = Math.sin(ms.heading), fz = Math.cos(ms.heading);
+    window.__city.skylineGarage = sc.SKYLINE_CARS.map((d, i) => ({ id: d.id, x: ms.x - fx * 6.2 * (i + 1), z: ms.z - fz * 6.2 * (i + 1), heading: ms.heading }));
+    setTimeout(async () => {
+      for (const g of __city.skylineGarage) await gameplay.showcase(g.id, g.x, g.z, g.heading).catch((e) => console.warn('[skyline garage]', g.id, e));
+    }, 6000);
   }
   // Car damage: hood and doors come off (js/car-damage.js). It listens to the same crash events as the audio.
   const carDamage = IS_MELBOURNE && gameplay ? (await import('./car-damage.js')).createCarDamage({
@@ -1566,8 +1580,7 @@ async function initApp() {
       if (wanted) boxes.push(...wanted.boxes());
       { const rb = rival?.box(); if (rb) boxes.push(rb); }
       // a sports car of the player's own, parked
-      const sp = gameplay?.sportsBox?.();
-      if (sp) boxes.push(sp);
+      if (gameplay?.sportsBoxes) boxes.push(...gameplay.sportsBoxes());
       pushOutOfBoxes(pp, 0.4, boxes);
     }
     if (castSystem && voices) castSystem.setVoiceLevel(voices.level || 0);
