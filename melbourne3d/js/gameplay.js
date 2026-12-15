@@ -291,7 +291,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
   // Skyline Run's engine, squeal and pass-by sound (js/skyline-audio.js) for cars whose spec says audio: 'skyline'
   const skyAudio = audioSystem ? createSkylineAudio({ audioSystem, settings, getTraffic: () => (highwayTraffic ? [trafficSystem.cars, highwayTraffic.cars] : [trafficSystem.cars]) }) : null;
   const skids = createSkidMarks(scene);
-  const fx = createSkylineFx(scene); // tyre smoke, rain spray, sparks, backfire and nitro flames (js/skyline-fx.js)
+  const skyFx = createSkylineFx(scene); // tyre smoke, rain spray, sparks, backfire and nitro flames (js/skyline-fx.js)
   const skyCarOn = () => cm.activeMode === 'car' && riding === 'sports' && (sports.def.audio ?? SPECS[sports.def.id]?.audio) === 'skyline';
   let hornHinted = false;
 
@@ -2132,12 +2132,12 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
       skids.update(skyDt, { x: car.position.x, y: car.position.y, z: car.position.z, heading: hd, speed: car.speed,
         slipSpeed: (car.vx || 0) * Math.cos(hd) - (car.vz || 0) * Math.sin(hd), hand: !!kk.up,
         brake: car.speed > 1 ? !!kk.backward : car.speed < -1 ? !!kk.forward : false, wet: roadState.wet });
-      fx.update(skyDt, { x: car.position.x, y: car.position.y, z: car.position.z, heading: hd, vx: car.vx || 0, vz: car.vz || 0, speed: car.speed,
+      skyFx.update(skyDt, { x: car.position.x, y: car.position.y, z: car.position.z, heading: hd, vx: car.vx || 0, vz: car.vz || 0, speed: car.speed,
         slipSpeed: (car.vx || 0) * Math.cos(hd) - (car.vz || 0) * Math.sin(hd), hand: !!kk.up, throttle: kk.forward ? 1 : 0,
         brake: car.speed > 1 ? !!kk.backward : false, wet: roadState.wet, night: lightingSystem?.uNightFactor?.value ?? 0, nitro: !!car.nitroActive,
         gear: skyAudio?.gear?.gear || 0, exhaust: skyCarOn() });
       if (cm._nitroFx) cm._nitroFx.replaced = true; // (the flames come from fx now, not the plain cones)
-    } else { skids.update(skyDt, { speed: 0 }); fx.update(skyDt, null); }
+    } else { skids.update(skyDt, { speed: 0 }); skyFx.update(skyDt, null); }
     if (skyAudio) {
       const on = skyCarOn();
       car.skylineVoice = on && !skyAudio.failed; // (the generic engine voice stays quiet while this one plays)
@@ -2180,9 +2180,9 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     carDrives() { const o = { taxi: null }; for (const d of CUSTOM_CARS) o[d.id] = d.drive; return o; },
     get inSports() { return riding === 'sports' && cm.activeMode === 'car'; },
     /** The speedo's full scale for the car being driven (km/h) */
-    skyAudio, skids, fx,
+    skyAudio, skids, skyFx,
     /** A collision event from the controller or traffic (js/main.js chains it): sparks if it involves the player's car */
-    fxCollision(ev) { if (cm.activeMode === 'car' && (ev.a === car || ev.b === car)) fx.collision(ev, car); },
+    fxCollision(ev) { if (cm.activeMode === 'car' && (ev.a === car || ev.b === car)) skyFx.collision(ev, car); },
     get topSpeedKmh() { return cm.activeMode === 'car' ? Math.round(((car.drive && car.drive.speed) || 50) * 3.6 / DISPLAY_DIV / 10) * 10 + 20 : 0; },
     summonSports, summon, cycleCar, placeCar, leaveCarNow, showcase,
     /** The body root drawn for the car being driven (js/car-damage.js hangs its panels on it); null for a car taken from the traffic */
