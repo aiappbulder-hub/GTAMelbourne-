@@ -413,7 +413,7 @@ export function createStreetRace({ scene, controllerManager, missionSystem, tele
     start, update, end, boxes, routes: ROUTES,
     get racing() { return state !== 'idle'; },
     get state() { return state; },
-    debug() { return { state, nextCp, cps: P && P.cps.length, cp: P && P.cps[nextCp], bonus, rivals: rivals.map((r) => ({ s: Math.round(r.s), v: +r.v.toFixed(1), done: r.done })), L: P && P.L }; },
+    debug() { return { t: +t.toFixed(1), state, nextCp, cps: P && P.cps.length, cp: P && P.cps[nextCp], bonus, rivals: rivals.map((r) => ({ s: Math.round(r.s), v: +r.v.toFixed(1), done: r.done })), L: P && P.L }; },
     meet: MEET
   };
 }
