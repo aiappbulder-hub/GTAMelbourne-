@@ -255,3 +255,4 @@ The Escalade, M8 and UltraDrive models are not included (their terms forbid redi
 
 Highvale's driving model (the owner's own work, `tools/highvale-src/src/drive.js`, `drivingTyres.js`, `drivingProfiles.js`,
 `bodyMotion.js`, `drivingView.js`): ported as `js/highvale-handling.js` and the Highvale chase camera in `js/cameras.js`.
+- **Highvale** (the owner's own game, https://highvale.basicdough1.chatgpt.site/, source in `tools/highvale-src`): ported, not copied as assets, for the Highvale look: the film grade, sun halo/streak and vignette (`finish.js`), the low-beam cookie (`headlights.js`), clear-coat paint values (`bmw.js`). No Highvale image assets are used.

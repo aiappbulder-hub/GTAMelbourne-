@@ -10,6 +10,7 @@ const DEFAULTS = {
   footsteps: true,
   horns: true,      // horns and crashes
   classicHandling: false, // the old driving model instead of Highvale's (js/highvale-handling.js, js/controllers.js updateCar)
+  highvaleLook: true, // Highvale look (the owner's Highvale): its film grade, contact shading, sun glare, haze and clearcoat paint. Off = Classic (js/post-processing.js, js/lighting.js)
   skylineLook: true // Skyline Run's image look while driving a car: speed blur, streak bloom, grade, vignette (js/post-processing.js)
 };
 // number options: [default, min, max]

@@ -27,6 +27,7 @@ import {
 import { PersonCrowd, PersonRig } from './pedestrians.js';
 import { RIDER_PROFILES, advanceBreathing, advanceTurnLean, blendProfile, createMotionFrame, evaluateRiderMotion } from './procedural-rider.js';
 import { HEADLIGHTS, createVehicleHeadlight, placeVehicleHeadlight } from './vehicle-lights.js';
+import { createHeadlampSpill } from './headlamp-spill.js';
 import { polygonContact } from './building-collision.js';
 import { initNitro, stepNitro, nitroDrive, createNitroFlames } from './nitro.js';
 import { stepSkyline } from './skyline-handling.js';
@@ -628,6 +629,7 @@ class ThirdPersonControllerManager {
       chassisPivot.add(spot, spot.target);
       headLights.push(spot);
     }
+    const headSpill = createHeadlampSpill(chassisPivot, spec.zFront, spec.headlight[0]);
 
     this.scene.add(root);
 
@@ -638,6 +640,7 @@ class ThirdPersonControllerManager {
       chassisPivot,
       carState,
       headLights,
+      headSpill,
       wheels,
       position: new THREE.Vector3(SPAWN_X + 3.6, 0.0, SPAWN_Z + 12),
       prevX: 3.6,
@@ -1203,6 +1206,7 @@ class ThirdPersonControllerManager {
         spot.intensity = HEADLIGHTS.intensity * beamScale;
       }
     }
+    car.headSpill?.(car.headLights?.[0]?.visible === false ? 0 : beamScale);
     const bike = this.entities.cyclist;
     if (bike.headLight) {
       const bikeActive = this.activeMode === 'cyclist';

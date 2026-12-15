@@ -24,6 +24,7 @@ import { SunLightNode } from 'three/addons/lights/SunLightNode.js';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { cityUniforms } from './tsl-materials.js';
 import { roadState } from './vehicle-specs.js';
+import { hvMix } from './post-processing.js';
 
 // Poly Haven CC0 HDRIs (assets/hdri/CREDITS.md) used as image-based lighting only; the procedural sky stays the backdrop.
 // gain rescales each map's own brightness against the preset's envIntensity.
@@ -256,7 +257,11 @@ class LightingSystem {
     const eb = exp(yb.div(H).negate());
     const meanDensity = select(abs(dy).greaterThan(1.0), ea.sub(eb).mul(H).div(dy), ea);
     const tau = this.uFogDensity.mul(dist).mul(meanDensity);
-    return fog(skyColor, float(1.0).sub(exp(tau.mul(tau).negate())));
+    // Classic: Gaussian (clear near, a wall far off). Highvale look: its exponential aerial haze, so the middle distance
+    // already sits in the air (depth between blocks and along freeways), still reaching the same horizon.
+    const classic = tau.mul(tau);
+    const highvale = tau.mul(0.45).add(classic);
+    return fog(skyColor, float(1.0).sub(exp(mix(classic, highvale, hvMix).negate())));
   }
 
   bakeEnvironmentMap() {
