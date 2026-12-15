@@ -136,7 +136,7 @@ export class Shell {
 const BARS = { ' ': 0, 0: 119, 1: 36, 2: 93, 3: 109, 4: 46, 5: 107, 6: 123, 7: 37, 8: 127, 9: 111,
   A: 63, C: 83, E: 91, H: 62, J: 116, K: 58, L: 82, R: 26, T: 90, U: 118 };
 // A seven-segment licence plate (Skyline's own serials); far LODs get the blank plate only
-function plate(s, x, y, z, w, type, far) {
+export function plate(s, x, y, z, w, type, far) {
   s.box(x, y, z, w, .126, .018, 14);
   if (far) return;
   s.box(x - w * .44, y, z + .011, w * .102, .121, .005, 15);

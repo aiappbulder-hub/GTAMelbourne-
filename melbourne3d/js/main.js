@@ -992,7 +992,13 @@ async function initApp() {
     }
     window.__city.spawnCar = (id) => gameplay.summon(id);
     const ms = __city.mustangSpot, fx = Math.sin(ms.heading), fz = Math.cos(ms.heading);
-    window.__city.skylineGarage = sc.SKYLINE_CARS.map((d, i) => ({ id: d.id, x: ms.x - fx * 6.2 * (i + 1), z: ms.z - fz * 6.2 * (i + 1), heading: ms.heading }));
+    let back = 2.4; // (the Mustang's tail; then each car's own length plus a 1.4 m gap)
+    window.__city.skylineGarage = sc.SKYLINE_CARS.map((d) => {
+      back += 1.4 + d.len / 2;
+      const g = { id: d.id, x: ms.x - fx * back, z: ms.z - fz * back, heading: ms.heading };
+      back += d.len / 2;
+      return g;
+    });
     setTimeout(async () => {
       for (const g of __city.skylineGarage) await gameplay.showcase(g.id, g.x, g.z, g.heading).catch((e) => console.warn('[skyline garage]', g.id, e));
     }, 6000);
