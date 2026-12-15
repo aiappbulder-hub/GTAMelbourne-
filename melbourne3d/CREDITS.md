@@ -256,3 +256,17 @@ The Escalade, M8 and UltraDrive models are not included (their terms forbid redi
 Highvale's driving model (the owner's own work, `tools/highvale-src/src/drive.js`, `drivingTyres.js`, `drivingProfiles.js`,
 `bodyMotion.js`, `drivingView.js`): ported as `js/highvale-handling.js` and the Highvale chase camera in `js/cameras.js`.
 - **Highvale** (the owner's own game, https://highvale.basicdough1.chatgpt.site/, source in `tools/highvale-src`): ported, not copied as assets, for the Highvale look: the film grade, sun halo/streak and vignette (`finish.js`), the low-beam cookie (`headlights.js`), clear-coat paint values (`bmw.js`). No Highvale image assets are used.
+
+## Highvale photo sky and ground (assets/highvale/)
+
+From the owner's own game Highvale (https://highvale.basicdough1.chatgpt.site/), used while the Highvale look is on
+(js/lighting.js, js/pbr.js). Resized/re-encoded; no car models are used.
+
+| File | Source | Used for |
+|---|---|---|
+| hv-sky-1k.hdr, hv-sky-512.hdr | Three equirect skies stacked and downscaled (1024x512 each; 512x256 for Low/phones, peak values capped): `sky.hdr` (Highvale), `kloofendal_overcast_puresky` and `qwantani_dusk_2_puresky` (Poly Haven, CC0, https://polyhaven.com/hdris) | visible sky backdrop (clear / overcast / dusk by weather and sun height) |
+| asphalt.webp, asphalt-detail-nor.jpg | `riverbend-asphalt.webp`, `riverbend-detail.png` from the owner's Highvale | road asphalt colour and detail normal |
+| concrete.jpg | `concrete.jpg` from the owner's Highvale | footpath colour |
+| grass.jpg | `ground.jpg` from the owner's Highvale | park and lawn colour |
+
+Not used: Highvale's facade atlas (`architecture/facades.png`, Japanese shop signs: wrong for Melbourne), gravel and forest ground.

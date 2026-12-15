@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { Q, HEAVY_FX } from './quality.js';
+import { Q, HEAVY_FX, QUALITY, IS_MOBILE } from './quality.js';
 import {
   Fn,
   float,
@@ -16,7 +16,14 @@ import {
   max,
   exp,
   abs,
-  select
+  select,
+  dot,
+  atan,
+  asin,
+  clamp,
+  smoothstep,
+  texture,
+  vec2
 } from 'three/tsl';
 import { SkyMesh } from 'three/addons/objects/SkyMesh.js';
 import { SunLight } from 'three/addons/lights/SunLight.js';
@@ -34,6 +41,12 @@ const HDRI_BY_PRESET = {
   twilight: { file: 'industrial_sunset_02_puresky_1k.hdr', gain: 0.45 },
   midnight: { file: 'moonless_golf_1k.hdr', gain: 1.0 }
 };
+// Highvale photo sky (assets/highvale/, CC0 Poly Haven skies from the owner's Highvale): three 2:1 equirect skies stacked in one
+// HDR (clear, overcast, dusk), the visible backdrop while the Highvale look is on. Phones and Low use the 512 px version.
+// Each map's baked sun sits at its own azimuth (u); the map is turned so that sits under the real sun.
+const PHOTO_SKY_FILE = (QUALITY === 'low' || IS_MOBILE) ? 'hv-sky-512.hdr' : 'hv-sky-1k.hdr';
+const PHOTO_SUN_U = [0.589, 0.5815, 0.606];
+const NO_PHOTO_SKY = typeof location !== 'undefined' && new URLSearchParams(location.search).has('nophotosky');
 const NO_IBL = !HEAVY_FX || typeof location !== 'undefined' && new URLSearchParams(location.search).has('noibl');
 
 // Atmospheric sky, environment lighting, sunlight and time-of-day presets.
@@ -187,12 +200,30 @@ class LightingSystem {
     this.uNightFactor = uniform(0.0);
     this.uNightSkyColor = uniform(new THREE.Color(0x0b1528));
     const rawSkyNode = this.sky.material.colorNode;
-    this.sky.material.colorNode = Fn(() => {
-      const raw = rawSkyNode;
-      const dayCol = raw.rgb.mul(this.uSkyExposure);
-      const finalSky = mix(dayCol, this.uNightSkyColor, this.uNightFactor);
-      return vec4(finalSky, float(1.0));
+    // Photo sky (Highvale look): weights of the clear / overcast / dusk maps, the real sun's azimuth, and how much of the
+    // photo replaces the procedural sky (0 until it has loaded, 0 with the Classic look)
+    this.uPhotoW = uniform(new THREE.Vector3(1, 0, 0));
+    this.uSunDirN = uniform(new THREE.Vector3(0, 1, 0));
+    this.skyColorFn = (photoTex) => Fn(() => {
+      const dayCol = rawSkyNode.rgb.mul(this.uSkyExposure);
+      let day = dayCol;
+      if (photoTex) {
+        const dir = normalize(positionWorld.sub(cameraPosition));
+        const sd = this.uSunDirN;
+        const sunU = atan(sd.z, sd.x).mul(0.15915494).add(0.5);
+        const u0 = atan(dir.z, dir.x).mul(0.15915494).add(0.5).sub(sunU);
+        const v0 = asin(clamp(dir.y, -1.0, 1.0)).mul(0.31830989).add(0.5);
+        // stacked maps: map k covers v in [(2-k)/3, (3-k)/3] (three flips the image: row 0 is the top)
+        const sample = (k, bakedU) => texture(photoTex, vec2(u0.add(bakedU), v0.add(2 - k).div(3.0))).rgb;
+        const w = this.uPhotoW;
+        const photo = sample(0, PHOTO_SUN_U[0]).mul(w.x).add(sample(1, PHOTO_SUN_U[1]).mul(w.y)).add(sample(2, PHOTO_SUN_U[2]).mul(w.z));
+        const disc = smoothstep(0.99985, 0.99997, dot(dir, sd)).mul(w.x.add(w.z)).mul(9.0);
+        day = mix(dayCol, photo.add(vec3(disc, disc.mul(0.92), disc.mul(0.8))).mul(this.uSkyExposure).mul(5.0), hvMix.mul(0.92));
+      }
+      return vec4(mix(day, this.uNightSkyColor, this.uNightFactor), float(1.0));
     })();
+    this.sky.material.colorNode = this.skyColorFn(null);
+    if (!NO_PHOTO_SKY) this.loadPhotoSky();
 
     // In reversedDepthBuffer mode ([1..0]), camera.far is z = 0.0 (whereas SkyMesh defaults to z = w)
     if (renderer && renderer.reversedDepthBuffer) {
@@ -240,6 +271,31 @@ class LightingSystem {
     this.uFogDensity = uniform(TIME_PRESETS.golden.fogDensity);
     this.uFogHeight = uniform(900.0);
     if (this.envRenderTarget) this.scene.fogNode = this.createAerialFogNode();
+  }
+
+  loadPhotoSky() {
+    new HDRLoader().load(new URL('../assets/highvale/' + PHOTO_SKY_FILE, import.meta.url).href, (tex) => {
+      tex.mapping = THREE.UVMapping;
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.ClampToEdgeWrapping;
+      tex.generateMipmaps = false; // (maps are stacked: mip levels would bleed one into the next)
+      tex.minFilter = tex.magFilter = THREE.LinearFilter;
+      tex.needsUpdate = true;
+      this.photoTex = tex;
+      this.sky.material.colorNode = this.skyColorFn(tex);
+      this.sky.material.needsUpdate = true;
+    }, undefined, (e) => console.warn('photo sky load failed', e));
+  }
+
+  /** Which photo sky shows: overcast with cloud cover, dusk when the sun is low, clear otherwise */
+  setPhotoSky(sunDir, cloud) {
+    if (!this.uPhotoW) return;
+    const e = sunDir.y / (sunDir.length() || 1);
+    const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+    const over = sm(0.4, 0.9, cloud);
+    const dusk = 1 - sm(0.02, 0.22, e);
+    this.uPhotoW.value.set((1 - over) * (1 - dusk), over, (1 - over) * dusk);
+    this.uSunDirN.value.copy(sunDir).normalize();
   }
 
   createAerialFogNode() {
@@ -341,6 +397,7 @@ class LightingSystem {
     this.sky.sunPosition.value.copy(p.sunDir);
     this.uSkyExposure.value = p.skyExposure;
     this.uNightFactor.value = p.nightFactor;
+    this.setPhotoSky(p.sunDir, Math.max(p.cloudCoverage, w.cloud));
 
     cityUniforms.uSunColor.value.setHex(p.sunColor);
     cityUniforms.uSkyTopColor.value.setHex(p.skyTop);
@@ -380,6 +437,7 @@ class LightingSystem {
     this.sky.sunPosition.value.copy(s.sunDir);
     this.uSkyExposure.value = s.skyExposure * (1 + f * 1.6);
     this.uNightFactor.value = s.nightFactor * (1 - f * 0.7);
+    this.setPhotoSky(s.sunDir, s.cloudCoverage);
     cityUniforms.uSunColor.value.copy(s.sunColor);
     cityUniforms.uSkyTopColor.value.copy(s.skyTop);
     cityUniforms.uSkyHorizonColor.value.copy(s.skyHorizon);
