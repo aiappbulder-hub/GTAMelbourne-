@@ -122,7 +122,7 @@ export function createVehicleSolids(controllerManager) {
           }
           if (o.knock) o.knock(b.vx, b.vz, b.angularVel, speed);
           else if (o.bump && invB > 0 && (b.vx !== bx0 || b.vz !== bz0)) o.bump(b.vx * b.sin + b.vz * b.cos);
-          controllerManager.reportCollision?.(pe, o.key, 'solid', hit.x, 0.6, hit.z, hit.nx, 0, hit.nz, speed);
+          controllerManager.reportCollision?.(pe, o.key, 'solid', hit.x, 0.6, hit.z, hit.nx, 0, hit.nz, o.knock ? Math.min(speed, 18) : speed); // (a spin-out is not a wall: Freeway Run's heavy-crash line stays for walls)
           stats.hits++;
           stats.last = { kind: o.kind || '', speed: +speed.toFixed(2), x: +hit.x.toFixed(1), z: +hit.z.toFixed(1) };
         }
