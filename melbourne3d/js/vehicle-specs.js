@@ -9,6 +9,7 @@
 //    DISPLAY_DIV times faster at 100 on the speedo, so the same ~1 g stops it in the real distance x DISPLAY_DIV^2.
 //  - Lateral grip (a steady circle at 50 on the speedo) is about 1.7x the real skidpad figure: grippy and forgiving,
 //    where a sim would be twitchy.
+// audio: 'skyline' gives the car Skyline Run's engine, turbo, squeal and pass-by sound (js/skyline-audio.js); any spec can set it.
 // Real figures are approximate, rounded from magazine tests (Car and Driver, MotorTrend, Wheels, CarAdvice/Drive.com.au).
 import { travelDrive, DISPLAY_DIV } from './travel-scale.js';
 
@@ -53,9 +54,9 @@ export const SPECS = {
   'eo-patrolSedan': { real: { model: 'Dodge Charger Pursuit', zeroTo100: 6.5, brake100: 38 },
     top: 210, accel: 8.6, power: 17, brake: 7.5, lat: 1.5, pitch: 0.04, roll: 0.055, wheelbase: 3.05 },
   'rcc-roadster': { real: { model: 'BMW Z4 sDrive30i (convertible)', zeroTo100: 5.5, brake100: 36 },
-    top: 230, accel: 9.84, power: 17, brake: 7.99, lat: 1.6, pitch: 0.035, roll: 0.045, wheelbase: 2.7 },
+    top: 230, accel: 9.84, power: 17, brake: 7.99, lat: 1.6, pitch: 0.035, roll: 0.045, wheelbase: 2.7, audio: 'skyline' },
   clubbie: { real: { model: 'Audi R8 V10 (supercar)', zeroTo100: 3.8, brake100: 33 },
-    top: 273, accel: 10.65, power: 30, brake: 8.74, lat: 1.8, pitch: 0.03, roll: 0.035, wheelbase: 2.7 }
+    top: 273, accel: 10.65, power: 30, brake: 8.74, lat: 1.8, pitch: 0.03, roll: 0.035, wheelbase: 2.7, audio: 'skyline' }
 };
 // the braking distance the game car should manage from 100 on the speedo (see the note at the top)
 for (const s of Object.values(SPECS)) s.real.brakeGame = Math.round(s.real.brake100 * DISPLAY_DIV ** 2);

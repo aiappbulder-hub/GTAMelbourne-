@@ -956,7 +956,7 @@ async function initApp() {
   penthouse?.attach({ missionSystem, wanted });
   // Taking cars, guns and talking to people (js/gameplay.js)
   gameplay = IS_MELBOURNE ? (await import('./gameplay.js')).createGameplay({
-    scene, renderer, controllerManager, cameraSystem, trafficSystem, missionSystem, selectMode, voices, cast: castSystem, audioSystem, wanted
+    scene, renderer, controllerManager, cameraSystem, trafficSystem, missionSystem, selectMode, voices, cast: castSystem, audioSystem, wanted, highwayTraffic
   }) : null;
   window.__city.gameplay = gameplay;
   markInit('gameplay');

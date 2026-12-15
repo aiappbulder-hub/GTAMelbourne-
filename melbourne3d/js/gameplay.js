@@ -4,7 +4,8 @@ import { ALBERT_PARK, OPEN_PARK_LAWN_Y } from './race-track.js';
 import { createCarSounds } from './car-sounds.js';
 import { SPORTS_DRIVE } from './controllers.js';
 import { travelDrive, DISPLAY_DIV } from './travel-scale.js';
-import { specDrive as carSpecDrive } from './vehicle-specs.js';
+import { specDrive as carSpecDrive, SPECS, roadState } from './vehicle-specs.js';
+import { createSkylineAudio } from './skyline-audio.js';
 import { WEAPONS, WEAPON_BY_ID, weaponIconSVG } from './weapons.js';
 import { createCombat } from './combat.js';
 import { createNavigation } from './navmesh.js';
@@ -168,7 +169,7 @@ body.touch-enabled .gp-fire.on { display: block; }
 .gp-say small { display: block; color: #a0336b; font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
 `;
 
-export function createGameplay({ scene, renderer, controllerManager, cameraSystem, trafficSystem, missionSystem, selectMode, voices = null, cast = null, audioSystem = null, wanted = null }) {
+export function createGameplay({ scene, renderer, controllerManager, cameraSystem, trafficSystem, missionSystem, selectMode, voices = null, cast = null, audioSystem = null, wanted = null, highwayTraffic = null }) {
   const style = document.createElement('style');
   style.textContent = CSS;
   document.head.append(style);
@@ -285,6 +286,9 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     elName.textContent = armed ? w.name : 'G to draw';
   }
   const sounds = createCarSounds({ audioSystem });
+  // Skyline Run's engine, squeal and pass-by sound (js/skyline-audio.js) for cars whose spec says audio: 'skyline'
+  const skyAudio = audioSystem ? createSkylineAudio({ audioSystem, settings, getTraffic: () => (highwayTraffic ? [trafficSystem.cars, highwayTraffic.cars] : [trafficSystem.cars]) }) : null;
+  const skyCarOn = () => cm.activeMode === 'car' && riding === 'sports' && (sports.def.audio ?? SPECS[sports.def.id]?.audio) === 'skyline';
   let hornHinted = false;
 
   const cm = controllerManager;
@@ -1837,8 +1841,10 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
   // ------------------------------------------------------------------------------------------------------------------
   // Frame
   // ------------------------------------------------------------------------------------------------------------------
+  let skyDt = 0.016;
   function update(dt) {
     clock += dt;
+    skyDt = dt;
     testHooks.pre?.(dt);
     cooldown = Math.max(0, cooldown - dt);
     stepRockets(dt);
@@ -2068,6 +2074,18 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     if (cm.activeMode === 'car' && !hornHinted && !document.body.classList.contains('cinematic')) { hornHinted = true; missionSystem?.sub?.('Hold B (or the HORN button) to sound the horn.', 3.5); }
     if (cm.activeMode !== 'car' && sounds.hornOn) sounds.horn(false);
     if (car.nitroActive || sounds.nitroOn) sounds.nitro(car.nitroActive && cm.activeMode === 'car' ? 1 : 0, Math.abs(car.speed) / Math.max(1, (car.drive?.speed) || 50)); // N2O hiss (js/nitro.js)
+    if (skyAudio) {
+      const on = skyCarOn();
+      car.skylineVoice = on && !skyAudio.failed; // (the generic engine voice stays quiet while this one plays)
+      if (on) {
+        const k = cm.keys, h = car.heading, sn = Math.sin(h), cs = Math.cos(h);
+        const sideways = (car.vx || 0) * cs - (car.vz || 0) * sn;
+        const thr = k.forward ? 1 : 0, back = k.backward ? 1 : 0;
+        skyAudio.update(skyDt, { speed: car.speed, top: ((car.drive && car.drive.speed) || 50) * (car.nitroActive ? 1.2 : 1), heading: h, x: car.position.x, z: car.position.z,
+          vx: car.vx || 0, vz: car.vz || 0, throttle: Math.max(thr, back * 0.4), brake: car.speed > 1 ? back : thr * (car.speed < -1 ? 1 : 0), hand: k.up ? 1 : 0,
+          slipSpeed: sideways, nitro: !!car.nitroActive, wet: roadState.wet, rain: roadState.wet });
+      } else skyAudio.stop(skyDt);
+    }
     if (onFoot) drawHud();
   }
 
@@ -2098,6 +2116,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     carDrives() { const o = { taxi: null }; for (const d of CUSTOM_CARS) o[d.id] = d.drive; return o; },
     get inSports() { return riding === 'sports' && cm.activeMode === 'car'; },
     /** The speedo's full scale for the car being driven (km/h) */
+    skyAudio,
     get topSpeedKmh() { return cm.activeMode === 'car' ? Math.round(((car.drive && car.drive.speed) || 50) * 3.6 / DISPLAY_DIV / 10) * 10 + 20 : 0; },
     summonSports, summon, cycleCar, placeCar, leaveCarNow,
     /** The body root drawn for the car being driven (js/car-damage.js hangs its panels on it); null for a car taken from the traffic */
