@@ -1094,34 +1094,8 @@ async function initApp() {
     b.append(n, sub);
     b.addEventListener('click', () => { closePopovers(); intro.play(); });
     pop.prepend(b);
-    // your own cars from BeamNG mods (js/car-mods.js): opened in this browser, never uploaded
-    const carMods = (await import('./car-mods.js')).createCarMods({ gameplay, trafficSystem, missionSystem });
-    window.__city.carMods = carMods;
-    const cm = document.createElement('button');
-    cm.className = 'pop-item tp-btn';
-    cm.type = 'button';
-    const cmn = document.createElement('span');
-    cmn.className = 'pop-name';
-    cmn.textContent = 'Load a car mod';
-    const cms = document.createElement('span');
-    cms.className = 'pop-sub';
-    cms.textContent = 'A BeamNG .zip from your computer (or drop it on the game)';
-    cm.append(cmn, cms);
-    cm.addEventListener('click', () => { closePopovers(); carMods.pick(); });
-    pop.prepend(cm);
-    // and to be rid of them (a mod that draws wrongly would otherwise come back every start)
-    const cf = document.createElement('button');
-    cf.className = 'pop-item tp-btn';
-    cf.type = 'button';
-    const cfn = document.createElement('span');
-    cfn.className = 'pop-name';
-    cfn.textContent = 'Remove my car mods';
-    const cfs = document.createElement('span');
-    cfs.className = 'pop-sub';
-    cfs.textContent = 'Forget the mods kept in this browser (from the next start)';
-    cf.append(cfn, cfs);
-    cf.addEventListener('click', () => { closePopovers(); carMods.clear(); });
-    cm.after(cf);
+    // (the BeamNG car-mod loader was removed: forget any mods a browser kept from it)
+    try { indexedDB.deleteDatabase('gta-melbourne-car-mods'); } catch { /* no storage */ }
     // the sports car, brought round beside the player
     const sc = document.createElement('button');
     sc.className = 'pop-item tp-btn';

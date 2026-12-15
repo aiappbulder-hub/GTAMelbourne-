@@ -324,7 +324,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     if (modelCache.has(def.id)) return modelCache.get(def.id);
     if (def.load && !def.root) { const built = await def.load(); def = { ...def, root: built.root, wheels: built.wheels }; } // (a model fetched on first use: js/eo-cars.js)
     if (def.root) {
-      // a car built elsewhere (a BeamNG mod, js/car-mods.js): its body as it is, no wheels to turn
+      // a car built elsewhere: its body as it is, no wheels to turn
       const root = new THREE.Group();
       root.name = 'PlayerCar_' + def.id;
       root.rotation.order = 'YXZ';
