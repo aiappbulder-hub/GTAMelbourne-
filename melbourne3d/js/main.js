@@ -1056,7 +1056,7 @@ async function initApp() {
         const c = cars[i];
         if (!c.placed || Math.abs(c.x - x) > r || Math.abs(c.z - z) > r) continue;
         let o = hwBodies.get(c);
-        if (!o) { o = { key: 'hw' + i, kind: 'traffic', halfW: 0.95, mass: SOLID_CAR_MASS, knock: (vx, vz, w, closing) => highwayTraffic.knock(c, vx, vz, w, closing) }; // (spins out, Skyline style) hwBodies.set(c, o); }
+        if (!o) { o = { key: 'hw' + i, kind: 'traffic', halfW: 0.95, mass: SOLID_CAR_MASS, knock: (vx, vz, w, closing) => highwayTraffic.knock(c, vx, vz, w, closing) }; hwBodies.set(c, o); } // (knock: it spins out, Skyline style)
         o.x = c.x; o.y = c.y; o.z = c.z; o.yaw = c.yaw; o.speed = c.v; o.halfL = (c.len || 4.6) / 2;
         out.push(o);
       }
