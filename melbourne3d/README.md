@@ -602,6 +602,9 @@ brings any player car round to the kerb. Handling in `js/vehicle-specs.js`: the 
 `sky: { power, drag }` (`js/skyline-handling.js` reads `drive.skyPower` / `drive.skyDrag`): Centenario / Katana / LaFerrari ~350 km/h,
 0-100 in 2.8-2.9 s, the 911 ~330 km/h in 2.7 s; the Zhiguli (~145, 16 s), Altezza (~230), MPV and SUV use the standard model.
 `tools/melbourne/test-skyline-cars.cjs` checks each (garage, get in, drive, wheels, car button, `SHOTS=dir` close shots).
+Also from Highvale: its procedural cab-over **delivery truck** (`skyline-delivery`, `deliveryShell()` in `js/skyline-cars.js`,
+ported from Highvale's `src/fleet.js`; ~110 km/h, 0-100 in 16 s), last in the garage row and on the Car button. Highvale's M8,
+Escalade and UltraDrive cars are not included (licences; see CREDITS.md).
 
 ## Skyline look (GFX menu)
 

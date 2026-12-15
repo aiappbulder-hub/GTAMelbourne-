@@ -86,7 +86,10 @@ export const SPECS = {
   'skyline-mpv': { real: { model: 'Toyota Estima (MPV)', zeroTo100: 11, brake100: 42 },
     top: 175, accel: 5.2, power: 16, brake: 6.9, lat: 1.15, pitch: 0.05, roll: 0.085, wheelbase: 2.69 },
   'skyline-suv': { real: { model: 'Toyota Land Cruiser Prado (SUV)', zeroTo100: 10, brake100: 43 },
-    top: 175, accel: 5.6, power: 16, brake: 6.8, lat: 1.15, pitch: 0.055, roll: 0.09, wheelbase: 2.7 }
+    top: 175, accel: 5.6, power: 16, brake: 6.8, lat: 1.15, pitch: 0.055, roll: 0.09, wheelbase: 2.7 },
+  // Highvale's procedural cab-over box truck (js/skyline-cars.js)
+  'skyline-delivery': { real: { model: 'Isuzu NPR (cab-over box truck)', zeroTo100: 16, brake100: 50 },
+    top: 110, accel: 4.2, power: 14, brake: 5.8, lat: 0.85, pitch: 0.065, roll: 0.115, wheelbase: 4.2 }
 };
 // the braking distance the game car should manage from 100 on the speedo (see the note at the top)
 // (Skyline handling keeps Skyline's times at DISPLAY_DIV x the speed, so its distances are DISPLAY_DIV x, not squared)

@@ -49,7 +49,7 @@ const { chromium } = require('playwright');
       r.traverse((o) => { if (!o.isMesh) return; meshes++; o.geometry.computeBoundingBox(); const bb = o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld).applyMatrix4(inv); minZ = Math.min(minZ, bb.min.z); maxZ = Math.max(maxZ, bb.max.z); minY = Math.min(minY, bb.min.y); });
       return { len: +(maxZ - minZ).toFixed(2), minY: +minY.toFixed(3), meshes };
     }, id);
-    ok(shape.len > 3.9 && shape.len < 5.3 && Math.abs(shape.minY) < 0.05 && shape.meshes >= 5, `${id}: ${shape.len} m long, tyres at ${shape.minY}, ${shape.meshes} meshes`);
+    ok(shape.len > 3.9 && shape.len < 7.5 && Math.abs(shape.minY) < 0.05 && shape.meshes >= 5, `${id}: ${shape.len} m long, tyres at ${shape.minY}, ${shape.meshes} meshes`);
     // walk up to its door and get in
     await p.evaluate((id) => {
       const g = __city.skylineGarage.find((x) => x.id === id), cm = __city.controllerManager;
