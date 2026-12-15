@@ -72,6 +72,8 @@ export function stepSkyline(c, keys, dt, collide) {
   const handKey = keys.up ? 1 : 0, nitroKey = !!(keys.nitro || keys.sprint);
   const analog = command !== 0 && Math.abs(command) !== 1;
   const wg = wetGrip(), wb = wetBrake();
+  // per-car tuning (js/vehicle-specs.js `sky`: { power, drag }): engine pull and top speed; the Mustang's are Skyline's own
+  const D = c.drive || {}, power = D.skyPower ?? 1, dragK = D.skyDrag ?? SKY.drag;
   // (more sub-steps the faster it goes, so it cannot step through a thin wall: under ~0.3 m and 1/120 s a step)
   const steps = Math.ceil(dt * Math.max(120, Math.abs(c.speed) * 3.5));
   const h = dt / steps;
@@ -142,8 +144,8 @@ export function stepSkyline(c, keys, dt, collide) {
     s.rpm = follow(s.rpm, clamp(Math.max(940 + 2250 * s.throttle, kmh * 9250 / gearLimit[s.gear]), 940, 9350), s.shift ? 20 : 32, h);
     const band = s.rpm / 9250;
     const torque = 0.73 + 0.32 * Math.sin(Math.PI * clamp((band - 0.22) * 1.03));
-    const drive = torque * tractiveScale[s.gear] / gearLimit[s.gear] * s.throttle * (s.shift > 0.045 ? 0.13 : 1) * (s.rpm > 9270 ? 0.05 : 1);
-    const drag = 0.145 + SKY.drag * oldV * oldV + 0.8 * band * (1 - s.throttle);
+    const drive = torque * tractiveScale[s.gear] / gearLimit[s.gear] * power * s.throttle * (s.shift > 0.045 ? 0.13 : 1) * (s.rpm > 9270 ? 0.05 : 1);
+    const drag = 0.145 + dragK * oldV * oldV + 0.8 * band * (1 - s.throttle);
     // grass costs a little grip (as for the other cars)
     const tyre = (12.4 + 0.00049 * oldV * oldV) * wg * (1 - 0.2 * (c.grassMix || 0));
     const brakeForce = tyre * clamp(s.brake * 1.075 * wb + s.hand * 0.55);
