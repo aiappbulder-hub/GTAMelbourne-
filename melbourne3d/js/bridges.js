@@ -72,7 +72,9 @@ export const BRIDGES = [
   // Sandridge Bridge: the old Port Melbourne railway bridge, now a wide promenade between deep steel through-girders
   { name: 'Sandridge Bridge', style: 'sandridge', a: [-390, 342], b: [-571, 436], road: 0, foot: 6.5, spans: 3 },
   // the Southgate footbridge (Southbank to Flinders Walk): a single shallow steel arch
-  { name: 'Southgate Footbridge', style: 'foot-arch', a: [-251, 352], b: [-292, 447], road: 0, foot: 2.6, arch: 'steel' },
+  // (reach: the deck's ends along the axis, since a small block in the river (the old Flinders Walk jetty) splits the water
+  // there and cut the deck 18 m short of the north bank)
+  { name: 'Southgate Footbridge', style: 'foot-arch', a: [-251, 352], b: [-292, 447], road: 0, foot: 2.6, arch: 'steel', reach: [3, 93.5], water: [5, 90.5], rise: 11 },
   // Morell Bridge (1899): one of the first reinforced-concrete arches in Victoria, with decorated spandrels
   { name: 'Morell Bridge', style: 'foot-arch', a: [1112, 1766], b: [1065, 1855], road: 0, foot: 2.4, arch: 'concrete' },
   // Docklands: Webb Bridge (a woven steel coil), Seafarers Bridge (leaning masts and stays), Jim Stynes Bridge
@@ -225,7 +227,32 @@ function buildFootbridge(L, F, gaps, railRuns) {
   };
   const rails = (key, step) => { for (const side of [-1, 1]) for (const [r0, r1] of railRuns(side * (half + 0.22))) railing(L, key, side * (half - 0.05), r0, r1, y, step, gaps); };
 
-  if (style === 'foot-arch') {
+  if (style === 'foot-arch' && spec.arch === 'steel') {
+    // a steel through-arch (the Southgate Footbridge): the deck hangs from two shallow arch ribs that rise above it,
+    // springing from the abutments, with slim hangers, cross-bracing near the crown, a handrail and deck lights
+    const H = spec.rise || 10, z0 = w0 + 0.5, z1 = w1 - 0.5, zm = (z0 + z1) / 2, hl = (z1 - z0) / 2;
+    const lean = (side, u) => side * (half + 0.15 - 0.9 * (1 - u * u)); // the ribs lean in towards the crown
+    const topAt = (u) => y - 0.2 + H * (1 - u * u);
+    for (const side of [-1, 1]) {
+      const pts = [];
+      for (let k = 0; k <= 32; k++) { const z = z0 + ((z1 - z0) * k) / 32, u = (z - zm) / hl; pts.push([lean(side, u), topAt(u), z]); }
+      for (let k = 0; k + 1 < pts.length; k++) tube('steel', pts[k], pts[k + 1], 0.26);
+      for (let z = z0 + 4; z < z1 - 3; z += 4) {
+        const u = (z - zm) / hl;
+        tube('steel', [lean(side, u), topAt(u), z], [side * (half - 0.05), y + 0.9, z], 0.05); // hangers
+      }
+    }
+    for (const f of [-0.3, -0.15, 0, 0.15, 0.3]) { // cross-bracing between the ribs near the crown
+      const z = zm + hl * f;
+      tube('steel', [lean(-1, f), topAt(f), z], [lean(1, f), topAt(f), z], 0.11);
+    }
+    // a slim girder along each deck edge
+    for (const side of [-1, 1]) L.slab('steel', 0.3, len, under, y + 0.05, side * (half - 0.15), mid);
+    // the arch's skewbacks on the abutments
+    for (const z of [z0, z1]) for (const side of [-1, 1]) L.slab('stone', 0.9, 1.4, WL - 1.2, y + 0.1, side * (half + 0.15), z);
+    rails('steel', 1.2);
+    for (let z = s0 + 3; z < s1 - 2; z += 10) for (const side of [-1, 1]) { L.cyl('steel', 0.05, y, y + 0.55, side * (half - 0.12), z, 6); L.add('globe', new THREE.SphereGeometry(0.1, 8, 6).translate(side * (half - 0.12), y + 0.62, z)); } // deck lights on the rail posts
+  } else if (style === 'foot-arch') {
     const key = spec.arch === 'concrete' ? 'concrete' : 'steel';
     const n = spec.arches || 1, T = 3;
     const spring = WL + 0.2, crown = under - 0.05;
@@ -349,8 +376,9 @@ function frameBridge(spec) {
   const [d0, d1] = run((s) => offsets.some((o) => wetAt(o, s)));
   const [w0, w1] = run((s) => wetAt(0, s));
   // the deck reaches 2.5 m onto the land at each end, over the quay walls
-  const s0 = Math.max(0, d0 - 2.5), s1 = Math.min(L, d1 + 2.5);
-  return { spec, name: spec.name, ax, az, ux, uz, L, s0, s1, half, road: spec.road, waterStart: w0, waterEnd: w1, toWorld,
+  const s0 = spec.reach ? spec.reach[0] : Math.max(0, d0 - 2.5), s1 = spec.reach ? spec.reach[1] : Math.min(L, d1 + 2.5);
+  const ws = spec.water || [w0, w1];
+  return { spec, name: spec.name, ax, az, ux, uz, L, s0, s1, half, road: spec.road, waterStart: ws[0], waterEnd: ws[1], toWorld,
     minX: Math.min(ax + ux * s0, ax + ux * s1) - half - 1, maxX: Math.max(ax + ux * s0, ax + ux * s1) + half + 1,
     minZ: Math.min(az + uz * s0, az + uz * s1) - half - 1, maxZ: Math.max(az + uz * s0, az + uz * s1) + half + 1 };
 }
