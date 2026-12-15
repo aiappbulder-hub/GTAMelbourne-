@@ -159,4 +159,36 @@ function sweptVehicleContact(a, b, contact) {
   return false;
 }
 
-export { vehicleContact, resolveVehicleContact, sweptVehicleContact };
+// Skyline Run style hit (melbourne3d/tools/skyline-src traffic.js / drive.js): `a` is the player's car, `b` the struck car.
+// The player keeps going and only loses a modest share of its speed (10% head-on up to 25% for a glancing hit, less in a
+// light bump); the struck car is shoved along the player's way, a little faster than the player so it never sticks, and
+// spins out (angularVel from where it was hit, never zero). No bounce back. Returns the closing speed like
+// resolveVehicleContact, and sets contact.impulse (for the kick) and contact.loss.
+function resolveSkylineHit(a, b, contact) {
+  const { x, z, nx, nz } = contact;
+  const closing = -((a.vx - b.vx) * nx + (a.vz - b.vz) * nz);
+  contact.impulse = 0;
+  if (closing <= 0) return 0;
+  const sp = Math.hypot(a.vx, a.vz);
+  const head = sp > 0.5 ? Math.abs((a.vx * nx + a.vz * nz) / sp) : 1; // 1: head-on, 0: glancing
+  const loss = (0.25 - 0.15 * head) * Math.min(1, Math.max(0.3, closing / 8));
+  const bvx = b.vx, bvz = b.vz;
+  const pvx = a.vx, pvz = a.vz;
+  a.vx = pvx * (1 - loss); a.vz = pvz * (1 - loss);
+  // the struck car: mostly the player's velocity (a bit more than the player keeps) plus a push away from the contact
+  const k = 0.95 + 0.05 * Math.min(1, closing / 10);
+  const push = Math.min(6, closing * 0.3);
+  b.vx = bvx + (pvx - bvx) * k - nx * push;
+  b.vz = bvz + (pvz - bvz) * k - nz * push;
+  // spin: from the lever arm of the contact point about the struck car's centre, never less than a lazy spin-out
+  const rx = x - b.x, rz = z - b.z;
+  const lever = Math.max(-1, Math.min(1, -(rz * nx - rx * nz) / Math.max(0.5, b.halfL)));
+  const sgn = lever === 0 ? (Math.random() < 0.5 ? -1 : 1) : Math.sign(lever);
+  const mag = Math.max(0.35, Math.abs(lever)) * (3 + 7 * Math.min(1, closing / 14));
+  b.angularVel = sgn * Math.min(9, mag);
+  contact.impulse = closing * 0.3 * Math.min(a.mass, 1700);
+  contact.loss = loss;
+  return closing;
+}
+
+export { vehicleContact, resolveVehicleContact, sweptVehicleContact, resolveSkylineHit };

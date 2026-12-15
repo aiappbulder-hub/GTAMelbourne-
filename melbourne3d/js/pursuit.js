@@ -167,8 +167,31 @@ export function createPursuer({ scene, controllerManager, traffic = () => null, 
   /** Pull away along its heading and be gone: the unit has finished here (js/police.js) */
   function driveOff() { if (disabled) return; parked = false; leaving = 0.001; trail = []; }
   let leaving = 0; // seconds spent driving off (0: not leaving)
+  // Skyline-style spin-out after the player's car hits it (js/vehicle-solids.js calls knock()): shoved, spinning, sliding to a
+  // stop, then a short recovery before the chase resumes. spinT counts the seconds left (0: driving normally).
+  const SPIN_TIME = 2.6;
+  let spinT = 0, spinW = 0, slideX = 0, slideZ = 0;
+  function knock(vx, vz, w) {
+    if (!active || parked || leaving > 0) { v = Math.max(0, v); return; }
+    const along = vx * Math.sin(heading) + vz * Math.cos(heading);
+    spinT = SPIN_TIME; spinW = w; slideX = vx; slideZ = vz; v = Math.max(0, along);
+    lat = 0;
+  }
+  function stepSpin(dt) {
+    spinT -= dt;
+    heading += spinW * dt;
+    spinW *= Math.exp(-1.5 * dt);
+    const damp = Math.exp(-1.1 * dt);
+    slideX *= damp; slideZ *= damp;
+    v = Math.hypot(slideX, slideZ);
+    const nx = pos.x + slideX * dt, nz = pos.z + slideZ * dt;
+    if (!blocked(nx, nz)) { pos = { x: nx, y: pos.y, z: nz }; pos.y = terrainHeight(nx, nz); } else { slideX = slideZ = 0; }
+    place(dt);
+    if (spinT <= 0) { v = 0; slideX = slideZ = 0; }
+  }
   function update(dt) {
     if (!active) return;
+    if (spinT > 0 && !parked && leaving === 0) { stepSpin(dt); return; }
     if (leaving > 0) {
       leaving += dt;
       v = Math.min(16, v + 4.5 * dt);
@@ -306,6 +329,8 @@ export function createPursuer({ scene, controllerManager, traffic = () => null, 
     get roleFree() { return roleState.free; },
     park,
     disable,
+    knock,
+    get spinning() { return spinT > 0; },
     driveOff,
     get leaving() { return leaving > 0; },
     /** The car's model group (null until it has loaded) */
@@ -323,7 +348,7 @@ export function createPursuer({ scene, controllerManager, traffic = () => null, 
     box() {
       const q = latPos();
       return active && car ? { key: solidKey, kind: 'police', x: q.x, z: q.z, yaw: heading, halfL: 2.3, halfW: 0.95, speed: v, mass: 1800,
-        bump: (s) => { v = Math.max(0, Math.min(v, s)); } } : null;
+        bump: (s) => { v = Math.max(0, Math.min(v, s)); }, knock } : null;
     }
   };
 }

@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import { Q, QUALITY, LITE } from './quality.js';
 import { buildRoadNetwork } from './road-network.js';
 import { createPedestrianSystem } from './pedestrian-system.js';
-import { vehicleContact, resolveVehicleContact, sweptVehicleContact } from './vehicle-physics.js';
+import { vehicleContact, resolveVehicleContact, resolveSkylineHit, sweptVehicleContact } from './vehicle-physics.js';
 import { signalPhase, walkSignal, districtAt } from './city-config.js';
 import { IS_MELBOURNE } from './city.js';
 // The turn across oncoming traffic, which gives way to it: left where traffic keeps right (New York), right where it
@@ -1360,9 +1360,10 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
     // Give the driver a moment to recover after an impact before accelerating again.
     v.impactTime = Math.max(0, v.impactTime - dt);
     if (v.impactTime > 0) v.acc = Math.min(0, v.acc);
+    if (v.wreck) { v.wreckT += dt; v.acc = v.speed > 0 ? -6 : 0; v.impactTime = Math.max(v.impactTime, 0.3); v.laneTimer = 9; }
     const speed = v.speed;
     v.speed = Math.max(0, v.speed + v.acc * dt);
-    let ds = v.speed * Math.cos(v.nose) * dt; // (along its path, heading off it as it may be)
+    let ds = v.speed * (v.wreck ? 1 : Math.cos(v.nose)) * dt; // (along its path, heading off it as it may be)
     if (v.impactTime === 0 && ds > v.gap - 0.3) {
       // never into the vehicle ahead
       ds = Math.max(0, v.gap - 0.3);
@@ -1407,9 +1408,10 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
     v.delta += clamp(clamp(want, -most, most) - v.delta, -rate, rate);
     const slide = v.driver.grip / Math.max(v.speed, 0.1);
     v.yawRate = clamp((v.speed * Math.tan(v.delta)) / wheelbase, -slide, slide);
+    if (v.wreck) v.yawRate = 0; // (spun out: no driver at the wheel until it is recycled)
     v.yaw += (v.yawRate + v.yawVel) * dt;
     v.yaw -= Math.round(v.yaw / (Math.PI * 2)) * Math.PI * 2;
-    v.yawVel *= Math.exp(-4 * dt);
+    v.yawVel *= Math.exp(-(v.wreck ? 1.2 : 4) * dt);
     if (Math.abs(v.yawVel) < 1e-3) v.yawVel = 0;
     // across its path, heading off it (nose: how far right of its path it heads)
     let nose = Math.atan2(v.tx, v.tz) - v.yaw;
@@ -1497,7 +1499,7 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
   function knock(v, dt) {
     if (v.vx === 0 && v.vz === 0) return;
     shove(v, v.vx * dt, v.vz * dt);
-    const damp = Math.exp(-3.5 * dt);
+    const damp = Math.exp(-(v.wreck ? 1.4 : 3.5) * dt);
     v.vx *= damp;
     v.vz *= damp;
     if (v.vx * v.vx + v.vz * v.vz < 1e-4) v.vx = v.vz = 0;
@@ -1562,8 +1564,10 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
     a.angularVel = pe.type === 'car' ? pe.angularVel || 0 : 0;
     readTrafficBody(v, b);
     if (!sweptVehicleContact(a, b, hit) && !vehicleContact(a, b, hit)) return;
-    const speed = resolveVehicleContact(a, b, hit);
-    const pShare = b.mass / (a.mass + b.mass);
+    // Skyline Run style (resolveSkylineHit): a car hit by the player's car spins out and the player loses only a little speed
+    const skyline = pe.type === 'car' && !!v.edge && !v.parked;
+    const speed = skyline ? resolveSkylineHit(a, b, hit) : resolveVehicleContact(a, b, hit);
+    const pShare = skyline ? 0.2 : b.mass / (a.mass + b.mass);
     pe.position.x = hit.ax + hit.nx * hit.depth * pShare;
     pe.position.z = hit.az + hit.nz * hit.depth * pShare;
     shove(v, hit.bx - v.x - hit.nx * hit.depth * (1 - pShare), hit.bz - v.z - hit.nz * hit.depth * (1 - pShare));
@@ -1575,6 +1579,7 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
     if (speed <= 0) return;
 
     writeTrafficVelocity(v, b);
+    if (skyline) { v.wreck = 1; v.wreckT = 0; v.wreckClosing = speed; v.evade = v.panicUntil = 0; }
     pe.speed = a.vx * a.sin + a.vz * a.cos;
     if (pe.type === 'car') {
       pe.vx = a.vx - a.sin * pe.speed;
@@ -1673,6 +1678,7 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
     v.speed = v.v0 * 0.5;
     v.acc = 0;
     v.impactTime = 0;
+    v.wreck = 0; v.wreckT = 0;
     v.dl = v.dlv = 0;
     v.evade = v.alarm = v.panicUntil = v.panicAcc = 0;
     v.vx = v.vz = v.yawOffset = v.yawVel = v.pitch = v.pitchVel = v.roll = v.rollVel = 0;
