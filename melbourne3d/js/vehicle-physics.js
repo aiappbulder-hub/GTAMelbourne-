@@ -180,6 +180,9 @@ function resolveSkylineHit(a, b, contact) {
   const push = Math.min(6, closing * 0.3);
   b.vx = bvx + (pvx - bvx) * k - nx * push;
   b.vz = bvz + (pvz - bvz) * k - nz * push;
+  // never thrown faster than the player now goes (shoved and spun aside, not launched ahead)
+  const cap = Math.hypot(a.vx, a.vz) * 0.85 + push * 0.5, bs = Math.hypot(b.vx, b.vz);
+  if (bs > cap && bs > 0) { b.vx *= cap / bs; b.vz *= cap / bs; }
   // spin: from the lever arm of the contact point about the struck car's centre, never less than a lazy spin-out
   const rx = x - b.x, rz = z - b.z;
   const lever = Math.max(-1, Math.min(1, -(rz * nx - rx * nz) / Math.max(0.5, b.halfL)));
