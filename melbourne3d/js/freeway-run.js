@@ -40,6 +40,7 @@ const CFG = RUN_CFG;
 const kmhOf = (v) => Math.abs(v) * 3.6 / DISPLAY_DIV;
 
 const CSS = `
+@font-face { font-family: Race; src: url(assets/skyline/fonts/barlow2.ttf); font-display: swap; }
 .fr-hud, .fr-speed, .fr-btns, .fr-card { --gold: #ffb441; --ice: #9bebff;
   font-family: Race, Barlow, 'Arial Narrow', 'Segoe UI', Arial, sans-serif; }
 .fr-hud { position: fixed; inset: 0; z-index: 31; display: none; pointer-events: none; color: #fff; filter: drop-shadow(0 .09rem .35rem #000a); }
