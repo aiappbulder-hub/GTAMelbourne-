@@ -18,7 +18,7 @@ import { QUALITY } from './quality.js';
 
 export const FX = {
   hazeMax: 320, glowMax: 384,        // pool sizes on High (x0.6 Medium, x0.3 Low)
-  smokeRate: 46,                     // tyre smoke puffs per second per wheel at full slide
+  smokeRate: 60,                     // tyre smoke puffs per second per wheel at full slide
   sprayRate: 26,                     // rain spray puffs per second per wheel at full speed on a soaked road
   sprayMinSpeed: 12, sprayMinWet: 0.15,
   nitroRate: 150,                    // flame particles per second per tailpipe
@@ -174,8 +174,8 @@ export function createSkylineFx(scene, opts = {}) {
         carry.smoke[side]--;
         const k = wheels[side], bx = s.x - fx * L.axle + rx * L.track * k, bz = s.z - fz * L.axle + rz * L.track * k;
         haze.emit({ life: rnd(2.2, 2.8), x: bx + rnd(-0.1, 0.1), y: (s.y || 0) + 0.12, z: bz + rnd(-0.1, 0.1),
-          vx: vx * 0.35 + rx * k * rnd(0.3, 1.1) + rnd(-0.3, 0.3), vy: rnd(0.4, 1.1), vz: vz * 0.35 + rz * k * rnd(0.3, 1.1) + rnd(-0.3, 0.3),
-          s0: 0.6, s1: rnd(1.8, 2.2), a: clamp(0.45 + 0.15 * smokeK), fade: 1, r: (0.82 + brake * 0.08) * lit, g: 0.8 * lit, b: 0.78 * lit, drag: 1.6, grav: -0.1, kind: 0 });
+          vx: vx * 0.85 + rx * k * rnd(0.3, 1.1) + rnd(-0.3, 0.3), vy: rnd(0.5, 1.2), vz: vz * 0.85 + rz * k * rnd(0.3, 1.1) + rnd(-0.3, 0.3),
+          s0: 1.0, s1: rnd(2.6, 3.4), a: clamp(0.45 + 0.15 * smokeK), fade: 1, r: (0.82 + brake * 0.08) * lit, g: 0.8 * lit, b: 0.78 * lit, drag: 2.4, grav: -0.1, kind: 0 });
       }
     } else carry.smoke[0] = carry.smoke[1] = 0;
 
