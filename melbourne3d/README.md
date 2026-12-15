@@ -591,3 +591,7 @@ models once `js/skyline-fleet.js` has loaded them from `assets/skyline/traffic/`
 LaFerrari ("rosso") and four Zhigulis. One instanced mesh per model and LOD (near with wheels, mid, far), a TSL node material
 (WebGPU and WebGL2), per-car paint and brake lights through the same `paintColor` / `carState` attributes as the procedural cars.
 If the load fails the procedural cars stay. Street traffic still uses the procedural bodies.
+
+## Skyline look (GFX menu)
+
+An opt-in image look ported from Skyline Run (`skyline/src/graphics.js`), on by default and toggled with "Skyline look" in the GFX menu (saved as `skylineLook`, js/settings.js). It only applies while driving a car (eased in and out), and only on Medium and High (Low has no post pass). It adds, in `js/post-processing.js`: radial speed blur from screen centre (scaled by speed and nitro; 6 taps High, 4 Medium, skipped when parked), subtle chromatic aberration at speed (High), sideways anamorphic streaks on the bloom (strongest on midnight, weaker at dusk), Skyline's teal-shadow / warm-highlight grade and its stronger vignette. `?looktest` forces the full-speed look while parked (debug).

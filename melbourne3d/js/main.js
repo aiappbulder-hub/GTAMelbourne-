@@ -1673,7 +1673,8 @@ async function initApp() {
       const car = controllerManager.entities.car;
       const inCar = controllerManager.activeMode === 'car' && !interiors?.inside && !casino?.inside && !penthouse?.inside;
       const top = ((car?.drive && car.drive.speed) || 50) * (car?.nitroActive ? 1.2 : 1);
-      colorGrade.setLook(Math.min(dt, 0.1), settings.get('skylineLook'), inCar, inCar ? (Math.abs(car.speed) / top - 0.3) / 0.6 : 0, car?.nitroActive ? 1 : 0);
+      const lookTest = /[?&]looktest/.test(location.search); // debug: show the full-speed look while parked
+      colorGrade.setLook(Math.min(dt, 0.1), settings.get('skylineLook'), inCar, lookTest ? 1 : inCar ? (Math.abs(car.speed) / top - 0.3) / 0.6 : 0, lookTest || car?.nitroActive ? 1 : 0);
     }
     streetRace?.update(dt);
     if (!interiors?.inside && !casino?.inside && !penthouse?.inside) solids?.update(dt);

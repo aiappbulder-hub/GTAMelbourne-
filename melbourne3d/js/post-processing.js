@@ -98,7 +98,7 @@ function createPostProcessing(renderer, sceneColor, reflections) {
     });
     return base;
   })() : sceneColor.rgb;
-  const exposed = max(lookColor.add(reflections.rgb), vec3(0)).mul(exposure).mul(balance);
+  const exposed = max(lookColor.add(reflections.rgb), vec3(0)).mul(exposure.mul(float(1).add(look.mul(0.12)))).mul(balance);
 
   // Limit only bloom's peak radiance, scaling RGB together to retain neon and lamp colors.
   // The original HDR image keeps its full range for the tone mapper's highlight shoulder.
@@ -123,7 +123,7 @@ function createPostProcessing(renderer, sceneColor, reflections) {
   const outputNode = Fn(() => {
     const color = exposed.add(bloomPass.rgb.mul(float(1).add(look.mul(0.35)))).toVar();
     If(look.mul(night).greaterThan(0.01), () => {
-      color.addAssign(streak().mul(look.mul(night).mul(0.16)));
+      color.addAssign(streak().mul(look.mul(night).mul(0.30)));
     });
     const luma = dot(color, vec3(0.2126, 0.7152, 0.0722)).toVar();
 
@@ -135,7 +135,7 @@ function createPostProcessing(renderer, sceneColor, reflections) {
     color.mulAssign(mix(vec3(1), mix(vec3(0.972, 1.002, 1.028), vec3(1.014, 1.0, 0.99), smoothstep(0.05, 0.9, luma)), look));
 
     // Contrast pivots around middle gray and scales RGB together, avoiding per-channel gamma shifts.
-    color.mulAssign(pow(max(luma, 0.0001).div(0.18), contrast.sub(1.0).add(look.mul(0.07))));
+    color.mulAssign(pow(max(luma, 0.0001).div(0.18), contrast.sub(1.0).add(look.mul(0.02))));
     const gray = dot(color, vec3(0.2126, 0.7152, 0.0722));
     const chroma = max(max(color.r, color.g), color.b).sub(min(min(color.r, color.g), color.b));
     const vibrance = float(0.10).mul(float(1).sub(chroma.div(max(max(max(color.r, color.g), color.b), 0.0001))));
@@ -144,7 +144,7 @@ function createPostProcessing(renderer, sceneColor, reflections) {
     // Normalize by the corner radius so the lens falloff remains subtle in portrait and landscape.
     const aspect = screenSize.x.div(screenSize.y);
     const radius = length(screenUV.sub(0.5).mul(vec2(aspect, 1))).div(length(vec2(aspect, 1).mul(0.5)));
-    const skyV = radius.mul(radius).mul(radius).mul(radius).mul(0.21).mul(look); // Skyline: 1 - .052 * v^2 (corners about -21%)
+    const skyV = radius.mul(radius).mul(radius).mul(radius).mul(0.14).mul(look); // Skyline: 1 - .052 * v^2 (corners about -21%)
     const vignette = float(1).sub(smoothstep(0.35, 1.0, radius).mul(0.12)).sub(skyV);
     return vec4(color.mul(vignette), 1.0);
   })();
