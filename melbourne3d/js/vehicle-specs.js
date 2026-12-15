@@ -64,12 +64,39 @@ export const SPECS = {
   clubbie: { real: { model: 'Audi R8 V10 (supercar)', zeroTo100: 3.8, brake100: 33 },
     top: 273, accel: 10.65, power: 30, brake: 8.74, lat: 1.8, mass: 1600, height: 1.24, pitch: 0.03, roll: 0.035, wheelbase: 2.7, audio: 'skyline' },
   // Skyline Run's car (js/skyline-mustang.js): a RWD muscle car, quick and loose, less grip than the R8 so it drifts
-  // (handling: 'skyline': its figures are Skyline Run's own, 0-100 in 2.6 s and 100-0 in 30 m)
   // Highvale's own Mustang profile ('gtr' in Highvale's drivingProfiles.js: 0-100 in 3.4 s, 350 km/h); with Classic
   // handling on it goes back to Skyline Run's model (classicHandling: 'skyline', 0-100 in 2.6 s, ~300 km/h)
   'skyline-mustang': { real: { model: 'Highvale Mustang GT-R (Highvale gtr profile)', zeroTo100: 3.4, brake100: 19 },
     top: 350, accel: 10.9, power: 32, brake: 8.5, lat: 1.62, mass: 1120, pitch: 0.04, roll: 0.045, wheelbase: 2.72, audio: 'skyline',
-    highvale: 'gtr', classicHandling: 'skyline' }
+    highvale: 'gtr', classicHandling: 'skyline' },
+  // Skyline Run's traffic cars, drivable (js/skyline-cars.js). The supercars drive on Highvale's own profiles for them
+  // (Highvale drivingProfiles.js shares: centenario / katana -> veneno, turbo -> strix, rosso -> mclaren; real figures
+  // are those profiles'); with Classic handling they go back to Skyline handling with their own pull and drag
+  // (sky: { power: x the Mustang's engine, drag: Skyline's quadratic drag }). The everyday cars derive Highvale tunings
+  // from their figures like the other road cars
+  'skyline-centenario': { real: { model: 'Lamborghini Centenario (Highvale handling)', zeroTo100: 2.8, brake100: 19 },
+    top: 345, accel: 10.9, power: 32, brake: 8.5, lat: 1.7, pitch: 0.03, roll: 0.035, wheelbase: 2.69, audio: 'skyline',
+    handling: 'highvale', highvale: 'veneno', classicHandling: 'skyline', sky: { power: 0.92, drag: 0.00033 } },
+  'skyline-katana': { real: { model: 'Lamborghini Aventador SVJ (Highvale handling)', zeroTo100: 2.8, brake100: 19 },
+    top: 345, accel: 10.9, power: 32, brake: 8.5, lat: 1.7, pitch: 0.03, roll: 0.035, wheelbase: 2.57, audio: 'skyline',
+    handling: 'highvale', highvale: 'veneno', classicHandling: 'skyline', sky: { power: 0.9, drag: 0.00032 } },
+  'skyline-turbo': { real: { model: 'Porsche 911 Turbo S (Highvale handling)', zeroTo100: 3.03, brake100: 19 },
+    top: 326, accel: 10.9, power: 32, brake: 8.5, lat: 1.7, pitch: 0.035, roll: 0.04, wheelbase: 2.45, audio: 'skyline',
+    handling: 'highvale', highvale: 'strix', classicHandling: 'skyline', sky: { power: 0.96, drag: 0.0004 } },
+  'skyline-rosso': { real: { model: 'Ferrari LaFerrari (Highvale handling)', zeroTo100: 3.25, brake100: 19 },
+    top: 309, accel: 10.9, power: 32, brake: 8.5, lat: 1.7, pitch: 0.03, roll: 0.035, wheelbase: 2.66, audio: 'skyline',
+    handling: 'highvale', highvale: 'mclaren', classicHandling: 'skyline', sky: { power: 0.88, drag: 0.00031 } },
+  'skyline-zhiguli': { real: { model: 'Lada 2107 1.5 (Zhiguli)', zeroTo100: 16, brake100: 46 },
+    top: 145, accel: 4.3, power: 14, brake: 6.2, lat: 1.0, mass: 1060, pitch: 0.065, roll: 0.11, wheelbase: 2.47 },
+  'skyline-altezza': { real: { model: 'Toyota Altezza RS200 (Lexus IS200)', zeroTo100: 7.5, brake100: 38 },
+    top: 230, accel: 7.4, power: 16, brake: 7.6, lat: 1.5, mass: 1360, pitch: 0.04, roll: 0.055, wheelbase: 2.67 },
+  'skyline-mpv': { real: { model: 'Toyota Estima (MPV)', zeroTo100: 11, brake100: 42 },
+    top: 175, accel: 5.2, power: 16, brake: 6.9, lat: 1.15, mass: 1750, height: 1.75, pitch: 0.05, roll: 0.085, wheelbase: 2.69 },
+  'skyline-suv': { real: { model: 'Toyota Land Cruiser Prado (SUV)', zeroTo100: 10, brake100: 43 },
+    top: 175, accel: 5.6, power: 16, brake: 6.8, lat: 1.15, mass: 2100, height: 1.85, pitch: 0.055, roll: 0.09, wheelbase: 2.7 },
+  // Highvale's procedural cab-over box truck (js/skyline-cars.js)
+  'skyline-delivery': { real: { model: 'Isuzu NPR (cab-over box truck)', zeroTo100: 16, brake100: 50 },
+    top: 110, accel: 4.2, power: 14, brake: 5.8, lat: 0.85, mass: 4000, height: 3.0, pitch: 0.065, roll: 0.115, wheelbase: 4.2 }
 };
 // the braking distance the game car should manage from 100 on the speedo (see the note at the top)
 // (Highvale and Skyline handling keep the real times at DISPLAY_DIV x the speed, so their distances are DISPLAY_DIV x, not
@@ -93,5 +120,5 @@ export function specDrive(id, extra = {}) {
     // Highvale's model (js/highvale-handling.js) builds its tuning from these
     hv: { id, factory: s.highvale || null, top: s.top, zeroTo100: s.real.zeroTo100, brake100: s.real.brake100, lat: s.lat,
       wheelbase: s.wheelbase || base.wheelbase, mass: s.mass, height: s.height },
-    ...extra });
+    ...(s.sky ? { skyPower: s.sky.power, skyDrag: s.sky.drag } : {}), ...extra });
 }

@@ -28,7 +28,7 @@ const P = Math.PI;
 
 // Dimensions in metres in each model's own axle frame (Skyline's: front = -Z). z = [front axle, rear axle],
 // tail / head = [lateral offset, height, longitudinal offset], plate = [x, y, z] (coupes).
-const SPECS = [
+export const SPECS = [
   { key: 'altezza', l: 4.70, w: 1.92, h: 1.38, r: [.314, .314], track: [.774, .732], z: [-1.441, 1.229], tail: [.65, .707, 2.18], head: [.62, .535, -2.17], kind: 'imported', ix: 0, far: true, weight: 4 },
   { key: 'mpv', l: 4.36, w: 1.98, h: 1.7, r: [.319, .319], track: [.68, .68], z: [-1.484, 1.209], tail: [.74, .894, 2.11], head: [.62, .677, -2.14], kind: 'imported', ix: 1, far: false, weight: 1, suvLike: true },
   { key: 'suv', l: 4.79, w: 1.98, h: 1.83, r: [.347, .347], track: [.742, .742], z: [-1.478, 1.226], tail: [.74, .98, 2.12], head: [.62, .715, -2.14], kind: 'imported', ix: 2, far: false, weight: 1, suvLike: true },
@@ -50,7 +50,7 @@ const SPECS = [
 // Role table (the Skyline shader's per-part finishes): linear base colour, roughness, metalness, optional emissive.
 //  0/1 paint; 2 glass; 3 rubber / black; 4 alloy / chrome; 5 headlamp; 6, 11, 13 tail lamp; 7, 8 indicator;
 //  9 brake disc; 12 painted by the model's own texture map; 14 plate; 15 plate badge; 16..18 trim.
-const ROLES = [
+export const ROLES = [
   [[2], [.013, .023, .031], .126, .48],
   [[3], [.010, .011, .013], .66, 0],
   [[4], [.53, .525, .51], .265, .79],
@@ -68,7 +68,7 @@ const ROLES = [
 // ---------------------------------------------------------------------------------------------------------------
 // Mesh assembly
 // ---------------------------------------------------------------------------------------------------------------
-class Shell {
+export class Shell {
   constructor() { this.p = []; this.n = []; this.r = []; this.uv = []; this.idx = []; }
   vertex(x, y, z, role, nx, ny, nz, u = 0, v = 0) {
     this.p.push(x, y, z); this.n.push(nx, ny, nz); this.uv.push(u, v); this.r.push(role);
@@ -136,7 +136,7 @@ class Shell {
 const BARS = { ' ': 0, 0: 119, 1: 36, 2: 93, 3: 109, 4: 46, 5: 107, 6: 123, 7: 37, 8: 127, 9: 111,
   A: 63, C: 83, E: 91, H: 62, J: 116, K: 58, L: 82, R: 26, T: 90, U: 118 };
 // A seven-segment licence plate (Skyline's own serials); far LODs get the blank plate only
-function plate(s, x, y, z, w, type, far) {
+export function plate(s, x, y, z, w, type, far) {
   s.box(x, y, z, w, .126, .018, 14);
   if (far) return;
   s.box(x - w * .44, y, z + .011, w * .102, .121, .005, 15);
@@ -154,7 +154,7 @@ function plate(s, x, y, z, w, type, far) {
 }
 
 // Unit-radius wheel, +X outboard (Skyline's wheelGeometry)
-function wheelShell(lod) {
+export function wheelShell(lod) {
   const s = new Shell(), segments = lod === 0 ? 24 : 10;
   const ring = (x0, r0, x1, r1, role, n = segments) => {
     const xy = (x, r, j) => [x, r * Math.cos(j * P * 2 / n), r * Math.sin(j * P * 2 / n)];
@@ -182,7 +182,7 @@ function wheelShell(lod) {
 }
 
 // Body (decoded + the extra boxes the original added) with wheels baked in, as a Melbourne-frame geometry
-function buildGeometry(spec, index, data, lod, wheels) {
+export function buildGeometry(spec, index, data, lod, wheels) {
   const s = new Shell().read(data);
   const far = lod > 0;
   if (spec.kind === 'imported') {
@@ -232,10 +232,11 @@ function buildGeometry(spec, index, data, lod, wheels) {
 // ---------------------------------------------------------------------------------------------------------------
 // Materials
 // ---------------------------------------------------------------------------------------------------------------
-function createFleetMaterial(map = null) {
+// opts (js/skyline-cars.js, the drivable versions): paint (vec3 node), brake (float node), night (float node 0..1), side
+export function createFleetMaterial(map = null, opts = {}) {
   const panel = attribute('panel', 'float');
-  const paint = attribute('paintColor', 'vec3');
-  const state = attribute('carState', 'vec4');
+  const paint = opts.paint || attribute('paintColor', 'vec3');
+  const brakeNode = opts.brake || attribute('carState', 'vec4').x;
   const is = (ks) => ks.map((k) => step(abs(panel.sub(k)), 0.25)).reduce((a, b) => a.add(b));
   let col = paint, rough = float(.207), metal = float(.4);
   if (map) col = mix(col, texture(map).rgb, is([12]));
@@ -248,14 +249,14 @@ function createFleetMaterial(map = null) {
   }
   // Contact occlusion along rocker panels and under the body (keeps wheel arches dark)
   const ao = mix(float(.58), float(1), smoothstep(.12, .65, positionLocal.y));
-  const night = smoothstep(0.60, 1.15, cityUniforms.uInteriorGlow);
-  const brake = state.x;
+  const night = opts.night || smoothstep(0.60, 1.15, cityUniforms.uInteriorGlow);
+  const brake = brakeNode;
   // Headlamps glow a little by day, strongly at night; tail lamps glow dim, bright when braking
   let emissive = vec3(.9, .96, 1).mul(is([5])).mul(night.mul(1.6).add(.25));
   emissive = emissive.add(vec3(1, .011, .003).mul(is([6])).mul(night.mul(.8).add(.35).add(brake.mul(3.2))));
   emissive = emissive.add(vec3(1, .011, .003).mul(is([11])).mul(night.mul(.25).add(.1)));
   emissive = emissive.add(vec3(1, .011, .003).mul(is([13])).mul(brake.mul(3.6)));
-  const mat = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide });
+  const mat = new THREE.MeshStandardNodeMaterial({ side: opts.side ?? THREE.DoubleSide });
   mat.envMapIntensity = .91;
   mat.colorNode = col.mul(ao);
   mat.roughnessNode = rough;
@@ -267,7 +268,7 @@ function createFleetMaterial(map = null) {
 // ---------------------------------------------------------------------------------------------------------------
 // Loading
 // ---------------------------------------------------------------------------------------------------------------
-async function fetchBin(name) {
+export async function fetchBin(name) {
   const response = await fetch(new URL(name, BASE));
   if (!response.ok) throw new Error(name + ' ' + response.status);
   return response.arrayBuffer();

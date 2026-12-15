@@ -239,4 +239,16 @@ adapted (re-centred, simplified, material roles, plates, lights, baked wheels); 
   free and never sold; remove `rosso` from `SPECS` in `js/skyline-fleet.js` if a GPL-compatible build is needed)
 - Zhiguli Soviet Cars by spacelynxcanfly (https://sketchfab.com/spacelynxcanfly), CC BY 4.0 (four variants, original paint maps)
 
+These same models are now also **drivable player cars** (`js/skyline-cars.js`): the Centenario, Katana, 911 Turbo S, LaFerrari,
+a Zhiguli (the red variant), the Altezza, the MPV and the SUV, parked in the "Skyline garage" on Flinders St and on the Car button.
+They are built from the same adapted meshes with the wheels as separate meshes (they spin and steer); the licences above apply
+unchanged (the LaFerrari stays CC BY-NC-SA 4.0).
+
+From the owner's other game **Highvale** (source in `tools/highvale-src/`): its fleet is the same set of models plus a
+procedural **cab-over delivery truck** (`delivery()` in Highvale's `src/fleet.js`, built from boxes in code, no third-party model;
+the owner's own work), now drivable as `skyline-delivery`. Highvale's other cars are left out: the BMW M8 "Meridian" (CC BY-NC-ND 4.0,
+no derivatives), the Cadillac Escalade "Graveline" (Sketchfab Free Standard, no separate redistribution) and the UltraDrive cars
+(Furai, Skyline R34, Supra, Veneno, M3 GTR and the McLaren / Velora / Raijin / Tachyon loaded by the same `nativeUltra.js`; no
+redistribution rights granted).
+
 The Escalade, M8 and UltraDrive models are not included (their terms forbid redistribution).

@@ -592,6 +592,20 @@ LaFerrari ("rosso") and four Zhigulis. One instanced mesh per model and LOD (nea
 (WebGPU and WebGL2), per-car paint and brake lights through the same `paintColor` / `carState` attributes as the procedural cars.
 If the load fails the procedural cars stay. Street traffic still uses the procedural bodies.
 
+**Drivable** (`js/skyline-cars.js`): the same models as player cars, ids `skyline-centenario`, `skyline-katana`, `skyline-turbo`,
+`skyline-rosso`, `skyline-zhiguli`, `skyline-altezza`, `skyline-mpv`, `skyline-suv`. Built from the fleet decoder's near LOD
+(`buildGeometry` in `js/skyline-fleet.js`, exported) with the wheels as their own meshes at each axle (spin and steer), the glass
+split into a physical material, and per-car paint / brake / night uniforms on the fleet's node material. On the **Car ⟳** button
+right after the Mustang (`gameplay.addCar(def, after)`), and parked in a row behind the Mustang on Flinders St, the "Skyline garage"
+(`__city.skylineGarage`; `gameplay.showcase()` now keeps any number of parked showcase cars, F at any of them). `__city.spawnCar(id)`
+brings any player car round to the kerb. Handling in `js/vehicle-specs.js`: the four supercars use Skyline handling with per-car
+`sky: { power, drag }` (`js/skyline-handling.js` reads `drive.skyPower` / `drive.skyDrag`): Centenario / Katana / LaFerrari ~350 km/h,
+0-100 in 2.8-2.9 s, the 911 ~330 km/h in 2.7 s; the Zhiguli (~145, 16 s), Altezza (~230), MPV and SUV use the standard model.
+`tools/melbourne/test-skyline-cars.cjs` checks each (garage, get in, drive, wheels, car button, `SHOTS=dir` close shots).
+Also from Highvale: its procedural cab-over **delivery truck** (`skyline-delivery`, `deliveryShell()` in `js/skyline-cars.js`,
+ported from Highvale's `src/fleet.js`; ~110 km/h, 0-100 in 16 s), last in the garage row and on the Car button. Highvale's M8,
+Escalade and UltraDrive cars are not included (licences; see CREDITS.md).
+
 ## Skyline look (GFX menu)
 
 An opt-in image look ported from Skyline Run (`skyline/src/graphics.js`), on by default and toggled with "Skyline look" in the GFX menu (saved as `skylineLook`, js/settings.js). It only applies while driving a car (eased in and out), and only on Medium and High (Low has no post pass). It adds, in `js/post-processing.js`: radial speed blur from screen centre (scaled by speed and nitro; 6 taps High, 4 Medium, skipped when parked), subtle chromatic aberration at speed (High), sideways anamorphic streaks on the bloom (strongest on midnight, weaker at dusk), Skyline's teal-shadow / warm-highlight grade and its stronger vignette. `?looktest` forces the full-speed look while parked (debug).

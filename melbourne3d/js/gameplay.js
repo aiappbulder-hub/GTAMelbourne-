@@ -355,11 +355,11 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     modelCache.set(def.id, entry);
     return entry;
   }
-  // A second of the player's cars parked at a fixed spot (showcase(): the Skyline Mustang by the start) while another is
-  // out. Getting in swaps them: the car in the slot until now stays parked where it was left, as the showcase.
-  let shown = null; // { def, x, z, heading, y, pitch, roll, root }
-  function placeShown() {
-    const s = shown;
+  // More of the player's cars parked at fixed spots (showcase(): the Skyline Mustang and the Skyline garage by the start)
+  // while another is out. Getting in swaps them: the car in the slot until now stays parked where it was left, as a showcase.
+  const shownCars = []; // [{ def, x, z, heading, y, pitch, roll, root }]
+  const dropShown = (root) => { const i = shownCars.findIndex((c) => c.root === root); if (i >= 0) shownCars.splice(i, 1); };
+  function placeShown(s) {
     if (!s?.root) return;
     s.root.position.set(s.x, s.y, s.z);
     s.root.rotation.set(s.pitch || 0, s.heading, s.roll || 0);
@@ -373,31 +373,33 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     if (!def) return null;
     const entry = await loadCarModel(def);
     if (sports.def.id === id && sports.mesh === entry.root) return def; // (it's the car out already)
-    if (shown?.root && shown.root !== entry.root) scene.remove(shown.root);
-    shown = { def, x, z, heading, y: cm.getGroundHeight(x, z, 'car'), pitch: 0, roll: 0, root: entry.root };
-    placeShown();
+    dropShown(entry.root);
+    const s = { def, x, z, heading, y: cm.getGroundHeight(x, z, 'car'), pitch: 0, roll: 0, root: entry.root };
+    shownCars.push(s);
+    placeShown(s);
     return def;
   }
-  /** Into the showcased car: it takes the slot, the car out until now is left parked as the showcase */
-  async function enterShown() {
-    const s = shown;
-    if (!s) return;
+  /** Into a showcased car: it takes the slot, the car out until now is left parked where it stands as a showcase */
+  async function enterShown(s) {
+    if (!s || !shownCars.includes(s)) return;
     if (riding === 'sports') parkCurrent(); // (the car being driven, left where it stands)
     const prev = sports.ready && sports.mesh && sports.mesh.parent ? { def: sports.def, x: sports.x, z: sports.z, heading: sports.heading, y: sports.y, pitch: sports.pitch, roll: sports.roll } : null;
-    shown = null;
+    dropShown(s.root);
     sports.x = s.x; sports.z = s.z; sports.heading = s.heading; sports.y = s.y; sports.pitch = sports.roll = 0;
     await useCarModel(s.def);
     if (prev && prev.def.id !== s.def.id) {
       const e = await loadCarModel(prev.def);
-      shown = { ...prev, root: e.root };
-      placeShown();
+      const ps = { ...prev, root: e.root };
+      dropShown(e.root);
+      shownCars.push(ps);
+      placeShown(ps);
     }
     enterSports();
   }
   /** Make `def` the player's own car (its model in the scene in place of the last one) */
   async function useCarModel(def) {
     const entry = await loadCarModel(def);
-    if (shown && shown.root === entry.root) shown = null; // (the showcased car brought out: it isn't parked there any more)
+    dropShown(entry.root); // (a showcased car brought out: it isn't parked there any more)
     if (sports.mesh && sports.mesh !== entry.root) scene.remove(sports.mesh);
     sports.def = def;
     sports.mesh = entry.root;
@@ -621,9 +623,10 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
       const d = doorOf(sports.x, sports.z, sports.heading);
       consider({ kind: 'sports', door: d, dist: Math.hypot(d.x - p.x, d.z - p.z) });
     }
-    if (shown?.root?.parent) {
-      const d = doorOf(shown.x, shown.z, shown.heading);
-      consider({ kind: 'shown', door: d, dist: Math.hypot(d.x - p.x, d.z - p.z) });
+    for (const s of shownCars) {
+      if (!s.root?.parent) continue;
+      const d = doorOf(s.x, s.z, s.heading);
+      consider({ kind: 'shown', s, door: d, dist: Math.hypot(d.x - p.x, d.z - p.z) });
     }
     const v = trafficSystem.nearestCar(p.x, p.z, WALK_REACH + 3);
     if (v) {
@@ -661,7 +664,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
   function boardNow(r, s) {
     if (r.kind === 'taxi') enterOwnTaxi();
     else if (r.kind === 'sports') enterSports();
-    else if (r.kind === 'shown') enterShown();
+    else if (r.kind === 'shown') enterShown(r.s);
     else enterTrafficCar(r.v, { dragged: s.jack });
   }
   /** A car in the traffic out of it, coming to a stop where it is (it stays there as a parked car until taken) */
@@ -686,7 +689,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
   function carPose(r) {
     if (r.kind === 'taxi') return taxiClone ? { x: taxiClone.position.x, z: taxiClone.position.z, h: taxiClone.rotation.y } : { x: car.position.x, z: car.position.z, h: car.heading };
     if (r.kind === 'sports') return { x: sports.x, z: sports.z, h: sports.heading };
-    if (r.kind === 'shown' && shown) return { x: shown.x, z: shown.z, h: shown.heading };
+    if (r.kind === 'shown') return { x: r.s.x, z: r.s.z, h: r.s.heading };
     return { x: r.v.x, z: r.v.z, h: r.v.yaw };
   }
   function startSeq(r) {
@@ -2104,7 +2107,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
       const r = nearestRide();
       if (r && r.kind === 'traffic' && r.dist < 5 && cast) cast.preload([driverModel(r.v)]); // (whoever's driving, ready to be dragged out)
       const q = nearestPed(TALK_REACH);
-      if (r && r.dist < 5) { act = 'enter'; label = r.kind === 'taxi' ? 'Get in your taxi' : r.kind === 'sports' ? `Drive the ${sports.def.name}` : r.kind === 'shown' ? `Drive the ${shown?.def.name}` : 'Take this car'; }
+      if (r && r.dist < 5) { act = 'enter'; label = r.kind === 'taxi' ? 'Get in your taxi' : r.kind === 'sports' ? `Drive the ${sports.def.name}` : r.kind === 'shown' ? `Drive the ${r.s.def.name}` : 'Take this car'; }
       else if (q && !chat) { act = 'talk'; label = armed && aimHeld ? 'Rob them' : 'Talk'; }
     } else if (cm.activeMode === 'car' && Math.abs(car.speed) < 3) { act = 'exit'; label = 'Get out'; }
     if (elPrompt.dataset.act !== act) {
@@ -2176,16 +2179,28 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     skyAudio, skids,
     get topSpeedKmh() { return cm.activeMode === 'car' ? Math.round(((car.drive && car.drive.speed) || 50) * 3.6 / DISPLAY_DIV / 10) * 10 + 20 : 0; },
     summonSports, summon, cycleCar, placeCar, leaveCarNow, showcase,
+    /** Every one of the player's parked cars as a box (sportsBox and each showcased car), for the player on foot */
+    sportsBoxes() {
+      const out = [];
+      if (riding !== 'sports' && sports.mesh && sports.mesh.visible && sports.mesh.parent) out.push({ x: sports.x, z: sports.z, yaw: sports.heading, halfL: 2.3, halfW: 0.95 });
+      for (const s of shownCars) if (s.root?.parent) out.push({ x: s.x, z: s.z, yaw: s.heading, halfL: 2.4, halfW: 0.98 });
+      if (taxiClone && taxiClone.visible && taxiClone.parent) out.push({ x: taxiClone.position.x, z: taxiClone.position.z, yaw: taxiClone.rotation.y, halfL: 2.25, halfW: 0.92 });
+      return out;
+    },
     /** The body root drawn for the car being driven (js/car-damage.js hangs its panels on it); null for a car taken from the traffic */
     activeBody() { return riding === 'sports' ? sports.mesh : riding === 'taxi' ? carMesh : null; },
     /** One more of the player's cars ({ id, name, root, line, wheelbase }): in the car button's cycle from now on */
-    addCar(def) {
-      CUSTOM_CARS.splice(Math.min(1, CUSTOM_CARS.length), 0, { id: def.id, name: def.name, root: def.root, load: def.load, drive: carSpecDrive(def.id, def.wheelbase ? { wheelbase: def.wheelbase } : {}) || (def.handling ? drive(...def.handling, { wheelbase: def.wheelbase || 2.8 }) : drive(54, 6.6, 11.5, { wheelbase: def.wheelbase || 2.8 })), wheels: def.wheels, line: def.line || `Your ${def.name}.` });
+    addCar(def, after = null) {
+      const at = after && CUSTOM_CARS.some((d) => d.id === after) ? CUSTOM_CARS.findIndex((d) => d.id === after) + 1 : Math.min(1, CUSTOM_CARS.length);
+      CUSTOM_CARS.splice(at, 0, { id: def.id, name: def.name, root: def.root, load: def.load, drive: carSpecDrive(def.id, def.wheelbase ? { wheelbase: def.wheelbase } : {}) || (def.handling ? drive(...def.handling, { wheelbase: def.wheelbase || 2.8 }) : drive(54, 6.6, 11.5, { wheelbase: def.wheelbase || 2.8 })), wheels: def.wheels, line: def.line || `Your ${def.name}.` });
     },
     /** The player's parked sports car (or the parked taxi), for the player on foot to bump into */
     sportsBox() {
       if (riding !== 'sports' && sports.mesh && sports.mesh.visible && sports.mesh.parent) return { x: sports.x, z: sports.z, yaw: sports.heading, halfL: 2.3, halfW: 0.95 };
-      if (shown?.root?.parent) return { x: shown.x, z: shown.z, yaw: shown.heading, halfL: 2.4, halfW: 0.98 };
+      const p = person.position;
+      let near = null, nd = Infinity;
+      for (const s of shownCars) { const d = Math.hypot(s.x - p.x, s.z - p.z); if (s.root?.parent && d < nd) { nd = d; near = s; } }
+      if (near) return { x: near.x, z: near.z, yaw: near.heading, halfL: 2.4, halfW: 0.98 };
       if (taxiClone && taxiClone.visible && taxiClone.parent) return { x: taxiClone.position.x, z: taxiClone.position.z, yaw: taxiClone.rotation.y, halfL: 2.25, halfW: 0.92 };
       return null;
     },

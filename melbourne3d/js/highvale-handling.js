@@ -47,12 +47,15 @@ export const HV = {
 export const TUNING = {
   raijin: { mass: 1420, grip: 1.29, idle: 850, redline: 7000, limit: 7300, torque: [[800, 330], [1500, 520], [2000, 620], [2500, 650], [3000, 660], [3500, 660], [4000, 660], [4500, 655], [5000, 640], [5500, 615], [6000, 580], [6500, 540], [7000, 490], [7500, 430]], ratios: [3.2, 2.2, 1.66, 1.32, 1.08, 0.86], reverse: 3.1, final: 3.82, shift: 0.14, up: 6900, down: 2200, kick: 4600, maxTorque: 8700, brakeAssist: 7, drag: 0.72, wing: 0.72, turnG: 2.4, yawGain: 7, lock: 0.5934119456780721, drift: 0.5235987755982988, maxDrift: 0.8377580409572781, driftG: 1.7, maxDriftG: 2.8, kickYaw: 1, top: 318, forwardLimit: 77.22222222222221, accel: 4.166666666666667, boost: 7.142857142857143 },
   mclaren: { mass: 1250, grip: 1.475, idle: 1000, redline: 7300, limit: 7500, torque: [[800, 280], [1500, 380], [2000, 440], [2500, 500], [3000, 545], [3500, 585], [4000, 615], [4500, 640], [5000, 650], [5500, 650], [6000, 640], [6500, 620], [7000, 585], [7500, 530]], ratios: [2.9, 2.1, 1.65, 1.36, 1.15, 0.98], reverse: 3.1, final: 3.44, shift: 0.07, up: 7200, down: 3000, kick: 5200, maxTorque: 9500, brakeAssist: 7.5, drag: 0.9, wing: 1.58, turnG: 2.55, yawGain: 7.8, lock: 0.5410520681182421, drift: 0.5235987755982988, maxDrift: 0.8377580409572781, driftG: 1.7, maxDriftG: 2.8, kickYaw: 1, top: 309, forwardLimit: 74.72222222222221, accel: 4.3076923076923075, boost: 7.384615384615385 },
+  strix: { mass: 1470, grip: 1.3399999999999999, idle: 900, redline: 7200, limit: 7400, torque: [[800, 300], [1500, 520], [2000, 700], [2500, 760], [3500, 770], [5000, 760], [6000, 720], [7000, 640], [7500, 570]], ratios: [3.15, 2.15, 1.62, 1.3, 1.07, 0.82], reverse: 3.1, final: 3.75, shift: 0.1, up: 7150, down: 2400, kick: 4800, maxTorque: 9000, brakeAssist: 7.5, drag: 0.74, wing: 0.96, turnG: 2.45, yawGain: 7.8, lock: 0.5759586531581288, drift: 0.5235987755982988, maxDrift: 0.8377580409572781, driftG: 1.7, maxDriftG: 2.8, kickYaw: 1, top: 326, forwardLimit: 79.44444444444444, accel: 4.62046204620462, boost: 7.920792079207922 },
+  veneno: { mass: 1490, grip: 1.475, idle: 1000, redline: 7300, limit: 7500, torque: [[800, 297], [1500, 403], [2000, 467], [2500, 531], [3000, 579], [3500, 621], [4000, 653], [4500, 679], [5000, 690], [5500, 690], [6000, 679], [6500, 658], [7000, 621], [7500, 563]], ratios: [2.9, 2.1, 1.65, 1.36, 1.15, 0.98], reverse: 3.1, final: 3.44, shift: 0.07, up: 7200, down: 3000, kick: 5200, maxTorque: 9500, brakeAssist: 7.5, drag: 0.9, wing: 1.58, turnG: 2.55, yawGain: 7.8, lock: 0.5410520681182421, drift: 0.5235987755982988, maxDrift: 0.8377580409572781, driftG: 1.7, maxDriftG: 2.8, kickYaw: 1, top: 345, forwardLimit: 84.72222222222221, accel: 5, boost: 8.571428571428571 },
   gtr: { mass: 1120, grip: 1.475, idle: 1000, redline: 7300, limit: 7500, torque: [[800, 207], [1500, 281], [2000, 325], [2500, 369], [3000, 402], [3500, 432], [4000, 454], [4500, 473], [5000, 480], [5500, 480], [6000, 473], [6500, 458], [7000, 432], [7500, 391]], ratios: [3.564, 1.782, 1.188, 0.891, 0.713], reverse: 3.2552, final: 4, shift: 0.15, up: 7200, down: 3000, kick: 5200, maxTorque: 9500, brakeAssist: 7.5, drag: 0.9, wing: 1.58, turnG: 2.55, yawGain: 7.8, lock: 0.5410520681182421, drift: 0.5235987755982988, maxDrift: 0.8377580409572781, driftG: 1.7, maxDriftG: 2.8, kickYaw: 1, top: 350, forwardLimit: 97.22222222222221, accel: 4.11764705882353, boost: 7.0588235294117645 }
 };
 // drivingTyres.js factory overrides: CoM height, CoM offset, yaw inertia, front/rear mu, peak angles (deg), front brake
-// bias, front downforce area. (Highvale's Mustang, 'gtr', has none and so takes the McLaren's.)
+// bias, front downforce area. (Highvale's Mustang 'gtr' and the 'veneno' have none and so take the McLaren's.)
 const FACTORY = {
   mclaren: [0.43, -0.19, 2000, 1.45, 1.5, 6.5, 7, 0.60, 0.60],
+  strix: [0.45, -0.29, 1900, 1.30, 1.38, 6.5, 7.5, 0.62, 0.34],
   raijin: [0.52, 0, 2150, 1.28, 1.30, 7, 7.5, 0.62, 0.26]
 };
 
@@ -201,7 +204,7 @@ function configureDrive(c, info) {
   c.width = info.width || 1.86; c.length = info.length || c.base + 1.9; c.height = info.height || 1.45;
   c.zAxles = [-c.base * 0.51, c.base * 0.49]; c.track = [0.8, 0.8];
   c.radius = info.radius || 0.34;
-  configureTyres(c, info.factory ? (FACTORY[info.factory] ? info.factory : 'raijin') : null);
+  configureTyres(c, info.factory ? (FACTORY[info.factory] ? info.factory : 'mclaren') : null);
   // Highvale's launch target: 14 / accel is the 0-100 time (compensating pedal rise, shift, rolling and aero losses)
   const t = c.tune, goal = 100 / 3.6, meanArcade = t.accel * (1 - goal * 0.5 / t.forwardLimit);
   const losses = 0.012 * G + 1.225 * goal * goal * t.drag / (6 * t.mass);
