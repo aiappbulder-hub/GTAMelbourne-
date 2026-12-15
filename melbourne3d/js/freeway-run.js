@@ -18,60 +18,193 @@ import { DISPLAY_DIV } from './travel-scale.js';
 import { SPORTS_DRIVE } from './controllers.js';
 
 const KEY = 'gm-freeway-run-best';
-const CFG = {
+export const RUN_CFG = {
   minLaneSpeed: 21, // freeway chain lanes (the city's bridge lanes crawl at 13)
   minLaneLen: 2500,
   offFreewaySecs: 5,
   heavyCrash: 24, // m/s into a wall: ends the run
-  nearMissGap: 1.5, // m between the two bodies
-  nearMissMinKmh: 80,
-  carHalfWidth: 0.95,
-  carHalfLen: 2.3,
+  // Scoring, ported from Skyline Run (interface.js): 100 per overtake x combo, combo = 1 + floor(streak / 3), +0.36 a
+  // metre, takedown 1000, drift = dt * kmh * slip * combo (banked above 15), speed trap = kmh * 3 from 145 km/h
+  passPoints: 100, metrePoints: 0.36, takedownPoints: 1000, takedownClosing: 18, // m/s closing speed that wrecks a car
+  nearMissGap: 1.5, nearMissMinKmh: 80, nearMissPoints: 150, // (ours: Skyline has no near miss)
+  carHalfWidth: 0.95, carHalfLen: 2.3,
   comboEvery: 3, comboMax: 8, comboTimeout: 4,
-  trapKmh: 150, trapCount: 4, trapFirst: 700, trapEvery: 1100,
-  driftMinSlip: 0.17, driftMinSpeed: 10, driftGrace: 0.35, driftBankMin: 15, driftRate: 2.5,
+  trapKmh: 145, trapCount: 4, trapFirst: 700, trapEvery: 1100, trapPerKmh: 3,
+  driftMinSlip: 0.26, driftMinSpeed: 39, driftBankMin: 15, driftGrace: 0.35, // (min speed in km/h)
+  nitroPass: 0.036, nitroNear: 0.08, // added with car.addNitro when it exists
   densityAhead: 20, // traffic cars wanted within 900 m ahead per lane of the player's carriageway
   mergeSpeed: 25, // m/s: the "HOLD GAS" prompt goes
   startSpeed: 14
 };
+const CFG = RUN_CFG;
 const kmhOf = (v) => Math.abs(v) * 3.6 / DISPLAY_DIV;
 
 const CSS = `
-.fr-hud { position: fixed; top: 84px; left: 50%; transform: translateX(-50%); z-index: 31; display: none; flex-direction: column; align-items: center;
-  gap: 4px; color: #fff; font: 800 16px/1 'JetBrains Mono', monospace; pointer-events: none; text-shadow: 0 2px 10px rgba(0,0,0,.7); }
-.fr-hud.on { display: flex; }
-.fr-panel { display: flex; align-items: baseline; gap: 14px; padding: 8px 18px; border-radius: 12px; background: rgba(10,12,16,.82); }
-.fr-score { font-size: clamp(26px, 6vw, 44px); letter-spacing: .02em; }
-.fr-combo { font-size: clamp(18px, 4vw, 28px); color: #ffd23f; }
-.fr-sub { display: flex; gap: 14px; font-size: 12px; opacity: .85; }
-.fr-sub b { color: #ffd23f; }
-.fr-notice { height: 24px; font-size: clamp(16px, 3.6vw, 22px); color: #ffd23f; opacity: 0; white-space: nowrap; }
-.fr-notice.bad { color: #ff5a4d; }
-.fr-notice.show { animation: fr-flash 1.1s ease-out; }
-@keyframes fr-flash { 0% { opacity: 1; transform: scale(1.25); } 20% { opacity: 1; transform: scale(1); } 60% { opacity: 1; } 100% { opacity: 0; } }
-.fr-merge { font-size: clamp(18px, 4vw, 26px); color: #fff; animation: fr-blink .8s steps(2) infinite; }
-@keyframes fr-blink { 50% { opacity: .25; } }
-.fr-speed { position: fixed; right: 18px; bottom: 150px; z-index: 31; display: none; text-align: right; color: #fff; pointer-events: none;
-  font: 900 clamp(28px, 6vw, 46px)/1 'JetBrains Mono', monospace; text-shadow: 0 2px 10px rgba(0,0,0,.7); }
+.fr-hud, .fr-speed, .fr-btns, .fr-card { --gold: #ffb441; --ice: #9bebff;
+  font-family: Race, Barlow, 'Arial Narrow', 'Segoe UI', Arial, sans-serif; }
+.fr-hud { position: fixed; inset: 0; z-index: 31; display: none; pointer-events: none; color: #fff; filter: drop-shadow(0 .09rem .35rem #000a); }
+.fr-hud.on { display: block; }
+.fr-run { position: absolute; top: 76px; left: 14px; }
+.fr-place { display: flex; align-items: center; font-size: 13px; letter-spacing: .19em; font-weight: 600; text-transform: uppercase; }
+.fr-place:before { content: 'FR'; font-weight: 800; color: #131311; margin-right: 10px; background: var(--gold); padding: 2px 6px; letter-spacing: .04em; }
+.fr-score { display: inline-block; margin: 5px 0; font: italic 800 clamp(34px, 6.4vw, 60px)/.98 inherit; font-family: inherit; letter-spacing: -.03em; }
+.fr-multi { font: italic 800 clamp(20px, 3.4vw, 30px) inherit; font-family: inherit; color: var(--gold); margin-left: 8px; }
+.fr-stats { font-size: 12px; letter-spacing: .09em; font-weight: 600; }
+.fr-notice { position: absolute; top: 15vh; left: 50%; transform: translateX(-50%); text-align: center; white-space: nowrap; font-style: italic; font-weight: 800;
+  font-size: clamp(20px, 4.2vw, 32px); color: var(--gold); opacity: 0; }
+.fr-notice.bad { color: #ff6a55; }
+.fr-notice.show { opacity: 1; }
+.fr-radar { position: absolute; top: 6vh; left: 50%; transform: translateX(-50%); font-size: 13px; letter-spacing: .19em; font-weight: 600; text-align: center; white-space: nowrap; }
+.fr-merge { position: absolute; bottom: 24vh; left: 50%; transform: translateX(-50%); font-size: clamp(18px, 4vw, 26px); font-weight: 800; letter-spacing: .1em; white-space: nowrap;
+  padding: 10px 22px; background: rgba(16,18,21,.88); animation: fr-blink .8s steps(2) infinite; }
+@keyframes fr-blink { 50% { opacity: .35; } }
+.fr-speed { position: fixed; right: 16px; bottom: 150px; z-index: 31; display: none; width: 190px; text-align: right; color: #fff; pointer-events: none; filter: drop-shadow(0 .09rem .35rem #000a); }
 .fr-speed.on { display: block; }
-.fr-speed small { display: block; font-size: 12px; opacity: .8; letter-spacing: .1em; }
-.fr-n2o { display: none; margin-top: 6px; height: 7px; width: 120px; margin-left: auto; border-radius: 4px; background: rgba(255,255,255,.2); overflow: hidden; }
-.fr-n2o.on { display: block; }
-.fr-n2o i { display: block; height: 100%; width: 0; background: #3aa0ff; }
-.fr-btns { position: fixed; top: 84px; right: 12px; z-index: 32; display: none; gap: 8px; }
+.fr-kmh { font: italic 800 clamp(44px, 8vw, 84px)/.98 inherit; font-family: inherit; white-space: nowrap; letter-spacing: -.03em; }
+.fr-kmh small { font-size: 14px; letter-spacing: .05em; margin-left: 8px; font-style: normal; }
+.fr-bar { height: 6px; background: #ffffff49; transform: skew(-20deg); overflow: hidden; margin: 6px 0 8px; }
+.fr-bar i { display: block; width: 100%; height: 100%; background: var(--gold); transform-origin: left; transform: scaleX(0); }
+.fr-n2o { display: none; align-items: center; gap: 10px; font: italic 700 15px inherit; font-family: inherit; color: var(--ice); }
+.fr-n2o.on { display: flex; }
+.fr-n2o .fr-bar { flex: 1; height: 5px; margin: 0; }
+.fr-n2o .fr-bar i { background: var(--ice); }
+.fr-btns { position: fixed; top: 76px; right: 12px; z-index: 32; display: none; gap: 8px; }
 .fr-btns.on { display: flex; }
-.fr-btn { pointer-events: auto; padding: 8px 12px; border-radius: 10px; border: 0; background: rgba(10,12,16,.82); color: #fff; cursor: pointer;
-  font: 800 12px/1 'JetBrains Mono', monospace; touch-action: manipulation; }
-.fr-card { position: fixed; inset: 0; z-index: 45; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.45); }
+.fr-btn { pointer-events: auto; padding: 10px 14px; border: 1px solid #ffffff36; background: #1515157d; color: #fff; cursor: pointer;
+  font: 700 12px/1 inherit; font-family: inherit; letter-spacing: .08em; touch-action: manipulation; }
+.fr-btn:hover { background: #ffb44150; }
+.fr-card { position: fixed; inset: 0; z-index: 45; display: none; align-items: center; justify-content: center; background: rgba(9,9,11,.6); }
 .fr-card.on { display: flex; }
-.fr-card > div { min-width: min(86vw, 340px); padding: 22px 26px; border-radius: 16px; background: rgba(10,12,16,.92); color: #fff;
-  font: 700 15px/1.7 'JetBrains Mono', monospace; text-align: center; }
-.fr-card h2 { margin: 0 0 6px; font: 900 22px/1.2 Inter, system-ui, sans-serif; color: #ffd23f; letter-spacing: .06em; }
-.fr-card .big { font-size: 40px; font-weight: 900; line-height: 1.2; }
+.fr-card > div { min-width: min(86vw, 340px); padding: 24px 28px; background: #121418fa; border-top: 3px solid var(--gold); color: #fff;
+  font-weight: 600; font-size: 15px; line-height: 1.8; text-align: center; letter-spacing: .06em; }
+.fr-card h2 { margin: 0 0 4px; font: italic 800 30px/1.1 inherit; font-family: inherit; color: var(--gold); }
+.fr-card .big { font: italic 800 56px/1.1 inherit; font-family: inherit; }
 .fr-card .row { display: flex; justify-content: space-between; gap: 18px; }
 .fr-card .why { opacity: .7; font-size: 12px; }
 .fr-card .fr-btns2 { display: flex; gap: 10px; justify-content: center; margin-top: 14px; }
 `;
+
+/**
+ * The run scorer (Skyline Run's rules, adapted): a reusable object a mode calls every frame with the player's car and the
+ * traffic near it (the freeway run here; a street race may do the same). It owns score, combo, passes, near misses,
+ * takedowns, drift, speed-trap gates and distance; the mode owns everything else (HUD, start, end).
+ *
+ *   const sc = createRunScorer({ onNotice: (text, bad, secs) => ..., nitro: true });
+ *   sc.reset();
+ *   sc.addGate({ x, y, z, tx, tz })           // a speed trap across the road, (tx, tz) the travel direction
+ *   sc.update(dt, car, traffic, { yawOf, vOf }) // per frame; `traffic` = objects with x, y, z, yaw (and v, placed, hidden)
+ *   sc.state -> { score, streak, passes, near, takedowns, traps, topKmh, dist, drift, ... }, sc.mult()
+ * A traffic car with no collision of its own (the highway traffic) is tested here: overlapping it is CONTACT, or a
+ * TAKEDOWN when the closing speed is high (the wrecked car is stopped: o.v = 0).
+ */
+export function createRunScorer(opts = {}) {
+  const cfg = { ...RUN_CFG, ...opts };
+  const yawOf = opts.yawOf || ((o) => o.yaw);
+  const vOf = opts.vOf || ((o) => o.v || 0);
+  const rec = new Map(); // traffic car -> { f: last forward offset, gap: smallest body gap while alongside, hit }
+  const gates = [];
+  let st = null, rnd = 1;
+  const notice = (text, bad = false, secs) => opts.onNotice && opts.onNotice(text, bad, secs);
+  const fresh = () => ({ score: 0, streak: 0, comboT: 0, passes: 0, near: 0, takedowns: 0, traps: 0, topKmh: 0, dist: 0, drift: 0, driftGrace: 0, contactCd: 0, t: 0, kmh: 0 });
+  st = fresh();
+  const mult = () => Math.min(cfg.comboMax, 1 + Math.floor(st.streak / cfg.comboEvery));
+  const add = (pts) => { st.score += pts; };
+  function contact(why = 'CONTACT') {
+    if (st.contactCd > 0) return false;
+    st.contactCd = 0.8; st.streak = 0; st.comboT = 0;
+    notice(why, true, 0.47);
+    return true;
+  }
+  function reset() { st = fresh(); rec.clear(); gates.length = 0; scorer.state = st; }
+  function addGate(g) { gates.push({ x: g.x, y: g.y ?? 0, z: g.z, tx: g.tx, tz: g.tz, prev: null, done: false }); }
+  function nextGateDist(px, pz) {
+    let best = Infinity;
+    for (const g of gates) if (!g.done) { const s = (g.x - px) * g.tx + (g.z - pz) * g.tz; if (s > 0 && s < best) best = s; }
+    return best;
+  }
+  function update(dt, car, traffic) {
+    st.t += dt;
+    st.contactCd = Math.max(0, st.contactCd - dt);
+    const sp = car.speed, kmh = kmhOf(sp);
+    st.kmh = kmh;
+    st.topKmh = Math.max(st.topKmh, kmh);
+    if (sp > 0) { st.dist += sp * dt / DISPLAY_DIV; add(sp * dt / DISPLAY_DIV * cfg.metrePoints); }
+    if (st.streak > 0) { st.comboT += dt; if (st.comboT > cfg.comboTimeout) { st.streak = 0; st.comboT = 0; } }
+    const sin = Math.sin(car.heading), cos = Math.cos(car.heading);
+    const px = car.position.x, pz = car.position.z, py = car.position.y;
+    for (let i = 0; i < traffic.length; i++) {
+      const o = traffic[i];
+      if (o.placed === false || o.hidden) continue;
+      const dx = o.x - px, dz = o.z - pz;
+      if (dx > 90 || dx < -90 || dz > 90 || dz < -90) { if (rec.size) rec.delete(o); continue; }
+      const yaw = yawOf(o);
+      if (Math.abs(o.y - py) > 3.5 || Math.sin(yaw) * sin + Math.cos(yaw) * cos < 0.6) continue;
+      const f = dx * sin + dz * cos, side = dx * cos - dz * sin;
+      let r = rec.get(o);
+      if (!r) { r = { f, gap: 99, hit: false }; rec.set(o, r); }
+      if (Math.abs(f) < 12) { const gap = Math.abs(side) - 2 * cfg.carHalfWidth; if (gap < r.gap) r.gap = gap; }
+      if (Math.abs(f) < cfg.carHalfLen * 2 - 0.2 && Math.abs(side) < cfg.carHalfWidth * 2 - 0.1) {
+        if (!r.hit) {
+          r.hit = true;
+          if (sp - vOf(o) > cfg.takedownClosing) {
+            st.takedowns++; add(cfg.takedownPoints);
+            notice('TAKEDOWN   +' + cfg.takedownPoints.toLocaleString('en-US'), false, 1.83);
+            o.v = 0;
+          } else { car.speed *= 0.8; contact(); }
+        }
+      }
+      if (r.f > 0 && f <= 0 && Math.abs(side) < 7) {
+        if (!r.hit && st.contactCd <= 0) {
+          st.passes++; st.streak++; st.comboT = 0;
+          const m = mult(), pts = cfg.passPoints * m;
+          add(pts);
+          car.addNitro?.(cfg.nitroPass);
+          if (r.gap < cfg.nearMissGap && kmh >= cfg.nearMissMinKmh) {
+            st.near++;
+            const np = Math.round((cfg.nearMissPoints + kmh) * m);
+            add(np); car.addNitro?.(cfg.nitroNear);
+            notice(`NEAR MISS   +${pts + np}`);
+          } else notice(`OVERTAKE   +${pts}`);
+        }
+        rec.delete(o);
+        continue;
+      }
+      r.f = f;
+      if (f < -40) rec.delete(o);
+    }
+    if (rec.size > 400) rec.clear();
+
+    // drift: slip x speed x combo, banked when the slide ends
+    const vx = sin * sp + (car.vx || 0), vz = cos * sp + (car.vz || 0);
+    const fwd = vx * sin + vz * cos, sideV = vx * cos - vz * sin;
+    const slip = Math.atan2(Math.abs(sideV), Math.max(0.1, Math.abs(fwd)));
+    if (kmh > cfg.driftMinSpeed && slip > cfg.driftMinSlip && st.contactCd <= 0.3) {
+      st.drift += dt * kmh * slip * mult();
+      st.driftGrace = cfg.driftGrace;
+    } else if (st.drift > 0) {
+      st.driftGrace -= dt;
+      if (st.driftGrace <= 0) {
+        if (st.drift > cfg.driftBankMin) { add(st.drift); notice('DRIFT   +' + Math.floor(st.drift).toLocaleString('en-US')); }
+        st.drift = 0;
+      }
+    }
+
+    // speed traps
+    for (const g of gates) {
+      const s = (px - g.x) * g.tx + (pz - g.z) * g.tz;
+      const lat = Math.abs((px - g.x) * g.tz - (pz - g.z) * g.tx);
+      if (!g.done && g.prev !== null && g.prev < 0 && s >= 0 && lat < 20 && Math.abs(py - g.y) < 6) {
+        g.done = true;
+        const k = Math.round(kmh);
+        if (k >= cfg.trapKmh) { const bonus = k * cfg.trapPerKmh; add(bonus); st.traps++; notice(`SPEED TRAP   ${k} KM/H   +${bonus}`, false, 1.82); }
+        else if (k > 25) notice(`SPEED TRAP   ${k} / ${cfg.trapKmh} KM/H`, true, 1.05);
+      }
+      g.prev = s;
+    }
+  }
+  const scorer = { state: st, reset, update, addGate, nextGateDist, contact, mult, gates, cfg, rand: () => (rnd = (rnd * 16807) % 2147483647) / 2147483647, seed: (n) => { rnd = n || 1; } };
+  return scorer;
+}
 
 export function createFreewayRun({ scene, controllerManager: cm, cameraSystem, freeways, highwayTraffic, missionSystem, teleportTo, selectMode, selectTime, lightingSystem }) {
   if (!freeways || !highwayTraffic) return null;
@@ -80,24 +213,33 @@ export function createFreewayRun({ scene, controllerManager: cm, cameraSystem, f
   document.head.append(style);
   const mk = (cls, parent = document.body, tag = 'div') => { const e = document.createElement(tag); e.className = cls; parent.append(e); return e; };
   const hud = mk('fr-hud');
-  const panel = mk('fr-panel', hud);
-  const elScore = mk('fr-score', panel), elCombo = mk('fr-combo', panel);
-  const elMerge = mk('fr-merge', hud);
+  const run = mk('fr-run', hud);
+  mk('fr-place', run).textContent = 'Freeway Run';
+  const elScore = mk('fr-score', run, 'b'), elMulti = mk('fr-multi', run, 'i');
+  const elStats = mk('fr-stats', run);
   const elNotice = mk('fr-notice', hud);
-  const sub = mk('fr-sub', hud);
-  const elBest = mk('', sub, 'span'), elPass = mk('', sub, 'span');
+  const elRadar = mk('fr-radar', hud);
+  const elMerge = mk('fr-merge', hud);
   const speedBox = mk('fr-speed');
-  const elKmh = mk('', speedBox, 'span');
-  const kmhSmall = mk('', speedBox, 'small'); kmhSmall.textContent = 'KM/H';
-  const n2o = mk('fr-n2o', speedBox); const n2oFill = mk('', n2o, 'i');
+  const elKmh = mk('fr-kmh', speedBox);
+  const rpmBar = mk('fr-bar', speedBox); const rpmFill = mk('', rpmBar, 'i');
+  const n2o = mk('fr-n2o', speedBox); mk('', n2o, 'span').textContent = 'N₂O';
+  const n2oBar = mk('fr-bar', n2o); const n2oFill = mk('', n2oBar, 'i');
   const btns = mk('fr-btns');
   const bRestart = mk('fr-btn', btns, 'button'); bRestart.textContent = 'RESTART [R]'; bRestart.type = 'button';
-  const bExit = mk('fr-btn', btns, 'button'); bExit.textContent = 'EXIT [Esc]'; bExit.type = 'button';
+  const bExit = mk('fr-btn', btns, 'button'); bExit.textContent = 'EXIT [ESC]'; bExit.type = 'button';
   const card = mk('fr-card');
   const cardBox = mk('', card);
 
   let best = 0;
   try { best = Number(localStorage.getItem(KEY)) || 0; } catch { /* private mode */ }
+  let noticeUntil = 0, clock = 0;
+  const scorer = createRunScorer({
+    onNotice(text, bad, secs = 1.28) {
+      elNotice.textContent = text; elNotice.classList.toggle('bad', !!bad); elNotice.classList.add('show'); noticeUntil = clock + secs;
+    }
+  });
+
 
   // --- The routes: the freeway chains' lanes, and a coarse grid of their points to find the player's lane ----------
   let runLanes = null, grid = null, startPick = null;
@@ -109,66 +251,51 @@ export function createFreewayRun({ scene, controllerManager: cm, cameraSystem, f
     if (!runLanes.length) runLanes = highwayTraffic.lanes.filter((l) => l.speed >= CFG.minLaneSpeed && l.cum);
     grid = new Map();
     runLanes.forEach((l, li) => l.pts.forEach((p, pi) => { const k = gkey(p.x, p.z); (grid.get(k) || grid.set(k, []).get(k)).push(li, pi); }));
-    // the start: the lane with the longest high-up stretch, a point 150 m into it
-    let bestLane = null, bestScore = -1;
+    // the start: the lane with the most high-up deck that has a clear stretch (no barrier or pillar across the lane in the
+    // 150 m ahead: some lanes begin at a gore or a junction wall) from 150 m in
+    const clear = (l, i) => {
+      for (let k = i; k < l.pts.length && l.cum[k] < l.cum[i] + 150; k++) {
+        const p = l.pts[k];
+        for (const c of cm.nearColliders(p.x, p.z, 3)) {
+          if (p.y + 2 <= (c.minY ?? 0) || p.y + 0.2 >= c.maxY) continue;
+          if (p.x > c.minX - 2.2 && p.x < c.maxX + 2.2 && p.z > c.minZ - 2.2 && p.z < c.maxZ + 2.2) return false;
+        }
+      }
+      return true;
+    };
+    let bestScore = -1;
+    startPick = null;
     for (const l of runLanes) {
       let hi = 0;
       for (const p of l.pts) if (p.y > 8) hi++;
       const s = hi * 2 + l.len / 100;
-      if (s > bestScore) { bestScore = s; bestLane = l; }
+      if (s <= bestScore) continue;
+      let idx = -1;
+      for (let i = 1; i < l.pts.length - 60; i++) if (l.cum[i] > 150 && l.pts[i].y > 8 && clear(l, i)) { idx = i; break; }
+      if (idx < 0) for (let i = 1; i < l.pts.length - 60; i++) if (l.cum[i] > 150 && clear(l, i)) { idx = i; break; }
+      if (idx < 0) continue;
+      bestScore = s;
+      startPick = { lane: l, idx };
     }
-    // the first sustained elevated point in the lane, else 300 m in
-    let idx = 0;
-    const P = bestLane.pts;
-    for (let i = 1; i < P.length - 60; i++) { if (P[i].y > 8 && bestLane.cum[i] > 150) { idx = i; break; } }
-    if (!idx) idx = Math.max(1, P.findIndex((_, i) => bestLane.cum[i] > 300));
-    startPick = { lane: bestLane, idx };
+    if (!startPick) startPick = { lane: runLanes[0], idx: Math.min(10, runLanes[0].pts.length - 1) };
   }
   const startPoint = () => { prepare(); const { lane, idx } = startPick; const p = lane.pts[idx]; return { x: p.x, y: p.y, z: p.z, heading: lane.yaw[idx] }; };
 
   // --- Marker on the deck + speed trap gates ------------------------------------------------------------------------
-  const markerMat = new THREE.MeshBasicNodeMaterial({ color: 0xff8a1f, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+  const markerMat = new THREE.MeshBasicNodeMaterial({ color: 0xffb441, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
   const marker = new THREE.Mesh(new THREE.CylinderGeometry(4, 4, 90, 20, 1, true), markerMat);
   marker.visible = false;
   scene.add(marker);
-  const gateMat = new THREE.MeshBasicNodeMaterial({ color: 0xffb02e, transparent: true, opacity: 0.28, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+  const gateMat = new THREE.MeshBasicNodeMaterial({ color: 0xffb441, transparent: true, opacity: 0.28, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
   const gateGeo = new THREE.PlaneGeometry(22, 6);
   const gates = new THREE.Group();
   gates.visible = false;
   scene.add(gates);
   let markerPos = null;
 
-  // --- State ----------------------------------------------------------------------------------------------------------
   let state = 'idle'; // idle | run | results
-  let armed = true;
-  let prevDrive, prevTime = null, prevCamTouched = false;
-  let S = null; // the run
-  let noticeT = 0;
+  let armed = true, prevDrive, prevTime = null, offT = 0, merged = false, densT = 0;
   const car = () => cm.entities.car;
-  const rec = new Map(); // traffic car -> { f: last forward offset, gap: smallest body gap while alongside, hit }
-  let densT = 0;
-
-  function fresh() {
-    return { score: 0, streak: 0, comboT: 0, passes: 0, near: 0, topKmh: 0, off: 0, drift: 0, driftGrace: 0, traps: [], contactCd: 0,
-      laneRef: null, idx: 0, merged: false, t: 0, why: '', rnd: 12345 };
-  }
-  const mult = () => Math.min(CFG.comboMax, 1 + Math.floor(S.streak / CFG.comboEvery));
-  const rand = () => (S.rnd = (S.rnd * 16807) % 2147483647) / 2147483647;
-
-  function notice(text, bad = false) {
-    elNotice.textContent = text;
-    elNotice.classList.toggle('bad', bad);
-    elNotice.classList.remove('show');
-    void elNotice.offsetWidth;
-    elNotice.classList.add('show');
-  }
-  function add(points) { S.score += Math.round(points); }
-  function contact(why = 'CONTACT') {
-    if (S.contactCd > 0) return;
-    S.contactCd = 0.8;
-    S.streak = 0; S.comboT = 0;
-    notice(why, true);
-  }
 
   // --- Where the player is on the freeway lanes ---------------------------------------------------------------------
   function locate(c) {
@@ -208,7 +335,7 @@ export function createFreewayRun({ scene, controllerManager: cm, cameraSystem, f
         if (!(behind || (far && ahead < CFG.densityAhead))) continue;
         if (moved >= 3) break;
         for (let tries = 0; tries < 4; tries++) {
-          const u = pu + 380 + rand() * 520;
+          const u = pu + 380 + scorer.rand() * 520;
           if (u > L.len - 80) break;
           let free = true;
           for (const q of L.cars) if (q !== o && Math.abs(q.u - u) < 45) { free = false; break; }
@@ -225,12 +352,12 @@ export function createFreewayRun({ scene, controllerManager: cm, cameraSystem, f
   function start() {
     if (missionSystem?.inCut) return false;
     prepare();
-    if (state === 'idle') {
-      prevTime = lightingSystem?.activePresetId ?? null;
-    }
+    if (state === 'idle') prevTime = lightingSystem?.activePresetId ?? null;
     if (cm.activeMode !== 'car') selectMode('car');
     const e = car();
     if (state === 'idle') prevDrive = e.drive;
+    // the Mustang when another feature offers it, else the fastest car there is (the sports car's handling)
+    try { if (typeof window.__city?.spawnMustang === 'function') window.__city.spawnMustang(); } catch { /* optional */ }
     e.drive = SPORTS_DRIVE;
     const sp = startPoint();
     teleportTo(sp.x, sp.z, sp.heading); // (resets the car, the camera and the touch stick)
@@ -243,26 +370,23 @@ export function createFreewayRun({ scene, controllerManager: cm, cameraSystem, f
     e.mesh.rotation.y = e.heading;
     cameraSystem?.resetForTeleport?.();
     if (selectTime) selectTime('midnight');
-    S = fresh();
-    S.rnd = (Date.now() % 100000) + 1;
-    // speed traps: gates across the carriageway further along the lane
+    scorer.reset();
+    scorer.seed((Date.now() % 100000) + 1);
     const { lane, idx } = startPick;
     gates.clear();
     let u = lane.cum[idx] + CFG.trapFirst;
     for (let n = 0; n < CFG.trapCount && u < lane.len - 120; n++, u += CFG.trapEvery) {
-      let i = lane.cum.findIndex((cu) => cu >= u);
+      const i = lane.cum.findIndex((cu) => cu >= u);
       if (i < 1) break;
       const p = lane.pts[i], yaw = lane.yaw[i];
-      const g = { x: p.x, y: p.y, z: p.z, tx: Math.sin(yaw), tz: Math.cos(yaw), prev: null, done: false };
-      S.traps.push(g);
+      scorer.addGate({ x: p.x, y: p.y, z: p.z, tx: Math.sin(yaw), tz: Math.cos(yaw) });
       const m = new THREE.Mesh(gateGeo, gateMat);
       m.position.set(p.x, p.y + 3, p.z);
-      m.rotation.y = yaw; // (the plane's normal along the lane)
+      m.rotation.y = yaw;
       gates.add(m);
     }
     gates.visible = true;
-    densT = 0;
-    rec.clear();
+    densT = 0; offT = 0; merged = false;
     state = 'run';
     armed = false;
     card.classList.remove('on');
@@ -270,28 +394,27 @@ export function createFreewayRun({ scene, controllerManager: cm, cameraSystem, f
     document.body.classList.add('freeway-run');
     elMerge.textContent = 'HOLD GAS TO MERGE';
     elMerge.style.display = '';
-    notice('FREEWAY RUN');
     wrapCollisions(true);
     densify(e);
-    drawHud();
     return true;
   }
 
   function showCard(why) {
     state = 'results';
-    const isBest = S.score > best;
-    if (isBest) { best = S.score; try { localStorage.setItem(KEY, String(best)); } catch { /* ignore */ } }
+    const S = scorer.state, score = Math.floor(S.score);
+    const isBest = score > best;
+    if (isBest) { best = score; try { localStorage.setItem(KEY, String(best)); } catch { /* ignore */ } }
     cardBox.replaceChildren();
-    const h = mk('', cardBox, 'h2'); h.textContent = 'FREEWAY RUN';
-    const why_ = mk('why', cardBox); why_.textContent = why;
-    const big = mk('big', cardBox); big.textContent = S.score.toLocaleString();
-    const nb = mk('', cardBox); nb.textContent = isBest ? 'NEW PERSONAL BEST' : `PERSONAL BEST ${best.toLocaleString()}`;
-    for (const [k, v] of [['Cars passed', S.passes], ['Near misses', S.near], ['Top speed', `${Math.round(S.topKmh)} km/h`]]) {
+    mk('', cardBox, 'h2').textContent = 'FREEWAY RUN';
+    mk('why', cardBox).textContent = why;
+    mk('big', cardBox).textContent = score.toLocaleString('en-US');
+    mk('', cardBox).textContent = isBest ? 'NEW PERSONAL BEST' : `PERSONAL BEST ${best.toLocaleString('en-US')}`;
+    for (const [k, v] of [['Cars passed', S.passes], ['Near misses', S.near], ['Takedowns', S.takedowns], ['Top speed', `${Math.round(S.topKmh)} km/h`]]) {
       const r = mk('row', cardBox); mk('', r, 'span').textContent = k; mk('', r, 'b').textContent = v;
     }
     const b2 = mk('fr-btns2', cardBox);
     const r1 = mk('fr-btn', b2, 'button'); r1.textContent = 'RESTART [R]'; r1.type = 'button'; r1.addEventListener('click', () => start());
-    const r2 = mk('fr-btn', b2, 'button'); r2.textContent = 'EXIT [Esc]'; r2.type = 'button'; r2.addEventListener('click', () => stop());
+    const r2 = mk('fr-btn', b2, 'button'); r2.textContent = 'EXIT [ESC]'; r2.type = 'button'; r2.addEventListener('click', () => stop());
     card.classList.add('on');
     hud.classList.remove('on'); btns.classList.remove('on');
     wrapCollisions(false);
@@ -306,11 +429,9 @@ export function createFreewayRun({ scene, controllerManager: cm, cameraSystem, f
     if (selectTime && prevTime && prevTime !== 'midnight') selectTime(prevTime);
     state = 'idle';
     armed = false;
-    S = null;
     hud.classList.remove('on'); speedBox.classList.remove('on'); btns.classList.remove('on'); card.classList.remove('on');
     document.body.classList.remove('freeway-run');
     gates.visible = false;
-    rec.clear();
   }
 
   // Collisions the controllers report (barriers, walls, street cars): CONTACT, and a heavy one ends the run
@@ -319,9 +440,9 @@ export function createFreewayRun({ scene, controllerManager: cm, cameraSystem, f
       if (Object.prototype.hasOwnProperty.call(cm, 'reportCollision')) return;
       const orig = cm.reportCollision.bind(cm);
       cm.reportCollision = (a, b, kind, x, y, z, nx, ny, nz, speed) => {
-        if (state === 'run' && S && speed > 1.5) {
-          if (speed >= CFG.heavyCrash) { S.why = 'CRASHED'; contact('CRASH'); showCard('You crashed.'); }
-          else contact();
+        if (state === 'run' && speed > 1.5) {
+          if (speed >= CFG.heavyCrash) { scorer.contact('CRASH'); showCard('You crashed.'); }
+          else scorer.contact();
         }
         return orig(a, b, kind, x, y, z, nx, ny, nz, speed);
       };
@@ -336,15 +457,10 @@ export function createFreewayRun({ scene, controllerManager: cm, cameraSystem, f
   bRestart.addEventListener('click', () => start());
   bExit.addEventListener('click', () => stop());
 
-  function drawHud() {
-    elScore.textContent = S.score.toLocaleString();
-    elCombo.textContent = `x${mult()}`;
-    elBest.innerHTML = `BEST <b>${Math.max(best, S.score).toLocaleString()}</b>`;
-    elPass.innerHTML = `PASSES <b>${S.passes}</b> &nbsp; NEAR <b>${S.near}</b>`;
-  }
-
+  const fmt = (n) => Math.floor(n).toLocaleString('en-US');
   // --- Per frame ------------------------------------------------------------------------------------------------------
   function update(dt) {
+    clock += dt;
     if (state === 'idle') {
       // the marker on the deck: visible and live only near the player
       if (!startPick) { if (!freeways.lanes?.length) return; prepare(); }
@@ -359,108 +475,43 @@ export function createFreewayRun({ scene, controllerManager: cm, cameraSystem, f
     if (state !== 'run') return;
     const e = car();
     if (cm.activeMode !== 'car') { showCard('You left the car.'); return; }
-    S.t += dt;
-    S.contactCd = Math.max(0, S.contactCd - dt);
-    const sp = e.speed;
-    const kmh = kmhOf(sp);
-    S.topKmh = Math.max(S.topKmh, kmh);
-    if (!S.merged && sp > CFG.mergeSpeed) { S.merged = true; elMerge.style.display = 'none'; }
-
-    // combo timer
-    if (S.streak > 0) { S.comboT += dt; if (S.comboT > CFG.comboTimeout) { S.streak = 0; S.comboT = 0; } }
+    scorer.update(dt, e, highwayTraffic.cars);
+    const S = scorer.state;
+    if (!merged && e.speed > CFG.mergeSpeed) { merged = true; elMerge.style.display = 'none'; }
+    if (noticeUntil && clock > noticeUntil) { elNotice.classList.remove('show'); noticeUntil = 0; }
 
     // off the freeway for too long
     const kind = freeways.layerKind(e.position.x, e.position.z, e.position.y);
-    if (kind === null) { S.off += dt; if (S.off > CFG.offFreewaySecs) { showCard('You left the freeway.'); return; } if (S.off > 1.5) elMerge.textContent = `BACK ON THE FREEWAY ${Math.ceil(CFG.offFreewaySecs - S.off)}`, elMerge.style.display = ''; }
-    else { if (S.off > 0 && S.merged) elMerge.style.display = 'none'; S.off = 0; }
+    if (kind === null) {
+      offT += dt;
+      if (offT > CFG.offFreewaySecs) { showCard('You left the freeway.'); return; }
+      if (offT > 1.5) { elMerge.textContent = `BACK ON THE FREEWAY   ${Math.ceil(CFG.offFreewaySecs - offT)}`; elMerge.style.display = ''; }
+    } else { if (offT > 0 && merged) elMerge.style.display = 'none'; offT = 0; }
 
-    // traffic: passes, near misses, contact
-    const sin = Math.sin(e.heading), cos = Math.cos(e.heading);
-    const px = e.position.x, pz = e.position.z, py = e.position.y;
-    const cars = highwayTraffic.cars;
-    for (let i = 0; i < cars.length; i++) {
-      const o = cars[i];
-      if (!o.placed || o.hidden) continue;
-      const dx = o.x - px, dz = o.z - pz;
-      if (dx > 90 || dx < -90 || dz > 90 || dz < -90) { if (rec.size && rec.has(o)) rec.delete(o); continue; }
-      if (Math.abs(o.y - py) > 3.5 || Math.sin(o.yaw) * sin + Math.cos(o.yaw) * cos < 0.6) continue;
-      const f = dx * sin + dz * cos;
-      const side = dx * cos - dz * sin;
-      let r = rec.get(o);
-      if (!r) { r = { f, gap: 99, hit: false }; rec.set(o, r); }
-      if (Math.abs(f) < 12) {
-        const gap = Math.abs(side) - 2 * CFG.carHalfWidth;
-        if (gap < r.gap) r.gap = gap;
-      }
-      // the bodies overlap: contact (the highway cars have no collision of their own)
-      if (Math.abs(f) < CFG.carHalfLen * 2 - 0.2 && Math.abs(side) < CFG.carHalfWidth * 2 - 0.1) {
-        if (!r.hit) { r.hit = true; e.speed *= 0.8; }
-        contact();
-      }
-      if (r.f > 0 && f <= 0 && Math.abs(side) < 7) {
-        // passed
-        if (!r.hit && S.contactCd <= 0) {
-          S.passes++; S.streak++; S.comboT = 0;
-          const m = mult();
-          const pts = (40 + kmh * 0.6) * m;
-          add(pts);
-          if (r.gap < CFG.nearMissGap && kmh >= CFG.nearMissMinKmh) {
-            S.near++;
-            const np = (150 + kmh) * m;
-            add(np);
-            notice(`NEAR MISS +${Math.round(np + pts)}`);
-          } else notice(`OVERTAKE +${Math.round(pts)}`);
-        }
-        rec.delete(o);
-        continue;
-      }
-      r.f = f;
-      if (f < -40) rec.delete(o);
-    }
-    if (rec.size > 400) rec.clear();
-
-    // drift: slip angle x speed x combo, banked when the slide ends
-    const vx = sin * sp + (e.vx || 0), vz = cos * sp + (e.vz || 0);
-    const fwd = vx * sin + vz * cos, sideV = vx * cos - vz * sin;
-    const slip = Math.atan2(Math.abs(sideV), Math.max(0.1, Math.abs(fwd)));
-    if (Math.abs(sp) > CFG.driftMinSpeed && slip > CFG.driftMinSlip && S.contactCd <= 0.3) {
-      S.drift += slip * kmh * mult() * CFG.driftRate * dt;
-      S.driftGrace = CFG.driftGrace;
-    } else if (S.drift > 0) {
-      S.driftGrace -= dt;
-      if (S.driftGrace <= 0) {
-        if (S.drift >= CFG.driftBankMin) { add(S.drift); notice(`DRIFT +${Math.round(S.drift)}`); }
-        S.drift = 0;
-      }
-    }
-
-    // speed traps
-    for (const g of S.traps) {
-      const s = (px - g.x) * g.tx + (pz - g.z) * g.tz;
-      const lat = Math.abs((px - g.x) * g.tz - (pz - g.z) * g.tx);
-      if (!g.done && g.prev !== null && g.prev < 0 && s >= 0 && lat < 20 && Math.abs(py - g.y) < 6) {
-        g.done = true;
-        if (kmh >= CFG.trapKmh) { const p = 500 + (kmh - CFG.trapKmh) * 12.5; add(p); notice(`SPEED TRAP ${Math.round(kmh)} KM/H +${Math.round(p)}`); }
-        else notice(`SPEED TRAP ${Math.round(kmh)} KM/H: TOO SLOW`, true);
-      }
-      g.prev = s;
-    }
-
-    // keep the road busy
     densT -= dt;
     if (densT <= 0) { densT = 0.5; densify(e); }
 
-    elKmh.textContent = Math.round(kmh);
-    drawHud();
+    const kmh = S.kmh;
+    if (S.score > best) { /* the best is stored when the run ends */ }
+    elScore.textContent = fmt(S.score);
+    const m = scorer.mult();
+    elMulti.textContent = m > 1 ? ' ×' + m : '';
+    elStats.textContent = `${(S.dist / 1000).toFixed(2)} KM   /   ${S.takedowns} TAKEDOWNS   /   ${S.traps} TRAPS   /   BEST ${fmt(Math.max(best, S.score))}`;
+    if (S.drift >= CFG.driftBankMin) { elNotice.textContent = 'DRIFT  +' + fmt(S.drift); elNotice.classList.remove('bad'); elNotice.classList.add('show'); noticeUntil = clock + 0.3; }
+    const gd = scorer.nextGateDist(e.position.x, e.position.z);
+    elRadar.textContent = gd < 250 ? `◉  SPEED TRAP   ·   ${Math.ceil(gd)} M   /   ${CFG.trapKmh} KM/H` : '';
+    elKmh.replaceChildren(String(Math.round(kmh)), Object.assign(document.createElement('small'), { textContent: 'KM/H' }));
+    const top = ((e.drive && e.drive.speed) || 50) * 3.6 / DISPLAY_DIV;
+    rpmFill.style.transform = `scaleX(${Math.min(1, kmh / top)})`;
     const nit = e.nitro;
     const hasN = typeof nit === 'number';
     n2o.classList.toggle('on', hasN);
-    if (hasN) n2oFill.style.width = `${Math.max(0, Math.min(1, nit)) * 100}%`;
+    if (hasN) n2oFill.style.transform = `scaleX(${Math.max(0, Math.min(1, nit))})`;
   }
 
   return {
-    start, stop, update, get state() { return state; }, get best() { return best; },
-    get score() { return S ? S.score : 0; }, get run() { return S; }, startPoint,
+    start, stop, update, scorer, get state() { return state; }, get best() { return best; },
+    get score() { return scorer.state.score; }, get run() { return scorer.state; }, startPoint,
     get lane() { prepare(); return startPick.lane; }
   };
 }
