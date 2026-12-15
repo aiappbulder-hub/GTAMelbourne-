@@ -63,7 +63,30 @@ export const SPECS = {
   // (handling: 'skyline': its figures are Skyline Run's own, 0-100 in 2.6 s and 100-0 in 30 m)
   'skyline-mustang': { real: { model: 'Skyline Run Mustang GT-R (Skyline Run handling)', zeroTo100: 2.6, brake100: 30 },
     top: 300, accel: 10.9, power: 32, brake: 8.5, lat: 1.62, pitch: 0.04, roll: 0.045, wheelbase: 2.72, audio: 'skyline',
-    handling: 'skyline' }
+    handling: 'skyline' },
+  // Skyline Run's traffic cars, drivable (js/skyline-cars.js). The supercars use Skyline handling with their own pull
+  // and drag (sky: { power: x the Mustang's engine, drag: Skyline's quadratic drag }), giving the top speeds below;
+  // the everyday cars use the standard model, rated like the other road cars
+  'skyline-centenario': { real: { model: 'Lamborghini Centenario (Skyline Run handling)', zeroTo100: 2.8, brake100: 30 },
+    top: 350, accel: 10.9, power: 32, brake: 8.5, lat: 1.7, pitch: 0.03, roll: 0.035, wheelbase: 2.69, audio: 'skyline',
+    handling: 'skyline', sky: { power: 0.92, drag: 0.00033 } },
+  'skyline-katana': { real: { model: 'Lamborghini Aventador SVJ (Skyline Run handling)', zeroTo100: 2.85, brake100: 30 },
+    top: 350, accel: 10.9, power: 32, brake: 8.5, lat: 1.7, pitch: 0.03, roll: 0.035, wheelbase: 2.57, audio: 'skyline',
+    handling: 'skyline', sky: { power: 0.9, drag: 0.00032 } },
+  'skyline-turbo': { real: { model: 'Porsche 911 Turbo S (Skyline Run handling)', zeroTo100: 2.7, brake100: 30 },
+    top: 330, accel: 10.9, power: 32, brake: 8.5, lat: 1.7, pitch: 0.035, roll: 0.04, wheelbase: 2.45, audio: 'skyline',
+    handling: 'skyline', sky: { power: 0.96, drag: 0.0004 } },
+  'skyline-rosso': { real: { model: 'Ferrari LaFerrari (Skyline Run handling)', zeroTo100: 2.9, brake100: 30 },
+    top: 350, accel: 10.9, power: 32, brake: 8.5, lat: 1.7, pitch: 0.03, roll: 0.035, wheelbase: 2.66, audio: 'skyline',
+    handling: 'skyline', sky: { power: 0.88, drag: 0.00031 } },
+  'skyline-zhiguli': { real: { model: 'Lada 2107 1.5 (Zhiguli)', zeroTo100: 16, brake100: 46 },
+    top: 145, accel: 3.9, power: 13, brake: 6.2, lat: 1.0, pitch: 0.065, roll: 0.11, wheelbase: 2.47 },
+  'skyline-altezza': { real: { model: 'Toyota Altezza RS200 (Lexus IS200)', zeroTo100: 7.5, brake100: 38 },
+    top: 230, accel: 7.4, power: 16, brake: 7.6, lat: 1.5, pitch: 0.04, roll: 0.055, wheelbase: 2.67 },
+  'skyline-mpv': { real: { model: 'Toyota Estima (MPV)', zeroTo100: 11, brake100: 42 },
+    top: 175, accel: 5.0, power: 16, brake: 6.9, lat: 1.15, pitch: 0.05, roll: 0.085, wheelbase: 2.69 },
+  'skyline-suv': { real: { model: 'Toyota Land Cruiser Prado (SUV)', zeroTo100: 10, brake100: 43 },
+    top: 175, accel: 5.6, power: 16, brake: 6.8, lat: 1.15, pitch: 0.055, roll: 0.09, wheelbase: 2.7 }
 };
 // the braking distance the game car should manage from 100 on the speedo (see the note at the top)
 // (Skyline handling keeps Skyline's times at DISPLAY_DIV x the speed, so its distances are DISPLAY_DIV x, not squared)
@@ -78,5 +101,6 @@ export function specDrive(id, extra = {}) {
   const grip = s.lat * G / K / 1.07;
   return travelDrive({ ...base, wheelbase: s.wheelbase || base.wheelbase, speed: s.top * DISPLAY_DIV / 3.6 / K,
     acceleration: s.accel, powerSpeed: s.power, brake: s.brake, drag: s.drag ?? 0.0002,
-    grip, cornering: grip * 1.05, pitch: s.pitch, roll: s.roll, ...(s.handling ? { handling: s.handling } : {}), ...extra });
+    grip, cornering: grip * 1.05, pitch: s.pitch, roll: s.roll, ...(s.handling ? { handling: s.handling } : {}),
+    ...(s.sky ? { skyPower: s.sky.power, skyDrag: s.sky.drag } : {}), ...extra });
 }
