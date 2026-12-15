@@ -506,6 +506,21 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
   - How they play: positional, with word-by-word subtitles, priorities and interruptions, and no repeats.
   - See `../assets/audio/README.md` for the licences and how to make more.
 
+## Freeway Run
+
+`js/freeway-run.js`: an arcade score run along CityLink / West Gate through the ambient highway traffic, at night.
+Start it by driving into the gold marker on the freeway deck, from the Jobs list ("Freeway Run"), or with
+`__city.freewayRun.start()`; `stop()` leaves. The car is put on the deck facing the traffic ("HOLD GAS TO MERGE") in the
+sports car's handling (or the Mustang, if `__city.spawnMustang` exists), and the traffic near you is thickened.
+
+Scoring follows Skyline Run's rules (`createRunScorer()`, exported, also at `__city.freewayRun.scorer`, so other modes
+such as a street race can feed it the player car and nearby traffic each frame): overtake +100 x combo (combo = 1 +
+floor(streak / 3), up to x8; contact or 4 s without a pass resets it), +0.36 a metre, near miss (within 1.5 m at speed)
+and takedown (+1,000, ramming a car at high closing speed), drift (slip x km/h x combo, banked above 15), speed traps
+(gates along the route: km/h x 3 from 145 km/h). A near miss or pass tops up nitrous (`car.addNitro`) when it exists; the
+N2O bar shows when `car.nitro` is a number. The run ends after 5 s off the freeway, a heavy crash or leaving the car;
+R restarts, Esc exits. The personal best is kept in localStorage (`gm-freeway-run-best`).
+
 ## Melbourne data
 
 Everything comes from OpenStreetMap (© OpenStreetMap contributors, ODbL) through the OSM API, because Overpass and the

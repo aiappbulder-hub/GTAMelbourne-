@@ -1000,6 +1000,9 @@ async function initApp() {
   // the Albert Park Grand Prix
   race = IS_MELBOURNE ? (await import('./race.js')).createRace({ scene, controllerManager, missionSystem, teleportTo, selectMode }) : null;
   window.__city.race = race;
+  // FREEWAY RUN (js/freeway-run.js): an arcade score run through the freeway traffic at night
+  const freewayRun = IS_MELBOURNE && freeways ? (await import('./freeway-run.js')).createFreewayRun({ scene, controllerManager, cameraSystem, freeways, highwayTraffic, missionSystem, teleportTo, selectMode, selectTime, lightingSystem }) : null;
+  window.__city.freewayRun = freewayRun;
   markInit('race');
   // trams, police units and mission cars are solid to the player's car or bike (js/vehicle-solids.js)
   const solids = IS_MELBOURNE ? (await import('./vehicle-solids.js')).createVehicleSolids(controllerManager) : null;
@@ -1127,6 +1130,21 @@ async function initApp() {
       rb.append(rn, rs);
       rb.addEventListener('click', () => { closePopovers(); race.start(); });
       pop.append(rb);
+    }
+    // FREEWAY RUN (js/freeway-run.js): an arcade score run through the freeway traffic
+    if (freewayRun) {
+      const fb = document.createElement('button');
+      fb.className = 'pop-item tp-btn';
+      fb.type = 'button';
+      const fn = document.createElement('span');
+      fn.className = 'pop-name';
+      fn.textContent = 'Freeway Run';
+      const fs = document.createElement('span');
+      fs.className = 'pop-sub';
+      fs.textContent = 'Score run through the freeway traffic at night · overtakes, near misses, drifts';
+      fb.append(fn, fs);
+      fb.addEventListener('click', () => { closePopovers(); freewayRun.start(); });
+      pop.append(fb);
     }
     // where the story is up to: a line, and each job done, next (the pink marker) or locked until the one before it is done
     const prog = document.createElement('div');
@@ -1596,6 +1614,7 @@ async function initApp() {
     bikies?.update(dt);
     rival?.update(dt);
     race?.update(dt);
+    freewayRun?.update(dt);
     if (!interiors?.inside && !casino?.inside && !penthouse?.inside) solids?.update(dt);
     audioSystem.update(dt, elapsed, cameraSystem.camera, lightingSystem.activePresetId === 'midnight');
     voices?.update(dt);
