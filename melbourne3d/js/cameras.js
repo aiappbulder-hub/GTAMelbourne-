@@ -159,6 +159,7 @@ class CameraSystem {
     this.followOffset.set(0, 0, 0);
     this.followLookOffset.set(0, 0, 0);
     this.followBaseY = 0;
+    this._hvCam = null;
     this.setCameraPreset('chase', true);
   }
 
@@ -189,11 +190,17 @@ class CameraSystem {
   update(dt, elapsed) {
     const entity = this.controllerManager.getActiveEntity();
     // A car on Skyline Run's handling (js/skyline-handling.js) gets Skyline's own chase camera on the default preset
-    if (this.activePresetId === 'chase' && entity.type === 'car' && entity.drive?.handling === 'skyline' && entity.skyline) {
+    if (this.activePresetId === 'chase' && entity.type === 'car' && entity.handlingMode === 'skyline' && entity.skyline) {
       this.updateSkylineChase(entity, dt);
       return;
     }
     this._sky = null;
+    // A car on Highvale's handling (js/highvale-handling.js, every player car by default) gets Highvale's chase camera
+    if (this.activePresetId === 'chase' && entity.type === 'car' && entity.handlingMode === 'highvale' && entity.highvale) {
+      this.updateHighvaleChase(entity, dt, elapsed);
+      return;
+    }
+    this._hvCam = null;
     const desiredPos = this._desiredPos;
     const desiredLook = this._desiredLook;
 
@@ -553,6 +560,96 @@ class CameraSystem {
       this.camera.position.x += (Math.sin(t * 47) + Math.sin(t * 29.3)) * 0.5 * k;
       this.camera.position.y += (Math.sin(t * 53.1) + Math.sin(t * 31.7)) * 0.5 * k;
     }
+    this.aimSettled = false;
+    if (Math.abs(this.camera.fov - S.lens) > 0.01) { this.camera.fov = S.lens; this.camera.updateProjectionMatrix(); }
+  }
+
+  /**
+   * Highvale's chase camera (tools/highvale-src/src/drivingView.js chase(), its default 'Chase' lens) on our world: the
+   * heading follows the car lazily, blends toward the direction of travel in a slide and leads a bend by the yaw rate;
+   * the arm stretches with speed (breathe), sits back under acceleration, rides the slope, and the lens widens with
+   * speed and the nitro, with a little boost shake. Highvale is -Z forward, so its yaw is our heading + PI; slip and yaw
+   * rate carry over. Speeds are Highvale's m/s (world / DISPLAY_DIV). Mouse/touch orbit and zoom still apply; the arm is
+   * kept out of the ground by clampArm (Highvale sweeps its own world instead). Exponential smoothing in dt; no allocation.
+   */
+  updateHighvaleChase(entity, dt, elapsed) {
+    const S = this._hvCam || (this._hvCam = { snap: true });
+    const car = entity.highvale;
+    const clamp = (v, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, v));
+    const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+    const drift = (x, y, t, h) => x + (y - x) * (1 - Math.exp(-h * t));
+    const angle = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
+    const mix = (a, b, f) => a + (b - a) * f;
+    dt = Math.min(dt, 1 / 30);
+    if (this.userOrbitTimer > 0 && !this.isDragging) this.userOrbitTimer = Math.max(0, this.userOrbitTimer - dt);
+    const u = Math.abs(car.speed), k = clamp(u / 55), fast = smooth(20, 70, u);
+    if (!this.isDragging && this.userOrbitTimer <= 0 && u > 1.5) {
+      this.orbitYawOffset -= Math.round(this.orbitYawOffset / (Math.PI * 2)) * (Math.PI * 2);
+      this.orbitYawOffset = drift(this.orbitYawOffset, 0, 3, dt);
+    }
+    this.smoothedSpeed += (Math.abs(entity.speed) - this.smoothedSpeed) * (1 - Math.exp(-dt * 3.0));
+    const snap = S.snap || this.followEntity !== entity || !this.initialized;
+    this.followEntity = entity;
+    const v = { distance: 5.8, height: 1.85, look: 0.95, fovBoost: 9, breathe: 0.6 };
+    const yawHV = entity.heading + Math.PI;
+    // followHeading(): the URP velocity blend while manoeuvring, the web rig's damping at speed
+    const moving = clamp((car.speed - 3) / 21);
+    const slip = clamp(-car.slip, -0.9, 0.9);
+    const weight = mix(0.28 * moving, 0.55 * (1 - 0.7 * fast), smooth(3, 24, car.speed));
+    const heading = yawHV + slip * weight;
+    const rate = mix(9, 4.5 + 2.5 * smooth(5, 30, u) - 3.8 * fast, smooth(3, 24, u));
+    S.yaw = snap ? heading : S.yaw + angle(S.yaw, heading) * (1 - Math.exp(-rate * dt));
+    const lead = clamp(angle(S.yaw, yawHV + slip) + 0.14 * car.yawRate, -0.32, 0.32);
+    const targetYaw = S.yaw + moving * lead;
+    // chase()
+    const body = Math.max(0, (car.height || 1.45) - 1.4);
+    const zoom = this.zoomMultiplier;
+    const dist = (v.distance + body * 1.4 + k * v.breathe) * zoom;
+    const height = (v.height + body * 0.9 + k * 0.15) * zoom;
+    const slope = clamp(Math.tan(-(entity.kerbPitch || 0)), -0.42, 0.42);
+    if (snap) { S.distance = dist; S.lift = height; S.lag = 0; }
+    S.distance = drift(S.distance, dist, 3, dt);
+    S.lift = drift(S.lift, height, 3, dt);
+    S.lag = drift(S.lag, clamp(car.longitudinalG * 0.55, -0.6, 0.8) * smooth(0.05, 1.5, u), 3.5, dt);
+    const a = S.yaw + this.orbitYawOffset;
+    S.armYaw = snap ? a : S.armYaw + angle(S.armYaw, a) * (1 - Math.exp(-18 * dt));
+    S.armLength = snap ? S.distance + S.lag : drift(S.armLength, S.distance + S.lag, 18, dt);
+    const tilt = -this.orbitPitchOffset;
+    const y = S.lift - tilt * S.distance * 0.8 - slope * S.armLength * Math.cos(S.armYaw - yawHV);
+    S.armY = snap ? y : drift(S.armY, y, 10 - 5 * fast, dt);
+    this.followBaseY = snap ? entity.position.y : this.followBaseY + (entity.position.y - this.followBaseY) * (1 - Math.exp(-dt * 8.5));
+    const by = this.followBaseY;
+    const ex = entity.position.x, ez = entity.position.z;
+    // Highvale's arm: +sin/cos of its yaw is behind the car
+    this.currentPos.set(ex + S.armLength * Math.sin(S.armYaw), by + Math.max(0.45, S.armY), ez + S.armLength * Math.cos(S.armYaw));
+    const side = smooth(0, 0.62, Math.abs(angle(0, this.orbitYawOffset)));
+    const look = (2.2 + k * 3) * (1 - side);
+    const tx = -Math.sin(targetYaw) * look, tz = -Math.cos(targetYaw) * look;
+    const ty = v.look + body * 0.5 + slope * look * Math.cos(targetYaw - yawHV);
+    S.aimX = snap ? tx : drift(S.aimX, tx, 14, dt); S.aimZ = snap ? tz : drift(S.aimZ, tz, 14, dt);
+    S.aimY = snap ? ty : drift(S.aimY, ty, 8 - 4 * fast, dt);
+    this.currentLookAt.set(ex + S.aimX, by + S.aimY, ez + S.aimZ);
+    this.followOffset.subVectors(this.currentPos, entity.position);
+    this.followLookOffset.subVectors(this.currentLookAt, entity.position);
+    this.initialized = true;
+    this.clampArm(entity, dt);
+    this.camera.position.copy(this.currentPos);
+    this.camera.up.set(0, 1, 0);
+    this.camera.lookAt(this.currentLookAt);
+    // boost shake and the speed / boost lens
+    const mv = smooth(0.1, 3, u);
+    S.boost = drift(S.boost || 0, car.boosting ? mv : 0, car.boosting ? 6 : 2.5, dt);
+    const m = S.boost * 0.0035 * mv;
+    if (m > 0.0001) {
+      const time = elapsed || 0;
+      this.camera.rotateX((Math.sin(time * 37.1) + Math.sin(time * 23.7)) * m * 0.5);
+      this.camera.rotateY((Math.sin(time * 31.3) + Math.sin(time * 17.9)) * m * 0.35);
+      this.camera.rotateZ(Math.sin(time * 29.3) * m * 0.4);
+    }
+    const preset = this.getActivePreset();
+    const fov = (preset.fov || 56) + 4 + v.fovBoost * k * k + S.boost * 9;
+    S.lens = snap ? fov : drift(S.lens, fov, 2.5, dt);
+    S.snap = false;
     this.aimSettled = false;
     if (Math.abs(this.camera.fov - S.lens) > 0.01) { this.camera.fov = S.lens; this.camera.updateProjectionMatrix(); }
   }

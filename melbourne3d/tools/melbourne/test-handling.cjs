@@ -1,4 +1,5 @@
-// tools/melbourne/test-handling.cjs: each player car's 0-100 (speedo km/h) time and 100-0 braking distance land within
+// tools/melbourne/test-handling.cjs: (default Highvale handling, js/highvale-handling.js; 100-0 in world metres is the
+// real distance x DISPLAY_DIV) each player car's 0-100 (speedo km/h) time and 100-0 braking distance land within
 // 15% of its spec (js/vehicle-specs.js), rain cuts grip and braking, and the handbrake locks the wheels. Fixed-dt physics.
 // Serve the repo root, then: PORT=8777 node melbourne3d/tools/melbourne/test-handling.cjs
 const { chromium } = require('playwright');

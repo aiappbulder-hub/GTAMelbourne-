@@ -252,3 +252,6 @@ no derivatives), the Cadillac Escalade "Graveline" (Sketchfab Free Standard, no 
 redistribution rights granted).
 
 The Escalade, M8 and UltraDrive models are not included (their terms forbid redistribution).
+
+Highvale's driving model (the owner's own work, `tools/highvale-src/src/drive.js`, `drivingTyres.js`, `drivingProfiles.js`,
+`bodyMotion.js`, `drivingView.js`): ported as `js/highvale-handling.js` and the Highvale chase camera in `js/cameras.js`.

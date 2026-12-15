@@ -573,6 +573,25 @@ little heat. Leaving the car for 10 s or the route for 12 s ends it. Not done ye
 not in the GPS street graph, so it needs its own path from js/melbourne-freeways.js). Check: serve the repo root and run the
 steps in `tools/melbourne/test-street-race.cjs`.
 
+## Highvale handling (every player car)
+
+All player-driven cars drive on the owner's Highvale driving model ("UltraDrive", `tools/highvale-src/src/drive.js`,
+`drivingTyres.js`, `drivingProfiles.js`, `bodyMotion.js`, `drivingView.js`), ported as `js/highvale-handling.js`
+(`stepHighvale`, called from `js/controllers.js` updateCar in place of the old tyre loop; `handling: 'highvale'` is the
+default in `js/vehicle-specs.js` specDrive). It has two-axle Pacejka-style tyres with load transfer, combined slip,
+tyre relaxation and ESC, a geared engine with a torque curve, a drift state (Space + steer above ~43 km/h kicks the tail
+out, throttle and steer hold it, letting go ends it), launch control (Space + throttle at a stop, then Shift to time
+it), reverse by holding the brake at a stop, and nitro that charges from drifting and speed. Per-car tuning is derived
+from each spec (top, 0-100, 100-0, lateral g, wheelbase, mass, height) the way Highvale makes its commuter cars; a spec
+can name a Highvale profile with `highvale: '<id>'` (Mustang: `gtr`; Centenario/Katana: `veneno`; Turbo: `strix`;
+Rosso: `mclaren`). Highvale's sprung body (springs, dampers, anti-roll bars) leans the chassis, and on the 3rd-Person
+Chase preset `CameraSystem.updateHighvaleChase` (`js/cameras.js`) is Highvale's chase lens. Collisions, kerbs,
+freeway decks, terrain, damage, skid marks, nitro HUD/flames and audio are unchanged. Police, AI and traffic cars are not
+affected. **GFX > Classic handling** (`settings.classicHandling`, persisted) brings back the old model (and Skyline
+Run's for the cars whose spec has `classicHandling: 'skyline'`). Tests: `tools/melbourne/test-highvale-handling.cjs`,
+`tools/melbourne/test-handling.cjs` (each car's 0-100 / 100-0 against its spec); `test-skyline-handling.cjs` and
+`test-nitro.cjs` run with Classic handling on.
+
 ## Skyline driving audio and skid marks
 
 - `js/skyline-audio.js`: Skyline Run's procedural driving sound (engine by rpm/throttle, turbo, tyre squeal from slip, wind,

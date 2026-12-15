@@ -2,11 +2,14 @@
 // (js/skyline-handling.js): it accelerates, tops out near 300 km/h, a handbrake + steer throws a sustained slide (slip
 // angle > 15 degrees) that countersteer holds and releasing the handbrake ends, it reverses, it cannot tunnel through a
 // wall at speed, the Skyline chase camera runs, and the page has no errors. Physics stepped by hand (fixed dt).
+// (Highvale's model is the default now: this test turns on the Classic handling setting, which puts the Mustang back on
+// Skyline's; tools/melbourne/test-highvale-handling.cjs covers the default.)
 // Serve the repo root, then: PORT=8777 SHOT=/path/out.png node melbourne3d/tools/melbourne/test-skyline-handling.cjs
 const { chromium } = require('playwright');
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
   const p = await (await b.newContext({ viewport: { width: 960, height: 540 }, deviceScaleFactor: 1 })).newPage();
+  await p.addInitScript(() => { try { localStorage.setItem('gta-melbourne3d-opt-classicHandling', '1'); } catch (e) { /* */ } });
   const errs = [];
   p.on('pageerror', (e) => errs.push(e.message.slice(0, 200)));
   p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text().slice(0, 200)); });
@@ -21,7 +24,7 @@ const { chromium } = require('playwright');
   ok(true, 'in the Mustang');
   const r = await p.evaluate(() => {
     const cm = __city.controllerManager, c = cm.entities.car, KMH = 3.6 / 1.8, DEG = 180 / Math.PI;
-    const out = { handling: c.drive?.handling };
+    cm.updateCar(1 / 60); const out = { handling: c.handlingMode };
     const realCollide = cm.resolveHorizontalCollision;
     cm.resolveHorizontalCollision = () => {};
     const reset = () => { c.speed = 0; c.vx = c.vz = c.angularVel = c.steerAngle = 0; c.heading = 0; c.grassMix = 0; c.position.set(0, 0, 0); c.nitro = 1; c.nitroActive = false; };
