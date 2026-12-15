@@ -583,3 +583,11 @@ steps in `tools/melbourne/test-street-race.cjs`.
 - `js/skid-marks.js`: tyre marks behind the rear wheels (ported from `skyline/src/skids.js`) when the player's car slides
   sideways, uses the handbrake at speed or brakes hard; one bounded mesh, basic material, WebGPU and WebGL2.
 - Test: `tools/melbourne/test-skyline-audio.cjs` (serve the repo root, `PORT=8777 node ...`).
+
+## Skyline Run traffic cars
+
+About half of the ambient freeway cars (`createHighwayTraffic` in `js/traffic.js`: sedans, SUVs and minivans) turn into Skyline Run's
+models once `js/skyline-fleet.js` has loaded them from `assets/skyline/traffic/`: Altezza, MPV, SUV, Centenario, Katana, 911 Turbo,
+LaFerrari ("rosso") and four Zhigulis. One instanced mesh per model and LOD (near with wheels, mid, far), a TSL node material
+(WebGPU and WebGL2), per-car paint and brake lights through the same `paintColor` / `carState` attributes as the procedural cars.
+If the load fails the procedural cars stay. Street traffic still uses the procedural bodies.

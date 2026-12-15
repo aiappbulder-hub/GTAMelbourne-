@@ -223,3 +223,20 @@ and the UltraDrive cars (Furai, Skyline R34, Supra, Veneno, M3 GTR). `skyline/sr
 cars in their slots.
 
 - **Ford Mustang GT-R** by blakebella (https://sketchfab.com/3d-models/ford-mustang-gt-r-09680acc97da4d8eba10a2aa62e08312), CC BY-SA 4.0, via Skyline Run (its adapted model, `assets/skyline/mustang/`): a drivable player car in the city (`js/skyline-mustang.js`, loader ported from `skyline/src/car.js`, its shader replaced with three.js node materials). The adapted model stays under CC BY-SA 4.0.
+
+## Skyline Run traffic cars (assets/skyline/traffic/, js/skyline-fleet.js)
+
+Ported from the owner's Skyline Run into the ambient freeway traffic (about half the sedans, SUVs and minivans). Models were
+adapted (re-centred, simplified, material roles, plates, lights, baked wheels); no endorsement is implied. Full notes in
+`assets/skyline/traffic/CREDITS.txt`. Only the models actually used are listed.
+
+- Toyota Altezza SXE10 BDB by takeover (https://sketchfab.com/takeoverteam), CC BY 4.0
+- Lowpoly MPV/SUV by Han66st (https://sketchfab.com/Han66st), CC BY 4.0 (the MPV and SUV cars)
+- Lamborghini Centenario LP-770 by SDC PERFORMANCE (Lambo_SC04), CC BY 4.0
+- Aventador SVJ Katana by SDC PERFORMANCE, livery collaboration with BLACKDEATH, CC BY 4.0
+- Porsche 911 Turbo S 2020 by fewdd / SeKali, via Objaverse, CC BY 4.0
+- 2014 Ferrari LaFerrari by Ddiaz Design (https://sketchfab.com/ddiaz-design), CC BY-NC-SA 4.0 (the "rosso" car; this game is
+  free and never sold; remove `rosso` from `SPECS` in `js/skyline-fleet.js` if a GPL-compatible build is needed)
+- Zhiguli Soviet Cars by spacelynxcanfly (https://sketchfab.com/spacelynxcanfly), CC BY 4.0 (four variants, original paint maps)
+
+The Escalade, M8 and UltraDrive models are not included (their terms forbid redistribution).

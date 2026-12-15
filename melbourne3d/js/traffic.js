@@ -9,6 +9,7 @@ import { IS_MELBOURNE } from './city.js';
 // keeps left (Melbourne)
 const ACROSS = IS_MELBOURNE ? 'R' : 'L';
 import { cityUniforms, createContactShadowMaterial, createCarFlareMaterial } from './tsl-materials.js';
+import { loadSkylineFleet } from './skyline-fleet.js';
 import { HEADLIGHTS, createVehicleHeadlight, placeVehicleHeadlight } from './vehicle-lights.js';
 import { terrainHeight } from './terrain.js';
 import {
@@ -2632,6 +2633,60 @@ function createHighwayTraffic(scene, lanes) {
     });
   }
 
+  // Skyline Run's cars (js/skyline-fleet.js): once its models have loaded, half of the sedans, SUVs and minivans on the
+  // freeways change into them (the cars keep their lane, speed and paint). A failed load leaves the procedural cars.
+  const skySpecs = {}; // (model key -> the BODY_SPECS-like record for flares & headlights)
+  let skyReady = false;
+  loadSkylineFleet().then((fleet) => {
+    const swappable = cars.filter((c, i) => (c.kind === 'sedan' || c.kind === 'suv' || c.kind === 'minivan') && ((i * 2654435761) >>> 0) % 100 < 50);
+    const pickFrom = (list, h) => {
+      let total = 0;
+      for (const m of list) total += m.weight;
+      let t = h * total;
+      for (const m of list) { t -= m.weight; if (t < 0) return m; }
+      return list[list.length - 1];
+    };
+    const sedans = fleet.models.filter((m) => !m.suvLike);
+    const suvs = fleet.models.filter((m) => m.suvLike);
+    const mpv = fleet.models.filter((m) => m.key === 'mpv');
+    const chosen = swappable.map((c, i) => {
+      const h = (((i + 1) * 40503) % 1009) / 1009;
+      return pickFrom(c.kind === 'sedan' ? sedans : c.kind === 'suv' ? suvs : mpv, h);
+    });
+    const used = new Map();
+    chosen.forEach((m) => used.set(m, (used.get(m) || 0) + 1));
+    for (const [m, n] of used) {
+      const kind = 'sky-' + m.key;
+      skySpecs[kind] = m.spec;
+      KINDS.push(kind);
+      meshes[kind] = m.geometries.map((geo, lod) => {
+        geo.setAttribute('paintColor', new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3));
+        geo.setAttribute('carState', new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4));
+        const mesh = new THREE.InstancedMesh(geo, m.material, n);
+        mesh.name = 'SkylineTraffic ' + m.key + ' ' + lod;
+        mesh.count = 0;
+        mesh.frustumCulled = false;
+        mesh.castShadow = lod === 0;
+        mesh.receiveShadow = true;
+        group.add(mesh);
+        return mesh;
+      });
+    }
+    swappable.forEach((c, i) => {
+      const m = chosen[i];
+      const kind = 'sky-' + m.key;
+      c.kind = kind;
+      c.len = m.spec.len;
+      c.engine = m.spec.engine;
+      // (sports cars keep their own livery colours about 60% of the time)
+      if (m.paints && (i * 7) % 10 < 6) {
+        const col = new THREE.Color(m.paints[i % m.paints.length]);
+        c.col = [Math.fround(col.r), Math.fround(col.g), Math.fround(col.b)];
+      }
+    });
+    skyReady = true;
+  }).catch((e) => console.warn('Skyline traffic cars unavailable:', e && e.message));
+
   // Night lamp flares: a soft glow on every head- and tail-lamp, at least a couple of pixels wide, so the highways read
   // as streams of white and red lights from across the river once the lamp geometry shrinks below a pixel.
   // (flareCol is rgb + an unused w: 3-component attributes get re-padded to 4 on every upload)
@@ -2959,7 +3014,7 @@ function createHighwayTraffic(scene, lanes) {
       const facing = -(dx * sy + dz * cy) / d;
       const k = (Math.min(1, (d - 40) / 80) / (1 + (d / 2000) ** 2)) * ease(dip);
       const size = Math.max(0.6, d * pxAt1m * 3);
-      const spec = BODY_SPECS[c.kind];
+      const spec = skySpecs[c.kind] || BODY_SPECS[c.kind];
       for (let e = 0; e < 2; e++) {
         const front = e === 0;
         const w = k * (0.3 + 0.7 * flareFacing(front ? facing : -facing));
@@ -3013,7 +3068,7 @@ function createHighwayTraffic(scene, lanes) {
         const t = clamp((hwyCutoff - c._effDist) / Math.max(1, hwyCutoff * 0.38), 0, 1);
         const fade = (t * t * (3 - 2 * t)) * ease(Math.min(c.u, c.lane.len - c.u));
         if (fade <= 0.001) continue;
-        const spec = BODY_SPECS[c.kind];
+        const spec = skySpecs[c.kind] || BODY_SPECS[c.kind];
         const baseInt = HEADLIGHTS.intensity * beamScale * fade;
         // Reuse the exact rendered transform, including the road slope and underpass dip.
         c._mesh.getMatrixAt(c._slot, m4);
