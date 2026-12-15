@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import { Q, QUALITY, LITE } from './quality.js';
 import { buildRoadNetwork } from './road-network.js';
 import { createPedestrianSystem } from './pedestrian-system.js';
-import { vehicleContact, resolveVehicleContact, sweptVehicleContact } from './vehicle-physics.js';
+import { vehicleContact, resolveVehicleContact, resolveSkylineHit, sweptVehicleContact } from './vehicle-physics.js';
 import { signalPhase, walkSignal, districtAt } from './city-config.js';
 import { IS_MELBOURNE } from './city.js';
 // The turn across oncoming traffic, which gives way to it: left where traffic keeps right (New York), right where it
@@ -1360,9 +1360,10 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
     // Give the driver a moment to recover after an impact before accelerating again.
     v.impactTime = Math.max(0, v.impactTime - dt);
     if (v.impactTime > 0) v.acc = Math.min(0, v.acc);
+    if (v.wreck) { v.wreckT += dt; v.acc = v.speed > 0 ? -6 : 0; v.impactTime = Math.max(v.impactTime, 0.3); v.laneTimer = 9; }
     const speed = v.speed;
     v.speed = Math.max(0, v.speed + v.acc * dt);
-    let ds = v.speed * Math.cos(v.nose) * dt; // (along its path, heading off it as it may be)
+    let ds = v.speed * (v.wreck ? 1 : Math.cos(v.nose)) * dt; // (along its path, heading off it as it may be)
     if (v.impactTime === 0 && ds > v.gap - 0.3) {
       // never into the vehicle ahead
       ds = Math.max(0, v.gap - 0.3);
@@ -1407,9 +1408,10 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
     v.delta += clamp(clamp(want, -most, most) - v.delta, -rate, rate);
     const slide = v.driver.grip / Math.max(v.speed, 0.1);
     v.yawRate = clamp((v.speed * Math.tan(v.delta)) / wheelbase, -slide, slide);
+    if (v.wreck) v.yawRate = 0; // (spun out: no driver at the wheel until it is recycled)
     v.yaw += (v.yawRate + v.yawVel) * dt;
     v.yaw -= Math.round(v.yaw / (Math.PI * 2)) * Math.PI * 2;
-    v.yawVel *= Math.exp(-4 * dt);
+    v.yawVel *= Math.exp(-(v.wreck ? 1.2 : 4) * dt);
     if (Math.abs(v.yawVel) < 1e-3) v.yawVel = 0;
     // across its path, heading off it (nose: how far right of its path it heads)
     let nose = Math.atan2(v.tx, v.tz) - v.yaw;
@@ -1497,7 +1499,7 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
   function knock(v, dt) {
     if (v.vx === 0 && v.vz === 0) return;
     shove(v, v.vx * dt, v.vz * dt);
-    const damp = Math.exp(-3.5 * dt);
+    const damp = Math.exp(-(v.wreck ? 1.4 : 3.5) * dt);
     v.vx *= damp;
     v.vz *= damp;
     if (v.vx * v.vx + v.vz * v.vz < 1e-4) v.vx = v.vz = 0;
@@ -1562,8 +1564,10 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
     a.angularVel = pe.type === 'car' ? pe.angularVel || 0 : 0;
     readTrafficBody(v, b);
     if (!sweptVehicleContact(a, b, hit) && !vehicleContact(a, b, hit)) return;
-    const speed = resolveVehicleContact(a, b, hit);
-    const pShare = b.mass / (a.mass + b.mass);
+    // Skyline Run style (resolveSkylineHit): a car hit by the player's car spins out and the player loses only a little speed
+    const skyline = pe.type === 'car' && !!v.edge && !v.parked;
+    const speed = skyline ? resolveSkylineHit(a, b, hit) : resolveVehicleContact(a, b, hit);
+    const pShare = skyline ? 0.2 : b.mass / (a.mass + b.mass);
     pe.position.x = hit.ax + hit.nx * hit.depth * pShare;
     pe.position.z = hit.az + hit.nz * hit.depth * pShare;
     shove(v, hit.bx - v.x - hit.nx * hit.depth * (1 - pShare), hit.bz - v.z - hit.nz * hit.depth * (1 - pShare));
@@ -1575,6 +1579,7 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
     if (speed <= 0) return;
 
     writeTrafficVelocity(v, b);
+    if (skyline) { v.wreck = 1; v.wreckT = 0; v.wreckClosing = speed; v.evade = v.panicUntil = 0; }
     pe.speed = a.vx * a.sin + a.vz * a.cos;
     if (pe.type === 'car') {
       pe.vx = a.vx - a.sin * pe.speed;
@@ -1673,6 +1678,7 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
     v.speed = v.v0 * 0.5;
     v.acc = 0;
     v.impactTime = 0;
+    v.wreck = 0; v.wreckT = 0;
     v.dl = v.dlv = 0;
     v.evade = v.alarm = v.panicUntil = v.panicAcc = 0;
     v.vx = v.vz = v.yawOffset = v.yawVel = v.pitch = v.pitchVel = v.roll = v.rollVel = 0;
@@ -2504,7 +2510,7 @@ function createHighwayTraffic(scene, lanes) {
       const car = {
         // (each driver's own cruising speed: 94-106% of the lane's, so the traffic isn't one block, yet nobody crawls)
         lane, kind, u, v: lane.speed, v0: lane.speed * (0.94 + rand() * 0.12), acc: 0, seg: 0, stall: 0, hold: 0, seen: false,
-        placed: false, x: 0, y: -1000, z: 0, yaw: 0,
+        placed: false, x: 0, y: -1000, z: 0, yaw: 0, wreck: null,
         len: spec.zFront - spec.zRear, engine: CAR_KINDS[kind].engine,
         col: [Math.fround(col.r), Math.fround(col.g), Math.fround(col.b)],
         style: entry.style
@@ -2760,10 +2766,11 @@ function createHighwayTraffic(scene, lanes) {
         }
         const sStar = D.s0 + Math.max(0, c.v * D.T + (c.v * dv) / brakeTerm);
         c.acc = Math.max(-9, D.a * (1 - (c.v / c.v0) ** 4 - (sStar / Math.max(gap, 0.1)) ** 2));
+        if (c.wreck) c.acc = c.v > 0 ? -6.5 : 0; // (spun out by the player: it skids to a stop)
         // Held up (by a slower car, a stalled one or the player): over to a sibling lane where there's room, 30 m ahead
         // and 25 m behind (scaled to the speeds), so the traffic flows round instead of piling up
         c.hold = gap < sStar * 0.9 && (dv > 0.5 || c.v < c.v0 * 0.6) ? c.hold + dt : 0;
-        if (c.hold > 0.8 && lane.sibs.length && !c.moved) {
+        if (c.hold > 0.8 && lane.sibs.length && !c.moved && !c.wreck) {
           for (const sib of lane.sibs) {
             const u = (c.u / lane.len) * sib.len;
             if (u < 40 || u > sib.len - 40) continue;
@@ -2794,6 +2801,14 @@ function createHighwayTraffic(scene, lanes) {
     for (const lane of lanes) {
       for (const c of lane.cars) {
         c.moved = false;
+        const w = c.wreck;
+        if (w) { // the spin-out: slides across the lane, turns, both dying away (the car then stands until it is recycled)
+          w.t += dt;
+          w.off = Math.max(-3.4, Math.min(3.4, w.off + w.lat * dt));
+          w.lat *= Math.exp(-1.4 * dt);
+          w.yaw += w.spin * dt;
+          w.spin *= Math.exp(-1.2 * dt);
+        }
         c.v = Math.max(0, c.v + c.acc * dt);
         c.u += c.v * dt;
         if (c.u >= lane.len) {
@@ -2822,7 +2837,7 @@ function createHighwayTraffic(scene, lanes) {
         const dx = p.x - camera.position.x, dz = p.z - camera.position.z;
         if (dx * dx + dz * dz < 300 * 300 && dx * fwdPrev.x + dz * fwdPrev.z > 0) continue; // (that spot is in view too)
         if (pl && Math.hypot(p.x - pl.x, p.z - pl.z) < 60) continue;
-        c.u = u; c.seg = 0; c.v = c.v0 * 0.9; c.stall = 0;
+        c.u = u; c.seg = 0; c.v = c.v0 * 0.9; c.stall = 0; c.wreck = null;
         recycled++;
       }
     }
@@ -2860,6 +2875,10 @@ function createHighwayTraffic(scene, lanes) {
       c.y = y;
       c.z = z;
       c.yaw = yaw;
+      if (c.wreck) { // (lane position + the spin-out's slide and turn)
+        c.x = x + Math.cos(yaw) * c.wreck.off; c.z = z - Math.sin(yaw) * c.wreck.off;
+        c.yaw = yaw + c.wreck.yaw;
+      }
       c.placed = true;
       c.seen = false;
       const dx = x - cam.x;
@@ -2875,9 +2894,9 @@ function createHighwayTraffic(scene, lanes) {
       c.seen = dx * fwd.x + dz * fwd.z > -10 || d2 < 900; // (in front of the camera, or right beside it)
       if (y < -3.6 && !lane.noDip) continue; // in the Battery Park Underpass, out of sight behind the portals' screens
       const slope = (b.y - a.y) / segLen + (lane.noDip ? 0 : 2.4 * easeSlope(dip) * (c.u < toEnd ? 1 : -1));
-      euler.set(-Math.atan(slope), yaw, 0);
+      euler.set(-Math.atan(slope), c.yaw, 0);
       q.setFromEuler(euler);
-      m4.compose(pos.set(x, y, z), q, ONE);
+      m4.compose(pos.set(c.x, y, c.z), q, ONE);
       const mesh = meshes[c.kind][lod];
       const slot = mesh.count++;
       m4.toArray(mesh.instanceMatrix.array, slot * 16);
@@ -2916,8 +2935,8 @@ function createHighwayTraffic(scene, lanes) {
       // brightest seen head-on / from behind, dimmed by haze
       if (!flaresOn || d2 < 1600 || dip < 1) continue;
       const d = Math.sqrt(d2);
-      const sy = Math.sin(yaw);
-      const cy = Math.cos(yaw);
+      const sy = Math.sin(c.yaw);
+      const cy = Math.cos(c.yaw);
       const facing = -(dx * sy + dz * cy) / d;
       const k = (Math.min(1, (d - 40) / 80) / (1 + (d / 2000) ** 2)) * ease(dip);
       const size = Math.max(0.6, d * pxAt1m * 3);
@@ -2929,8 +2948,8 @@ function createHighwayTraffic(scene, lanes) {
         const ly = y + (front ? spec.lamps[0] : spec.lamps[1]);
         for (let s = -1; s <= 1; s += 2) {
           const lx = s * spec.lampX[front ? 0 : 1];
-          if (front) addFlare(x + lx * cy + lz * sy, ly, z - lx * sy + lz * cy, size, 4.4 * w, 4.1 * w, 3.6 * w);
-          else addFlare(x + lx * cy + lz * sy, ly, z - lx * sy + lz * cy, size, 3.4 * w, 0.16 * w, 0.1 * w);
+          if (front) addFlare(c.x + lx * cy + lz * sy, ly, c.z - lx * sy + lz * cy, size, 4.4 * w, 4.1 * w, 3.6 * w);
+          else addFlare(c.x + lx * cy + lz * sy, ly, c.z - lx * sy + lz * cy, size, 3.4 * w, 0.16 * w, 0.1 * w);
         }
       }
     }
@@ -2993,7 +3012,16 @@ function createHighwayTraffic(scene, lanes) {
     }
   }
 
-  return { group, update, cars, lanes, get recycled() { return recycled; } };
+  // The player's car hit `c` (js/vehicle-solids.js, via js/main.js): it takes the push the contact gave it (vx, vz world m/s,
+  // spin rad/s), keeps its forward share on the lane and slides the sideways share across it while it turns, then stands.
+  // `closing` (m/s) is kept for Freeway Run's takedown test.
+  function knock(c, vx, vz, spin, closing) {
+    const ly = c.yaw - (c.wreck ? c.wreck.yaw : 0), sy = Math.sin(ly), cy = Math.cos(ly);
+    const w = c.wreck || (c.wreck = { t: 0, off: 0, yaw: 0, lat: 0, spin: 0, closing: 0 });
+    c.v = Math.max(0, vx * sy + vz * cy);
+    w.lat = vx * cy - vz * sy; w.spin = spin; w.t = 0; w.closing = Math.max(w.closing, closing || 0);
+  }
+  return { group, update, cars, lanes, knock, get recycled() { return recycled; } };
 }
 
 export { createTrafficSystem, createHighwayTraffic };

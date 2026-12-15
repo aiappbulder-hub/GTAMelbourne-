@@ -1,4 +1,4 @@
-// Car damage: the hood springs up and rips off, and doors swing open on a broken latch and fly off on side hits.
+// Car damage: no detaching panels any more (owner's call). What is left: bullet chips and smoke from shot cars. The old hood / door code is kept unbuilt for reference.
 // Panel states, thresholds and the wind / door-swing dynamics are adapted from Red Clay Chase's loose panels (js/game.js,
 // "loose panels"), MIT, Copyright (c) 2026 noclipepe, https://github.com/noclipepe/red-clay-chase (see melbourne3d/CREDITS.md).
 //
@@ -84,7 +84,13 @@ export function createCarDamage({ scene, controllerManager, getPlayerBody, getPu
     }));
     return { root, overlay: null, pieces, box, L: size.z, W: size.x, H: size.y, tN: Math.random() * 10, lastSpeed: 0, lastHeading: null, latAcc: 0, acc: 0 };
   }
+  // Owner's call: no detaching or swinging panels (hood, doors) on any car, and no dark overlay slabs. A subject keeps only
+  // the bookkeeping the bullet smoke needs; the panel code below is kept but never built.
   function build(root) {
+    return { root, overlay: null, pieces: [], box: null, L: 4.4, W: 1.8, H: 1.4, tN: 0, lastSpeed: 0, lastHeading: null, latAcc: 0, acc: 0 };
+  }
+  // eslint-disable-next-line no-unused-vars
+  function buildPanels(root) {
     if (root.userData.panels) return buildNative(root);
     const box = measure(root), size = box.getSize(new THREE.Vector3());
     const L = size.z, W = size.x, H = size.y, zMax = box.max.z, zMin = box.min.z, hi = box.max.y + 2;
@@ -248,6 +254,7 @@ export function createCarDamage({ scene, controllerManager, getPlayerBody, getPu
   /** A loose panel off a traffic car the player hit (no overlay: the traffic is instanced, the panel just flies) */
   const trafficMat = new THREE.MeshStandardNodeMaterial({ color: 0x9aa0a6, roughness: 0.5, metalness: 0.5 });
   function trafficPanel(v, ev) {
+    return; // (no panels fly off traffic cars: they spin out instead, js/traffic.js)
     if (ev.speed < 7 || (v._dmgT || 0) > performance.now() - 4000) return;
     v._dmgT = performance.now();
     const m = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.05, 1.0), v.paint ? new THREE.MeshStandardNodeMaterial({ color: new THREE.Color(v.paint[0], v.paint[1], v.paint[2]), roughness: 0.5, metalness: 0.4 }) : trafficMat);
@@ -327,8 +334,7 @@ export function createCarDamage({ scene, controllerManager, getPlayerBody, getPu
     chipBurst(x, y, z);
     if (v) {
       const n = v.hits || 0;
-      if (n >= 4 && !v._panelOff) { v._panelOff = true; v._dmgT = 0; trafficPanel(v, { x: v.x, z: v.z, nx: 0, nz: 0, speed: 8 }); } // (a panel comes off, once)
-      if (n >= SHOTS_SMOKE) smoker(v, () => ((v.edge || v.parked) ? { x: v.x, y: getGround(v.x, v.z) + 1.0, z: v.z } : null), () => (n >= 8 ? 9 : 4));
+            if (n >= SHOTS_SMOKE) smoker(v, () => ((v.edge || v.parked) ? { x: v.x, y: getGround(v.x, v.z) + 1.0, z: v.z } : null), () => (n >= 8 ? 9 : 4));
       return;
     }
     if (!root) return;

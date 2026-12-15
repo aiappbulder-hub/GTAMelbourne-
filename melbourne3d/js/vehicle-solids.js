@@ -10,7 +10,7 @@
 //   a body with `bump` (a pursuer) is told its new speed along its heading.
 // - Hits are reported through controllerManager.reportCollision (kind 'solid'), which plays the crash sounds.
 import { terrainHeight } from './terrain.js';
-import { vehicleContact, resolveVehicleContact, sweptVehicleContact } from './vehicle-physics.js';
+import { vehicleContact, resolveVehicleContact, resolveSkylineHit, sweptVehicleContact } from './vehicle-physics.js';
 
 export const SOLID_CELL = 16; // m, spatial hash cell
 export const SOLID_REACH = 40; // m around the player that bodies are gathered from
@@ -105,7 +105,7 @@ export function createVehicleSolids(controllerManager) {
           fixX = axC + hit.nx * (hit.depth + 0.01); fixZ = azC + hit.nz * (hit.depth + 0.01);
         }
         const bx0 = b.vx, bz0 = b.vz;
-        const speed = resolveVehicleContact(a, b, hit);
+        const speed = (car && o.knock) ? resolveSkylineHit(a, b, hit) : resolveVehicleContact(a, b, hit); // (a body with knock() spins out, Skyline style)
         const invB = b.mass > 0 ? 1 / b.mass : 0;
         pe.position.x = fixX;
         pe.position.z = fixZ;
@@ -120,8 +120,9 @@ export function createVehicleSolids(controllerManager) {
             if (pe.pitchVel !== undefined) pe.pitchVel += (hit.nx * a.sin + hit.nz * a.cos) * kick * 0.16;
             if (pe.rollVel !== undefined) pe.rollVel -= (hit.nx * a.cos - hit.nz * a.sin) * kick * 0.2;
           }
-          if (o.bump && invB > 0 && (b.vx !== bx0 || b.vz !== bz0)) o.bump(b.vx * b.sin + b.vz * b.cos);
-          controllerManager.reportCollision?.(pe, o.key, 'solid', hit.x, 0.6, hit.z, hit.nx, 0, hit.nz, speed);
+          if (o.knock) o.knock(b.vx, b.vz, b.angularVel, speed);
+          else if (o.bump && invB > 0 && (b.vx !== bx0 || b.vz !== bz0)) o.bump(b.vx * b.sin + b.vz * b.cos);
+          controllerManager.reportCollision?.(pe, o.key, 'solid', hit.x, 0.6, hit.z, hit.nx, 0, hit.nz, o.knock ? Math.min(speed, 18) : speed); // (a spin-out is not a wall: Freeway Run's heavy-crash line stays for walls)
           stats.hits++;
           stats.last = { kind: o.kind || '', speed: +speed.toFixed(2), x: +hit.x.toFixed(1), z: +hit.z.toFixed(1) };
         }

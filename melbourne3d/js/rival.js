@@ -18,7 +18,14 @@
 //
 // Free roam only. First visit 100-160 s into the game, then every 3-5 minutes after the last ends. ?norival turns it
 // off; window.__city.rival.spawnNow() brings him at once (for checks).
+import * as THREE from 'three/webgpu';
 import { createPursuer } from './pursuit.js';
+
+// Snake's car: the Lamborghini Aventador SVJ in black ('skyline-snake', js/skyline-cars.js), as fast as the player's GTR. While he is
+// in it, the pursuer draws a clone of the model; once he is out (or dead) the car is handed over as a parked car of the player's
+// (gameplay.showcase), so F gets the player into it and it drives with its own spec (js/vehicle-specs.js 'skyline-snake').
+const CAR = 'skyline-snake';
+const CAR_SPEED = 56; // m/s top speed of his chase
 
 const NAME = 'Snake';
 const REWARD = 400;
@@ -38,7 +45,7 @@ body:has(.gp-speedo.on) .gm-rival { top: 360px; }
 @media (max-width: 700px) { .gm-rival, body:has(.gp-speedo.on) .gm-rival { top: 196px; right: 10px; font-size: 10px; padding: 4px 8px; } }
 `;
 
-export function createRival({ scene, controllerManager: cm, trafficSystem, gameplay, missionSystem, wanted = null, mapSystem = null, audioSystem = null }) {
+export function createRival({ scene, controllerManager: cm, trafficSystem, gameplay, missionSystem, wanted = null, mapSystem = null, audioSystem = null, night = null }) {
   const off = typeof location !== 'undefined' && /[?&]norival\b/.test(location.search);
   const style = document.createElement('style');
   style.textContent = CSS;
@@ -131,11 +138,22 @@ export function createRival({ scene, controllerManager: cm, trafficSystem, gamep
     if (!seed || seed.length < 3) return false;
     // the player's trail on foot is kept to the road (he doesn't drive along the footpath after them)
     pursuer ||= createPursuer({ scene, controllerManager: cm, traffic: () => trafficSystem, routeFrom, overtake: true,
+      customCars: { [CAR]: async () => {
+        const sc = await import('./skyline-cars.js');
+        const built = await sc.buildSkylineCar(CAR, { night });
+        const root = new THREE.Group(); root.rotation.order = 'YXZ';
+        const body = built.root.clone(true);
+        body.position.set(0, 0, 0); body.rotation.set(0, 0, 0); body.scale.set(1, 1, 1); body.visible = true;
+        root.add(body);
+        const wheels = [];
+        body.traverse((o) => { if (o.isMesh && /_wheel_/.test(o.name)) wheels.push(o); });
+        return { root, wheels };
+      } },
       crumbOk: (x, z) => !onFoot() || onRoad(x, z), roadOk: onRoad });
-    pursuer.start({ x: seed[0].x, z: seed[0].z, file: 'comodo', color: 0x0d0e10, speed: 33, stopGap: 4, seed: seed.slice(1) });
+    pursuer.start({ x: seed[0].x, z: seed[0].z, file: CAR, color: 0x0d0e10, speed: CAR_SPEED, stopGap: 4, seed: seed.slice(1) });
     pursuer.setRole('tail', 1, 1);
     phase = 'hunt'; t = 0; farT = 0; stillT = 0; encounters++; db = null; dbNext = 12 + Math.random() * 6; lastLat = 0; lastV = 0; backT = 0;
-    say(`${NAME}'s crew are onto you: a black Comodo, coming up behind. Lose him, or deal with him.`, 6);
+    say(`${NAME}'s crew are onto you: a black Aventador, coming up behind. Lose him, or deal with him.`, 6);
     return true;
   }
   function dropGunman() {
@@ -144,6 +162,7 @@ export function createRival({ scene, controllerManager: cm, trafficSystem, gamep
   }
   function end(why) {
     if (pursuer) pursuer.stop();
+    if (phase !== 'after') gameplay.unshow?.(CAR); // (his car goes with him; one left by a dead Snake stays for the player)
     dropGunman();
     phase = 'wait';
     db = null;
@@ -160,6 +179,9 @@ export function createRival({ scene, controllerManager: cm, trafficSystem, gamep
     // out of the driver's door: the car's right (right-hand drive)
     const x = p.x - Math.cos(h) * 1.7, z = p.z + Math.sin(h) * 1.7;
     gunman = combat.spawn({ x, z, weapon: encounters % 2 ? 'pistol' : 'uzi', hp: 150, aggro: true, heading: Math.atan2(pp.x - x, pp.z - z), sight: 60, model: LOOK.model, tint: LOOK.tint });
+    // his car becomes a parked car of the player's (F to drive it), and the pursuer's own copy hides
+    pursuer.setGhost(true);
+    gameplay.showcase?.(CAR, p.x, p.z, h).then(() => { if (!gameplay.isShown?.(CAR) && pursuer) pursuer.setGhost(false); }).catch(() => pursuer.setGhost(false));
     phase = 'fight'; t = 0; backT = 0;
     say(`${NAME}: "You've been making a name for yourself. Not any more."`, 4);
   }
@@ -256,7 +278,9 @@ export function createRival({ scene, controllerManager: cm, trafficSystem, gamep
         // the player drives off while he's still by his car: he gets back in and the hunt goes on
         const q = pursuer.position, byCar = Math.hypot(gunman.x - q.x, gunman.z - q.z) < 6;
         backT = cm.activeMode === 'car' && Math.abs(e.speed || 0) > 6 && d > 35 && byCar && gunman.hurtT <= 0 ? backT + dt : 0;
-        if (backT > 1.5) {
+        if (backT > 1.5 && gameplay.isShown?.(CAR)) { // (only if his car is still where he left it)
+          gameplay.unshow(CAR);
+          pursuer.setGhost(false);
           dropGunman();
           pursuer.release(routeFrom(q.x, q.z));
           pursuer.setRole('tail', 1, 1);

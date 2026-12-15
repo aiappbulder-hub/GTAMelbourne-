@@ -570,13 +570,13 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
   /** The car button: the next of the player's cars. In a car it's a swap on the spot (keeping the speed); on foot the
    *  next car is brought round beside the player. A car taken from the traffic goes back to the traffic. */
   let cycling = false;
-  async function cycleCar() {
+  async function cycleCar(forceId = null) {
     if (cycling) return;
     cycling = true;
     try {
-      const order = ['taxi', ...CUSTOM_CARS.map((d) => d.id)];
+      const order = ['taxi', ...CUSTOM_CARS.filter((d) => !d.hidden || d.id === forceId).map((d) => d.id)];
       const current = riding === 'sports' ? sports.def.id : riding === 'taxi' ? 'taxi' : lastRide === 'sports' ? sports.def.id : 'taxi';
-      const next = order[(order.indexOf(current) + 1) % order.length];
+      const next = forceId && order.includes(forceId) ? forceId : order[(order.indexOf(current) + 1) % order.length];
       if (cm.activeMode !== 'car') { await summon(next); return; }
       const speed = car.speed;
       // what's being driven now gives way
@@ -2201,7 +2201,19 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     /** One more of the player's cars ({ id, name, root, line, wheelbase }): in the car button's cycle from now on */
     addCar(def, after = null) {
       const at = after && CUSTOM_CARS.some((d) => d.id === after) ? CUSTOM_CARS.findIndex((d) => d.id === after) + 1 : Math.min(1, CUSTOM_CARS.length);
-      CUSTOM_CARS.splice(at, 0, { id: def.id, name: def.name, root: def.root, load: def.load, drive: carSpecDrive(def.id, def.wheelbase ? { wheelbase: def.wheelbase } : {}) || (def.handling ? drive(...def.handling, { wheelbase: def.wheelbase || 2.8 }) : drive(54, 6.6, 11.5, { wheelbase: def.wheelbase || 2.8 })), wheels: def.wheels, line: def.line || `Your ${def.name}.` });
+      CUSTOM_CARS.splice(at, 0, { id: def.id, hidden: !!def.hidden, name: def.name, root: def.root, load: def.load, drive: carSpecDrive(def.id, def.wheelbase ? { wheelbase: def.wheelbase } : {}) || (def.handling ? drive(...def.handling, { wheelbase: def.wheelbase || 2.8 }) : drive(54, 6.6, 11.5, { wheelbase: def.wheelbase || 2.8 })), wheels: def.wheels, line: def.line || `Your ${def.name}.` });
+    },
+    /** A car of the player's parked at a spot and gettable with F (Snake's car): same as showcase() */
+    showcase,
+    /** Is this car (by id) parked as a showcase right now? */
+    isShown(id) { return shownCars.some((s) => s.def.id === id); },
+    /** Take a showcased car away again (it is no longer parked there); true if it was */
+    unshow(id) {
+      const s = shownCars.find((q) => q.def.id === id);
+      if (!s) return false;
+      dropShown(s.root);
+      if (s.root.parent) s.root.parent.remove(s.root);
+      return true;
     },
     /** The player's parked sports car (or the parked taxi), for the player on foot to bump into */
     sportsBox() {

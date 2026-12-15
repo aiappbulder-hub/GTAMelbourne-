@@ -147,11 +147,12 @@ export function createRunScorer(opts = {}) {
       if (Math.abs(f) < cfg.carHalfLen * 2 - 0.2 && Math.abs(side) < cfg.carHalfWidth * 2 - 0.1) {
         if (!r.hit) {
           r.hit = true;
-          if (sp - vOf(o) > cfg.takedownClosing) {
+          // (a car the player hit spins out, js/traffic.js knock(): its own closing speed counts, as its speed has changed by now)
+          if (Math.max(sp - vOf(o), o.wreck ? o.wreck.closing : 0) > cfg.takedownClosing) {
             st.takedowns++; add(cfg.takedownPoints);
             notice('TAKEDOWN   +' + cfg.takedownPoints.toLocaleString('en-US'), false, 1.83);
-            o.v = 0;
-          } else { car.speed *= 0.8; contact(); }
+            if (!o.wreck) o.v = 0;
+          } else { if (!o.wreck) car.speed *= 0.8; contact(); }
         }
       }
       if (r.f > 0 && f <= 0 && Math.abs(side) < 7) {

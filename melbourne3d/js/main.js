@@ -987,13 +987,13 @@ async function initApp() {
     const sc = await import('./skyline-cars.js');
     let after = sm.MUSTANG.id;
     for (const d of sc.SKYLINE_CARS) {
-      gameplay.addCar({ id: d.id, name: d.name, wheelbase: d.wheelbase, line: d.line, load: () => sc.buildSkylineCar(d.id, { night: lightingSystem.uNightFactor }) }, after);
-      after = d.id;
+      gameplay.addCar({ id: d.id, hidden: d.hidden, name: d.name, wheelbase: d.wheelbase, line: d.line, load: () => sc.buildSkylineCar(d.id, { night: lightingSystem.uNightFactor }) }, after);
+      if (!d.hidden) after = d.id;
     }
     window.__city.spawnCar = (id) => gameplay.summon(id);
     const ms = __city.mustangSpot, fx = Math.sin(ms.heading), fz = Math.cos(ms.heading);
     let back = 2.4; // (the Mustang's tail; then each car's own length plus a 1.4 m gap)
-    window.__city.skylineGarage = sc.SKYLINE_CARS.map((d) => {
+    window.__city.skylineGarage = sc.SKYLINE_CARS.filter((d) => !d.hidden).map((d) => {
       back += 1.4 + d.len / 2;
       const g = { id: d.id, x: ms.x - fx * back, z: ms.z - fz * back, heading: ms.heading };
       back += d.len / 2;
@@ -1019,7 +1019,7 @@ async function initApp() {
   const bikies = gameplay ? (await import('./bikies.js')).createBikies({ scene, trafficSystem, controllerManager, gameplay, missionSystem, cameraSystem, audioSystem, cast: castSystem }) : null;
   if (bikies) { gameplay.bikies = bikies; window.__city.bikies = bikies; scene.add(bikies.group); }
   // Snake, a rival crew's driver who now and then comes after you in free roam (js/rival.js)
-  const rival = gameplay ? (await import('./rival.js')).createRival({ scene, controllerManager, trafficSystem, gameplay, missionSystem, wanted, mapSystem, audioSystem }) : null;
+  const rival = gameplay ? (await import('./rival.js')).createRival({ scene, controllerManager, trafficSystem, gameplay, missionSystem, wanted, mapSystem, audioSystem, night: lightingSystem.uNightFactor }) : null;
   window.__city.rival = rival;
   if (missionSystem && gameplay) missionSystem.attach(gameplay, trafficSystem);
   // The heliport by Crown, with the player's helicopter parked on it (js/helipad.js)
@@ -1056,7 +1056,7 @@ async function initApp() {
         const c = cars[i];
         if (!c.placed || Math.abs(c.x - x) > r || Math.abs(c.z - z) > r) continue;
         let o = hwBodies.get(c);
-        if (!o) { o = { key: 'hw' + i, kind: 'traffic', halfW: 0.95, mass: SOLID_CAR_MASS, bump: (v) => { c.v = Math.max(0, v); } }; hwBodies.set(c, o); }
+        if (!o) { o = { key: 'hw' + i, kind: 'traffic', halfW: 0.95, mass: SOLID_CAR_MASS, knock: (vx, vz, w, closing) => highwayTraffic.knock(c, vx, vz, w, closing) }; hwBodies.set(c, o); } // (knock: it spins out, Skyline style)
         o.x = c.x; o.y = c.y; o.z = c.z; o.yaw = c.yaw; o.speed = c.v; o.halfL = (c.len || 4.6) / 2;
         out.push(o);
       }
@@ -1088,7 +1088,9 @@ async function initApp() {
   // The game starts behind the wheel of the HSB Clubbie R8, not the taxi, however it starts (free roam, a story game
   // carried on, a save made in a car); the car button still cycles to the taxi. On foot, the car button brings the Clubbie.
   function startInClubbie() {
-    if (controllerManager.activeMode === 'car' && controllerManager.entities.car?.label === 'Melbourne Taxi') gameplay?.cycleCar();
+    // (the owner's main car now: the Ford Mustang GT-R, 'skyline-mustang'; the Car button cycles on from it)
+    const c = controllerManager.entities.car;
+    if (controllerManager.activeMode === 'car' && (c?.label === 'Melbourne Taxi' || c?.label === 'HSB Clubbie R8')) gameplay?.cycleCar('skyline-mustang');
   }
   const areaCards = IS_MELBOURNE ? (await import('./area-cards.js')).createAreaCards({ controllerManager }) : null;
   window.__city.areaCards = areaCards;
