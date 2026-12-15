@@ -545,3 +545,11 @@ local server can run, preload `tools/melbourne/disk-hook.cjs`: it answers those 
     NODE_OPTIONS="--require $PWD/tools/melbourne/disk-hook.cjs" PORT=8765 node tools/melbourne/test-terrain.cjs
 
 Use 8801 for tests whose URL starts at `index.html`, and 8765 for those whose URL starts at `/melbourne3d/`.
+
+## Skyline Run traffic cars
+
+About half of the ambient freeway cars (`createHighwayTraffic` in `js/traffic.js`: sedans, SUVs and minivans) turn into Skyline Run's
+models once `js/skyline-fleet.js` has loaded them from `assets/skyline/traffic/`: Altezza, MPV, SUV, Centenario, Katana, 911 Turbo,
+LaFerrari ("rosso") and four Zhigulis. One instanced mesh per model and LOD (near with wheels, mid, far), a TSL node material
+(WebGPU and WebGL2), per-car paint and brake lights through the same `paintColor` / `carState` attributes as the procedural cars.
+If the load fails the procedural cars stay. Street traffic still uses the procedural bodies.

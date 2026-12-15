@@ -221,3 +221,20 @@ free and never sold), Poly Haven's Asphalt 01 and Concrete Wall 004 (CC0), three
 **Left out** because their terms forbid redistribution: the BMW M8 (CC BY-NC-ND), the Cadillac Escalade (Sketchfab Standard)
 and the UltraDrive cars (Furai, Skyline R34, Supra, Veneno, M3 GTR). `skyline/src/extraFleet.js` puts recoloured licensed
 cars in their slots.
+
+## Skyline Run traffic cars (assets/skyline/traffic/, js/skyline-fleet.js)
+
+Ported from the owner's Skyline Run into the ambient freeway traffic (about half the sedans, SUVs and minivans). Models were
+adapted (re-centred, simplified, material roles, plates, lights, baked wheels); no endorsement is implied. Full notes in
+`assets/skyline/traffic/CREDITS.txt`. Only the models actually used are listed.
+
+- Toyota Altezza SXE10 BDB by takeover (https://sketchfab.com/takeoverteam), CC BY 4.0
+- Lowpoly MPV/SUV by Han66st (https://sketchfab.com/Han66st), CC BY 4.0 (the MPV and SUV cars)
+- Lamborghini Centenario LP-770 by SDC PERFORMANCE (Lambo_SC04), CC BY 4.0
+- Aventador SVJ Katana by SDC PERFORMANCE, livery collaboration with BLACKDEATH, CC BY 4.0
+- Porsche 911 Turbo S 2020 by fewdd / SeKali, via Objaverse, CC BY 4.0
+- 2014 Ferrari LaFerrari by Ddiaz Design (https://sketchfab.com/ddiaz-design), CC BY-NC-SA 4.0 (the "rosso" car; this game is
+  free and never sold; remove `rosso` from `SPECS` in `js/skyline-fleet.js` if a GPL-compatible build is needed)
+- Zhiguli Soviet Cars by spacelynxcanfly (https://sketchfab.com/spacelynxcanfly), CC BY 4.0 (four variants, original paint maps)
+
+The Escalade, M8 and UltraDrive models are not included (their terms forbid redistribution).
