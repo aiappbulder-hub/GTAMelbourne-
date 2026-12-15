@@ -30,6 +30,8 @@ import { HEADLIGHTS, createVehicleHeadlight, placeVehicleHeadlight } from './veh
 import { polygonContact } from './building-collision.js';
 import { initNitro, stepNitro, nitroDrive, createNitroFlames } from './nitro.js';
 import { stepSkyline } from './skyline-handling.js';
+import { stepHighvale } from './highvale-handling.js';
+import { settings } from './settings.js';
 import { trackHeight, ALBERT_PARK } from './race-track.js';
 import { terrainHeight } from './terrain.js';
 
@@ -40,7 +42,7 @@ const SPAWN_Z = SPAWN.z;
 const SPAWN_X = SPAWN.x;
 const groundCollider = { type: 'ground' };
 
-import { travelDrive } from './travel-scale.js';
+import { travelDrive, DISPLAY_DIV } from './travel-scale.js';
 import { specDrive, wetGrip, wetBrake } from './vehicle-specs.js';
 
 // (the taxi's handling is the 'taxi' spec in js/vehicle-specs.js; these figures are the fallback)
@@ -57,6 +59,21 @@ export const SPORTS_DRIVE = specDrive('clubbie') || travelDrive({
   rolling: 0.15, drag: 0.0005, coast: 0.5, brake: 15,
   wheelbase: 2.7, grip: 26, cornering: 27
 });
+// Highvale's model reads its per-car figures from the drive's `hv` (js/vehicle-specs.js specDrive); a drive without a spec
+// (an added car's fallback figures) gets them estimated from its classic handling, once
+const hvInfoCache = new WeakMap();
+function highvaleInfo(D) {
+  if (D.hv) return D.hv;
+  let info = hvInfoCache.get(D);
+  if (!info) {
+    const top = D.speed * 3.6 / DISPLAY_DIV;
+    info = { id: 'car', top, zeroTo100: Math.min(16, Math.max(3, 50 / Math.max(1, D.acceleration) * 1.15)),
+      brake100: Math.min(50, Math.max(32, 38 * 9.5 / Math.max(1, D.brake))), lat: Math.min(1.8, Math.max(1, D.grip * 1.07 / 9.81)),
+      wheelbase: D.wheelbase || 2.76 };
+    hvInfoCache.set(D, info);
+  }
+  return info;
+}
 const BICYCLE_DRIVE = {
   speed: 19, reverseSpeed: 4.5, acceleration: 9,
   rolling: 0.08, drag: 0.004, coast: 0.2, brake: 7.5 // Backward input is scaled to 0.6, giving 4.5 m/s² braking.
@@ -1278,12 +1295,16 @@ class ThirdPersonControllerManager {
 
     let braking = c.speed * throttle < 0;
 
-    // Skyline Run's driving model (js/skyline-handling.js) for a car whose spec has handling: 'skyline' (the Mustang):
-    // it replaces the tyre loop below; the kerbs, ground, lamps and wheels after it are shared
-    const skyline = D0.handling === 'skyline';
+    // The handling model: Highvale's (js/highvale-handling.js, every player car by default), Skyline Run's
+    // (js/skyline-handling.js, handling: 'skyline') or, with the GFX "Classic handling" setting, the old tyre loop below
+    // (or the spec's classicHandling: the Mustang goes back to Skyline's). Highvale and Skyline replace the loop; the
+    // kerbs, ground, lamps and wheels after it are shared.
+    const mode = c.handlingMode = settings.get('classicHandling') ? (D0.classicHandling || 'classic') : (D0.handling || 'highvale');
+    const skyline = mode === 'skyline' || mode === 'highvale';
     if (skyline) {
       c.prevX = c.position.x; c.prevZ = c.position.z;
-      const r = stepSkyline(c, this.keys, dt, (e) => this.resolveHorizontalCollision(e.position, 1.35, e));
+      const collide = (e) => this.resolveHorizontalCollision(e.position, 1.35, e);
+      const r = mode === 'highvale' ? stepHighvale(c, this.keys, dt, collide, highvaleInfo(D0)) : stepSkyline(c, this.keys, dt, collide);
       braking = r.braking;
       if (r.nitroOn || this._nitroFx) (this._nitroFx ||= createNitroFlames(this.scene)).update(c, dt, this._nitroTime = (this._nitroTime || 0) + dt);
     }
