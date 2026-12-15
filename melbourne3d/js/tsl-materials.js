@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { IS_MELBOURNE } from './city.js';
-import { pbrGround, pbrWall, pbrNormal, phGround, combineLayers, PBR_ON, PH_ON } from './pbr.js';
+import { pbrGround, pbrWall, pbrNormal, phGround, hvGround, combineLayers, PBR_ON, PH_ON } from './pbr.js';
 import { Q, QUALITY, IS_MOBILE, LITE } from './quality.js'; // (transparent effects write the SSR targets only on high quality)
 import {
   Fn,
@@ -2010,7 +2010,7 @@ function createRoadSurfaceMaterial() {
   const waterFresnel = pow(float(1.0).sub(clamp(viewDir.y, 0.0, 1.0)), 5.0).mul(0.98).add(0.02);
 
   mat.aoNode = canyonSkyAONode();
-  const pbr = combineLayers(PBR_ON ? pbrGround('asphalt', 3.0, 0.9, 0.9) : null, PH_ON ? phGround('asphalt', 7.0, 0.75, 0.7, 30, 110) : null);
+  const pbr = combineLayers(combineLayers(PBR_ON ? pbrGround('asphalt', 3.0, 0.9, 0.9) : null, PH_ON ? phGround('asphalt', 7.0, 0.75, 0.7, 30, 110) : null), PH_ON ? hvGround('asphalt', 4.5, 0.8, 0.5, 30, 120) : null);
 
   mat.colorNode = Fn(() => {
     const wx = positionWorld.x;
@@ -2314,7 +2314,7 @@ function createSidewalkMaterial() {
   const crack = lineAA(crackDist, 0.0012).mul(hasCrack).mul(smoothstep(0.004, 0.02, edgeDist));
 
   mat.aoNode = canyonSkyAONode();
-  const pbr = combineLayers(PBR_ON ? pbrGround('paver', 2.0, 0.85, 0.7) : null, PH_ON ? phGround('concrete', 4.0, 0.7, 0.6, 20, 80) : null);
+  const pbr = combineLayers(combineLayers(PBR_ON ? pbrGround('paver', 2.0, 0.85, 0.7) : null, PH_ON ? phGround('concrete', 4.0, 0.7, 0.6, 20, 80) : null), PH_ON ? hvGround('concrete', 3.0, 0.6, 0, 20, 80) : null);
 
   mat.colorNode = Fn(() => {
     const wx = positionWorld.x;
@@ -3211,7 +3211,7 @@ function createParkLawnMaterial(isMeadow = false) {
   const cGrassDeep = color(isMeadow ? 0x2c5c28 : 0x224c20);
   const cGrassMid = color(isMeadow ? 0x457d36 : 0x36682c);
   const cGrassSun = color(0x6b9c3e);
-  const pbr = PBR_ON ? pbrGround('grass', 2.5, 0.8, 0.6) : null;
+  const pbr = combineLayers(PBR_ON ? pbrGround('grass', 2.5, 0.8, 0.6) : null, PH_ON ? hvGround('grass', 5.0, 0.6, 0, 40, 150) : null);
 
   mat.colorNode = Fn(() => {
     const wp = positionWorld.xz;

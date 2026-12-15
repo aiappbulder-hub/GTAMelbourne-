@@ -4,6 +4,7 @@ import {
   abs, step, mix, clamp, sign, normalize, length, smoothstep, cameraPosition
 } from 'three/tsl';
 import { QUALITY, HEAVY_FX } from './quality.js';
+import { hvMix } from './post-processing.js';
 
 // Photo-scanned PBR materials (CC0 ambientCG, see CREDITS.md) shared by the road, footpath, park and facade materials.
 // Every layer is sampled in world space (so UVs never stretch on merged meshes), mipmapped and anisotropic, and is
@@ -129,4 +130,49 @@ export function phGround(key, metres, strength = 0.8, normalK = 0.8, fadeNear = 
 export function combineLayers(a, b) {
   if (!a || !b) return a || b || null;
   return { colorRatio: a.colorRatio.mul(b.colorRatio), roughRatio: a.roughRatio.mul(b.roughRatio), normalDelta: a.normalDelta.add(b.normalDelta) };
+}
+
+// Highvale photo ground (assets/highvale/, from the owner's Highvale): asphalt, concrete and grass photos sampled in world
+// space at two scales (the second, ~4x finer, hides the repeat), faded out with distance. Follows the Highvale look toggle
+// (hvMix 0 = Classic = ratios 1, no normal). Low samples colour only. ?nohvtex switches it off.
+export const HV_ON = PH_ON && !(typeof location !== 'undefined' && new URLSearchParams(location.search).has('nohvtex'));
+const HV_BASE = new URL('../assets/highvale/', import.meta.url).href;
+const HV = {
+  asphalt: ['asphalt.webp', [0.076, 0.071, 0.065]],
+  concrete: ['concrete.jpg', [0.183, 0.17, 0.126]],
+  grass: ['grass.jpg', [0.316, 0.233, 0.104]]
+};
+const _hvCache = new Map();
+function hvTex(file, srgb = true) {
+  let t = _hvCache.get(file);
+  if (!t) {
+    t = _loader.load(HV_BASE + file);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+    t.anisotropy = QUALITY === 'low' ? 2 : 8;
+    t.minFilter = THREE.LinearMipmapLinearFilter;
+    t.magFilter = THREE.LinearFilter;
+    _hvCache.set(file, t);
+  }
+  return t;
+}
+export function hvGround(key, metres, strength = 0.7, normalK = 0.5, fadeNear = 30, fadeFar = 120) {
+  if (!HV_ON) return null;
+  const [file, mc] = HV[key];
+  const fade = float(1.0).sub(smoothstep(fadeNear, fadeFar, length(positionWorld.sub(cameraPosition))));
+  const k = fade.mul(strength).mul(hvMix);
+  const tex = hvTex(file);
+  const mean = vec3(mc[0], mc[1], mc[2]);
+  const uv1 = positionWorld.xz.div(metres);
+  const uv2 = positionWorld.xz.div(metres * 0.23).add(vec2(0.37, 0.61));
+  const r1 = clamp(texture(tex, uv1).rgb.div(mean), 0.3, 2.4);
+  const r2 = clamp(texture(tex, uv2).rgb.div(mean), 0.3, 2.4);
+  const out = { colorRatio: mix(vec3(1.0), r1, k).mul(mix(vec3(1.0), r2, k.mul(0.6))), roughRatio: float(1.0), normalDelta: vec3(0.0) };
+  if (PH_FULL && key === 'asphalt') {
+    // Highvale's tileable asphalt detail normal, at both scales
+    const nt = hvTex('asphalt-detail-nor.jpg', false);
+    const n = texture(nt, uv1.mul(1.7)).rg.add(texture(nt, uv2.mul(1.3)).rg).mul(1.0).sub(1.0).mul(normalK).mul(fade).mul(hvMix);
+    out.normalDelta = cameraViewMatrix.mul(vec4(vec3(n.x, 0.0, n.y), 0.0)).xyz;
+  }
+  return out;
 }
