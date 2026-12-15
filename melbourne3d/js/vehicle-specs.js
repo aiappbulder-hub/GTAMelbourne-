@@ -80,11 +80,11 @@ export const SPECS = {
     top: 350, accel: 10.9, power: 32, brake: 8.5, lat: 1.7, pitch: 0.03, roll: 0.035, wheelbase: 2.66, audio: 'skyline',
     handling: 'skyline', sky: { power: 0.88, drag: 0.00031 } },
   'skyline-zhiguli': { real: { model: 'Lada 2107 1.5 (Zhiguli)', zeroTo100: 16, brake100: 46 },
-    top: 145, accel: 3.9, power: 13, brake: 6.2, lat: 1.0, pitch: 0.065, roll: 0.11, wheelbase: 2.47 },
+    top: 145, accel: 4.3, power: 14, brake: 6.2, lat: 1.0, pitch: 0.065, roll: 0.11, wheelbase: 2.47 },
   'skyline-altezza': { real: { model: 'Toyota Altezza RS200 (Lexus IS200)', zeroTo100: 7.5, brake100: 38 },
     top: 230, accel: 7.4, power: 16, brake: 7.6, lat: 1.5, pitch: 0.04, roll: 0.055, wheelbase: 2.67 },
   'skyline-mpv': { real: { model: 'Toyota Estima (MPV)', zeroTo100: 11, brake100: 42 },
-    top: 175, accel: 5.0, power: 16, brake: 6.9, lat: 1.15, pitch: 0.05, roll: 0.085, wheelbase: 2.69 },
+    top: 175, accel: 5.2, power: 16, brake: 6.9, lat: 1.15, pitch: 0.05, roll: 0.085, wheelbase: 2.69 },
   'skyline-suv': { real: { model: 'Toyota Land Cruiser Prado (SUV)', zeroTo100: 10, brake100: 43 },
     top: 175, accel: 5.6, power: 16, brake: 6.8, lat: 1.15, pitch: 0.055, roll: 0.09, wheelbase: 2.7 }
 };

@@ -239,4 +239,9 @@ adapted (re-centred, simplified, material roles, plates, lights, baked wheels); 
   free and never sold; remove `rosso` from `SPECS` in `js/skyline-fleet.js` if a GPL-compatible build is needed)
 - Zhiguli Soviet Cars by spacelynxcanfly (https://sketchfab.com/spacelynxcanfly), CC BY 4.0 (four variants, original paint maps)
 
+These same models are now also **drivable player cars** (`js/skyline-cars.js`): the Centenario, Katana, 911 Turbo S, LaFerrari,
+a Zhiguli (the red variant), the Altezza, the MPV and the SUV, parked in the "Skyline garage" on Flinders St and on the Car button.
+They are built from the same adapted meshes with the wheels as separate meshes (they spin and steer); the licences above apply
+unchanged (the LaFerrari stays CC BY-NC-SA 4.0).
+
 The Escalade, M8 and UltraDrive models are not included (their terms forbid redistribution).
