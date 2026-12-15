@@ -29,6 +29,7 @@ import { RIDER_PROFILES, advanceBreathing, advanceTurnLean, blendProfile, create
 import { HEADLIGHTS, createVehicleHeadlight, placeVehicleHeadlight } from './vehicle-lights.js';
 import { polygonContact } from './building-collision.js';
 import { initNitro, stepNitro, nitroDrive, createNitroFlames } from './nitro.js';
+import { stepSkyline } from './skyline-handling.js';
 import { trackHeight, ALBERT_PARK } from './race-track.js';
 import { terrainHeight } from './terrain.js';
 
@@ -1275,24 +1276,34 @@ class ThirdPersonControllerManager {
     if (this.keys.forward) throttle = this.keys.forward;
     else if (this.keys.backward) throttle = -this.keys.backward;
 
-    const braking = c.speed * throttle < 0;
+    let braking = c.speed * throttle < 0;
+
+    // Skyline Run's driving model (js/skyline-handling.js) for a car whose spec has handling: 'skyline' (the Mustang):
+    // it replaces the tyre loop below; the kerbs, ground, lamps and wheels after it are shared
+    const skyline = D0.handling === 'skyline';
+    if (skyline) {
+      c.prevX = c.position.x; c.prevZ = c.position.z;
+      const r = stepSkyline(c, this.keys, dt, (e) => this.resolveHorizontalCollision(e.position, 1.35, e));
+      braking = r.braking;
+      if (r.nitroOn || this._nitroFx) (this._nitroFx ||= createNitroFlames(this.scene)).update(c, dt, this._nitroTime = (this._nitroTime || 0) + dt);
+    }
 
     // Nitrous (js/nitro.js): Shift / touch N2O / gamepad X with the throttle down. More thrust and a higher top speed.
-    const nitroOn = stepNitro(c, dt, !!(this.keys.nitro || this.keys.sprint), throttle, Math.abs(c.speed) / Math.max(1, D.speed));
+    const nitroOn = !skyline && stepNitro(c, dt, !!(this.keys.nitro || this.keys.sprint), throttle, Math.abs(c.speed) / Math.max(1, D.speed));
     const DN = nitroOn ? nitroDrive(D, c._nitroDrive ||= {}) : D;
-    if (nitroOn || this._nitroFx) (this._nitroFx ||= createNitroFlames(this.scene)).update(c, dt, this._nitroTime = (this._nitroTime || 0) + dt);
+    if (!skyline && (nitroOn || this._nitroFx)) (this._nitroFx ||= createNitroFlames(this.scene)).update(c, dt, this._nitroTime = (this._nitroTime || 0) + dt);
 
     let steerInput = 0;
     if (this.keys.left) steerInput = this.keys.left;
     if (this.keys.right) steerInput = -this.keys.right;
 
-    const prevX = c.position.x;
-    const prevZ = c.position.z;
+    const prevX = skyline ? c.prevX : c.position.x;
+    const prevZ = skyline ? c.prevZ : c.position.z;
     c.prevX = prevX;
     c.prevZ = prevZ;
     // Short steps keep grip, impacts and suspension consistent at different display rates.
     // (more sub-steps the faster it goes, so a fast car cannot step through a thin wall: under ~0.3 m per step)
-    const steps = Math.ceil(dt * Math.max(120, Math.abs(c.speed) * 3.5));
+    const steps = skyline ? 0 : Math.ceil(dt * Math.max(120, Math.abs(c.speed) * 3.5));
     const step = dt / steps;
     const steerResponse = 1 - Math.exp(-10 * step);
     const yawResponse = 1 - Math.exp(-8 * step);

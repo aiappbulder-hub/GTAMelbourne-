@@ -45,7 +45,7 @@ const { chromium } = require('playwright');
   for (const [id, o] of Object.entries(r)) {
     if (!o) { console.log('SKIP', id, '(no spec)'); continue; }
     ok(within(o.t100, o.spec.zeroTo100), `${id}: 0-100 ${o.t100.toFixed(2)} s vs ${o.spec.zeroTo100} s (${o.spec.model})`);
-    ok(within(o.brake, o.spec.brakeGame), `${id}: 100-0 ${o.brake.toFixed(0)} m vs ${o.spec.brakeGame} m (real ${o.spec.brake100} m x 1.8^2)`);
+    ok(within(o.brake, o.spec.brakeGame), `${id}: 100-0 ${o.brake.toFixed(0)} m vs ${o.spec.brakeGame} m (real ${o.spec.brake100} m x ${(o.spec.brakeGame / o.spec.brake100).toFixed(2)})`);
     ok(o.wetBrake > o.brake * 1.2, `${id}: wet braking ${o.wetBrake.toFixed(0)} m longer than dry ${o.brake.toFixed(0)} m`);
     ok(o.wetG < o.g * 0.85, `${id}: wet circle ${o.wetG.toFixed(2)} g below dry ${o.g.toFixed(2)} g`);
     console.log('INFO', id, 'handbrake stop', o.hand.toFixed(0), 'm');

@@ -360,7 +360,8 @@ export function createFreewayRun({ scene, controllerManager: cm, cameraSystem, f
     if (state === 'idle') prevDrive = e.drive;
     // the Mustang when another feature offers it, else the fastest car there is (the sports car's handling)
     try { if (typeof window.__city?.spawnMustang === 'function') window.__city.spawnMustang(); } catch { /* optional */ }
-    e.drive = SPORTS_DRIVE;
+    // (the Mustang keeps its own Skyline Run handling, js/skyline-handling.js)
+    if (e.drive?.handling !== 'skyline') e.drive = SPORTS_DRIVE;
     const sp = startPoint();
     teleportTo(sp.x, sp.z, sp.heading); // (resets the car, the camera and the touch stick)
     // on the deck: the street query under it has no deck, so the car is put at the lane's own height

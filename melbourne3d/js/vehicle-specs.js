@@ -9,6 +9,8 @@
 //    DISPLAY_DIV times faster at 100 on the speedo, so the same ~1 g stops it in the real distance x DISPLAY_DIV^2.
 //  - Lateral grip (a steady circle at 50 on the speedo) is about 1.7x the real skidpad figure: grippy and forgiving,
 //    where a sim would be twitchy.
+// handling: 'skyline' drives the car with Skyline Run's own model (js/skyline-handling.js) instead of the figures here
+// (its `real` times are then Skyline's, and accel/power/brake/lat are unused); any spec can set it.
 // audio: 'skyline' gives the car Skyline Run's engine, turbo, squeal and pass-by sound (js/skyline-audio.js); any spec can set it.
 // Real figures are approximate, rounded from magazine tests (Car and Driver, MotorTrend, Wheels, CarAdvice/Drive.com.au).
 import { travelDrive, DISPLAY_DIV } from './travel-scale.js';
@@ -58,11 +60,14 @@ export const SPECS = {
   clubbie: { real: { model: 'Audi R8 V10 (supercar)', zeroTo100: 3.8, brake100: 33 },
     top: 273, accel: 10.65, power: 30, brake: 8.74, lat: 1.8, pitch: 0.03, roll: 0.035, wheelbase: 2.7, audio: 'skyline' },
   // Skyline Run's car (js/skyline-mustang.js): a RWD muscle car, quick and loose, less grip than the R8 so it drifts
-  'skyline-mustang': { real: { model: 'Ford Mustang Shelby GT500 (RWD muscle car)', zeroTo100: 3.7, brake100: 34 },
-    top: 300, accel: 10.9, power: 32, brake: 8.5, lat: 1.62, pitch: 0.04, roll: 0.045, wheelbase: 2.72, audio: 'skyline' }
+  // (handling: 'skyline': its figures are Skyline Run's own, 0-100 in 2.6 s and 100-0 in 30 m)
+  'skyline-mustang': { real: { model: 'Skyline Run Mustang GT-R (Skyline Run handling)', zeroTo100: 2.6, brake100: 30 },
+    top: 300, accel: 10.9, power: 32, brake: 8.5, lat: 1.62, pitch: 0.04, roll: 0.045, wheelbase: 2.72, audio: 'skyline',
+    handling: 'skyline' }
 };
 // the braking distance the game car should manage from 100 on the speedo (see the note at the top)
-for (const s of Object.values(SPECS)) s.real.brakeGame = Math.round(s.real.brake100 * DISPLAY_DIV ** 2);
+// (Skyline handling keeps Skyline's times at DISPLAY_DIV x the speed, so its distances are DISPLAY_DIV x, not squared)
+for (const s of Object.values(SPECS)) s.real.brakeGame = Math.round(s.real.brake100 * DISPLAY_DIV ** (s.handling === 'skyline' ? 1 : 2));
 
 const G = 9.81, K = 1.3; // K: TRAVEL_SCALE
 /** The handling object (as controllers.js reads it) for a car id, or null when it has no spec */
@@ -73,5 +78,5 @@ export function specDrive(id, extra = {}) {
   const grip = s.lat * G / K / 1.07;
   return travelDrive({ ...base, wheelbase: s.wheelbase || base.wheelbase, speed: s.top * DISPLAY_DIV / 3.6 / K,
     acceleration: s.accel, powerSpeed: s.power, brake: s.brake, drag: s.drag ?? 0.0002,
-    grip, cornering: grip * 1.05, pitch: s.pitch, roll: s.roll, ...extra });
+    grip, cornering: grip * 1.05, pitch: s.pitch, roll: s.roll, ...(s.handling ? { handling: s.handling } : {}), ...extra });
 }
