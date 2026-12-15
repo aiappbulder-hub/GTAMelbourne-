@@ -29,6 +29,8 @@ const TEX = new URL('../assets/skyline/traffic/', import.meta.url);
 export const SKYLINE_CARS = [
   { id: 'skyline-centenario', key: 'centenario', name: 'Lamborghini Centenario', paint: 0xe2b22b, line: 'The Centenario from Skyline Run. 350 on a clear road.' },
   { id: 'skyline-katana', key: 'katana', name: 'Lamborghini Aventador SVJ "Katana"', paint: 0xe77219, line: 'The Katana from Skyline Run. Loud, orange and very fast.' },
+  // Snake's car (js/rival.js): the Katana in black, drivable once he is out of it. Not on the car button or in the garage (hidden).
+  { id: 'skyline-snake', key: 'katana', name: 'Snake\'s Aventador SVJ', paint: 0x0b0c0e, hidden: true, line: 'Snake\'s black Aventador. He won\'t be needing it.' },
   { id: 'skyline-turbo', key: 'turbo', name: 'Porsche 911 Turbo S', paint: 0x225695, line: 'The 911 Turbo S from Skyline Run. Quickest off the line.' },
   { id: 'skyline-rosso', key: 'rosso', name: 'Ferrari LaFerrari', paint: 0xe50b05, line: 'The LaFerrari from Skyline Run. Rosso corsa.' },
   { id: 'skyline-zhiguli', key: 'zhiguli-red', name: 'Lada Zhiguli', paint: 0x8f1c16, line: 'A Zhiguli from Skyline Run. Built to last, not to hurry.' },

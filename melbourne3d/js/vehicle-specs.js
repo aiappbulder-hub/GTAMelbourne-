@@ -98,6 +98,8 @@ export const SPECS = {
   'skyline-delivery': { real: { model: 'Isuzu NPR (cab-over box truck)', zeroTo100: 16, brake100: 50 },
     top: 110, accel: 4.2, power: 14, brake: 5.8, lat: 0.85, mass: 4000, height: 3.0, pitch: 0.065, roll: 0.115, wheelbase: 4.2 }
 };
+// Snake's black Aventador SVJ (js/rival.js): the Katana's own spec, so it drives (and sounds) the same once it is yours
+SPECS['skyline-snake'] = { ...SPECS['skyline-katana'], real: { ...SPECS['skyline-katana'].real, model: 'Lamborghini Aventador SVJ, black (Snake\'s; Highvale handling)' } };
 // the braking distance the game car should manage from 100 on the speedo (see the note at the top)
 // (Highvale and Skyline handling keep the real times at DISPLAY_DIV x the speed, so their distances are DISPLAY_DIV x, not
 // squared; brakeClassic is the classic model's)

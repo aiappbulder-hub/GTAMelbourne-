@@ -987,13 +987,13 @@ async function initApp() {
     const sc = await import('./skyline-cars.js');
     let after = sm.MUSTANG.id;
     for (const d of sc.SKYLINE_CARS) {
-      gameplay.addCar({ id: d.id, name: d.name, wheelbase: d.wheelbase, line: d.line, load: () => sc.buildSkylineCar(d.id, { night: lightingSystem.uNightFactor }) }, after);
-      after = d.id;
+      gameplay.addCar({ id: d.id, hidden: d.hidden, name: d.name, wheelbase: d.wheelbase, line: d.line, load: () => sc.buildSkylineCar(d.id, { night: lightingSystem.uNightFactor }) }, after);
+      if (!d.hidden) after = d.id;
     }
     window.__city.spawnCar = (id) => gameplay.summon(id);
     const ms = __city.mustangSpot, fx = Math.sin(ms.heading), fz = Math.cos(ms.heading);
     let back = 2.4; // (the Mustang's tail; then each car's own length plus a 1.4 m gap)
-    window.__city.skylineGarage = sc.SKYLINE_CARS.map((d) => {
+    window.__city.skylineGarage = sc.SKYLINE_CARS.filter((d) => !d.hidden).map((d) => {
       back += 1.4 + d.len / 2;
       const g = { id: d.id, x: ms.x - fx * back, z: ms.z - fz * back, heading: ms.heading };
       back += d.len / 2;
@@ -1019,7 +1019,7 @@ async function initApp() {
   const bikies = gameplay ? (await import('./bikies.js')).createBikies({ scene, trafficSystem, controllerManager, gameplay, missionSystem, cameraSystem, audioSystem, cast: castSystem }) : null;
   if (bikies) { gameplay.bikies = bikies; window.__city.bikies = bikies; scene.add(bikies.group); }
   // Snake, a rival crew's driver who now and then comes after you in free roam (js/rival.js)
-  const rival = gameplay ? (await import('./rival.js')).createRival({ scene, controllerManager, trafficSystem, gameplay, missionSystem, wanted, mapSystem, audioSystem }) : null;
+  const rival = gameplay ? (await import('./rival.js')).createRival({ scene, controllerManager, trafficSystem, gameplay, missionSystem, wanted, mapSystem, audioSystem, night: lightingSystem.uNightFactor }) : null;
   window.__city.rival = rival;
   if (missionSystem && gameplay) missionSystem.attach(gameplay, trafficSystem);
   // The heliport by Crown, with the player's helicopter parked on it (js/helipad.js)
