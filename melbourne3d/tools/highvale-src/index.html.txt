@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<title>HIGHVALE · Morax Hub</title>
+<link rel="icon" href="tools/Highvale.ico">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{"imports":{"three":"./vendor/package/build/three.module.js","three/addons/":"./vendor/package/examples/jsm/"}}
+</script>
+</head>
+<body style="margin:0;background:#111315;color:white">
+<canvas id="world" style="width:100vw;height:100vh;display:block"></canvas>
+<div id="app"><div class="load"><strong>HIGHVALE</strong><b></b><span id="stage">SURVEYING THE VALLEY</span></div></div>
+<section id="failure" hidden role="alert" style="position:fixed;inset:0;z-index:1000;background:#111315;padding:8vh 7vw;overflow:auto;user-select:text;font:17px/1.5 'Segoe UI',sans-serif">
+  <h2>Highvale stopped</h2>
+  <p>Check that the game folder is complete and WebGL 2 is available, then restart Highvale.</p>
+  <pre style="white-space:pre-wrap;overflow-wrap:anywhere"></pre>
+</section>
+<script type="module">
+const host=window.chrome?.webview
+const qa=false
+const failure=document.getElementById('failure')
+const report=console.error.bind(console)
+function fail(error){
+  if(!failure.hidden)return
+  const detail=String(error?.stack||error?.message||error).slice(0,8192)
+  failure.querySelector('pre').textContent=detail
+  failure.hidden=false
+  report(error)
+  host?.postMessage('fatal:'+detail)
+}
+window.addEventListener('error',e=>fail(e.error||e.message+' '+e.filename+':'+e.lineno))
+window.addEventListener('unhandledrejection',e=>fail(e.reason))
+if(qa)console.error=(...args)=>fail('ERR '+args.join(' '))
+try{
+  const game=await import('./src/game.js')
+  await game.start(qa)
+  if(!qa&&failure.hidden)host?.postMessage('ready')
+}catch(error){fail(error)}
+</script>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a6a6afd00bc6a9b4',t:'MTc5NzM1MDY5NA=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a6a6afd00bc6a9b4',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
