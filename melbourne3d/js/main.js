@@ -226,6 +226,7 @@ async function initApp() {
   let casino = null; // js/casino.js: Crown Casino's gaming floor
   let penthouse = null; // js/penthouse.js: the Eureka Tower penthouse
   let race = null; // js/race.js, the Albert Park Grand Prix
+  let streetRace = null; // js/street-race.js, night street races in traffic
   // Reuse teleport placement so saved players return at rest, close to their last positions.
   let freshPlayer = true; // no saved player: free roam spawns the taxi on Flinders St
   try {
@@ -1000,6 +1001,8 @@ async function initApp() {
   // the Albert Park Grand Prix
   race = IS_MELBOURNE ? (await import('./race.js')).createRace({ scene, controllerManager, missionSystem, teleportTo, selectMode }) : null;
   window.__city.race = race;
+  streetRace = IS_MELBOURNE ? (await import('./street-race.js')).createStreetRace({ scene, controllerManager, missionSystem, teleportTo, selectMode, trafficSystem, mapSystem, wanted, getGround: (x, z) => controllerManager.getGroundHeight(x, z, 'car') }) : null;
+  window.__city.streetRace = streetRace;
   markInit('race');
   // trams, police units and mission cars are solid to the player's car or bike (js/vehicle-solids.js)
   const solids = IS_MELBOURNE ? (await import('./vehicle-solids.js')).createVehicleSolids(controllerManager) : null;
@@ -1127,6 +1130,23 @@ async function initApp() {
       rb.append(rn, rs);
       rb.addEventListener('click', () => { closePopovers(); race.start(); });
       pop.append(rb);
+    }
+    // street races through the city's streets and traffic (js/street-race.js)
+    if (streetRace) {
+      streetRace.routes.forEach((rt, i) => {
+        const sb = document.createElement('button');
+        sb.className = 'pop-item tp-btn';
+        sb.type = 'button';
+        const sn = document.createElement('span');
+        sn.className = 'pop-name';
+        sn.textContent = `Street race: ${rt.name}`;
+        const ss = document.createElement('span');
+        ss.className = 'pop-sub';
+        ss.textContent = `${rt.sub} · four racers, live traffic`;
+        sb.append(sn, ss);
+        sb.addEventListener('click', () => { closePopovers(); streetRace.start(i); });
+        pop.append(sb);
+      });
     }
     // where the story is up to: a line, and each job done, next (the pink marker) or locked until the one before it is done
     const prog = document.createElement('div');
@@ -1515,6 +1535,7 @@ async function initApp() {
         boxes.push({ x: own.position.x, z: own.position.z, yaw: own.heading, halfL: 2.25, halfW: 0.92 });
       }
       if (race) boxes.push(...race.boxes());
+      if (streetRace) boxes.push(...streetRace.boxes());
       const tail = missionSystem?.pursuerBox?.();
       if (tail) boxes.push(tail);
       if (wanted) boxes.push(...wanted.boxes());
@@ -1596,6 +1617,7 @@ async function initApp() {
     bikies?.update(dt);
     rival?.update(dt);
     race?.update(dt);
+    streetRace?.update(dt);
     if (!interiors?.inside && !casino?.inside && !penthouse?.inside) solids?.update(dt);
     audioSystem.update(dt, elapsed, cameraSystem.camera, lightingSystem.activePresetId === 'midnight');
     voices?.update(dt);
