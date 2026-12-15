@@ -1,10 +1,13 @@
 // tools/melbourne/test-nitro.cjs: the player's car gets a speed boost from nitrous (js/nitro.js), the charge drains
 // (about 5.5 s) and refills, addNitro() works, the HUD bar and flames show, and the page has no errors.
+// js/nitro.js's rules belong to the Classic handling (Highvale's model has its own nitro, checked by
+// test-highvale-handling.cjs), so this test turns the Classic handling setting on.
 // Serve the repo root, then: PORT=8777 SHOT=/path/out.png node melbourne3d/tools/melbourne/test-nitro.cjs
 const { chromium } = require('playwright');
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
   const p = await (await b.newContext({ viewport: { width: 960, height: 540 }, deviceScaleFactor: 1 })).newPage();
+  await p.addInitScript(() => { try { localStorage.setItem('gta-melbourne3d-opt-classicHandling', '1'); } catch (e) { /* */ } });
   const errs = [];
   p.on('pageerror', (e) => errs.push(e.message.slice(0, 200)));
   p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text().slice(0, 200)); });

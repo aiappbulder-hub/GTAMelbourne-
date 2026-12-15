@@ -33,7 +33,10 @@ const { chromium } = require('playwright');
     run({ forward: 1 }, 60, () => { t += 1 / 60; const k = c.speed * KMH; if (!t100 && k >= 100) t100 = t; if (!t200 && k >= 200) t200 = t; });
     out.t100 = t100; out.t200 = t200; out.top = c.speed * KMH; out.gear = c.highvale.gear;
     // nitro adds speed
-    run({ forward: 1, nitro: true }, 3); out.nitroTop = c.speed * KMH; out.nitroLeft = c.nitro;
+    // nitro: from 100 km/h, 2 s with and without it (Highvale's nitro adds pull below the top speed)
+    reset(); run({ forward: 1 }, 2.6); { const v0 = c.speed; run({ forward: 1 }, 2); out.plain = (c.speed - v0) * KMH; }
+    reset(); run({ forward: 1 }, 2.6); { const v0 = c.speed; let lit = 0; run({ forward: 1, nitro: true }, 2, () => { if (c.nitroActive) lit++; }); out.nitroGain = (c.speed - v0) * KMH; out.nitroLit = lit; }
+    out.nitroLeft = c.nitro; out.nitroTop = out.nitroGain;
     // drift at ~120 km/h: handbrake + steer, then countersteer, then let go
     reset(); run({ forward: 1 }, 4.5); out.driftStart = c.speed * KMH;
     let minSlip = 1e9, maxSlip = 0;
@@ -64,7 +67,7 @@ const { chromium } = require('playwright');
   ok(r.handling === 'highvale', 'the Mustang has Highvale handling');
   ok(r.t100 > 2.9 && r.t100 < 3.9, `0-100 ${r.t100.toFixed(2)} s (Highvale gtr: 3.4)`);
   ok(r.top > 320 && r.top <= 351, `top speed ${r.top.toFixed(0)} km/h in gear ${r.gear}`);
-  ok(r.nitroLeft < 0.6, `nitro burns: ${r.nitroTop.toFixed(0)} km/h, charge ${r.nitroLeft.toFixed(2)} (Highvale's nitro adds pull, not top speed)`);
+  ok(r.nitroLeft < 0.75 && r.nitroGain > r.plain + 10 && r.nitroLit > 60, `nitro: +${r.nitroGain.toFixed(0)} km/h in 2 s vs +${r.plain.toFixed(0)} without, charge ${r.nitroLeft.toFixed(2)}`);
   ok(r.comodoMode === 'highvale' && r.comodoDrift > 15 && r.comodoAfter < 6, `Comodo drifts: min slip ${r.comodoDrift.toFixed(0)} deg from ${r.cDriftStart.toFixed(0)} km/h, ${r.comodoAfter.toFixed(1)} deg after release`);
   ok(r.driftMin > 15, `handbrake + steer holds a slide: slip ${r.driftMin.toFixed(0)}-${r.driftMax.toFixed(0)} deg from ${r.driftStart.toFixed(0)} km/h`);
   console.log('INFO countersteer (Highvale flips or straightens): min slip', r.counterMin.toFixed(0), 'deg');
