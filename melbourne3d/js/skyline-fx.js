@@ -21,7 +21,7 @@ export const FX = {
   smokeRate: 60,                     // tyre smoke puffs per second per wheel at full slide
   sprayRate: 26,                     // rain spray puffs per second per wheel at full speed on a soaked road
   sprayMinSpeed: 12, sprayMinWet: 0.15,
-  nitroRate: 150,                    // flame particles per second per tailpipe
+  nitroRate: 230,                    // flame particles per second per tailpipe
   popGap: 14,                        // m/s: lift-off backfire above this speed
   mustang: { axle: 1.284, track: 0.919, tail: 2.372, pipes: [-0.056, 0.056], pipeY: 0.442 },
   generic: { axle: 1.3, track: 0.78, tail: 2.3, pipes: [-0.5, 0.5], pipeY: 0.42 }
@@ -67,7 +67,7 @@ function makeMaterial(additive) {
     // billowing cloud: noise eats into a round falloff so each puff has its own ragged edge
     const body = float(1).sub(r2).add(n.mul(0.55));
     mat.colorNode = pd.rgb;
-    mat.opacityNode = smoothstep(0.05, 0.85, body).mul(pd.a);
+    mat.opacityNode = smoothstep(0.05, 0.85, body).mul(float(1).sub(smoothstep(0.55, 1.0, r2))).mul(pd.a);
   }
   return mat;
 }
@@ -173,7 +173,7 @@ export function createSkylineFx(scene, opts = {}) {
       while (carry.smoke[side] >= 1) {
         carry.smoke[side]--;
         const k = wheels[side], bx = s.x - fx * L.axle + rx * L.track * k, bz = s.z - fz * L.axle + rz * L.track * k;
-        haze.emit({ life: rnd(2.2, 2.8), x: bx + rnd(-0.1, 0.1), y: (s.y || 0) + 0.12, z: bz + rnd(-0.1, 0.1),
+        haze.emit({ life: rnd(2.2, 2.8), x: bx + rnd(-0.1, 0.1), y: (s.y || 0) + 0.5, z: bz + rnd(-0.1, 0.1),
           vx: vx * 0.6 + rx * k * rnd(0.3, 1.1) + rnd(-0.3, 0.3), vy: rnd(0.5, 1.2), vz: vz * 0.6 + rz * k * rnd(0.3, 1.1) + rnd(-0.3, 0.3),
           s0: 0.8, s1: rnd(2.2, 3.0), a: clamp(0.4 + 0.15 * smokeK), fade: 1, r: (0.82 + brake * 0.08) * lit, g: 0.8 * lit, b: 0.78 * lit, drag: 2.4, grav: -0.1, kind: 0 });
       }
@@ -198,9 +198,9 @@ export function createSkylineFx(scene, opts = {}) {
         carry.nitro[i] += dt * FX.nitroRate * Math.sqrt(TIER);
         while (carry.nitro[i] >= 1) {
           carry.nitro[i]--;
-          const p = pipes[i], back = rnd(7, 12);
+          const p = pipes[i], back = rnd(4, 8);
           glow.emit({ life: rnd(0.1, 0.2), x: p.x + vx * -0.01 + rnd(-0.03, 0.03), y: p.y + rnd(-0.03, 0.03), z: p.z, vx: vx * 0.85 - fx * back + rnd(-0.9, 0.9), vy: rnd(-0.2, 0.7), vz: vz * 0.85 - fz * back + rnd(-0.9, 0.9),
-            s0: 0.12, s1: 0.34, a: 0.4, fire: 1, blue: 1, ax: fx, az: fz, stretch: 1.6, drag: 3, grav: 0, kind: 0 });
+            s0: 0.2, s1: 0.5, a: 0.6, fire: 1, blue: 1, ax: fx, az: fz, stretch: 2.6, drag: 3, grav: 0, kind: 0 });
         }
       }
       if (!wasNitro) for (const p of pipes) glow.emit({ life: 0.14, x: p.x, y: p.y, z: p.z, vx: vx, vy: 0, vz: vz, s0: 0.2, s1: 0.4, a: 0.8, fire: 1, blue: 1, kind: 0 }); // ignition flash
