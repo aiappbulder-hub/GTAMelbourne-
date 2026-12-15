@@ -616,7 +616,7 @@ export function createBridges({ scene }) {
       const s = dx * b.ux + dz * b.uz;
       const o = dx * b.uz - dz * b.ux;
       if (s < b.s0 || s > b.s1 || Math.abs(o) > b.half + 0.45) continue;
-      const deck = mode === 'person' && Math.abs(o) > b.road / 2 ? DECK_Y + FOOT_Y : DECK_Y;
+      const deck = mode === 'person' && (b.road === 0 || Math.abs(o) > b.road / 2) ? DECK_Y + FOOT_Y : DECK_Y;
       if (deck > DECK_Y) return deck;
       const blk = mode === 'person' ? blockAt(x, z) : null;
       return blk && !(blk.park > 0.6 && !blk.median) ? DECK_Y + FOOT_Y : DECK_Y;
