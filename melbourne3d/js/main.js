@@ -17,6 +17,7 @@ import { TouchControls } from './touch-controls.js';
 import { GamepadControls } from './gamepad-controls.js';
 import { CameraSystem, CAMERA_PRESETS } from './cameras.js';
 import { LightingSystem } from './lighting.js';
+import { createWeatherController } from './weather-presets.js';
 import { NYCMapSystem } from './nyc-map.js';
 import { setupSceneCulling, updateSceneCulling, cullStats } from './scene-culling.js';
 import { settings } from './settings.js';
@@ -137,6 +138,13 @@ async function initApp() {
   const scene = new THREE.Scene();
   const lightingSystem = new LightingSystem(scene, renderer);
   markInit('lighting');
+  // Weather presets (js/weather-presets.js): Real time (default) leaves everything as it was
+  const weather = createWeatherController({
+    lighting: lightingSystem,
+    getAudio: () => window.__city?.audio,
+    onTimeChange: () => { colorGrade?.applyPreset(lightingSystem.activePresetId); }
+  });
+  lightingSystem.weatherCtl = weather;
 
   // 3. Build Manhattan Geography, Iconic Landmarks, Blocks, Street Details & Traffic
   await showLoadingStage('Building streets, parks and waterfronts...', 'cityGrid');
@@ -752,6 +760,7 @@ async function initApp() {
 
   timeButtons.forEach((btn) => {
     btn.addEventListener('click', () => {
+      if (weather.owns) weather.set('realtime'); // picking a time of day by hand goes back to Real time
       selectTime(btn.getAttribute('data-time'));
     });
   });
@@ -852,7 +861,7 @@ async function initApp() {
   }
 
   // Hooks for scripted checks (tools and the browser console): teleport, switch modes and cameras
-  window.__city = { scene, renderer, controllerManager, cameraSystem, trafficSystem, teleportTo, bridges, railOverpasses, freeways, highwayTraffic, get map() { return mapSystem; }, selectCamera: (id) => selectCamera(id, true) };
+  window.__city = { weather, scene, renderer, controllerManager, cameraSystem, trafficSystem, teleportTo, bridges, railOverpasses, freeways, highwayTraffic, get map() { return mapSystem; }, selectCamera: (id) => selectCamera(id, true) };
 
   const mapSystem = new NYCMapSystem({
     controllerManager,
@@ -1335,6 +1344,16 @@ async function initApp() {
   selectMode(controllerManager.activeMode);
   selectCamera('chase', true);
   selectTime(missionSystem && !missionSystem.storyMode ? 'twilight' : 'golden'); // free roam starts at early dusk
+  weather.restore(); // a saved weather preset (Graphics menu); Real time does nothing
+  {
+    const sel = document.getElementById('weather-select');
+    if (sel) {
+      for (const [id, name] of weather.choices) sel.add(new Option(name, id));
+      sel.value = settings.str('weather');
+      sel.addEventListener('change', () => weather.set(sel.value));
+      settings.onChange((k, v) => { if (k === 'weather') sel.value = v; });
+    }
+  }
   // the web fonts change the buttons' widths once they arrive
   if (document.fonts) document.fonts.ready.then(placeModeIndicator);
   markInit('ui');

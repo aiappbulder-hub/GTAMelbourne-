@@ -45,8 +45,10 @@ const WEATHER = {
   rain: { name: 'Rain', sun: 0.18, hemi: 0.78, cloud: 1, density: 0.95, fog: 2.8, grey: 0.72, wet: 1, env: 0.7, rain: true },
   fog: { name: 'Fog', sun: 0.4, hemi: 0.95, cloud: 0.6, density: 0.5, fog: 10, grey: 0.85, wet: 0.35, env: 0.85, rain: false }
 };
+export { TIME_PRESETS, WEATHER, FOG_GREY };
 const WEATHER_ORDER = ['clear', 'overcast', 'rain', 'fog'];
 const FOG_GREY = new THREE.Color(0xa9aeb4);
+const LIGHTNING_TINT = new THREE.Color(0xdfe6ff);
 
 const TIME_PRESETS = {
   golden: {
@@ -301,6 +303,8 @@ class LightingSystem {
   }
 
   applyPreset(presetId, force = false) {
+    // A weather preset (js/weather-presets.js) owns the sky while selected: re-applies (interiors, casino) restore its look
+    if (this.weatherCtl?.owns) { this.weatherCtl.reapply(); return; }
     const p = TIME_PRESETS[presetId] || TIME_PRESETS.golden;
     if (!force && this.activePresetId === p.id && this.envRenderTarget !== null) {
       return;
@@ -349,9 +353,56 @@ class LightingSystem {
     this.applyHdri(p.id);
   }
 
+  /** Apply one blended sky state (js/weather-presets.js): every field a plain number / Color / Vector3. No env bake. */
+  applyState(s) {
+    const f = s.flash || 0; // lightning: 0..1, brief brightening of sky, ambient and fog
+    this.sunLight.color.copy(s.sunColor);
+    this.sunLight.intensity = s.sunIntensity;
+    this.sunLight.position.copy(s.sunDir);
+    this.sunLight.updateMatrixWorld();
+    this.hemiLight.color.copy(s.hemiSky);
+    this.hemiLight.groundColor.copy(s.hemiGround);
+    this.hemiLight.intensity = s.hemiIntensity + f * 3.2;
+    this.scene.fog.color.copy(s.fogColor).lerp(LIGHTNING_TINT, f * 0.5);
+    this.scene.fog.density = s.fogDensity;
+    if (this.uFogDensity) this.uFogDensity.value = s.fogDensity;
+    this.sky.turbidity.value = s.turbidity;
+    this.sky.rayleigh.value = s.rayleigh;
+    this.sky.mieCoefficient.value = s.mieCoefficient;
+    this.sky.mieDirectionalG.value = s.mieDirectionalG;
+    this.sky.cloudCoverage.value = s.cloudCoverage;
+    this.sky.cloudDensity.value = s.cloudDensity;
+    this.sky.sunPosition.value.copy(s.sunDir);
+    this.uSkyExposure.value = s.skyExposure * (1 + f * 1.6);
+    this.uNightFactor.value = s.nightFactor * (1 - f * 0.7);
+    cityUniforms.uSunColor.value.copy(s.sunColor);
+    cityUniforms.uSkyTopColor.value.copy(s.skyTop);
+    cityUniforms.uSkyHorizonColor.value.copy(s.skyHorizon);
+    cityUniforms.uSkySunDir.value.copy(s.sunDir);
+    cityUniforms.uInteriorGlow.value = s.interiorGlow;
+    cityUniforms.uRoadWetness.value = s.wet; // (the one shared uniform behind every road, freeway and pavement sheen)
+    roadState.wet = s.wet;
+    cityUniforms.uCanyonBounce.value = s.canyonBounce;
+    this.baseEnvIntensity = s.envIntensity;
+    this.scene.environmentIntensity = s.envIntensity * (this.hdriGain && this.scene.environment !== this.envRenderTarget?.texture ? this.hdriGain : 1) * (1 + f * 1.2);
+    this.setRainAmount(s.rain);
+  }
+
+  /** 0..1: how hard it rains (the number of streaks drawn and their opacity); 0 hides the rain */
+  setRainAmount(a) {
+    this.rainAmount = a;
+    if (a > 0.01 && !this.rain) this.createRain();
+    if (!this.rain) return;
+    this.rain.visible = a > 0.01;
+    const n = this._rainDrops.length / 3;
+    this._rainCount = Math.max(1, Math.ceil(n * Math.min(1, a)));
+    this.rain.geometry.setDrawRange(0, this._rainCount * 2);
+    this.rain.material.opacity = 0.18 + 0.3 * Math.min(1, a);
+  }
+
   /** Weather: 'clear', 'overcast', 'rain' or 'fog' */
   setWeather(id) {
-    if (!WEATHER[id]) return;
+    if (!WEATHER[id] || this.weatherCtl?.owns) return; // (random city events don't override a chosen weather preset)
     this.weather = id;
     if (WEATHER[id].rain && !this.rain) this.createRain();
     this.applyPreset(this.activePresetId || 'golden', true);
@@ -388,7 +439,7 @@ class LightingSystem {
     const dt = Math.min(0.1, (now - this._rainLast) / 1000);
     this._rainLast = now;
     const d = this._rainDrops, pos = this.rain.geometry.attributes.position.array;
-    const n = d.length / 3;
+    const n = this._rainCount || d.length / 3;
     for (let i = 0; i < n; i++) {
       let y = d[i * 3 + 1] - 19 * dt;
       if (y < 0) y += 40;
@@ -405,6 +456,7 @@ class LightingSystem {
 
   update(focusPos) {
     this.updateRain(focusPos);
+    if (this.weatherCtl?.owns) this.weatherCtl.update();
     // SunLightShadow automatically fits & texel-snaps its 2 cascades to the view camera frustum
     // every frame inside SunShadowNode.renderShadow(), splitting [near, far] halfway between a uniform and a
     // logarithmic split (the near cascade ends at ~far / 4). Keep far at 300 m at street level so the near cascade

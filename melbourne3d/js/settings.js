@@ -14,6 +14,10 @@ const DEFAULTS = {
 const NUMBERS = {
   aimSens: [0.0026, 0.001, 0.006] // mouse aim sensitivity, radians per pixel (js/gameplay.js)
 };
+// string options: [default, allowed values]
+const STRINGS = {
+  weather: ['realtime', ['realtime', 'cycle', 'midnight', 'dawn', 'midday', 'overcast', 'golden-drizzle', 'sunset-rain', 'dusk', 'thunderstorm']]
+};
 const listeners = new Set();
 const cache = {};
 let urlPolice = null;
@@ -51,6 +55,23 @@ export const settings = {
     const v = Math.min(hi, Math.max(lo, +value || NUMBERS[key][0]));
     cache[key] = v;
     try { localStorage.setItem(PREFIX + key, String(v)); } catch (e) { /* storage blocked */ }
+    for (const fn of listeners) { try { fn(key, v); } catch (e) { console.error(e); } }
+  },
+  /** A string option (the weather preset): its default when unset or not an allowed value */
+  str(key) {
+    if (!(key in cache)) {
+      const [d, ok] = STRINGS[key];
+      let v = d;
+      try { const r = localStorage.getItem(PREFIX + key); if (ok.includes(r)) v = r; } catch (e) { /* storage blocked */ }
+      cache[key] = v;
+    }
+    return cache[key];
+  },
+  setStr(key, value) {
+    const [d, ok] = STRINGS[key];
+    const v = ok.includes(value) ? value : d;
+    cache[key] = v;
+    try { localStorage.setItem(PREFIX + key, v); } catch (e) { /* storage blocked */ }
     for (const fn of listeners) { try { fn(key, v); } catch (e) { console.error(e); } }
   },
   numRange(key) { return NUMBERS[key]; },
