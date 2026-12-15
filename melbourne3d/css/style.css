@@ -1517,3 +1517,15 @@ body.touch-enabled .gp-gun .gp-icon { display: block; }
   body.touch-enabled .tool-btn { min-width: 40px; padding: 0 6px; }
   body.touch-enabled .toolbar { gap: 0; padding: 3px; }
 }
+
+/* Nitrous (N2O): a thin bar under the speed meter, in a car only; the touch button is shown in a car only (js/touch-controls.js) */
+.gauge-nitro { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.gauge-nitro[hidden] { display: none; }
+.gauge-nitro-label { font-size: 10px; font-weight: 700; letter-spacing: 0.08em; color: #6aa8ff; }
+.gauge-nitro-bar { position: relative; flex: 1; height: 5px; border-radius: 5px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
+#hud-nitro-fill { position: absolute; inset: 0; border-radius: inherit; background: #3f8cff; transform-origin: left center; transform: scaleX(1); transition: transform 0.25s linear; }
+.gauge-nitro.on #hud-nitro-fill { background: #9fd2ff; box-shadow: 0 0 8px #5aa0ff; }
+.gauge-nitro.on .gauge-nitro-label { color: #cfe6ff; }
+.touch-nitro[hidden] { display: none; }
+.touch-nitro > [aria-hidden] { color: #6aa8ff; }
+.touch-nitro.is-pressed > [aria-hidden] { color: inherit; }

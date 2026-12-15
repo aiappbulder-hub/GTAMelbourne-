@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { Q } from './quality.js';
+import { NITRO } from './nitro.js';
 import { SCENIC_VIEWS } from './city-config.js';
 import { terrainHeight, floorAt } from './terrain.js';
 
@@ -422,6 +423,14 @@ class CameraSystem {
     // never under the hills (the follow cameras: clampArm)
     if (!this.followEntity) this.currentPos.y = Math.max(this.currentPos.y, floorAt(this.currentPos.x, this.currentPos.z, Math.min(this.currentPos.y, this._floorRef ?? Infinity)) + 0.55);
     this.camera.position.copy(this.currentPos);
+    // Nitrous (js/nitro.js): a slight extra shake while the boost is on (a smooth wobble, not per-frame noise)
+    const nitroOn = entity.type === 'car' && !!entity.nitroActive;
+    this._nitroK = (this._nitroK || 0) + ((nitroOn ? 1 : 0) - (this._nitroK || 0)) * Math.min(1, dt * (nitroOn ? 3 : 2));
+    if (this._nitroK > 0.01) {
+      const t = performance.now() * 0.001, a = NITRO.shake * this._nitroK;
+      this.camera.position.x += (Math.sin(t * 47) + Math.sin(t * 29.3)) * 0.5 * a;
+      this.camera.position.y += (Math.sin(t * 53.1) + Math.sin(t * 31.7)) * 0.5 * a;
+    }
     this.camera.lookAt(this.currentLookAt);
     // the view is in its aim framing (the crosshair is shown on it): over the shoulder once the glide in is done, any other view at once
     this.aimSettled = !!this.controllerManager.aiming && (this.activePresetId !== 'chase' || (this.aimBlend || 0) >= 1);
@@ -430,7 +439,7 @@ class CameraSystem {
     const preset = this.getActivePreset();
     const baseFov = preset.fov || 56;
     const fast = entity.type === 'car' && preset.category === 'follow' ? Math.max(0, Math.abs(entity.speed) - 15) : 0;
-    const targetFov = baseFov + Math.min(16, fast * 0.26);
+    const targetFov = baseFov + Math.min(16, fast * 0.26) + (preset.category === 'follow' ? NITRO.fovKick * (this._nitroK || 0) : 0); // (+ the nitro's kick, eased)
     if (Math.abs(this.camera.fov - targetFov) > 0.05) {
       this.camera.fov += (targetFov - this.camera.fov) * Math.min(1, dt * 2.5);
       this.camera.updateProjectionMatrix();

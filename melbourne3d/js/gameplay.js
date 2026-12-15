@@ -2067,6 +2067,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     hornBtn.classList.toggle('on', cm.activeMode === 'car');
     if (cm.activeMode === 'car' && !hornHinted && !document.body.classList.contains('cinematic')) { hornHinted = true; missionSystem?.sub?.('Hold B (or the HORN button) to sound the horn.', 3.5); }
     if (cm.activeMode !== 'car' && sounds.hornOn) sounds.horn(false);
+    if (car.nitroActive || sounds.nitroOn) sounds.nitro(car.nitroActive && cm.activeMode === 'car' ? 1 : 0, Math.abs(car.speed) / Math.max(1, (car.drive?.speed) || 50)); // N2O hiss (js/nitro.js)
     if (onFoot) drawHud();
   }
 

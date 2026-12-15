@@ -229,6 +229,7 @@
         </div>
         <div class="gauge-speed"><span id="hud-speed">0</span><span class="gauge-unit">km/h</span></div>
         <div class="gauge-meter" aria-hidden="true"><span id="hud-speed-meter"></span></div>
+        <div id="hud-nitro" class="gauge-nitro" hidden aria-hidden="true"><span class="gauge-nitro-label">N₂O</span><div class="gauge-nitro-bar"><span id="hud-nitro-fill"></span></div></div>
       </div>
       <div id="camera-switch" class="camera-switch">
         <button id="cam-prev" class="icon-btn" type="button" title="Previous camera" aria-label="Previous camera">
@@ -260,6 +261,9 @@
       </button>
       <button class="touch-action" data-touch-action="down" type="button" aria-label="Descend" aria-pressed="false" hidden>
         <span aria-hidden="true">↓</span><span data-touch-label="down">Descend</span>
+      </button>
+      <button class="touch-action touch-nitro" data-touch-action="nitro" type="button" aria-label="Nitrous boost" aria-pressed="false" hidden>
+        <span aria-hidden="true">⚡</span><span data-touch-label="nitro">N₂O</span>
       </button>
     </div>
   </section>
