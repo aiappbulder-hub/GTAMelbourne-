@@ -596,8 +596,8 @@ If the load fails the procedural cars stay. Street traffic still uses the proced
 
 The image look of the owner's other game, Highvale (source kept in `tools/highvale-src/src`: `finish.js`, `climate.js`, `headlights.js`, `bmw.js`), ported to the TSL pipeline. On by default; "Classic look" in the GFX menu brings the old look back (saved as `highvaleLook`, js/settings.js; the switch eases over about a second).
 - `js/post-processing.js`: Highvale's per-sky film grade (`FILM`: cool shadow / warm highlight split, saturation, contrast about middle grey with a toe that keeps deep shade readable, lifted blacks), its exposure per sky and its stronger lens falloff; the sun's halo and thin horizontal streak when the sun disc is on screen and the sky there is open (golden full, midday 35%, none at dusk/night). Medium and High.
-- GTAO contact shading (Highvale's screen-space contacts) is built on High desktop only when the look is on at load (`?nogtao` turns it off, `?ao` still forces it).
-- `js/lighting.js`: exponential aerial haze (`tau*0.85 + tau^2` instead of the Gaussian `tau^2`), so the middle distance sits in the air; all tiers.
+- GTAO contact shading (Highvale's screen-space contacts) is built on High desktop only when the look is on at load, masked off the sky (`?nogtao` turns it off, `?ao` still forces it).
+- `js/lighting.js`: exponential aerial haze (`tau*0.45 + tau^2` instead of the Gaussian `tau^2`), so the middle distance sits in the air; all tiers.
 - `js/cars.js`: traffic paint gets Highvale's clear coat (roughness .058 over a .235 base coat) on High (physical material chosen at load).
 - `js/headlamp-spill.js`: Highvale's low-beam pool, an additive cookie decal on the road in front of the player's car when the headlamps are on.
 The Skyline driving look still applies on top.

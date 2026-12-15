@@ -260,7 +260,7 @@ class LightingSystem {
     // Classic: Gaussian (clear near, a wall far off). Highvale look: its exponential aerial haze, so the middle distance
     // already sits in the air (depth between blocks and along freeways), still reaching the same horizon.
     const classic = tau.mul(tau);
-    const highvale = tau.mul(0.85).add(classic);
+    const highvale = tau.mul(0.45).add(classic);
     return fog(skyColor, float(1.0).sub(exp(mix(classic, highvale, hvMix).negate())));
   }
 

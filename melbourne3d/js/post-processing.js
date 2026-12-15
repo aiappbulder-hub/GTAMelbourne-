@@ -45,7 +45,7 @@ const LOOKS = {
 // Rows: shadow tint, highlight tint, saturation, contrast, toe, lift, vignette, exposure (Highvale's skies:
 // midday = Alpine sun, golden = Golden hour, twilight = between Golden and Blue hour, midnight = Blue hour)
 const FILM = {
-  midday:   [[0.94, 0.98, 1.06], [1.08, 1.03, 0.94], 1.12, 1.22, 0.35, 0.001, 0.18, 1.03],
+  midday:   [[0.94, 0.98, 1.06], [1.08, 1.03, 0.94], 1.12, 1.22, 0.35, 0.001, 0.18, 0.97],
   golden:   [[0.92, 0.97, 1.08], [1.10, 1.02, 0.88], 1.12, 1.30, 0.60, 0.0015, 0.34, 1.10],
   twilight: [[0.91, 0.975, 1.11], [1.07, 1.01, 0.91], 1.06, 1.25, 0.72, 0.003, 0.37, 1.06],
   midnight: [[0.90, 0.98, 1.14], [1.04, 1.00, 0.94], 1.00, 1.20, 0.85, 0.005, 0.40, 1.04]
@@ -72,7 +72,9 @@ function createScreenEffects(scenePass, camera, tier) {
     aoPass.scale.value = 1.15;
     aoPass.samples.value = Q.postScale < 1 ? 8 : tier === 'full' ? 12 : 8;
     // Mix toward white so AO deepens contact areas without crushing midtones.
-    const aoTerm = mix(float(1), aoPass.getTextureNode().r, qs.has('ao') ? float(0.85) : hvMix.mul(0.75));
+    // Never on the sky: GTAO returns garbage at the far plane (either depth convention), which greyed the midday sky
+    const notSky = depth.r.greaterThan(0.999999).or(depth.r.lessThan(0.000001)).select(float(0), float(1));
+    const aoTerm = mix(float(1), aoPass.getTextureNode().r, (qs.has('ao') ? float(0.85) : hvMix.mul(0.75)).mul(notSky));
     color = vec4(color.rgb.mul(aoTerm), color.a);
   }
   if (!qs.has('noaa') && Q.postScale === 1) { // (phones: no MSAA, SMAA or TRAA)
