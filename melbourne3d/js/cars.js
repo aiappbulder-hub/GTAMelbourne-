@@ -1,6 +1,9 @@
 import * as THREE from 'three/webgpu';
 import { IS_MELBOURNE } from './city.js';
 import { cityUniforms } from './tsl-materials.js';
+import { HEAVY_FX } from './quality.js';
+import { settings } from './settings.js';
+import { hvMix } from './post-processing.js';
 import {
   Fn,
   If,
@@ -1868,7 +1871,7 @@ function createLoftedCarMaterial(spec, fixedColorHex = null) {
     const r = float(0.78).toVar();
     If(isBody.greaterThan(0.5), () => {
       const lowMatte = smoothstep(sillY + 0.10, sillY - 0.01, p.y).mul(0.16);
-      r.assign(paintRough.add(lowMatte));
+      r.assign((HEAVY_FX && settings.get('highvaleLook') ? mix(paintRough, float(0.235), hvMix) : paintRough).add(lowMatte));
     }).ElseIf(isWindow.greaterThan(0.5), () => {
       const { glass, seal } = evalWindowGlass();
       r.assign(mix(mix(paintRough, float(0.78), seal), float(0.08), glass));
@@ -1938,8 +1941,16 @@ function createLoftedCarMaterial(spec, fixedColorHex = null) {
     return emit;
   });
 
-  const mat = new THREE.MeshStandardNodeMaterial();
+  // Highvale look on High (tools/highvale-src/src/bmw.js, traffic.js): a clear coat (roughness .058) over a softer
+  // base coat (.235), so the sky and city sit in a sharp lacquer reflection above the metallic paint. The coat fades
+  // with hvMix (Classic look); the physical material is chosen once at load, High only (phones and Low keep the cheap one).
+  const coat = HEAVY_FX && settings.get('highvaleLook');
+  const mat = coat ? new THREE.MeshPhysicalNodeMaterial() : new THREE.MeshStandardNodeMaterial();
   mat.envMapIntensity = 1.35;
+  if (coat) {
+    mat.clearcoatNode = isBody.mul(hvMix);
+    mat.clearcoatRoughnessNode = float(0.058);
+  }
   if (fixed) mat.userData.carState = stateUniform;
   mat.colorNode = colorFn();
   mat.roughnessNode = roughFn();

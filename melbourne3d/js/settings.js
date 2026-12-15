@@ -9,6 +9,7 @@ const DEFAULTS = {
   sirens: true,     // siren sounds (only exist while police are on)
   footsteps: true,
   horns: true,      // horns and crashes
+  highvaleLook: true, // Highvale look (the owner's Highvale): its film grade, contact shading, sun glare, haze and clearcoat paint. Off = Classic (js/post-processing.js, js/lighting.js)
   skylineLook: true // Skyline Run's image look while driving a car: speed blur, streak bloom, grade, vignette (js/post-processing.js)
 };
 // number options: [default, min, max]

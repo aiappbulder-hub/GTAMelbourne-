@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { pass, mrt, output, velocity, normalView, positionView, metalness, roughness, vec2, vec4, smoothstep } from 'three/tsl';
 import { ssr } from 'three/addons/tsl/display/SSRNode.js';
-import { createPostProcessing, createScreenEffects } from './post-processing.js';
+import { createPostProcessing, createScreenEffects, hvMix } from './post-processing.js';
 import { ClusteredLighting } from 'three/addons/lighting/ClusteredLighting.js';
 import { getLocationLabel, isTypingInField, ROADS, NYC_LANDMARKS, TELEPORT_LOCATIONS } from './city-config.js';
 import { buildCityGrid, getStreetGroundHeight } from './city-grid.js';
@@ -1391,6 +1391,15 @@ async function initApp() {
       settings.onChange((k) => { if (k === 'skylineLook') paint(); });
     }
   }
+  { // Classic look: pressed = the old look; the Highvale look (the default) is off while it is
+    const cb = document.getElementById('btn-classic-look');
+    if (cb) {
+      const paint = () => { const on = !settings.get('highvaleLook'); cb.classList.toggle('active', on); cb.setAttribute('aria-pressed', String(on)); };
+      paint();
+      cb.addEventListener('click', () => settings.toggle('highvaleLook'));
+      settings.onChange((k) => { if (k === 'highvaleLook') paint(); });
+    }
+  }
   {
     const sel = document.getElementById('weather-select');
     if (sel) {
@@ -1650,6 +1659,8 @@ async function initApp() {
       const lookTest = /[?&]looktest/.test(location.search); // debug: show the full-speed look while parked
       colorGrade.setLook(Math.min(dt, 0.1), settings.get('skylineLook'), inCar, lookTest ? 1 : inCar ? (Math.abs(car.speed) / top - 0.3) / 0.6 : 0, lookTest || car?.nitroActive ? 1 : 0);
     }
+    colorGrade.setSun?.(Math.min(dt, 0.1), cameraSystem.camera, lightingSystem.sunLight.position); // Highvale look: sun glare, Classic blend
+    if (!colorGrade.setSun) hvMix.value = settings.get('highvaleLook') ? 1 : 0; // (Low: no post pass, only the haze)
     streetRace?.update(dt);
     if (!interiors?.inside && !casino?.inside && !penthouse?.inside) solids?.update(dt);
     audioSystem.update(dt, elapsed, cameraSystem.camera, lightingSystem.activePresetId === 'midnight');

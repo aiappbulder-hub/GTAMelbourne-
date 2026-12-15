@@ -16,13 +16,16 @@ import {
   length,
   screenUV,
   screenSize,
-  clamp
+  clamp,
+  exp,
+  abs
 } from 'three/tsl';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { smaa } from 'three/addons/tsl/display/SMAANode.js';
 import { traa } from 'three/addons/tsl/display/TRAANode.js';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { Q } from './quality.js';
+import { settings } from './settings.js';
 
 // Scene-linear color grading and lens bloom, composed in the existing final render pass.
 
@@ -35,13 +38,30 @@ const LOOKS = {
   midnight: { exposure: 1.04, contrast: 1.08, saturation: 1.06, balance: [0.985, 1.00, 1.035], bloom: 0.30, threshold: 1.00 }
 };
 
+// Highvale look (the owner's Highvale, tools/highvale-src/src/finish.js; default on, "Classic look" in the Graphics menu
+// turns it off): its per-sky film grade (cool shadow / warm highlight split, saturation, a contrast with a toe that keeps
+// deep shade readable, lifted blacks), its stronger lens falloff, GTAO contact shading on High, and the sun's halo and
+// horizontal streak when the sun disc is in view. hvMix eases 0..1 so switching never pops.
+// Rows: shadow tint, highlight tint, saturation, contrast, toe, lift, vignette, exposure (Highvale's skies:
+// midday = Alpine sun, golden = Golden hour, twilight = between Golden and Blue hour, midnight = Blue hour)
+const FILM = {
+  midday:   [[0.94, 0.98, 1.06], [1.08, 1.03, 0.94], 1.12, 1.22, 0.35, 0.001, 0.18, 1.03],
+  golden:   [[0.92, 0.97, 1.08], [1.10, 1.02, 0.88], 1.12, 1.30, 0.60, 0.0015, 0.34, 1.10],
+  twilight: [[0.91, 0.975, 1.11], [1.07, 1.01, 0.91], 1.06, 1.25, 0.72, 0.003, 0.37, 1.06],
+  midnight: [[0.90, 0.98, 1.14], [1.04, 1.00, 0.94], 1.00, 1.20, 0.85, 0.005, 0.40, 1.04]
+};
+const hvOn = () => settings.get('highvaleLook');
+export const hvMix = uniform(hvOn() ? 1 : 0);
+
 // GTAO contact shadows multiplied into the lit colour, then SMAA (medium) or TRAA (high, needs a velocity MRT target).
 // ?ao switches GTAO on (off by default), ?noaa switches the anti-aliasing off. Returns the colour to feed the grade/bloom.
 function createScreenEffects(scenePass, camera, tier) {
   const qs = new URLSearchParams(location.search);
   let color = scenePass.getTextureNode('output');
   const depth = scenePass.getTextureNode('depth');
-  if (tier === 'full' && qs.has('ao') && !qs.has('nogtao')) { // GTAO: off by default (it costs a depth+normal pass and 12 taps per pixel), ?ao turns it on (High only)
+  // GTAO: on High with the Highvale look (its screen-space contact shading), or ?ao; ?nogtao turns it off. It costs a
+  // half-res depth+normal pass with 8-12 taps per pixel, so Medium, Low and phones (postScale < 1) never build it.
+  if (tier === 'full' && (qs.has('ao') || (hvOn() && Q.postScale === 1)) && !qs.has('nogtao')) {
     const normal = tier === 'full' ? scenePass.getTextureNode('normal') : null;
     const aoPass = ao(depth, normal, camera);
     aoPass.resolutionScale = 0.5 * Q.postScale; // phones: smaller still (js/quality.js)
@@ -52,12 +72,13 @@ function createScreenEffects(scenePass, camera, tier) {
     aoPass.scale.value = 1.15;
     aoPass.samples.value = Q.postScale < 1 ? 8 : tier === 'full' ? 12 : 8;
     // Mix toward white so AO deepens contact areas without crushing midtones.
-    const aoTerm = mix(float(1), aoPass.getTextureNode().r, 0.85);
+    const aoTerm = mix(float(1), aoPass.getTextureNode().r, qs.has('ao') ? float(0.85) : hvMix.mul(0.75));
     color = vec4(color.rgb.mul(aoTerm), color.a);
   }
   if (!qs.has('noaa') && Q.postScale === 1) { // (phones: no MSAA, SMAA or TRAA)
     color = tier === 'full' ? traa(color, depth, scenePass.getTextureNode('velocity'), camera) : smaa(color);
   }
+  color.hvDepth = depth; // (the Highvale sun glare checks the sky is open at the sun)
   return color;
 }
 
@@ -75,6 +96,11 @@ function createPostProcessing(renderer, sceneColor, reflections) {
   //   look: grade + vignette + anamorphic bloom (0..1); blur: radial speed blur; aberration: chromatic fringe; night: streak gain
   const look = uniform(0), blurAmt = uniform(0), caAmt = uniform(0), night = uniform(0);
   const full = Q.postFX === 'full';
+  // Highvale film (see FILM): uniforms set per sky preset
+  const hvDark = uniform(new THREE.Vector3(1, 1, 1)), hvLight = uniform(new THREE.Vector3(1, 1, 1));
+  const hvEmulsion = uniform(new THREE.Vector4(1, 1, 0.5, 0)), hvVignette = uniform(0.3), hvExposure = uniform(1);
+  const sunScreen = uniform(new THREE.Vector3(0.5, 0.5, 0)); // uv x, y and strength (0: off screen, night)
+  const depthTex = sceneColor.hvDepth || null;
   const sceneTex = sceneColor.getTextureNode ? sceneColor.getTextureNode() : null;
   const BLUR_TAPS = full ? 6 : 4;
   // Radial motion blur from the screen centre (pixels move outwards when driving forwards), plus a tiny red/blue split.
@@ -98,7 +124,7 @@ function createPostProcessing(renderer, sceneColor, reflections) {
     });
     return base;
   })() : sceneColor.rgb;
-  const exposed = max(lookColor.add(reflections.rgb), vec3(0)).mul(exposure.mul(float(1).add(look.mul(0.12)))).mul(balance);
+  const exposed = max(lookColor.add(reflections.rgb), vec3(0)).mul(exposure.mul(mix(float(1), hvExposure, hvMix)).mul(float(1).add(look.mul(0.12)))).mul(balance);
 
   // Limit only bloom's peak radiance, scaling RGB together to retain neon and lamp colors.
   // The original HDR image keeps its full range for the tone mapper's highlight shoulder.
@@ -125,6 +151,21 @@ function createPostProcessing(renderer, sceneColor, reflections) {
     If(look.mul(night).greaterThan(0.01), () => {
       color.addAssign(streak().mul(look.mul(night).mul(0.30)));
     });
+    // Highvale sun: a soft halo and a thin horizontal streak round the sun disc (finish.js), only while the sky at the
+    // sun is open (five depth taps at the far plane, either depth convention) and the sun is on screen.
+    if (depthTex) {
+      If(sunScreen.z.mul(hvMix).greaterThan(0.001), () => {
+        const sky = (o) => { const z = depthTex.sample(sunScreen.xy.add(o)).level(0).r; return z.greaterThan(0.999999).or(z.lessThan(0.000001)).select(float(1), float(0)); };
+        const q = vec2(screenSize.y.div(screenSize.x), 1).mul(0.003);
+        const open = sky(vec2(0)).mul(0.36).add(sky(q).add(sky(q.negate())).add(sky(vec2(q.x, q.y.negate()))).add(sky(vec2(q.x.negate(), q.y))).mul(0.16));
+        const ray = screenUV.sub(sunScreen.xy).mul(vec2(screenSize.x.div(screenSize.y), 1));
+        const core = dot(ray, ray);
+        const halo = float(0.28).div(float(1).add(core.mul(290)));
+        const streakS = exp(abs(ray.y).mul(-279).sub(abs(ray.x).mul(9))).mul(0.18);
+        color.addAssign(vec3(1.0, 0.79, 0.54).mul(halo.add(streakS)).mul(open.mul(sunScreen.z).mul(hvMix)));
+      });
+    }
+    const classic = color.toVar();
     const luma = dot(color, vec3(0.2126, 0.7152, 0.0722)).toVar();
 
     // Gentle cool shadow / warm highlight separation; multiply rather than lifting the black level.
@@ -141,11 +182,26 @@ function createPostProcessing(renderer, sceneColor, reflections) {
     const vibrance = float(0.10).mul(float(1).sub(chroma.div(max(max(max(color.r, color.g), color.b), 0.0001))));
     color.assign(max(mix(vec3(gray), color, saturation.add(vibrance)), vec3(0)));
 
+    // Highvale film (finish.js gradeScene): split tint, saturation, contrast about middle grey with a toe, black lift
+    const hv = classic.toVar();
+    const level = dot(hv, vec3(0.2126, 0.7152, 0.0722));
+    hv.mulAssign(mix(hvDark, vec3(1), smoothstep(0.0, 0.30, level)).mul(mix(vec3(1), hvLight, smoothstep(0.35, 1.80, level))));
+    hv.assign(max(mix(vec3(dot(hv, vec3(0.2126, 0.7152, 0.0722))), hv, hvEmulsion.x), vec3(0)));
+    const grey = max(dot(hv, vec3(0.2126, 0.7152, 0.0722)), 0.0001);
+    const toe = mix(float(1), smoothstep(0.004, 0.18, grey), hvEmulsion.z);
+    hv.mulAssign(pow(grey.div(0.18), hvEmulsion.y.sub(1).mul(toe)));
+    hv.addAssign(hvDark.mul(hvEmulsion.w).mul(float(1).sub(smoothstep(0.0, 0.1, grey))));
+    // (the Skyline driving grade still rides on top)
+    hv.mulAssign(mix(vec3(1), mix(vec3(0.972, 1.002, 1.028), vec3(1.014, 1.0, 0.99), smoothstep(0.05, 0.9, level)), look));
+    color.assign(mix(color, hv, hvMix));
+
     // Normalize by the corner radius so the lens falloff remains subtle in portrait and landscape.
     const aspect = screenSize.x.div(screenSize.y);
     const radius = length(screenUV.sub(0.5).mul(vec2(aspect, 1))).div(length(vec2(aspect, 1).mul(0.5)));
     const skyV = radius.mul(radius).mul(radius).mul(radius).mul(0.14).mul(look); // Skyline: 1 - .052 * v^2 (corners about -21%)
-    const vignette = float(1).sub(smoothstep(0.35, 1.0, radius).mul(0.12)).sub(skyV);
+    const classicV = float(1).sub(smoothstep(0.35, 1.0, radius).mul(0.12));
+    const hvV = float(1).sub(smoothstep(0.62, 1.0, length(screenUV.sub(0.5)).mul(1.6)).mul(hvVignette)); // Highvale's optical falloff
+    const vignette = mix(classicV, hvV, hvMix).sub(skyV);
     return vec4(color.mul(vignette), 1.0);
   })();
 
@@ -157,6 +213,30 @@ function createPostProcessing(renderer, sceneColor, reflections) {
     balance.value.set(...look.balance);
     bloomPass.strength.value = look.bloom;
     bloomPass.threshold.value = look.threshold;
+    const [low, high, sat, con, toe, lift, edge, ev] = FILM[id] || FILM.golden;
+    hvDark.value.set(...low); hvLight.value.set(...high);
+    hvEmulsion.value.set(1 + (sat - 1) * 0.78, 1 + (con - 1) * 0.59, 0.43 + toe * 0.57, lift + 0.0013);
+    hvVignette.value = 0.095 + edge * 0.89;
+    hvExposure.value = ev;
+    sunGain = id === 'golden' ? 1 : id === 'midday' ? 0.35 : 0;
+  }
+  let sunGain = 0;
+  const _sv = new THREE.Vector3();
+  /** Per frame: where the sun is on screen (sunDir: towards the sun, world space) and the Highvale/Classic blend */
+  function setSun(dt, camera, sunDir) {
+    const want = hvOn() ? 1 : 0;
+    hvMix.value += (want - hvMix.value) * Math.min(1, dt * 4);
+    if (Math.abs(want - hvMix.value) < 0.002) hvMix.value = want;
+    const s = sunScreen.value;
+    s.z = 0;
+    if (!sunGain || !camera) return;
+    _sv.copy(sunDir).transformDirection(camera.matrixWorldInverse);
+    if (_sv.z >= -0.1) return;
+    const e = camera.projectionMatrix.elements;
+    s.x = 0.5 - 0.5 * e[0] * _sv.x / _sv.z;
+    s.y = 0.5 + 0.5 * e[5] * _sv.y / _sv.z; // (screen uv: y down)
+    const border = Math.min(s.x, 1 - s.x, s.y, 1 - s.y);
+    s.z = THREE.MathUtils.smoothstep(border, 0.006, 0.09) * sunGain;
   }
 
   // Skyline look driver. enabled: the GFX toggle; active: driving a car; speed01 0..1 (of top speed), nitro 0..1.
@@ -178,7 +258,7 @@ function createPostProcessing(renderer, sceneColor, reflections) {
   applyPreset('golden');
   const baseApply = applyPreset;
   function applyPresetWithNight(id) { nightTarget = id === 'midnight' ? 1 : id === 'twilight' || id === 'dusk' ? 0.55 : 0; baseApply(id); night.value = nightTarget; }
-  return { outputNode, applyPreset: applyPresetWithNight, setLook };
+  return { outputNode, applyPreset: applyPresetWithNight, setLook, setSun };
 }
 
 export { createPostProcessing, createScreenEffects };
