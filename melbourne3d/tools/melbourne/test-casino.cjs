@@ -47,6 +47,8 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   await p.keyboard.up('KeyW');
   q = await pos();
   ok(inRoom(q) && q.z < 569.2, `stopped by the blackjack table (z ${q.z.toFixed(2)})`);
+  { const body = await p.evaluate(() => { const a = __city.cast?.actor('player'); return a ? { x: a.group.position.x, z: a.group.position.z } : null; });
+    ok(!body || Math.hypot(body.x - q.x, body.z - q.z) < 0.3, `the body went with the player after the walk-in ${JSON.stringify(body)}`); }
   ok((await cz()).near === 'blackjack', 'beside a blackjack table');
   const cam = await p.evaluate(() => { const c = __city.cameraSystem.camera.position; return { x: c.x, y: c.y, z: c.z }; });
   ok(inRoom(cam) && cam.y < 1606.5, `camera inside the room ${JSON.stringify(cam)}`);
