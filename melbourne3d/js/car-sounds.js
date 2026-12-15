@@ -2,10 +2,12 @@ import { settings } from './settings.js';
 // The car's horn, and the police siren, synthesised on the game's audio context (no sound files).
 //  - Horn: two sawtooth tones a major third apart (about 400 and 500 Hz) through a low-pass, held for as long as the key
 //    or the button is down. Short taps give a short beep.
+//  - Nitrous: a hiss and whoosh (looped white noise through a band-pass whose pitch climbs with the speed), with a short
+//    louder burst as the boost kicks in. `nitro(level, speed01)`: level 0 off, 1 on; call it every frame.
 //  - Siren: a wail (a tone swept between 650 and 1500 Hz about once a second and a bit) whose loudness follows `level` (0..1),
 //    which is how close the nearest police unit is. Level 0 switches it off.
 export function createCarSounds({ audioSystem }) {
-  let horn = null, siren = null;
+  let horn = null, siren = null, nitroFx = null;
   const ready = () => {
     const c = audioSystem?.context;
     return c && c.state === 'running' && audioSystem.master ? c : null;
@@ -87,7 +89,51 @@ export function createCarSounds({ audioSystem }) {
     siren.out.gain.setTargetAtTime(Math.min(1, level) * 0.07, t, 0.12);
   }
 
+  function nitroSound(level, speed01 = 0) {
+    if (!settings.get('engine')) level = 0; // (the engine sounds option)
+    if (level <= 0.01) {
+      if (!nitroFx) return;
+      const { src, out, c } = nitroFx;
+      nitroFx = null;
+      const t = c.currentTime;
+      out.gain.cancelScheduledValues(t);
+      out.gain.setValueAtTime(out.gain.value, t);
+      out.gain.linearRampToValueAtTime(0, t + 0.25);
+      src.stop(t + 0.3);
+      return;
+    }
+    if (!nitroFx) {
+      const c = ready();
+      if (!c) return;
+      const buf = c.createBuffer(1, c.sampleRate * 2, c.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+      const src = c.createBufferSource();
+      src.buffer = buf;
+      src.loop = true;
+      const bp = c.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = 1800;
+      bp.Q.value = 0.8;
+      const out = c.createGain();
+      out.gain.value = 0;
+      src.connect(bp);
+      bp.connect(out);
+      out.connect(audioSystem.master);
+      src.start();
+      nitroFx = { src, bp, out, c };
+      const t = c.currentTime;
+      out.gain.setValueAtTime(0, t);
+      out.gain.linearRampToValueAtTime(0.34, t + 0.05); // the kick of the valve opening
+      out.gain.setTargetAtTime(0.16, t + 0.12, 0.35);
+    }
+    const t = nitroFx.c.currentTime;
+    nitroFx.bp.frequency.setTargetAtTime(1500 + 2500 * Math.min(1, speed01), t, 0.2);
+  }
+
   return {
+    nitro: nitroSound,
+    get nitroOn() { return !!nitroFx; },
     horn(on) { if (on) hornOn(); else hornOff(); },
     get hornOn() { return !!horn; },
     siren: sirenLevel

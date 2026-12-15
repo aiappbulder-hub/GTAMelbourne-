@@ -28,6 +28,7 @@ import { PersonCrowd, PersonRig } from './pedestrians.js';
 import { RIDER_PROFILES, advanceBreathing, advanceTurnLean, blendProfile, createMotionFrame, evaluateRiderMotion } from './procedural-rider.js';
 import { HEADLIGHTS, createVehicleHeadlight, placeVehicleHeadlight } from './vehicle-lights.js';
 import { polygonContact } from './building-collision.js';
+import { initNitro, stepNitro, nitroDrive, createNitroFlames } from './nitro.js';
 import { trackHeight, ALBERT_PARK } from './race-track.js';
 import { terrainHeight } from './terrain.js';
 
@@ -212,7 +213,8 @@ class ThirdPersonControllerManager {
       right: false,
       up: false,
       down: false,
-      sprint: false
+      sprint: false,
+      nitro: false // N2O in a car: Shift (the same key as sprint on foot), the touch N2O button, a gamepad button
     };
     // The follow camera's yaw (main.js sets it every frame): on foot, movement keys are relative to it
     this.cameraYaw = null;
@@ -611,7 +613,7 @@ class ThirdPersonControllerManager {
 
     this.scene.add(root);
 
-    return {
+    const carEntity = {
       type: 'car',
       label: 'Melbourne Taxi',
       mesh: root,
@@ -638,6 +640,8 @@ class ThirdPersonControllerManager {
       chaseDistance: 6.9,
       chaseHeight: 2.12
     };
+    initNitro(carEntity); // nitro (0..1), nitroActive and addNitro(amount), see js/nitro.js
+    return carEntity;
   }
 
   // =========================================================================
@@ -1154,6 +1158,11 @@ class ThirdPersonControllerManager {
     } else if (this.activeMode === 'helicopter') {
       this.updateHelicopter(dt, elapsed);
     }
+    if (this.activeMode !== 'car' && this._nitroFx) { // out of the car: the boost stops and its flames fade
+      const nc = this.entities.car;
+      nc.nitroActive = false;
+      this._nitroFx.update(nc, dt, this._nitroTime);
+    }
 
     for (const key of Object.keys(this.entities)) {
       const e = this.entities[key];
@@ -1268,6 +1277,11 @@ class ThirdPersonControllerManager {
 
     const braking = c.speed * throttle < 0;
 
+    // Nitrous (js/nitro.js): Shift / touch N2O / gamepad X with the throttle down. More thrust and a higher top speed.
+    const nitroOn = stepNitro(c, dt, !!(this.keys.nitro || this.keys.sprint), throttle, Math.abs(c.speed) / Math.max(1, D.speed));
+    const DN = nitroOn ? nitroDrive(D, c._nitroDrive ||= {}) : D;
+    if (nitroOn || this._nitroFx) (this._nitroFx ||= createNitroFlames(this.scene)).update(c, dt, this._nitroTime = (this._nitroTime || 0) + dt);
+
     let steerInput = 0;
     if (this.keys.left) steerInput = this.keys.left;
     if (this.keys.right) steerInput = -this.keys.right;
@@ -1290,7 +1304,7 @@ class ThirdPersonControllerManager {
       const sideways = vx * cos - vz * sin;
       // Space is the handbrake: the wheels lock, the car scrubs off speed hard (and the tail steps out in a corner)
       const pulling = !!this.keys.up;
-      let speed = driveSpeed(forward, pulling ? 0 : throttle, step, D);
+      let speed = driveSpeed(forward, pulling ? 0 : throttle, step, DN);
       if (pulling) speed = Math.sign(speed) * Math.max(0, Math.abs(speed) - D.brake * 1.15 * step);
       const acceleration = (speed - forward) / step;
       // Braking and cornering share tire grip; air resistance does not use it.
