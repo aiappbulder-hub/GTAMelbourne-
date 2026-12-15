@@ -1,0 +1,111 @@
+#touchHint,#touchGuide,body:not(.mobile) #touch,.mobile #keyGuide,.mobile #help{display:none}
+.mobile{
+  --left:max(3vw,env(safe-area-inset-left));
+  --right:max(3vw,env(safe-area-inset-right));
+  --top:max(10px,env(safe-area-inset-top));
+  --bottom:max(14px,4.5vh,env(safe-area-inset-bottom));
+  --gap:clamp(6px,2.1vmin,13px);
+  --unit:clamp(56px,17vmin,90px);
+  --aux:clamp(44px,12vmin,58px);
+  --height:calc(var(--unit) * 1.24);
+  -webkit-touch-callout:none;
+  -webkit-user-select:none;
+  overscroll-behavior:none;
+}
+.mobile #brand,.mobile #menu,.mobile #run{left:var(--left)}
+.mobile #brand{top:calc(var(--top) + 9px)}
+.mobile #top{top:var(--top);right:var(--right);gap:6px}
+.mobile #top button{width:42px;height:42px;border-radius:50%;background:#0e1118a6}
+.mobile #top svg{width:21px}
+.mobile #fps{font-size:13px;margin-right:3px}
+.mobile #best{right:var(--right);bottom:var(--bottom);font-size:10px}
+.mobile #play,.mobile #weather{width:clamp(204px,29vw,280px);min-height:44px;font-size:13px}
+.mobile #play{margin-top:3vh}
+.mobile #name,.mobile #kicker{font-size:11px}
+.mobile #touchHint{display:flex;align-items:center;gap:7px;margin-top:10px;color:#ebedf2;font:12px Race;letter-spacing:.13em}
+.mobile #touchHint svg{width:19px;fill:none;stroke:var(--gold);stroke-width:1.8;stroke-linejoin:round}
+.mobile #run{top:calc(var(--top) + 3px)}
+.mobile #place{font-size:11px;letter-spacing:.09em}
+.mobile #score{font-size:31px}
+.mobile #stats{font-size:10px;letter-spacing:.04em}
+.mobile #readout{width:clamp(108px,18vw,172px);bottom:var(--bottom);left:50%;transform:translateX(-50%);right:auto}
+.mobile #speed{font-size:clamp(38px,11vmin,62px)}
+.mobile #notice{top:calc(var(--top) + 33px);font-size:clamp(16px,4vmin,26px);white-space:nowrap}
+.mobile #radar{top:calc(var(--top) + 5px);font-size:11px;letter-spacing:.04em;white-space:nowrap}
+.mobile #action{bottom:var(--bottom);min-height:48px;font:16px Race;letter-spacing:.06em;border-radius:10px;padding:0 20px}
+.mobile #action.guide{min-height:34px;pointer-events:none;font-size:13px;padding:0 12px;border:1px solid #ffffff40}
+.mobile [data-mode="drive"] #action{bottom:calc(var(--bottom) + 86px)}
+#touch{left:var(--left);right:var(--right);bottom:var(--bottom);display:flex;justify-content:space-between;align-items:end;pointer-events:none}
+#touch .turn,#touch .pedals{display:grid;grid-template-columns:repeat(2,var(--unit));gap:var(--gap);align-items:end}
+#touch button{
+  display:flex;align-items:center;justify-content:center;flex-direction:column;
+  height:var(--height);border-radius:calc(var(--unit)*.24);
+  gap:2px;font:clamp(12px,3vmin,17px) Race;letter-spacing:.07em;color:white;
+  border:1.5px solid #ffffff75;background:linear-gradient(#2228339c,#0b1019c9);
+  box-shadow:inset 0 2px 4px #fff2,0 3px 14px #0003;
+  -webkit-appearance:none;appearance:none;touch-action:none;
+  transition:background 65ms,transform 65ms;
+}
+#touch button>*{pointer-events:none}
+#touch svg{width:47%;fill:none;stroke:currentColor;stroke-width:3.5;stroke-linecap:square;stroke-linejoin:miter}
+#touch .turn svg{width:60%}
+#touch .aux{height:var(--aux);border-radius:100px}
+#touch .boost{border-color:#9bebffb3;color:var(--ice);font-size:clamp(14px,3.6vmin,19px);grid-column:2}
+#touch .gas{border-color:#ffbd55eb;color:#ffcb76;background:linear-gradient(#51361baa,#1c130cda)}
+#touch .brake{height:calc(var(--height) * .88)}
+#touch button.pressed{background:var(--gold);color:#101214;transform:scale(.95);border-color:#ffe3b7}
+#touch .boost.pressed{background:var(--ice)}
+#touch .brake.pressed{background:#ff7654}
+#touch #leaveCar{padding:0 18px;height:48px;border-radius:10px;font-size:14px}
+[data-mode="seat"] #touch>div,#ui:not([data-mode="seat"]) #leaveCar,
+[data-mode="walk"] #touch [data-key="Space"],[data-mode="walk"] #touch .in-car,
+[data-mode="drive"] #touch .on-foot{display:none}
+.mobile #panel{width:min(92vw,440px);max-height:calc(100% - var(--top) - var(--bottom));padding:12px 20px;top:calc((100% + var(--top) - var(--bottom)) / 2);overscroll-behavior:contain}
+.mobile #panel *:not(input){touch-action:pan-y}
+.mobile #panel label{font-size:14px;height:40px;margin:3px 0}
+.mobile #panel select,.mobile #panel input{font-size:16px;min-height:34px}
+.mobile #touchGuide{display:block;font-size:14px;line-height:1.45;margin:14px 0}
+.mobile #panel button{min-height:44px;font-size:14px}
+.mobile #panel #close{min-width:44px;font-size:30px}
+@media(orientation:landscape) and (max-height:440px){
+  .mobile #menu{top:51%;transform:translateY(-45%)}
+  .mobile h1{font-size:14vh;margin:1.8vh 0 2vh -.16em}
+  .mobile #play{margin-top:2.2vh}
+  .mobile #touchHint{display:none}
+  .mobile #kicker{display:none}
+  .mobile #readout{width:112px}
+  .mobile #speed{font-size:36px}
+  .mobile [data-mode="drive"] #action{bottom:calc(var(--bottom) + 68px)}
+}
+@media(orientation:landscape) and (max-width:720px){
+  .mobile #stats{max-width:150px;line-height:1.5}
+  .mobile #notice{top:65px}
+  .mobile #radar{top:48px;font-size:10px}
+}
+@media(orientation:portrait){
+  .mobile{--unit:min(19.5vw,88px);--gap:min(2vw,10px);--height:min(22vw,100px)}
+  .mobile #readout{top:calc(var(--top) + 50px);right:var(--right);bottom:auto;left:auto;transform:none;width:min(32vw,138px)}
+  .mobile #speed{font-size:36px}
+  .mobile #run{max-width:calc(100vw - 202px)}
+  .mobile #stats{max-width:150px;line-height:1.5}
+  .mobile #place{letter-spacing:0;font-size:10px}
+  .mobile #notice{top:calc(var(--top) + 156px)}
+  .mobile #radar{top:calc(var(--top) + 133px)}
+  .mobile #action,.mobile [data-mode="drive"] #action{bottom:calc(var(--bottom) + var(--height) + var(--gap) + var(--aux) + 12px)}
+  .mobile [data-mode="seat"] #action{bottom:var(--bottom);left:auto;right:var(--right);transform:none}
+  .mobile #top{gap:4px}
+  .mobile #top button{width:40px;height:40px}
+  .mobile #brand,.mobile #menu{left:6vw}
+  .mobile #ui.home{background:linear-gradient(180deg,#070a10a8,transparent 31%,transparent 59%,#090b11e6 90%)}
+  .mobile #menu{top:calc(var(--top) + 64px);bottom:calc(var(--bottom) + 34px);transform:none;display:flex;flex-direction:column;align-items:flex-start}
+  .mobile #menu h1{font-size:min(16vw,9vh);margin:1.8vh 0 2vh -.13em}
+  .mobile #play{margin-top:auto}
+  .mobile #play,.mobile #weather{width:clamp(216px,60vw,280px)}
+  .mobile #touchHint{position:absolute;bottom:-31px}
+}
+@media(orientation:portrait) and (max-width:365px){
+  .mobile #place{display:none}
+  .mobile #run{top:calc(var(--top) + 4px);max-width:140px}
+  .mobile #touchHint{font-size:10px}
+  .mobile #best{font-size:9px}
+}

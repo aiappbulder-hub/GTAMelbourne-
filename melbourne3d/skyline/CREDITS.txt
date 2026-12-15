@@ -1,0 +1,14 @@
+SKYLINE RUN / MORAX
+Skyline Run · browser edition. Vehicle credits and attribution follow.
+
+Ford Mustang GT-R by blakebella. Source provided directly as ford_mustang_gt-r.glb and ford_mustang_gt-r (1).glb.
+https://sketchfab.com/3d-models/ford-mustang-gt-r-09680acc97da4d8eba10a2aa62e08312
+Sketchfab listing specifies CC BY-SA 4.0, https://creativecommons.org/licenses/by-sa/4.0/
+The adapted Mustang model retains this attribution and license. The listing credits the underlying CSR2 vehicle. Local adaptations include geometry reduction, axle separation, lights, body shaders and exhaust effects.
+The other vehicles have individual credits in assets/traffic/CREDITS.txt.
+
+Morax local projects supplied the road texture detail, wet surfaces, foliage and driving components including UltraDrive, Hanami, Slipstream, Meridian and World Vegetation. Procedural city structures, graphics, weather, vehicle rig, FX and sound adapted or built for this expressway. The supplied video was a visual reference. No footage or audio from the clip is part of the runtime.
+Asphalt 01 and Concrete Wall 004 by Poly Haven, CC0. https://polyhaven.com/a/asphalt_01 and https://polyhaven.com/a/concrete_wall_004
+Three.js r180, MIT. See vendor/package/LICENSE.
+Barlow font. See assets/fonts/OFL.txt.
+

@@ -210,3 +210,14 @@ fig, bowl plant and sun lounger. Only the tool was used (no Forma code is in the
 pavers, rug, paintings, the TV picture) are drawn in code (`js/penthouse.js`).
 
 - **tranek/GASShooter** (https://github.com/tranek/GASShooter), MIT, Dan Kestranek: three gunplay mechanics re-implemented in JS (no code copied): spread bloom (`GSGATA_Trace`: base spread plus a per-shot increment capped at a max, scaled while aiming), the x1.5 headshot multiplier (`GSDamageExecutionCalc`) and the regenerating shield (`GSAttributeSetBase`: Shield, MaxShield, ShieldRegenRate). See `js/weapons.js`, `js/gameplay.js`.
+
+## Skyline Run (skyline/)
+
+A copy of **Skyline Run** (Morax), the owner's own standalone expressway driving game, mirrored into `skyline/` at the
+owner's request and linked from the toolbar. Its own `skyline/CREDITS.txt` and `skyline/assets/traffic/CREDITS.txt`
+list the models it uses. Kept: the Ford Mustang GT-R by blakebella (CC BY-SA 4.0), traffic by takeover, Han66st,
+SDC PERFORMANCE, fewdd/SeKali and spacelynxcanfly (CC BY 4.0), the LaFerrari by Ddiaz Design (CC BY-NC-SA 4.0; this game is
+free and never sold), Poly Haven's Asphalt 01 and Concrete Wall 004 (CC0), three.js r180 (MIT) and Barlow (OFL).
+**Left out** because their terms forbid redistribution: the BMW M8 (CC BY-NC-ND), the Cadillac Escalade (Sketchfab Standard)
+and the UltraDrive cars (Furai, Skyline R34, Supra, Veneno, M3 GTR). `skyline/src/extraFleet.js` puts recoloured licensed
+cars in their slots.

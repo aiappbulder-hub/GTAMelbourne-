@@ -1,0 +1,84 @@
+@font-face{font-family:Race;src:url(assets/fonts/barlow2.ttf)}
+*{box-sizing:border-box;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:none}
+[hidden]{display:none!important}
+:root{font-size:clamp(10px,min(1.47vh,.95vw),22px);--gold:#ffb441;--ice:#9bebff;--ink:#101214}
+body{margin:0;overflow:hidden;background:#0c0d10;color:white;font-family:"Segoe UI",Arial,sans-serif}
+button,input,select{font:inherit;color:inherit;cursor:pointer;accent-color:var(--gold)}
+button{border:0;padding:0;background:transparent;letter-spacing:.055em;font-weight:700;transition:background .14s,color .14s}
+button:hover,button:focus-visible{color:var(--gold)}
+canvas,#ui,#load{display:block;position:fixed;inset:0;width:100%;height:100%}
+#ui{pointer-events:none}
+#ui button,#panel{pointer-events:auto}
+#ui.home{background:linear-gradient(90deg,#06080aee 0,#06080ac7 21%,#09090b42 44%,transparent 65%),linear-gradient(0deg,#08090bf2,transparent 22%,transparent 76%,#09090852)}
+#brand,#top,#help,#best,#menu,#panel,#run,#readout,#notice,#radar,#action,#touch{position:absolute}
+#brand{display:flex;align-items:center;left:5.25vw;top:5.35vh;font:italic 1.52rem Race;letter-spacing:.195em}
+#brand svg{fill:var(--gold);width:3.7rem;transform:skewX(-5deg);margin-right:.35rem}
+#menu{left:5.25vw;top:48.5%;transform:translateY(-47%)}
+#kicker,#name,#load,#help,#best,#fps,#stats,#place,#radar{font-size:.89rem;letter-spacing:.19em;font-weight:600}
+#kicker{display:flex;align-items:center;color:#f9e7c8;gap:1rem}
+#kicker i{background:var(--gold);width:3.52rem;height:2px}
+h1{font:italic min(10vw,17vh)/.81 Race;letter-spacing:-.042em;margin:3vh 0 4vh -.16em;transform:skewX(-4deg)}
+em,h1 svg,#best strong,#multi,#score i{color:var(--gold);fill:var(--gold)}
+h1 svg{height:.69em;margin-left:.104em;transform:skewX(3deg)}
+#name{color:#dfdfdc;font-size:.96rem;border-left:.22rem solid var(--gold);padding-left:1rem;line-height:1.4}
+#play,#weather,#action,#resume,#restart{display:flex;align-items:center;justify-content:space-between}
+#play,#action,#resume{color:var(--ink);background:var(--gold);font-size:1.06rem;letter-spacing:.095em}
+#play:hover,#action:hover,#resume:hover{background:#ffce73}
+#play,#weather{width:20.5rem;padding:0 1.45rem;min-height:4.1rem}
+#play{margin-top:5vh;clip-path:polygon(0 0,100% 0,100% 75%,95% 100%,0 100%)}
+#play span{font-size:2rem;font-weight:400}
+#weather{margin-top:.56rem;min-height:3.58rem;background:#ddd1bb11;border:1px solid #ebdec529;font-size:.95rem;text-align:left}
+#weather b{flex:1;padding-left:1rem;font-weight:500}
+#weather span{font-size:1.44rem}
+#top{display:flex;align-items:center;right:3.2vw;top:4.2vh;gap:.52rem}
+#top button{display:grid;place-items:center;width:3.14rem;height:3.14rem;border:1px solid #ffffff36;background:#1515157d;color:#fff}
+#top button:hover{background:#ffb44150}
+#top svg{fill:none;stroke:currentColor;stroke-width:1.65;stroke-linejoin:round;stroke-linecap:round;width:1.43rem}
+#sound.muted svg{opacity:.4}
+#help,#best{bottom:5.3vh;color:#cecece;display:flex;align-items:center}
+#help{left:5.25vw;gap:2.05rem;letter-spacing:.045em}
+#best{right:3.2vw}
+#best strong{font:1.77rem Race}
+kbd{padding:.21rem .52rem;font:600 .88rem "Segoe UI";color:white;border:1px solid #ddd5;border-radius:.19rem;margin-right:.51rem}
+#fps{font:1.05rem Race;letter-spacing:.04em;margin-right:.66rem;text-shadow:0 1px 5px black}
+#panel{width:min(94vw,37rem);top:50%;left:50%;transform:translate(-50%,-50%);padding:2.55rem;background:#121418fa;border-top:3px solid var(--gold);box-shadow:0 0 0 100vw #09090b99;z-index:5;max-height:96vh;overflow:auto;touch-action:pan-y}
+#panel>div,label{display:flex;align-items:center;justify-content:space-between}
+#panel label{margin:.62rem 0;font-size:1rem;font-weight:500;height:2.54rem}
+#panel select,#panel input{width:54%;border:0;background:#272b30;padding:.44rem;font-size:.95rem}
+#panel p{line-height:1.92;font-size:.88rem;color:#bec0c3;margin:1.6rem auto}
+#panel b{color:white}
+#panel h2{margin:0;font:italic 2.92rem Race}
+#close{font-size:2.3rem}
+#resume,#restart{justify-content:center;padding:1rem;width:48%}
+#restart{background:#ffffff10}
+#load{background:#0d0e10;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:1.45rem}
+#load b{font:italic 3.1rem Race;letter-spacing:-.01em}
+#load i{height:.2rem;width:17rem;background:linear-gradient(90deg,#564325,#ffb441,#564325);background-size:200%;animation:load 1.2s linear infinite}
+@keyframes load{to{background-position:200%}}
+#hud{position:absolute;inset:0;filter:drop-shadow(0 .09rem .35rem #000a)}
+#run{top:4.5vh;left:3.3vw}
+#place{color:white;display:flex;align-items:center;font-size:.96rem;text-transform:uppercase}
+#place:before{content:'E1';font:1.15rem Race;color:#131311;margin-right:.8rem;background:var(--gold);padding:.12rem .34rem;letter-spacing:.04em}
+#score,#speed{font:italic 4rem/.98 Race;letter-spacing:-.03em}
+#score{display:inline-block;margin:.38rem 0}
+#multi{font:italic 1.9rem Race;margin-left:.51rem}
+#stats{letter-spacing:.09em;font-size:.83rem}
+#readout{bottom:6vh;right:3.9vw;text-align:right;width:16rem}
+#speed{font-size:5.8rem;white-space:nowrap}
+#speed span{display:inline-block;vertical-align:baseline;font:1rem Race;text-align:right;letter-spacing:.05em;margin-left:.6rem}
+#speed i{display:block;font:italic 2.24rem/1 Race;color:var(--gold);margin-bottom:.31rem}
+#rpm,#bar{height:.48rem;background:#ffffff49;transform:skew(-20deg);overflow:hidden}
+#rpm{margin:.4rem 0 .53rem;mask:repeating-linear-gradient(to right,#fff 0 4%,transparent 4% 5%)}
+#rpm div,#bar div{width:100%;height:100%;background:var(--gold);transform-origin:left}
+#n2{display:flex;align-items:center;font:italic 1.04rem Race;color:var(--ice);gap:.6rem}
+#bar{flex:1;height:.31rem}
+#bar div{background:var(--ice)}
+#notice,#radar{left:50%;transform:translateX(-50%);text-align:center}
+#notice{top:14.6vh;font:italic 2rem Race;color:var(--gold)}
+#radar{top:6vh;font-size:.85rem}
+#action{bottom:5.5vh;left:50%;transform:translateX(-50%);min-height:3.89rem;padding:0 1.8rem;gap:1rem;box-shadow:0 4px 30px #0004;white-space:nowrap}
+#action kbd{border-color:#14141488;color:inherit;margin:0}
+#action.guide{background:#101215df;color:white}
+@media(max-aspect-ratio:1/1){#help{display:none}#menu{top:38%}h1{font-size:15vw}#readout{width:12rem}#best{bottom:3vh}}
+
+

@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="description" content="Drive a Ford Mustang GT-R through the Akari Expressway. A 3D driving game by Morax."><link rel="author" href="CREDITS.txt"><title>SKYLINE RUN — Morax</title>
+<script type="importmap">{"imports":{"three":"./vendor/package/build/three.module.js"}}</script>
+<link rel="stylesheet" href="style.css?v=2"><link rel="stylesheet" href="touch.css?v=2"><link rel="license" href="assets/traffic/CREDITS.txt"></head>
+<body>
+<canvas id="game"></canvas>
+<main id="ui" hidden>
+  <a id="backToMelb" href="../index.html" style="position:fixed;left:14px;bottom:14px;z-index:50;color:#fff;font:600 13px Race,sans-serif;letter-spacing:.12em;text-decoration:none;opacity:.75">← GTA MELBOURNE</a><div id="brand"><svg viewBox="0 0 86 34"><path d="M1 32 19 2H33L15 32ZM22 32 40 2H54L36 32ZM43 32 61 2H75L57 32Z"/></svg>MORAX</div>
+  <section id="menu">
+    <div id="kicker"><i></i> AKARI EXPRESSWAY &nbsp; / &nbsp; E1</div>
+    <h1>SKYLINE<br><em>RUN</em><svg viewBox="0 0 92 64"><path d="M0 63 26 1H42L16 63Z M25 63 51 1H67L41 63Z M50 63 76 1H92L66 63Z"/></svg></h1>
+    <div id="name">FORD MUSTANG GT-R</div>
+    <button id="play">ENTER PARKING <span>→</span></button>
+    <button id="weather"><span>☾</span> <b>Midnight</b> <span>›</span></button>
+    <div id="touchHint"><svg viewBox="0 0 24 24"><path d="M6 12V8a5 5 0 1 1 10 0M10 14V8a1.5 1.5 0 0 1 3 0v4l5 1q2 .5 1 4l-1 4h-8l-5-6q-1-2 1-2l4 3"/></svg>TOUCH CONTROLS</div>
+  </section>
+  <div id="top">
+    <span id="fps"></span>
+    <button id="changeCam" aria-label="Change camera" hidden><svg viewBox="0 0 24 24"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/></svg></button>
+    <button id="sound" title="Audio · M" aria-label="Audio"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z M16 8q4 4 0 8 M19 5q7 7 0 14"/></svg></button>
+    <button id="full" title="Fullscreen · F11" aria-label="Fullscreen"><svg viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg></button>
+    <button id="options" title="Settings · Esc" aria-label="Settings"><svg viewBox="0 0 24 24"><path d="M3 5h4m4 0h10M3 12h10m4 0h4M3 19h6m4 0h8"/><circle cx="9" cy="5" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="11" cy="19" r="2"/></svg></button>
+  </div>
+  <div id="help"><span><kbd>WASD</kbd> Move</span><span><kbd>F</kbd> Enter car</span><span><kbd>E</kbd> Start engine</span><span><kbd>ESC</kbd> Options</span></div>
+  <div id="best">PERSONAL BEST &nbsp; <strong>0</strong></div>
+  <div id="hud" hidden>
+    <div id="run"><div id="place"></div><b id="score">0</b><i id="multi"></i>
+    <div id="stats"></div></div>
+    <div id="notice"></div><div id="radar"></div>
+    <div id="readout"><div id="speed"></div><div id="rpm"><div></div></div>
+      <div id="n2"><span>N₂O</span><div id="bar"><div></div></div></div>
+    </div>
+  </div>
+  <button id="action" hidden></button>
+  <div id="touch" hidden role="group" aria-label="Touch controls">
+    <div class="turn">
+      <button data-key="KeyA" aria-label="Move left"><svg viewBox="0 0 32 32"><path d="M20 6 10 16l10 10"/></svg></button>
+      <button data-key="KeyD" aria-label="Move right"><svg viewBox="0 0 32 32"><path d="m12 6 10 10-10 10"/></svg></button>
+    </div>
+    <div class="pedals">
+      <button data-key="Space" aria-label="Handbrake" class="aux">DRIFT</button>
+      <button data-key="ShiftLeft" class="aux boost"><span class="on-foot">RUN</span><span class="in-car">N₂O</span></button>
+      <button data-key="KeyS" class="brake"><svg viewBox="0 0 32 32"><path d="m6 12 10 9 10-9"/></svg><span class="on-foot">BACK</span><span class="in-car">BRAKE</span></button>
+      <button data-key="KeyW" class="gas"><svg viewBox="0 0 32 32"><path d="m6 16 10-9 10 9M6 25l10-9 10 9"/></svg><span class="on-foot">WALK</span><span class="in-car">GAS</span></button>
+    </div>
+    <button id="leaveCar">GET OUT</button>
+  </div>
+  <section id="panel" hidden>
+    <div><h2>SETTINGS</h2><button id="close" aria-label="Close">×</button></div>
+    <label>Weather<select id="preset"></select></label>
+    <label>Graphics<select id="quality"><option value="Auto">Adaptive · Max reflections</option><option value="Ultra">Ultra</option><option>High</option><option value="Eco">Performance</option></select></label>
+    <label>Camera<select id="camera"><option>Chase</option><option>Wide</option><option>Hood</option><option>Far</option></select></label>
+    <label>Traffic<input type="range" id="density" min="0" max="1" step=".01"></label>
+    <label>Motion blur<input type="range" id="blur" min="0" max="1" step=".01"></label>
+    <label>Camera shake<input type="range" id="shake" min="0" max="1" step=".01"></label>
+    <label>Brightness<input type="range" id="exposure" min=".6" max="1.8" step=".02"></label>
+    <label>Sound<input type="range" id="volume" min="0" max="1" step=".01"></label>
+    <p id="keyGuide"><b>WASD / Arrows</b> Drive &nbsp; <b>Space</b> Drift &nbsp; <b>Shift</b> Nitrous<br><b>C</b> Camera &nbsp; <b>B</b> Look back &nbsp; <b>L</b> Lights &nbsp; <b>H</b> Hide HUD<br><b>Mouse drag</b> Look around &nbsp; <b>R</b> Restart &nbsp; <b>F11</b> Fullscreen</p>
+    <p id="touchGuide">Drag the view to look around. Hold <b>WALK</b> to reach the Mustang, then tap <b>ENTER MUSTANG</b> and <b>START ENGINE</b>. Hold <b>GAS</b> to merge. Hold <b>N₂O</b> to boost or <b>DRIFT</b> while turning to slide.</p>
+    <div><button id="resume">BACK</button><button id="restart">RESTART</button></div>
+  </section>
+</main>
+<div id="load"><b>SKYLINE <em>RUN</em></b><i></i>PREPARING EXPRESSWAY</div>
+<script type="module" src="./src/game.js?v=2"></script></body></html>
