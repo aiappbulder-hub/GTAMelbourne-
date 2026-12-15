@@ -331,6 +331,10 @@ body.door-scene .intro-skip, body.door-scene .in-prompt { display: none !importa
       if (b.close && d) { b.closeT = (b.closeT || 0) + dt; if (d.open > 0) d.setOpen(Math.max(0, d.open - dt * (d.kind === 'swing' ? 2.4 : 1.4))); }
       if (s.t >= b.dur) next(s);
     }
+    // the last beat just ended the scene (next() -> finish(), which handed the body back to the controller): no pose
+    // after that, or the cast's player pose is left set and the body stays at the arrival spot while the player walks
+    // off without it (the "out of body" bug)
+    if (sc !== s) return;
     pose(p, s, speed, reach, anim, ts);
   }
   function next(s) { s.i++; s.t = 0; if (!s.plan.beats[s.i] && s.leg === 'b') finish(); else if (!s.plan.beats[s.i] && s.leg === 'a' && !s.fading) { s.fading = true; s.fadeT = 0; } }
