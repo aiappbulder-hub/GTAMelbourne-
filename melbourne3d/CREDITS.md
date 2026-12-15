@@ -222,4 +222,5 @@ free and never sold), Poly Haven's Asphalt 01 and Concrete Wall 004 (CC0), three
 and the UltraDrive cars (Furai, Skyline R34, Supra, Veneno, M3 GTR). `skyline/src/extraFleet.js` puts recoloured licensed
 cars in their slots.
 
+- **Freeway surfaces** (`assets/skyline/world/`, `js/freeway-look.js`): Poly Haven **Asphalt 01** (https://polyhaven.com/a/asphalt_01) colour and normal and **Concrete Wall 004** (https://polyhaven.com/a/concrete_wall_004) colour, CC0, plus Skyline Run's wet-puddle roughness and normal maps (scaled to 1024 px), copied from `skyline/assets/world/`. The freeway deck, barrier, wet-road, lamp-pool and gantry-sign shading is ported from Skyline Run's `src/road.js` and `src/signs.js` (the owner's own game) to TSL.
 - **Ford Mustang GT-R** by blakebella (https://sketchfab.com/3d-models/ford-mustang-gt-r-09680acc97da4d8eba10a2aa62e08312), CC BY-SA 4.0, via Skyline Run (its adapted model, `assets/skyline/mustang/`): a drivable player car in the city (`js/skyline-mustang.js`, loader ported from `skyline/src/car.js`, its shader replaced with three.js node materials). The adapted model stays under CC BY-SA 4.0.

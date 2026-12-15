@@ -4,7 +4,7 @@
 // Built once at load, cheaply:
 //  - Everything is merged per 500 m cell into at most two meshes (one lit material with vertex colours and a dry asphalt
 //    grain for the decks, lane paint, barriers, pillars, poles and cutting walls, js/tsl-materials.js
-//    createFreewayMaterial; one unlit for the tunnels' inside and the lamp heads), so a cell costs at most two draws.
+//    js/freeway-look.js createFreewayDeckMaterial, after Skyline Run's expressway; one unlit for the tunnels' inside and the lamp heads), so a cell costs at most two draws.
 //    Cells beyond the tier's view distance (Q.viewDist) are hidden, checked four times a second against the camera.
 //  - Tunnel walls are unlit with their lighting baked into the vertex colours (bright under each ceiling light), so the
 //    sun doesn't light the inside and no light sources are added.
@@ -101,7 +101,7 @@ class Buf {
 export function createFreeways({ scene }) {
   const group = new THREE.Group();
   group.name = 'Freeways';
-  // (one dry asphalt material, js/tsl-materials.js, for the decks' own tops with their lane paint: no second road layer
+  // (one lit material, js/freeway-look.js, for the decks' own tops with their lane paint: no second road layer
   // over them to pop in and out or fight them for depth, and no puddles)
   const litMat = createFreewayDeckMaterial();
   const glowMat = new THREE.MeshBasicNodeMaterial({ vertexColors: true });
