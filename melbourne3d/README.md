@@ -572,3 +572,14 @@ pay $3,000/$1,500/$600, plus bonus cash for near misses ($300) and overtakes of 
 little heat. Leaving the car for 10 s or the route for 12 s ends it. Not done yet: a CityLink/West Gate race (the freeways are
 not in the GPS street graph, so it needs its own path from js/melbourne-freeways.js). Check: serve the repo root and run the
 steps in `tools/melbourne/test-street-race.cjs`.
+
+## Skyline driving audio and skid marks
+
+- `js/skyline-audio.js`: Skyline Run's procedural driving sound (engine by rpm/throttle, turbo, tyre squeal from slip, wind,
+  nitrous, Doppler pass-by voices for street and highway traffic), ported from `skyline/src/sound.js`. It plays through the
+  game's shared audio context and master mix, follows the "Sound: Engine" option, and switches the generic engine voice off
+  for that car. The game has no gearbox, so rpm and gear are simulated from speed for the sound only. A vehicle spec opts in
+  with `audio: 'skyline'` in `js/vehicle-specs.js` (on now for the Clubbie R8 and the Red Clay Roadster; add it to any spec).
+- `js/skid-marks.js`: tyre marks behind the rear wheels (ported from `skyline/src/skids.js`) when the player's car slides
+  sideways, uses the handbrake at speed or brakes hard; one bounded mesh, basic material, WebGPU and WebGL2.
+- Test: `tools/melbourne/test-skyline-audio.cjs` (serve the repo root, `PORT=8777 node ...`).
