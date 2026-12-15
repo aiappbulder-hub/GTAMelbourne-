@@ -1090,7 +1090,7 @@ async function initApp() {
   function startInClubbie() {
     // (the owner's main car now: the Ford Mustang GT-R, 'skyline-mustang'; the Car button cycles on from it)
     const c = controllerManager.entities.car;
-    if (controllerManager.activeMode === 'car' && c?.label === 'Melbourne Taxi') gameplay?.cycleCar('skyline-mustang');
+    if (controllerManager.activeMode === 'car' && (c?.label === 'Melbourne Taxi' || c?.label === 'HSB Clubbie R8')) gameplay?.cycleCar('skyline-mustang');
   }
   const areaCards = IS_MELBOURNE ? (await import('./area-cards.js')).createAreaCards({ controllerManager }) : null;
   window.__city.areaCards = areaCards;
