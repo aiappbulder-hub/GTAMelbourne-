@@ -58,7 +58,7 @@ const CSS = `
 .fr-merge { position: absolute; bottom: 24vh; left: 50%; transform: translateX(-50%); font-size: clamp(18px, 4vw, 26px); font-weight: 800; letter-spacing: .1em; white-space: nowrap;
   padding: 10px 22px; background: rgba(16,18,21,.88); animation: fr-blink .8s steps(2) infinite; }
 @keyframes fr-blink { 50% { opacity: .35; } }
-.fr-speed { position: fixed; right: 16px; bottom: 150px; z-index: 31; display: none; width: 190px; text-align: right; color: #fff; pointer-events: none; filter: drop-shadow(0 .09rem .35rem #000a); }
+.fr-speed { position: fixed; right: 300px; bottom: 120px; z-index: 31; display: none; width: 190px; text-align: right; color: #fff; pointer-events: none; filter: drop-shadow(0 .09rem .35rem #000a); }
 .fr-speed.on { display: block; }
 .fr-kmh { font: italic 800 clamp(44px, 8vw, 84px)/.98 inherit; font-family: inherit; white-space: nowrap; letter-spacing: -.03em; }
 .fr-kmh small { font-size: 14px; letter-spacing: .05em; margin-left: 8px; font-style: normal; }
