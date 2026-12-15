@@ -974,6 +974,14 @@ async function initApp() {
     // first car, so they go in last to first to cycle in list order.
     const eo = await import('./eo-cars.js');
     for (const d of [...eo.EO_CARS].reverse()) gameplay.addCar({ id: d.id, name: d.name, load: () => eo.loadEoCar(d), handling: d.handling, wheelbase: d.wheelbase, line: d.line });
+    // Skyline Run's Ford Mustang GT-R (js/skyline-mustang.js): next after the Clubbie on the car button, and parked on
+    // Flinders St just ahead of the free-roam start (loaded in the background, without holding up the start)
+    const sm = await import('./skyline-mustang.js');
+    gameplay.addCar({ ...sm.MUSTANG, load: () => sm.buildMustang({ night: lightingSystem.uNightFactor }) });
+    window.__city.spawnMustang = () => gameplay.summon(sm.MUSTANG.id);
+    window.__city.mustangSpot = { x: FREE_START.x + 16, z: FREE_START.z - 3.2, heading: FREE_START.heading };
+    setTimeout(() => gameplay.showcase(sm.MUSTANG.id, __city.mustangSpot.x, __city.mustangSpot.z, __city.mustangSpot.heading)
+      .catch((e) => console.warn('[mustang] failed to load', e)), 4000);
   }
   // Car damage: hood and doors come off (js/car-damage.js). It listens to the same crash events as the audio.
   const carDamage = IS_MELBOURNE && gameplay ? (await import('./car-damage.js')).createCarDamage({
