@@ -1016,7 +1016,9 @@ async function initApp() {
   window.__city.streetRace = streetRace;
   markInit('race');
   // trams, police units and mission cars are solid to the player's car or bike (js/vehicle-solids.js)
-  const solids = IS_MELBOURNE ? (await import('./vehicle-solids.js')).createVehicleSolids(controllerManager) : null;
+  const solidsMod = IS_MELBOURNE ? await import('./vehicle-solids.js') : null;
+  const SOLID_CAR_MASS = solidsMod?.SOLID_MASS.car ?? 1600;
+  const solids = solidsMod ? solidsMod.createVehicleSolids(controllerManager) : null;
   if (solids) {
     if (tramSystem) solids.addProvider((x, z, r, out) => { for (const f of tramSystem.footprints(x, z, r)) out.push(f); });
     solids.addProvider((x, z, r, out) => {
@@ -1024,6 +1026,20 @@ async function initApp() {
       if (tail) out.push(tail);
       if (wanted) for (const bx of wanted.boxes()) if (bx.key) out.push(bx);
       const rb = window.__city.rival?.box(); if (rb) out.push(rb);
+    });
+    // the freeway / highway traffic (js/traffic.js createHighwayTraffic): solid at its own height, so a car up on the
+    // CityLink deck is hit from the deck and not from the street under it; a hit slows the car it hits
+    const hwBodies = new Map();
+    solids.addProvider((x, z, r, out) => {
+      const cars = highwayTraffic.cars;
+      for (let i = 0; i < cars.length; i++) {
+        const c = cars[i];
+        if (!c.placed || Math.abs(c.x - x) > r || Math.abs(c.z - z) > r) continue;
+        let o = hwBodies.get(c);
+        if (!o) { o = { key: 'hw' + i, kind: 'traffic', halfW: 0.95, mass: SOLID_CAR_MASS, bump: (v) => { c.v = Math.max(0, v); } }; hwBodies.set(c, o); }
+        o.x = c.x; o.y = c.y; o.z = c.z; o.yaw = c.yaw; o.speed = c.v; o.halfL = (c.len || 4.6) / 2;
+        out.push(o);
+      }
     });
     window.__city.solids = solids;
     window.__city.tramSystem = tramSystem;

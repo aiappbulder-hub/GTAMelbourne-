@@ -1,4 +1,4 @@
-// Solid vehicles outside the traffic system (trams, police units, mission cars) against the player's car or bike.
+// Solid vehicles outside the traffic system (trams, police units, mission cars, the freeway traffic) against the player's car or bike.
 // The traffic's own cars and buses already collide with the player in js/traffic.js; this covers everything that
 // moves by its own rules and used to be driven straight through.
 //
@@ -60,7 +60,10 @@ export function createVehicleSolids(controllerManager) {
   function update() {
     const mode = controllerManager.activeMode;
     const pe = controllerManager.getActiveEntity();
-    const driving = (mode === 'car' || mode === 'cyclist') && pe && pe.position.y - terrainHeight(pe.position.x, pe.position.z) < 2.6;
+    const driving = (mode === 'car' || mode === 'cyclist') && !!pe;
+    // up on a deck (a freeway viaduct, a bridge): only bodies that carry their own height (y) and are at the player's
+    // level count; bodies without one (trams, police on the street) are on the ground, so they count near the ground only
+    const nearGround = !!pe && pe.position.y - terrainHeight(pe.position.x, pe.position.z) < 2.6;
     if (pe !== playerEnt) { playerEnt = pe; playerPrev = null; }
     const px = pe ? pe.position.x : 0, pz = pe ? pe.position.z : 0;
     gather(px, pz);
@@ -71,6 +74,7 @@ export function createVehicleSolids(controllerManager) {
       const ppx = fromLast ? playerPrev[0] : px, ppz = fromLast ? playerPrev[1] : pz;
       const travel = Math.hypot(px - ppx, pz - ppz);
       for (const o of near(px, pz, 12 + travel, candidates)) {
+        if (o.y !== undefined ? Math.abs(o.y - pe.position.y) > 2.4 : !nearGround) continue;
         const reach = o.halfL + o.halfW + halfL + halfW + travel + 1;
         if (Math.abs(o.x - pe.position.x) > reach || Math.abs(o.z - pe.position.z) > reach) continue;
         const heading = pe.heading || 0;
