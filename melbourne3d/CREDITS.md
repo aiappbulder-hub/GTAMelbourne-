@@ -240,3 +240,5 @@ adapted (re-centred, simplified, material roles, plates, lights, baked wheels); 
 - Zhiguli Soviet Cars by spacelynxcanfly (https://sketchfab.com/spacelynxcanfly), CC BY 4.0 (four variants, original paint maps)
 
 The Escalade, M8 and UltraDrive models are not included (their terms forbid redistribution).
+
+- **Highvale** (the owner's own game, https://highvale.basicdough1.chatgpt.site/, source in `tools/highvale-src`): ported, not copied as assets, for the Highvale look: the film grade, sun halo/streak and vignette (`finish.js`), the low-beam cookie (`headlights.js`), clear-coat paint values (`bmw.js`). No Highvale image assets are used.
