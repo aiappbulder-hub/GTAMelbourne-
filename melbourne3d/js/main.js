@@ -1409,6 +1409,15 @@ async function initApp() {
   selectTime(missionSystem && !missionSystem.storyMode ? 'twilight' : 'golden'); // free roam starts at early dusk
   weather.restore(); // a saved weather preset (Graphics menu); Real time does nothing
   {
+    const lb = document.getElementById('btn-skyline-look');
+    if (lb) {
+      const paint = () => { const on = settings.get('skylineLook'); lb.classList.toggle('active', on); lb.setAttribute('aria-pressed', String(on)); };
+      paint();
+      lb.addEventListener('click', () => settings.toggle('skylineLook'));
+      settings.onChange((k) => { if (k === 'skylineLook') paint(); });
+    }
+  }
+  {
     const sel = document.getElementById('weather-select');
     if (sel) {
       for (const [id, name] of weather.choices) sel.add(new Option(name, id));
@@ -1660,6 +1669,12 @@ async function initApp() {
     rival?.update(dt);
     race?.update(dt);
     freewayRun?.update(dt);
+    if (colorGrade.setLook) { // Skyline look: speed blur and friends only while driving a car
+      const car = controllerManager.entities.car;
+      const inCar = controllerManager.activeMode === 'car' && !interiors?.inside && !casino?.inside && !penthouse?.inside;
+      const top = ((car?.drive && car.drive.speed) || 50) * (car?.nitroActive ? 1.2 : 1);
+      colorGrade.setLook(Math.min(dt, 0.1), settings.get('skylineLook'), inCar, inCar ? (Math.abs(car.speed) / top - 0.3) / 0.6 : 0, car?.nitroActive ? 1 : 0);
+    }
     streetRace?.update(dt);
     if (!interiors?.inside && !casino?.inside && !penthouse?.inside) solids?.update(dt);
     audioSystem.update(dt, elapsed, cameraSystem.camera, lightingSystem.activePresetId === 'midnight');

@@ -8,7 +8,8 @@ const DEFAULTS = {
   voices: false,    // overheard pedestrian chatter and passers-by remarks (story dialogue is not affected)
   sirens: true,     // siren sounds (only exist while police are on)
   footsteps: true,
-  horns: true       // horns and crashes
+  horns: true,      // horns and crashes
+  skylineLook: true // Skyline Run's image look while driving a car: speed blur, streak bloom, grade, vignette (js/post-processing.js)
 };
 // number options: [default, min, max]
 const NUMBERS = {
