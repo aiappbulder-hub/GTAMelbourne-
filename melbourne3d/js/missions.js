@@ -807,18 +807,6 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
       if (window.confirm('Start a new game? Your cash, progress and story choices will be wiped.')) api.newGame();
     });
     tbAnchor.before(btn);
-    // Skyline Run: the owner's standalone expressway score-run game, mirrored in ./skyline/ (opens in the same tab)
-    const sky = document.createElement('a');
-    sky.className = 'tool-btn';
-    sky.id = 'btn-skyline-run';
-    sky.href = 'skyline/';
-    sky.title = 'Play Skyline Run, the expressway score run';
-    sky.style.textDecoration = 'none';
-    const skyLab = document.createElement('span');
-    skyLab.className = 'gfx-label';
-    skyLab.textContent = 'Skyline Run';
-    sky.append(skyLab);
-    tbAnchor.before(sky);
   }
 
   // Save: cash and how far through the story

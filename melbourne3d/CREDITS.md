@@ -211,16 +211,15 @@ pavers, rug, paintings, the TV picture) are drawn in code (`js/penthouse.js`).
 
 - **tranek/GASShooter** (https://github.com/tranek/GASShooter), MIT, Dan Kestranek: three gunplay mechanics re-implemented in JS (no code copied): spread bloom (`GSGATA_Trace`: base spread plus a per-shot increment capped at a max, scaled while aiming), the x1.5 headshot multiplier (`GSDamageExecutionCalc`) and the regenerating shield (`GSAttributeSetBase`: Shield, MaxShield, ShieldRegenRate). See `js/weapons.js`, `js/gameplay.js`.
 
-## Skyline Run (skyline/)
+## Skyline Run (ported in; source in tools/skyline-src/)
 
-A copy of **Skyline Run** (Morax), the owner's own standalone expressway driving game, mirrored into `skyline/` at the
-owner's request and linked from the toolbar. Its own `skyline/CREDITS.txt` and `skyline/assets/traffic/CREDITS.txt`
-list the models it uses. Kept: the Ford Mustang GT-R by blakebella (CC BY-SA 4.0), traffic by takeover, Han66st,
+**Skyline Run** (Morax), the owner's own expressway driving game, is ported into this game (the Mustang, its handling,
+audio, traffic, freeway look, scoring). Its source is kept for reference in `tools/skyline-src/` (not served as a page), with
+its own `CREDITS.txt` and `TRAFFIC-CREDITS.txt` listing the models. Kept: the Ford Mustang GT-R by blakebella (CC BY-SA 4.0), traffic by takeover, Han66st,
 SDC PERFORMANCE, fewdd/SeKali and spacelynxcanfly (CC BY 4.0), the LaFerrari by Ddiaz Design (CC BY-NC-SA 4.0; this game is
 free and never sold), Poly Haven's Asphalt 01 and Concrete Wall 004 (CC0), three.js r180 (MIT) and Barlow (OFL).
 **Left out** because their terms forbid redistribution: the BMW M8 (CC BY-NC-ND), the Cadillac Escalade (Sketchfab Standard)
-and the UltraDrive cars (Furai, Skyline R34, Supra, Veneno, M3 GTR). `skyline/src/extraFleet.js` puts recoloured licensed
-cars in their slots.
+and the UltraDrive cars (Furai, Skyline R34, Supra, Veneno, M3 GTR). Those cars are not in this repo.
 
 - **Freeway surfaces** (`assets/skyline/world/`, `js/freeway-look.js`): Poly Haven **Asphalt 01** (https://polyhaven.com/a/asphalt_01) colour and normal and **Concrete Wall 004** (https://polyhaven.com/a/concrete_wall_004) colour, CC0, plus Skyline Run's wet-puddle roughness and normal maps (scaled to 1024 px), copied from `skyline/assets/world/`. The freeway deck, barrier, wet-road, lamp-pool and gantry-sign shading is ported from Skyline Run's `src/road.js` and `src/signs.js` (the owner's own game) to TSL.
 - **Ford Mustang GT-R** by blakebella (https://sketchfab.com/3d-models/ford-mustang-gt-r-09680acc97da4d8eba10a2aa62e08312), CC BY-SA 4.0, via Skyline Run (its adapted model, `assets/skyline/mustang/`): a drivable player car in the city (`js/skyline-mustang.js`, loader ported from `skyline/src/car.js`, its shader replaced with three.js node materials). The adapted model stays under CC BY-SA 4.0.
