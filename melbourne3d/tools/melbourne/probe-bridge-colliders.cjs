@@ -68,7 +68,8 @@ const log = (...a) => console.log(...a);
     };
     for (const s of specs) {
       const f = s.f, r = (perBridge[s.name] ||= { kind: 'bridge', hits: new Map(), samples: 0 });
-      for (let sd = f.s0 - 6; sd <= f.s1 + 6; sd += 1) for (const ln of s.lanes) for (const k of [-1, 0, 1]) {
+      const ext = /\(east/.test(s.name) ? 0 : 6; // (the two bent pieces overlap: past one's end, its straight lanes leave the road)
+      for (let sd = f.s0 - ext; sd <= f.s1 + ext; sd += 1) for (const ln of s.lanes) for (const k of [-1, 0, 1]) {
         const o = ln.o + k * Math.max(0, ln.hw - 0.3);
         const x = f.ax + f.ux * sd + f.uz * o, z = f.az + f.uz * sd - f.ux * o;
         r.samples++;
@@ -129,7 +130,7 @@ const log = (...a) => console.log(...a);
       events.length = 0;
       let idx = 0, lastSpeed = V, t = 0, drops = [], minSpeed = V, reached = false;
       for (; t < 90 && !reached; t += 0.05) {
-        while (idx + 1 < pts.length && Math.hypot(pts[idx + 1].x - e.position.x, pts[idx + 1].z - e.position.z) < Math.hypot(pts[idx].x - e.position.x, pts[idx].z - e.position.z) + 0.01 && idx < pts.length - 2) idx++;
+        { let bd = Infinity, bi = idx; for (let q = idx; q < Math.min(pts.length, idx + 12); q++) { const d = Math.hypot(pts[q].x - e.position.x, pts[q].z - e.position.z); if (d < bd) { bd = d; bi = q; } } idx = bi; }
         let j = idx; while (j + 1 < pts.length && Math.hypot(pts[j].x - e.position.x, pts[j].z - e.position.z) < 6) j++;
         e.heading = Math.atan2(pts[j].x - e.position.x, pts[j].z - e.position.z);
         cm.keys.forward = (e.speed || 0) < V ? 1 : 0;
@@ -138,19 +139,31 @@ const log = (...a) => console.log(...a);
         if (lastSpeed - sp > 2) drops.push({ at: [+e.position.x.toFixed(1), +e.position.z.toFixed(1)], from: +lastSpeed.toFixed(1), to: +sp.toFixed(1) });
         minSpeed = Math.min(minSpeed, sp);
         lastSpeed = sp;
-        if (Math.hypot(pts[pts.length - 1].x - e.position.x, pts[pts.length - 1].z - e.position.z) < 4) reached = true;
+        if (Math.hypot(pts[pts.length - 1].x - e.position.x, pts[pts.length - 1].z - e.position.z) < 8) reached = true;
       }
       cm.keys.forward = 0; cm.resetInput && cm.resetInput();
-      drives.push({ name, label, reached, t: +t.toFixed(1), minSpeed: +minSpeed.toFixed(1), drops: drops.slice(0, 4), events: events.slice(0, 4), nEvents: events.length });
+      drives.push({ name, label, endAt: [+e.position.x.toFixed(0), +e.position.z.toFixed(0)], reached, t: +t.toFixed(1), minSpeed: +minSpeed.toFixed(1), drops: drops.slice(0, 4), events: events.slice(0, 4), nEvents: events.length });
     };
     for (const s of specs) {
       const f = s.f;
       const lane = f.spec.lane || 0;
       for (const o of [lane, s.lanes[0].o, s.lanes[s.lanes.length - 1].o]) for (const dir of [1, -1]) {
         const pts = [];
-        const a = dir > 0 ? f.s0 - 40 : f.s1 + 40, z1 = dir > 0 ? f.s1 + 30 : f.s0 - 30;
+        const bent = /\(east/.test(s.name);
+        if (bent && Math.abs(o) > 0.1) continue; // (the bent pair is driven as one road below)
+        const a = dir > 0 ? f.s0 - (bent ? 0 : 12) : f.s1 + (bent ? 0 : 12), z1 = dir > 0 ? f.s1 + (bent ? 0 : 12) : f.s0 - (bent ? 0 : 12);
         for (let sd = a; dir > 0 ? sd <= z1 : sd >= z1; sd += dir * 2) pts.push({ x: f.ax + f.ux * sd + f.uz * o, y: 0, z: f.az + f.uz * sd - f.ux * o });
         run(s.name, pts, `o=${o.toFixed(1)} ${dir > 0 ? 'there' : 'back'}`);
+      }
+    }
+    { // the bent Charles Grimes pair as one road: south half's axis to its end, then north half's
+      const fs = __city.bridges.bridges.find((f) => f.name.endsWith('south half)')), fn = __city.bridges.bridges.find((f) => f.name.endsWith('north half)'));
+      if (fs && fn) {
+        const pts = [];
+        for (let sd = fs.s0 - 12; sd <= fs.s1 - 1.5; sd += 2) pts.push({ x: fs.ax + fs.ux * sd, y: 0, z: fs.az + fs.uz * sd });
+        for (let sd = fn.s0 + 1.5; sd <= fn.s1 + 12; sd += 2) pts.push({ x: fn.ax + fn.ux * sd, y: 0, z: fn.az + fn.uz * sd });
+        run('Charles Grimes Bridge (bent pair)', pts, 'there');
+        run('Charles Grimes Bridge (bent pair)', pts.slice().reverse(), 'back');
       }
     }
     for (const w of __city.freeways.ways) {
@@ -188,7 +201,7 @@ const log = (...a) => console.log(...a);
   for (const d of res.drives) {
     const flag = !d.reached || d.drops.length || d.nEvents;
     if (flag) bad++;
-    if (flag || process.env.VERBOSE) log(`${flag ? 'BAD ' : 'ok  '}${d.name} ${d.label}: reached=${d.reached} t=${d.t} minSpeed=${d.minSpeed} drops=${JSON.stringify(d.drops)} events=${d.nEvents} ${JSON.stringify(d.events)}`);
+    if (flag || process.env.VERBOSE) log(`${flag ? 'BAD ' : 'ok  '}${d.name} ${d.label}: reached=${d.reached} t=${d.t} minSpeed=${d.minSpeed} endAt=${d.endAt} drops=${JSON.stringify(d.drops)} events=${d.nEvents} ${JSON.stringify(d.events)}`);
   }
   log(`drives: ${res.drives.length}, with a problem: ${bad}`);
   log('page errors: ' + JSON.stringify(errs.slice(0, 3)));

@@ -164,7 +164,10 @@ function buildBolte(B, G, colliders) {
     B.beam(F.at(s, -F.W, yd - 3.6), F.at(s, F.W, yd - 3.6), 5, 2.4, C.concrete);
     for (const o of [-F.W * 0.6, F.W * 0.6]) { const q = F.at(s, o); B.column(q[0], q[2], F.ux, F.uz, -6, yd - 4.8, 2.8, 3.4, 2.4, 3, C.concrete); }
     for (const yy of [112, 118, 124]) G.column(p[0], p[2], F.ux, F.uz, yy, yy + 0.6, 2.95, pw * 0.72, 2.92, pw * 0.71, C.glow);
-    colliders.push(box(p[0], p[2], Math.max(1.5, pw + 0.3), -6, 140, 'Bolte Bridge pylon'));
+    // solid up to the deck's underside only: the freeway data's two carriageways overlap each other 1-1.5 m over the median (each is
+    // 16.5 m wide with its centre 6.7-8 m from it), so the pylon (a 2.4 m wide footprint) stands inside the inner lanes, and a car crashed into
+    // it at 60 km/h on the deck. Its footprint is the mesh's own, turned with the bridge (the old square AABB was wider).
+    colliders.push(orientedBox(p[0], p[2], F.ux, F.uz, 4.2 + 0.1, pw + 0.1, -6, yd - 4, 'Bolte Bridge pylon'));
   }
   for (const s of [-END, END]) {
     const yd = F.deckY(s);
@@ -179,6 +182,13 @@ function buildBolte(B, G, colliders) {
 // an upright AABB collider of half size h at (x, z)
 function box(x, z, h, y0, y1, name) {
   return { minX: x - h, maxX: x + h, minZ: z - h, maxZ: z + h, minY: y0, maxY: y1, landmark: name };
+}
+
+// an oriented collider: half sizes hl along (ux, uz) and hw across, as the bridge's own column() lays its footprint
+function orientedBox(x, z, ux, uz, hl, hw, y0, y1, name) {
+  const ex = Math.abs(ux) * hl + Math.abs(uz) * hw, ez = Math.abs(uz) * hl + Math.abs(ux) * hw;
+  // buildingContact (js/controllers.js): local x = dx*cs - dz*sn is the across axis (-uz, ux), local z the along axis
+  return { minX: x - ex, maxX: x + ex, minZ: z - ez, maxZ: z + ez, minY: y0, maxY: y1, obb: { cx: x, cz: z, hx: hw, hz: hl, cs: -uz, sn: -ux }, landmark: name };
 }
 
 export function createLandmarkBridges({ scene }) {

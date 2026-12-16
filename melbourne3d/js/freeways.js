@@ -25,6 +25,7 @@
 import * as THREE from 'three/webgpu';
 import { FREEWAYS } from './freeway-data.js';
 import { terrainHeight } from './terrain.js';
+import { BRIDGES } from './bridges.js';
 import { Q } from './quality.js';
 import { buildCityRoadWay } from './city-road-bridge.js';
 import { createFreewayDeckMaterial, createGantrySignMaterial, signRect, SIGN_BACK_UV } from './freeway-look.js';
@@ -300,13 +301,20 @@ export function createFreeways({ scene }) {
 
   // --- Geometry ----------------------------------------------------------------------------------------------------------
   const colliders = [];
-  const obb = (ax, az, bx, bz, thick, minY, maxY) => {
+  const obb = (ax, az, bx, bz, thick, minY, maxY, what) => {
     const dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz) || 1, ux = dx / L, uz = dz / L;
     const cx = (ax + bx) / 2, cz = (az + bz) / 2, hx = L / 2 + 0.1, hz = thick / 2;
     const ex = Math.abs(ux) * hx + Math.abs(uz) * hz, ez = Math.abs(uz) * hx + Math.abs(ux) * hz;
-    colliders.push({ minX: cx - ex, maxX: cx + ex, minZ: cz - ez, maxZ: cz + ez, minY, maxY, obb: { cx, cz, hx, hz, cs: ux, sn: -uz }, freeway: true });
+    colliders.push({ minX: cx - ex, maxX: cx + ex, minZ: cz - ez, maxZ: cz + ez, minY, maxY, obb: { cx, cz, hx, hz, cs: ux, sn: -uz }, freeway: true, what });
   };
   const lerp = (a, b, f) => a + (b - a) * f;
+  // is (x, z) over the roadway of one of the Yarra's road bridges (js/bridges.js BRIDGES, by their axes), with `pad` to spare?
+  const onBridgeRoad = (x, z, pad) => BRIDGES.some((br) => {
+    if (!br.road) return false;
+    const dx = br.b[0] - br.a[0], dz = br.b[1] - br.a[1], L = Math.hypot(dx, dz), ux = dx / L, uz = dz / L;
+    const s = (x - br.a[0]) * ux + (z - br.a[1]) * uz, o = (x - br.a[0]) * uz - (z - br.a[1]) * ux;
+    return s > -20 && s < L + 20 && Math.abs(o) < br.road / 2 + pad;
+  });
   let triangles = 0;
   // another way's open deck or carriageway at (x, z) with its top between y0 and y1 (a lamp pole or pier of one way
   // must not stand through the deck of a way beside, over or under it: merges, diverges and the interchanges' crossings)
@@ -441,8 +449,8 @@ export function createFreeways({ scene }) {
         G.quad(W(a, -0.35, ca - 0.04), W(a, 0.35, ca - 0.04), W(b, 0.35, cb - 0.04), W(b, -0.35, cb - 0.04), C.tunnelLight);
         // the roof slab and walls seen from outside (only where it shows: in a cutting's end, from above it's buried)
         L.quad(W(a, -o - 0.4, ca + 0.3), W(b, -o - 0.4, cb + 0.3), W(b, o + 0.4, cb + 0.3), W(a, o + 0.4, ca + 0.3), C.concreteDark);
-        if (wallR) obb(...[a.x - a.nx * o, a.z - a.nz * o, b.x - b.nx * o, b.z - b.nz * o], 0.6, Math.min(a.y, b.y) - 1, Math.max(ca, cb));
-        if (wallL) obb(...[a.x + a.nx * o, a.z + a.nz * o, b.x + b.nx * o, b.z + b.nz * o], 0.6, Math.min(a.y, b.y) - 1, Math.max(ca, cb));
+        if (wallR) obb(...[a.x - a.nx * o, a.z - a.nz * o, b.x - b.nx * o, b.z - b.nz * o], 0.6, Math.min(a.y, b.y) - 1, Math.max(ca, cb), 'tunnel wall');
+        if (wallL) obb(...[a.x + a.nx * o, a.z + a.nz * o, b.x + b.nx * o, b.z + b.nz * o], 0.6, Math.min(a.y, b.y) - 1, Math.max(ca, cb), 'tunnel wall');
         // portals: where the tube opens into a cutting, a headwall from the roof up to the ground
         for (const [s, n, sign] of [[a, i > 0 ? S[i - 1] : null, -1], [b, S[i + 2] || null, 1]]) {
           if (!n || n.cov) continue;
@@ -451,7 +459,7 @@ export function createFreeways({ scene }) {
           const face = sign > 0 ? (p, q, r, t) => L.quad2(p, q, r, t, C.portal) : (p, q, r, t) => L.quad2(p, q, r, t, C.portal);
           face(P(-oo, ce), P(oo, ce), P(oo, top), P(-oo, top));
           // solid above the opening: something on the ground over the tunnel can't drive off the headwall into the cutting
-          obb(s.x - s.nx * oo, s.z - s.nz * oo, s.x + s.nx * oo, s.z + s.nz * oo, 1.0, ce + 0.2, top + 2);
+          obb(s.x - s.nx * oo, s.z - s.nz * oo, s.x + s.nx * oo, s.z + s.nz * oo, 1.0, ce + 0.2, top + 2, 'portal');
           face(P(-oo, s.y - 0.5), P(-o, s.y - 0.5), P(-o, ce), P(-oo, ce));
           face(P(o, s.y - 0.5), P(oo, s.y - 0.5), P(oo, ce), P(o, ce));
           // a dark lintel band and the name plate's strip
@@ -488,7 +496,7 @@ export function createFreeways({ scene }) {
         }
         // the barriers are drive-through (easy on and off from any angle) except along a high deck, where they keep
         // the car from going over the edge; there they are solid from the deck up only
-        if (!noBarrier && Math.min(a.h, b.h) > HIGH_EDGE) obb(bA[0], bA[2], bB[0], bB[2], 0.7, Math.min(a.y, b.y) - 0.4, Math.max(a.y, b.y) + BARRIER_H + 0.2);
+        if (!noBarrier && Math.min(a.h, b.h) > HIGH_EDGE && ![bA, bB, [(bA[0] + bB[0]) / 2, 0, (bA[2] + bB[2]) / 2]].some((q) => deckBetween(q[0], q[2], Math.min(a.y, b.y) - 1.5, Math.max(a.y, b.y) + 1.5, w.wi, 0.3))) obb(bA[0], bA[2], bB[0], bB[2], 0.7, Math.min(a.y, b.y) - 0.4, Math.max(a.y, b.y) + BARRIER_H + 0.2, 'edge barrier');
         // an embankment (raised a little): a solid wall down to the ground (not over a street: it passes under)
         if (!raised && Math.max(a.h, b.h) > 0.05 && !cut && !overStreet && !noBarrier) {
           L.quad2(bA, bB, [bB[0], b.t - 0.2, bB[2]], [bA[0], a.t - 0.2, bA[2]], C.concreteDark);
@@ -496,7 +504,7 @@ export function createFreeways({ scene }) {
         if (raised && Math.max(a.h, b.h) < 4.5 && !overStreet) {
           // a low viaduct end: retaining wall to the ground (an embankment between walls)
           L.quad2([bA[0], a.y - DECK_T, bA[2]], [bB[0], b.y - DECK_T, bB[2]], [bB[0], b.t - 0.2, bB[2]], [bA[0], a.t - 0.2, bA[2]], C.concreteDark);
-          if (Math.min(a.h, b.h) > 1.6) obb(bA[0], bA[2], bB[0], bB[2], 0.7, Math.min(a.t, b.t) - 1, Math.max(a.y, b.y) - DECK_T);
+          if (Math.min(a.h, b.h) > 1.6) obb(bA[0], bA[2], bB[0], bB[2], 0.7, Math.min(a.t, b.t) - 1, Math.max(a.y, b.y) - DECK_T, 'retaining wall');
         }
         // a ramp's foot or end with no join, over a street or not: the hollow between its two retaining walls was open to
         // the end, a square wall end and a dark gap; each side's wall is closed across to the centreline with a face
@@ -519,7 +527,7 @@ export function createFreeways({ scene }) {
           const gA = [a.x + a.nx * wo, a.y - 0.2, a.z + a.nz * wo], gB = [b.x + b.nx * wo, b.y - 0.2, b.z + b.nz * wo];
           L.quad2(gA, gB, [gB[0], hB, gB[2]], [gA[0], hA, gA[2]], C.concrete);
           L.quad2([gA[0], hA, gA[2]], [gB[0], hB, gB[2]], [gB[0] + b.nx * side * 0.4, hB, gB[2] + b.nz * side * 0.4], [gA[0] + a.nx * side * 0.4, hA, gA[2] + a.nz * side * 0.4], C.concreteDark);
-          if (Math.max(a.h, b.h) < -1.6) obb(gA[0], gA[2], gB[0], gB[2], 0.8, Math.min(a.y, b.y) - 1, Math.max(a.t, b.t) + 0.7);
+          if (Math.max(a.h, b.h) < -1.6) obb(gA[0], gA[2], gB[0], gB[2], 0.8, Math.min(a.y, b.y) - 1, Math.max(a.t, b.t) + 0.7, 'cutting wall');
         }
       }
       if (raised) {
@@ -533,6 +541,7 @@ export function createFreeways({ scene }) {
             const off = n === 1 ? 0 : (k ? 1 : -1) * hw * 0.5;
             const px = a.x + a.nx * off, pz = a.z + a.nz * off;
             if (deckBetween(px, pz, a.t - 0.5, a.y - DECK_T - 0.2, w.wi, 1.0)) continue;
+            if (onBridgeRoad(px, pz, ph + 0.5)) continue; // (a pillar must not stand in a Yarra bridge's lanes: js/bridges.js)
             const foot = inWater(px, pz) ? ISLAND_BOUNDS.waterLevel - 1.2 : a.t - 0.5; // (in the river: down into the water)
             L.noLamp = true;
             L.box(px, foot, pz, a.ux, a.uz, ph, ph, a.y - DECK_T, C.concrete);
@@ -590,7 +599,7 @@ export function createFreeways({ scene }) {
       const o = w.hw + 0.7, top = s.cov ? ceilingAt(s) : s.t + 0.7, cell = cellOf(s.x, s.z);
       const P = (off, y) => [s.x + s.nx * off, y, s.z + s.nz * off];
       (s.cov ? cell.glow : cell.lit).quad2(P(-o, s.y - 0.3), P(o, s.y - 0.3), P(o, top), P(-o, top), C.portal);
-      obb(s.x - s.nx * o, s.z - s.nz * o, s.x + s.nx * o, s.z + s.nz * o, 1.2, s.y - 1, top);
+      obb(s.x - s.nx * o, s.z - s.nz * o, s.x + s.nx * o, s.z + s.nz * o, 1.2, s.y - 1, top, 'tunnel end');
     }
   }
 
@@ -607,7 +616,7 @@ export function createFreeways({ scene }) {
       const dir = Math.sign((s.x - n.x) * s.ux + (s.z - n.z) * s.uz) || 1;
       const e = (off, y) => { const q = P(off, y); q[0] += s.ux * dir * 0.02; q[2] += s.uz * dir * 0.02; return q; };
       cell.lit.quad2(e(-o, s.t - 0.5), e(o, s.t - 0.5), e(o, s.y + BARRIER_H), e(-o, s.y + BARRIER_H), C.concreteDark);
-      obb(s.x - s.nx * o, s.z - s.nz * o, s.x + s.nx * o, s.z + s.nz * o, 0.8, s.t - 1, s.y + BARRIER_H + 0.2);
+      obb(s.x - s.nx * o, s.z - s.nz * o, s.x + s.nx * o, s.z + s.nz * o, 0.8, s.t - 1, s.y + BARRIER_H + 0.2, 'abutment');
     }
   }
 
@@ -640,8 +649,11 @@ export function createFreeways({ scene }) {
           cell.quad2(P(a, iA, a.y - DECK_T), P(a, oA, a.y - DECK_T), P(b, oB, b.y - DECK_T), P(b, iB, b.y - DECK_T), C.concrete);
           cell.quad2(P(a, oA, a.y - DECK_T), P(a, oA, a.y), P(b, oB, b.y), P(b, oB, b.y - DECK_T), C.concreteDark);
           const e0 = P(a, oA + side * 0.2, a.y), e1 = P(b, oB + side * 0.2, b.y);
-          cell.quad2(e0, e1, [e1[0], e1[1] + BARRIER_H, e1[2]], [e0[0], e0[1] + BARRIER_H, e0[2]], C.concrete);
-          if (Math.min(a.h, b.h) > HIGH_EDGE) obb(e0[0], e0[2], e1[0], e1[2], 0.7, Math.min(a.y, b.y) - 0.4, Math.max(a.y, b.y) + BARRIER_H + 0.2);
+          // (no barrier where the slanted edge lies on another way's deck: the Bolte's carriageways overlap over the median, and the
+          // wedge's barrier and its collider stood across the neighbour's inner lane)
+          const onOther = [e0, e1, [(e0[0] + e1[0]) / 2, 0, (e0[2] + e1[2]) / 2]].some((q) => deckBetween(q[0], q[2], Math.min(a.y, b.y) - 1.5, Math.max(a.y, b.y) + 1.5, w.wi, 0.3));
+          if (!onOther) cell.quad2(e0, e1, [e1[0], e1[1] + BARRIER_H, e1[2]], [e0[0], e0[1] + BARRIER_H, e0[2]], C.concrete);
+          if (!onOther && Math.min(a.h, b.h) > HIGH_EDGE) obb(e0[0], e0[2], e1[0], e1[2], 0.7, Math.min(a.y, b.y) - 0.4, Math.max(a.y, b.y) + BARRIER_H + 0.2, 'wedge barrier');
         }
       }
     }

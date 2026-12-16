@@ -5,7 +5,7 @@ const { chromium } = require('playwright');
 (async () => {
   const [out, ...views] = process.argv.slice(2);
   const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
-  const ctx = await b.newContext({ viewport: { width: 960, height: 600 } });
+  const ctx = await b.newContext({ viewport: { width: 960, height: 600 }, deviceScaleFactor: 1 });
   if (process.env.DISK) await require('./disk-route.cjs')(ctx, process.env.PORT || 8765); // (no web server: files from disk)
   const p = await ctx.newPage();
   const errs = []; p.on('pageerror', (e) => errs.push(e.message.slice(0, 160)));

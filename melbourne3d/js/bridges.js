@@ -394,10 +394,10 @@ function buildBridge(F, others, C) {
   const { spec, ax, az, ux, uz, s0, s1, half, toWorld, waterStart: w0, waterEnd: w1 } = F;
   const len = s1 - s0, mid = (s0 + s1) / 2;
   // the stretches of each side's railing line that aren't on another deck (where two pieces of a bridge overlap)
-  const railRuns = (o) => {
+  const railRuns = (o, margin = -0.2) => {
     const runs = [];
     let start = null;
-    const clear = (s) => { const p = toWorld(o, s); return !others.some((b) => onDeck(b, p.x, p.z, -0.2)); };
+    const clear = (s) => { const p = toWorld(o, s); return !others.some((b) => onDeck(b, p.x, p.z, margin)); };
     for (let s = s0 + 0.3; s <= s1 - 0.3 + 1e-6; s += 0.5) {
       if (clear(s)) { if (start === null) start = s; } else if (start !== null) { runs.push([start, s - 0.5]); start = null; }
     }
@@ -552,7 +552,8 @@ function buildBridge(F, others, C) {
 
   // the railings are solid: an oriented box along each stretch of railing, 1 m thick, its inner face on the balustrade
   const colliders = [];
-  for (const side of [-1, 1]) for (const [r0, r1] of railRuns(side * (half + 0.22))) {
+  // (kept 1.2 m clear of any other deck: where two pieces of a bridge overlap at a bend, a railing's end used to stand in the other's lanes)
+  for (const side of [-1, 1]) for (const [r0, r1] of railRuns(side * (half + 0.62), 1.2)) {
     const o = side * (half + 0.62), sc = (r0 + r1) / 2;
     const c = toWorld(o, sc);
     const hz = (r1 - r0) / 2, hx = 0.5;
