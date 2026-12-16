@@ -95,7 +95,7 @@ export function createWanted({ scene, controllerManager, trafficSystem, voices =
   /** A store alarm / chop-shop heat: at least `n` stars at once (no witness needed). Honours Police OFF, jobs and cut scenes */
   function alarm(n) {
     if (cinematic() || !settings.get('police') || missionSystem?.onJob) return;
-    heat = Math.max(heat, STAR_AT[n - 1] || 0);
+    heat = Math.max(heat, (STAR_AT[n - 1] || 0) + 3); // (a margin: the heat starts draining at once)
     raise(0);
   }
   function raise(add) {
