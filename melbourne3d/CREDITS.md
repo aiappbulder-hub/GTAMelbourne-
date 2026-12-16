@@ -284,3 +284,5 @@ Not used: Highvale's facade atlas (`architecture/facades.png`, Japanese shop sig
   MIT notice: Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files, to
   deal in the Software without restriction, subject to the copyright notice and this permission notice being included in copies or substantial
   portions of the Software. The Software is provided "as is", without warranty of any kind.
+
+- Leonida (https://github.com/bridgemind/leonida, MIT, BridgeMind): pedestrian types, reactions and phone-call witness idea in `js/ped-brains.js` (re-implemented as plain JS, no code copied verbatim).

@@ -89,8 +89,8 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 
   // screenshot: Bourke St Mall by day
   if (PREFIX) {
-    const bs = await p.evaluate(() => { const l = __city.cameraSystem && null; return null; });
-    await p.evaluate(() => { const c = window.__city; c.teleportTo && c.teleportTo('bourke'); });
+    await p.evaluate(async () => { const m = await import('/melbourne3d/js/melbourne-config.js'); const l = m.TELEPORT_LOCATIONS.bourke; __city.gameplay.leaveCarNow(); __city.teleportTo(l.x, l.z, l.heading); });
+    await p.evaluate(() => document.querySelector('[data-mode="person"]')?.click());
     await p.waitForTimeout(7000);
     await p.screenshot({ path: `${PREFIX}-bourke.png` });
   }

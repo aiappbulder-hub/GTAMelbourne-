@@ -450,6 +450,13 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
   - Cut-scene lines carry a mood (angry, excited, self-assured, cool), with listening, nods and shrugs.
   - Givers phone, wave and wait at their markers.
   - The crowd waits, texts, looks round and takes turns in conversation.
+
+- **Pedestrian types and reactions (`js/ped-brains.js`)**: each placed pedestrian gets a type by where and when it spawns
+  (joggers on the Tan and river paths, tourists at Fed Square and Southbank who stop for photos, elderly, CBD workers by day,
+  clubbers on Chapel St and King St at night, dealers in the laneways at night). Aiming a drawn gun at someone nearby makes
+  them cower with hands up; gunfire, blasts and the player's car crashes send people running; about 10% of witnesses stop and
+  phone the police (`wanted.witnessCall`, a delayed report); dealers, and one in four others, fight back when punched.
+  Updates are staggered (1/6 of the crowd per frame). Test: `tools/melbourne/test-ped-brains.cjs`.
   - The player looks about when idle and cheers on passing a job.
 - **The Albert Park Grand Prix** (`js/race.js`): two laps against five AI cars on the real circuit.
   - Start it from the Jobs list or the blue marker in the pits. There's a grid and a 3-2-1 countdown.
