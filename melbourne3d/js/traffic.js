@@ -2368,6 +2368,8 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
     peds: pedestrianSystem.peds,
     killPed: pedestrianSystem.kill,
     scarePeds: pedestrianSystem.scare,
+    setPedSpawnListener: pedestrianSystem.setSpawnListener,
+    pedClock: () => pedestrianSystem.clock,
     talkToPed: pedestrianSystem.talk,
     /** fn(ped, byPlayersCar, speed) is called when a car knocks a pedestrian down */
     setPedHitListener: pedestrianSystem.setHitListener,

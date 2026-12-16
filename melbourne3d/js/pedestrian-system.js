@@ -171,6 +171,7 @@ function createPedestrianSystem(network, { player, nearEdges, nearSignals, mayCr
   }
 
   // Try crosswalks first for crossing pedestrians, then fall back to sidewalks if no suitable crossing fits.
+  let spawnListener = null;
   function spawnPed(p, rMin, rMax, protectView) {
     p.dead = false;
     p.fleeUntil = 0;
@@ -241,6 +242,8 @@ function createPedestrianSystem(network, { player, nearEdges, nearSignals, mayCr
       p.rig.placed = false; // stands afresh where it now is
       p.placed = true;
       if (crosswalk) atCurb(p);
+      p.cowerUntil = 0;
+      if (spawnListener) spawnListener(p);
       return true;
     }
     return false;
@@ -461,7 +464,7 @@ function createPedestrianSystem(network, { player, nearEdges, nearSignals, mayCr
     let vMax = avoiding ? p.avoidSpeed : p.pause > 0 || p.conversation ? 0 : p.speed;
     // the player's game (js/gameplay.js): running away from gunfire, standing to talk
     if (clock < p.fleeUntil) vMax = Math.max(vMax, p.fleeSpeed);
-    if (clock < p.talkUntil || clock < p.activityUntil) vMax = 0;
+    if (clock < p.talkUntil || clock < p.activityUntil || clock < (p.cowerUntil || 0)) vMax = 0;
     // chatting people walk the last bit to 1.2 m from the others, slowly
     let chatMove = 0;
     if (p.conversation && p.chatT === p.chatT && !dodging && !diving) {
@@ -790,6 +793,7 @@ function createPedestrianSystem(network, { player, nearEdges, nearSignals, mayCr
     rig.wantLean = p.activity === 'lean' && still ? 1 : 0;
     rig.sweep = p.conversation && p.conversation.members.length > 2 ? 0.55 : 0.3;
     rig.wantLook = 0;
+    rig.wantHands = !p.dead && clock < (p.cowerUntil || 0) ? 1 : 0;
     if (partner) {
       rig.wantLook = 1;
       rig.lookAt = -p.chatYaw * 0.9; // the head back towards them
@@ -1033,6 +1037,9 @@ function createPedestrianSystem(network, { player, nearEdges, nearSignals, mayCr
 
   return {
     peds, meshes: pedCrowd.meshes, update, kill, scare, talk, carContact, setHitListener: (fn) => { hitListener = fn; },
+    /** fn(ped) runs each time a pedestrian is placed afresh (js/ped-brains.js gives it a type) */
+    setSpawnListener: (fn) => { spawnListener = fn; },
+    get clock() { return clock; },
     /** fn(line, ped) is called when the player stands near a chat and might overhear it */
     setOverheardListener: (fn) => { overheardListener = fn; },
     debug: { forceChat, forceActivity }
