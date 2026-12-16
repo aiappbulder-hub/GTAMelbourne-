@@ -20,9 +20,9 @@ import { settings } from './settings.js';
 import { WantedMachine } from './wanted-machine.js';
 import { createRoadIndex, patrolRoute } from './police-search.js';
 import { polygonContains } from './building-collision.js';
+import { dispatchFor } from './police-dispatch.js';
 
 const STAR_AT = [5, 25, 45, 65, 85]; // the heat for 1 to 5 stars
-const UNITS = [0, 1, 2, 3, 4, 4];
 const HEAT = { shot: 8, kill: 24, hit: 24, carjack: 16, theft: 6, robbery: 20, cop: 30 }; // (cop: an officer killed: always seen, three stars at least)
 const WITNESS_PEOPLE = 45, WITNESS_COP = 55;
 
@@ -262,7 +262,7 @@ export function createWanted({ scene, controllerManager, trafficSystem, voices =
       raise(r.heat);
     }
     // the units the level calls for
-    const want = UNITS[stars];
+    const want = dispatchFor(stars).cars;
     if (units.length < want) { spawnWait += dt; if (spawnUnit()) spawnWait = 0; } else spawnWait = 0;
     if (units.length > want) dismiss(units.pop());
     // sight: every quarter second; a sighting counts for a second

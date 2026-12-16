@@ -10,10 +10,10 @@
 import * as THREE from 'three/webgpu';
 import { createPursuer } from './pursuit.js';
 import { createRoadIndex } from './police-search.js';
-import { QUALITY, IS_MOBILE } from './quality.js';
+import { dispatchFor } from './police-dispatch.js';
 
 export const ROADBLOCK_TUNING = {
-  minStars: 3,
+  minStars: 3, // (the dispatch table, js/police-dispatch.js, decides how many; this is the floor)
   ahead: [140, 220], // metres ahead of the player the block goes
   stale: 260, // metres from the player: pulled up
   retryEvery: 14, // seconds between tries
@@ -27,8 +27,8 @@ export function createRoadblocks({ scene, controllerManager, trafficSystem, want
   const roads = trafficSystem.network ? createRoadIndex(trafficSystem.network) : null;
   const blocks = [];
   let cooldown = 6;
-  const maxBlocks = (stars) => (QUALITY === 'high' && !IS_MOBILE && stars >= 5 ? 2 : 1);
-  const officersPer = QUALITY === 'low' || IS_MOBILE ? 1 : 2; // (a phone: one officer a block)
+  const maxBlocks = (stars) => dispatchFor(stars).roadblocks;
+  const officersPer = dispatchFor(0).officersPerBlock; // (a phone or Low: one officer a block)
   const stripMat = new THREE.MeshStandardNodeMaterial({ color: 0x25272b, roughness: 0.7, metalness: 0.5 });
   const spikeMat = new THREE.MeshStandardNodeMaterial({ color: 0xc9ced4, roughness: 0.35, metalness: 0.9 });
   const coneGeo = new THREE.ConeGeometry(0.06, 0.2, 5);

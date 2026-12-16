@@ -20,6 +20,7 @@ import * as THREE from 'three/webgpu';
 import { lightbarActive } from './cars.js';
 import { setPoliceHalos } from './rcc-police.js';
 import { settings } from './settings.js';
+import { dispatchFor } from './police-dispatch.js';
 
 const CLASSIC = typeof location !== 'undefined' && new URLSearchParams(location.search).has('classic');
 // (on foot both are the sergeant's body: the constable's is a skirt and strappy heels, wrong for an officer running after you)
@@ -257,7 +258,7 @@ export function createPolice({ scene, controllerManager, wanted, gameplay, missi
     const stars = wanted.stars;
     for (const u of wanted.units) {
       dress(u.p);
-      if (stars >= 2 && !crews.has(u) && u.p.root && u.p.active && !u.p.leaving && crews.size < 2) {
+      if (stars >= 2 && !crews.has(u) && u.p.root && u.p.active && !u.p.leaving && crews.size < dispatchFor(stars).crews) {
         const d = u.p.distance();
         u.stopT = u.p.speed < 1.2 ? (u.stopT || 0) + dt : 0;
         if ((d < tuning.dismountDist && u.stopT > 0.8) || (u.stopT > 4 && d < 90)) spawnCrew(u);
