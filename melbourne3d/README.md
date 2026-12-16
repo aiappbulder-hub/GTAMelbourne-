@@ -322,9 +322,23 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
 - **Police and the wanted level** (`js/wanted.js`): shoot someone, run someone down, take a car or hold someone up and you
   get stars (up to 5). A person or a police car that sees it counts at once (a police car seeing it is two stars). If
   nobody is around, it is reported a few seconds later anyway. One police car per star (four at most) spawns well back on
-  the route you drove and follows it with a siren; they are solid, you can't drive through them. Lose them (stay
-  230 m clear for 10 s), cool off, or get BUSTED (stopped with a police car within 16 m for 2.5 s: 12% of your cash).
-  There are twice as many police cars in the traffic.
+  the route you drove and follows it with a siren; they are solid, you can't drive through them. Cool off, or get
+  BUSTED (stopped with a police car within 16 m for 2.5 s: 12% of your cash). There are twice as many police cars in
+  the traffic.
+  **Searching** (`js/wanted-machine.js`, a pure state machine ported from Leonida, tested by
+  `tools/melbourne/test-wanted-machine.cjs`): when no police car, officer or patrol car has a clear line to you (buildings
+  block it; 90 m for cars, 60 m on foot) for 3 s, the wanted level goes from *active* to *searching*. The stars flash with
+  SEARCHING under them, and a dashed red and blue circle on the radar and the full map grows from where you were last
+  seen (40 m plus 8 a star, growing 8 m/s up to 140 m plus 40 a star). The cars stop following you and patrol the roads
+  to and round the circle (`js/police-search.js`, the traffic's road network); officers on foot go back to their cars.
+  Stay unseen for 15 s plus 8 s a star (1.5 times longer while hiding inside the circle) and you lose them. Seen again:
+  back to active. An unwitnessed report starts as *responding* (circle on the scene). This replaces the old "230 m for 10 s" rule.
+  **Roadblocks** (`js/roadblock.js`): at three stars or more, while a car chase is active, two police cars park across
+  the road 140-220 m ahead of you with a gap between them, a spike strip lies across the whole road a few metres before
+  them and an officer or two stand behind (they shoot at three stars; killing one is a crime). Drive over the strip and
+  the tyres pop for two minutes (`car.flat`, `js/controllers.js`: half the top speed and grip, weaker brakes, the car
+  shimmies); the respray or the end of the chase fixes them. One block at a time (two at five stars on High; one officer a
+  block on Low and phones); pulled up when you are 260 m away. Test: `tools/melbourne/test-police-search.cjs`.
   Police cars in a chase keep apart: one behind another brakes for it, the side and front cars steer clear of each
   other, and a new unit never spawns on top of one already there (`tools/melbourne/test-police-spacing.cjs`).
 - **Traffic spread** (`js/traffic.js`): traffic is light by design: about a fifth of the fleet is out at once, at most two cars per road segment, two buses, and only on main roads (wide, two-lane or avenue edges): narrow streets stay empty. The Yarra bridges (Princes, Queens, Spencer St, Swan St, Punt Rd, Charles Grimes) are rebuilt in `js/road-network.js` as two-way roads joined to the network (or with a turn-round loop at an end), so cars cross them (`tools/melbourne/test-bridge-traffic.cjs`). Cars are kept within 400 m of the camera and put back (recycled) when they fall

@@ -215,6 +215,13 @@ export function createPursuer({ scene, controllerManager, traffic = () => null, 
     const last = trail.length ? trail[trail.length - 1] : pos;
     if (!searching && Math.hypot(p.x - last.x, p.z - last.z) >= CRUMB && (!crumbOk || crumbOk(p.x, p.z))) trail.push({ x: p.x, y: p.y, z: p.z });
     if (!car) return;
+    if (searching) { // (searching cars share road waypoints: keep them from stacking up where their trails end)
+      for (const o of LIVE) {
+        if (o === me) continue;
+        const dx = pos.x - o.pos.x, dz = pos.z - o.pos.z, d = Math.hypot(dx, dz);
+        if (d < 10) { if (d < 0.05) pos.x += 0.2; else { const k = (10 - d) * 3 * dt; pos.x += (dx / d) * k; pos.z += (dz / d) * k; } }
+      }
+    }
     if (!searching && roleDrive(dt)) return;
     // how fast: its top speed, less for a bend ahead, less again if it's caught up or there's a car in front
     const bend = bendAhead(Math.max(20, v * 1.6));

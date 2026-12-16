@@ -59,7 +59,12 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   // the units drive to the circle on the roads: let them run, then look at the minimap
   await step(10);
   await p.waitForTimeout(500);
-  await p.screenshot({ path: SHOTS + '/police-search-minimap.png' });
+  // (for the picture: stand just outside the circle's edge on the road, so the ring shows on the radar)
+  await p.evaluate(() => { const c = __city.wanted.searchCircle(), e = __city.controllerManager.getActiveEntity(); if (c) { e.position.x = c.x + c.r * 0.9; e.position.z = c.z; e.heading = -Math.PI / 2; } });
+  await p.waitForTimeout(1500);
+  log('picture state', JSON.stringify(await p.evaluate(() => { const d = __city.wanted.debug(); return { s: d.state, c: d.circle }; })));
+  await p.screenshot({ path: SHOTS + '/police-search-minimap.png', clip: { x: 0, y: 60, width: 400, height: 300 } });
+  await p.evaluate(() => { const e = __city.controllerManager.getActiveEntity(); e.position.x = -701; e.position.z = 4960; });
   const mm = await p.evaluate(() => __city.wanted.units.map((u) => ({ s: u.p.searching, t: u.p.trailCount })));
   log('units searching', JSON.stringify(mm), JSON.stringify(await p.evaluate(() => __city.wanted.debug())).slice(0, 500));
   ok(mm.length === 0 || mm.every((u) => u.s), 'every unit is in search mode');
