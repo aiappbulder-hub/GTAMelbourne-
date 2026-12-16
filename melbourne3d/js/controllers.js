@@ -35,6 +35,7 @@ import { stepHighvale } from './highvale-handling.js';
 import { settings } from './settings.js';
 import { trackHeight, ALBERT_PARK } from './race-track.js';
 import { terrainHeight } from './terrain.js';
+import { PARKOUR, floorUnder, setContactFn } from './parkour.js';
 
 // Player models, animation and movement for walking, driving, cycling and flying.
 
@@ -218,6 +219,8 @@ function createVicLicensePlateTexture() {
   return tex;
 }
 
+setContactFn((...a) => buildingContact(...a));
+
 class ThirdPersonControllerManager {
   constructor(scene, colliders = []) {
     this.scene = scene;
@@ -231,6 +234,7 @@ class ThirdPersonControllerManager {
       left: false,
       right: false,
       up: false,
+      jump: false, // on foot: Space, gamepad A, the touch JUMP button (Space stays the handbrake in a car and up when flying)
       down: false,
       sprint: false,
       nitro: false // N2O in a car: Shift (the same key as sprint on foot), the touch N2O button, a gamepad button
@@ -290,22 +294,26 @@ class ThirdPersonControllerManager {
       right: ['KeyD', 'ArrowRight'],
       up: ['Space', 'KeyE'],
       down: ['KeyQ', 'KeyC'],
-      sprint: ['ShiftLeft', 'ShiftRight']
+      sprint: ['ShiftLeft', 'ShiftRight'],
+      jump: ['Space']
     };
-    const actionsByCode = new Map(Object.entries(bindings).flatMap(([action, codes]) => codes.map((code) => [code, action])));
+    const actionsByCode = new Map();
+    for (const [action, codes] of Object.entries(bindings)) for (const code of codes) actionsByCode.set(code, [...(actionsByCode.get(code) || []), action]);
     this._pressedCodes = new Set();
     this._keyboardKeys = {};
     this._touchKeys = {};
     this._gamepadKeys = {};
 
     const onKey = (e, isDown) => {
-      const action = actionsByCode.get(e.code);
-      if (!action || (isDown && isTypingInField(e))) return;
+      const actions = actionsByCode.get(e.code);
+      if (!actions || (isDown && isTypingInField(e))) return;
       if (isDown) this._pressedCodes.add(e.code);
       else this._pressedCodes.delete(e.code);
       // Releasing one binding must not cancel another key held for the same action.
-      this._keyboardKeys[action] = bindings[action].some((code) => this._pressedCodes.has(code));
-      this._blendInput(action);
+      for (const action of actions) {
+        this._keyboardKeys[action] = bindings[action].some((code) => this._pressedCodes.has(code));
+        this._blendInput(action);
+      }
     };
 
     window.addEventListener('keydown', (e) => onKey(e, true));
@@ -1243,9 +1251,9 @@ class ThirdPersonControllerManager {
         d = Math.atan2(Math.sin(d), Math.cos(d));
         const sp = Math.abs(p.speed);
         // momentum: the faster you go the wider you turn (10 rad/s from a stand, 3 at a sprint: a ~3 m arc)
-        let turnRate = 10 - 7 * Math.min(1, sp / SPRINT); // rad/s
+        let turnRate = p.airborne ? PARKOUR.airTurn : 10 - 7 * Math.min(1, sp / SPRINT); // rad/s (a little air control)
         // a sharp reverse at a run: plant the feet and brake (skid), then pivot round once slow, rather than spinning on the spot
-        if (Math.abs(d) > 2.0 && sp > 3.2) p._skid = true;
+        if (Math.abs(d) > 2.0 && sp > 3.2 && !p.airborne) p._skid = true;
         if (p._skid && (sp < 1.4 || Math.abs(d) < 1.2)) p._skid = false;
         if (p._skid) { turnRate = 0.6; targetSpeed = 0; }
         else if (sp < 2) turnRate = 12; // (the pivot: slow, the body swings round quickly)
@@ -1254,6 +1262,7 @@ class ThirdPersonControllerManager {
         if (!p._skid && Math.abs(d) > 1.6) targetSpeed *= 0.35;
       }
     } else p._skid = false;
+    if (p.airborne && mag <= 0.05) targetSpeed = Math.abs(p.speed); // (no input in the air: the momentum carries on)
     if (this.aiming) {
       let d = this.aimYaw - p.heading;
       d = Math.atan2(Math.sin(d), Math.cos(d));
@@ -1263,7 +1272,7 @@ class ThirdPersonControllerManager {
     const speedUp = targetSpeed > cur;
     // Weight: a quick first step (7 m/s/s), then the push fades as the legs come up to speed (about 1 s to a jog, 2 to a full
     // sprint); stopping takes a couple of slowing steps (10 m/s/s, a sprint stops in ~4 m), a skid bites harder. Aiming stays snappy
-    const rate = this.aiming ? (speedUp ? 9 : 13) : speedUp ? 7 - 4.2 * Math.min(1, cur / SPRINT) : p._skid ? 15 : 10;
+    const rate = p.airborne ? PARKOUR.airAccel : this.aiming ? (speedUp ? 9 : 13) : speedUp ? 7 - 4.2 * Math.min(1, cur / SPRINT) : p._skid ? 15 : 10;
     const next = cur + Math.max(-rate * dt, Math.min(rate * dt, targetSpeed - cur));
     p.speed = next;
     let dirX = Math.sin(p.heading), dirZ = Math.cos(p.heading);
@@ -1272,17 +1281,56 @@ class ThirdPersonControllerManager {
     p.position.z += dirZ * p.speed * dt;
     this.resolveHorizontalCollision(p.position, 0.42);
 
-    const groundY = this.getGroundHeight(p.position.x, p.position.z, 'person', p.position.y);
-    if (this.keys.up && p.position.y <= groundY + 0.02 && !this.aiming) {
-      p.verticalVel = 4.6;
-    }
-    p.verticalVel -= 14.5 * dt;
-    p.position.y += p.verticalVel * dt;
-    if (p.position.y < groundY) {
-      p.position.y = groundY;
-      p.verticalVel = 0;
-    }
+    this.updatePersonVertical(dt);
   }
+
+  // Jump / gravity / landing (jump, vault and climb: js/parkour.js). Tunables live in PARKOUR (js/parkour.js).
+  updatePersonVertical(dt) {
+    const p = this.entities.person;
+    const groundY = this.getGroundHeight(p.position.x, p.position.z, 'person', p.position.y);
+    const floor = floorUnder(this, p, groundY);
+    const onGround = p.position.y <= floor + 0.02 && p.verticalVel <= 0.01;
+    const jumpHeld = !!this.keys.jump;
+    const pressed = jumpHeld && !p._jumpHeld;
+    p._jumpHeld = jumpHeld;
+    if (pressed) p._jumpBuf = PARKOUR.jumpBuffer;
+    else p._jumpBuf = Math.max(0, (p._jumpBuf || 0) - dt);
+    if (p._jumpBuf > 0 && onGround && !this.aiming && !this.jumpBlocked()) {
+      p.verticalVel = Math.sqrt(2 * PARKOUR.gravity * PARKOUR.jumpHeight);
+      p._jumpBuf = 0;
+    }
+    // exact ballistic step, so the apex is the configured height at any frame rate
+    const v0 = p.verticalVel;
+    p.verticalVel = v0 - PARKOUR.gravity * dt;
+    p.position.y += v0 * dt - 0.5 * PARKOUR.gravity * dt * dt;
+    if (p.position.y < floor) {
+      const impact = -p.verticalVel;
+      p.position.y = floor;
+      p.verticalVel = 0;
+      if (impact > 1) this.onPersonLanded(impact);
+    }
+    p.airborne = p.position.y > floor + 0.05;
+  }
+
+  // No jumping in cut scenes, rooms' scripted walks, or while a sequence holds the player (seated, getting in)
+  jumpBlocked() {
+    if (this.noJump) return true;
+    const cl = document.body.classList;
+    return cl.contains('cinematic') || cl.contains('in-room') || !!this.jumpGate?.() || !!this.entities.person.move;
+  }
+
+  // A landing: `impact` m/s downward. Falls over ~4 m stumble, over ~8 m hurt (never fatal: 5 hp at least left)
+  onPersonLanded(impact) {
+    const p = this.entities.person;
+    const drop = impact * impact / (2 * PARKOUR.gravity);
+    p.landImpact = impact;
+    if (drop > PARKOUR.stumbleDrop) {
+      p.stumble = PARKOUR.stumbleTime;
+      p.speed *= 0.4;
+    }
+    if (drop > PARKOUR.hurtDrop) this._fallListener?.(Math.min(PARKOUR.maxFallDamage, (drop - PARKOUR.hurtDrop) * PARKOUR.damagePerMetre), drop);
+  }
+  setFallListener(fn) { this._fallListener = fn; }
 
   updateCar(dt) {
     // the car's handling: its own (the sports car, js/gameplay.js) or the standard set

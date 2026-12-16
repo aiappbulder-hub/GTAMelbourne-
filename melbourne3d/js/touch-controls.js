@@ -142,7 +142,8 @@ class TouchControls {
     const pressed = held.some((pointer) => pointer.button === button);
     button.classList.toggle('is-pressed', pressed);
     button.setAttribute('aria-pressed', String(pressed));
-    this.controller.setTouchInput(action, held.some((pointer) => pointer.action === action) ? 1 : 0);
+    const target = action === 'up' && this.controller.activeMode === 'person' ? 'jump' : action; // on foot the button is JUMP (climbs too)
+    this.controller.setTouchInput(target, held.some((pointer) => pointer.action === action) ? 1 : 0);
   }
 
   releaseButton(pointerId) {

@@ -162,7 +162,8 @@ class GamepadControls {
     this.controller.setGamepadInput('backward', Math.max(0, -drive));
     this.controller.setGamepadInput('left', Math.max(0, -movement.x));
     this.controller.setGamepadInput('right', Math.max(0, movement.x));
-    this.controller.setGamepadInput('up', mode === 'person' ? Number(Boolean(held(0))) : Math.max(0, vertical));
+    this.controller.setGamepadInput('up', mode === 'person' ? 0 : Math.max(0, vertical));
+    this.controller.setGamepadInput('jump', mode === 'person' ? Number(Boolean(held(0))) : 0); // A / Cross: jump (and climb) on foot
     this.controller.setGamepadInput('down', Math.max(0, -vertical));
     this.controller.setGamepadInput('nitro', mode === 'car' ? Number(Boolean(held(2))) : 0); // X / Square
     const zoom = Number(Boolean(held(13))) - Number(Boolean(held(12)));

@@ -1579,6 +1579,10 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     else cast?.flinch?.();
     if (hp <= 0) die();
   }
+  // a long fall hurts (js/parkour.js: nothing under 8 m) but never kills: it leaves at least 5 hp
+  cm.setFallListener?.((dmg) => hurtPlayer(Math.min(dmg, Math.max(0, hp + shield - 5))));
+  // no jumping or climbing while a sequence holds the player (getting into a car, dying)
+  cm.jumpGate = () => !!(seq || approach || halted || dying);
   function die() {
     const onJob = !!missionSystem?.onJob;
     if (cm.activeMode === 'car') leaveCarNow();
