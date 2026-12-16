@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeBuilder, signTexture } from './interiors.js';
 import { makeSwingDoor, doorwayTexture } from './door-scene.js';
+import { Blackjack, Shoe, SUIT_SYMBOL, RANKS, SUITS, isRed, handValue } from './casino-rules.js';
 
 const PROP_BASE = new URL('../assets/casino/', import.meta.url).href;
 
@@ -175,16 +176,10 @@ function carpetTexture() {
 }
 
 // ---- cards ---------------------------------------------------------------------------------------------------------
-const SUITS = ['♠', '♥', '♦', '♣'], RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
-const draw = () => ({ r: RANKS[Math.floor(Math.random() * 13)], s: SUITS[Math.floor(Math.random() * 4)] }); // (an eight-deck shoe is near enough to this)
-const bjValue = (hand) => {
-  let v = 0, aces = 0;
-  for (const c of hand) { if (c.r === 'A') { v += 11; aces++; } else v += ['J', 'Q', 'K'].includes(c.r) ? 10 : +c.r; }
-  while (v > 21 && aces) { v -= 10; aces--; }
-  return v;
-};
-const bacValue = (hand) => hand.reduce((v, c) => v + (c.r === 'A' ? 1 : ['10', 'J', 'Q', 'K'].includes(c.r) ? 0 : +c.r), 0) % 10;
-const cardHtml = (c) => `<span class="cz-card${c.s === '♥' || c.s === '♦' ? ' red' : ''}">${c.r}${c.s}</span>`;
+// (baccarat's eight decks are near enough to a fresh random card each time; blackjack has a real shoe: js/casino-rules.js)
+const draw = () => ({ rank: RANKS[Math.floor(Math.random() * 13)], suit: SUITS[Math.floor(Math.random() * 4)] });
+const bacValue = (hand) => hand.reduce((v, c) => v + (c.rank === 'A' ? 1 : ['10', 'J', 'Q', 'K'].includes(c.rank) ? 0 : +c.rank), 0) % 10;
+const cardHtml = (c) => `<span class="cz-card${isRed(c) ? ' red' : ''}">${c.rank}${SUIT_SYMBOL[c.suit]}</span>`;
 const BETS = [10, 25, 50, 100, 250, 500, 1000, 5000];
 const POKIE_SYMS = [['🍒', 0.3, 4], ['🍋', 0.25, 8], ['🔔', 0.18, 14], ['⭐', 0.14, 25], ['7', 0.08, 60], ['💎', 0.05, 150]];
 const spinSym = () => { let r = Math.random(); for (const s of POKIE_SYMS) { if ((r -= s[1]) < 0) return s; } return POKIE_SYMS[0]; };
@@ -635,7 +630,7 @@ export function createCasino({ scene, controllerManager, cameraSystem, lightingS
   }
   function closeGame() {
     if (!game) return;
-    if (game.kind === 'blackjack' && game.phase === 'play') { game.msg = ''; } // (walking away from a hand forfeits it)
+    if (game.kind === 'blackjack' && game.phase === 'play') bj.reset(); // (walking away from a hand forfeits it)
     game = null;
     elPanel.hidden = true;
   }
@@ -652,49 +647,44 @@ export function createCasino({ scene, controllerManager, cameraSystem, lightingS
     render();
   }
 
+  // blackjack: the rules are js/casino-rules.js (one 6-deck shoe for every table, reshuffled at 25% penetration); this moves the
+  // money and the panel. The deal takes the bet; a double or a split takes the same again.
+  const BJ_LIMITS = { min: BETS[0], max: BETS[BETS.length - 1] };
+  const shoe = new Shoe(6, Math.random, 0.25);
+  const bj = new Blackjack(BJ_LIMITS, Math.random, shoe);
   function bjDeal() {
     if (!takeBet()) return;
-    game.player = [draw(), draw()]; game.dealer = [draw(), draw()]; game.phase = 'play'; game.msg = '';
-    const pv = bjValue(game.player), dv = bjValue(game.dealer);
-    if (pv === 21 || dv === 21) return bjFinish(true);
+    if (bj.state.phase !== 'betting') bj.reset();
+    const r = bj.deal(bet());
+    game.phase = 'play'; game.msg = r.shuffled ? 'The shoe is shuffled.' : '';
+    if (bj.state.phase === 'settled') return bjSettle();
     render();
   }
-  function bjHit() {
-    game.player.push(draw());
-    const v = bjValue(game.player);
-    if (v > 21) { game.dealerShown = true; return settle(0, `Bust with ${v}.`); }
-    if (v === 21) return bjFinish();
-    render();
-  }
+  function bjAct(fn) { fn(); if (bj.state.phase === 'settled') bjSettle(); else render(); }
+  function bjHit() { if (bj.canHit()) bjAct(() => bj.hit()); }
+  function bjStand() { if (bj.canStand()) bjAct(() => bj.stand()); }
   function bjDouble() {
-    if (money() < bet()) { game.msg = 'Not enough cash to double.'; return render(); }
-    pay(-bet()); game.doubled = true;
-    game.player.push(draw());
-    const v = bjValue(game.player);
-    if (v > 21) { game.dealerShown = true; game.phase = 'done'; game.msg = `Bust with ${v}.  -${fmt(bet() * 2)}`; game.doubled = false; return render(); }
-    bjFinish();
+    if (!bj.canDouble()) return;
+    const extra = bj.activeHand.bet;
+    if (money() < extra) { game.msg = 'Not enough cash to double.'; return render(); }
+    pay(-extra); game.msg = '';
+    bjAct(() => bj.double());
   }
-  function bjFinish(natural = false) {
-    game.dealerShown = true;
-    const stake = game.doubled ? bet() * 2 : bet();
-    game.doubled = false;
-    const pv = bjValue(game.player);
-    const pBJ = natural && game.player.length === 2 && pv === 21, dBJ = game.dealer.length === 2 && bjValue(game.dealer) === 21;
-    if (pBJ || dBJ) {
-      if (pBJ && dBJ) return finishStake(stake, stake, 'Both blackjack: push.');
-      if (pBJ) return finishStake(stake, stake * 2.5, 'Blackjack! Pays 3 to 2.');
-      return finishStake(stake, 0, 'Dealer has blackjack.');
-    }
-    while (bjValue(game.dealer) < 17) game.dealer.push(draw());
-    const dv = bjValue(game.dealer);
-    if (dv > 21) return finishStake(stake, stake * 2, `Dealer busts with ${dv}. You win.`);
-    if (pv > dv) return finishStake(stake, stake * 2, `${pv} beats ${dv}. You win.`);
-    if (pv === dv) return finishStake(stake, stake, `${pv} each: push.`);
-    return finishStake(stake, 0, `Dealer's ${dv} beats your ${pv}.`);
+  function bjSplit() {
+    if (!bj.canSplit()) return;
+    const extra = bj.activeHand.bet;
+    if (money() < extra) { game.msg = 'Not enough cash to split.'; return render(); }
+    pay(-extra); game.msg = '';
+    bjAct(() => bj.split());
   }
-  function finishStake(stake, win, text) {
-    if (win > 0) pay(win);
-    game.msg = text + (win > stake ? `  +${fmt(win - stake)}` : win === stake ? '  (bet back)' : `  -${fmt(stake)}`);
+  const OUTCOME_WORD = { blackjack: 'Blackjack, pays 3 to 2', win: 'win', push: 'push', lose: 'lose', bust: 'bust' };
+  function bjSettle() {
+    const r = bj.resolve(), total = r.hands.reduce((n, h) => n + h.payout, 0), wagered = bj.wagered;
+    if (total > 0) pay(total);
+    const dealer = bj.state.dealer.length === 2 && r.dealerTotal === 21 ? 'Dealer blackjack' : `Dealer ${r.dealerTotal > 21 ? 'busts with ' : ''}${r.dealerTotal}`;
+    const parts = r.hands.map((h, i) => `${r.hands.length > 1 ? `Hand ${i + 1}: ` : ''}${h.total} ${OUTCOME_WORD[h.outcome]}`);
+    const net = total - wagered;
+    game.msg = `${dealer}. ${parts.join('; ')}.  ${net > 0 ? '+' + fmt(net) : net === 0 ? '(bet back)' : '-' + fmt(-net)}`;
     game.phase = 'done';
     render();
   }
@@ -756,7 +746,7 @@ export function createCasino({ scene, controllerManager, cameraSystem, lightingS
   function actions() {
     const k = game.kind, ph = game.phase;
     if (k === 'blackjack') {
-      if (ph === 'play') return [['F', 'Hit', bjHit], ['G', 'Stand', () => bjFinish()], ...(game.player.length === 2 ? [['D', 'Double', bjDouble]] : [])];
+      if (ph === 'play') return [['F', 'Hit', bjHit], ['G', 'Stand', bjStand], ...(bj.canDouble() ? [['D', 'Double', bjDouble]] : []), ...(bj.canSplit() ? [['S', 'Split', bjSplit]] : [])];
       return [['F', ph === 'done' ? 'Deal again' : 'Deal', bjDeal]];
     }
     if (k === 'roulette') {
@@ -771,9 +761,12 @@ export function createCasino({ scene, controllerManager, cameraSystem, lightingS
     if (!game) return;
     const k = game.kind;
     let body = '';
-    if (k === 'blackjack' && game.player) {
-      const dealer = game.dealerShown || game.phase !== 'play' ? game.dealer.map(cardHtml).join('') + ` <b>${bjValue(game.dealer)}</b>` : cardHtml(game.dealer[0]) + '<span class="cz-card">?</span>';
-      body = `<div class="cz-row">Dealer: ${dealer}</div><div class="cz-row">You: ${game.player.map(cardHtml).join('')} <b>${bjValue(game.player)}</b></div>`;
+    if (k === 'blackjack' && game.phase !== 'bet') {
+      const st = bj.state, hide = st.holeHidden && game.phase === 'play';
+      const dealer = hide ? cardHtml(st.dealer[0]) + '<span class="cz-card">?</span>' : st.dealer.map(cardHtml).join('') + ` <b>${handValue(st.dealer).total}</b>`;
+      const res = game.phase === 'done' ? bj.resolve().hands : null;
+      const hands = st.hands.map((h, i) => `<div class="cz-row">${st.hands.length > 1 ? `<span class="cz-bet">${game.phase === 'play' && i === st.active ? '&#9654; ' : ''}Hand ${i + 1} (${fmt(h.bet)})</span> ` : 'You: '}${h.cards.map(cardHtml).join('')} <b>${handValue(h.cards).total}</b>${res ? ` <span class="cz-bet">${OUTCOME_WORD[res[i].outcome]}</span>` : ''}</div>`).join('');
+      body = `<div class="cz-row">Dealer: ${dealer}</div>${hands}`;
     } else if (k === 'baccarat' && game.player) {
       body = `<div class="cz-row">Player: ${game.player.map(cardHtml).join('')} <b>${bacValue(game.player)}</b></div><div class="cz-row">Banker: ${game.banker.map(cardHtml).join('')} <b>${bacValue(game.banker)}</b></div>`;
     } else if (k === 'roulette') {
@@ -782,7 +775,7 @@ export function createCasino({ scene, controllerManager, cameraSystem, lightingS
     } else if (k === 'pokies') {
       const r = game.phase === 'spin' ? (game.shown || game.reels) : game.reels;
       body = r ? `<div class="cz-row cz-reels">${r.map((s) => s[0]).join(' ')}</div>` : '<div class="cz-row">Three of a kind pays up to 150x. Two cherries pay 2x.</div>';
-    } else if (k === 'blackjack') body = '<div class="cz-row">Blackjack pays 3 to 2. The dealer stands on 17.</div>';
+    } else if (k === 'blackjack') body = '<div class="cz-row">Blackjack pays 3 to 2. The dealer stands on 17. Double on two cards, split a pair once (S).</div>';
     else body = '<div class="cz-row">Bet on the Player (evens), the Banker (95 cents in the dollar) or a Tie (8 to 1).</div>';
     elPanel.innerHTML = `<h3>${TITLES[k]}</h3>${body}<div class="cz-row cz-msg">${game.msg || ''}</div>
       <div class="cz-bet">Bet ${fmt(bet())} · cash ${fmt(money())} · ↑/↓ changes the bet · Esc to leave</div><div class="cz-btns"></div>`;
@@ -925,7 +918,9 @@ export function createCasino({ scene, controllerManager, cameraSystem, lightingS
     get inside() { return inside; },
     propsReady,
     get fading() { return !!fade || !!doorScene?.active; },
-    get game() { return game ? { kind: game.kind, phase: game.phase, msg: game.msg } : null; },
+    get game() { return game ? { kind: game.kind, phase: game.phase, msg: game.msg, hands: game.kind === 'blackjack' ? bj.state.hands.length : undefined } : null; },
+    /** The one blackjack shoe (a test queues cards with shoe.force([...])) and the table state */
+    shoe, get blackjack() { return bj.state; },
     /** Where a saved game puts the player when it is saved in here: the street door */
     get exitSpot() { return { x: STAND_OUT.x, y: groundY, z: STAND_OUT.z, heading: STAND_OUT.heading }; },
     get door() { return { ...STAND_OUT, y: groundY }; },
