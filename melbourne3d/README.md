@@ -258,9 +258,16 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
   what they want and where the pink marker is (distance and compass direction). It comes up again if you stand about.
 - **New game** (toolbar): asks first, then wipes cash, progress, choices and the till and starts the story again from
   the intro, on foot by Harbour Esplanade.
-- **Taking a car** (`js/gameplay.js`): you walk to the door, reach for it and sit before you can drive (about 1.3 s).
-  A car with someone in it brakes to a stop, the driver is pulled out, goes down, gets up and runs. Getting out is a
-  short step from the seat. F beside your own car (or one a job left for you) takes that one, not a passing car.
+- **Taking a car** (`js/gameplay.js`, `js/carjack.js`): you walk to the door and, with a driver in it, the car brakes and
+  you carjack it in about 1.8 s: the door is hauled open (the traffic cars have no door node, so it is faked with the
+  hand on the handle and pulling out), both hands go on the driver, a step back as they are yanked out sideways, the
+  door is pulled shut and you sit. F again after the driver is out skips the rest. The driver is thrown on to the road
+  (no fall clip exists, so the fall is procedural with arms flung up), gets up and runs; one in five shoves and shouts
+  at you first. An empty car is the short door-and-sit (1.25 s). Now and then (every 2.5 to 5.5 minutes in free roam,
+  only within 120 m of you, never on a job, in a cut scene or a room) a pedestrian runs up to a car stopped at the
+  lights, does the same jack and drives off; `__city.carjack.debugNpcJack()` forces one. Getting out is a short step
+  from the seat. F beside your own car (or one a job left for you) takes that one, not a passing car.
+  Test: `tools/melbourne/test-carjack.cjs`.
 - **The Bolte and West Gate Bridges** (`js/landmark-bridges.js`, `js/big-bridges.js`): built full size where they
   really stand, and drivable: the freeway decks under them are the real OSM carriageways, lifted by
   `tools/melbourne/build-freeways.mjs` (`BIG_BRIDGES`) to 58 m at the West Gate's middle and 27 m on the Bolte, with no
