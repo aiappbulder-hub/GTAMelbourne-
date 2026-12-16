@@ -347,8 +347,32 @@
   </section>
 
   <script>
-    // the game's version: the newest service-worker cache (sw.js VERSION), shown in the title bar
-    try { caches.keys().then(function (k) { var n = k.map(function (c) { var m = /^gta-melb-v(\d+)$/.exec(c); return m ? +m[1] : 0; }); var v = Math.max.apply(null, n.concat(0)); if (v) document.getElementById('hud-ver').textContent = 'v' + v + ' \u00B7 '; }); } catch (e) {}
+    // The build badge (top left edge, above the toolbar, always shown, phones too): the version this page is running (the service-worker cache it
+    // was served from) and the newest one on the server (sw.js, fetched fresh). If they differ, an older copy is running:
+    // the badge turns amber and a tap reloads into the new build.
+    (function () {
+      var b = document.createElement('div');
+      b.id = 'build-badge';
+      b.style.cssText = 'position:fixed;left:6px;top:2px;z-index:9999;font:600 10px/1 system-ui,sans-serif;padding:3px 6px;border-radius:5px;background:rgba(0,0,0,.6);color:#fff;pointer-events:auto;cursor:default;user-select:none';
+      b.textContent = 'build \u2026';
+      document.body.appendChild(b);
+      function show(running, latest) {
+        var r = running ? 'v' + running : '?', l = latest ? 'v' + latest : null;
+        if (l && running && latest > running) {
+          b.textContent = 'build ' + r + ' \u00B7 ' + l + ' ready: tap to reload';
+          b.style.background = 'rgba(200,120,0,.92)'; b.style.cursor = 'pointer';
+          b.onclick = function () { location.reload(); };
+        } else b.textContent = 'build ' + (l || r);
+        var v = document.getElementById('hud-ver'); if (v) v.textContent = (l || r) + ' \u00B7 ';
+      }
+      var running = 0, latest = 0;
+      var p1 = ('caches' in window) && navigator.serviceWorker && navigator.serviceWorker.controller
+        ? caches.keys().then(function (k) { k.forEach(function (c) { var m = /^gta-melb-v(\d+)$/.exec(c); if (m) running = Math.max(running, +m[1]); }); })
+        : Promise.resolve();
+      var p2 = fetch('./sw.js', { cache: 'no-store' }).then(function (r) { return r.text(); })
+        .then(function (t) { var m = /VERSION = 'v(\d+)'/.exec(t); if (m) latest = +m[1]; }).catch(function () {});
+      Promise.all([p1, p2]).then(function () { show(running || latest, latest); });
+    })();
   </script>
 </body>
 </html>
