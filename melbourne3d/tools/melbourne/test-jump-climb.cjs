@@ -43,6 +43,27 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   });
   log('sprint jump', JSON.stringify(jr));
   ok(jr.dist > 4.5, 'a sprint jump carries the momentum (' + jr.dist.toFixed(1) + ' m)');
+  // 2. synthetic obstacles on open ground: a 0.9 m barrier, a 2 m box, a 4 m wall. (z+ is where heading 0 faces)
+  const obst = await p.evaluate(() => {
+    const cm = T.cm, X = -240.68, Z = -221, g = cm.getGroundHeight(X, Z, 'person');
+    const box = (cx, cz, hx, hz, h) => ({ minX: cx - hx, maxX: cx + hx, minZ: cz - hz, maxZ: cz + hz, minY: g - 1, maxY: g + h, test: true });
+    cm.colliders.push(box(X + 20, Z + 3, 3, 0.2, 0.9), box(X + 40, Z + 3, 3, 1.5, 2.0), box(X + 60, Z + 3, 3, 0.4, 4.0));
+    cm._colliderCells = null; cm.nearColliders(X, Z, 5);
+    const run = (x, front, sprint) => {
+      T.reset(x, Z - 4);
+      let state = 'run'; let maxY = 0; const g0 = T.pe.position.y;
+      for (let i = 0; i < 160; i++) {
+        T.step({ forward: true, sprint, jump: front !== null && T.pe.position.z > Z + front - 0.62 && T.pe.position.z < Z + front - 0.3 }, 1); maxY = Math.max(maxY, T.pe.position.y - g0);
+        if (T.pe.move) state = T.pe.move.kind;
+      }
+      return { state, z: +(T.pe.position.z - Z).toFixed(2), y: +(T.pe.position.y - g).toFixed(2), maxY: +maxY.toFixed(2), perched: !!T.pe.perched };
+    };
+    return { barrier: run(X + 20, null, false), box2: run(X + 40, 1.5, false), wall4: run(X + 60, 2.6, false), g };
+  });
+  log('synthetic', JSON.stringify(obst));
+  ok(obst.barrier.state === 'vault' && obst.barrier.z > 3.8, 'running into a 0.9 m barrier vaults over it: ends beyond (z ' + obst.barrier.z + ')');
+  ok(obst.box2.state === 'climb' && obst.box2.perched && Math.abs(obst.box2.y - 2.0) < 0.1, 'jump at a 2 m box climbs and stands on top (y ' + obst.box2.y + ')');
+  ok(obst.wall4.state === 'run' && obst.wall4.z < 2.6 && obst.wall4.maxY < 1.0, 'a 4 m wall stays blocked (z ' + obst.wall4.z + ')');
   const hb = await p.evaluate(() => { __city.controllerManager.setMode('car'); const c = __city.controllerManager; c.keys.up = true; return !!c.keys.up; });
   ok(hb, 'Space (up) in a car is still the handbrake input');
   ok(errs.length === 0, 'no page errors ' + errs.join('|'));

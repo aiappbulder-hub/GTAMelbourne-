@@ -35,7 +35,7 @@ import { stepHighvale } from './highvale-handling.js';
 import { settings } from './settings.js';
 import { trackHeight, ALBERT_PARK } from './race-track.js';
 import { terrainHeight } from './terrain.js';
-import { PARKOUR, floorUnder, setContactFn } from './parkour.js';
+import { PARKOUR, floorUnder, setContactFn, probe, bodyAhead, startMove, stepMove } from './parkour.js';
 
 // Player models, animation and movement for walking, driving, cycling and flying.
 
@@ -1229,6 +1229,8 @@ class ThirdPersonControllerManager {
   // speed and slows into stops and sharp turns; with a gun drawn it faces the aim and moves at a walk.
   updatePerson(dt) {
     const p = this.entities.person;
+    if (p.move) { stepMove(this, p, dt); return; } // a vault or a climb in progress (js/parkour.js): scripted
+    if (p.stumble > 0) p.stumble = Math.max(0, p.stumble - dt);
     const WALK = 1.7, JOG = 5.4, SPRINT = 9.2; // (a quick jog and a real sprint: the city's blocks are long on foot)
     const fwd = (this.keys.forward || 0) - (this.keys.backward || 0);
     const side = (this.keys.right || 0) - (this.keys.left || 0);
@@ -1279,7 +1281,18 @@ class ThirdPersonControllerManager {
     if (this.aiming && mag > 0.05) { dirX = p._strafeX; dirZ = p._strafeZ; }
     p.position.x += dirX * p.speed * dt;
     p.position.z += dirZ * p.speed * dt;
+    const bx = p.position.x, bz = p.position.z;
     this.resolveHorizontalCollision(p.position, 0.42);
+    // vault / climb: a jump pressed at something, or running into it (probes run only then)
+    if (!p.airborne && !this.aiming && !this.jumpBlocked()) {
+      const pressed = !!this.keys.jump && !p._jumpHeld;
+      const hx = Math.sin(p.heading), hz = Math.cos(p.heading);
+      let plan = null;
+      if (pressed) plan = probe(this, p, hx, hz, mag > 0.05);
+      else if (mag > 0.05 && Math.abs(p.speed) >= PARKOUR.vaultMinSpeed && !p._skid &&
+        (Math.hypot(p.position.x - bx, p.position.z - bz) > 1e-3 || bodyAhead(this, p, hx, hz))) plan = probe(this, p, hx, hz, false);
+      if (plan) { startMove(p, plan); p._jumpHeld = !!this.keys.jump; p._jumpBuf = 0; return; }
+    }
 
     this.updatePersonVertical(dt);
   }
@@ -1289,6 +1302,7 @@ class ThirdPersonControllerManager {
     const p = this.entities.person;
     const groundY = this.getGroundHeight(p.position.x, p.position.z, 'person', p.position.y);
     const floor = floorUnder(this, p, groundY);
+    if (p.stumble > 0 && !p.airborne) p.speed *= Math.max(0, 1 - 2 * dt);
     const onGround = p.position.y <= floor + 0.02 && p.verticalVel <= 0.01;
     const jumpHeld = !!this.keys.jump;
     const pressed = jumpHeld && !p._jumpHeld;

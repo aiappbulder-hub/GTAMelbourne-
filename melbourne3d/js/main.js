@@ -1080,6 +1080,29 @@ async function initApp() {
     window.__city.solids = solids;
     window.__city.tramSystem = tramSystem;
   }
+  // what the player can vault, climb or stand on besides the static colliders (js/parkour.js): stopped traffic cars and buses and the
+  // player's own parked car, as boxes with a height
+  {
+    const HEIGHT = { taxi: 1.45, sedan: 1.45, suv: 1.75, minivan: 1.8, pickup: 1.8, van: 2.1 };
+    const pool = [];
+    controllerManager.obstacleProvider = (x, z, r, out) => {
+      let n = 0;
+      const put = (bx, bz, yaw, hl, hw, h) => {
+        const o = pool[n] || (pool[n] = {});
+        n++;
+        o.x = bx; o.z = bz; o.yaw = yaw; o.halfL = hl; o.halfW = hw; o.h = h; o.base = 0;
+        out.push(o);
+      };
+      for (const list of [trafficSystem.cars, trafficSystem.buses || []]) {
+        for (const v of list) {
+          if (v.driven || !(v.edge || v.parked) || Math.abs(v.x - x) > r || Math.abs(v.z - z) > r || Math.abs(v.speed) > 2.5 || n > 30) continue;
+          put(v.x, v.z, Math.atan2(v.tx, v.tz) + (v.yawOffset || 0), v.halfL || v.half, v.halfWidth, v.bus ? 3.1 : (HEIGHT[v.kind] ?? (String(v.kind).startsWith('sky-') ? 1.3 : 1.5)));
+        }
+      }
+      const own = controllerManager.entities.car;
+      if (own && own.mesh && own.mesh.visible && controllerManager.activeMode !== 'car' && Math.abs(own.position.x - x) < r && Math.abs(own.position.z - z) < r) put(own.position.x, own.position.z, own.heading, 2.25, 0.92, 1.45);
+    };
+  }
   // The opening cut scene (js/intro.js): golden-hour wide shots and the story's set-up
   const intro = IS_MELBOURNE ? (await import('./intro.js')).createIntro({
     cameraSystem, controllerManager, lightingSystem, selectTime, selectMode, missionSystem, teleportTo, voices, gameplay, cast: castSystem
@@ -1623,7 +1646,7 @@ async function initApp() {
       { const rb = rival?.box(); if (rb) boxes.push(rb); }
       // a sports car of the player's own, parked
       if (gameplay?.sportsBoxes) boxes.push(...gameplay.sportsBoxes());
-      pushOutOfBoxes(pp, 0.4, boxes);
+      if (!controllerManager.entities.person.ghost) pushOutOfBoxes(pp, 0.4, boxes); // (not while vaulting over a car or standing on it)
     }
     if (castSystem && voices) castSystem.setVoiceLevel(voices.level || 0);
     castSystem?.tick(dt);

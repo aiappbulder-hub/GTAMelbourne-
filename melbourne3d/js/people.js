@@ -41,7 +41,7 @@ const ARA_PHASE = { walk: 0.517, run: 0.633, jog: 0.9545, sprint_ual: 0.875 };
 // a jog (5.75 m/s on Ara's legs, 0.917 s a cycle) and a sprint (7.2 m/s, 0.667 s) for the speeds the CMU run clip can't do, jump start/air/land, two
 // punches and two hit reactions. UAL_KEYS: the clip's name in that file -> the game's name for it
 const UAL_URL = new URL('ual-clips.glb', ARA_BASE);
-const UAL_KEYS = { Sprint: 'sprint_ual', Jog: 'jog', 'Jump start': 'jump_start', 'Jump air': 'jump_air', 'Jump land': 'jump_land',
+const UAL_KEYS = { Sprint: 'sprint_ual', Jog: 'jog', 'Jump start': 'jump_start', 'Jump air': 'jump_air', 'Jump land': 'jump_land', Roll: 'roll',
   'Punch jab': 'punch_jab', 'Punch cross': 'punch_cross', 'Hit chest': 'hit_chest', 'Hit head': 'hit_head' };
 // the punches and the hit play on the upper body only (over whatever the legs are doing): the clips cut down to these bones
 const UAL_UPPER = ['punch_jab', 'punch_cross', 'hit_chest'];
@@ -282,7 +282,7 @@ export function createCast({ scene, controllerManager }) {
   // gestures that play once and then hand back to whatever the person was doing
   const ONCE = new Set(['wave', 'nod', 'deny', 'no', 'shrug', 'laugh', 'cheer', 'die']);
   // clips that play once from their start (the jump's take-off and landing) without the gesture rules of ONCE
-  const ONESHOT = new Set(['jump_start', 'jump_land']);
+  const ONESHOT = new Set(['jump_start', 'jump_land', 'roll']);
   const oneShot = (n) => ONCE.has(n) || ONESHOT.has(n) || n.endsWith('_up');
   // Clips that would visibly come round again (idles, talking, listening, sitting: motion capture cut to a length, not
   // made to loop): just before one ends, the person drifts into another from its group instead
@@ -587,7 +587,7 @@ export function createCast({ scene, controllerManager }) {
   // The body layer: bone rotations about world axes, applied over the clip's pose each frame (after the mixer, before the arms are
   // solved to the gun). Used for the lean of a run, the aim's pitch through the spine, the recoil, a flinch, the jump's tucked
   // legs and the landing crouch. All angles in radians; "forward" bends the torso towards where the person faces
-  const SK = ['Hips', 'Spine', 'Spine1', 'Spine2', 'Neck', 'Head', 'LeftUpLeg', 'LeftLeg', 'RightUpLeg', 'RightLeg', 'LeftArm', 'RightArm', 'LeftShoulder', 'RightShoulder'];
+  const SK = ['Hips', 'Spine', 'Spine1', 'Spine2', 'Neck', 'Head', 'LeftUpLeg', 'LeftLeg', 'RightUpLeg', 'RightLeg', 'LeftArm', 'RightArm', 'LeftShoulder', 'RightShoulder', 'LeftForeArm', 'RightForeArm'];
   const skelOf = (a) => a.sk || (a.sk = Object.fromEntries(SK.map((n) => [n, a.root.getObjectByName(n) || a.root.getObjectByName(`Bip01_${n}`)
     || a.root.getObjectByName(n.replace('Hips', 'Pelvis').replace('Left', 'L_').replace('Right', 'R_'))])));
   const AX = { up: new THREE.Vector3(0, 1, 0), left: new THREE.Vector3(), fw: new THREE.Vector3() };
@@ -651,6 +651,32 @@ export function createCast({ scene, controllerManager }) {
       const out = air * (0.35 + 0.65 * fall) * 0.9;
       swing(a, S.LeftArm, AX.fw, out); swing(a, S.RightArm, AX.fw, -out);
       if (up > 0) { swing(a, S.LeftArm, L, -air * up * 0.5); swing(a, S.RightArm, L, -air * up * 0.5); }
+    }
+    if (k.mantle) {
+      // a vault or a climb (js/parkour.js, p.move): procedural, over the idle. k.mantle = { kind, t (0..1), over }
+      const m = k.mantle, t = m.t, ss = (e0, e1, x) => { const u = Math.max(0, Math.min(1, (x - e0) / (e1 - e0))); return u * u * (3 - 2 * u); };
+      const lead = a.legSide || 1;
+      const leadL = lead > 0 ? 1 : 0.55, leadR = lead > 0 ? 0.55 : 1;
+      if (m.kind === 'vault') {
+        const w = Math.sin(Math.PI * Math.min(1, t * 1.05));
+        const plant = ss(0.05, 0.3, t) * (1 - ss(0.5, 0.75, t)); // (hands on the obstacle)
+        swing(a, S.LeftArm, L, -(0.5 + 0.9 * plant)); swing(a, S.RightArm, L, -(0.5 + 0.9 * plant));
+        swing(a, S.LeftArm, AX.fw, 0.25); swing(a, S.RightArm, AX.fw, -0.25);
+        swing(a, S.LeftUpLeg, L, -1.25 * w * leadL); swing(a, S.LeftLeg, L, 1.7 * w * leadL);
+        swing(a, S.RightUpLeg, L, -1.25 * w * leadR + 0.15 * w); swing(a, S.RightLeg, L, 1.7 * w * leadR);
+        k.fwd = (k.fwd || 0) + 0.6 * w;
+        k.crouch = (k.crouch || 0) + 0.12 * w;
+      } else {
+        const reach = ss(0, 0.15, t) * (1 - ss(0.55, 0.8, t));
+        const pull = ss(0.2, 0.55, t);
+        const knee = ss(0.45, 0.65, t) * (1 - ss(0.82, 1, t));
+        swing(a, S.LeftArm, L, -(2.6 * reach - 0.6 * pull * reach)); swing(a, S.RightArm, L, -(2.6 * reach - 0.6 * pull * reach));
+        swing(a, S.LeftForeArm, L, -1.5 * pull * reach); swing(a, S.RightForeArm, L, -1.5 * pull * reach);
+        swing(a, S.LeftUpLeg, L, -1.7 * knee * leadL - 0.25 * reach); swing(a, S.LeftLeg, L, 1.9 * knee * leadL + 0.3 * reach);
+        swing(a, S.RightUpLeg, L, -1.7 * knee * leadR - 0.25 * reach); swing(a, S.RightLeg, L, 1.9 * knee * leadR + 0.3 * reach);
+        k.fwd = (k.fwd || 0) + 0.15 * reach + 0.5 * knee * (1 - ss(0.82, 1, t));
+        k.crouch = (k.crouch || 0) + 0.1 * knee;
+      }
     }
     if (k.protract) { swing(a, S.LeftShoulder, AX.up, -k.protract); swing(a, S.RightShoulder, AX.up, k.protract); } // the shoulders forward (about the up axis)
     if (k.bank) { swing(a, S.Spine, AX.fw, -k.bank * 0.3); swing(a, S.Spine1, AX.fw, -k.bank * 0.4); swing(a, S.Spine2, AX.fw, -k.bank * 0.3); }
@@ -1172,8 +1198,8 @@ export function createCast({ scene, controllerManager }) {
     a.vs = prevVs + (sp - prevVs) * Math.min(1, dt * 30);
     a.acc = (a.acc || 0) + (dt > 0 ? (a.vs - prevVs) / dt - (a.acc || 0) : 0) * Math.min(1, dt * 6);
     // in the air (a jump or a drop), and the landing
-    const air = p.position.y - controllerManager.getGroundHeight(p.position.x, p.position.z, 'person');
-    const airborne = air > 0.14;
+    const air = p.position.y - (p.perched ? Math.max(p.floorY ?? -1e9, controllerManager.getGroundHeight(p.position.x, p.position.z, 'person')) : controllerManager.getGroundHeight(p.position.x, p.position.z, 'person'));
+    const airborne = air > 0.14 && !p.move; // (a vault or a climb has its own pose; on top of something is not the air)
     if (airborne) { a.fallV = Math.max(a.fallV || 0, -(p.verticalVel || 0)); if (!a.wasAir) a.legSide = Math.random() < 0.5 ? 1 : -1; }
     else if (a.wasAir) { a.land = Math.min(1, Math.max(0.3, (a.fallV || 0) / 7)); a.fallV = 0; }
     // the UAL jump: take-off while rising, the air loop, a landing crouch if you stop (running on, the procedural crouch is enough)
@@ -1202,7 +1228,9 @@ export function createCast({ scene, controllerManager }) {
     const turning = loose && Math.abs(resid) > 0.1 && has(a, 'turn_left');
     a.turnT = turning ? 0.2 : Math.max(0, a.turnT - dt);
     const dJ = a.jumpClips = jumpClips;
-    if (dJ && airborne && (a.airT > 0.12 || (p.verticalVel || 0) > 1.5)) { // (a few frames off the ground on a downhill run is not a jump)
+    if (p.move) play(a, 'idle', 1, 0.08);
+    else if (p.stumble > 0 && has(a, 'roll')) play(a, 'roll', a.acts.roll ? Math.max(1, a.acts.roll.getClip().duration / 0.8) : 1.2, 0.06);
+    else if (dJ && airborne && (a.airT > 0.12 || (p.verticalVel || 0) > 1.5)) { // (a few frames off the ground on a downhill run is not a jump)
       const rising = a.airT < 0.3 && (p.verticalVel || 0) > -1 && !a.pastStart;
       if (!rising) a.pastStart = true;
       if (rising) play(a, 'jump_start', a.acts.jump_start ? a.acts.jump_start.getClip().duration / 0.5 : 1.8, 0.06);
@@ -1258,7 +1286,7 @@ export function createCast({ scene, controllerManager }) {
       fwd: runLean * (1 - 0.6 * gs.raise) - pitchUp * 0.55 - (gun ? (gs.recoil || 0) * rec.torso : 0) - fl * 0.3 + punchW * 0.08 + (turning ? 0 : 0),
       head: -pitchUp * 0.5 - fl * 0.35,
       twist: (turning ? THREE.MathUtils.clamp(resid * 0.4, -0.5, 0.5) : 0) - blade + (punchW ? (gs.punchLeft ? -1 : 1) * punchW * (gs.punchLeft ? 0.25 : 0.55) : 0) + fl * (a.flinchSide || 1) * 0.28,
-      headTwist: (STANCE[gs.shownId] || 0) * gs.raise * 0.8 * (gun ? 1 : 0), bank, protract: a.acts.jog ? runW * 0.15 * (1 - gs.raise) : 0, airK: a.jumpClips ? 0 : a.airK, vy: p.verticalVel, land: a.jumpClips && a.landT > 0 ? 0 : a.land, crouch: a.land * 0.1 + fl * 0.03 + (a.airK > 0.1 ? 0.03 * a.airK : 0)
+      headTwist: (STANCE[gs.shownId] || 0) * gs.raise * 0.8 * (gun ? 1 : 0), bank, protract: a.acts.jog ? runW * 0.15 * (1 - gs.raise) : 0, airK: a.jumpClips || p.move ? 0 : a.airK, vy: p.verticalVel, mantle: p.move ? { kind: p.move.kind, t: p.move.t, over: p.move.over } : null, land: a.jumpClips && a.landT > 0 ? 0 : a.land, crouch: a.land * 0.1 + fl * 0.03 + (a.airK > 0.1 ? 0.03 * a.airK : 0)
     });
     groundFeet(a, dt, 1 - a.airK);
     convoLayer(a, dt, false);
