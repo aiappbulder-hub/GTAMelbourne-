@@ -968,6 +968,7 @@ async function initApp() {
   window.__city.gameplay = gameplay;
   window.__city.carjack = gameplay?.carjack; // (debugNpcJack(), victims, the NPC carjacker's state)
   shops?.attach({ missionSystem, wanted, gameplay });
+  casino?.attach({ gameplay }); // (the Lucky Wheel's rare car)
   markInit('gameplay');
   // Victoria Police up close: light bars, the siren, officers on foot (js/police.js)
   const police = wanted && gameplay ? (await import('./police.js')).createPolice({ scene, controllerManager, wanted, gameplay, missionSystem, lightingSystem, audioSystem, cast: castSystem }) : null;

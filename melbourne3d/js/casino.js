@@ -3,7 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeBuilder, signTexture } from './interiors.js';
 import { makeSwingDoor, doorwayTexture } from './door-scene.js';
-import { Blackjack, Shoe, SUIT_SYMBOL, RANKS, SUITS, isRed, handValue, RED_NUMBERS, QUICK_BETS, settleRoulette, describeBet, pocketColor, spinPocket } from './casino-rules.js';
+import { Blackjack, Shoe, SUIT_SYMBOL, RANKS, SUITS, isRed, handValue, RED_NUMBERS, QUICK_BETS, WHEEL_SEGMENTS, WHEEL_SEGMENT_COUNT, LuckyWheel, wheelRestAngle, settleRoulette, describeBet, pocketColor, spinPocket } from './casino-rules.js';
 
 const PROP_BASE = new URL('../assets/casino/', import.meta.url).href;
 
@@ -68,6 +68,8 @@ for (let z = 568; z <= 588; z += 1.0) {
   POKIES.push({ x: -991.1, z, face: -1 }, { x: -990.3, z, face: 1 }, { x: -953.7, z, face: -1 }, { x: -952.9, z, face: 1 });
 }
 const PILLARS = [[-976.5, 574], [-967.5, 574], [-976.5, 582], [-967.5, 582], [-986, 563.5], [-958, 563.5], [-986, 592], [-958, 592]];
+// the Lucky Wheel: a big upright wheel on a stand against the south wall, east of the cashier's cage
+const WHEEL = { x: -953.5, z: 593.9, y: 2.35, r: 1.45 };
 const CAGE = { x0: -982, x1: -962, z0: 592.2, z1: z1 }; // the cashier's cage on the south wall
 
 // ---- canvas textures: the felts, the wheel, the pokie screens, the carpet ---------------------------------------
@@ -158,6 +160,25 @@ function pokieScreen(variant) {
     g.fillStyle = '#aaa'; g.font = '600 16px Inter, Arial, sans-serif'; g.fillText('BET  •  SPIN  •  WIN', w / 2, 345);
   });
 }
+function wheelTexture() {
+  return canvas(1024, 1024, (g, w) => {
+    const c = w / 2, R0 = c - 6, n = WHEEL_SEGMENT_COUNT, step = Math.PI * 2 / n;
+    g.fillStyle = '#120c06'; g.beginPath(); g.arc(c, c, c, 0, Math.PI * 2); g.fill();
+    for (let i = 0; i < n; i++) { // segment 0 is centred a half step clockwise from the top
+      const a0 = -Math.PI / 2 + i * step;
+      g.beginPath(); g.moveTo(c, c); g.arc(c, c, R0, a0, a0 + step); g.closePath();
+      g.fillStyle = WHEEL_SEGMENTS[i].color; g.fill();
+      g.strokeStyle = '#fff6d8'; g.lineWidth = 4; g.stroke();
+      g.save(); g.translate(c, c); g.rotate(a0 + step / 2);
+      g.fillStyle = WHEEL_SEGMENTS[i].prize.kind === 'car' ? '#fff' : '#101010'; g.textAlign = 'right'; g.textBaseline = 'middle';
+      g.font = `800 ${WHEEL_SEGMENTS[i].prize.kind === 'car' ? 38 : 50}px Inter, Arial, sans-serif`;
+      g.fillText(WHEEL_SEGMENTS[i].label, R0 - 28, 0);
+      g.restore();
+    }
+    g.fillStyle = '#c9a24a'; g.beginPath(); g.arc(c, c, 70, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#120c06'; g.font = '800 34px Inter, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('LUCKY', c, c - 14); g.fillText('WHEEL', c, c + 22);
+  });
+}
 function carpetTexture() {
   const t = canvas(256, 256, (g, w) => {
     g.fillStyle = '#5a0f1a'; g.fillRect(0, 0, w, w);
@@ -186,7 +207,7 @@ const spinSym = () => { let r = Math.random(); for (const s of POKIE_SYMS) { if 
 
 export function createCasino({ scene, controllerManager, cameraSystem, lightingSystem = null, cast = null, doorScene = null }) {
   const cm = controllerManager;
-  const ref = { missionSystem: null, wanted: null };
+  const ref = { missionSystem: null, wanted: null, gameplay: null };
   let inside = false;
 
   // ---- solids (mesh shading under them, colliders) -------------------------------------------------------------
@@ -200,6 +221,7 @@ export function createCasino({ scene, controllerManager, cameraSystem, lightingS
   for (const p of POKIES) solid(p.x - 0.4, p.z - 0.45, p.x + 0.4, p.z + 0.45, 1.9);
   for (const [px, pz] of PILLARS) solid(px - 0.6, pz - 0.6, px + 0.6, pz + 0.6, H);
   solid(CAGE.x0, CAGE.z0, CAGE.x1, CAGE.z0 + 0.8, 1.2);
+  solid(WHEEL.x - 1.4, WHEEL.z - 0.7, WHEEL.x + 1.4, z1 - 0.1, 1.2); // the wheel's stand
 
   // ---- lamps (baked): a chandelier over each table, a grid of downlights, the pokies' glow, the cage ------------
   const WARM = [1.0, 0.74, 0.42];
@@ -210,6 +232,7 @@ export function createCasino({ scene, controllerManager, cameraSystem, lightingS
     for (let z = 567; z < 591; z += 6) lights.push({ x, y: Y + 1.4, z, c, i: 0.9, r: 3.6 });
   }
   lights.push({ x: -972, y: Y + 3.0, z: 594, c: [1.0, 0.8, 0.45], i: 1.4, r: 9 });
+  lights.push({ x: WHEEL.x, y: Y + 3.2, z: WHEEL.z - 2.2, c: [1.0, 0.75, 0.4], i: 1.3, r: 7 });
   lights.push({ x: DOOR_X, y: Y + 3.0, z: z0 + 1, c: [0.6, 0.7, 1.0], i: 0.8, r: 6 });
   const B = makeBuilder(lights, [0.3, 0.22, 0.2], solids, true, CASINO);
   const FB_ = makeBuilder(lights, [0.3, 0.22, 0.2], solids, true, CASINO); // the carpet, textured
@@ -281,6 +304,11 @@ export function createCasino({ scene, controllerManager, cameraSystem, lightingS
   for (let x = CAGE.x0; x <= CAGE.x1 + 0.01; x += 0.25) B.box([x - 0.015, Y + 1.22, CAGE.z0 + 0.38], [x + 0.015, Y + 2.8, CAGE.z0 + 0.42], GOLD, { step: 2 }); // the bars
   B.box([CAGE.x0, Y + 2.8, CAGE.z0 + 0.3], [CAGE.x1, Y + 3.0, CAGE.z0 + 0.5], GOLD, { step: 1 });
   B.box([CAGE.x0, Y, z1 - 0.05], [CAGE.x1, Y + 3.0, z1], C(0x3a2a18), { faces: '-z', step: 0.7 }); // the back wall behind the windows
+
+  // the Lucky Wheel's stand (the disc and pointer are meshes below: the disc turns)
+  B.box([WHEEL.x - 1.4, Y, WHEEL.z - 0.7], [WHEEL.x + 1.4, Y + 0.55, z1 - 0.1], DKWOOD, { step: 0.7 });
+  B.box([WHEEL.x - 1.45, Y + 0.55, WHEEL.z - 0.75], [WHEEL.x + 1.45, Y + 0.65, z1 - 0.05], GOLD, { step: 1 });
+  B.box([WHEEL.x - 0.12, Y + 0.65, WHEEL.z - 0.2], [WHEEL.x + 0.12, Y + WHEEL.y, WHEEL.z + 0.05], GOLD, { step: 1 }); // the post behind the disc
 
   const roomMat = new THREE.MeshBasicNodeMaterial({ vertexColors: true, fog: false });
   roomMat.color.setScalar(1.7);
@@ -384,6 +412,22 @@ export function createCasino({ scene, controllerManager, cameraSystem, lightingS
   const cash = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.57), new THREE.MeshBasicNodeMaterial({ map: cashTex, fog: false }));
   cash.position.set(-972, Y + 3.3, CAGE.z0 + 0.29); cash.rotation.y = Math.PI;
   props.add(cash);
+  // the Lucky Wheel: a disc of 20 segments turning in a gold rim, a fixed pointer at the top, a sign above
+  const wheelGroup = new THREE.Group();
+  wheelGroup.position.set(WHEEL.x, Y + WHEEL.y, WHEEL.z - 0.3); wheelGroup.rotation.y = Math.PI; // (faces the floor, -z)
+  const wheelDisc = new THREE.Mesh(new THREE.CircleGeometry(WHEEL.r, 64), new THREE.MeshBasicNodeMaterial({ map: wheelTexture(), fog: false }));
+  wheelDisc.position.z = 0.02;
+  const wheelRim = new THREE.Mesh(new THREE.TorusGeometry(WHEEL.r + 0.05, 0.09, 8, 64), new THREE.MeshBasicNodeMaterial({ color: 0xe8c25a, fog: false }));
+  const wheelBack = new THREE.Mesh(new THREE.CylinderGeometry(WHEEL.r + 0.1, WHEEL.r + 0.1, 0.1, 48).rotateX(Math.PI / 2), new THREE.MeshBasicNodeMaterial({ color: 0x1a1008, fog: false }));
+  wheelBack.position.z = 0.1;
+  const ptrShape = new THREE.Shape(); ptrShape.moveTo(0, 0); ptrShape.lineTo(-0.14, 0.34); ptrShape.lineTo(0.14, 0.34); ptrShape.closePath();
+  const wheelPointer = new THREE.Mesh(new THREE.ShapeGeometry(ptrShape), new THREE.MeshBasicNodeMaterial({ color: 0xe0202a, fog: false, side: THREE.DoubleSide }));
+  wheelPointer.position.set(0, WHEEL.r - 0.1, 0.13); // tip pointing down into the disc's top edge
+  wheelGroup.add(wheelBack, wheelDisc, wheelRim, wheelPointer);
+  props.add(wheelGroup);
+  const wheelSign = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 0.6), new THREE.MeshBasicNodeMaterial({ map: signTexture('LUCKY WHEEL', { fg: '#ffcf5a', bg: '#000', glow: 14, font: '700 90px "Playfair Display", Georgia, serif', w: 1024, h: 180 }), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false }));
+  wheelSign.position.set(WHEEL.x, Y + WHEEL.y + WHEEL.r + 0.75, WHEEL.z - 0.5); wheelSign.rotation.y = Math.PI;
+  props.add(wheelSign);
   for (const o of [roomMesh, carpet]) o.frustumCulled = false;
   props.traverse((o) => { o.frustumCulled = false; });
 
@@ -567,7 +611,7 @@ export function createCasino({ scene, controllerManager, cameraSystem, lightingS
     document.body.classList.remove('in-room');
     applyIndoorLight(false);
     showActors(false);
-    closeGame();
+    closeGame(true);
   }
   function setInside(v) {
     if (v) {
@@ -614,6 +658,7 @@ export function createCasino({ scene, controllerManager, cameraSystem, lightingS
       if (d < REACH_TABLE && p.z < t.z + 0.6 && d < bd) { best = t; bd = d; } // (from the players' side)
     }
     if (best) return best;
+    { const d = Math.hypot(p.x - WHEEL.x, p.z - 592.0); if (d < 2.5 && p.z < 593.0 && d < bd) { best = { kind: 'wheel', x: WHEEL.x, z: 592.0 }; bd = d; } }
     for (const m of POKIES) {
       const fx = m.x + m.face * 0.9, d = Math.hypot(p.x - fx, p.z - m.z);
       if (d < REACH_POKIE && d < bd) { best = { kind: 'pokies', x: m.x, z: m.z }; bd = d; }
@@ -622,7 +667,7 @@ export function createCasino({ scene, controllerManager, cameraSystem, lightingS
   }
 
   // ---- the games ----------------------------------------------------------------------------------------------------
-  const TITLES = { blackjack: 'Blackjack', roulette: 'Roulette', baccarat: 'Baccarat', pokies: 'Pokies' };
+  const TITLES = { blackjack: 'Blackjack', roulette: 'Roulette', baccarat: 'Baccarat', pokies: 'Pokies', wheel: 'Lucky Wheel' };
   const fmt = (n) => '$' + Math.round(n).toLocaleString();
   function openGame(t) {
     game = { kind: t.kind, phase: 'bet', msg: '', table: t };
@@ -630,8 +675,9 @@ export function createCasino({ scene, controllerManager, cameraSystem, lightingS
     cm.resetInput();
     render();
   }
-  function closeGame() {
+  function closeGame(force = false) {
     if (!game) return;
+    if (game.kind === 'wheel' && wheelSpinState.active) { if (!force) return; wheelAward(wheelSpinState.pending); }
     if (game.kind === 'blackjack' && game.phase === 'play') bj.reset(); // (walking away from a hand forfeits it)
     game = null;
     elPanel.hidden = true;
@@ -746,6 +792,43 @@ export function createCasino({ scene, controllerManager, cameraSystem, lightingS
     settle(win, win > 0 ? (a === b && b === c ? `Three ${a[0]}! Pays ${a[2]}x.` : 'Two cherries: pays 2x.') : 'No win.');
   }
 
+  // the Lucky Wheel: one spin a day (the saved flag lucky_wheel_day, in the story save); a day is the calendar day, which is also the
+  // game's day while the sky is on Real time. The prize is chosen first, then the disc turns so the pointer ends on its segment.
+  const dayNow = () => (testDay !== null ? testDay : Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 86400000));
+  let testDay = null;
+  const luckyWheel = new LuckyWheel(Math.random);
+  const wheelSpinState = { active: false, t: 0, dur: 5.5, from: 0, to: 0, index: 0, pending: null };
+  let wheelAngle = 0; // how far the disc has turned clockwise
+  const wheelCanSpin = () => (ms()?.flags?.lucky_wheel_day ?? 0) !== dayNow();
+  function wheelSpin() {
+    if (wheelSpinState.active || game.phase === 'spin') return;
+    if (!wheelCanSpin()) { game.msg = 'You have already spun today. Come back tomorrow.'; return render(); }
+    luckyWheel.lastSpinDay = ms()?.flags?.lucky_wheel_day ?? 0;
+    const r = luckyWheel.spin(dayNow(), rig.wheelIndex);
+    rig.wheelIndex = undefined;
+    if (!r) return;
+    ms()?.setFlag?.('lucky_wheel_day', dayNow()); // (used up at once: leaving mid-spin does not give it back)
+    const turns = 4 + Math.floor(Math.random() * 3), off = (Math.random() - 0.5) * 0.7;
+    Object.assign(wheelSpinState, { active: true, t: 0, from: wheelAngle % (Math.PI * 2), to: wheelRestAngle(r.index, turns, off), index: r.index, pending: r.segment });
+    game.phase = 'spin'; game.msg = ''; game.shown = null;
+    render();
+  }
+  function wheelAward(seg) {
+    const pz = ref.gameplay;
+    let text;
+    if (seg.prize.kind === 'cash') { pay(seg.prize.amount); text = `${seg.label}! The cashier counts it out.`; }
+    else if (pz?.showcase) {
+      pz.showcase(CAR_PRIZE.id, CAR_PRIZE.x, CAR_PRIZE.z, CAR_PRIZE.heading).catch(() => {});
+      ms()?.setFlag?.('lucky_wheel_car', true);
+      text = 'The rare car! The Lamborghini Centenario is parked outside on the promenade. F to get in.';
+    } else { pay(15000); text = 'The rare car! (no garage here: paid out as $15,000)'; }
+    wheelSpinState.pending = null; wheelSpinState.active = false;
+    if (game && game.kind === 'wheel') { game.msg = text; game.phase = 'done'; render(); }
+  }
+  // the prize car: the Centenario (Skyline Run), parked on the promenade just outside Crown's doors
+  const CAR_PRIZE = { id: 'skyline-centenario', x: STAND_OUT.x + FN.x * 5 - (FB.x - FA.x) / FL * 6, z: STAND_OUT.z + FN.z * 5 - (FB.z - FA.z) / FL * 6, heading: STAND_OUT.heading + Math.PI / 2 };
+  const rig = {}; // test hooks: wheelIndex forces the next wheel prize
+
   // the panel's buttons for the state it's in: [key, label, action]
   function actions() {
     const k = game.kind, ph = game.phase;
@@ -758,6 +841,7 @@ export function createCasino({ scene, controllerManager, cameraSystem, lightingS
       if (game.entering) return [['\u21B5', game.numStr === '' ? 'Type a number' : `Bet on ${game.numStr}`, rouletteEnter], ['N', 'Back', () => { game.entering = false; render(); }]];
       return [...QUICK_BETS.map(([k, label, b]) => [k, label, () => rouletteSpin(b)]), ['N', 'Number 35:1', () => { game.entering = true; game.numStr = ''; render(); }]];
     }
+    if (k === 'wheel') return ph === 'spin' ? [] : [['F', wheelCanSpin() ? 'Spin' : 'Spun today', wheelSpin]];
     if (k === 'baccarat') return [['1', 'Player', () => baccaratPlay('player')], ['2', 'Banker', () => baccaratPlay('banker')], ['3', 'Tie 8:1', () => baccaratPlay('tie')]];
     if (ph === 'spin') return [];
     return [['F', 'Spin', pokieSpin]];
@@ -778,13 +862,15 @@ export function createCasino({ scene, controllerManager, cameraSystem, lightingS
       const n = game.phase === 'spin' ? game.shown ?? 0 : game.result;
       const grid = game.entering ? `<div class="cz-row">Number: <b>${game.numStr || '_'}</b> (type it, Enter to spin, or pick)</div><div class="cz-nums">${Array.from({ length: 37 }, (_, i) => `<button type="button" data-n="${i}" style="background:${i === 0 ? '#1f8a4c' : RED_NUMS.has(i) ? '#8f1218' : '#111'}">${i}</button>`).join('')}</div>` : '';
       body = game.entering ? grid : n === undefined ? '<div class="cz-row">Pick one bet: red, black, odd, even, 1-18, 19-36 pay evens; dozens and columns 2 to 1; a number (N) or zero 35 to 1.</div>' : `<div class="cz-row cz-reels"><span class="cz-card${n !== 0 && RED_NUMS.has(n) ? ' red' : ''}" style="${n === 0 ? 'color:#1f8a4c' : ''}">${n}</span></div>`;
+    } else if (k === 'wheel') {
+      body = `<div class="cz-row">${wheelCanSpin() ? 'One free spin a day. Cash from $250 to $10,000, and a rare car on one segment in 133.' : 'You have spun today. Come back tomorrow.'}</div>`;
     } else if (k === 'pokies') {
       const r = game.phase === 'spin' ? (game.shown || game.reels) : game.reels;
       body = r ? `<div class="cz-row cz-reels">${r.map((s) => s[0]).join(' ')}</div>` : '<div class="cz-row">Three of a kind pays up to 150x. Two cherries pay 2x.</div>';
     } else if (k === 'blackjack') body = '<div class="cz-row">Blackjack pays 3 to 2. The dealer stands on 17. Double on two cards, split a pair once (S).</div>';
     else body = '<div class="cz-row">Bet on the Player (evens), the Banker (95 cents in the dollar) or a Tie (8 to 1).</div>';
     elPanel.innerHTML = `<h3>${TITLES[k]}</h3>${body}<div class="cz-row cz-msg">${game.msg || ''}</div>
-      <div class="cz-bet">Bet ${fmt(bet())} · cash ${fmt(money())} · ↑/↓ changes the bet · Esc to leave</div><div class="cz-btns"></div>`;
+      <div class="cz-bet">${k === 'wheel' ? '' : `Bet ${fmt(bet())} · `}cash ${fmt(money())}${k === 'wheel' ? '' : ' · ↑/↓ changes the bet'} · Esc to leave</div><div class="cz-btns"></div>`;
     for (const nb of elPanel.querySelectorAll('.cz-nums button')) nb.addEventListener('click', (e) => { e.stopPropagation(); rouletteSpin(straight(+nb.dataset.n)); });
     const row = elPanel.querySelector('.cz-btns');
     for (const [key, label, fn] of actions()) {
@@ -864,6 +950,14 @@ export function createCasino({ scene, controllerManager, cameraSystem, lightingS
       spinBoost = Math.max(0, spinBoost - dt * 0.35);
       for (const w of wheelMeshes) w.rotation.y += dt * (0.5 + spinBoost * 9);
       for (const [i, m] of screenMats.entries()) m.color.setScalar(0.92 + 0.08 * Math.sin(clock * 3 + i * 2));
+      if (wheelSpinState.active) {
+        const w = wheelSpinState;
+        w.t += dt;
+        const k = Math.min(1, w.t / w.dur), e = 1 - Math.pow(1 - k, 3);
+        wheelAngle = w.from + (w.to - w.from) * e;
+        if (k >= 1 && wheelSpinState.pending) wheelAward(wheelSpinState.pending);
+      }
+      wheelDisc.rotation.z = -wheelAngle;
       // the games' timed parts
       if (game && game.phase === 'spin') {
         game.t += dt;
@@ -928,7 +1022,11 @@ export function createCasino({ scene, controllerManager, cameraSystem, lightingS
     update,
     postCamera,
     CASINO,
-    attach(o) { Object.assign(ref, o); },
+    attach(o) {
+      Object.assign(ref, o);
+      // a won car is parked outside again after a reload (after the Skyline garage is put out)
+      if (o.gameplay && ms()?.flags?.lucky_wheel_car) setTimeout(() => o.gameplay.showcase(CAR_PRIZE.id, CAR_PRIZE.x, CAR_PRIZE.z, CAR_PRIZE.heading).catch(() => {}), 9000);
+    },
     /** A job's alarm: the floor's light pulses red until the player is outside */
     setAlarm(on) { alarm = !!on; if (!alarm) { roomMat.color.setScalar(1.7); carpetMat.color.setScalar(1.9); } },
     get alarm() { return alarm; },
@@ -938,6 +1036,8 @@ export function createCasino({ scene, controllerManager, cameraSystem, lightingS
     get game() { return game ? { kind: game.kind, phase: game.phase, msg: game.msg, hands: game.kind === 'blackjack' ? bj.state.hands.length : undefined } : null; },
     /** The one blackjack shoe (a test queues cards with shoe.force([...])) and the table state */
     shoe, get blackjack() { return bj.state; },
+    /** Lucky Wheel test hooks: the day (null = today), the next prize index, the day's last spin and whether it can spin */
+    wheel: { setDay(d) { testDay = d; }, force(i) { rig.wheelIndex = i; }, get canSpin() { return wheelCanSpin(); }, get lastDay() { return ms()?.flags?.lucky_wheel_day ?? 0; }, get spinning() { return wheelSpinState.active; }, get angle() { return wheelAngle; }, get segments() { return WHEEL_SEGMENTS; }, carSpot: CAR_PRIZE },
     /** Where a saved game puts the player when it is saved in here: the street door */
     get exitSpot() { return { x: STAND_OUT.x, y: groundY, z: STAND_OUT.z, heading: STAND_OUT.heading }; },
     get door() { return { ...STAND_OUT, y: groundY }; },
