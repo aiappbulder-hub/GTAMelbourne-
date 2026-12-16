@@ -102,7 +102,7 @@ function driveSpeed(speed, throttle, dt, drive) {
 // Walking surface for the player's pedestrian (its rig samples it around its feet)
 const personGround = (controllers, x, z) => controllers.getGroundHeight(x, z, 'person');
 
-function collisionBody(mode, radius, heading, margin = 0) {
+export function collisionBody(mode, radius, heading, margin = 0) {
   const car = mode === 'car';
   const sin = Math.sin(heading), cos = Math.cos(heading);
   const hx = 0.86 + margin, hz = 2.18 + margin;
@@ -117,7 +117,7 @@ function collisionBody(mode, radius, heading, margin = 0) {
 
 // Movement and teleports share exact footprint checks after rejecting distant bounds.
 // Walking/cycling/flying use circles; cars use oriented rectangles.
-function buildingContact(c, x, y, z, body, contact) {
+export function buildingContact(c, x, y, z, body, contact) {
   if (y + body.bottom >= c.maxY || y + body.top <= (c.minY ?? 0)) return false;
   if (x + body.extX <= c.minX || x - body.extX >= c.maxX || z + body.extZ <= c.minZ || z - body.extZ >= c.maxZ) return false;
   if (c.polygon) return polygonContact(c.polygon, x, z, body, contact);

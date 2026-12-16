@@ -778,5 +778,5 @@ export function createFreeways({ scene }) {
     return g.cov ? 'tunnel' : Math.min(g.ya - g.ta, g.yb - g.tb) < -0.6 ? 'cutting' : 'deck';
   }
 
-  return { group, colliders, groundHeight, surfaceAt, layerKind, lanes, update, stats: { signs: signPos.length / 18 / 5, cells: cells.size, meshes: group.children.length, triangles, colliders: colliders.length, lanes: lanes.length } };
+  return { group, colliders, ways, groundHeight, surfaceAt, layerKind, lanes, update, stats: { signs: signPos.length / 18 / 5, cells: cells.size, meshes: group.children.length, triangles, colliders: colliders.length, lanes: lanes.length } };
 }
