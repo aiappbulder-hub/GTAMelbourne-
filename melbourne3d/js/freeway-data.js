@@ -110,8 +110,75 @@ function patch(raw) {
   return { ...raw, ways, trenches, chains };
 }
 
+// The Domain cutting (CityLink, near (-486, 1131)): the refine pass traced ONE hole round both carriageways, 1.6 m out from
+// each, so the median between them (where they part) and the 0.9 m beyond each wall's back were holes in the land deck with
+// nothing under them: a dark triangle seen from above. Here the hole is traced from the carriageways' own retaining walls
+// (half the width plus 0.7 m, as js/freeways.js builds them, plus 5 cm so the wall's cap hides the seam), as two corridors
+// that leave the median as land, and joined into one outline (a notch, not an island, so the land deck still triangulates)
+// where the median narrows to nothing near the portals.
+const DOMAIN_CUT = [-486, 1131];
+function shapeDomainCutting(raw) {
+  const ways = raw.ways, trenches = (raw.trenches || []).slice();
+  const ti = trenches.findIndex((t) => {
+    let x = 0, z = 0;
+    for (let i = 0; i < t.length; i += 2) { x += t[i]; z += t[i + 1]; }
+    return Math.hypot((x * 2) / t.length - DOMAIN_CUT[0], (z * 2) / t.length - DOMAIN_CUT[1]) < 25;
+  });
+  if (ti < 0) return raw;
+  const first = (x, z) => ways.findIndex((w) => w[0] === 'CityLink' && Math.hypot(w[4][0] - x, w[4][1] - z) < 2);
+  const iw = [first(-617.6, 1120), first(-426.3, 1144.6)];
+  if (iw.some((i) => i < 0)) return raw;
+  // a way's runs of cut segments (open, below -0.6 m, as js/freeways.js `cut`), each as [first sample, last sample]
+  const runs = (w) => {
+    const f = w[4], n = f.length / 4, out = [];
+    for (let i = 0; i + 1 < n; i++) {
+      const cut = !(f[i * 4 + 3] && f[i * 4 + 7]) && Math.min(f[i * 4 + 2], f[i * 4 + 6]) < -0.6;
+      if (!cut) continue;
+      if (out.length && out[out.length - 1][1] === i) out[out.length - 1][1] = i + 1; else out.push([i, i + 1]);
+    }
+    return out;
+  };
+  // the outline's points down one side of a run: o m out from the centreline, + toward the other carriageway
+  const edge = (w, [i0, i1], o) => {
+    const f = w[4], pts = [];
+    for (let i = i0; i <= i1; i++) {
+      const a = Math.max(0, i - 1), b = Math.min(f.length / 4 - 1, i + 1);
+      const dx = f[b * 4] - f[a * 4], dz = f[b * 4 + 1] - f[a * 4 + 1], L = Math.hypot(dx, dz) || 1;
+      pts.push([f[i * 4] - (dz / L) * o, f[i * 4 + 1] + (dx / L) * o]);
+    }
+    return pts;
+  };
+  const W = ways[iw[0]], V = ways[iw[1]], ow = W[2] / 2 + 0.75, ov = V[2] / 2 + 0.75;
+  const rw = runs(W), rv = runs(V);
+  if (!rw.length || rv.length !== 1) return raw;
+  // which sign of the normal faces the other carriageway (it is the same way round for both: see the check)
+  const mid = (w, i) => [w[4][i * 4], w[4][i * 4 + 1]];
+  const inner = (edge(W, rw[0], 1)[0][1] - mid(W, rw[0][0])[1]) * (mid(V, rv[0][0])[1] - mid(W, rw[0][0])[1]) > 0 ? 1 : -1;
+  const out = [];
+  const ring = (a) => a.flat().map((v) => Math.round(v * 10) / 10);
+  // the corridors that stay clear of the other (no tip): every run of the first way but its last
+  for (let k = 0; k + 1 < rw.length; k++) out.push(ring(edge(W, rw[k], -inner * ow).concat(edge(W, rw[k], inner * ow).reverse())));
+  // the last run of the first way and the whole of the second, joined: the first's outer edge out, the second's outer edge
+  // back, its inner edge out to where the median closes (the tip), and back along the first's inner edge
+  const lw = rw[rw.length - 1], rr = rv[0];
+  const wOut = edge(W, lw, -inner * ow), wIn = edge(W, lw, inner * ow), vOut = edge(V, rr, -inner * ov), vIn = edge(V, rr, inner * ov);
+  const dseg = (p, w) => { let b = Infinity; const f = w[4]; for (let i = 0; i + 1 < f.length / 4; i++) { const ax = f[i*4], az = f[i*4+1], dx = f[i*4+4] - ax, dz = f[i*4+5] - az, t = Math.max(0, Math.min(1, ((p[0]-ax)*dx + (p[1]-az)*dz) / (dx*dx + dz*dz))); b = Math.min(b, Math.hypot(p[0]-ax-dx*t, p[1]-az-dz*t)); } return b; };
+  // the tip: where the median, running east from the west, narrows to less than 0.5 m between the two retaining walls
+  // (the second way's inner edge runs east to west, the first's west to east, so the tip is each one's end of the clear run)
+  let kv = vIn.length - 1;
+  while (kv > 0 && dseg(vIn[kv - 1], W) > ow + 0.5) kv--;
+  if (dseg(vIn[vIn.length - 1], W) <= ow + 0.5) return raw;
+  let kw = 0;
+  while (kw + 1 < wIn.length && dseg(wIn[kw + 1], V) > ov + 0.5) kw++;
+  const tipW = dseg(wIn[0], V) > ov + 0.5 ? wIn.slice(0, kw + 1).reverse() : [wIn[0]];
+  const joined = wOut.concat(vOut, vIn.slice(kv).reverse(), tipW);
+  out.push(ring(joined));
+  trenches.splice(ti, 1, ...out);
+  return { ...raw, trenches };
+}
+
 // The refine pass's kerb-island patches, before the ones cut round the cuttings changed here (tools/melbourne/
 // patch-cuttings.mjs, js/freeway-block-patches.js), which replace them block by block
 export const RAW_PATCHES = RAW.blockPatches || {};
-const patched = patch(closeWestGateTunnel(RAW));
+const patched = shapeDomainCutting(patch(closeWestGateTunnel(RAW)));
 export const FREEWAYS = { ...patched, blockPatches: { ...RAW_PATCHES, ...BLOCK_PATCHES } };

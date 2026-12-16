@@ -507,9 +507,16 @@ export function createFreeways({ scene }) {
         // a cutting: the retaining wall from the road up past the ground
         if (cut) {
           const wo = side * (hw + 0.7);
+          // a wall's end where the cutting runs out into the ground (or a way's loose end) tapers down to the road, inside the
+          // land deck's hole, instead of standing 1.4 m square; against a tunnel's portal or another cut segment it stays full
+          const cutAt = (j) => j >= 0 && j + 1 < S.length && !(S[j].cov && S[j + 1].cov) && Math.min(S[j].h, S[j + 1].h) < -0.6;
+          const covAt = (j) => j >= 0 && j + 1 < S.length && S[j].cov && S[j + 1].cov;
+          const taper = (j, e) => (j >= 0 && j + 1 < S.length ? !cutAt(j) && !covAt(j) : !joined(e, w.wi));
+          const tpA = taper(i - 1, a), tpB = taper(i + 1, b);
+          const hA = tpA ? a.y + 0.05 : a.t + 0.7, hB = tpB ? b.y + 0.05 : b.t + 0.7;
           const gA = [a.x + a.nx * wo, a.y - 0.2, a.z + a.nz * wo], gB = [b.x + b.nx * wo, b.y - 0.2, b.z + b.nz * wo];
-          L.quad2(gA, gB, [gB[0], b.t + 0.7, gB[2]], [gA[0], a.t + 0.7, gA[2]], C.concrete);
-          L.quad2([gA[0], a.t + 0.7, gA[2]], [gB[0], b.t + 0.7, gB[2]], [gB[0] + b.nx * side * 0.4, b.t + 0.7, gB[2] + b.nz * side * 0.4], [gA[0] + a.nx * side * 0.4, a.t + 0.7, gA[2] + a.nz * side * 0.4], C.concreteDark);
+          L.quad2(gA, gB, [gB[0], hB, gB[2]], [gA[0], hA, gA[2]], C.concrete);
+          L.quad2([gA[0], hA, gA[2]], [gB[0], hB, gB[2]], [gB[0] + b.nx * side * 0.4, hB, gB[2] + b.nz * side * 0.4], [gA[0] + a.nx * side * 0.4, hA, gA[2] + a.nz * side * 0.4], C.concreteDark);
           if (Math.max(a.h, b.h) < -1.6) obb(gA[0], gA[2], gB[0], gB[2], 0.8, Math.min(a.y, b.y) - 1, Math.max(a.t, b.t) + 0.7);
         }
       }
