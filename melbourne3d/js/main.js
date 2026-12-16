@@ -1088,6 +1088,8 @@ async function initApp() {
   // Ambient city events (js/city-events.js)
   const cityEvents = IS_MELBOURNE ? (await import('./city-events.js')).createCityEvents({ scene, controllerManager, cameraSystem, lightingSystem, trafficSystem, voices }) : null;
   window.__city.events = cityEvents;
+  const pedBrains = IS_MELBOURNE ? (await import('./ped-brains.js')).createPedBrains({ trafficSystem, controllerManager, gameplay, wanted, lightingSystem }) : null;
+  window.__city.pedBrains = pedBrains;
   // a chat the player stands close to: its line shows as an overheard toast (only with the Voices/chatter option on)
   if (cityEvents) trafficSystem.setOverheardListener((line) => { if (settings.get('voices')) cityEvents.overhear(line); });
   markInit('events');
@@ -1629,6 +1631,7 @@ async function initApp() {
     if (intro) intro.apply(dt);
     areaCards?.update(dt);
     cityEvents?.update(dt, elapsed);
+    pedBrains?.update(dt);
     rideshare?.update(dt);
     missionSystem?.applyCamera(dt); // a job's cut scene takes the camera
     doorScene?.applyCamera();
