@@ -972,6 +972,9 @@ async function initApp() {
   // Victoria Police up close: light bars, the siren, officers on foot (js/police.js)
   const police = wanted && gameplay ? (await import('./police.js')).createPolice({ scene, controllerManager, wanted, gameplay, missionSystem, lightingSystem, audioSystem, cast: castSystem }) : null;
   if (police) { wanted.attachPolice(police); window.__city.police = police; }
+  // Roadblocks with spike strips at three stars and up (js/roadblock.js)
+  const roadblocks = police ? (await import('./roadblock.js')).createRoadblocks({ scene, controllerManager, trafficSystem, wanted, police, missionSystem }) : null;
+  if (roadblocks) { wanted.attachRoadblocks(roadblocks); window.__city.roadblocks = roadblocks; }
   // The police cars on the radar and the full map (flashing red and blue, kept on the radar's rim when off it)
   if (wanted) mapSystem.addBlipSource(() => { const c = wanted.searchCircle(); return c ? [{ x: c.x, z: c.z, kind: 'search', radius: c.r }] : []; });
   if (wanted) mapSystem.addBlipSource(() => wanted.units.filter((u) => u.p && u.p.active && u.p.position).map((u) => ({ x: u.p.position.x, z: u.p.position.z, kind: 'police', edge: true })));
@@ -1685,6 +1688,7 @@ async function initApp() {
     if (IS_MELBOURNE) updateFormaLandmarks(elapsed, lightingSystem.uNightFactor.value);
     if (wanted) wanted.update(dt);
     if (police) police.update(dt);
+    if (roadblocks) roadblocks.update(dt);
     carDamage?.update(dt);
     bikies?.update(dt);
     rival?.update(dt);

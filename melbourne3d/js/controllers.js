@@ -1289,9 +1289,21 @@ class ThirdPersonControllerManager {
     const D0 = this.entities.car.drive || CAR_DRIVE;
     // wet roads (js/vehicle-specs.js): less grip, and the brakes bite less
     const wg = wetGrip(), wb = wetBrake();
-    const D = wg < 1 ? { ...D0, brake: D0.brake * wb, grip: D0.grip * wg, cornering: D0.cornering * wg } : D0;
+    let D = wg < 1 ? { ...D0, brake: D0.brake * wb, grip: D0.grip * wg, cornering: D0.cornering * wg } : D0;
     if (dt <= 0) return;
     const c = this.entities.car;
+    // Spike strip (js/roadblock.js sets c.flat = { t: seconds left }): the tyres are shredded. Half the top speed, half the
+    // grip, weaker brakes, and the car shimmies about as it limps along
+    if (c.flat && c.flat.t > 0) {
+      c.flat.t -= dt;
+      c.flat.ph = (c.flat.ph || 0) + dt * 11;
+      D = { ...D, speed: D.speed * 0.45, grip: D.grip * 0.5, cornering: D.cornering * 0.55, brake: D.brake * 0.75 };
+      const k = Math.min(1, Math.abs(c.speed) / 14);
+      c.heading += Math.sin(c.flat.ph) * 0.22 * k * dt;
+      c.rollVel = (c.rollVel || 0) + Math.sin(c.flat.ph * 1.3) * 0.9 * k * dt * 10;
+      c.heaveVel = (c.heaveVel || 0) + Math.abs(Math.sin(c.flat.ph)) * 0.5 * k * dt * 10;
+      if (Math.abs(c.speed) > D.speed) c.speed *= Math.max(0, 1 - dt * 0.9);
+    } else if (c.flat) c.flat = null;
 
     let throttle = 0;
     if (this.keys.forward) throttle = this.keys.forward;

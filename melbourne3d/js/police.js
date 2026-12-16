@@ -318,7 +318,14 @@ export function createPolice({ scene, controllerManager, wanted, gameplay, missi
     },
     /** Officers on foot who can see (wanted.js: sight lines), as { x, z } */
     officers() { const out = []; for (const c of crews.values()) for (const g of c.officers) if (!g.dead && !g.boarded) out.push(g); return out; },
-    /** wanted.js: this unit has officers out (it does not count as a police car standing beside you) */
+    /** js/roadblock.js: an officer standing at a roadblock (no crew): fires while `g.cop.fire`, holds his ground */
+    spawnOfficer(x, z, heading, i = 0) {
+      const g = combat.spawn({ x, z, weapon: 'pistol', model: OFFICERS[i % OFFICERS.length], hp: 70, heading, sight: 55 });
+      g.cop = { fire: false, move: 0, face: heading };
+      return g;
+    },
+    removeOfficer(g) { if (!g.boarded) board(g); },
+        /** wanted.js: this unit has officers out (it does not count as a police car standing beside you) */
     hasCrew(u) { return crews.has(u); },
     /** The traffic's police cruisers (the patrol), for checks */
     patrolCars() { return (window.__city?.trafficSystem?.cars || []).filter((c) => c.isPolice); },

@@ -82,7 +82,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   if (await p.evaluate(() => !!__city.roadblocks)) {
     await p.evaluate(() => { __city.teleportTo(-700, -219, Math.PI / 2); });
     await p.waitForTimeout(8000);
-    await p.evaluate(() => { __city.wanted.setStars(3); });
+    await p.evaluate(() => { __city.wanted.setStars(4); });
     const rb = await p.evaluate(() => __city.roadblocks.force());
     log('roadblock', JSON.stringify(rb));
     ok(!!rb, 'a roadblock was placed on the road ahead');
