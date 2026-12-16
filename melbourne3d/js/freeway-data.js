@@ -177,8 +177,34 @@ function shapeDomainCutting(raw) {
   return { ...raw, trenches };
 }
 
+// The Bolte Bridge's median (CityLink over the Yarra, js/landmark-bridges.js): the data's two carriageways have their
+// centrelines only 13-16 m apart, 16.5 m wide each, so they overlap 1-1.5 m over the median and the two 140 m pylons
+// (standing in the median) were in the inner lanes. Here every sample within BOLTE_MEDIAN of the pylon line is moved
+// sideways to at least BOLTE_OFFSET from it (the pylon is 2.8 m wide, so about 2.7 m clear of each inner lane edge), full
+// strength from just before the first pylon to just past the second, easing back to the data's own line over BOLTE_EASE
+// m of the approaches (every way that joins in there is moved by the same function of position, so the chain stays joined).
+const BOLTE_P = [[-3104.6, -425.7], [-3004.5, -566.8]]; // the pylons (landmark-bridges.js fit)
+const BOLTE_OFFSET = 12.4, BOLTE_MEDIAN = 14, BOLTE_EASE = 230, BOLTE_FULL = 25;
+function separateBolte(raw) {
+  const [p0, p1] = BOLTE_P, L = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]), ux = (p1[0] - p0[0]) / L, uz = (p1[1] - p0[1]) / L;
+  let moved = 0;
+  const ways = raw.ways.map((w) => {
+    const f = w[4].slice();
+    for (let i = 0; i < f.length; i += 4) {
+      const dx = f[i] - p0[0], dz = f[i + 1] - p0[1], s = dx * ux + dz * uz, o = -dx * uz + dz * ux;
+      const out = Math.max(-BOLTE_FULL - s, s - L - BOLTE_FULL, 0); // metres past the fully-separated stretch
+      if (out >= BOLTE_EASE || Math.abs(o) > BOLTE_MEDIAN || Math.abs(o) < 2) continue;
+      const t = 1 - out / BOLTE_EASE, k = t * t * (3 - 2 * t);
+      const d = Math.max(0, BOLTE_OFFSET - Math.abs(o)) * k * Math.sign(o);
+      f[i] += -uz * d; f[i + 1] += ux * d; moved++;
+    }
+    return [w[0], w[1], w[2], w[3], f, w[5]];
+  });
+  return moved ? { ...raw, ways } : raw;
+}
+
 // The refine pass's kerb-island patches, before the ones cut round the cuttings changed here (tools/melbourne/
 // patch-cuttings.mjs, js/freeway-block-patches.js), which replace them block by block
 export const RAW_PATCHES = RAW.blockPatches || {};
-const patched = shapeDomainCutting(patch(closeWestGateTunnel(RAW)));
+const patched = separateBolte(shapeDomainCutting(patch(closeWestGateTunnel(RAW))));
 export const FREEWAYS = { ...patched, blockPatches: { ...RAW_PATCHES, ...BLOCK_PATCHES } };

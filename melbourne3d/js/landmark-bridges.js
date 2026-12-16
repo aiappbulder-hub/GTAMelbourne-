@@ -156,7 +156,7 @@ function buildBolte(B, G, colliders) {
   const b = BIG_BRIDGES.bolte, F = fit(b);
   if (!F) return;
   const half = b.main / 2, END = half + b.side;
-  const pw = Math.max(1.2, Math.min(3.4, F.gap / 2 - 0.5)); // the pylon's half width across (it stands in the median)
+  const pw = 1.4; // the pylon's half width across: it stands in the median, which js/freeway-data.js separateBolte opens to 8.3 m between the inner lane edges
   for (const s of [-half, half]) {
     const p = F.at(s), yd = F.deckY(s);
     B.column(p[0], p[2], F.ux, F.uz, -6, 140 - 14, 4.2, pw, 2.7, pw * 0.65, C.pylon);
@@ -164,10 +164,8 @@ function buildBolte(B, G, colliders) {
     B.beam(F.at(s, -F.W, yd - 3.6), F.at(s, F.W, yd - 3.6), 5, 2.4, C.concrete);
     for (const o of [-F.W * 0.6, F.W * 0.6]) { const q = F.at(s, o); B.column(q[0], q[2], F.ux, F.uz, -6, yd - 4.8, 2.8, 3.4, 2.4, 3, C.concrete); }
     for (const yy of [112, 118, 124]) G.column(p[0], p[2], F.ux, F.uz, yy, yy + 0.6, 2.95, pw * 0.72, 2.92, pw * 0.71, C.glow);
-    // solid up to the deck's underside only: the freeway data's two carriageways overlap each other 1-1.5 m over the median (each is
-    // 16.5 m wide with its centre 6.7-8 m from it), so the pylon (a 2.4 m wide footprint) stands inside the inner lanes, and a car crashed into
-    // it at 60 km/h on the deck. Its footprint is the mesh's own, turned with the bridge (the old square AABB was wider).
-    colliders.push(orientedBox(p[0], p[2], F.ux, F.uz, 4.2 + 0.1, pw + 0.1, -6, yd - 4, 'Bolte Bridge pylon'));
+    // solid again, to the top: the median is wide enough now (js/freeway-data.js), so the pylon is clear of the lanes. Its footprint is the mesh's own, turned with the bridge.
+    colliders.push(orientedBox(p[0], p[2], F.ux, F.uz, 4.2 + 0.1, pw + 0.1, -6, 140, 'Bolte Bridge pylon'));
   }
   for (const s of [-END, END]) {
     const yd = F.deckY(s);
