@@ -412,11 +412,11 @@ function buildBridge(F, others, C) {
 
   // --- The deck: asphalt between the kerbs, raised footpaths with granite kerbs, the structure beneath -------------
   const foot = spec.road === 0;
-  if (foot) local.slab('footpath', half * 2, len, -0.32, FOOT_Y, 0, mid);
+  if (foot) local.slab('footpath', half * 2, len, -0.32, FOOT_Y + 0.015, 0, mid);
   else local.slab('asphalt', spec.road + 0.02, len, -0.32, 0, 0, mid);
   if (!foot) for (const side of [-1, 1]) {
-    local.slab('curb', 0.3, len, -0.32, FOOT_Y - 0.02, side * (rd + 0.15), mid);
-    local.slab('footpath', spec.foot - 0.3, len, -0.32, FOOT_Y, side * (rd + 0.3 + (spec.foot - 0.3) / 2), mid);
+    local.slab('curb', 0.3, len, -0.32, FOOT_Y - 0.005, side * (rd + 0.15), mid);
+    local.slab('footpath', spec.foot - 0.3, len, -0.32, FOOT_Y + 0.015, side * (rd + 0.3 + (spec.foot - 0.3) / 2), mid);
   }
 
   const gaps = [];

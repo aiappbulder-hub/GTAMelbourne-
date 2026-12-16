@@ -577,6 +577,23 @@ export function createFreeways({ scene }) {
     }
   }
 
+  // A raised end with nothing beyond (a deck that stops in the air, at the map's edge or where the data's ramp ends: no
+  // join, and no other deck within a lane's width at that height): a closed abutment face from the deck's top down to the
+  // ground, deck-wide, so the underside of the deck never shows as an open slab and the road can't be driven off the end
+  for (const w of ways) {
+    for (const [s, n] of [[w.S[0], w.S[1]], [w.S[w.S.length - 1], w.S[w.S.length - 2]]]) {
+      if (!n || s.cov || s.h < 1.2 || joined(s, w.wi)) continue;
+      const meets = ways.some((v) => v !== w && v.S.some((q) => Math.abs(q.x - s.x) < w.hw + 6 && Math.abs(q.z - s.z) < w.hw + 6 && Math.hypot(q.x - s.x, q.z - s.z) < w.hw + 6 && Math.abs(q.h - s.h) < 3));
+      if (meets) continue;
+      const o = w.hw + 0.2, cell = cellOf(s.x, s.z);
+      const P = (off, y) => [s.x + s.nx * off, y, s.z + s.nz * off];
+      const dir = Math.sign((s.x - n.x) * s.ux + (s.z - n.z) * s.uz) || 1;
+      const e = (off, y) => { const q = P(off, y); q[0] += s.ux * dir * 0.02; q[2] += s.uz * dir * 0.02; return q; };
+      cell.lit.quad2(e(-o, s.t - 0.5), e(o, s.t - 0.5), e(o, s.y + BARRIER_H), e(-o, s.y + BARRIER_H), C.concreteDark);
+      obb(s.x - s.nx * o, s.z - s.nz * o, s.x + s.nx * o, s.z + s.nz * o, 0.8, s.t - 1, s.y + BARRIER_H + 0.2);
+    }
+  }
+
   // --- Overhead gantry signs (js/freeway-look.js): a steel gantry every ~650 m along the motorways, on a straight
   // stretch clear of other decks, carrying one or two green route boards that face the traffic (the ways run in their
   // direction of travel). The steel goes into the cells' lit meshes; every board is in one mesh with one atlas texture.

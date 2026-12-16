@@ -492,6 +492,13 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
   Flinders St from Elizabeth St to Swanston St, 10,303 building-detail swaps -> 0, traffic 1,487 -> 278 (wheels,
   lightbars and buses still re-pack). `probe-flicker.cjs` takes `REL=1` (heights above the ground), `TIME`, `LUM`
   (threshold), `TOGGLE=1` (per-frame state at a still camera) and `GPU=1` (the WebGPU backend on SwiftShader).
+- **Bridge flicker (footpaths)**: the bridges' footpath slabs sat at 0.22 m, the same height as the land's kerb islands where
+  they meet the banks, and z-fought. They are now 1.5 cm higher (`js/bridges.js`; the kerb 5 mm under). `probe-flicker.cjs`
+  px (car, side and river views of 22 bridges): Swan St side 278 -> 2, Charles Grimes side 141 -> 0 (river 175 -> 17),
+  Southgate side 229 -> 5 (river 231 -> 35), Sims St side 103 -> 116 and Princes river 52 -> 50 (water glints, not
+  z-fighting). `tools/melbourne/probe-freeway-seams.cjs` takes freeway screenshots at car height.
+- **Freeway raised dead ends** (`js/freeways.js`): a raised deck that ends with no join and no other deck near gets a closed
+  abutment face and a solid collider, so its open slab end no longer shows.
 - **Landmarks** (`js/melbourne-landmarks.js`): the old game's models of Eureka, St Paul's,
   the MCG, Parliament, the Exhibition Building, the Shrine, the Arts Centre spire, Rialto and Fed Square, sized to the
   real buildings. **Flinders Street Station** has its own model (`assets/landmarks/flinders-station.glb`, 0.7 MB) built on
