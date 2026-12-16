@@ -119,6 +119,42 @@ const seeded = (a) => () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imu
   ok(t.state.hands[0].bet === 200 && t.state.hands[0].doubled && t.state.active === 1 && t.wagered === 300, 'doubling hand 1 after a split: 200 + 100 wagered');
   ok(!t.state.hands[0].done === false && !t.canSplit(), 'hand 1 stands after its double');
 
+  // --- roulette: single zero, payouts on known numbers (returns include the stake) ---
+  const { roulettePayout, settleRoulette, isValidRouletteBet, pocketColor, RED_NUMBERS, QUICK_BETS, POCKET_COUNT, spinPocket } = R;
+  ok(POCKET_COUNT === 37 && RED_NUMBERS.size === 18, 'single-zero wheel: 37 pockets, 18 red');
+  let blacks = 0; for (let n = 1; n <= 36; n++) if (pocketColor(n) === 'black') blacks++;
+  ok(blacks === 18 && pocketColor(0) === 'green', '18 black, zero green');
+  const pay = (bet, n) => roulettePayout({ amount: 10, ...bet }, n);
+  const cases = [
+    ['straight', { kind: 'straight', pockets: [17] }, [[17, 360], [18, 0], [0, 0]]],
+    ['zero straight', { kind: 'straight', pockets: [0] }, [[0, 360], [1, 0]]],
+    ['red', { kind: 'red' }, [[1, 20], [32, 20], [2, 0], [0, 0]]],
+    ['black', { kind: 'black' }, [[2, 20], [35, 20], [1, 0], [0, 0]]],
+    ['odd', { kind: 'odd' }, [[1, 20], [35, 20], [2, 0], [0, 0]]],
+    ['even', { kind: 'even' }, [[2, 20], [36, 20], [1, 0], [0, 0]]],
+    ['low', { kind: 'low' }, [[1, 20], [18, 20], [19, 0], [0, 0]]],
+    ['high', { kind: 'high' }, [[19, 20], [36, 20], [18, 0], [0, 0]]],
+    ['dozen 1', { kind: 'dozen', index: 0 }, [[1, 30], [12, 30], [13, 0], [0, 0]]],
+    ['dozen 2', { kind: 'dozen', index: 1 }, [[13, 30], [24, 30], [12, 0], [25, 0]]],
+    ['dozen 3', { kind: 'dozen', index: 2 }, [[25, 30], [36, 30], [24, 0], [0, 0]]],
+    ['column 1', { kind: 'column', index: 0 }, [[1, 30], [34, 30], [2, 0], [0, 0]]],
+    ['column 2', { kind: 'column', index: 1 }, [[2, 30], [35, 30], [3, 0], [0, 0]]],
+    ['column 3', { kind: 'column', index: 2 }, [[3, 30], [36, 30], [1, 0], [0, 0]]],
+    ['split 8-9', { kind: 'split', pockets: [8, 9] }, [[8, 180], [9, 180], [10, 0]]],
+    ['street 7-8-9', { kind: 'street', pockets: [7, 8, 9] }, [[8, 120], [10, 0]]],
+    ['corner 8-9-11-12', { kind: 'corner', pockets: [8, 9, 11, 12] }, [[11, 90], [10, 0]]]
+  ];
+  for (const [name, bet, rows] of cases) ok(rows.every(([n, want]) => pay(bet, n) === want), `${name} pays right on ${rows.map((r) => r[0]).join(', ')}`);
+  ok(QUICK_BETS.length === 13 && QUICK_BETS.every(([, , b]) => isValidRouletteBet({ amount: 10, ...b })), 'every panel bet is valid');
+  ok(!isValidRouletteBet({ kind: 'straight', pockets: [37], amount: 10 }) && !isValidRouletteBet({ kind: 'straight', pockets: [3], amount: 0 }) && !isValidRouletteBet({ kind: 'dozen', index: 3, amount: 10 }), 'bad bets are refused (no 00, no zero stake, no 4th dozen)');
+  ok(isValidRouletteBet({ kind: 'split', pockets: [0, 2], amount: 10 }) && !isValidRouletteBet({ kind: 'split', pockets: [1, 5], amount: 10 }) && !isValidRouletteBet({ kind: 'street', pockets: [2, 3, 4], amount: 10 }) && isValidRouletteBet({ kind: 'corner', pockets: [8, 9, 11, 12], amount: 10 }), 'split, street and corner shapes are checked');
+  const st = settleRoulette([{ kind: 'red', amount: 100 }, { kind: 'dozen', index: 0, amount: 50 }, { kind: 'straight', pockets: [1], amount: 10 }], 1);
+  ok(st.returned === 200 + 150 + 360 && st.wagered === 160 && st.net === 550, 'settleRoulette adds up (1 red: red + 1st 12 + straight)');
+  // the house edge over a full cycle: one chip on every number returns 36 for 37 (a 1/37 loss)
+  let tot = 0; for (let n = 0; n < 37; n++) tot += roulettePayout({ kind: 'straight', pockets: [n], amount: 1 }, 5);
+  ok(tot === 36, 'a chip on every number returns 36 for 37');
+  ok(spinPocket(() => 0) === 0 && spinPocket(() => 0.999999) === 36, 'spinPocket covers 0..36');
+
   console.log(bad ? 'SOME FAILED' : 'ALL PASSED');
   process.exit(bad);
 })().catch((e) => { console.error(e); process.exit(1); });

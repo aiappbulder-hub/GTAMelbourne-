@@ -3,7 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeBuilder, signTexture } from './interiors.js';
 import { makeSwingDoor, doorwayTexture } from './door-scene.js';
-import { Blackjack, Shoe, SUIT_SYMBOL, RANKS, SUITS, isRed, handValue } from './casino-rules.js';
+import { Blackjack, Shoe, SUIT_SYMBOL, RANKS, SUITS, isRed, handValue, RED_NUMBERS, QUICK_BETS, settleRoulette, describeBet, pocketColor, spinPocket } from './casino-rules.js';
 
 const PROP_BASE = new URL('../assets/casino/', import.meta.url).href;
 
@@ -80,7 +80,7 @@ function canvas(w, h, draw) {
   t.anisotropy = 4;
   return t;
 }
-const RED_NUMS = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
+const RED_NUMS = RED_NUMBERS;
 const numColour = (n) => (n === 0 ? '#1f8a4c' : RED_NUMS.has(n) ? '#b3171d' : '#111');
 
 function feltBlackjack() {
@@ -498,6 +498,8 @@ export function createCasino({ scene, controllerManager, cameraSystem, lightingS
 .cz-panel .cz-bet { color: #bfae86; font-size: 12px; }
 .cz-card { display: inline-block; min-width: 26px; margin: 0 3px 0 0; padding: 2px 4px; border-radius: 4px; background: #fbf8f0; color: #111; font: 700 15px/1.2 Georgia, serif; text-align: center; }
 .cz-card.red { color: #c0141c; }
+.cz-nums { display: grid; grid-template-columns: repeat(13, 1fr); gap: 2px; }
+.cz-nums button { padding: 4px 0; border: 0; border-radius: 3px; color: #fff; font: 700 11px/1 Inter, sans-serif; cursor: pointer; }
 .cz-reels { font: 700 34px/1.1 "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",Inter,sans-serif; letter-spacing: 8px; text-align: center; }
 .cz-btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .cz-btns button { flex: 1 1 auto; padding: 7px 10px; border-radius: 8px; border: 0; background: #2a1d10; color: #f4ead2; font: 600 13px/1 Inter, sans-serif; cursor: pointer; }
@@ -689,23 +691,25 @@ export function createCasino({ scene, controllerManager, cameraSystem, lightingS
     render();
   }
 
+  // roulette: a single-zero wheel; the bets and payouts are js/casino-rules.js (red/black/odd/even/1-18/19-36 pay 1:1, dozens
+  // and columns 2:1, a straight-up number 35:1). One bet per spin.
   function rouletteSpin(pick) {
     if (game.phase === 'spin' || !takeBet()) return;
-    game.phase = 'spin'; game.pick = pick; game.t = 0; game.msg = '';
-    game.result = Math.floor(Math.random() * 37);
+    game.phase = 'spin'; game.pick = { ...pick, amount: bet() }; game.t = 0; game.msg = ''; game.entering = false;
+    game.result = spinPocket(Math.random);
     spinBoost = 1;
     render();
   }
+  const straight = (n) => ({ kind: 'straight', pockets: [n] });
+  function rouletteEnter() {
+    const n = Number(game.numStr);
+    if (game.numStr === '' || !(n >= 0 && n <= 36)) { game.msg = 'Type a number from 0 to 36.'; return render(); }
+    rouletteSpin(straight(n));
+  }
   function rouletteSettle() {
-    const n = game.result, col = n === 0 ? 'green' : RED_NUMS.has(n) ? 'red' : 'black';
-    const label = `${n} ${col}.`;
-    const pick = game.pick;
-    let win = 0;
-    if (pick === 'red' || pick === 'black') win = col === pick ? bet() * 2 : 0;
-    else if (pick === 'odd') win = n !== 0 && n % 2 === 1 ? bet() * 2 : 0;
-    else if (pick === 'even') win = n !== 0 && n % 2 === 0 ? bet() * 2 : 0;
-    else if (pick === 'zero') win = n === 0 ? bet() * 36 : 0;
-    settle(win, `The ball lands on ${label}`);
+    const n = game.result, bt = game.pick;
+    const r = settleRoulette([bt], n);
+    settle(r.returned, `The ball lands on ${n} ${pocketColor(n)}. ${describeBet(bt)} ${r.returned > 0 ? 'wins' : 'loses'}.`);
   }
 
   function baccaratPlay(pick) {
@@ -751,7 +755,8 @@ export function createCasino({ scene, controllerManager, cameraSystem, lightingS
     }
     if (k === 'roulette') {
       if (ph === 'spin') return [];
-      return [['1', 'Red', () => rouletteSpin('red')], ['2', 'Black', () => rouletteSpin('black')], ['3', 'Odd', () => rouletteSpin('odd')], ['4', 'Even', () => rouletteSpin('even')], ['5', 'Zero 35:1', () => rouletteSpin('zero')]];
+      if (game.entering) return [['\u21B5', game.numStr === '' ? 'Type a number' : `Bet on ${game.numStr}`, rouletteEnter], ['N', 'Back', () => { game.entering = false; render(); }]];
+      return [...QUICK_BETS.map(([k, label, b]) => [k, label, () => rouletteSpin(b)]), ['N', 'Number 35:1', () => { game.entering = true; game.numStr = ''; render(); }]];
     }
     if (k === 'baccarat') return [['1', 'Player', () => baccaratPlay('player')], ['2', 'Banker', () => baccaratPlay('banker')], ['3', 'Tie 8:1', () => baccaratPlay('tie')]];
     if (ph === 'spin') return [];
@@ -771,7 +776,8 @@ export function createCasino({ scene, controllerManager, cameraSystem, lightingS
       body = `<div class="cz-row">Player: ${game.player.map(cardHtml).join('')} <b>${bacValue(game.player)}</b></div><div class="cz-row">Banker: ${game.banker.map(cardHtml).join('')} <b>${bacValue(game.banker)}</b></div>`;
     } else if (k === 'roulette') {
       const n = game.phase === 'spin' ? game.shown ?? 0 : game.result;
-      body = n === undefined ? '<div class="cz-row">Place your bet: red or black, odd or even pay evens; zero pays 35 to 1.</div>' : `<div class="cz-row cz-reels"><span class="cz-card${n !== 0 && RED_NUMS.has(n) ? ' red' : ''}" style="${n === 0 ? 'color:#1f8a4c' : ''}">${n}</span></div>`;
+      const grid = game.entering ? `<div class="cz-row">Number: <b>${game.numStr || '_'}</b> (type it, Enter to spin, or pick)</div><div class="cz-nums">${Array.from({ length: 37 }, (_, i) => `<button type="button" data-n="${i}" style="background:${i === 0 ? '#1f8a4c' : RED_NUMS.has(i) ? '#8f1218' : '#111'}">${i}</button>`).join('')}</div>` : '';
+      body = game.entering ? grid : n === undefined ? '<div class="cz-row">Pick one bet: red, black, odd, even, 1-18, 19-36 pay evens; dozens and columns 2 to 1; a number (N) or zero 35 to 1.</div>' : `<div class="cz-row cz-reels"><span class="cz-card${n !== 0 && RED_NUMS.has(n) ? ' red' : ''}" style="${n === 0 ? 'color:#1f8a4c' : ''}">${n}</span></div>`;
     } else if (k === 'pokies') {
       const r = game.phase === 'spin' ? (game.shown || game.reels) : game.reels;
       body = r ? `<div class="cz-row cz-reels">${r.map((s) => s[0]).join(' ')}</div>` : '<div class="cz-row">Three of a kind pays up to 150x. Two cherries pay 2x.</div>';
@@ -779,6 +785,7 @@ export function createCasino({ scene, controllerManager, cameraSystem, lightingS
     else body = '<div class="cz-row">Bet on the Player (evens), the Banker (95 cents in the dollar) or a Tie (8 to 1).</div>';
     elPanel.innerHTML = `<h3>${TITLES[k]}</h3>${body}<div class="cz-row cz-msg">${game.msg || ''}</div>
       <div class="cz-bet">Bet ${fmt(bet())} · cash ${fmt(money())} · ↑/↓ changes the bet · Esc to leave</div><div class="cz-btns"></div>`;
+    for (const nb of elPanel.querySelectorAll('.cz-nums button')) nb.addEventListener('click', (e) => { e.stopPropagation(); rouletteSpin(straight(+nb.dataset.n)); });
     const row = elPanel.querySelector('.cz-btns');
     for (const [key, label, fn] of actions()) {
       const b = document.createElement('button'); b.type = 'button';
@@ -804,6 +811,16 @@ export function createCasino({ scene, controllerManager, cameraSystem, lightingS
     if (game) { // the panel is modal: nothing reaches the walk, the guns or the menus while it's up
       e.stopImmediatePropagation(); e.preventDefault();
       if (e.repeat) return;
+      if (game.kind === 'roulette' && game.entering && game.phase !== 'spin') {
+        if (e.code === 'Escape' || e.code === 'KeyN') { game.entering = false; return render(); }
+        if (e.code === 'Enter' || e.code === 'NumpadEnter') return rouletteEnter();
+        if (e.code === 'Backspace') { game.numStr = game.numStr.slice(0, -1); return render(); }
+        const dm = /^(?:Digit|Numpad)(\d)$/.exec(e.code);
+        if (dm) { const t = game.numStr + dm[1]; if (+t <= 36 && t.length <= 2) game.numStr = t; return render(); }
+        if (e.code === 'ArrowUp') return changeBet(1);
+        if (e.code === 'ArrowDown') return changeBet(-1);
+        return;
+      }
       if (e.code === 'Escape') return closeGame();
       if (e.code === 'ArrowUp') return changeBet(1);
       if (e.code === 'ArrowDown') return changeBet(-1);

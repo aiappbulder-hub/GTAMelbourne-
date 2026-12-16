@@ -202,3 +202,81 @@ export class Blackjack {
   /** Clears the table for the next bet */
   reset() { const s = this.state; s.phase = 'betting'; s.hands.length = 0; s.dealer.length = 0; s.active = 0; s.holeHidden = true; this._res = null; }
 }
+
+// ---- roulette ---------------------------------------------------------------------------------------------------------
+// A single-zero European wheel (Crown's tables are single zero; Leonida's is American with a 00, which is not used here).
+// Pockets are the integers 0..36. A bet is { kind, amount } plus pockets (inside bets) or index 0..2 (dozen, column).
+export const POCKET_COUNT = 37;
+export const RED_NUMBERS = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
+export const pocketColor = (n) => (n === 0 ? 'green' : RED_NUMBERS.has(n) ? 'red' : 'black');
+export const isValidPocket = (n) => Number.isInteger(n) && n >= 0 && n < POCKET_COUNT;
+
+/** Winnings per chip staked (the stake comes back on top) */
+export const ROULETTE_ODDS = { straight: 35, split: 17, street: 11, corner: 8, red: 1, black: 1, odd: 1, even: 1, low: 1, high: 1, dozen: 2, column: 2 };
+const INSIDE_SIZE = { straight: 1, split: 2, street: 3, corner: 4 };
+const gridPos = (n) => ({ col: Math.floor((n - 1) / 3), row: (n - 1) % 3 }); // the table's layout: 3 rows, 12 columns, 1 at the bottom left
+
+function validSplit(a, b) {
+  if (a === 0 || b === 0) { const n = a === 0 ? b : a; return n === 1 || n === 2 || n === 3; } // zero touches 1, 2 and 3 on a single-zero layout
+  const pa = gridPos(a), pb = gridPos(b);
+  return (pa.col === pb.col && Math.abs(pa.row - pb.row) === 1) || (pa.row === pb.row && Math.abs(pa.col - pb.col) === 1);
+}
+export function isValidRouletteBet(bet) {
+  if (!Number.isInteger(bet.amount) || bet.amount <= 0 || !(bet.kind in ROULETTE_ODDS)) return false;
+  if (bet.kind in INSIDE_SIZE) {
+    const p = bet.pockets;
+    if (!Array.isArray(p) || p.length !== INSIDE_SIZE[bet.kind] || !p.every(isValidPocket) || new Set(p).size !== p.length) return false;
+    if (bet.kind === 'straight') return true;
+    if (bet.kind === 'split') return validSplit(p[0], p[1]);
+    const q = [...p].sort((x, y) => x - y);
+    if (q[0] === 0) return false;
+    if (bet.kind === 'street') return q[0] % 3 === 1 && q[1] === q[0] + 1 && q[2] === q[0] + 2;
+    const g = gridPos(q[0]);
+    return g.row < 2 && g.col < 11 && q[1] === q[0] + 1 && q[2] === q[0] + 3 && q[3] === q[0] + 4;
+  }
+  if (bet.kind === 'dozen' || bet.kind === 'column') return bet.index === 0 || bet.index === 1 || bet.index === 2;
+  return true;
+}
+export function betCovers(bet, n) {
+  switch (bet.kind) {
+    case 'straight': case 'split': case 'street': case 'corner': return bet.pockets.includes(n);
+    case 'red': return pocketColor(n) === 'red';
+    case 'black': return pocketColor(n) === 'black';
+    case 'odd': return n !== 0 && n % 2 === 1;
+    case 'even': return n !== 0 && n % 2 === 0;
+    case 'low': return n >= 1 && n <= 18;
+    case 'high': return n >= 19 && n <= 36;
+    case 'dozen': return n !== 0 && Math.floor((n - 1) / 12) === bet.index;
+    case 'column': return n !== 0 && (n - 1) % 3 === bet.index; // column 0 is 1,4,7...34 (the bottom row of the layout)
+    default: return false;
+  }
+}
+/** What a bet returns for the pocket that came up: stake + winnings, or 0 */
+export function roulettePayout(bet, n) { return betCovers(bet, n) ? bet.amount * (ROULETTE_ODDS[bet.kind] + 1) : 0; }
+/** perBet (what each returns), returned, wagered and net for a set of bets */
+export function settleRoulette(bets, n) {
+  if (!isValidPocket(n)) throw new Error(`roulette: bad pocket ${n}`);
+  const perBet = bets.map((b) => roulettePayout(b, n));
+  const returned = perBet.reduce((a, b) => a + b, 0), wagered = bets.reduce((a, b) => a + b.amount, 0);
+  return { perBet, returned, wagered, net: returned - wagered };
+}
+export const spinPocket = (rng) => Math.min(POCKET_COUNT - 1, Math.floor(rng() * POCKET_COUNT));
+export function describeBet(bet) {
+  switch (bet.kind) {
+    case 'straight': return `Straight ${bet.pockets[0]}`;
+    case 'split': case 'street': case 'corner': return `${bet.kind[0].toUpperCase()}${bet.kind.slice(1)} ${bet.pockets.join('-')}`;
+    case 'dozen': return `${['1st', '2nd', '3rd'][bet.index]} 12 (${bet.index * 12 + 1}-${bet.index * 12 + 12})`;
+    case 'column': return `Column ${bet.index + 1}`;
+    case 'low': return '1-18';
+    case 'high': return '19-36';
+    default: return bet.kind[0].toUpperCase() + bet.kind.slice(1);
+  }
+}
+/** The panel's quick bets: key -> bet (without the amount) */
+export const QUICK_BETS = [
+  ['1', 'Red', { kind: 'red' }], ['2', 'Black', { kind: 'black' }], ['3', 'Odd', { kind: 'odd' }], ['4', 'Even', { kind: 'even' }],
+  ['5', 'Zero 35:1', { kind: 'straight', pockets: [0] }],
+  ['6', '1st 12', { kind: 'dozen', index: 0 }], ['7', '2nd 12', { kind: 'dozen', index: 1 }], ['8', '3rd 12', { kind: 'dozen', index: 2 }],
+  ['9', '1-18', { kind: 'low' }], ['0', '19-36', { kind: 'high' }],
+  ['Q', 'Col 1', { kind: 'column', index: 0 }], ['W', 'Col 2', { kind: 'column', index: 1 }], ['E', 'Col 3', { kind: 'column', index: 2 }]
+];
