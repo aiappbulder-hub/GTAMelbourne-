@@ -5,7 +5,7 @@ export const PARKOUR = {
   gravity: 14.5, jumpHeight: 0.9, jumpBuffer: 0.12,
   airAccel: 3.0, airTurn: 2.2, // m/s/s of speed change and rad/s of turning in the air
   stumbleDrop: 4, stumbleTime: 0.9, hurtDrop: 8, damagePerMetre: 6, maxFallDamage: 60,
-  vaultMin: 0.5, vaultMax: 1.3, vaultDepth: 1.2, vaultTime: 0.6, vaultMinSpeed: 3.2,
+  vaultMin: 0.5, vaultMax: 1.4, vaultDepth: 1.2, vaultTime: 0.6, vaultMinSpeed: 3.2,
   climbMax: 2.4, climbTime: 1.1, climbMinTop: 0.4, standDepth: 0.6,
   probeStep: 0.15, probeFirst: 0.45, probeReach: 3.2
 };
@@ -128,6 +128,10 @@ export function probe(cm, p, dx, dz, allowClimb) {
   const H = runTop - feet;
   if (H < PARKOUR.vaultMin || H > PARKOUR.climbMax) return null;
   const depth = (e - f) * PARKOUR.probeStep;
+  // a car (only a movable body in the way, roof under ~1.6 m): at a run it is slid or hopped over, bonnet to boot or side to side
+  let bodyOnly = !!cm._obstacleBodies?.length;
+  for (let i = f; bodyOnly && i < e; i++) bodyOnly = bodyAt(cm._obstacleBodies, x0 + dx * dist(i), z0 + dz * dist(i), 0.1);
+  const carVault = bodyOnly && H <= 1.6 && (Math.abs(p.speed) >= PARKOUR.vaultMinSpeed || !allowClimb);
   // the landing on the far side: the first two clear samples after the run (clear at the player's height or the top's)
   const landing = () => {
     for (let i = e; i < N; i++) {
@@ -140,12 +144,12 @@ export function probe(cm, p, dx, dz, allowClimb) {
     return null;
   };
   PLAN.dx = dx; PLAN.dz = dz; PLAN.x0 = x0; PLAN.y0 = feet; PLAN.z0 = z0; PLAN.top = runTop; PLAN.over = false;
-  if (H <= PARKOUR.vaultMax) {
-    if (depth > PARKOUR.vaultDepth) return null;
+  if (H <= PARKOUR.vaultMax || carVault) {
+    if (depth > (carVault ? 2.6 : PARKOUR.vaultDepth)) return null;
     const L = landing();
     if (!L) return null;
     PLAN.kind = 'vault'; PLAN.dur = PARKOUR.vaultTime;
-    PLAN.x1 = L.x; PLAN.z1 = L.z; PLAN.y1 = Math.max(L.g, runTop - 0.25);
+    PLAN.x1 = L.x; PLAN.z1 = L.z; PLAN.y1 = Math.max(L.g, (carVault ? feet : runTop) - 0.25);
     return PLAN;
   }
   if (!allowClimb) return null;

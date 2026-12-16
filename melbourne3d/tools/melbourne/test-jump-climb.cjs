@@ -64,6 +64,43 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   ok(obst.barrier.state === 'vault' && obst.barrier.z > 3.8, 'running into a 0.9 m barrier vaults over it: ends beyond (z ' + obst.barrier.z + ')');
   ok(obst.box2.state === 'climb' && obst.box2.perched && Math.abs(obst.box2.y - 2.0) < 0.1, 'jump at a 2 m box climbs and stands on top (y ' + obst.box2.y + ')');
   ok(obst.wall4.state === 'run' && obst.wall4.z < 2.6 && obst.wall4.maxY < 1.0, 'a 4 m wall stays blocked (z ' + obst.wall4.z + ')');
+  // 3. a parked car (the traffic's own body): vault over it at a run (side to side), and climb onto a van-high roof
+  const car = await p.evaluate(() => {
+    const cm = T.cm, X = -240.68 + 90, Z = -221, ts = __city.trafficSystem, v = ts.cars.find((c) => !c.bus && !c.driven) || ts.cars[0];
+    v.edge = null; v.parked = true; v.speed = 0; v.x = X; v.z = Z; v.prevX = X; v.prevZ = Z; v.tx = 0; v.tz = 1; v.yaw = 0; v.yawOffset = 0; v.kind = 'sedan';
+    const g = cm.getGroundHeight(X - 6, Z, 'person');
+    T.reset(X - 6, Z, Math.PI / 2); let state = 'run', maxY = 0;
+    for (let i = 0; i < 200; i++) { v.x = X; v.z = Z; T.step({ forward: true, sprint: true }, 1, Math.PI / 2); maxY = Math.max(maxY, T.pe.position.y - g); if (T.pe.move) state = T.pe.move.kind; }
+    return { state, dx: +(T.pe.position.x - X).toFixed(2), maxY: +maxY.toFixed(2), y: +(T.pe.position.y - g).toFixed(2) };
+  });
+  log('car', JSON.stringify(car));
+  ok(car.state === 'vault' && car.dx > 2.2, 'sprinting at a parked car vaults over it to the far side (dx ' + car.dx + ')');
+  // 4. a real freeway edge barrier
+  const fw = await p.evaluate(() => {
+    const cm = T.cm, c = cm.colliders.find((q) => q.freeway && q.what === 'edge barrier' && q.obb);
+    const o = c.obb; let n = o.hx < o.hz ? [o.cs, -o.sn] : [o.sn, o.cs];
+    const cx = (c.minX + c.maxX) / 2, cz = (c.minZ + c.maxZ) / 2;
+    const y0 = c.minY + 0.5; // the deck side is the one with a floor under it
+    if (cm.getGroundHeight(cx + n[0] * 4, cz + n[1] * 4, 'person', y0) > cm.getGroundHeight(cx - n[0] * 4, cz - n[1] * 4, 'person', y0)) n = [-n[0], -n[1]];
+    const hd = Math.atan2(n[0], n[1]), sx = cx - n[0] * 4, sz = cz - n[1] * 4;
+    const set = () => { T.pe.position.set(sx, cm.getGroundHeight(sx, sz, 'person', y0), sz); T.pe.heading = hd; T.pe.speed = 0; T.pe.verticalVel = 0; T.pe.move = null; };
+    set(); T.step({}, 5, hd); set(); const rise0 = T.pe.position.y; let state = 'run';
+    for (let i = 0; i < 160; i++) { T.step({ forward: true, sprint: true }, 1, hd); if (T.pe.move) state = T.pe.move.kind; }
+    return { state, across: +((T.pe.position.x - cx) * n[0] + (T.pe.position.z - cz) * n[1]).toFixed(2), top: +(c.maxY - rise0).toFixed(2), y: +(T.pe.position.y - rise0).toFixed(2) };
+  });
+  log('freeway barrier', JSON.stringify(fw));
+  ok(fw.state === 'vault' && fw.across > 0.6, 'sprinting at a freeway edge barrier vaults over it (' + fw.across + ' m past its centre, top ' + fw.top + ' m up)');
+  // 5. mid-action screenshots (the controller is frozen with the pose set, so the game's own loop draws the frame)
+  if (process.env.SHOTS) {
+    const shot = async (name, setup) => {
+      await p.evaluate(setup); await p.waitForTimeout(1200);
+      await p.screenshot({ path: process.env.SHOTS + '/jump-' + name + '.png' });
+      await p.evaluate(() => { T.cm.updatePerson = T.upd; T.pe.move = null; T.pe.verticalVel = 0; });
+    };
+    await shot('jump', () => { T.reset(-240.68, -221); T.upd = T.cm.updatePerson; T.step({ forward: true, sprint: true }, 90); T.step({ forward: true, sprint: true, jump: true }, 2); T.step({ forward: true, sprint: true }, 14); T.cm.updatePerson = () => {}; });
+    await shot('vault', () => { const X = -240.68 + 20; T.reset(X, -225); T.upd = T.cm.updatePerson; for (let i = 0; i < 160 && !(T.pe.move && T.pe.move.t > 0.4); i++) T.step({ forward: true, sprint: true }, 1); T.cm.updatePerson = () => {}; });
+    await shot('climb', () => { const X = -240.68 + 40; T.reset(X, -225); T.upd = T.cm.updatePerson; for (let i = 0; i < 160 && !(T.pe.move && T.pe.move.t > 0.5); i++) T.step({ forward: true, jump: T.pe.position.z > -221 + 1.5 - 0.62 }, 1); T.cm.updatePerson = () => {}; });
+  }
   const hb = await p.evaluate(() => { __city.controllerManager.setMode('car'); const c = __city.controllerManager; c.keys.up = true; return !!c.keys.up; });
   ok(hb, 'Space (up) in a car is still the handbrake input');
   ok(errs.length === 0, 'no page errors ' + errs.join('|'));
