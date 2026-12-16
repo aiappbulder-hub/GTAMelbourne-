@@ -84,12 +84,17 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
     if (cm.getGroundHeight(cx + n[0] * 4, cz + n[1] * 4, 'person', y0) > cm.getGroundHeight(cx - n[0] * 4, cz - n[1] * 4, 'person', y0)) n = [-n[0], -n[1]];
     const hd = Math.atan2(n[0], n[1]), sx = cx - n[0] * 4, sz = cz - n[1] * 4;
     const set = () => { T.pe.position.set(sx, cm.getGroundHeight(sx, sz, 'person', y0), sz); T.pe.heading = hd; T.pe.speed = 0; T.pe.verticalVel = 0; T.pe.move = null; };
-    set(); T.step({}, 5, hd); set(); const rise0 = T.pe.position.y; let state = 'run';
-    for (let i = 0; i < 160; i++) { T.step({ forward: true, sprint: true }, 1, hd); if (T.pe.move) state = T.pe.move.kind; }
-    return { state, across: +((T.pe.position.x - cx) * n[0] + (T.pe.position.z - cz) * n[1]).toFixed(2), top: +(c.maxY - rise0).toFixed(2), y: +(T.pe.position.y - rise0).toFixed(2) };
+    set(); T.step({}, 5, hd); set(); const rise0 = T.pe.position.y;
+    // just sprinting into it (a drop beyond): no vault, you're held at the barrier
+    let held = 'run';
+    for (let i = 0; i < 160; i++) { T.step({ forward: true, sprint: true }, 1, hd); if (T.pe.move) held = T.pe.move.kind; }
+    set(); T.step({}, 5, hd); set(); let state = 'run';
+    for (let i = 0; i < 260; i++) { T.step({ forward: true, sprint: true, jump: i % 10 === 0 && !T.pe.move && state === 'run' }, 1, hd); if (T.pe.move) state = T.pe.move.kind; }
+    return { held, drop: +(rise0 - cm.getGroundHeight(cx + n[0] * 3, cz + n[1] * 3, 'person', y0)).toFixed(1), state, across: +((T.pe.position.x - cx) * n[0] + (T.pe.position.z - cz) * n[1]).toFixed(2), top: +(c.maxY - rise0).toFixed(2), y: +(T.pe.position.y - rise0).toFixed(2) };
   });
   log('freeway barrier', JSON.stringify(fw));
-  ok(fw.state === 'vault' && fw.across > 0.6, 'sprinting at a freeway edge barrier vaults over it (' + fw.across + ' m past its centre, top ' + fw.top + ' m up)');
+  ok(fw.drop < 4 || fw.held === 'run', 'just sprinting at a freeway edge barrier with a ' + fw.drop + ' m drop beyond does not vault it');
+  ok(fw.state === 'vault' && fw.across > 0.6, 'sprint + jump at a freeway edge barrier vaults over it (' + fw.across + ' m past its centre, top ' + fw.top + ' m up)');
   // 5. mid-action screenshots (the controller is frozen with the pose set, so the game's own loop draws the frame)
   if (process.env.SHOTS) {
     const shot = async (name, setup) => {

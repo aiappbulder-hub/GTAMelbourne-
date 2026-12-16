@@ -148,6 +148,8 @@ export function probe(cm, p, dx, dz, allowClimb) {
     if (depth > (carVault ? 2.6 : PARKOUR.vaultDepth)) return null;
     const L = landing();
     if (!L) return null;
+    // a big drop beyond (a bridge railing over the river, a freeway edge): only on a jump press, never by just running into it
+    if (!allowClimb && L.g < feet - PARKOUR.stumbleDrop) return null;
     PLAN.kind = 'vault'; PLAN.dur = PARKOUR.vaultTime;
     PLAN.x1 = L.x; PLAN.z1 = L.z; PLAN.y1 = Math.max(L.g, (carVault ? feet : runTop) - 0.25);
     return PLAN;
