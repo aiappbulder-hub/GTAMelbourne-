@@ -622,7 +622,11 @@ export function createFreeways({ scene }) {
         const A = pts[k], B = pts[k + 1], a = A.s, b = B.s, cell = cellOf(a.x, a.z).lit;
         const P = (q, off, y) => [q.x + q.nx * off, y, q.z + q.nz * off];
         const oA = side * hwOf(A), oB = side * hwOf(B), iA = side * w.hw, iB = side * w.hw;
+        // the deck's own texture frame (shoulder, grime along the way) so the wedge doesn't read as a flat, lighter patch
+        const sl = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+        cell.ctx = { a, b, ux: (b.x - a.x) / sl, uz: (b.z - a.z) / sl, L: sl, hw: w.hw, laneW: w.laneW, da: A.d, ldA: 999, ldB: 999, lampA: 0, lampB: 0 };
         cell.quad2(P(a, iA, a.y), P(a, oA, a.y), P(b, oB, b.y), P(b, iB, b.y), C.asphalt);
+        cell.ctx = null;
         if (Math.min(a.h, b.h) > 0.7) {
           cell.quad2(P(a, iA, a.y - DECK_T), P(a, oA, a.y - DECK_T), P(b, oB, b.y - DECK_T), P(b, iB, b.y - DECK_T), C.concrete);
           cell.quad2(P(a, oA, a.y - DECK_T), P(a, oA, a.y), P(b, oB, b.y), P(b, oB, b.y - DECK_T), C.concreteDark);
