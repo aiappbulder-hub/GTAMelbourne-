@@ -13,6 +13,7 @@ import { polygonContains } from './building-collision.js';
 const CRUMB = 3; // metres between trail points
 const GAP = 18; // how close it follows (metres of trail)
 const STOP = 8; // never closer than this
+const MIN_SEP = 6; // police cars push apart inside this (metres between centres)
 // Every pursuer on the road, so they keep apart: one behind another brakes for it like any car in front, and the free
 // steering roles (side / front) steer clear of each other instead of piling into the same spot
 const LIVE = new Set();
@@ -85,7 +86,7 @@ export function createPursuer({ scene, controllerManager, traffic = () => null, 
   }
   let gapStop = STOP; // this one's own closest following distance (police units keep different gaps)
   let extraGap = 0; // how much further back than STOP this unit sits (its place in the queue)
-  const me = { get pos() { return pos; }, get heading() { return heading; }, get v() { return v; } };
+  const me = { get active() { return active; }, get pos() { return pos; }, get heading() { return heading; }, get v() { return v; } };
 
   /** Start tailing from (x, z, heading): a dark sedan by default */
   async function start({ x, z, heading: h = 0, file = 'comodo', color = 0x2b2f33, speed = 30, wait = false, stopGap = STOP, seed = null }) {
@@ -221,6 +222,15 @@ export function createPursuer({ scene, controllerManager, traffic = () => null, 
         const dx = pos.x - o.pos.x, dz = pos.z - o.pos.z, d = Math.hypot(dx, dz);
         if (d < 10) { if (d < 0.05) pos.x += 0.2; else { const k = (10 - d) * 3 * dt; pos.x += (dx / d) * k; pos.z += (dz / d) * k; } }
       }
+    }
+    // never closer than MIN_SEP to another police car (units seeded on the same route, or a search hand-off, can end up abreast)
+    for (const o of LIVE) {
+      if (o === me || !o.active) continue;
+      const dx = pos.x - o.pos.x, dz = pos.z - o.pos.z, d = Math.hypot(dx, dz);
+      if (d >= MIN_SEP) continue;
+      const k = ((MIN_SEP - d) * (d < 4.5 ? 1 : Math.min(1, dt * 8))) / 2; // (soft push, hard once nearly touching)
+      const ux = d < 0.05 ? Math.cos(heading) : dx / d, uz = d < 0.05 ? -Math.sin(heading) : dz / d;
+      if (!blocked(pos.x + ux * k, pos.z + uz * k)) { pos.x += ux * k; pos.z += uz * k; }
     }
     if (!searching && roleDrive(dt)) return;
     // how fast: its top speed, less for a bend ahead, less again if it's caught up or there's a car in front

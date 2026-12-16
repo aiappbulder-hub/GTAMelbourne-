@@ -347,6 +347,6 @@ export function createWanted({ scene, controllerManager, trafficSystem, voices =
     get stars() { return stars; },
     get heat() { return heat; },
     /** For scripted checks */
-    debug() { return { state: machine.state, circle: machine.circle(), stars, heat: +heat.toFixed(1), units: units.length, nearest: units.length ? Math.min(...units.map((u) => u.p.distance())) : null, reports: reports.length, history: history.length, speeds: units.map((u) => +u.p.speed.toFixed(1)), pos: units.map((u) => [Math.round(u.p.position.x), Math.round(u.p.position.z)]), bust: +bustT.toFixed(1), info: units.map((u) => u.p.info) }; }
+    debug() { return { state: machine.state, circle: machine.circle(), stars, heat: +heat.toFixed(1), units: units.length, nearest: units.length ? Math.min(...units.map((u) => u.p.distance())) : null, reports: reports.length, history: history.length, speeds: units.map((u) => +u.p.speed.toFixed(1)), pos: units.map((u) => [+u.p.position.x.toFixed(2), +u.p.position.z.toFixed(2)]), bust: +bustT.toFixed(1), info: units.map((u) => u.p.info) }; }
   };
 }
