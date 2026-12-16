@@ -270,3 +270,13 @@ From the owner's own game Highvale (https://highvale.basicdough1.chatgpt.site/),
 | grass.jpg | `ground.jpg` from the owner's Highvale | park and lawn colour |
 
 Not used: Highvale's facade atlas (`architecture/facades.png`, Japanese shop signs: wrong for Melbourne), gravel and forest ground.
+
+## Leonida (shops and money)
+
+- **Leonida** (https://github.com/bridge-mind/leonida, MIT, (c) 2026 BridgeMind): the design and rules of its shop systems were ported to plain JS
+  as `js/shops.js` and `js/shops-data.js`: the 24/7 stores that you rob by aiming at a clerk who fills a bag while the alarm raises the wanted
+  level (`systems/shops/StoreRuntime`, `systems/robbery`), the Bullet Barn gun shop (`data/shops.ts`, `data/prices.ts`), the chop shop that pays by
+  car value (`ChopShop`, `chopConfig`) and Pay 'n' Spray (`Respray`). Numbers, names, places and code are our own; no assets were taken.
+  MIT notice: Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files, to
+  deal in the Software without restriction, subject to the copyright notice and this permission notice being included in copies or substantial
+  portions of the Software. The Software is provided "as is", without warranty of any kind.

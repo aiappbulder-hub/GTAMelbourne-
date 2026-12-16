@@ -956,16 +956,18 @@ async function initApp() {
   interiors?.attach({ missionSystem, wanted, empire });
   casino?.attach({ missionSystem, wanted });
   penthouse?.attach({ missionSystem, wanted });
+  // Robbable stores, the gun shop, the chop shop and the respray (js/shops.js). Made before gameplay.js so its panel's keys
+  // (the digits) are heard before the weapon keys are
+  shops = wanted ? (await import('./shops.js')).createShops({ scene, controllerManager, cast: castSystem, mapSystem }) : null;
+  if (shops) window.__city.shops = shops;
+  markInit('shops');
   // Taking cars, guns and talking to people (js/gameplay.js)
   gameplay = IS_MELBOURNE ? (await import('./gameplay.js')).createGameplay({
     scene, renderer, controllerManager, cameraSystem, trafficSystem, missionSystem, selectMode, voices, cast: castSystem, audioSystem, wanted, highwayTraffic, lightingSystem
   }) : null;
   window.__city.gameplay = gameplay;
+  shops?.attach({ missionSystem, wanted, gameplay });
   markInit('gameplay');
-  // Robbable stores, the gun shop, the chop shop and the respray (js/shops.js)
-  shops = gameplay && wanted ? (await import('./shops.js')).createShops({ scene, controllerManager, cast: castSystem, mapSystem }) : null;
-  if (shops) { shops.attach({ missionSystem, wanted, gameplay }); window.__city.shops = shops; }
-  markInit('shops');
   // Victoria Police up close: light bars, the siren, officers on foot (js/police.js)
   const police = wanted && gameplay ? (await import('./police.js')).createPolice({ scene, controllerManager, wanted, gameplay, missionSystem, lightingSystem, audioSystem, cast: castSystem }) : null;
   if (police) { wanted.attachPolice(police); window.__city.police = police; }

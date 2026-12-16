@@ -58,6 +58,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   await p.evaluate(() => __city.gameplay.fire && 0);
   const gm = await money();
   await p.keyboard.press('Digit2'); // the uzi
+  await p.waitForTimeout(500);
   const price = await p.evaluate(() => __city.shops.stock[1].price);
   ok((await money()) === gm - price, `buying the ${await p.evaluate(() => __city.shops.stock[1].w.name)} cost $${price}`);
   await p.evaluate(() => __city.missions.addMoney(-(__city.missions.money)));
@@ -99,7 +100,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   await p.waitForTimeout(2500);
   await p.evaluate(() => __city.gameplay.tryEnter());
   await p.waitForFunction(() => __city.controllerManager.activeMode === 'car', null, { timeout: 40000, polling: 300 });
-  await p.evaluate(([x, z]) => { __city.controllerManager.teleportActiveTo(x, z, 0); __city.wanted.setStars(3); __city.wanted.units.length = 0; }, [sp.x, sp.z]);
+  await p.evaluate(([x, z]) => { __city.controllerManager.teleportActiveTo(x, z, 0); __city.wanted.alarm(3); __city.wanted.units.length = 0; }, [sp.x, sp.z]);
   ok((await stars()) >= 3, 'three stars before the respray');
   m0 = await money();
   const sprice = await p.evaluate(() => __city.shops.sprayPrice());

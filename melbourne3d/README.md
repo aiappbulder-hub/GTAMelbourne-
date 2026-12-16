@@ -200,6 +200,19 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
   and you play for your own cash: blackjack (hit F, stand G, double D; 3 to 2, dealer stands on 17), roulette (1-5: red,
   black, odd, even, zero at 35 to 1), baccarat (1-3: player, banker at 0.95, tie at 8 to 1) and the pokies (F spins).
   Up/Down changes the bet ($10 to $5,000), Esc stands up. Test: `tools/melbourne/test-casino.cjs`.
+- **Robbable stores** (`js/shops.js`, table in `js/shops-data.js`): six fictional stores on real footpaths (Night Owl Convenience on Lygon St,
+  Smith St, Southbank Blvd and Errol St; Southbank Servo; Swan St Servo), each with a clerk in a green marker, a `$` blip on the radar and map.
+  Aim a gun at the clerk (on foot, in the marker): the bag fills over 4.5 s while you keep aiming (a bar), the silent alarm raises you to two
+  stars at once (`wanted.alarm`), then $300 to $1,200 drops. Lowering the gun drains the bag. Each till is empty for 5 minutes afterwards.
+- **Southern Cross Firearms** (Spencer St x Roden St, `G` blip): F in the marker opens a panel (keys 1-5 or click) with the pistol, Uzi, shotgun, M4
+  and rocket launcher at $150 to $4,000. A purchase deducts the cash and loads a full magazine (reserve ammo is unlimited, and every weapon is
+  already unlocked, so this is the only thing a purchase does). Only weapons in `js/weapons.js` are stocked.
+- **West Melbourne Wreckers** (chop shop, Footscray Rd by the docks, `C` blip): drive into the marker and stop for a second; the crew takes the car
+  and pays 40% of its street value (from `js/vehicle-specs.js` top speed and 0-100 time for your own cars, a body-type table for traffic cars;
+  $150 to $3,000). A police car is scrap ($150) and raises two stars. Your own cars come back when summoned from the car button.
+- **Gipps St Panel & Paint** (respray, Collingwood, `R` blip): drive in with stars on, stop, and after 3.5 s the car is repainted (the `Body`
+  material, or a traffic car's per-instance paint) and the wanted level is cleared. Costs $100 plus $80 per extra star; refused if a police car is
+  within 40 m. Test: `tools/melbourne/test-shops.cjs`.
 - **The Eureka penthouse** (`js/penthouse.js`): lobby doors with a canopy and an EUREKA sign on the tower's Riverside Quay
   face (also in the teleport list as Eureka Tower). Walk into its glass doors and you go in and ride the lift up (a fade with the floors counting) to a two-level
   apartment built where it really is, at the top of the tower 268 m up, so its floor-to-ceiling glass looks out over the
