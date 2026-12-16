@@ -1142,7 +1142,7 @@ export function createCast({ scene, controllerManager }) {
       tickActor(a, dt);
       faceLife(a, dt);
       a.group.updateMatrixWorld(true);
-      if (o.reach && o.reach.w > 0.01) reachArm(a, o.reach, Math.min(1, o.reach.w));
+      for (const r of [].concat(o.reach || [])) if (r.w > 0.01) reachArm(a, r, Math.min(1, r.w)); // (one hand, or both)
       hideGuns(weapon); // (the gun is away while both hands are busy)
       return;
     }
@@ -1344,6 +1344,7 @@ export function createCast({ scene, controllerManager }) {
     // pose.fall (0..1): tipped over backwards as the crowd's dead go down (a carjacked driver dragged out lands on
     // their back; 0 stands them up again)
     a.fall = pose.fall || 0;
+    a.reach = pose.reach?.length ? pose.reach : null; // arms reaching for points (a carjack's grab, hands thrown up): after the mixer, in tick()
     if (pose.ease && a.group.visible) {
       const dt = Math.min(0.1, Math.max(0, clock - (a.poseT ?? clock)));
       const d = Math.atan2(Math.sin(pose.heading - a.heading), Math.cos(pose.heading - a.heading));
@@ -1628,7 +1629,7 @@ export function createCast({ scene, controllerManager }) {
     /** how loud the story voices are (0..1): the speaking character's lips follow it */
     setVoiceLevel(x) { voiceLevel = x; },
     /** advance the cast's clock (gestures time out on it) */
-    tick(dt) { clock += dt; animateSeated(dt); for (const a of extras.values()) { if (a.group.visible) { tickActor(a, dt); convoLayer(a, dt, true); faceLife(a, dt, false); } posePhone(a, dt); } } // (extras' lips stay still: the voice over them is the narrator's)
+    tick(dt) { clock += dt; animateSeated(dt); for (const a of extras.values()) { if (a.group.visible) { tickActor(a, dt); convoLayer(a, dt, true); faceLife(a, dt, false); if (a.reach) { a.group.updateMatrixWorld(true); for (const r of a.reach) if (r.w > 0.01) reachArm(a, r, Math.min(1, r.w)); } } posePhone(a, dt); } } // (extras' lips stay still: the voice over them is the narrator's)
   };
 }
 

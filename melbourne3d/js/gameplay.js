@@ -53,11 +53,8 @@ const WALK_REACH = 9; // metres: walk to the door first
 // first. Getting out: a short climb out of the seat (not for a mission's leaveCarNow, which is instant)
 const BOARD_TIME = 1.25;
 const BOARD_STEPS = { turn: 0.3, pull: 0.75, sink: 1.25 };
-const JACK_TIME = 1.7;
-const JACK_STEPS = { turn: 0.25, pull: 0.6, aside: 0.95, back: 1.2, sink: 1.7 };
+// (a carjack, js/carjack.js: about 1.8 s, the driver hauled out sideways and flung to the road)
 const STEP_OUT_TIME = 0.6;
-// The driver dragged out: pulled out by 0.55 s, on their back by 1.0 s, up again by 2.7 s, then running; gone by 8 s
-const JACKED_LIFE = 8;
 const lerp = (a, b, k) => a + (b - a) * k;
 const smooth = (k) => { k = Math.min(1, Math.max(0, k)); return k * k * (3 - 2 * k); };
 const wrapAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -68,6 +65,7 @@ const LOCK_CONE = 0.62; // radians either side of the facing for lock-on without
 const LOCK_RANGE = 40;
 
 import { MELBOURNE_LINES } from './melbourne-lines.js';
+import { createCarjack, jackPose, JACK_STEPS, JACK_TIME } from './carjack.js';
 const LINES = [
   "Flinders Street's that way, mate. Under the clocks.",
   'You going to the footy Saturday? Carn the Pies!',
@@ -448,7 +446,8 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
   let driverShown = false; // the player's rig drawn at the wheel of an open car
   let stepOut = null; // getting out: climbing out of the seat
   let halted = null; // { v, s }: a car in the traffic the player is going for, braking to a stop (s m/s)
-  let jacked = null; // the driver dragged out of it, on the ground and then running off
+  let jacked = null; // the driver the player dragged out (js/carjack.js owns them: on the ground, then running off)
+  let carjack = null; // js/carjack.js: victims and the NPC carjackers (made below, once driverModel is defined)
 
   // Leave what the car entity is now where it stands
   function parkCurrent() {
@@ -641,7 +640,8 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
   let approach = null; // walking to a car's door
   function tryEnter() {
     if (missionSystem?.busy || document.body.classList.contains('in-room')) return; // not during a cut scene or with a choice up, nor indoors
-    if (seq) return; // already getting in
+    // already getting in: F again skips the rest of a carjack once the driver is out (it's over, in the car)
+    if (seq) { if (seq.jack && seq.t > JACK_STEPS.yank) seq.t = Math.max(seq.t, JACK_TIME); return; }
     const r = nearestRide();
     if (!r) return;
     if (r.kind === 'traffic') {
@@ -697,7 +697,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
   function startSeq(r) {
     stepOut = null;
     const jack = r.kind === 'traffic' && !!r.occupied;
-    seq = { r, t: 0, c: carPose(r), jack, total: jack ? JACK_TIME : BOARD_TIME, steps: jack ? JACK_STEPS : BOARD_STEPS,
+    seq = { r, t: 0, c: carPose(r), jack, total: jack ? JACK_TIME : BOARD_TIME, steps: jack ? JACK_STEPS : BOARD_STEPS, y0: person.position.y,
       x0: person.position.x, z0: person.position.z, h0: person.heading, px: person.position.x, pz: person.position.z, reported: false };
   }
   function endSeq() {
@@ -712,7 +712,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     if (!missionSystem?.onJob) voices?.event('carjack', v); // (no police chatter on a job)
     wanted?.crime(s.jack ? 'carjack' : 'theft', v.x, v.z);
     if (s.jack) {
-      spawnJacked(v, s.c);
+      jacked = carjack.spawnVictim(v, s.c, { key: 'carjack:player' });
       trafficSystem.scarePeds(v.x, v.z, 18, 6);
     }
   }
@@ -722,6 +722,25 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     const s = seq, c = s.c, T = s.steps;
     s.t += dt;
     const t = s.t;
+    if (s.jack) {
+      // a carjack (js/carjack.js): the door hauled open, both hands on the driver, a yank, the door shut, in
+      if (t >= JACK_STEPS.door) reportTheft(s);
+      const p = jackPose(t, c, { x0: s.x0, z0: s.z0, h0: s.h0, y: person.position.y, victim: jacked?.at || null, jack: true });
+      if (p.done) {
+        const r = s.r;
+        reportTheft(s);
+        endSeq();
+        boardNow(r, s);
+        return;
+      }
+      const stand = besideCar(c, -0.3, 1.45);
+      person.position.x = s.px = p.inside ? stand.x : p.x;
+      person.position.z = s.pz = p.inside ? stand.z : p.z;
+      person.heading = p.heading;
+      person.speed = 0;
+      cast?.setPlayerPose({ x: p.x, y: person.position.y, z: p.z, heading: p.heading, anim: p.anim, timeScale: p.timeScale, reach: p.reach });
+      return;
+    }
     const face = c.h + Math.PI / 2; // facing the car's side
     const stand = besideCar(c, -0.3, 1.45), seat = besideCar(c, 0.05, 0.38);
     const handle = besideCar(c, -0.2, 0.95), open = besideCar(c, 0.25, 1.35); // (the door hinges at its front edge)
@@ -775,58 +794,17 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     cast?.setPlayerPose({ x, y: person.position.y, z, heading, anim, timeScale, reach });
   }
 
-  // The driver dragged out (a model of the game's own, cast.setActor): out of the seat, on their back on the road a
-  // moment, up, and running off. Gone after a few seconds, or as soon as the player is far away
-  function spawnJacked(v, c) {
-    if (jacked) cast?.setActor(jacked.key, jacked.id, null);
-    jacked = null;
-    const id = driverModel(v);
-    if (!cast || !id) return;
-    const fx = Math.sin(c.h), fz = Math.cos(c.h), ox = -Math.cos(c.h), oz = Math.sin(c.h);
-    // away from the car and back along it (not in front of where the player will drive)
-    const rx = ox - fx * 0.6, rz = oz - fz * 0.6;
-    jacked = { id, key: `carjack:${id}`, t: 0, c, y: v.y ?? cm.getGroundHeight(v.x, v.z, 'person'), seat: besideCar(c, 0.05, 0.38), out1: besideCar(c, 0.1, 1.9), out2: besideCar(c, 0.1, 2.6),
-      runH: Math.atan2(rx, rz), at: null, run: null };
-  }
-  function stepJacked(dt) {
-    const j = jacked;
-    j.t += dt;
-    const t = j.t, c = j.c, face = c.h + Math.PI / 2;
-    const me = cm.getActiveEntity?.()?.position || person.position;
-    if (t > JACKED_LIFE || (j.at && Math.hypot(j.at.x - me.x, j.at.z - me.z) > 70)) {
-      cast?.setActor(j.key, j.id, null);
-      jacked = null;
-      return;
-    }
-    let x, z, heading = face, fall = 0, anim = 'idle', speed;
-    if (t < 0.15) { x = j.seat.x; z = j.seat.z; heading = c.h; anim = 'sit'; } // still at the wheel
-    else if (t < 0.55) {
-      // hauled out of the seat, turned round to the player
-      const k = smooth((t - 0.15) / 0.4);
-      x = lerp(j.seat.x, j.out1.x, k);
-      z = lerp(j.seat.z, j.out1.z, k);
-      heading = lerpAngle(c.h, face, k);
-    } else if (t < 2.7) {
-      // stumbling back, down on their back, and up again
-      const k = smooth((t - 0.55) / 0.45);
-      x = lerp(j.out1.x, j.out2.x, k);
-      z = lerp(j.out1.z, j.out2.z, k);
-      fall = t < 2.2 ? k : 1 - smooth((t - 2.2) / 0.5);
-    } else {
-      // and off, running
-      if (!j.run) j.run = { x: j.out2.x, z: j.out2.z };
-      const sp = 4.4;
-      j.run.x += Math.sin(j.runH) * sp * dt;
-      j.run.z += Math.cos(j.runH) * sp * dt;
-      x = j.run.x;
-      z = j.run.z;
-      heading = j.runH;
-      speed = sp;
-    }
-    j.at = { x, z };
-    // (running, they swing round to the way they run rather than snapping to it)
-    cast?.setActor(j.key, j.id, { x, y: j.y, z, heading, fall, ...(speed !== undefined ? { speed, ease: 7 } : {}) }, anim);
-  }
+  // The carjack's victims and NPC carjackers (js/carjack.js), stepped from the frame loop
+  carjack = createCarjack({
+    cast, trafficSystem,
+    groundY: (x, z) => cm.getGroundHeight(x, z, 'person'),
+    pickModel: driverModel,
+    pickThief: (not) => { const act = cast?.active; const pool = [...(act?.male || []), ...(act?.female || [])].filter((m) => m !== not); return pool.length ? pool[Math.floor(Math.random() * pool.length)] : null; },
+    playerPos: () => (cm.getActiveEntity?.()?.position || person.position),
+    // (no NPC jacks on a job, in a cut scene or a room, or while the player is getting into a car)
+    blocked: () => !!(missionSystem?.onJob || missionSystem?.busy || document.body.classList.contains('in-room') || document.body.classList.contains('cinematic') || seq || approach || halted),
+    reserved: (v) => (approach?.ride?.v === v) || (seq?.r?.v === v) || (halted?.v === v) || riding === v
+  });
 
   // ------------------------------------------------------------------------------------------------------------------
   // Guns
@@ -2028,7 +2006,8 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
         cast?.setPlayerPose({ x: lerp(so.seat.x, so.door.x, k), y: person.position.y, z: lerp(so.seat.z, so.door.z, k), heading: so.h, anim: k < 0.35 ? 'sit' : 'idle' });
       }
     }
-    if (jacked) stepJacked(dt);
+    carjack.step(dt);
+    if (jacked && !carjack.victims.includes(jacked)) jacked = null;
 
     // the sports car, driven: where the car physics puts it, tilting over kerbs and with the chassis, wheels turning
     if (riding === 'sports' && cm.activeMode === 'car' && sports.mesh) {
@@ -2263,6 +2242,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
       return null;
     },
     // for scripted checks
+    carjack,
     get aimSens() { return aimSens(); },
     fire, switchWeapon, selectSlot, talk, tryEnter, exitCar, combat, hurtPlayer, explode, blastLog,
     get health() { return hp; },
@@ -2271,7 +2251,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     set shield(v) { shield = v; },
     get state() {
       return { lastShot, armed, wi, weapon: WEAPONS[wi].id, hp, dying: !!dying, rockets: rockets.length, ammo: ammo[wi], cooldown, reloading, shield, bloom, spread: (WEAPONS[wi].spread + bloom) * (aimHeld ? WEAPONS[wi].aimMod ?? 1 : 1), headshots, mode: cm.activeMode, approaching: !!approach, boarding: seq ? { t: seq.t, jack: seq.jack, kind: seq.r.kind } : null,
-        aimYaw: freeYaw, aimPitch: freePitch, aimHeld, steppingOut: !!stepOut, jacked: jacked ? { id: jacked.id, t: jacked.t, at: jacked.at } : null };
+        carjack: carjack.npc ? { state: carjack.npc.state } : null, aimYaw: freeYaw, aimPitch: freePitch, aimHeld, steppingOut: !!stepOut, jacked: jacked ? { id: jacked.id, t: jacked.t, at: jacked.at } : null };
     }
   };
   api.aimTest = (o) => import('./aim-test.js').then((m) => m.runAimTest({ cm, cameraSystem, trafficSystem, combat, canvas: renderer.domElement, api, hooks: testHooks }, o));

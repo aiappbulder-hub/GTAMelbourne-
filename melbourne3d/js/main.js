@@ -966,6 +966,7 @@ async function initApp() {
     scene, renderer, controllerManager, cameraSystem, trafficSystem, missionSystem, selectMode, voices, cast: castSystem, audioSystem, wanted, highwayTraffic, lightingSystem
   }) : null;
   window.__city.gameplay = gameplay;
+  window.__city.carjack = gameplay?.carjack; // (debugNpcJack(), victims, the NPC carjacker's state)
   shops?.attach({ missionSystem, wanted, gameplay });
   markInit('gameplay');
   // Victoria Police up close: light bars, the siren, officers on foot (js/police.js)
