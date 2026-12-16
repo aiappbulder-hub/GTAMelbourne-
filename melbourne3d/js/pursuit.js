@@ -57,6 +57,9 @@ export function createPursuer({ scene, controllerManager, traffic = () => null, 
   // `overtake` (the rival, js/rival.js): stuck behind a car, it swings out `lat` metres to its right (into the oncoming
   // lane: traffic keeps left) and passes, then tucks back in. The route stays where it is; only the car sits off it.
   let lat = 0, stuckT = 0;
+  // Searching (js/wanted.js, the wanted state machine): the player is out of sight, so the car stops following him. No more
+  // crumbs are dropped; it drives the trail it has (wanted.js lays road waypoints around the search circle) at a patrol pace
+  let searching = false;
   const latPos = () => (lat ? { x: pos.x - Math.cos(heading) * lat, y: pos.y, z: pos.z + Math.sin(heading) * lat } : pos);
   // Role (set by wanted.js from how many cars are chasing): 'tail' follows the player's route and taps the bumper now and
   // then; 'side' (side = -1 left, 1 right) draws level and leans in; 'front' gets ahead and brake-checks. Side and front
@@ -87,7 +90,7 @@ export function createPursuer({ scene, controllerManager, traffic = () => null, 
   /** Start tailing from (x, z, heading): a dark sedan by default */
   async function start({ x, z, heading: h = 0, file = 'comodo', color = 0x2b2f33, speed = 30, wait = false, stopGap = STOP, seed = null }) {
     const my = ++token;
-    lat = 0; stuckT = 0;
+    lat = 0; stuckT = 0; searching = false;
     active = true;
     leaving = 0;
     parked = wait;
@@ -210,13 +213,14 @@ export function createPursuer({ scene, controllerManager, traffic = () => null, 
     // drop a trail point wherever the player has got to
     const p = player().position;
     const last = trail.length ? trail[trail.length - 1] : pos;
-    if (Math.hypot(p.x - last.x, p.z - last.z) >= CRUMB && (!crumbOk || crumbOk(p.x, p.z))) trail.push({ x: p.x, y: p.y, z: p.z });
+    if (!searching && Math.hypot(p.x - last.x, p.z - last.z) >= CRUMB && (!crumbOk || crumbOk(p.x, p.z))) trail.push({ x: p.x, y: p.y, z: p.z });
     if (!car) return;
-    if (roleDrive(dt)) return;
+    if (!searching && roleDrive(dt)) return;
     // how fast: its top speed, less for a bend ahead, less again if it's caught up or there's a car in front
     const bend = bendAhead(Math.max(20, v * 1.6));
-    let want = vMax * (1 - Math.min(0.72, bend / (Math.PI * 0.6)));
-    const gap = trailLength();
+    let want = vMax * (searching ? 0.7 : 1) * (1 - Math.min(0.72, bend / (Math.PI * 0.6)));
+    if (searching && !trail.length) want = 0; // (waiting for waypoints)
+    const gap = searching ? 1e6 : trailLength();
     const mine = Math.abs(controllerManager.activeMode === 'car' ? player().speed || 0 : 0);
     // brake in time to stop STOP metres behind the player, and match their speed once in the gap
     want = Math.min(want, mine + Math.sqrt(2 * 8 * Math.max(0, gap - gapStop)));
@@ -325,9 +329,32 @@ export function createPursuer({ scene, controllerManager, traffic = () => null, 
     for (const w of car.wheels) w.rotation.x += (v * dt) / 0.33;
   }
 
+  /** Searching on or off. Off: back on the route the player drove (from where it is, else straight at him) */
+  function setSearching(on) {
+    on = !!on;
+    if (on === searching) return;
+    searching = on;
+    if (roleState.free) { roleState.free = false; }
+    if (!on) { const seed = routeFrom?.(pos.x, pos.z); trail = seed ? seed.map((q) => ({ ...q })) : []; }
+  }
+  /** Keep the trail only up to the point nearest (cx, cz): it drives to where the player was last seen and no further */
+  function cutTrailAt(cx, cz) {
+    let bi = -1, bd = Infinity;
+    for (let i = 0; i < trail.length; i++) { const d = Math.hypot(trail[i].x - cx, trail[i].z - cz); if (d < bd) { bd = d; bi = i; } }
+    if (bi >= 0) trail.length = bi + 1;
+  }
+  function extendTrail(points) { for (const q of points) trail.push({ x: q.x, y: q.y ?? terrainHeight(q.x, q.z), z: q.z }); }
+
   return {
     start,
     stop,
+    setSearching,
+    cutTrailAt,
+    extendTrail,
+    get searching() { return searching; },
+    get trailCount() { return trail.length; },
+    /** Where its trail ends now (the last point), or null */
+    get trailEnd() { return trail.length ? trail[trail.length - 1] : null; },
     release,
     setRole,
     get role() { return roleState.role + (roleState.role === 'side' ? (roleState.side < 0 ? 'L' : 'R') : ''); },
