@@ -201,7 +201,7 @@ export function createPolice({ scene, controllerManager, wanted, gameplay, missi
       let moved = 0;
       for (const g of alive) { moved += Math.hypot(g.x - g.px, g.z - g.pz); g.px = g.x; g.pz = g.z; }
       if (!shooting && nearest > ARREST_DIST + 1.5 && moved < 0.3 * dt) crew.stuckT += dt; else crew.stuckT = 0;
-      if (crew.awayT > 4 || crew.stuckT > 5 || stars === 0) { crew.phase = 'back'; crew.t = 0; }
+      if (crew.awayT > 4 || crew.stuckT > 5 || stars === 0 || (wanted.state === 'searching' && nearest > 30)) { crew.phase = 'back'; crew.t = 0; }
       // calling out
       crew.callT -= dt;
       if (nearest < 30 && crew.callT <= 0) {
@@ -316,6 +316,8 @@ export function createPolice({ scene, controllerManager, wanted, gameplay, missi
       else { crew.phase = 'back'; crew.t = 0; }
       return true;
     },
+    /** Officers on foot who can see (wanted.js: sight lines), as { x, z } */
+    officers() { const out = []; for (const c of crews.values()) for (const g of c.officers) if (!g.dead && !g.boarded) out.push(g); return out; },
     /** wanted.js: this unit has officers out (it does not count as a police car standing beside you) */
     hasCrew(u) { return crews.has(u); },
     /** The traffic's police cruisers (the patrol), for checks */

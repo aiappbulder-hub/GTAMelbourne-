@@ -617,6 +617,22 @@ function drawBlip(ctx, x, y, b, now, k) {
   }
 }
 
+// The police search circle (a blip with a world `radius`): a dashed ring that flashes red and blue, with a faint fill
+function drawSearchCircle(ctx, x, y, r, now) {
+  if (!(r > 2)) return;
+  const flash = Math.floor(now / 400) % 2;
+  ctx.save();
+  ctx.fillStyle = 'rgba(80, 120, 255, 0.10)';
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.setLineDash([10, 7]);
+  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = flash ? 'rgba(232, 65, 60, 0.95)' : 'rgba(80, 140, 255, 0.95)';
+  ctx.stroke();
+  ctx.restore();
+}
+
 // A helipad: a white H on a blue disc
 function drawHelipadIcon(ctx, x, y, r) {
   ctx.fillStyle = MAP.halo;
@@ -1432,6 +1448,7 @@ class NYCMapSystem {
     const now = performance.now();
     for (const b of this.liveBlips()) {
       const [bx, by] = toS(b.x, b.z);
+      if (b.radius) { drawSearchCircle(ctx, bx, by, b.radius * scale, now); continue; }
       if (inside(bx, by, 6)) drawBlip(ctx, bx, by, b, now, 1);
       else if (b.edge) {
         const q = clampToBox(bx, by, box, 8);
@@ -1561,7 +1578,7 @@ class NYCMapSystem {
     this.drawGps(ctx, ent, v, 4, 7, false);
     for (const ic of this.extraIcons) if (ic.kind !== 'blip') drawHelipadIcon(ctx, toX(ic.x), toY(ic.z), 8);
     const now = performance.now();
-    for (const b of this.liveBlips()) drawBlip(ctx, toX(b.x), toY(b.z), b, now, 1.25);
+    for (const b of this.liveBlips()) { if (b.radius) drawSearchCircle(ctx, toX(b.x), toY(b.z), b.radius * v.s, now); else drawBlip(ctx, toX(b.x), toY(b.z), b, now, 1.25); }
 
     // Live Player Blip & Heading Arrow, with a slow pulse to find it at a glance
     const px = toX(ent.position.x);

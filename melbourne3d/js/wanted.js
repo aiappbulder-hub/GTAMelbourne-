@@ -10,13 +10,16 @@
 //    the nearest one closes.
 //  - At two stars or more a unit that closes up and stops puts two officers on foot (js/police.js, attached below), who
 //    call out, run you down, arrest you (BUSTED) or, at three stars or if you shoot, fight. Killing one is a crime ('cop').
-//  - It ends when you lose them (stay over 230 m clear for 10 s), when the heat cools (it falls while no unit is within
+//  - It ends when you lose them (stay out of sight for 15 s plus 8 s a star: they search a growing circle round where they last saw you), when the heat cools (it falls while no unit is within
 //    80 m), or when you are BUSTED: stopped, with a police car within 16 m, for 2.5 s. Busted costs 12% of your cash.
 //
 // Nothing here runs during cut scenes or the intro.
 import { createPursuer } from './pursuit.js';
 import { createCarSounds } from './car-sounds.js';
 import { settings } from './settings.js';
+import { WantedMachine } from './wanted-machine.js';
+import { createRoadIndex, patrolRoute } from './police-search.js';
+import { polygonContains } from './building-collision.js';
 
 const STAR_AT = [5, 25, 45, 65, 85]; // the heat for 1 to 5 stars
 const UNITS = [0, 1, 2, 3, 4, 4];
@@ -48,8 +51,13 @@ export function createWanted({ scene, controllerManager, trafficSystem, voices =
   const reports = []; // crimes nobody saw: { t, x, z, heat }
   const units = []; // { p: pursuer, n }
   const history = []; // the route the player drove: a point every 4 m, newest last
+  let roadblocks = null; // js/roadblock.js
   let police = null; // js/police.js: officers, siren, light bars
   let farT = 0, bustT = 0, label = '', labelT = 0, spawnWait = 0;
+  // The state machine (js/wanted-machine.js, after Leonida): active / searching / responding, the search circle, evasion
+  const machine = new WantedMachine({ searching: () => flash('SEARCHING', 2.5) });
+  const roads = trafficSystem.network ? createRoadIndex(trafficSystem.network) : null;
+  let seenT = 0, seenUntil = -1, sightClock = 0;
   const tuning = { spawnBack: [170, 210] }; // how far back along your route a police car appears (metres; tests shorten it)
 
   const player = () => controllerManager.getActiveEntity();
@@ -82,7 +90,7 @@ export function createWanted({ scene, controllerManager, trafficSystem, voices =
       if (clock - lastShot < 4) return;
       lastShot = clock;
     }
-    if (kind === 'cop') { heat = Math.max(heat, STAR_AT[2]); raise(add); return; } // an officer's death is seen by his partner and the radio
+    if (kind === 'cop') { heat = Math.max(heat, STAR_AT[2]); raise(add, true); return; } // an officer's death is seen by his partner and the radio
     const w = witness(x, z);
     if (!w) {
       // nobody around: it gets reported anyway, in a few seconds
@@ -90,7 +98,7 @@ export function createWanted({ scene, controllerManager, trafficSystem, voices =
       return;
     }
     if (w === 'cop') { add *= 1.6; heat = Math.max(heat, STAR_AT[1]); } // a police car saw it: two stars at least
-    raise(add);
+    raise(add, w === 'cop');
   }
   /** A store alarm / chop-shop heat: at least `n` stars at once (no witness needed). Honours Police OFF, jobs and cut scenes */
   function alarm(n) {
@@ -98,10 +106,12 @@ export function createWanted({ scene, controllerManager, trafficSystem, voices =
     heat = Math.max(heat, (STAR_AT[n - 1] || 0) + 3); // (a margin: the heat starts draining at once)
     raise(0);
   }
-  function raise(add) {
+  function raise(add, copSaw = false) {
     const before = stars;
     heat = Math.min(100, heat + add);
     stars = starsOf(heat);
+    const p = player().position;
+    machine.syncLevel(stars, { x: p.x, y: p.y, z: p.z }, copSaw);
     if (stars > before) flash(stars > 1 ? 'WANTED' : 'POLICE ALERTED', 3);
   }
 
@@ -138,6 +148,42 @@ export function createWanted({ scene, controllerManager, trafficSystem, voices =
     const intensity = Math.min(1, 0.25 + stars * 0.15);
     live.forEach((u, i) => { const r = order[i % order.length]; if (r[0] === 'front' && stars < 4) u.p.setRole('tail', 1, intensity); else u.p.setRole(r[0], r[1], intensity); });
   }
+  // ---- who can see the player: police cars (90 m), officers on foot and patrol cars (60 m), with a clear line (buildings block it)
+  function lineClear(x1, z1, x2, z2) {
+    const d = Math.hypot(x2 - x1, z2 - z1);
+    if (d < 12) return true;
+    const near = controllerManager.nearColliders?.((x1 + x2) / 2, (z1 + z2) / 2, d / 2 + 4) || [];
+    const walls = [];
+    for (const c of near) if ((c.minY ?? 0) - (c.groundY ?? 0) < 2 && (c.maxY === undefined || c.maxY - (c.groundY ?? 0) > 6)) walls.push(c);
+    if (!walls.length) return true;
+    const n = Math.ceil(d / 4);
+    for (let i = 1; i < n; i++) {
+      const x = x1 + ((x2 - x1) * i) / n, z = z1 + ((z2 - z1) * i) / n;
+      for (const c of walls) {
+        if (x < c.minX || x > c.maxX || z < c.minZ || z > c.maxZ) continue;
+        if (!c.polygon || polygonContains(c.polygon, x, z)) return false;
+      }
+    }
+    return true;
+  }
+  function copSees() {
+    const P = player().position;
+    const check = (x, z, range) => { const d = Math.hypot(P.x - x, P.z - z); return d < range && (d < 12 || lineClear(x, z, P.x, P.z)); };
+    for (const u of units) if (u.p.active && u.p.root && !u.p.leaving && check(u.p.position.x, u.p.position.z, 90)) return true;
+    for (const o of police?.officers?.() || []) if (check(o.x, o.z, 60)) return true;
+    for (const o of roadblocks?.observers() || []) if (check(o.x, o.z, o.range || 70)) return true;
+    for (const c of trafficSystem.cars || []) if (c.isPolice && !c.driven && (c.edge || c.parked) && check(c.x, c.z, 60)) return true;
+    return false;
+  }
+  // searching cars: road waypoints to and around the circle
+  function feedSearch(u) {
+    const p = u.p, c = machine.circle();
+    if (!roads || !c || !p.root || p.parked || p.leaving || p.trailCount >= 3) return;
+    const b = p.trailEnd || p.position;
+    const h = p.trailCount ? p.heading : p.heading;
+    const pts = patrolRoute(roads, b.x, b.z, h, c.x, c.z, c.r, 4);
+    if (pts.length) p.extendTrail(pts);
+  }
   const SURVIVE = () => (matchMedia?.('(pointer: coarse)').matches ? 45 : 60);
   let surviveT = 0;
 
@@ -165,6 +211,8 @@ export function createWanted({ scene, controllerManager, trafficSystem, voices =
   }
   settings.onChange((k, v) => { if (k === 'police' && !v) reset(); });
   function reset() {
+    machine.clear('reset');
+    roadblocks?.reset();
     heat = 0;
     stars = 0;
     reports.length = 0;
@@ -210,6 +258,18 @@ export function createWanted({ scene, controllerManager, trafficSystem, voices =
     const want = UNITS[stars];
     if (units.length < want) { spawnWait += dt; if (spawnUnit()) spawnWait = 0; } else spawnWait = 0;
     if (units.length > want) dismiss(units.pop());
+    // sight: every quarter second; a sighting counts for a second
+    sightClock += dt; seenT -= dt;
+    if (seenT <= 0) { seenT = 0.25; if (stars > 0 && copSees()) seenUntil = sightClock + 0.3; }
+    machine.tick(dt, player().position, sightClock < seenUntil);
+    if (machine.level !== stars && stars > 0) machine.syncLevel(stars, player().position, false);
+    const srch = machine.state === 'searching';
+    const circle = machine.circle();
+    for (const u of units) {
+      if (u.p.searching !== srch) { u.p.setSearching(srch); if (srch && circle) u.p.cutTrailAt(circle.x, circle.z); }
+      if (srch) feedSearch(u);
+    }
+    if (stars > 0 && machine.level === 0) { reset(); flash('LOST THEM', 3); say('You lost the police.', 3); return; } // (evaded: unseen long enough)
     let nearest = Infinity;
     assignRoles();
     for (const u of units) { u.p.update(dt); nearest = Math.min(nearest, u.p.distance()); }
@@ -218,9 +278,8 @@ export function createWanted({ scene, controllerManager, trafficSystem, voices =
 
     if (stars > 0) {
       // lose them: well clear for long enough. Cool off slowly while no unit is close.
-      farT = units.length && nearest > 230 ? farT + dt : 0;
-      if (farT > 10) { reset(); flash('LOST THEM', 3); say('You lost the police.', 3); }
-      else if (nearest > 80) { heat = Math.max(0, heat - 1.2 * dt); stars = starsOf(heat); if (!stars) { reset(); flash('', 0); say('The heat has died down.', 3); } }
+      // (losing them is the state machine's evasion timer now: unseen for long enough, js/wanted-machine.js)
+      if (nearest > 80) { heat = Math.max(0, heat - 1.2 * dt); stars = starsOf(heat); if (!stars) { reset(); flash('', 0); say('The heat has died down.', 3); } }
       // busted: stopped with a police car beside you
       const e = player();
       const still = Math.abs(e.speed || 0) < 2.5;
@@ -240,10 +299,10 @@ export function createWanted({ scene, controllerManager, trafficSystem, voices =
     labelT = Math.max(0, labelT - dt);
     const on = stars > 0 || labelT > 0;
     hud.classList.toggle('on', on);
-    hud.classList.toggle('search', stars > 0 && nearest > 90);
+    hud.classList.toggle('search', stars > 0 && srch);
     if (on) {
       const s = '★'.repeat(stars), e2 = '★'.repeat(5 - stars);
-      hud.innerHTML = `<span class="s">${s}</span><span class="e">${e2}</span>${stars >= 5 && surviveT > 0 ? `<small class="surv">SURVIVE ${Math.floor(surviveT / 60)}:${String(Math.ceil(surviveT) % 60).padStart(2, '0')}</small>` : ''}${labelT > 0 && label ? `<small>${label}</small>` : ''}`;
+      hud.innerHTML = `<span class="s">${s}</span><span class="e">${e2}</span>${stars >= 5 && surviveT > 0 ? `<small class="surv">SURVIVE ${Math.floor(surviveT / 60)}:${String(Math.ceil(surviveT) % 60).padStart(2, '0')}</small>` : ''}${srch ? `<small>SEARCHING</small>` : labelT > 0 && label ? `<small>${label}</small>` : ''}`;
     }
   }
 
@@ -255,6 +314,13 @@ export function createWanted({ scene, controllerManager, trafficSystem, voices =
     tuning,
     /** js/police.js plugs in here */
     attachPolice(p) { police = p; },
+    /** js/roadblock.js plugs in here */
+    attachRoadblocks(r) { roadblocks = r; },
+    machine,
+    /** 'none' | 'active' | 'responding' | 'searching' */
+    get state() { return machine.state; },
+    /** The search circle { x, z, r, evasion, of, inside } or null */
+    searchCircle() { return machine.circle(); },
     /** The police cars after you: { p: pursuer, n } */
     get units() { return units; },
     /** A unit that has finished (police.js): out of the list, its car stopped by whoever drives it */
@@ -267,12 +333,12 @@ export function createWanted({ scene, controllerManager, trafficSystem, voices =
     routeFrom,
     get surviveLeft() { return surviveT; },
     /** Scripted checks: set the heat to a star count */
-    setStars(n) { heat = Math.max(heat, STAR_AT[n - 1] || 0); stars = starsOf(heat); },
+    setStars(n) { heat = Math.max(heat, STAR_AT[n - 1] || 0); stars = starsOf(heat); machine.syncLevel(stars, player().position, true); },
     /** The police cars' footprints (for the player on foot to bump into) */
-    boxes() { return [...units.map((u) => u.p.box()), ...(police?.boxes() || [])].filter(Boolean); },
+    boxes() { return [...units.map((u) => u.p.box()), ...(police?.boxes() || []), ...(roadblocks?.boxes() || [])].filter(Boolean); },
     get stars() { return stars; },
     get heat() { return heat; },
     /** For scripted checks */
-    debug() { return { stars, heat: +heat.toFixed(1), units: units.length, nearest: units.length ? Math.min(...units.map((u) => u.p.distance())) : null, reports: reports.length, history: history.length, speeds: units.map((u) => +u.p.speed.toFixed(1)), pos: units.map((u) => [Math.round(u.p.position.x), Math.round(u.p.position.z)]), bust: +bustT.toFixed(1), info: units.map((u) => u.p.info) }; }
+    debug() { return { state: machine.state, circle: machine.circle(), stars, heat: +heat.toFixed(1), units: units.length, nearest: units.length ? Math.min(...units.map((u) => u.p.distance())) : null, reports: reports.length, history: history.length, speeds: units.map((u) => +u.p.speed.toFixed(1)), pos: units.map((u) => [Math.round(u.p.position.x), Math.round(u.p.position.z)]), bust: +bustT.toFixed(1), info: units.map((u) => u.p.info) }; }
   };
 }
