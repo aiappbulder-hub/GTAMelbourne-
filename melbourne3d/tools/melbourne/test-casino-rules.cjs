@@ -155,6 +155,25 @@ const seeded = (a) => () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imu
   ok(tot === 36, 'a chip on every number returns 36 for 37');
   ok(spinPocket(() => 0) === 0 && spinPocket(() => 0.999999) === 36, 'spinPocket covers 0..36');
 
+  // --- Lucky Wheel ---
+  const { WHEEL_SEGMENTS, WHEEL_SEGMENT_COUNT, WHEEL_TOTAL_WEIGHT, LuckyWheel, wheelRestAngle, segmentAtAngle } = R;
+  ok(WHEEL_SEGMENT_COUNT === 20, '20 segments');
+  ok(WHEEL_TOTAL_WEIGHT === WHEEL_SEGMENTS.reduce((a, g) => a + g.weight, 0) && WHEEL_TOTAL_WEIGHT === 133, `weights sum to ${WHEEL_TOTAL_WEIGHT} (133)`);
+  ok(WHEEL_SEGMENTS.filter((g) => g.prize.kind === 'car').length === 1 && WHEEL_SEGMENTS.find((g) => g.prize.kind === 'car').weight === 1, 'one rare car segment at weight 1');
+  ok(WHEEL_SEGMENTS.every((g) => g.weight > 0 && (g.prize.kind === 'car' || g.prize.amount > 0)), 'every segment has weight and a prize');
+  // sweeping the roll across the whole weight range hits each segment exactly weight times
+  const hit = new Array(20).fill(0);
+  for (let k = 0; k < WHEEL_TOTAL_WEIGHT; k++) { const w = new LuckyWheel(() => (k + 0.5) / WHEEL_TOTAL_WEIGHT); hit[w.pickIndex()]++; }
+  ok(hit.every((n, i) => n === WHEEL_SEGMENTS[i].weight), 'a sweep of rolls picks each segment weight times');
+  ok(new LuckyWheel(() => 0.999999999).pickIndex() === 19, 'the top of the range is the last segment');
+  const lw = new LuckyWheel(() => 0.5);
+  ok(lw.canSpin(5) && lw.spin(5) && !lw.canSpin(5) && lw.spin(5) === null, 'one spin a day');
+  ok(lw.canSpin(6) && lw.spin(6, 10).segment.prize.kind === 'car', 'next day spins again; a forced index picks that segment');
+  ok(new LuckyWheel(() => 0).spin(1, 99).index === 0, 'a bad forced index is ignored');
+  let allLand = true;
+  for (let i = 0; i < 20; i++) for (const off of [-0.4, 0, 0.4]) if (segmentAtAngle(wheelRestAngle(i, 5, off)) !== i) allLand = false;
+  ok(allLand, 'the rest angle puts the pointer on the chosen segment (all 20, within the segment)');
+
   console.log(bad ? 'SOME FAILED' : 'ALL PASSED');
   process.exit(bad);
 })().catch((e) => { console.error(e); process.exit(1); });

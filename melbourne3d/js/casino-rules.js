@@ -280,3 +280,44 @@ export const QUICK_BETS = [
   ['9', '1-18', { kind: 'low' }], ['0', '19-36', { kind: 'high' }],
   ['Q', 'Col 1', { kind: 'column', index: 0 }], ['W', 'Col 2', { kind: 'column', index: 1 }], ['E', 'Col 3', { kind: 'column', index: 2 }]
 ];
+
+// ---- the Lucky Wheel --------------------------------------------------------------------------------------------------
+// 20 weighted segments, one spin per day. The prize is picked first and the pointer is then turned to land on that segment.
+// (Leonida's has chips and mystery prizes too; Crown pays cash and one rare car.)
+const cash = (amount, weight, color) => ({ prize: { kind: 'cash', amount }, weight, label: '$' + amount.toLocaleString('en-US'), color });
+const car = { prize: { kind: 'car' }, weight: 1, label: 'RARE CAR', color: '#ff4fa3' };
+export const WHEEL_SEGMENTS = [
+  cash(500, 10, '#4ee06a'), cash(1500, 8, '#35e6ff'), cash(1000, 8, '#3fbf5a'), cash(250, 6, '#d8d8d8'), cash(500, 10, '#4ee06a'),
+  cash(2500, 5, '#ffd23f'), cash(3000, 4, '#a35bff'), cash(750, 9, '#4ee06a'), cash(250, 6, '#d8d8d8'), cash(500, 10, '#4ee06a'),
+  car, cash(1000, 8, '#3fbf5a'), cash(1500, 8, '#35e6ff'), cash(5000, 2, '#ffb347'), cash(500, 10, '#4ee06a'),
+  cash(250, 6, '#d8d8d8'), cash(1000, 8, '#3fbf5a'), cash(3000, 4, '#a35bff'), cash(10000, 1, '#ff8a1f'), cash(750, 9, '#4ee06a')
+];
+export const WHEEL_SEGMENT_COUNT = WHEEL_SEGMENTS.length;
+export const WHEEL_TOTAL_WEIGHT = WHEEL_SEGMENTS.reduce((s, g) => s + g.weight, 0);
+
+export class LuckyWheel {
+  constructor(rng, lastSpinDay = 0) { this.rng = rng; this.lastSpinDay = lastSpinDay; }
+  canSpin(day) { return day !== this.lastSpinDay; }
+  /** A weighted segment index */
+  pickIndex() {
+    let roll = this.rng() * WHEEL_TOTAL_WEIGHT;
+    for (let i = 0; i < WHEEL_SEGMENTS.length; i++) { roll -= WHEEL_SEGMENTS[i].weight; if (roll < 0) return i; }
+    return WHEEL_SEGMENTS.length - 1;
+  }
+  /** Uses the day's spin; null when already spun today. forcedIndex is for tests and rigs. */
+  spin(day, forcedIndex) {
+    if (!this.canSpin(day)) return null;
+    const index = Number.isInteger(forcedIndex) && forcedIndex >= 0 && forcedIndex < WHEEL_SEGMENT_COUNT ? forcedIndex : this.pickIndex();
+    this.lastSpinDay = day;
+    return { index, segment: WHEEL_SEGMENTS[index] };
+  }
+}
+/** Angle (radians) of a segment's centre, clockwise from the pointer at the top */
+export const segmentAngle = (i) => ((i + 0.5) / WHEEL_SEGMENT_COUNT) * Math.PI * 2;
+/** How far (radians, clockwise) the disc must have turned for the pointer to be over segment i, with `turns` full turns and an offset within the segment (-0.5..0.5 of its width) */
+export const wheelRestAngle = (i, turns = 5, offset = 0) => turns * Math.PI * 2 + (Math.PI * 2 - segmentAngle(i)) % (Math.PI * 2) - offset * (Math.PI * 2 / WHEEL_SEGMENT_COUNT);
+/** The segment under the pointer when the disc has turned `angle` clockwise */
+export function segmentAtAngle(angle) {
+  const a = ((-angle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+  return Math.floor(a / (Math.PI * 2 / WHEEL_SEGMENT_COUNT)) % WHEEL_SEGMENT_COUNT;
+}
