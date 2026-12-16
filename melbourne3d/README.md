@@ -197,8 +197,7 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
   gaming floor is 56 x 36 m: patterned carpet, gold coffered ceiling, marble pillars, a chandelier over every table, nine
   tables (five blackjack, two roulette with turning wheels, two baccarat) each with a dealer, rows of pokies along the
   walls and two islands, a few punters, and a cashier's cage under a neon sign. **F** at a table or machine opens its panel
-  and you play for your own cash: blackjack (hit F, stand G, double D; 3 to 2, dealer stands on 17), roulette (1-5: red,
-  black, odd, even, zero at 35 to 1), baccarat (1-3: player, banker at 0.95, tie at 8 to 1) and the pokies (F spins).
+  and you play for your own cash: blackjack (a 6-deck shoe reshuffled at 25% penetration; hit F, stand G, double D on the first two cards, split S once on a pair with split aces getting one card; 3 to 2, dealer stands on 17; both hands shown), roulette (single zero: 1-5 red, black, odd, even, zero at 35 to 1; 6-8 the dozens, 9 and 0 for 1-18 and 19-36, Q/W/E the columns at 2 to 1; N then type or pick a number for a straight-up bet at 35 to 1), baccarat (1-3: player, banker at 0.95, tie at 8 to 1) and the pokies (F spins). A Lucky Wheel stands by the cashier's cage: F spins it once a day (20 weighted segments, $250 to $10,000, and a rare car, the Centenario, parked outside Crown on the promenade; the last spin day is in the save). The rules are the engine-free `js/casino-rules.js` (`tools/melbourne/test-casino-rules.cjs`).
   Up/Down changes the bet ($10 to $5,000), Esc stands up. Test: `tools/melbourne/test-casino.cjs`.
 - **Robbable stores** (`js/shops.js`, table in `js/shops-data.js`): six fictional stores on real footpaths (Night Owl Convenience on Lygon St,
   Smith St, Southbank Blvd and Errol St; Southbank Servo; Swan St Servo), each with a clerk in a green marker, a `$` blip on the radar and map.

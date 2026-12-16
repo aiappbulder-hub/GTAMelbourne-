@@ -280,7 +280,7 @@ Not used: Highvale's facade atlas (`architecture/facades.png`, Japanese shop sig
   The wanted state machine (`systems/wanted/machine.ts`, `config.ts`: active / responding / searching, the growing search circle
   from the last-seen spot, the evasion timer with the slower count inside the circle) was ported to plain JS as `js/wanted-machine.js`
   (numbers retuned, the crime table and hot scenes left out), and the roadblock layout with a spike strip on the approach side
-  (`systems/police/Roadblock.ts`) as `js/roadblock.js`; the dispatch idea is kept for later. No assets were taken.
+  (`systems/police/Roadblock.ts`) as `js/roadblock.js`; the dispatch idea is kept for later. The casino rules (`casino/Blackjack.ts`, `cards.ts`: the 6-deck shoe at 25% penetration, one split, split aces one card, double on two cards, 3:2; `Roulette.ts`: the bet kinds, odds and validation, made single-zero here; `LuckyWheel.ts`: 20 weighted segments, one spin a day, the pointer landing on the chosen segment, with cash and a car in place of chips and mystery prizes) were ported to plain JS as `js/casino-rules.js`; the panels and the wheel prop are our own. No assets were taken.
   MIT notice: Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files, to
   deal in the Software without restriction, subject to the copyright notice and this permission notice being included in copies or substantial
   portions of the Software. The Software is provided "as is", without warranty of any kind.
