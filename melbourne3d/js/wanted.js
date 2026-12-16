@@ -20,6 +20,7 @@ import { settings } from './settings.js';
 import { WantedMachine } from './wanted-machine.js';
 import { createRoadIndex, patrolRoute } from './police-search.js';
 import { polygonContains } from './building-collision.js';
+import { terrainHeight } from './terrain.js';
 import { dispatchFor } from './police-dispatch.js';
 
 const STAR_AT = [5, 25, 45, 65, 85]; // the heat for 1 to 5 stars
@@ -52,6 +53,7 @@ export function createWanted({ scene, controllerManager, trafficSystem, voices =
   const units = []; // { p: pursuer, n }
   const history = []; // the route the player drove: a point every 4 m, newest last
   let roadblocks = null; // js/roadblock.js
+  let heli = null; // js/police-heli.js
   let police = null; // js/police.js: officers, siren, light bars
   let farT = 0, bustT = 0, label = '', labelT = 0, spawnWait = 0;
   // The state machine (js/wanted-machine.js, after Leonida): active / searching / responding, the search circle, evasion
@@ -180,6 +182,9 @@ export function createWanted({ scene, controllerManager, trafficSystem, voices =
     for (const o of police?.officers?.() || []) if (check(o.x, o.z, 60)) return true;
     for (const o of roadblocks?.observers() || []) if (check(o.x, o.z, o.range || 70)) return true;
     for (const c of trafficSystem.cars || []) if (c.isPolice && !c.driven && (c.edge || c.parked) && check(c.x, c.z, 60)) return true;
+    // the helicopter sees over the buildings (no wall check), but not into a tunnel or cutting below the ground
+    const ho = heli?.observer();
+    if (ho && !ho.covered && Math.hypot(P.x - ho.x, P.z - ho.z) < ho.range) return true;
     return false;
   }
   // searching cars: road waypoints to and around the circle
@@ -282,6 +287,7 @@ export function createWanted({ scene, controllerManager, trafficSystem, voices =
     for (const u of units) { u.p.update(dt); nearest = Math.min(nearest, u.p.distance()); }
     const sirenLevel = units.length ? Math.max(0, Math.min(1, 1 - (nearest - 25) / 200)) : 0;
     if (police) police.siren(sirenLevel); else sounds.siren(sirenLevel);
+    { const ho = heli?.observer(); if (ho && !ho.covered && Math.hypot(player().position.x - ho.x, player().position.z - ho.z) < ho.range) nearest = Math.min(nearest, 60); } // (the heat does not cool while the helicopter is over you)
 
     if (stars > 0) {
       // lose them: well clear for long enough. Cool off slowly while no unit is close.
@@ -324,6 +330,8 @@ export function createWanted({ scene, controllerManager, trafficSystem, voices =
     attachPolice(p) { police = p; },
     /** js/roadblock.js plugs in here */
     attachRoadblocks(r) { roadblocks = r; },
+    /** js/police-heli.js plugs in here */
+    attachHeli(h) { heli = h; },
     machine,
     /** 'none' | 'active' | 'responding' | 'searching' */
     get state() { return machine.state; },
