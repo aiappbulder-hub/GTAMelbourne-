@@ -55,6 +55,15 @@ function closeWestGateTunnel(raw) {
     closed++;
   });
   if (!closed) return raw;
+  // weld: the outbound stub starts where the inbound climb ends, so it takes that end's height (a 0.4 m step otherwise)
+  ways.forEach((w, wi) => {
+    if (!/West Gate Tunnel/.test(w[0]) || w[4].length !== 8 || !near(w[4][0], w[4][1], 30)) return;
+    for (const o of ways) {
+      if (o === w || !/West Gate Tunnel/.test(o[0])) continue;
+      const f = o[4], e = f.length - 4;
+      if (Math.hypot(f[e] - w[4][0], f[e + 1] - w[4][1]) < 1 && f[e + 2] !== w[4][2]) { const h = f[e + 2]; w[4][2] = h; w[4][6] = Math.max(h, w[4][6]); }
+    }
+  });
   const centre = (r) => { let x = 0, z = 0; for (let i = 0; i < r.length; i += 2) { x += r[i]; z += r[i + 1]; } return [(x * 2) / r.length, (z * 2) / r.length]; };
   const away = (r) => !near(...centre(r), 400);
   return { ...raw, ways, trenches: (raw.trenches || []).filter(away), waterHoles: raw.waterHoles && raw.waterHoles.filter(away) };

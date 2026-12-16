@@ -594,6 +594,38 @@ export function createFreeways({ scene }) {
     }
   }
 
+  // Where two ways meet end to end with different widths (16.5 to 13, 20 to 16.5 ...), the wider deck's end edge stood out
+  // as a step. Over the first 45 m of the narrower way a wedge of deck widens it to the wider way's width at the join
+  // (top, underside, side face and a barrier along the slanted edge where the deck is raised), so the edges meet
+  for (const w of ways) {
+    for (const first of [true, false]) {
+      const S = first ? w.S : w.S.slice().reverse();
+      const j = S[0];
+      if (S.length < 3 || j.cov) continue;
+      const mate = ways.find((v) => v !== w && v.hw > w.hw + 0.4 && [v.S[0], v.S[v.S.length - 1]].some((q) => Math.abs(q.x - j.x) < 1.5 && Math.abs(q.z - j.z) < 1.5));
+      if (!mate) continue;
+      const pts = [{ d: 0, s: j }];
+      let d = 0;
+      for (let k = 1; k < S.length && d < 45; k++) { d += Math.hypot(S[k].x - S[k - 1].x, S[k].z - S[k - 1].z); pts.push({ d, s: S[k] }); }
+      const D = pts[pts.length - 1].d;
+      if (D < 8) continue;
+      const hwOf = (q) => w.hw + (mate.hw - w.hw) * Math.max(0, 1 - q.d / D);
+      for (const side of [-1, 1]) for (let k = 0; k + 1 < pts.length; k++) {
+        const A = pts[k], B = pts[k + 1], a = A.s, b = B.s, cell = cellOf(a.x, a.z).lit;
+        const P = (q, off, y) => [q.x + q.nx * off, y, q.z + q.nz * off];
+        const oA = side * hwOf(A), oB = side * hwOf(B), iA = side * w.hw, iB = side * w.hw;
+        cell.quad2(P(a, iA, a.y), P(a, oA, a.y), P(b, oB, b.y), P(b, iB, b.y), C.asphalt);
+        if (Math.min(a.h, b.h) > 0.7) {
+          cell.quad2(P(a, iA, a.y - DECK_T), P(a, oA, a.y - DECK_T), P(b, oB, b.y - DECK_T), P(b, iB, b.y - DECK_T), C.concrete);
+          cell.quad2(P(a, oA, a.y - DECK_T), P(a, oA, a.y), P(b, oB, b.y), P(b, oB, b.y - DECK_T), C.concreteDark);
+          const e0 = P(a, oA + side * 0.2, a.y), e1 = P(b, oB + side * 0.2, b.y);
+          cell.quad2(e0, e1, [e1[0], e1[1] + BARRIER_H, e1[2]], [e0[0], e0[1] + BARRIER_H, e0[2]], C.concrete);
+          if (Math.min(a.h, b.h) > HIGH_EDGE) obb(e0[0], e0[2], e1[0], e1[2], 0.7, Math.min(a.y, b.y) - 0.4, Math.max(a.y, b.y) + BARRIER_H + 0.2);
+        }
+      }
+    }
+  }
+
   // --- Overhead gantry signs (js/freeway-look.js): a steel gantry every ~650 m along the motorways, on a straight
   // stretch clear of other decks, carrying one or two green route boards that face the traffic (the ways run in their
   // direction of travel). The steel goes into the cells' lit meshes; every board is in one mesh with one atlas texture.
