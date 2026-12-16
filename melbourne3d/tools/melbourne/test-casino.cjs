@@ -8,7 +8,7 @@ const URL_ = `http://localhost:${PORT}/melbourne3d/index.html?webgl&quality=low&
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
-  const ctx = await b.newContext({ viewport: SHOTS ? { width: 960, height: 600 } : { width: 360, height: 230 } });
+  const ctx = await b.newContext({ viewport: SHOTS ? { width: 960, height: 600 } : { width: 360, height: 230 }, deviceScaleFactor: 1 });
   const p = await ctx.newPage();
   const errs = []; p.on('pageerror', (e) => errs.push(e.message));
   const ok = (c, w) => { log(c ? 'PASS' : 'FAIL', w); if (!c) process.exitCode = 1; };
@@ -102,6 +102,64 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   ok(/Not enough cash/.test(await p.evaluate(() => __city.casino.game.msg)) && (await money()) === 5, 'no bet without the cash');
   await p.keyboard.press('Escape');
   await p.evaluate(() => __city.missions.addMoney(1000));
+
+  // --- blackjack split, a dozen bet, a straight-up number, the Lucky Wheel (rigged: the shoe, the ball and the wheel) ---
+  await place(-972, 567.6, 0); await p.waitForTimeout(800);
+  await p.evaluate(() => __city.missions.addMoney(20000));
+  let mb = await money();
+  await p.evaluate(() => __city.casino.shoe.force(['8S', 'KH', '8D', '7C', '3H', 'KS', '5C']));
+  await p.keyboard.press('KeyF'); await p.keyboard.press('KeyF'); // open, deal: 8 8 against K 7
+  await p.waitForTimeout(300);
+  ok(/Split/.test(await p.evaluate(() => document.querySelector('.cz-panel').textContent)), 'a pair offers Split');
+  await p.keyboard.press('KeyS');
+  await p.waitForTimeout(300);
+  ok((await p.evaluate(() => __city.casino.game.hands)) === 2 && (await money()) === mb - 200, 'S splits the pair: two hands, a second bet taken');
+  ok((await p.evaluate(() => (document.querySelector('.cz-panel').textContent.match(/Hand [12]/g) || []).length)) === 2, 'the panel shows both hands');
+  if (SHOTS) { await p.waitForTimeout(500); await shot('casino-blackjack-split'); }
+  await p.keyboard.press('KeyF'); // hit hand 1 (8+3): the 5C
+  await p.waitForTimeout(200);
+  for (let i = 0; i < 4 && (await p.evaluate(() => __city.casino.game.phase)) === 'play'; i++) await p.keyboard.press('KeyG');
+  await p.waitForTimeout(300);
+  ok((await p.evaluate(() => __city.casino.game.phase)) === 'done' && /Hand 1/.test(await p.evaluate(() => __city.casino.game.msg)), `split hand settled: ${await p.evaluate(() => __city.casino.game.msg)}`);
+  { const d = (await money()) - mb; ok([-200, 0, 200, -100, 100].includes(d), `the split moved the money by a legal amount (${d})`); }
+  await p.keyboard.press('Escape');
+  // roulette: a dozen, then a straight-up number, on a rigged ball
+  await place(-981, 576.4, 0); await p.waitForTimeout(1200);
+  mb = await money();
+  await p.evaluate(() => { __city.casino.rig.pocket = 15; });
+  await p.keyboard.press('KeyF'); await p.keyboard.press('Digit7'); // 2nd 12
+  await until(() => __city.casino.game && __city.casino.game.phase === 'done', 20000);
+  ok((await money()) === mb + 200 && /2nd 12/.test(await p.evaluate(() => __city.casino.game.msg)), `a 2nd-12 bet on 15 pays 2 to 1: ${await p.evaluate(() => __city.casino.game.msg)}`);
+  await p.evaluate(() => { __city.casino.rig.pocket = 17; });
+  mb = await money();
+  await p.keyboard.press('KeyN'); await p.keyboard.press('Digit1'); await p.keyboard.press('Digit7'); await p.keyboard.press('Enter');
+  await until(() => __city.casino.game && __city.casino.game.phase === 'done', 20000);
+  ok((await money()) === mb + 3500 && /Straight 17/.test(await p.evaluate(() => __city.casino.game.msg)), `a typed number 17 pays 35 to 1: ${await p.evaluate(() => __city.casino.game.msg)}`);
+  await p.keyboard.press('Escape');
+  // the Lucky Wheel by the cashier's cage: one spin a day
+  await place(-953.5, 591.0, 0); await p.waitForTimeout(1200);
+  ok((await cz()).near === 'wheel', 'beside the Lucky Wheel');
+  await p.evaluate(() => { __city.casino.wheel.setDay(20000); __city.casino.wheel.force(3); __city.missions.setFlag('lucky_wheel_day', 0); });
+  mb = await money();
+  await p.keyboard.press('KeyF'); await p.keyboard.press('KeyF');
+  ok(await p.evaluate(() => __city.casino.wheel.spinning), 'F spins the wheel');
+  await until(() => __city.casino.game && __city.casino.game.phase === 'done', 20000);
+  const w1 = await p.evaluate(() => { const w = __city.casino.wheel; const t = ((-w.angle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2); return { seg: Math.floor(t / (Math.PI * 2 / 20)), last: w.lastDay }; });
+  ok(w1.seg === 3 && (await money()) === mb + 250, `the pointer landed on segment 3 ($250) and paid it (${w1.seg}, ${(await money()) - mb})`);
+  ok(w1.last === 20000 && !(await p.evaluate(() => __city.casino.wheel.canSpin)), 'the spin day is saved and the wheel is locked');
+  ok(await p.evaluate(() => JSON.parse(localStorage.getItem('gta-melbourne3d-save-v2')).flags.lucky_wheel_day) === 20000, 'the last spin day is in the saved game');
+  await p.keyboard.press('KeyF');
+  ok(/already spun/.test(await p.evaluate(() => __city.casino.game.msg)) && (await money()) === mb + 250, 'a second spin the same day is refused');
+  await p.keyboard.press('Escape');
+  if (SHOTS) { await place(-957.5, 587.0, 0.5); await p.waitForTimeout(4000); await shot('casino-lucky-wheel'); await place(-953.5, 591.0, 0); await p.waitForTimeout(1200); }
+  await p.evaluate(() => { __city.casino.wheel.setDay(20001); __city.casino.wheel.force(10); });
+  await p.keyboard.press('KeyF'); await p.keyboard.press('KeyF');
+  await until(() => __city.casino.game && __city.casino.game.phase === 'done', 20000);
+  ok(/rare car/i.test(await p.evaluate(() => __city.casino.game.msg)), `the next day it spins again: ${await p.evaluate(() => __city.casino.game.msg)}`);
+  await until(() => __city.gameplay.isShown('skyline-centenario'), 30000);
+  ok(true, 'the rare car is parked outside Crown');
+  await p.keyboard.press('Escape');
+  await p.evaluate(() => { __city.casino.wheel.setDay(null); __city.gameplay.unshow('skyline-centenario'); });
 
   // --- views for the eye -------------------------------------------------------------------------------------------
   if (SHOTS) {

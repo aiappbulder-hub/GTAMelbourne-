@@ -419,7 +419,7 @@ export function createCasino({ scene, controllerManager, cameraSystem, lightingS
   wheelDisc.position.z = 0.02;
   const wheelRim = new THREE.Mesh(new THREE.TorusGeometry(WHEEL.r + 0.05, 0.09, 8, 64), new THREE.MeshBasicNodeMaterial({ color: 0xe8c25a, fog: false }));
   const wheelBack = new THREE.Mesh(new THREE.CylinderGeometry(WHEEL.r + 0.1, WHEEL.r + 0.1, 0.1, 48).rotateX(Math.PI / 2), new THREE.MeshBasicNodeMaterial({ color: 0x1a1008, fog: false }));
-  wheelBack.position.z = 0.1;
+  wheelBack.position.z = -0.1; // (behind the disc: local +z is the face)
   const ptrShape = new THREE.Shape(); ptrShape.moveTo(0, 0); ptrShape.lineTo(-0.14, 0.34); ptrShape.lineTo(0.14, 0.34); ptrShape.closePath();
   const wheelPointer = new THREE.Mesh(new THREE.ShapeGeometry(ptrShape), new THREE.MeshBasicNodeMaterial({ color: 0xe0202a, fog: false, side: THREE.DoubleSide }));
   wheelPointer.position.set(0, WHEEL.r - 0.1, 0.13); // tip pointing down into the disc's top edge
@@ -742,7 +742,7 @@ export function createCasino({ scene, controllerManager, cameraSystem, lightingS
   function rouletteSpin(pick) {
     if (game.phase === 'spin' || !takeBet()) return;
     game.phase = 'spin'; game.pick = { ...pick, amount: bet() }; game.t = 0; game.msg = ''; game.entering = false;
-    game.result = spinPocket(Math.random);
+    game.result = rig.pocket ?? spinPocket(Math.random); rig.pocket = undefined;
     spinBoost = 1;
     render();
   }
@@ -827,7 +827,7 @@ export function createCasino({ scene, controllerManager, cameraSystem, lightingS
   }
   // the prize car: the Centenario (Skyline Run), parked on the promenade just outside Crown's doors
   const CAR_PRIZE = { id: 'skyline-centenario', x: STAND_OUT.x + FN.x * 5 - (FB.x - FA.x) / FL * 6, z: STAND_OUT.z + FN.z * 5 - (FB.z - FA.z) / FL * 6, heading: STAND_OUT.heading + Math.PI / 2 };
-  const rig = {}; // test hooks: wheelIndex forces the next wheel prize
+  const rig = {}; // test hooks: wheelIndex forces the next wheel prize, pocket the next roulette number
 
   // the panel's buttons for the state it's in: [key, label, action]
   function actions() {
@@ -1035,7 +1035,7 @@ export function createCasino({ scene, controllerManager, cameraSystem, lightingS
     get fading() { return !!fade || !!doorScene?.active; },
     get game() { return game ? { kind: game.kind, phase: game.phase, msg: game.msg, hands: game.kind === 'blackjack' ? bj.state.hands.length : undefined } : null; },
     /** The one blackjack shoe (a test queues cards with shoe.force([...])) and the table state */
-    shoe, get blackjack() { return bj.state; },
+    shoe, rig, get blackjack() { return bj.state; },
     /** Lucky Wheel test hooks: the day (null = today), the next prize index, the day's last spin and whether it can spin */
     wheel: { setDay(d) { testDay = d; }, force(i) { rig.wheelIndex = i; }, get canSpin() { return wheelCanSpin(); }, get lastDay() { return ms()?.flags?.lucky_wheel_day ?? 0; }, get spinning() { return wheelSpinState.active; }, get angle() { return wheelAngle; }, get segments() { return WHEEL_SEGMENTS; }, carSpot: CAR_PRIZE },
     /** Where a saved game puts the player when it is saved in here: the street door */
