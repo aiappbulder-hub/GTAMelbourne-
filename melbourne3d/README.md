@@ -522,7 +522,10 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
 - **Freeway joins** (`js/freeways.js`, `js/freeway-data.js`): where two ways meet with different widths, a deck wedge
   widens the narrower one over its first 45 m (top, underside, side face, barrier), so the end edge no longer steps; the West
   Gate Tunnel stub now starts at the height of the climb it meets (0.4 m step); an unjoined ramp foot or low-viaduct end has its
-  two retaining walls closed across to the centreline. Not fixed: the dark gap between the Domain cutting's carriageways.
+  two retaining walls closed across to the centreline. The Domain cutting's land-deck hole is now traced from the two carriageways' own retaining walls (`shapeDomainCutting` in
+  `js/freeway-data.js`), leaving the median between them as land (the old single hole round both showed a dark void there, and
+  a floor under it could not help); cutting wall ends that run out into the ground taper to the road, and the barrier at a
+  ramp's loose foot at grade (CityLink near (-2650, -1650)) runs down to the deck instead of ending square.
 - **Landmarks** (`js/melbourne-landmarks.js`): the old game's models of Eureka, St Paul's,
   the MCG, Parliament, the Exhibition Building, the Shrine, the Arts Centre spire, Rialto and Fed Square, sized to the
   real buildings. **Flinders Street Station** has its own model (`assets/landmarks/flinders-station.glb`, 0.7 MB) built on

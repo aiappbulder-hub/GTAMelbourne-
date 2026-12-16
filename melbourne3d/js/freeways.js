@@ -470,8 +470,10 @@ export function createFreeways({ scene }) {
         // cutting keeps its walls, below); see `fence`
         const noBarrier = !F.want[i];
         const bA = [a.x + a.nx * o, a.y, a.z + a.nz * o], bB = [b.x + b.nx * o, b.y, b.z + b.nz * o];
-        const tA = [bA[0], a.y + BARRIER_H, bA[2]], tB = [bB[0], b.y + BARRIER_H, bB[2]];
-        const iA = [a.x + a.nx * (o - side * 0.25), a.y + BARRIER_H, a.z + a.nz * (o - side * 0.25)], iB = [b.x + b.nx * (o - side * 0.25), b.y + BARRIER_H, b.z + b.nz * (o - side * 0.25)];
+        // a loose end at the ground (a ramp's foot): the barrier runs down to the deck over this segment instead of a square end
+        const lowA = i === 0 && a.h < 0.6 && !joined(a, w.wi) ? 0.04 : BARRIER_H, lowB = i === n - 1 && b.h < 0.6 && !joined(b, w.wi) ? 0.04 : BARRIER_H;
+        const tA = [bA[0], a.y + lowA, bA[2]], tB = [bB[0], b.y + lowB, bB[2]];
+        const iA = [a.x + a.nx * (o - side * 0.25), a.y + lowA, a.z + a.nz * (o - side * 0.25)], iB = [b.x + b.nx * (o - side * 0.25), b.y + lowB, b.z + b.nz * (o - side * 0.25)];
         const fA = [a.x + a.nx * (o - side * 0.45), a.y, a.z + a.nz * (o - side * 0.45)], fB = [b.x + b.nx * (o - side * 0.45), b.y, b.z + b.nz * (o - side * 0.45)];
         // inner face (sloped), top, outer face down to the deck's underside (raised) or the ground
         const low = raised ? -DECK_T : cut ? 0 : -0.3;
