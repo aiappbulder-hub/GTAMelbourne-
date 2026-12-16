@@ -48,10 +48,10 @@ export function createShops({ scene, controllerManager: cm, cast, mapSystem }) {
     const c = KIND[s.kind].color;
     const g = new THREE.Group(); g.name = `Shop_${s.id}`;
     const ring = new THREE.Mesh(ringGeo(s.r), new THREE.MeshBasicNodeMaterial({ color: c, transparent: true, opacity: 0.7, depthWrite: false, side: THREE.DoubleSide }));
-    const beam = new THREE.Mesh(new THREE.CylinderGeometry(s.r * 0.12, s.r * 0.12, 7, 10, 1, true), new THREE.MeshBasicNodeMaterial({ color: c, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide }));
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 7, 10, 1, true), new THREE.MeshBasicNodeMaterial({ color: c, transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide }));
     beam.position.y = 3.5;
     g.add(ring, beam);
-    g.userData.ring = ring;
+    g.userData.ring = ring; g.userData.beam = beam;
     scene.add(g);
     return g;
   }
@@ -181,6 +181,7 @@ export function createShops({ scene, controllerManager: cm, cast, mapSystem }) {
       if (s.ring) {
         if (clock - s.cyT > 2) { s.cyT = clock; s.cy = groundAt(s.x, s.z, 'person'); s.ring.position.set(s.x, s.cy + 0.15, s.z); }
         s.ring.visible = near;
+        s.ring.userData.beam.visible = d > s.r + 2; // no beam in the player's face while inside the marker
         s.ring.userData.ring.material.opacity = 0.55 + Math.sin(clock * 3) * 0.2;
       }
       if (s.model && cast) {
