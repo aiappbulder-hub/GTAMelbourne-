@@ -87,6 +87,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   for (let bi = 0; bi < names.length; bi++) {
     const r = await p.evaluate((bi) => {
       const cm = __city.controllerManager, f = __city.bridges.bridges[bi];
+      cm.noJump = true; // (a sprint into a railing now vaults it on purpose, js/parkour.js: this checks the railings hold a walker)
       const worst = {};
       for (const who of ['person', 'car']) for (const side of [-1, 1]) {
         // the middle of the deck's length, on the roadway's edge nearest `side`, facing out at 90 degrees
