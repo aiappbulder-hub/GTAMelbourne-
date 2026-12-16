@@ -339,7 +339,17 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
   shimmies); the respray or the end of the chase fixes them. One block at a time (two at five stars on High; one officer a
   block on Low and phones); pulled up when you are 260 m away. Test: `tools/melbourne/test-police-search.cjs`.
   Police cars in a chase keep apart: one behind another brakes for it, the side and front cars steer clear of each
-  other, and a new unit never spawns on top of one already there (`tools/melbourne/test-police-spacing.cjs`).
+  other, and a new unit never spawns on top of one already there; any two police cars are also pushed apart inside 6 m
+  in every state (`MIN_SEP`, `js/pursuit.js`; `tools/melbourne/test-police-spacing.cjs`).
+  **Dispatch table** (`js/police-dispatch.js`): what is sent per star (chase cars 0,1,2,3,4,4; officer crews from two stars;
+  roadblocks from three; the helicopter from four), capped by quality tier (two roadblocks only on High, one officer a block
+  on Low or phones, no helicopter on Low with a phone).
+  **Police helicopter** (`js/police-heli.js`, four stars or more): a procedural navy and white aircraft with two spinning
+  rotors and a red/blue strobe. It orbits about 70 m over you while you are seen, circles the search circle while the
+  police search, and flies off when the stars clear. At night an additive searchlight cone and a ground pool track you
+  (no shadow-casting light). It counts as a police sighter out to 230 m with no wall check (it is above the buildings), but
+  not if you are below the ground (a tunnel or cutting); the heat does not cool while it is over you. Rotor sound is
+  synthesised (chopped noise). Test: `tools/melbourne/test-police-heli.cjs`.
 - **Traffic spread** (`js/traffic.js`): traffic is light by design: about a fifth of the fleet is out at once, at most two cars per road segment, two buses, and only on main roads (wide, two-lane or avenue edges): narrow streets stay empty. The Yarra bridges (Princes, Queens, Spencer St, Swan St, Punt Rd, Charles Grimes) are rebuilt in `js/road-network.js` as two-way roads joined to the network (or with a turn-round loop at an end), so cars cross them (`tools/melbourne/test-bridge-traffic.cjs`). Cars are kept within 400 m of the camera and put back (recycled) when they fall
   outside it. A new spot is drawn in proportion to lane length over all the roads around (not per road piece), and of
   several candidates the one farthest from every other vehicle wins (at least 28 m from the nearest, 22 m clear in its own

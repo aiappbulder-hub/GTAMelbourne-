@@ -286,3 +286,4 @@ Not used: Highvale's facade atlas (`architecture/facades.png`, Japanese shop sig
   portions of the Software. The Software is provided "as is", without warranty of any kind.
 
 - Leonida (https://github.com/bridgemind/leonida, MIT, BridgeMind): pedestrian types, reactions and phone-call witness idea in `js/ped-brains.js` (re-implemented as plain JS, no code copied verbatim).
+- Leonida (https://github.com/bridge-mind/leonida, MIT, BridgeMind): the per-star dispatch table idea (`js/police-dispatch.js`, from systems/police/dispatch.ts and config.ts) and the police helicopter's orbit, searchlight and sighter role (`js/police-heli.js`, from Helicopter.ts); re-implemented as plain JS, no code copied verbatim.
