@@ -2197,6 +2197,43 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
       return out;
     },
     /** The body root drawn for the car being driven (js/car-damage.js hangs its panels on it); null for a car taken from the traffic */
+    /** Shops (js/shops.js): what the player is driving { id, own, bodyType, isPolice, v } or null on foot */
+    carInfo() {
+      if (cm.activeMode !== 'car') return null;
+      if (riding === 'taxi') return { id: 'taxi', own: true, isPolice: false };
+      if (riding === 'sports') return { id: sports.def.id, own: true, isPolice: false };
+      if (riding && typeof riding === 'object') return { id: null, own: false, bodyType: riding.bodyType, isPolice: !!riding.isPolice, v: riding };
+      return null;
+    },
+    /** Chop shop: out of the car at once and the car is gone (an own car is far away until it is summoned again; a traffic car is moved off and recycled) */
+    chopCar() {
+      const info = api.carInfo();
+      if (!info) return null;
+      const v = typeof riding === 'object' ? riding : null;
+      leaveCarNow();
+      if (v) { v.x += 6000; v.parked = true; v.driven = false; }
+      else if (info.id === 'taxi') { if (taxiClone) taxiClone.position.x += 6000; else { car.position.x += 6000; carMesh.position.x += 6000; } }
+      else { sports.x += 6000; placeSports(); }
+      return info;
+    },
+    /** Respray shop: the car being driven is painted hex (the 'Body' material, or a traffic car's per-instance paint) */
+    resprayCar(hex) {
+      const info = api.carInfo();
+      if (!info) return false;
+      if (info.v) { const c = new THREE.Color(hex); info.v.paint = [Math.fround(c.r), Math.fround(c.g), Math.fround(c.b)]; if (info.v.col) info.v.col = info.v.paint.slice(); return true; }
+      const root = riding === 'sports' ? sports.mesh : carMesh;
+      let n = 0;
+      root?.traverse((o) => { for (const m of [].concat(o.material || [])) if (m && m.name === 'Body') { m.color.setHex(hex); n++; } });
+      return n > 0 || !!root;
+    },
+    /** Gun shop: a full magazine of weapon id (reserve ammo is unlimited in this game) */
+    giveAmmo(id) {
+      const i = WEAPONS.findIndex((w) => w.id === id);
+      if (i < 0) return false;
+      ammo[i] = WEAPONS[i].mag;
+      if (i === wi) reloading = 0;
+      return true;
+    },
     activeBody() { return riding === 'sports' ? sports.mesh : riding === 'taxi' ? carMesh : null; },
     /** One more of the player's cars ({ id, name, root, line, wheelbase }): in the car button's cycle from now on */
     addCar(def, after = null) {

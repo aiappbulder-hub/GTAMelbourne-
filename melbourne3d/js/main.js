@@ -223,6 +223,7 @@ async function initApp() {
   let gameplay = null; // js/gameplay.js (Melbourne), created once the HUD is up
   let helipad = null; // js/helipad.js
   let interiors = null; // js/interiors.js: the Quiet Room
+  let shops = null; // js/shops.js: stores, gun shop, chop shop, respray
   let casino = null; // js/casino.js: Crown Casino's gaming floor
   let penthouse = null; // js/penthouse.js: the Eureka Tower penthouse
   let race = null; // js/race.js, the Albert Park Grand Prix
@@ -961,6 +962,10 @@ async function initApp() {
   }) : null;
   window.__city.gameplay = gameplay;
   markInit('gameplay');
+  // Robbable stores, the gun shop, the chop shop and the respray (js/shops.js)
+  shops = gameplay && wanted ? (await import('./shops.js')).createShops({ scene, controllerManager, cast: castSystem, mapSystem }) : null;
+  if (shops) { shops.attach({ missionSystem, wanted, gameplay }); window.__city.shops = shops; }
+  markInit('shops');
   // Victoria Police up close: light bars, the siren, officers on foot (js/police.js)
   const police = wanted && gameplay ? (await import('./police.js')).createPolice({ scene, controllerManager, wanted, gameplay, missionSystem, lightingSystem, audioSystem, cast: castSystem }) : null;
   if (police) { wanted.attachPolice(police); window.__city.police = police; }
@@ -1671,6 +1676,7 @@ async function initApp() {
     if (empire) empire.update(dt);
     interiors?.update(dt, elapsed);
     casino?.update(dt);
+    shops?.update(dt);
     penthouse?.update(dt);
     if (IS_MELBOURNE) updateFormaLandmarks(elapsed, lightingSystem.uNightFactor.value);
     if (wanted) wanted.update(dt);

@@ -92,6 +92,12 @@ export function createWanted({ scene, controllerManager, trafficSystem, voices =
     if (w === 'cop') { add *= 1.6; heat = Math.max(heat, STAR_AT[1]); } // a police car saw it: two stars at least
     raise(add);
   }
+  /** A store alarm / chop-shop heat: at least `n` stars at once (no witness needed). Honours Police OFF, jobs and cut scenes */
+  function alarm(n) {
+    if (cinematic() || !settings.get('police') || missionSystem?.onJob) return;
+    heat = Math.max(heat, STAR_AT[n - 1] || 0);
+    raise(0);
+  }
   function raise(add) {
     const before = stars;
     heat = Math.min(100, heat + add);
@@ -244,6 +250,7 @@ export function createWanted({ scene, controllerManager, trafficSystem, voices =
   return {
     update,
     crime,
+    alarm,
     reset,
     tuning,
     /** js/police.js plugs in here */
