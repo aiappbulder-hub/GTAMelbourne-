@@ -1289,7 +1289,7 @@ class ThirdPersonControllerManager {
       const hx = Math.sin(p.heading), hz = Math.cos(p.heading);
       let plan = null;
       if (pressed) plan = probe(this, p, hx, hz, mag > 0.05);
-      else if (mag > 0.05 && Math.abs(p.speed) >= PARKOUR.vaultMinSpeed && !p._skid &&
+      else if (PARKOUR.autoVault && mag > 0.05 && Math.abs(p.speed) >= PARKOUR.vaultMinSpeed && !p._skid &&
         (Math.hypot(p.position.x - bx, p.position.z - bz) > 1e-3 || bodyAhead(this, p, hx, hz))) plan = probe(this, p, hx, hz, false);
       if (plan) { startMove(p, plan); p._jumpHeld = !!this.keys.jump; p._jumpBuf = 0; return; }
     }

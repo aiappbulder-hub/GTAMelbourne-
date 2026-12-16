@@ -55,7 +55,8 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
         const cm = __city.controllerManager, f = __city.bridges.bridges[bi];
         const o = trip.o === 'foot' ? f.road / 2 + f.spec.foot / 2 : trip.o === '-foot' ? -(f.road / 2 + f.spec.foot / 2) : trip.o || f.spec.lane || 0; // (spec.lane: a twin carriageway's lane, off the median)
         const dir = trip.dir;
-        const sStart = dir > 0 ? f.s0 - 10 : f.s1 + 10, sGoal = dir > 0 ? f.s1 + 6 : f.s0 - 6;
+        const bent = /half\)/.test(f.spec.name); // (Charles Grimes east's two halves meet at a bend: a straight walk from 10 m out starts on the other half and crosses its railing line)
+        const sStart = bent ? (dir > 0 ? f.s0 + 0.5 : f.s1 - 0.5) : dir > 0 ? f.s0 - 10 : f.s1 + 10, sGoal = dir > 0 ? f.s1 - 0.5 : f.s0 + 0.5; // (to the deck's far end: past it a bent bridge, Charles Grimes, turns onto its other half, which a straight walk would run into)
         const P = (s) => ({ x: f.ax + f.ux * s + f.uz * o, z: f.az + f.uz * s - f.ux * o });
         const start = P(sStart), heading = Math.atan2(f.ux * dir, f.uz * dir);
         cm.resetInput && cm.resetInput();
@@ -87,7 +88,6 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   for (let bi = 0; bi < names.length; bi++) {
     const r = await p.evaluate((bi) => {
       const cm = __city.controllerManager, f = __city.bridges.bridges[bi];
-      cm.noJump = true; // (a sprint into a railing now vaults it on purpose, js/parkour.js: this checks the railings hold a walker)
       const worst = {};
       for (const who of ['person', 'car']) for (const side of [-1, 1]) {
         // the middle of the deck's length, on the roadway's edge nearest `side`, facing out at 90 degrees

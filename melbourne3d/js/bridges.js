@@ -385,7 +385,8 @@ function frameBridge(spec) {
 
 // Is (x, z) on bridge b's deck (within `margin` of its edges)?
 function onDeck(b, x, z, margin = 0) {
-  if (x < b.minX || x > b.maxX || z < b.minZ || z > b.maxZ) return false;
+  const m = Math.max(0, margin); // (the box test grows with a positive margin, or it would cut the margin off at the deck's corners)
+  if (x < b.minX - m || x > b.maxX + m || z < b.minZ - m || z > b.maxZ + m) return false;
   const dx = x - b.ax, dz = z - b.az, s = dx * b.ux + dz * b.uz, o = dx * b.uz - dz * b.ux;
   return s >= b.s0 - margin && s <= b.s1 + margin && Math.abs(o) <= b.half + margin;
 }

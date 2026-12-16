@@ -386,8 +386,8 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
     the feet don't skate. `tools/melbourne/test-run.cjs` measures it all (`STRICT=1` checks, `SHOTS=dir` frame strips).
   - **Jump, vault, climb** (`js/parkour.js`, `js/controllers.js`; figures in `PARKOUR`; `tools/melbourne/test-jump-climb.cjs`): **Space** on foot
     (gamepad **A**, the touch **JUMP** button) jumps 0.9 m (ballistic, momentum kept, a little air control, a 0.12 s jump buffer);
-    Space is still the handbrake in a car and up in the helicopter. Running into (or jumping at) something 0.5-1.4 m high and under
-    ~1.2 m deep (barriers, kerbs, planters, fences, benches, stopped cars) vaults it in 0.6 s, a car side to side; with a direction held, jump
+    Space is still the handbrake in a car and up in the helicopter. As in GTA V, vaulting needs the jump button: jumping at something 0.5-1.4 m high and under
+    ~1.2 m deep (barriers, kerbs, planters, fences, benches, stopped cars) vaults it in 0.6 s, a car side to side (just running into it stops you, so a railing is never gone over by accident: `PARKOUR.autoVault`); with a direction held, jump
     at a top 1.3-2.4 m up (walls, containers, shelters, van roofs) for a 1.1 s pull-up onto it, where you can walk about (a thin wall is climbed
     over). Higher just blocks. A fall over 4 m rolls (Ara/UAL "Roll" clip); over 8 m it hurts (never below 5 hp left). Vault and climb poses
     are procedural (no clips). No jump in cut scenes, rooms or while getting into a car.
