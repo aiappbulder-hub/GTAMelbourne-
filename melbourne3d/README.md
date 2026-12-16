@@ -499,6 +499,10 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
   z-fighting). `tools/melbourne/probe-freeway-seams.cjs` takes freeway screenshots at car height.
 - **Freeway raised dead ends** (`js/freeways.js`): a raised deck that ends with no join and no other deck near gets a closed
   abutment face and a solid collider, so its open slab end no longer shows.
+- **Freeway joins** (`js/freeways.js`, `js/freeway-data.js`): where two ways meet with different widths, a deck wedge
+  widens the narrower one over its first 45 m (top, underside, side face, barrier), so the end edge no longer steps; the West
+  Gate Tunnel stub now starts at the height of the climb it meets (0.4 m step); an unjoined ramp foot or low-viaduct end has its
+  two retaining walls closed across to the centreline. Not fixed: the dark gap between the Domain cutting's carriageways.
 - **Landmarks** (`js/melbourne-landmarks.js`): the old game's models of Eureka, St Paul's,
   the MCG, Parliament, the Exhibition Building, the Shrine, the Arts Centre spire, Rialto and Fed Square, sized to the
   real buildings. **Flinders Street Station** has its own model (`assets/landmarks/flinders-station.glb`, 0.7 MB) built on

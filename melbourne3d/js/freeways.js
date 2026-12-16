@@ -496,6 +496,14 @@ export function createFreeways({ scene }) {
           L.quad2([bA[0], a.y - DECK_T, bA[2]], [bB[0], b.y - DECK_T, bB[2]], [bB[0], b.t - 0.2, bB[2]], [bA[0], a.t - 0.2, bA[2]], C.concreteDark);
           if (Math.min(a.h, b.h) > 1.6) obb(bA[0], bA[2], bB[0], bB[2], 0.7, Math.min(a.t, b.t) - 1, Math.max(a.y, b.y) - DECK_T);
         }
+        // a ramp's foot or end with no join, over a street or not: the hollow between its two retaining walls was open to
+        // the end, a square wall end and a dark gap; each side's wall is closed across to the centreline with a face
+        // from the ground to the deck's underside (an embankment's fill, a low viaduct's end)
+        if (!cut && !overStreet && Math.max(a.h, b.h) > 0.3 && Math.max(a.h, b.h) < 4.5 && (i === 0 || i === n - 1) && !joined(i === 0 ? a : b, w.wi)) {
+          const e = i === 0 ? a : b, bE = i === 0 ? bA : bB, low2 = raised ? e.y - DECK_T : e.y;
+          L.quad2(bE, [e.x, e.y, e.z], [e.x, low2, e.z], [bE[0], Math.min(low2, e.t - 0.2), bE[2]], C.concreteDark);
+          L.quad2([e.x, low2, e.z], bE, [bE[0], Math.min(low2, e.t - 0.2), bE[2]], [e.x, e.t - 0.2, e.z], C.concreteDark);
+        }
         // a cutting: the retaining wall from the road up past the ground
         if (cut) {
           const wo = side * (hw + 0.7);
