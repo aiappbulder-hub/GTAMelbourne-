@@ -557,6 +557,16 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
   in bluestone on the footpath slab, fitted row by row to the real gap between the surveyed building footprints
   (`laneGaps`), with festoon lights only where both walls stand, bins against a wall and cafe tables where it is wide
   enough. All lanes share four draw calls.
+- **City clutter** (`js/city-clutter.js`; `?nosculta` or `?nofurniture` skips it): 13 original low-poly props made with Sculta
+  (`tools/sculta/*.sculta` -> `assets/props/sculta/*.glb`, rebuilt by `node tools/sculta/build.mjs`; each under 1.5k triangles,
+  several colours, fictional liveries). Degraves St, Hosier Lane, AC/DC Lane and Centre Place get a lidded skip, milk crates, a
+  pallet, a wall AC condenser with its pipe run and drums against the walls (clear of the lane's bins and tables); coffee carts
+  stand at Federation Square, the Southbank promenade, Docklands and the State Library; shared e-scooters (violet, 2-5 in a
+  cluster) park near CBD footpath corners; steel bollards with concrete shrub planters line Swanston St, Bourke St Mall and the
+  Princes Bridge approaches; and 3-5 roadworks sites (arrow board, cones, water barriers, shade-cloth fence) sit on the footpath
+  at the kerb, closing nothing. Only the skips and the carts are solid. Each prop is one vertex-coloured geometry drawn instanced
+  per 300 m cell (one draw call per kind per cell, hidden beyond the tier's draw distance); Low places ~40%. Test:
+  `tools/melbourne/test-clutter.cjs`.
 - **Street furniture** (`js/street-furniture.js`, `js/street-signs.js`; `?nofurniture` skips the footpath pieces): CBD
   footpaths carry timber-slat benches, green litter bins with a yellow-lidded recycling bin beside many, curved steel bike
   hoops, drinking fountains, parking ticket machines at the kerb (charcoal, blue "P" top) and a few bike share docks

@@ -168,7 +168,7 @@ const hash = (x, z, s) => { const v = Math.sin(x * 127.1 + z * 311.7 + s * 74.7)
 const plazas = pavedPlazaRects || [];
 const inPlaza = (x, z, m = 1) => plazas.some((r) => x > r.minX - m && x < r.maxX + m && z > r.minZ - m && z < r.maxZ + m);
 // on a real footpath (not park, median or plaza) with `pad` metres of footpath all round
-function onFootpath(x, z, pad = 0.6) {
+export function onFootpath(x, z, pad = 0.6) {
   const b = blockAt(x, z);
   if (!b || b.median || b.park > 0.6 || inPlaza(x, z, 1)) return false;
   for (const [dx, dz] of [[pad, 0], [-pad, 0], [0, pad], [0, -pad]]) { const q = blockAt(x + dx, z + dz); if (!q || q.median) return false; }
@@ -338,6 +338,7 @@ export function buildStreetFurniture(scene) {
   const counts = { tramShelters: tramStops.shelter, tramPoles: tramStops.pole, bench: nBench, bin: nBin, hoop: nHoop, fountain: nFount, wheelie: nWheel, busShelter: nBus, recycle: nRecycle, meter: nMeter, bikeDock: nDock, instances: Object.values(list).reduce((s, a) => s + a.length, 0), cells: meshes.length, triangles };
   console.info('[street-furniture]', JSON.stringify(counts));
   group.userData.counts = counts;
+  group.userData.taken = taken; // [x, z] spots the pieces occupy (js/city-clutter.js keeps clear of them)
   group.userData.stops = stopSpots; // [x, z, track heading, side] (for tests and screenshots)
 
   let tick = 0;

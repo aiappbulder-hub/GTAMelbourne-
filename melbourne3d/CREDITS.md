@@ -287,3 +287,8 @@ Not used: Highvale's facade atlas (`architecture/facades.png`, Japanese shop sig
 
 - Leonida (https://github.com/bridgemind/leonida, MIT, BridgeMind): pedestrian types, reactions and phone-call witness idea in `js/ped-brains.js` (re-implemented as plain JS, no code copied verbatim).
 - Leonida (https://github.com/bridge-mind/leonida, MIT, BridgeMind): the per-star dispatch table idea (`js/police-dispatch.js`, from systems/police/dispatch.ts and config.ts) and the police helicopter's orbit, searchlight and sighter role (`js/police-heli.js`, from Helicopter.ts); re-implemented as plain JS, no code copied verbatim.
+
+- **Sculta** (https://github.com/wrong-nebula/sculta, GPL-3.0, wrong-nebula; `sculta-3d` 0.4.7 on npm): the authoring tool for the city-clutter props in
+  `assets/props/sculta/` (laneway skip, milk crates, pallets, wall AC unit with pipe run, drums, coffee cart, e-scooter, bollard, planter, traffic cone,
+  water barrier, shade-cloth fence, arrow board). The models are original: they were modelled from scratch in the `.sculta` scripts in `tools/sculta/`
+  (rebuilt with `node tools/sculta/build.mjs`), with fictional liveries and no real brands. No third-party model was used. Placement is `js/city-clutter.js`.

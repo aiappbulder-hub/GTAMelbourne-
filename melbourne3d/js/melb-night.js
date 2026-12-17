@@ -40,7 +40,7 @@ function bluestoneTex() {
 // The paving, festoons, bins and tables are fitted to the real gap between the surveyed building footprints (laneGaps):
 // rows where a building stands across the line get nothing, so nothing pokes out of a wall or past a facade.
 // Blocks: Flinders Lane to Flinders St is z 125..227, Collins St to Flinders Lane z 19..116 (js/melbourne-geodata.js).
-const LANES = [
+export const LANES = [
   { name: 'Degraves St', x: -75, z0: 125.3, z1: 226.7, hw: 3.2, tables: 8 },
   { name: 'Centre Place', x: -72.3, z0: 19.3, z1: 115.7, hw: 2, tables: 4 },
   { name: 'Hosier Lane', x: 75.5, z0: 125.3, z1: 226.7, hw: 4, tables: 2, oneWall: true }, // (its west side is open ground in the survey)
@@ -67,6 +67,22 @@ function coveredBy(list, x, z) {
 // Rows of a lane (every 0.5 m of z): the free interval [a, b] around the centre line between the footprints, and whether a
 // wall bounds each side within reach (festoon strings need both). A row whose centre is built over (and has no free
 // spot within 1.5 m) is null.
+// Where the laneway's own bins and cafe tables stand (the same rule createMelbNight uses below), so clutter keeps clear of them
+export function laneFixtures(L, rows = laneGaps(L)) {
+  const ok = rows.filter(Boolean), out = [];
+  const walled = ok.filter((r) => (r.wa || r.wb) && r.z > L.z0 + 5 && r.z < L.z1 - 5);
+  for (let i = 0; i < 6 && walled.length; i++) {
+    const r = walled[Math.floor((i + 0.5) * walled.length / 6)];
+    const left = r.wa && (i % 2 === 0 || !r.wb);
+    out.push([left ? r.a + 0.45 : r.b - 0.45, r.z, 0.9]);
+  }
+  const wide = ok.filter((r) => r.b - r.a >= 3 && r.z > L.z0 + 10 && r.z < L.z1 - 10);
+  for (let i = 0; i < L.tables && wide.length; i++) {
+    const r = wide[Math.floor((i + 0.5) * wide.length / L.tables)];
+    out.push([i % 2 ? r.b - 1.1 : r.a + 1.1, r.z, 1.6]);
+  }
+  return out;
+}
 export function laneGaps(L, buildings = REAL_BUILDINGS) {
   const reach = L.hw + 1.5, step = 0.25;
   const list = buildings.filter((b) => b.maxX > L.x - reach - 2 && b.minX < L.x + reach + 2 && b.maxZ > L.z0 - 2 && b.minZ < L.z1 + 2);

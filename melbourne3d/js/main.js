@@ -208,11 +208,15 @@ async function initApp() {
   // the railway's bridges over the streets (js/rail-overpasses.js): kept clear of the buildings, solid for the player
   const railOverpasses = IS_MELBOURNE ? (await import('./rail-overpasses.js')).createRailOverpasses({ scene, colliders: allColliders }) : null;
   if (railOverpasses) allColliders.push(...railOverpasses.colliders);
+  // Sculta-made clutter (js/city-clutter.js): laneway skips and crates, coffee carts, e-scooters, bollards, roadworks (?nosculta). The skip and the carts are solid.
+  const cityClutter = IS_MELBOURNE ? await (await import('./city-clutter.js')).createCityClutter({ colliders: allColliders, furnitureTaken: streetFurniture?.group.userData.taken || [] }) : null;
+  if (cityClutter) allColliders.push(...cityClutter.colliders);
 
   // 4. Initialize Third-Person Controllers (Person, Car, Cyclist, Helicopter) & Multi-Camera System
   await showLoadingStage('Preparing player, vehicles and controls...', 'controllers');
   const controllerManager = new ThirdPersonControllerManager(scene, allColliders);
   if (IS_MELBOURNE) controllerManager.parkGroundHeight = getStreetGroundHeight; // people stand on the parks' walks and lawns
+  if (cityClutter) cityClutter.commit(scene, (x, z) => controllerManager.getGroundHeight(x, z, 'person')).catch((e) => console.warn('city-clutter', e));
   if (bridges) (controllerManager.extraGround ||= []).push(bridges.groundHeight); // walk and drive on the bridge decks
   if (freeways) {
     // the freeways first: a tunnel under a bridge is still a tunnel (js/freeways.js)
@@ -864,7 +868,7 @@ async function initApp() {
   }
 
   // Hooks for scripted checks (tools and the browser console): teleport, switch modes and cameras
-  window.__city = { weather, scene, renderer, controllerManager, cameraSystem, trafficSystem, teleportTo, bridges, railOverpasses, freeways, highwayTraffic, get map() { return mapSystem; }, selectCamera: (id) => selectCamera(id, true) };
+  window.__city = { cityClutter, weather, scene, renderer, controllerManager, cameraSystem, trafficSystem, teleportTo, bridges, railOverpasses, freeways, highwayTraffic, get map() { return mapSystem; }, selectCamera: (id) => selectCamera(id, true) };
 
   const mapSystem = new NYCMapSystem({
     controllerManager,
@@ -1675,6 +1679,7 @@ async function initApp() {
     );
     highwayTraffic.update(dt, cameraSystem.camera, controllerManager.getActiveEntity(), controllerManager.activeMode);
     streetFurniture?.update(cameraSystem.camera.position, dt);
+    cityClutter?.update(cameraSystem.camera.position, dt);
     // trams stop for people, cars and the player on the track ahead
     if (tramSystem) tramSystem.update(dt, () => ({ peds: trafficSystem.peds, cars: trafficSystem.cars, player: controllerManager.getActiveEntity().position }), cameraSystem.camera.position);
     // the traffic slows and stops behind trams in its lane
