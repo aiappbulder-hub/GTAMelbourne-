@@ -7,6 +7,7 @@ import { blockAt, BLOCKS } from './city-config.js';
 import { terrainHeight } from './terrain.js';
 import { freewayClearance } from './freeway-footprint.js';
 import { Q, QUALITY } from './quality.js';
+import { GEO } from './geodata.js';
 import { onFootpath } from './street-furniture.js';
 
 // City clutter: props authored with Sculta (tools/sculta/*.sculta -> assets/props/sculta/*.glb, GPL-3.0, see CREDITS.md).
@@ -68,7 +69,26 @@ export async function createCityClutter({ colliders = [], furnitureTaken = [] } 
       const k = gx + ',' + gz; (bins.get(k) || bins.set(k, []).get(k)).push(c);
     }
   }
+  // tram tracks, binned: nothing is placed within 2.8 m of one (the trams' swing and the safety zones)
+  const trSeg = new Map();
+  for (const tr of GEO.trams || []) {
+    const q = tr.pts;
+    for (let k = 0; k + 3 < q.length; k += 2) {
+      const sg = [q[k], q[k + 1], q[k + 2], q[k + 3]];
+      for (let gx = Math.floor((Math.min(sg[0], sg[2]) - 3) / 32); gx <= Math.floor((Math.max(sg[0], sg[2]) + 3) / 32); gx++) for (let gz = Math.floor((Math.min(sg[1], sg[3]) - 3) / 32); gz <= Math.floor((Math.max(sg[1], sg[3]) + 3) / 32); gz++) {
+        const key = gx + ',' + gz; (trSeg.get(key) || trSeg.set(key, []).get(key)).push(sg);
+      }
+    }
+  }
+  const tramNear = (x, z, r) => {
+    for (const [ax, az, bx, bz] of trSeg.get(Math.floor(x / 32) + ',' + Math.floor(z / 32)) || []) {
+      const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+      if (Math.hypot(x - ax - dx * t, z - az - dz * t) < r) return true;
+    }
+    return false;
+  };
   const built = (x, z, m = 0.8) => {
+    if (tramNear(x, z, 2.8)) return true;
     for (const c of bins.get(Math.floor(x / 32) + ',' + Math.floor(z / 32)) || []) {
       if (x > c.minX - m && x < c.maxX + m && z > c.minZ - m && z < c.maxZ + m) {
         if (c.polygon && c.polygon.length > 2) { // the surveyed outline, when the collider has one
@@ -149,6 +169,7 @@ export async function createCityClutter({ colliders = [], furnitureTaken = [] } 
     if (!zones.some((zf) => zf(e.mx, e.mz, e))) continue;
     const runs = e.len >= 60 ? [0.3, 0.7] : [0.5];
     runs.forEach((f, ri) => {
+      if (!keep(hash(e.mx, e.mz, 60 + ri), 1)) return; // Low builds ~40% of the runs
       const n = 6 + Math.floor(hash(e.mx, e.mz, 20 + ri) * 3);
       const c = e.len * f, span = (n - 1) * 2.1;
       const pts = [];
@@ -212,15 +233,15 @@ export async function createCityClutter({ colliders = [], furnitureTaken = [] } 
   for (const [name, p] of ANCH.slice(0, CARTS)) {
     if (!p) continue;
     let done = false;
-    for (let r = 0; r <= 110 && !done; r += 4) {
-      const steps = Math.max(1, Math.round(r * 0.6));
+    for (let r = 0; r <= 220 && !done; r += 4) {
+      const steps = Math.max(1, Math.round(r * 0.5));
       for (let k = 0; k < steps && !done; k++) {
         const a = (k / steps) * Math.PI * 2 + hash(p.x, p.z, r) * 6;
         const x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r;
         for (let yi = 0; yi < 4 && !done; yi++) {
           const yaw = yi * Math.PI / 2, s = Math.sin(yaw), c = Math.cos(yaw);
-          const pts = [[0, 0], [1.6, 1.0], [-1.6, 1.0], [1.6, -1.0], [-1.6, -1.0], [0, 2.6], [0, 4.0]].map(([lx, lz]) => [x + lx * c + lz * s, z - lx * s + lz * c]); // (local +Z in front is open space)
-          if (!pts.every(([px, pz], i) => { const b = blockAt(px, pz); return b && !b.median && !(b.park > 0.6 && i < 5) && freewayClearance(px, pz, 4) >= 10 && (i >= 5 ? !built(px, pz, 0.2) : !built(px, pz, 0.6)); })) continue;
+          const pts = [[0, 0], [1.6, 1.0], [-1.6, 1.0], [1.6, -1.0], [-1.6, -1.0], [0, 2.6]].map(([lx, lz]) => [x + lx * c + lz * s, z - lx * s + lz * c]); // (local +Z in front is open space)
+          if (!pts.every(([px, pz], i) => { const b = blockAt(px, pz); return b && !b.median && !(b.park > 0.6 && i < 5) && freewayClearance(px, pz, 4) >= 10 && (i >= 5 ? !built(px, pz, 0.2) : !built(px, pz, 0.5)); })) continue;
           if (!free(x, z, 3.5)) continue;
           if (cartSpots.some((q) => (q[0] - x) ** 2 + (q[1] - z) ** 2 < 25 * 25)) continue;
           add('cart', x, z, yaw);

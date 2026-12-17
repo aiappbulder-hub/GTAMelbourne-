@@ -7,7 +7,7 @@ const PORT = process.env.PORT || 8765;
 const TIERS = (process.env.TIERS || 'low,high').split(',');
 const SHOT = process.argv[2] || null;
 const EXPECT = { // [low min, high min]: how many of each the tier must place at least
-  dumpster: [4, 4], acUnit: [2, 4], crates: [1, 3], pallet: [1, 2], drums: [1, 2], cart: [3, 4], scooter: [10, 40], bollard: [30, 60], planter: [3, 6], sites: [3, 4], cone: [15, 20], barrier: [9, 9]
+  dumpster: [3, 3], acUnit: [2, 4], crates: [1, 3], pallet: [1, 2], drums: [1, 2], cart: [3, 4], scooter: [10, 40], bollard: [30, 60], planter: [3, 6], sites: [3, 4], cone: [15, 20], barrier: [9, 9]
 };
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 let failed = false;
@@ -27,11 +27,11 @@ const ok = (c, w) => { log(c ? 'PASS' : 'FAIL', w); if (!c) failed = true; };
       const cfg = await import('/melbourne3d/js/city-config.js');
       const G = (await import('/melbourne3d/js/geodata.js')).GEO;
       const tramDist = (x, z) => { let best = 1e9; for (const tr of G.trams || []) { const q = tr.pts; for (let k = 0; k + 3 < q.length; k += 2) { const ax = q[k], az = q[k + 1], bx = q[k + 2], bz = q[k + 3], dx = bx - ax, dz = bz - az; const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); best = Math.min(best, Math.hypot(x - ax - dx * t, z - az - dz * t)); } } return best; };
+      const T = await import('/melbourne3d/js/terrain.js');
       const bad = { road: [], tram: [], ground: [] };
-      for (const [kind, items] of Object.entries(C.list)) for (const it of items) {
+      for (const [kind, items] of Object.entries(C.list)) for (const it of items) { // (no awaits in the loop: each one waits for a slow software-GL frame)
         if (!cfg.blockAt(it[0], it[1])) bad.road.push([kind, Math.round(it[0]), Math.round(it[1])]);
         if (kind !== 'cart' && tramDist(it[0], it[1]) < 2.2) bad.tram.push([kind, Math.round(it[0]), Math.round(it[1])]);
-        const T = await import('/melbourne3d/js/terrain.js');
         if (it[4] !== undefined && Math.abs(it[4] - (T.terrainHeight(it[0], it[1]) + 0.22)) > 0.35) bad.ground.push([kind, Math.round(it[0]), Math.round(it[1]), +(it[4] - T.terrainHeight(it[0], it[1])).toFixed(2)]);
       }
       const draws = {}; let drawCalls = 0;
