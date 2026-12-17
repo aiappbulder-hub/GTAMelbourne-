@@ -1,0 +1,12 @@
+# Commercial skip bin / dumpster, fictional green livery, one lid flipped open. Front (street side) is -Y, origin on the ground.
+# 1.8 x 1.1 x ~1.25 m.
+body = box(1.8, 1.1, 0.98, z0=0.16) | bevel(vertical, 0.05) | shell(0.03, open_top=true) | mat("skip_green", color=(0.13, 0.4, 0.28), metallic=0.1, roughness=0.65)
+rim = union([box(1.86, 0.05, 0.05, at=(0, -0.55, 1.12)), box(1.86, 0.05, 0.05, at=(0, 0.55, 1.12)), box(0.05, 1.1, 0.05, at=(-0.9, 0, 1.12)), box(0.05, 1.1, 0.05, at=(0.9, 0, 1.12))]) | mat("skip_rim", color=(0.08, 0.25, 0.18), roughness=0.7)
+ribs = union([box(0.05, 0.03, 0.86, at=(-0.75 + 0.3 * i, -0.555, 0.62)) for i in range(6)]) | mat("skip_rib", color=(0.09, 0.3, 0.21), roughness=0.7)
+base = box(1.7, 0.95, 0.08, z0=0.12) | mat("skip_base", color=(0.12, 0.13, 0.14), roughness=0.8)
+lidA = box(1.86, 0.56, 0.04, at=(0, -0.27, 0.0)) | rot(-3, 0, 0) | move(0, -0.0, 1.17) | mat("skip_lid", color=(0.06, 0.07, 0.08), roughness=0.8)
+lidB = box(1.86, 0.56, 0.04, at=(0, 0.28, 0.0)) | rot(108, 0, 0) | move(0, 0.0, 1.15) | mat("skip_lid2", color=(0.06, 0.07, 0.08), roughness=0.8)
+handle = box(0.5, 0.05, 0.04, at=(0, -0.6, 1.17)) | mat("skip_handle", color=(0.75, 0.76, 0.78), metallic=0.6, roughness=0.4)
+wheels = union([cyl(0.08, 0.05, segs=10, axis=x, at=(sx * 0.82, 0.42, 0.08)) for sx in [-1, 1]] + [cyl(0.08, 0.05, segs=10, axis=x, at=(sx * 0.82, -0.42, 0.08)) for sx in [-1, 1]]) | mat("skip_wheel", color=(0.05, 0.05, 0.05), roughness=0.9)
+stripe = box(1.2, 0.012, 0.12, at=(0, -0.556, 0.8)) | mat("skip_stripe", color=(0.95, 0.78, 0.1), roughness=0.6)
+tag = box(0.3, 0.012, 0.2, at=(0.5, -0.556, 0.5)) | mat("skip_tag", color=(0.9, 0.9, 0.9), roughness=0.6)

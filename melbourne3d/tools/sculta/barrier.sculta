@@ -1,0 +1,8 @@
+# Water-filled plastic road barrier segment, 1.8 m long x 0.45 wide x 0.8 tall, orange with white reflective stripes. Origin on the ground,
+# long side along X, so segments butt end to end.
+lower = box(1.8, 0.46, 0.28, z0=0.0) | bevel(vertical, 0.06) | mat("bar_orange", color=(1.0, 0.4, 0.06), roughness=0.55)
+mid = box(1.76, 0.36, 0.3, z0=0.27) | bevel(vertical, 0.07) | mat("bar_orange2", color=(1.0, 0.4, 0.06), roughness=0.55)
+top = box(1.72, 0.28, 0.24, z0=0.56) | bevel(vertical, 0.08) | bevel(top_rim, 0.03) | mat("bar_orange3", color=(1.0, 0.4, 0.06), roughness=0.55)
+stripeW = union([box(0.28, 0.372, 0.1, at=(-0.65 + 0.43 * i, 0, 0.42)) for i in range(4)]) | mat("bar_white", color=(0.95, 0.95, 0.95), roughness=0.4)
+cap = box(0.12, 0.14, 0.012, at=(0.6, 0, 0.805)) | mat("bar_cap", color=(0.1, 0.1, 0.1), roughness=0.7)
+slot = union([box(0.3, 0.3, 0.05, at=(-0.45, 0, 0.67)), box(0.3, 0.3, 0.05, at=(0.45, 0, 0.67))]) | mat("bar_hole", color=(0.02, 0.02, 0.02), roughness=0.9)

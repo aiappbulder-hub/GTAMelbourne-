@@ -1,0 +1,7 @@
+# Two 200 L drums: a blue recycling/cooking-oil drum with a black lid and a rusty orange grease drum. Front is -Y.
+def drum(c, n, x, y, lid) = revolve([(0, 0), (0.27, 0), (0.285, 0.03), (0.285, 0.26), (0.275, 0.29), (0.285, 0.32), (0.285, 0.57), (0.275, 0.6), (0.285, 0.63), (0.285, 0.85), (0.27, 0.88), (0, 0.88)], segs=14) | move(x, y, 0) | mat("drum_" + n, color=c, metallic=0.3, roughness=0.55)
+d1 = drum((0.14, 0.34, 0.62), "blue", -0.28, 0.0, 0)
+d2 = drum((0.62, 0.3, 0.12), "rust", 0.3, 0.1, 0)
+lid1 = cyl(0.25, 0.03, segs=14, at=(-0.28, 0.0, 0.885)) | mat("drum_lid", color=(0.08, 0.09, 0.1), roughness=0.5)
+bung = union([cyl(0.04, 0.02, segs=8, at=(-0.2, 0.08, 0.915)), cyl(0.04, 0.02, segs=8, at=(0.38, 0.18, 0.895))]) | mat("drum_bung", color=(0.72, 0.74, 0.76), metallic=0.7, roughness=0.4)
+label = box(0.16, 0.02, 0.2, at=(0.3, -0.18, 0.5)) | rot(0, 0, 0) | mat("drum_label", color=(0.92, 0.9, 0.82), roughness=0.7)

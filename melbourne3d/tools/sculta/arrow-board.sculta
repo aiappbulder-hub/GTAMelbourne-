@@ -1,0 +1,12 @@
+# Trailer-mounted arrow board: yellow chassis, two wheels, mast, 2.4 x 1.2 m black panel with an amber arrow (glow material).
+# Trailer 2.0 m long along Y; front is -Y, panel faces -Y. Origin on the ground.
+chassis = box(0.9, 2.0, 0.12, at=(0, 0.0, 0.5)) | mat("ab_chassis", color=(0.95, 0.78, 0.1), roughness=0.6)
+drawbar = box(0.1, 0.9, 0.08, at=(0, -1.35, 0.5)) | mat("ab_bar", color=(0.95, 0.78, 0.1), roughness=0.6)
+wheels = union([cyl(0.28, 0.14, segs=12, axis=x, at=(sx * 0.6, 0.15, 0.28)) for sx in [-1, 1]]) | mat("ab_wheel", color=(0.07, 0.07, 0.08), roughness=0.9)
+fenders = union([box(0.2, 0.6, 0.04, at=(sx * 0.58, 0.15, 0.6)) for sx in [-1, 1]]) | mat("ab_fender", color=(0.35, 0.36, 0.38), roughness=0.6)
+jockey = cyl(0.03, 0.4, segs=6, at=(0, -1.7, 0.15)) | mat("ab_jockey", color=(0.4, 0.42, 0.45), metallic=0.6, roughness=0.5)
+mast = box(0.1, 0.1, 1.9, at=(0, 0.6, 1.5)) | mat("ab_mast", color=(0.3, 0.32, 0.35), metallic=0.5, roughness=0.5)
+stab = union([box(0.04, 0.04, 0.3, at=(sx * 0.5, sy * 0.9, 0.38)) for (sx, sy) in [(-1, -1), (1, -1), (-1, 1), (1, 1)]]) | mat("ab_stab", color=(0.3, 0.32, 0.35), roughness=0.6)
+panel = box(2.4, 0.1, 1.2, at=(0, 0.52, 2.55)) | bevel(vertical, 0.03) | mat("ab_panel", color=(0.05, 0.05, 0.06), roughness=0.7)
+frameb = union([box(2.46, 0.04, 0.05, at=(0, 0.48, 3.17)), box(2.46, 0.04, 0.05, at=(0, 0.48, 1.93)), box(0.05, 0.04, 1.26, at=(-1.23, 0.48, 2.55)), box(0.05, 0.04, 1.26, at=(1.23, 0.48, 2.55))]) | mat("ab_frame", color=(0.95, 0.78, 0.1), roughness=0.6)
+arrow = extrude2d([(-0.9, -0.12), (0.2, -0.12), (0.2, -0.38), (0.95, 0.0), (0.2, 0.38), (0.2, 0.12), (-0.9, 0.12)], 0, 0.02) | rot(90, 0, 0) | move(0, 0.47, 2.55) | mat("glow_arrow", color=(1.0, 0.65, 0.05), emissive=(1.0, 0.55, 0.0), emissive_strength=3)

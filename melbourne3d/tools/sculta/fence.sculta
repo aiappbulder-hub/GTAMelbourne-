@@ -1,0 +1,9 @@
+# Temporary construction fence panel: galvanised mesh frame, green shade cloth over the lower 1.5 m with a plain contractor sign,
+# on two concrete block feet with clamps. 2.4 m wide x 2.0 m tall (X wide). Origin on the ground.
+frame = union([box(0.03, 0.03, 1.95, at=(sx * 1.19, 0, 1.0)) for sx in [-1, 1]] + [box(2.4, 0.03, 0.03, at=(0, 0, 1.96)), box(2.4, 0.03, 0.03, at=(0, 0, 0.12)), box(2.4, 0.03, 0.03, at=(0, 0, 1.0))]) | mat("fn_frame", color=(0.72, 0.74, 0.76), metallic=0.7, roughness=0.4)
+mesh = union([box(0.012, 0.012, 1.85, at=(-1.1 + 0.2 * i, 0.0, 1.0)) for i in range(12)]) | mat("fn_mesh", color=(0.6, 0.62, 0.64), metallic=0.6, roughness=0.5)
+cloth = box(2.34, 0.012, 1.4, at=(0, -0.025, 0.85)) | mat("fn_cloth", color=(0.12, 0.3, 0.2), roughness=0.95)
+sign = box(0.9, 0.014, 0.5, at=(0.5, -0.04, 1.1)) | mat("fn_sign", color=(0.95, 0.95, 0.9), roughness=0.6)
+signbar = box(0.9, 0.016, 0.12, at=(0.5, -0.045, 1.28)) | mat("fn_sign2", color=(0.15, 0.3, 0.6), roughness=0.6)
+feet = union([box(0.12, 0.7, 0.14, at=(sx * 0.95, 0, 0.07)) | bevel(vertical, 0.02) for sx in [-1, 1]]) | mat("fn_feet", color=(0.65, 0.64, 0.6), roughness=0.9)
+clamps = union([box(0.06, 0.06, 0.08, at=(sx * 0.95, 0, 0.17)) for sx in [-1, 1]]) | mat("fn_clamp", color=(0.3, 0.32, 0.35), metallic=0.5, roughness=0.5)

@@ -1,0 +1,6 @@
+# Anti-vehicle steel bollard: stainless-look dome top, a reflective yellow band, a black base ring. 0.2 m dia, 0.95 m tall.
+# Origin on the ground.
+post = revolve([(0, 0), (0.11, 0), (0.11, 0.05), (0.095, 0.06), (0.095, 0.78), (0.08, 0.9), (0.045, 0.95), (0, 0.96)], segs=12) | mat("bol_steel", color=(0.66, 0.69, 0.72), metallic=0.7, roughness=0.35)
+band = cyl(0.098, 0.07, segs=12, z0=0.7) | mat("bol_band", color=(0.96, 0.8, 0.12), roughness=0.5)
+ring = cyl(0.12, 0.04, segs=12, z0=0.0) | mat("bol_base", color=(0.14, 0.15, 0.16), roughness=0.8)
+cap = cyl(0.097, 0.02, segs=12, z0=0.77) | mat("bol_band2", color=(0.9, 0.9, 0.92), roughness=0.4)

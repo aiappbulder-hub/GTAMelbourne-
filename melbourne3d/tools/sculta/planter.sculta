@@ -1,0 +1,11 @@
+# Precast concrete planter box with shrubs (a security planter: 1.6 x 0.6 x 0.55 m). Front is -Y, origin on the ground.
+box_ = box(1.6, 0.6, 0.5, z0=0.0) | bevel(vertical, 0.04) | shell(0.06, open_top=true) | mat("pl_concrete", color=(0.62, 0.61, 0.58), roughness=0.9)
+plinth = box(1.5, 0.5, 0.06, z0=0.0) | mat("pl_plinth", color=(0.42, 0.41, 0.4), roughness=0.9)
+soil = box(1.46, 0.46, 0.04, at=(0, 0, 0.44)) | mat("pl_soil", color=(0.25, 0.18, 0.12), roughness=1)
+def shrub(c, n, x, y, z, r) = icosphere(r, subdiv=1) | scale(1, 1, 0.9) | move(x, y, z) | mat("pl_" + n, color=c, roughness=0.8)
+s1 = shrub((0.16, 0.38, 0.18), "leafA", -0.5, 0.0, 0.7, 0.3)
+s2 = shrub((0.22, 0.46, 0.2), "leafB", 0.0, 0.03, 0.72, 0.32)
+s3 = shrub((0.14, 0.34, 0.16), "leafA2", 0.5, -0.02, 0.68, 0.28)
+s4 = shrub((0.32, 0.52, 0.22), "leafC", -0.25, -0.1, 0.62, 0.17)
+s5 = shrub((0.32, 0.52, 0.22), "leafC2", 0.27, 0.1, 0.62, 0.17)
+grass = union([cone(0.05, 0.005, 0.45 + 0.1 * (i % 2), segs=4, at=(-0.7 + 0.28 * i, 0.15 - 0.1 * (i % 3), 0.43)) for i in range(6)]) | mat("pl_grass", color=(0.52, 0.6, 0.26), roughness=0.8)
