@@ -910,6 +910,8 @@ function createPedestrianSystem(network, { player, nearEdges, nearSignals, mayCr
       if (i >= pedLimit) p.placed = false;
       if (!p.placed) { if (p.actor) cast?.drop(p); continue; }
       walk(p, dt);
+      // held by a street conversation (js/street-talk.js): a cast actor plays them, so the procedural figure isn't drawn
+      if (p.held) { p.rig.placed = false; continue; }
       renderPed(p, dt);
     }
     pedCrowd.end();

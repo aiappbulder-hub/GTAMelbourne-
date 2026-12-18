@@ -1664,6 +1664,7 @@ async function initApp() {
     pedBrains?.update(dt);
     rideshare?.update(dt);
     missionSystem?.applyCamera(dt); // a job's cut scene takes the camera
+    gameplay?.streetTalkCamera?.(dt); // and so does a chat on the street (js/street-talk.js)
     doorScene?.applyCamera();
     interiors?.postCamera(cameraSystem.camera); // (and in the bar, the camera stays inside it)
     casino?.postCamera(cameraSystem.camera);

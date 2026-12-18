@@ -267,6 +267,15 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
   lights, does the same jack and drives off; `__city.carjack.debugNpcJack()` forces one. Getting out is a short step
   from the seat. F beside your own car (or one a job left for you) takes that one, not a passing car.
   Test: `tools/melbourne/test-carjack.cjs`.
+- **Talking to people on the street** (`js/street-talk.js`): Talk (or Rob them, gun up) plays a short film-style scene
+  instead of a speech bubble: letterbox bars, a long-lens camera cutting over the listener's shoulder to whoever speaks
+  (the side with nothing in the way is picked by a ray), subtitles under the picture and a Skip button. The passer-by is
+  played by their Rocketbox model for the scene (the procedural figure stands down: `p.held` in `js/pedestrian-system.js`),
+  turns to you, and their jaw, lips and lids move while they speak (face bones: `boneFace` in `js/people.js`). About one in
+  three hand you something (a flyer, a fiver, a coffee card) and a hold-up always ends with the wallet: it comes out of
+  their pocket, is held out, you reach and take it (with your free hand if the gun is up) and pocket it; the money arrives
+  then. Afterwards the model stays on them as they walk or run off, until they are 34 m away. Enter or a click: next line;
+  Esc: skip. Test: `tools/melbourne/test-street-talk.cjs` (seeks through the beats and screenshots each).
 - **The Bolte and West Gate Bridges** (`js/landmark-bridges.js`, `js/big-bridges.js`): built full size where they
   really stand, and drivable: the freeway decks under them are the real OSM carriageways, lifted by
   `tools/melbourne/build-freeways.mjs` (`BIG_BRIDGES`) to 58 m at the West Gate's middle and 27 m on the Bolte, with no

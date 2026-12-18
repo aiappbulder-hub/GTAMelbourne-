@@ -66,6 +66,7 @@ const LOCK_RANGE = 40;
 
 import { MELBOURNE_LINES } from './melbourne-lines.js';
 import { createCarjack, jackPose, JACK_STEPS, JACK_TIME } from './carjack.js';
+import { createStreetTalk } from './street-talk.js';
 const LINES = [
   "Flinders Street's that way, mate. Under the clocks.",
   'You going to the footy Saturday? Carn the Pies!',
@@ -1671,6 +1672,8 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
   // Talking
   // ------------------------------------------------------------------------------------------------------------------
   let chat = null; // { p, lines: [[who, text], ...], k, t }
+  // the film-style scene when you talk to someone (js/street-talk.js); the speech bubbles are kept for when their model isn't in yet
+  const streetTalk = cast ? createStreetTalk({ scene, cm, cameraSystem, cast, trafficSystem, voices, missionSystem }) : null;
   function nearestPed(maxDist) {
     const p = person.position;
     let best = null, bd = maxDist;
@@ -1683,19 +1686,28 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
   }
   function talk() {
     if (missionSystem?.busy || document.body.classList.contains('in-room')) return; // not during a cut scene or with a choice up, nor indoors
-    if (cm.activeMode !== 'person' || seq) return;
+    if (cm.activeMode !== 'person' || seq || streetTalk?.active) return;
     const q = nearestPed(TALK_REACH);
     if (!q) return;
     person.heading = Math.atan2(q.x - person.position.x, q.z - person.position.z);
     if (armed && aimHeld) {
       // a hold-up
       const cash = 20 + Math.floor(Math.random() * 10) * 10;
+      if (streetTalk?.start(q, { mug: true, cash })) {
+        missionSystem?.onTalk?.(true);
+        wanted?.crime('robbery', q.x, q.z);
+        return;
+      }
       trafficSystem.talkToPed(q, person.position.x, person.position.z, 1.5);
       chat = { p: q, lines: [['You', 'Wallet. Now.'], ['Local', `Alright, alright! Take it, $${cash}, just don't shoot!`]], k: 0, t: 0 };
       missionSystem?.addMoney?.(cash);
       missionSystem?.onTalk?.(true);
       wanted?.crime('robbery', q.x, q.z);
       setTimeout(() => trafficSystem.scarePeds(q.x, q.z, 6, 10), 2600);
+      return;
+    }
+    if (streetTalk?.start(q, { greeting: GREETINGS[Math.floor(Math.random() * GREETINGS.length)], line: LINES[Math.floor(Math.random() * LINES.length)] })) {
+      missionSystem?.onTalk?.(false);
       return;
     }
     trafficSystem.talkToPed(q, person.position.x, person.position.z, 7);
@@ -1881,6 +1893,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
   function update(dt) {
     clock += dt;
     skyDt = dt;
+    streetTalk?.update(dt);
     testHooks.pre?.(dt);
     cooldown = Math.max(0, cooldown - dt);
     stepRockets(dt);
@@ -1941,7 +1954,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     elCross.hidden = !cm.aiming;
     // the gun in the player's hands (js/people.js): up while aiming or just after a shot, at their side otherwise
     raisedT = Math.max(0, raisedT - dt);
-    cast?.setPlayerWeapon({ id: WEAPONS[wi].id, armed: armed && onFoot && !seq && !stepOut && !dying, aiming: cm.aiming || raisedT > 0,
+    cast?.setPlayerWeapon({ id: WEAPONS[wi].id, armed: armed && onFoot && !seq && !stepOut && !dying, aiming: cm.aiming || raisedT > 0 || !!streetTalk?.aiming,
       yaw: cm.aiming ? cm.aimYaw ?? person.heading : person.heading, pitch: cm.aiming ? armPitch : 0,
       punch: punchT > 0 ? 1 - punchT / 0.3 : 0, punchLeft, kick: kickNow, reload: reloading > 0 && WEAPONS[wi].reload > 0 ? 1 - reloading / WEAPONS[wi].reload : 0 });
     kickNow = false;
@@ -2093,7 +2106,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
       if (r && r.kind === 'traffic' && r.dist < 5 && cast) cast.preload([driverModel(r.v)]); // (whoever's driving, ready to be dragged out)
       const q = nearestPed(TALK_REACH);
       if (r && r.dist < 5) { act = 'enter'; label = r.kind === 'taxi' ? 'Get in your taxi' : r.kind === 'sports' ? `Drive the ${sports.def.name}` : r.kind === 'shown' ? `Drive the ${r.s.def.name}` : 'Take this car'; }
-      else if (q && !chat) { act = 'talk'; label = armed && aimHeld ? 'Rob them' : 'Talk'; }
+      else if (q && !chat && !streetTalk?.active) { act = 'talk'; label = armed && aimHeld ? 'Rob them' : 'Talk'; if (q.castId) cast?.preload([q.castId]); }
     } else if (cm.activeMode === 'car' && Math.abs(car.speed) < 3) { act = 'exit'; label = 'Get out'; }
     if (elPrompt.dataset.act !== act) {
       elPrompt.dataset.act = act;
@@ -2161,6 +2174,9 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
 
   const api = {
     update, beforeMode, weapons: WEAPONS,
+    /** The street conversation's camera (main.js, after the follow camera) and its state (tests) */
+    streetTalkCamera: (dt) => streetTalk?.applyCamera(dt) || false,
+    streetTalk,
     get driving() { return driving(); },
     /** Every player car's handling by id ('taxi' is the controllers.js default, null here), for scripted handling checks */
     carDrives() { const o = { taxi: null }; for (const d of CUSTOM_CARS) o[d.id] = d.drive; return o; },

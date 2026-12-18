@@ -692,12 +692,39 @@ export function createCast({ scene, controllerManager }) {
   // A face that lives (Ara characters' blend shapes): a blink every 2-6 s, the lids closing and opening over 0.16 s, on top
   // of whatever the clip does with the face
   let voiceLevel = 0; // the story voices' loudness (main.js passes it each frame)
+  // A street conversation (js/street-talk.js) marks whoever is speaking (a.forceTalk): their voice may be the browser's, which
+  // gives no loudness, so the mouth follows a made-up level instead, syllables of 70-170 ms with short closes between them
+  function synthLevel(a, dt) {
+    a.synT = (a.synT || 0) - dt;
+    if (a.synT <= 0) { a.synT = 0.07 + Math.random() * 0.1; a.synV = Math.random() < 0.2 ? 0.04 : 0.3 + Math.random() * 0.45; }
+    return a.synV;
+  }
+  // The Rocketbox people have no face blend shapes but do have face bones: the jaw drops with the level, the lips part with it, and the
+  // lids close for a blink (each from the pose it holds at rest, so nothing builds up from frame to frame)
+  const _jq = new THREE.Quaternion(), _jx = new THREE.Vector3(0, 0, 1);
+  function boneFace(a, dt, level) {
+    const F = a.faceBones || (a.faceBones = { jaw: a.root.getObjectByName('Bip01_MJaw'), lip: a.root.getObjectByName('Bip01_MBottomLip'),
+      lids: ['Bip01_LEyeBlinkTop', 'Bip01_REyeBlinkTop'].map((n) => a.root.getObjectByName(n)).filter(Boolean) });
+    if (!F.jaw) return;
+    if (!F.rest) F.rest = new Map([F.jaw, F.lip, ...F.lids].filter(Boolean).map((b) => [b, b.quaternion.clone()]));
+    a.mouth = (a.mouth || 0) + (level - (a.mouth || 0)) * Math.min(1, dt * 18);
+    a.blinkAt -= dt;
+    if (a.blinkAt <= 0 && a.blinkT < 0) { a.blinkT = 0; a.blinkAt = 2 + Math.random() * 4; }
+    let v = 0;
+    if (a.blinkT >= 0) { v = a.blinkT === 0 ? 1 : Math.sin(Math.min(1, a.blinkT / 0.16) * Math.PI); a.blinkT += dt; if (a.blinkT >= 0.16) a.blinkT = -1; }
+    F.jaw.quaternion.copy(F.rest.get(F.jaw)).multiply(_jq.setFromAxisAngle(_jx, JAW_SIGN * a.mouth * 0.32));
+    if (F.lip) F.lip.quaternion.copy(F.rest.get(F.lip)).multiply(_jq.setFromAxisAngle(_jx, JAW_SIGN * a.mouth * 0.15));
+    for (const l of F.lids) l.quaternion.copy(F.rest.get(l)).multiply(_jq.setFromAxisAngle(_jx, LID_SIGN * v * 0.45));
+  }
+  let JAW_SIGN = 1, LID_SIGN = 1; // (the bones' local axes: set by eye from close-ups; tuneable from the console)
   function faceLife(a, dt, speaks = true) {
-    if (!a.faces || !a.faces.length) return;
+    const forced = !!a.forceTalk && /^(sit_)?talk/.test(a.logical || '');
+    const level = forced ? synthLevel(a, dt) : voiceLevel;
+    if (!a.faces || !a.faces.length) { if (!a.ara && a.faceAlive) boneFace(a, dt, forced ? level : 0); return; } // (only those a street scene has spoken through)
     // talking (their line playing): the jaw and lips follow the voice's loudness, the mouth shape changing every
     // ~0.1 s between open vowels and closed consonants
-    const talking = speaks && /^(sit_)?talk/.test(a.logical || '') && voiceLevel > 0.02;
-    const want = talking ? Math.min(1, voiceLevel * 1.6) : 0;
+    const talking = (speaks || forced) && /^(sit_)?talk/.test(a.logical || '') && level > 0.02;
+    const want = talking ? Math.min(1, level * 1.6) : 0;
     a.mouth = (a.mouth || 0) + (want - (a.mouth || 0)) * Math.min(1, dt * 18);
     a.shapeT = (a.shapeT || 0) - dt;
     if (a.shapeT <= 0) { a.shapeT = 0.08 + Math.random() * 0.07; a.shape = ['viseme_aa', 'viseme_O', 'viseme_E', 'viseme_I', 'viseme_U', 'viseme_PP', 'viseme_FF', 'viseme_DD'][Math.floor(Math.random() * 8)]; }
@@ -724,7 +751,7 @@ export function createCast({ scene, controllerManager }) {
   // anger, smaller and quicker with glances away when nervous, slower and smaller when cool). Applied over the playing clip, after
   // the mixer (the Ara faces have no eye-look blend shapes: the eyeballs are bones).
   // convo: { k (line number), speaker, addressee, mood, question, lineT (s into the line), left (s until it ends) } or null
-  let convo = null;
+  let convo = null, missionConvo = null, streetConvo = null;
   const convoActors = new Map(); // a story name ('You', 'Vince', 'Nico') -> the actor playing them
   const TALK_STYLE = { // amp: the gestures' size about the clip's average pose; lean: torso bend forward (rad)
     talk: { rate: 1, amp: 1, lean: 0 }, talk_assured: { rate: 1, amp: 1.05, lean: 0.02 }, talk_cool: { rate: 0.8, amp: 0.6, lean: 0 },
@@ -998,6 +1025,8 @@ export function createCast({ scene, controllerManager }) {
   // ---------------------------------------------------------------------------------------------------------------
   // The player
   let playerActor = null, playerAction = null;
+  // hands reaching for points while the player stands as usual (a street hand-over, js/street-talk.js): [{ x, y, z, w, left }] or null
+  let playerReach = null;
   // getting into or out of a car: { x, y, z, heading, anim, timeScale, reach: { x, y, z, w, left } } or null
   let playerPose = null;
   /** What the player does while standing (a cut scene's listen, talk or nod; a cheer): null hands back to the gait */
@@ -1292,6 +1321,7 @@ export function createCast({ scene, controllerManager }) {
     convoLayer(a, dt, false);
     a.group.updateMatrixWorld(true);
     poseGun(a, weapon, dt);
+    if (playerReach) { a.group.updateMatrixWorld(true); for (const r of playerReach) if (r.w > 0.01) reachArm(a, r, Math.min(1, r.w)); }
   }
   /** The player is hit: a flinch (the torso snaps back and round, the head jerks) over about 0.3 s */
   function flinch(side = 0) {
@@ -1594,6 +1624,8 @@ export function createCast({ scene, controllerManager }) {
     setActor,
     /** Start fetching people a scene will want soon (the intro's extras) */
     preload(ids) { for (const id of ids) if (id) loadPerson(id); },
+    /** Whether a person's model is in (a scene can use them this frame) */
+    isLoaded(id) { return templates.has(id); },
     /** The player's gun: { id, armed, aiming, yaw } from js/gameplay.js each frame */
     setPlayerWeapon(w) {
       weapon.id = w.id; weapon.armed = w.armed; weapon.aiming = w.aiming; weapon.yaw = w.yaw; weapon.pitch = w.pitch || 0;
@@ -1640,7 +1672,25 @@ export function createCast({ scene, controllerManager }) {
     clipNames(id) { return Object.keys(ownClips.get(id) || clips[isFemale(id) ? 'f' : 'm'] || {}); },
     setPlayerAction,
     /** The cut scene's current line (see convoLayer): { k, speaker, addressee, mood, question, lineT, left }, or null when none */
-    setConversation(c) { convo = c; if (!c) convoActors.clear(); },
+    setConversation(c) { missionConvo = c; convo = streetConvo || missionConvo; if (!convo) convoActors.clear(); },
+    /** A street conversation (js/street-talk.js): as setConversation, and it wins over a job's while it plays */
+    setStreetConversation(c) { streetConvo = c; convo = streetConvo || missionConvo; if (!convo) convoActors.clear(); },
+    setPlayerReach(r) { playerReach = r && r.length ? r : null; },
+    /** Who is speaking now ('player' or a setActor key): their mouth moves with the line (forceTalk) */
+    setSpeaking(who, on) { const a = who === 'player' ? playerActor : extras.get(who); if (a) { a.forceTalk = !!on; a.faceAlive = true; } },
+    /** Where a hand is: the palm's centre (a little past the wrist bone along the hand) and the hand's world rotation */
+    handPos(who, left, outPos, outQuat = null) {
+      const a = who === 'player' ? playerActor : extras.get(who);
+      if (!a || !a.group.visible) return false;
+      const B = bonesOf(a), H = left ? B.L_Hand : B.R_Hand, F = left ? B.L_Forearm : B.R_Forearm;
+      if (!H || !F) return false;
+      H.getWorldPosition(outPos);
+      const e = F.getWorldPosition(new THREE.Vector3());
+      outPos.addScaledVector(e.sub(outPos).normalize(), -0.075);
+      if (outQuat) H.getWorldQuaternion(outQuat);
+      return true;
+    },
+    faceAxes(j, l) { JAW_SIGN = j; LID_SIGN = l; },
     flinch,
     /** Draw the player at a pose of the car sequence's (js/gameplay.js) while on foot: { x, y, z, heading, anim,
      *  timeScale, reach }, reach an arm's target { x, y, z, w (0..1), left }; null hands back to the controller */
