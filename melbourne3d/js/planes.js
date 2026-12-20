@@ -57,8 +57,17 @@ function bayLoop(name, c, rad, alt, speed) {
   return line(pts, speed, 'light', name, { loop: true });
 }
 
+/** The arrival from Sydney and Brisbane: in over the bay, across the CBD at a visible height, then joining the runway 34
+ *  approach about 12 km out (the one jet route that passes over the playable city) */
+function cityArrival(name) {
+  const [ax, az] = toWorld(145.06, -37.93), [cx, cz] = toWorld(144.9631, -37.8136), [tx, tz] = toWorld(ML.r34[0], ML.r34[1]);
+  const [dx, dz] = dirOf(340), J = 12000;
+  return line([[ax, 3300, az], [cx, 2300, cz], [tx - dx * J, 12 + J * TAN3, tz - dz * J], [tx, 12, tz], [tx + dx * 900, 3, tz + dz * 900]], 80, 'jet', name);
+}
+
 function buildRoutes() {
   return {
+    city: cityArrival('arrival over the CBD (from the south-east, joining approach 34)'),
     app27: approach('approach 27 (from the east, over the northern suburbs)', ML.r27, 270, 2400),
     app34: approach('approach 34 (from the south-east, over Essendon)', ML.r34, 340, 2000),
     app16: approach('approach 16 (from the north-north-west)', ML.r16, 160, 1800),
@@ -90,7 +99,7 @@ export async function createPlanes({ scene, lightingSystem = null, lite = false 
 
   const rng = (s => () => (s = (s * 16807) % 2147483647) / 2147483647)(4271);
   const pick = (table) => { let t = 0; for (const k in table) t += table[k]; let r = rng() * t; for (const k in table) { r -= table[k]; if (r <= 0) return k; } return Object.keys(table)[0]; };
-  const AIRLINER = { app27: 2.2, app34: 1.6, app16: 0.8, dep09: 1.2, dep16: 1.2, dep27: 0.6, dep34: 0.6, over1: 0.7, over2: 0.7, over3: 0.7 };
+  const AIRLINER = { city: 2.4, app27: 2.2, app34: 1.6, app16: 0.8, dep09: 1.2, dep16: 1.2, dep27: 0.6, dep34: 0.6, over1: 0.7, over2: 0.7, over3: 0.7 };
   const OVER = { over1: 1, over2: 1, over3: 1, app27: 0.8, dep09: 0.8 };
   const LIGHT_A = { essendon: 1 }, LIGHT_B = { moorabbin: 1, bay: 0.8 };
   const slotDefs = lite ? [{ t: AIRLINER, kind: 'jet' }, { t: AIRLINER, kind: 'jet' }, { t: { essendon: 1, bay: 0.5 }, kind: 'light' }]
