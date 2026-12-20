@@ -159,9 +159,7 @@ for (const b of known) {
 const FLOOR = { house: 6.5, detached: 6.5, semidetached_house: 7, terrace: 8, garage: 3, garages: 3, shed: 3.5, hut: 3, service: 4, residential: 7, apartments: 12, commercial: 10, retail: 7, office: 14, industrial: 8, warehouse: 8, school: 9, church: 14, hotel: 18 };
 let estimated = 0;
 const hash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h >>> 0) / 4294967296; };
-for (const b of outlines) {
-  if (b.known) continue;
-  estimated++;
+function estimateHeight(b) {
   const [cx, cz] = [Math.floor(b.c[0] / CELL), Math.floor(b.c[1] / CELL)];
   const near = [];
   for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) {
@@ -181,9 +179,27 @@ for (const b of outlines) {
   // small footprints stay low: about four storeys per 10 m of lot frontage
   h = Math.min(h, 4 + Math.sqrt(b.area) * 1.3);
   h = Math.max(h, FLOOR[b.tags.building] || 4);
-  b.h = h;
+  return h;
+}
+for (const b of outlines) {
+  if (b.known) continue;
+  estimated++;
+  b.h = estimateHeight(b);
 }
 log(`${known.length} heights from tags and parts, ${estimated} estimated`);
+
+// --- Optional gap fill from Overture Maps (node build-buildings.mjs --overture=<extract.json>) --------------------------
+// See tools/melbourne/overture-gapfill.mjs; the extract comes from tools/melbourne/fetch-overture.py. Adds footprints
+// where OSM has none, before the Hoddle Grid clipping below so they are trimmed to their blocks like the rest.
+const ovArg = process.argv.find((a) => a.startsWith('--overture='));
+let overtureAdded = 0;
+if (ovArg) {
+  const { gapFill } = await import('./overture-gapfill.mjs');
+  const { GEO: G0 } = await import('../../js/melbourne-geodata.js');
+  const added = gapFill({ file: ovArg.slice(11), osm: outlines, GEO: G0, area, centroid, inside, estimateHeight, minArea: Number(process.env.OVERTURE_MIN_AREA) || 30, log });
+  for (const b of added) outlines.push(b);
+  overtureAdded = added.length;
+}
 
 // --- The Hoddle Grid: footprints clipped to their blocks' property lines -----------------------------------------------
 // js/melbourne-geodata.js lays the grid's streets out as straight, axis-aligned corridors a chain wide; the real streets

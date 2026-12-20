@@ -32,6 +32,9 @@ headless testing). The engine began as Slop New York and its Manhattan code and 
 hand-built landmarks, the subway entrances, the fire escapes, the New York geodata) have been removed. A few shared
 modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a constant), which can be cleaned up in time.
 
+- Buildings: OpenStreetMap outlines, with gaps filled from Overture Maps Foundation buildings (Microsoft ML footprints, ODbL 1.0;
+  see `CREDITS.md`). Rebuild with `python3 tools/melbourne/fetch-overture.py <dir>` then
+  `node tools/melbourne/build-buildings.mjs --overture=<dir>/buildings.json`.
 - `js/city-config.js` re-exports `js/melbourne-config.js`, and `js/geodata.js`, `js/city-buildings.js` and
   `js/city-trees.js` load Melbourne's data files.
 - Melbourne's config maps the Hoddle Grid onto the engine's grid: its nine north-south streets are the "avenues", its
