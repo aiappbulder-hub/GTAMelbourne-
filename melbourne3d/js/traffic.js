@@ -2378,9 +2378,19 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
     updateSparks(dt);
   }
 
+  /** js/main.js: hand over js/eo-cars.js; every car marked with a spKind gets its model (they join the group as they load) */
+  function setSpecialModels(eo) {
+    for (const c of cars) {
+      if (!c.spKind || c.sp || c.spLoading) continue;
+      c.spLoading = true;
+      eo.spawnEoTraffic(c.spKind, c.ci).then((m) => { if (!m) return; m.root.visible = false; m.root.rotation.order = 'YXZ'; group.add(m.root); c.sp = m; })
+        .catch((e) => console.warn('[traffic] a special car failed to load', c.spKind, e));
+    }
+  }
   return {
     group,
     update,
+    setSpecialModels,
     setCollisionListener,
     cars,
     buses,
@@ -3042,16 +3052,7 @@ function createHighwayTraffic(scene, lanes) {
     c.v = Math.max(0, vx * sy + vz * cy);
     w.lat = vx * cy - vz * sy; w.spin = spin; w.t = 0; w.closing = Math.max(w.closing, closing || 0);
   }
-  /** js/main.js: hand over js/eo-cars.js; every car marked with a spKind gets its model (they join the group as they load) */
-  function setSpecialModels(eo) {
-    for (const c of cars) {
-      if (!c.spKind || c.sp || c.spLoading) continue;
-      c.spLoading = true;
-      eo.spawnEoTraffic(c.spKind, c.ci).then((m) => { if (!m) return; m.root.visible = false; m.root.rotation.order = 'YXZ'; group.add(m.root); c.sp = m; })
-        .catch((e) => console.warn('[traffic] a special car failed to load', c.spKind, e));
-    }
-  }
-  return { group, update, cars, lanes, knock, setSpecialModels, get recycled() { return recycled; } };
+  return { group, update, cars, lanes, knock, get recycled() { return recycled; } };
 }
 
 export { createTrafficSystem, createHighwayTraffic };
