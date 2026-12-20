@@ -925,6 +925,10 @@ async function initApp() {
   const balloons = IS_MELBOURNE ? (await import('./balloons.js')).createBalloons({ scene, lightingSystem }) : null;
   window.__city.balloons = balloons;
   markInit('balloons');
+  // Simulated air traffic on the real YMML approach paths, high overflights with contrails, light planes (js/planes.js; ?noplanes skips)
+  if (IS_MELBOURNE && !new URLSearchParams(location.search).has('noplanes')) {
+    try { window.__city.planes = await (await import('./planes.js')).createPlanes({ scene, lightingSystem, lite: QUALITY === 'low' }); } catch (err) { console.warn('[planes]', err); }
+  }
   // The Yarra's bike and foot path with cyclists on it (js/river-path.js)
   const riverPath = IS_MELBOURNE ? (await import('./river-path.js')).createRiverPath({ scene, controllerManager, cast: castSystem }) : null;
   window.__city.riverPath = riverPath;
@@ -1727,6 +1731,7 @@ async function initApp() {
     helipad?.update(dt);
     if (missionSystem) missionSystem.update(dt, elapsed);
     balloons?.update(dt, cameraSystem.currentPos);
+    window.__city.planes?.update(dt, cameraSystem.currentPos);
     riverPath?.update(dt);
     dogs?.update(dt);
     deliveryScooters?.update(dt);

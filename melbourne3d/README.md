@@ -47,6 +47,13 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
   skirt down to the low side; trees, lamps and props lift per instance; `getGroundHeight`, the cars (pitch and roll on the
   wheels), traffic, bikies, people, cameras and missions follow it. `?flat` forces 0 everywhere (the old flat city).
   `tools/melbourne/test-terrain.cjs` checks it.
+- **Air traffic** (`js/planes.js`): simulated aircraft, since live flight feeds (ADSB.lol, OpenSky) send no CORS headers and
+  need a server. Airliners (the in-house `models/aircraft/jet.json`, scaled to A320 size, a few generic liveries) fly
+  3-degree descending approaches and climbing departures along the real Melbourne Airport (YMML) runway 09/27 and 16/34
+  centrelines, plus high overflights (8,600-11,000 m) with contrails; light planes (`light.json`) circle Essendon and
+  Moorabbin and loop over the bay. 2-5 aircraft at a time (3 on low quality); nothing is under 400 m inside the CBD box;
+  nav lights and strobes at night. `?noplanes` turns it off; `__city.planes.debug()` lists them.
+  `tools/melbourne/test-planes.cjs` checks it.
 - `window.__city` exposes the scene, controllers, cameras, traffic and `teleportTo` for scripted checks.
 
 ## Game
