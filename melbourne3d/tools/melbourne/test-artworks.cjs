@@ -30,15 +30,24 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   await at(bw.x + 60, bw.z + 60, 0);
   await p.waitForTimeout(3000);
   ok((await lbl()) === null, 'label hidden when far');
-  // screenshots of three kinds, from 6 m away
-  const shots = {};
-  for (const v of ['statue', 'fountain', 'abstract']) {
-    const o = await p.evaluate((v) => { const l = __city.artworks.debug().list.filter((o) => (v === 'abstract' ? ['rings', 'blocks', 'twist', 'arch'].includes(o.variant) : o.variant === v)); return l[Math.floor(l.length / 2)]; }, v);
-    await at(o.x + 6, o.z, -Math.PI / 2); // (looking west, at the work)
-    await p.waitForTimeout(4000);
+  // screenshots, in daylight, from 7 m away looking at the work
+  await p.evaluate(() => document.querySelector('[data-time="midday"]')?.click());
+  await p.waitForFunction(() => __city.artworks.debug().figState === 2 || __city.artworks.debug().figures > 0, null, { timeout: 120000 }).catch(() => {});
+  const pick = (f) => p.evaluate(f);
+  const shots = {
+    statue: await pick(() => { const l = __city.artworks.debug().list.filter((o) => o.variant === 'statue' && !/Burke/.test(o.name)); return l[3] || l[0]; }),
+    abstract: await pick(() => { const l = __city.artworks.debug().list.filter((o) => ['twist', 'spheres', 'rings', 'arc'].includes(o.variant)); return l.find((o) => o.variant === 'twist') || l[0]; }),
+    fountain: await pick(() => { const l = __city.artworks.debug().list.filter((o) => o.variant === 'fountain'); return l[Math.floor(l.length / 2)]; }),
+    burke: bw
+  };
+  for (const [v, o] of Object.entries(shots)) {
+    await at(o.x + 9, o.z, -Math.PI / 2);
+    await p.waitForTimeout(6000);
     await p.screenshot({ path: `${SHOTS}/${v}.png` });
     log('shot', v, o.name, o.variant);
   }
+  const dd = await dbg();
+  ok(dd.figures > 0, `bronze figures baked: ${dd.figures} models`);
   const d1 = await dbg();
   ok(d1.visible > 0, `${d1.visible} instances drawn, ${d1.drawCalls} draw calls, ${d1.triangles} tris/set`);
   ok(errs.length === 0, 'no page errors ' + errs.slice(0, 3).join(' | '));
