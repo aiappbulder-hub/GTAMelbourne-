@@ -13,7 +13,7 @@ import { TRAM_TIMETABLE } from './tram-timetable.js';
 // - trams running the real routes (86, 96, 109, 11, 12, 30, 35, 48, 58, 70...), stopping about every 300 m and, at a
 //   terminus, turning onto the route's line in the other direction. How many run on each route follows the real Yarra Trams
 //   timetable (js/tram-timetable.js, from the Transport Victoria GTFS Schedule, CC BY 4.0; built by
-//   tools/melbourne/build-tram-timetable.mjs): the headway for the day and hour (Melbourne's real clock, the game has none),
+//   tools/melbourne/build-tram-timetable.mjs): the headway for the day and hour (the game's time-of-day preset as the hour, Melbourne's real day),
 //   route length / (running time incl. stops) / headway trams per line, spawned and retired at the line ends as it changes,
 //   none late at night, stopping at the route's real stops. The tram is the old game's model
 //   (models/custom/tram.json, made in Blender by tools/make_models.py), its parts merged by material into one
@@ -251,11 +251,16 @@ export async function createTramSystem(scene) {
   // (before 5 am) are the night before's 24..28, as the timetable has them
   let clockOverride = null;
   const DAYKEY = ['sun', 'wk', 'wk', 'wk', 'wk', 'fri', 'sat'];
+  // The hour follows the game's own time of day (the lighting preset) so the trams match what you see: Golden Hour is the
+  // 5 pm peak, Midday noon, Blue Hour 7 pm, Midnight 11 pm. The day of the week is Melbourne's real one.
+  const PRESET_HOUR = { golden: 17, midday: 12, twilight: 19, midnight: 23 };
   function melbClock() {
     if (clockOverride) return clockOverride;
     const f = new Intl.DateTimeFormat('en-AU', { timeZone: 'Australia/Melbourne', weekday: 'short', hour: '2-digit', hourCycle: 'h23' }).formatToParts(new Date());
     const wd = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(f.find((p) => p.type === 'weekday').value);
-    return clockFor(wd, +f.find((p) => p.type === 'hour').value);
+    const preset = typeof window !== 'undefined' ? window.__city?.lighting?.activePresetId : null;
+    const h = PRESET_HOUR[preset] ?? +f.find((p) => p.type === 'hour').value;
+    return clockFor(wd, h);
   }
   function clockFor(wd, h) { return h < 5 ? { day: DAYKEY[(wd + 6) % 7], hour: h + 24 } : { day: DAYKEY[wd], hour: h }; }
 
