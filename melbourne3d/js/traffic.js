@@ -23,6 +23,7 @@ import {
   buildLightbarGeometry,
   createLightbarMaterial
 } from './cars.js';
+import { EO_TRAFFIC, EO_CIVILIAN_MIX, EO_EMERGENCY_MIX } from './eo-cars.js';
 import {
   BUS_SPEC,
   buildLoftedBusBodyGeometry,
@@ -306,6 +307,14 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
     let bodyType = FLEET_MIX[i % FLEET_MIX.length];
     if (isPolice) bodyType = (i % 100) === 56 ? 'suv' : 'sedan';
     else if (isBoroTaxi) bodyType = i % 2 === 0 ? 'suv' : 'sedan';
+    // Earth Online's other cars (js/eo-cars.js): one car in six, drawn as its own model near the camera (setSpecialModels), on the footprint of the
+    // body kind it stands in for; every sixtieth is an ambulance, fire truck or police ute with its lights flashing
+    let spKind = null;
+    if (!isPolice && !isBoroTaxi && bodyType !== 'taxi') {
+      if (i % 60 === 29) spKind = EO_EMERGENCY_MIX[Math.floor(i / 60) % EO_EMERGENCY_MIX.length];
+      else if (i % 6 === 2) spKind = EO_CIVILIAN_MIX[Math.floor(i / 6) % EO_CIVILIAN_MIX.length];
+      if (spKind) bodyType = EO_TRAFFIC[spKind];
+    }
 
     let col;
     let style;
@@ -329,7 +338,7 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
     const car = createVehicle(false, kind.half, kind.halfWidth, kind.axle, CAR_DRIVER, 10 + (i % 5) * 0.9);
     // paint as float32 values, so renderCar() can tell whether an instance slot's paint changes by comparing
     const paint = [Math.fround(col.r), Math.fround(col.g), Math.fround(col.b)];
-    Object.assign(car, { isPolice, bodyType, typeSlot, ci: cars.length, paint, style, halfL: kind.halfL, mass: kind.mass, engine: kind.engine });
+    Object.assign(car, { spKind, isPolice, bodyType, typeSlot, ci: cars.length, paint, style, halfL: kind.halfL, mass: kind.mass, engine: kind.engine });
     cars.push(car);
   }
 
@@ -1913,8 +1922,18 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
     // a slot with last frame's matrix in that slot, so those cars flickered for a frame (as the trams and building
     // details did)
     const slot = c.typeSlot;
-    bodyInst.userData.used[slot] = 1;
+    // a car of Earth Online's models close to the camera is drawn as that model (its instance slot is left to be hidden)
+    const glb = near && c.sp ? c.sp.root : null;
+    if (c.sp) c.sp.root.visible = !!glb && seen;
+    if (!glb) bodyInst.userData.used[slot] = 1;
     if (bodyInst.count <= slot) bodyInst.count = slot + 1;
+    if (glb) {
+      glb.position.set(c.x, c.gy, c.z);
+      glb.rotation.set(c.pitch + c.slope, rotY, c.roll, 'YXZ');
+      const w = c.sp.wheels;
+      for (const k of ['wheel-front-left', 'wheel-front-right']) if (w[k]) { w[k].rotation.x = c.wheelSpin; w[k].rotation.y = c.steer || 0; }
+      for (const k of ['wheel-back-left', 'wheel-back-right']) if (w[k]) w[k].rotation.x = c.wheelSpin;
+    }
 
     // (the player's car, or one it left, may stand up on a footpath)
     dummy.position.set(c.x, c.gy, c.z);
@@ -1980,7 +1999,7 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
       }
     }
 
-    if (near) {
+    if (near && !glb) {
       const wi = wheelCars * 2;
       const ws = carWheelStyles.array;
       if (ws[wi] !== c.style || ws[wi + 1] !== c.style) {
@@ -3023,7 +3042,16 @@ function createHighwayTraffic(scene, lanes) {
     c.v = Math.max(0, vx * sy + vz * cy);
     w.lat = vx * cy - vz * sy; w.spin = spin; w.t = 0; w.closing = Math.max(w.closing, closing || 0);
   }
-  return { group, update, cars, lanes, knock, get recycled() { return recycled; } };
+  /** js/main.js: hand over js/eo-cars.js; every car marked with a spKind gets its model (they join the group as they load) */
+  function setSpecialModels(eo) {
+    for (const c of cars) {
+      if (!c.spKind || c.sp || c.spLoading) continue;
+      c.spLoading = true;
+      eo.spawnEoTraffic(c.spKind, c.ci).then((m) => { if (!m) return; m.root.visible = false; m.root.rotation.order = 'YXZ'; group.add(m.root); c.sp = m; })
+        .catch((e) => console.warn('[traffic] a special car failed to load', c.spKind, e));
+    }
+  }
+  return { group, update, cars, lanes, knock, setSpecialModels, get recycled() { return recycled; } };
 }
 
 export { createTrafficSystem, createHighwayTraffic };

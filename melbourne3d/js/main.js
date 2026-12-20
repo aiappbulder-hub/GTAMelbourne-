@@ -1000,6 +1000,15 @@ async function initApp() {
     // first car, so they go in last to first to cycle in list order.
     const eo = await import('./eo-cars.js');
     for (const d of [...eo.EO_CARS].reverse()) gameplay.addCar({ id: d.id, name: d.name, load: () => eo.loadEoCar(d), handling: d.handling, wheelbase: d.wheelbase, line: d.line });
+    // I: the emergency vehicles' (police, ambulance, fire) light bars on / off, for the one being driven
+    window.addEventListener('keydown', (e) => {
+      if (e.code !== 'KeyI' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA)$/.test(e.target?.tagName || '')) return;
+      const info = gameplay.carInfo?.();
+      if (!info || !info.own || !eo.hasLights(info.id)) return;
+      missionSystem?.sub?.(eo.toggleLights(info.id) ? 'Lights on' : 'Lights off', 1.2);
+    });
+    // the same cars in the street traffic (civilians, and an ambulance, fire truck or police ute now and then): traffic.js asks for the models
+    trafficSystem.setSpecialModels?.(eo);
     // Skyline Run's Ford Mustang GT-R (js/skyline-mustang.js): next after the Clubbie on the car button, and parked on
     // Flinders St just ahead of the free-roam start (loaded in the background, without holding up the start)
     const sm = await import('./skyline-mustang.js');

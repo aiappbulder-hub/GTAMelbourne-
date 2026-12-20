@@ -165,6 +165,9 @@ them; the rest of the game is GPL-3.0).
 - Files used (public/assets/vehicles/fleet-v3/, LOD1 and LOD2 .glb): compactHatch, sedan, wagon, compactSuv, pickup,
   deliveryVan, boxTruck and patrolSedan. The patrol sedan is repainted in Victoria Police livery in code. They are
   left-hand-drive US models. The notice is also in assets/vehicles/eo/LICENSE.
+- Added later from the same commit (LOD1 and LOD2 each): coupe, exoticCoupe, sedanSport, fullSizeSuv, minivan, patrolSuv and
+  cityBus (assets/vehicles/eo/<name>-lod1.glb and -lod2.glb). The police ute (pickup), ambulance (deliveryVan) and fire truck
+  (boxTruck) are the existing models repainted, with decals, a light bar and a ladder made in code (js/eo-cars.js).
 
   MIT License
 
