@@ -12,7 +12,7 @@ import { blockAt } from './city-config.js';
 import { freewayClearance } from './freeway-footprint.js';
 
 export const STASHES_ON = typeof location === 'undefined' || !new URLSearchParams(location.search).has('nostashes');
-export const STASH_CFG = { count: 50, cash: 500, bonus: { 10: 5000, 25: 15000, 50: 50000 }, pickupR: 1.2, minR: 3, maxR: 8, drawDist: 70, bobDist: 40 };
+export const STASH_CFG = { count: 50, cash: 500, bonus: { 10: 5000, 25: 15000, 50: 50000 }, pickupR: 1.2, minR: 3, maxR: 8, drawDist: 90, bobDist: 45, scale: 1.4, glintY: 1.25 };
 
 const hash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h >>> 0) / 4294967296; };
 const money = (n) => `$${n.toLocaleString('en-AU')}`;
@@ -46,7 +46,6 @@ function buildBag() {
   P.push(part(new THREE.TorusGeometry(0.2, 0.012, 6, 20, Math.PI * 1.15), WEBBING, 0, 0.3, 0.13, 0, 0, 0.3, 1.7, 0.6, 1));
   // a cash corner peeking from the zip, and the glint diamond floating above
   P.push(part(new THREE.BoxGeometry(0.07, 0.01, 0.04), GREEN, -0.18, 0.348, 0.012, 0, 0.4, 0.1));
-  P.push(part(new THREE.OctahedronGeometry(0.05), GOLD, 0, 0.62, 0, 0, 0, 0, 0.7, 1.2, 0.7));
   const g = mergeGeometries(P, false);
   g.computeBoundingSphere();
   return g;
@@ -151,8 +150,18 @@ export function createStashes({ scene, artworks, missionSystem, controllerManage
   mesh.count = 0;
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   scene.add(mesh);
+  // the glint: a glowing gold diamond floating over each bag, unlit so it reads (and blooms) from a distance
+  const glint = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.22).scale(0.75, 1.3, 0.75),
+    new THREE.MeshBasicNodeMaterial({ color: new THREE.Color(2.6, 1.55, 0.12), fog: false }), Math.max(1, total));
+  glint.name = 'StashGlints';
+  glint.frustumCulled = false;
+  glint.matrixAutoUpdate = false;
+  glint.count = 0;
+  glint.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  scene.add(glint);
+  const garr = glint.instanceMatrix.array;
 
-  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), pv = new THREE.Vector3(), sv = new THREE.Vector3(1, 1, 1);
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), pv = new THREE.Vector3(), sv = new THREE.Vector3(C.scale, C.scale, C.scale), one = new THREE.Vector3(1, 1, 1);
   const arr = mesh.instanceMatrix.array;
   let t = 0, visible = 0, nearest = null, nearestD = Infinity, collected = items.filter((i) => i.got).length;
 
@@ -225,10 +234,13 @@ export function createStashes({ scene, artworks, missionSystem, controllerManage
       q.setFromAxisAngle(up, it.yaw + (near ? t * 0.6 : 0));
       m4.compose(pv.set(it.x, it.y + bob, it.z), q, sv);
       m4.toArray(arr, visible * 16);
+      q.setFromAxisAngle(up, t * 1.8 + it.ph);
+      m4.compose(pv.set(it.x, it.y + C.glintY + Math.sin(t * 2.2 + it.ph) * 0.08, it.z), q, one);
+      m4.toArray(garr, visible * 16);
       visible++;
     }
-    mesh.count = visible;
-    mesh.instanceMatrix.needsUpdate = true;
+    mesh.count = visible; glint.count = visible;
+    mesh.instanceMatrix.needsUpdate = true; glint.instanceMatrix.needsUpdate = true;
   };
 
   const debug = () => ({
