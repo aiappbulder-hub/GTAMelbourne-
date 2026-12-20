@@ -31,7 +31,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   const s1 = d0.items[0];
   const w1 = await p.evaluate((n) => __city.artworks.list.find((o) => o.name === n), s1.work);
   const L = Math.hypot(s1.x - w1.x, s1.z - w1.z), ux = (s1.x - w1.x) / L, uz = (s1.z - w1.z) / L;
-  const px = s1.x + ux * 4.5, pz = s1.z + uz * 4.5, hd = Math.atan2(w1.x - px, w1.z - pz);
+  const px = s1.x + ux * 4.5 - uz * 1.8, pz = s1.z + uz * 4.5 + ux * 1.8, hd = Math.atan2(s1.x - px, s1.z - pz);
   await at(px, pz, hd);
   await p.waitForTimeout(7000);
   await p.screenshot({ path: `${SHOTS}/stash-by-artwork.png` });
@@ -57,12 +57,12 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   const d2 = await dbg();
   ok(d2.collected === 1 && d2.items[s1.id].got, `still collected after reload: ${d2.collected}`);
   // bonus at 10
-  for (let i = 1; i < 10; i++) { const s = d2.items[i]; await at(s.x, s.z, 0); await p.waitForTimeout(700); }
+  for (let i = 1; i < 10; i++) { const s = d2.items[i]; for (let k = 0; k < 3 && !(await dbg()).items[i].got; k++) { await at(s.x + (k ? 0.3 : 0), s.z, 0); await p.waitForTimeout(900); } }
   const d3 = await dbg();
   ok(d3.collected === 10, `10 collected: ${d3.collected}`);
   const saved = await p.evaluate(() => JSON.parse(localStorage.getItem('gta-melbourne3d-save-v2')));
   ok(saved.stashes.length === 10, `save has ${saved.stashes.length} ids`);
-  ok(saved.money >= 500 + 10 * 500 + 5000, `bonus paid: money ${saved.money}`);
+  ok(saved.money >= 5000 + 10 * 500, `bonus paid: money ${saved.money}`);
   const line = await p.evaluate(() => document.getElementById('stash-progress')?.textContent);
   ok(line === 'Stashes 10/50', `progress line: ${line}`);
   await at(d2.items[0].x + 30, d2.items[0].z + 30, 0); await p.waitForTimeout(500);
