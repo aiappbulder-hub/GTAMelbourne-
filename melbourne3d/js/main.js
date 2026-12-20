@@ -211,6 +211,8 @@ async function initApp() {
   // Sculta-made clutter (js/city-clutter.js): laneway skips and crates, coffee carts, e-scooters, bollards, roadworks (?nosculta). The skip and the carts are solid.
   const cityClutter = IS_MELBOURNE ? await (await import('./city-clutter.js')).createCityClutter({ colliders: allColliders, furnitureTaken: streetFurniture?.group.userData.taken || [] }) : null;
   if (cityClutter) allColliders.push(...cityClutter.colliders);
+  // The City of Melbourne's real public artworks, fountains and monuments (js/artworks.js; ?noartworks). Statues, fountains and memorials are solid.
+  const artworks = IS_MELBOURNE ? (await import('./artworks.js')).createArtworks({ scene, colliders: allColliders }) : null;
 
   // 4. Initialize Third-Person Controllers (Person, Car, Cyclist, Helicopter) & Multi-Camera System
   await showLoadingStage('Preparing player, vehicles and controls...', 'controllers');
@@ -906,6 +908,7 @@ async function initApp() {
   markInit('voices');
   if (freeways) window.__city.freewayRescue = freewayRescue; // (scripted checks step the safety net directly)
   window.__city.stkilda = stkilda;
+  window.__city.artworks = artworks;
   markInit('stkilda');
   // Arbory Afloat, the floating bar on the Yarra below Flinders Street Station (js/arbory-afloat.js)
   const arbory = IS_MELBOURNE ? (await import('./arbory-afloat.js')).createArboryAfloat({ scene, controllerManager, cast: castSystem, lightingSystem }) : null;
@@ -1704,6 +1707,7 @@ async function initApp() {
     lightingSystem.update(cameraSystem.currentPos);
     melbNight?.update(dt, cameraSystem.currentPos);
     streetArt?.update(cameraSystem.currentPos);
+    artworks?.update(controllerManager.entities.person?.position, dt);
     musicBowl.update(dt, { night: lightingSystem.uNightFactor.value });
     youngJackson.update(dt, { night: lightingSystem.uNightFactor.value, onFoot: controllerManager.activeMode === 'person', pos: controllerManager.entities.person?.position });
     mapSystem.update();

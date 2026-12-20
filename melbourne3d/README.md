@@ -717,6 +717,8 @@ brings any player car round to the kerb. Handling in `js/vehicle-specs.js`: the 
 Also from Highvale: its procedural cab-over **delivery truck** (`skyline-delivery`, `deliveryShell()` in `js/skyline-cars.js`,
 ported from Highvale's `src/fleet.js`; ~110 km/h, 0-100 in 16 s), last in the garage row and on the Car button. Highvale's M8,
 Escalade and UltraDrive cars are not included (licences; see CREDITS.md).
+
+Public artworks: about 150 of the City of Melbourne's real public artworks, fountains and monuments (Burke and Wills Monument and more) stand where they do in the city, drawn as simplified interpretations (`js/artworks.js`, data from City of Melbourne Open Data, CC BY 4.0; artists retain rights to their works). A name label shows within 4 m; `?noartworks` turns them off.
 ## Highvale look (default) and Classic look (GFX menu)
 
 The image look of the owner's other game, Highvale (source kept in `tools/highvale-src/src`: `finish.js`, `climate.js`, `headlights.js`, `bmw.js`), ported to the TSL pipeline. On by default; "Classic look" in the GFX menu brings the old look back (saved as `highvaleLook`, js/settings.js; the switch eases over about a second).
