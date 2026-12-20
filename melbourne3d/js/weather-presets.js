@@ -3,12 +3,15 @@ import { Q } from './quality.js';
 import { cityUniforms } from './tsl-materials.js';
 import { settings } from './settings.js';
 import { TIME_PRESETS, WEATHER, FOG_GREY } from './lighting.js';
+import { createLiveWeather } from './live-weather.js';
 
 // Weather presets: a time of day, cloud, fog, rain and road wetness chosen together, selectable in the Graphics menu
 // and with `__city.weather.set(name)`. "Real time" (the default) leaves the existing time-of-day buttons and weather
 // alone and costs nothing (update() is never called: js/lighting.js only calls it while a preset is selected).
 // Each preset is composed from the lighting system's TIME_PRESETS (sun, sky, hemisphere light) and a WEATHER-style
 // overlay (how much sun gets through, cloud, fog), then drives LightingSystem.applyState; a change cross-fades over FADE s.
+// "Live Melbourne" (the default; js/live-weather.js) is one more dynamic preset: the real current weather from Open-Meteo laid over
+// whatever time of day is showing (it never changes the time); with no data (offline) it behaves as Real time.
 // Colour values in the `tweak` entries (dawn, dusk, storm) are first-pass numbers pending art-director review.
 
 const FADE = 12;         // seconds of cross-fade between presets
@@ -44,7 +47,21 @@ export const PRESETS = {
   }
 };
 const ORDER = ['midnight', 'dawn', 'midday', 'overcast', 'golden-drizzle', 'sunset-rain', 'dusk', 'thunderstorm'];
-export const WEATHER_CHOICES = [['realtime', 'Real time'], ['cycle', 'Cycle'], ...ORDER.map((id) => [id, PRESETS[id].name])];
+export const WEATHER_CHOICES = [['live', 'Live Melbourne'], ['realtime', 'Real time'], ['cycle', 'Cycle'], ...ORDER.map((id) => [id, PRESETS[id].name])];
+
+/** The live preset's spec from a mapped Open-Meteo state (js/live-weather.js): cloud, fog, rain and wetness over the shown time of day */
+function liveSpecOf(m, time) {
+  const c = m.cloud, O = WEATHER.overcast, r = m.rain, L = (a, b) => a + (b - a) * c;
+  const wx = { sun: L(1, O.sun), hemi: L(1, O.hemi), cloud: c, density: L(0, O.density), fog: L(1, O.fog), grey: L(0, O.grey), env: L(1, O.env) };
+  if (r > 0) {
+    wx.sun = Math.min(wx.sun, 0.3 - 0.12 * r); wx.hemi = Math.min(wx.hemi, 0.9 - 0.1 * r); wx.density = Math.max(wx.density, 0.9);
+    wx.grey = Math.max(wx.grey, 0.5 + 0.3 * r); wx.env = Math.min(wx.env, 0.8 - 0.15 * r);
+  }
+  if (m.kind === 'storm') { wx.sun = 0.06; wx.hemi = 0.6; wx.grey = 0.85; wx.env = 0.55; }
+  wx.fog = m.kind === 'storm' ? 3.4 : m.kind === 'fog' ? m.fog : Math.max(wx.fog, m.fog);
+  if (m.kind === 'fog') { wx.sun = 0.4; wx.hemi = 0.95; wx.grey = 0.85; wx.env = 0.85; wx.density = 0.5; }
+  return { name: 'Live Melbourne', time, wx, wet: m.wet, rain: m.rain, lightning: m.lightning };
+}
 
 const COLOURS = ['sunColor', 'hemiSky', 'hemiGround', 'fogColor', 'skyTop', 'skyHorizon'];
 const NUMBERS = ['sunIntensity', 'hemiIntensity', 'fogDensity', 'turbidity', 'rayleigh', 'mieCoefficient', 'mieDirectionalG',
@@ -96,12 +113,14 @@ function lerpState(out, a, b, t) {
 
 export function createWeatherController({ lighting, getAudio = () => null, onTimeChange = () => {} }) {
   const cache = {};
-  const stateOf = (id) => (cache[id] ||= compose(PRESETS[id]));
+  let liveSpec = null;  // the live preset's current spec (null until there is data)
+  const specOf = (id) => (id === 'live' ? liveSpec : PRESETS[id]);
+  const stateOf = (id) => (id === 'live' ? compose(liveSpec) : (cache[id] ||= compose(PRESETS[id])));
   const from = blank(), to = blank(), shown = blank();
   const rnd = () => Math.random();
   const ctl = {
     owns: false,       // a preset is selected (lighting.js hands the sky over while true)
-    mode: 'realtime',  // 'realtime' | 'cycle' | a preset id
+    mode: 'realtime',  // 'live' | 'realtime' | 'cycle' | a preset id
     preset: null,      // the preset currently shown / fading to
     PRESETS, choices: WEATHER_CHOICES
   };
@@ -115,7 +134,7 @@ export function createWeatherController({ lighting, getAudio = () => null, onTim
     lerpState(to, stateOf(id), stateOf(id), 0);
     fadeDur = instant ? 0 : FADE; fadeT = instant ? 1 : 0;
     midDone = instant ? true : false; endDone = false;
-    if (instant) { lighting.activePresetId = PRESETS[id].time; onTimeChange(); }
+    if (instant) { lighting.activePresetId = specOf(id).time; onTimeChange(); }
     step(0);
   }
 
@@ -125,12 +144,12 @@ export function createWeatherController({ lighting, getAudio = () => null, onTim
     if (fadeT < 1) fadeT = Math.min(1, fadeT + dt / fadeDur);
     const t = fadeT < 1 ? fadeT * fadeT * (3 - 2 * fadeT) : 1;
     lerpState(shown, from, to, t);
-    if (!midDone && fadeT >= 0.5) { midDone = true; lighting.activePresetId = PRESETS[ctl.preset].time; onTimeChange(); lighting.applyState(shown); bake(); }
+    if (!midDone && fadeT >= 0.5) { midDone = true; lighting.activePresetId = specOf(ctl.preset).time; onTimeChange(); lighting.applyState(shown); bake(); }
     // lightning is only live while the stormy preset is more than half in
     shown.flash = 0;
     if (shown.lightning > 0.5) shown.flash = lightning();
     lighting.applyState(shown);
-    if (!endDone && fadeT >= 1) { endDone = true; bake(); lighting.applyHdri(PRESETS[ctl.preset].time); }
+    if (!endDone && fadeT >= 1) { endDone = true; bake(); lighting.applyHdri(specOf(ctl.preset).time); }
   }
 
   function lightning() {
@@ -191,17 +210,14 @@ export function createWeatherController({ lighting, getAudio = () => null, onTim
   ctl.set = function set(name, opts = {}) {
     name = String(name || '').toLowerCase().replace(/[\s_]+/g, '-');
     if (name === 'real-time') name = 'realtime';
-    if (name !== 'realtime' && name !== 'cycle' && !PRESETS[name]) { console.warn('weather.set: unknown', name, 'try', WEATHER_CHOICES.map((c) => c[0]).join(', ')); return false; }
+    if (name !== 'live' && name !== 'realtime' && name !== 'cycle' && !PRESETS[name]) { console.warn('weather.set: unknown', name, 'try', WEATHER_CHOICES.map((c) => c[0]).join(', ')); return false; }
     if (opts.persist !== false) settings.setStr('weather', name);
-    if (name === 'realtime') {
-      if (ctl.owns) {
-        ctl.owns = false; ctl.mode = 'realtime'; ctl.preset = null;
-        lighting.setRainAmount(0);
-        lighting.applyPreset(realTimeId || lighting.activePresetId, true);
-        onTimeChange();
-      }
+    if (name === 'live') { live.start(); } else { live.stop(); }
+    if (name === 'realtime' || (name === 'live' && !live.mapped)) { // (Live with no data yet or offline looks like Real time)
+      release(); ctl.mode = name;
       return true;
     }
+    if (name === 'live') liveSpec = liveSpecOf(live.mapped, lighting.activePresetId);
     if (!ctl.owns) {
       realTimeId = lighting.activePresetId;
       // start from what is on screen now: the real-time sky (time of day plus any real-time weather)
@@ -214,6 +230,30 @@ export function createWeatherController({ lighting, getAudio = () => null, onTim
     else begin(name, !!opts.instant);
     return true;
   };
+
+  function release() {
+    if (ctl.owns) {
+      ctl.owns = false; ctl.preset = null;
+      lighting.setRainAmount(0);
+      lighting.applyPreset(realTimeId || lighting.activePresetId, true);
+      onTimeChange();
+    }
+    ctl.mode = 'realtime';
+  }
+
+  // Live Melbourne (js/live-weather.js): new data arrived -> cross-fade to it (from Real time on the first)
+  const live = createLiveWeather({ onUpdate: (m) => { if (ctl.mode === 'live') ctl.set('live', { persist: false }); } });
+  ctl.live = live;
+  /** Run a time-of-day change (the time buttons); Live Melbourne keeps its weather over the new time */
+  ctl.withTime = (fn) => {
+    if (ctl.mode === 'live' && ctl.owns) {
+      ctl.owns = false; fn(); realTimeId = lighting.activePresetId; ctl.owns = true;
+      liveSpec = liveSpecOf(live.mapped, lighting.activePresetId);
+      Object.assign(ctl, { preset: 'live' }); begin('live', true);
+    } else fn();
+  };
+  /** What is showing now (debug and tests) */
+  ctl.shownState = () => ({ rain: shown.rain, wet: shown.wet, cloud: shown.cloudCoverage, fog: shown.fogDensity, fading: fadeT < 1 });
 
   // The current real-time look as a state, so the first fade starts from it (not from a jump)
   function snapshotCurrent() {
@@ -234,8 +274,8 @@ export function createWeatherController({ lighting, getAudio = () => null, onTim
   }
   ctl.get = () => ctl.mode;
   ctl.list = () => WEATHER_CHOICES.map((c) => c[0]);
-  ctl.name = () => (ctl.mode === 'realtime' ? 'Real time' : ctl.mode === 'cycle' ? 'Cycle: ' + PRESETS[ctl.preset].name : PRESETS[ctl.mode].name);
+  ctl.name = () => (ctl.mode === 'live' ? 'Live Melbourne' : ctl.mode === 'realtime' ? 'Real time' : ctl.mode === 'cycle' ? 'Cycle: ' + PRESETS[ctl.preset].name : PRESETS[ctl.mode].name);
   /** Start the saved choice (call once the game is up) */
-  ctl.restore = () => { const saved = settings.str('weather'); if (saved !== 'realtime') ctl.set(saved, { persist: false, instant: true }); };
+  ctl.restore = () => { const saved = settings.str('weather'); ctl.set(saved, { persist: false, instant: true }); };
   return ctl;
 }

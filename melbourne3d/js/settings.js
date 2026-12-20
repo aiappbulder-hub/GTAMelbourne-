@@ -19,7 +19,7 @@ const NUMBERS = {
 };
 // string options: [default, allowed values]
 const STRINGS = {
-  weather: ['realtime', ['realtime', 'cycle', 'midnight', 'dawn', 'midday', 'overcast', 'golden-drizzle', 'sunset-rain', 'dusk', 'thunderstorm']]
+  weather: ['live', ['live', 'realtime', 'cycle', 'midnight', 'dawn', 'midday', 'overcast', 'golden-drizzle', 'sunset-rain', 'dusk', 'thunderstorm']]
 };
 const listeners = new Set();
 const cache = {};

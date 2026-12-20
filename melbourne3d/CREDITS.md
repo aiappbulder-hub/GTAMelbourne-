@@ -292,3 +292,5 @@ Not used: Highvale's facade atlas (`architecture/facades.png`, Japanese shop sig
   `assets/props/sculta/` (laneway skip, milk crates, pallets, wall AC unit with pipe run, drums, coffee cart, e-scooter, bollard, planter, traffic cone,
   water barrier, shade-cloth fence, arrow board). The models are original: they were modelled from scratch in the `.sculta` scripts in `tools/sculta/`
   (rebuilt with `node tools/sculta/build.mjs`), with fictional liveries and no real brands. No third-party model was used. Placement is `js/city-clutter.js`.
+
+- **Open-Meteo** (https://open-meteo.com, weather data CC BY 4.0, free API, no key): the current Melbourne weather for Live Melbourne weather (`js/live-weather.js`). Only the data is used; no code.

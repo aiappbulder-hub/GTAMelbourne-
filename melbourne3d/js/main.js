@@ -767,6 +767,7 @@ async function initApp() {
 
   timeButtons.forEach((btn) => {
     btn.addEventListener('click', () => {
+      if (weather.mode === 'live') { weather.withTime(() => selectTime(btn.getAttribute('data-time'))); return; } // Live Melbourne keeps its weather over the new time
       if (weather.owns) weather.set('realtime'); // picking a time of day by hand goes back to Real time
       selectTime(btn.getAttribute('data-time'));
     });
