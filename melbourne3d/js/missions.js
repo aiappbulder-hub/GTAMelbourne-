@@ -819,7 +819,8 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     story: 2,
     money: Number.isFinite(s?.money) ? s.money : 500,
     progress: s?.story === 2 && Number.isInteger(s?.progress) ? Math.max(0, Math.min(MISSIONS.length, s.progress)) : 0,
-    flags: s && typeof s.flags === 'object' && s.flags && !Array.isArray(s.flags) ? s.flags : {}
+    flags: s && typeof s.flags === 'object' && s.flags && !Array.isArray(s.flags) ? s.flags : {},
+    stashes: Array.isArray(s?.stashes) ? s.stashes.filter((k) => typeof k === 'string') : [] // hidden cash stashes found (js/stashes.js)
   });
   const read = (key) => { try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch { return null; } };
   let save = clean(read(SAVE_KEY) || read(SAVE_KEY_V1));
@@ -1972,6 +1973,10 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     failJob(why) { if (mission) fail(why); },
     onTalk(robbed) { if (robbed) counters.rob++; else counters.talk++; },
     addMoney(n) { save.money += n; persist(); showMoney(); },
+    /** Hidden stashes found so far (js/stashes.js; saved with the game, wiped by New game) */
+    get stashes() { return save.stashes.slice(); },
+    collectStash(k) { if (!save.stashes.includes(k)) { save.stashes.push(k); persist(); } },
+    resetStashes() { save.stashes = []; persist(); },
     missions: MISSIONS,
     get progress() { return save.progress; },
     /** Story choices made so far (saved) */

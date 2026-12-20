@@ -719,6 +719,8 @@ ported from Highvale's `src/fleet.js`; ~110 km/h, 0-100 in 16 s), last in the ga
 Escalade and UltraDrive cars are not included (licences; see CREDITS.md).
 
 Public artworks: about 150 of the City of Melbourne's real public artworks, fountains and monuments (Burke and Wills Monument and more) stand where they do in the city, drawn as simplified interpretations (`js/artworks.js`, data from City of Melbourne Open Data, CC BY 4.0; artists retain rights to their works). A name label shows within 4 m; `?noartworks` turns them off.
+
+Hidden stashes: 50 dark duffel bags of cash are tucked 3-8 m from 50 of the artworks (behind a plinth or beside a tree where possible), spread across the map. Walk or ride into one to take it ($500, a chime and a toast); 10, 25 and 50 found pay bonuses of $5,000, $15,000 and $50,000. Progress ("Stashes 12/50") is in the Jobs list and is saved with the game (New game resets it). `js/stashes.js`; `?nostashes` turns it off; `__city.stashes.debug()` / `.resetAll()` for tests.
 ## Highvale look (default) and Classic look (GFX menu)
 
 The image look of the owner's other game, Highvale (source kept in `tools/highvale-src/src`: `finish.js`, `climate.js`, `headlights.js`, `bmw.js`), ported to the TSL pipeline. On by default; "Classic look" in the GFX menu brings the old look back (saved as `highvaleLook`, js/settings.js; the switch eases over about a second).

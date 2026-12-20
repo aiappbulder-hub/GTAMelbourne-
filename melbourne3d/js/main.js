@@ -954,6 +954,8 @@ async function initApp() {
   window.__city.penthouse = penthouse;
   const missionSystem = IS_MELBOURNE ? (await import('./missions.js')).createMissionSystem({ scene, controllerManager, mapSystem, cameraSystem, voices, cast: castSystem, stkilda, interiors, casino }) : null;
   // The Book: territories, people and the daily take that Act I's choices bought (js/empire.js)
+  const stashes = missionSystem && artworks ? (await import('./stashes.js')).createStashes({ scene, artworks, missionSystem, controllerManager, colliders: allColliders, trees: (await import('./city-trees.js')).REAL_TREES }) : null;
+  window.__city.stashes = stashes;
   const empire = missionSystem ? (await import('./empire.js')).createEmpire({ missionSystem, controllerManager, interiors }) : null;
   window.__city.empire = empire;
   markInit('empire');
@@ -1708,6 +1710,7 @@ async function initApp() {
     melbNight?.update(dt, cameraSystem.currentPos);
     streetArt?.update(cameraSystem.currentPos);
     artworks?.update(controllerManager.entities.person?.position, dt);
+    stashes?.update(dt);
     musicBowl.update(dt, { night: lightingSystem.uNightFactor.value });
     youngJackson.update(dt, { night: lightingSystem.uNightFactor.value, onFoot: controllerManager.activeMode === 'person', pos: controllerManager.entities.person?.position });
     mapSystem.update();
