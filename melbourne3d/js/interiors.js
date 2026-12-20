@@ -2,9 +2,6 @@ import * as THREE from 'three/webgpu';
 import { PLACES } from './story/places.js';
 import { STORY_CAST } from './people.js';
 import { makeSwingDoor, doorwayTexture } from './door-scene.js';
-import { vertexColor } from 'three/tsl';
-import { Q, QUALITY } from './quality.js';
-import { pbrTexture } from './pbr.js';
 
 // Interiors: the Quiet Room, Gus's bar at Flinders Lane x Elizabeth St (story place HQ, MILESTONES.md).
 //
@@ -31,9 +28,6 @@ const DOOR_IN = { x: ROOM.x0, z: 136.5 };
 const ARRIVE = { x: ROOM.x0 + 2.0, z: 136.5, heading: Math.PI / 2 };
 const REACH_OUT = 2.6, REACH_IN = 2.0;
 const FADE = 0.32; // seconds each way
-// real-light intensities (candela) and the indoor ambient: tuned by eye
-const LIGHT = { pendant: 48, booth: 16, backbar: 22, neon: 6, jukebox: 4, fill: 4 };
-const INDOOR = { hemi: 1.15, env: 0.8, exposure: 1.0 };
 
 // ---------------------------------------------------------------------------------------------------------------
 // A tiny mesh builder: boxes and cylinders cut into 0.5 m cells, each vertex lit once (lamps with a falloff, an
@@ -43,15 +37,12 @@ const INDOOR = { hemi: 1.15, env: 0.8, exposure: 1.0 };
 const C = (hex) => { const c = new THREE.Color(hex); return [c.r, c.g, c.b]; };
 const hash = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
 
-export function makeBuilder(lights, ambient, occluders, shade = true, room = ROOM, { pbr = false } = {}) {
-  // Geometry is kept per material group (`mat` option of box/cyl; default ''), each with world-metre box-projected UVs.
-  // pbr: the vertex colour is only the AO/darkening times a tint (the lamps are real lights), not baked lamp light.
-  const groups = new Map();
-  const grp = (name) => { let g = groups.get(name); if (!g) groups.set(name, g = { pos: [], nor: [], col: [], uv: [], idx: [] }); return g; };
+export function makeBuilder(lights, ambient, occluders, shade = true, room = ROOM) {
+  const pos = [], nor = [], col = [], idx = [];
   const { x0, x1, z0, z1, y: Y, h } = room;
   function lightAt(x, y, z, nx, ny, nz) {
-    let r = pbr ? 1 : ambient[0], g = pbr ? 1 : ambient[1], b = pbr ? 1 : ambient[2];
-    if (!pbr) for (const L of lights) {
+    let r = ambient[0], g = ambient[1], b = ambient[2];
+    for (const L of lights) {
       const dx = L.x - x, dy = L.y - y, dz = L.z - z, d = Math.hypot(dx, dy, dz);
       if (d >= L.r) continue;
       let f = 1 - d / L.r;
@@ -71,18 +62,15 @@ export function makeBuilder(lights, ambient, occluders, shade = true, room = ROO
   }
   // one flat grid of (nu x nv) cells from o along u and v, facing n; the colour is [r,g,b], a function of the point,
   // or `emit` (not lit)
-  function grid(o, u, v, nu, nv, n, color, emit, mat) {
-    const G = grp(mat), { pos, nor, col, uv, idx } = G;
+  function grid(o, u, v, nu, nv, n, color, emit) {
     const base = pos.length / 3;
     const flip = (u[1] * v[2] - u[2] * v[1]) * n[0] + (u[2] * v[0] - u[0] * v[2]) * n[1] + (u[0] * v[1] - u[1] * v[0]) * n[2] < 0;
-    const ax = Math.abs(n[0]), ay = Math.abs(n[1]);
     for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
       const s = i / nu, t = j / nv;
       const x = o[0] + u[0] * s + v[0] * t, y = o[1] + u[1] * s + v[1] * t, z = o[2] + u[2] * s + v[2] * t;
       const alb = typeof color === 'function' ? color(x, y, z) : color;
       const c = emit ? alb : lightAt(x, y, z, n[0], n[1], n[2]).map((k, q) => k * alb[q]);
       pos.push(x, y, z); nor.push(n[0], n[1], n[2]); col.push(c[0], c[1], c[2]);
-      if (ax > 0.5) uv.push(z, y); else if (ay > 0.5) uv.push(x, z); else uv.push(x, y);
     }
     for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
       const a = base + j * (nu + 1) + i, b = a + 1, c = a + nu + 1, d = c + 1;
@@ -92,56 +80,47 @@ export function makeBuilder(lights, ambient, occluders, shade = true, room = ROO
   const cells = (len, step) => Math.max(1, Math.round(len / step));
   const api = {
     // an axis-aligned box; faces: which sides to build ('+x-x+y-y+z-z'), step: the cell size
-    box(a, b, color, { emit = false, step = 0.5, faces = '+x-x+y-y+z-z', mat = '' } = {}) {
+    box(a, b, color, { emit = false, step = 0.5, faces = '+x-x+y-y+z-z' } = {}) {
       const [ax, ay, az] = a, [bx, by, bz] = b, dx = bx - ax, dy = by - ay, dz = bz - az;
       const nx = cells(dx, step), ny = cells(dy, step), nz = cells(dz, step);
-      if (faces.includes('+x')) grid([bx, ay, az], [0, 0, dz], [0, dy, 0], nz, ny, [1, 0, 0], color, emit, mat);
-      if (faces.includes('-x')) grid([ax, ay, az], [0, 0, dz], [0, dy, 0], nz, ny, [-1, 0, 0], color, emit, mat);
-      if (faces.includes('+y')) grid([ax, by, az], [dx, 0, 0], [0, 0, dz], nx, nz, [0, 1, 0], color, emit, mat);
-      if (faces.includes('-y')) grid([ax, ay, az], [dx, 0, 0], [0, 0, dz], nx, nz, [0, -1, 0], color, emit, mat);
-      if (faces.includes('+z')) grid([ax, ay, bz], [dx, 0, 0], [0, dy, 0], nx, ny, [0, 0, 1], color, emit, mat);
-      if (faces.includes('-z')) grid([ax, ay, az], [dx, 0, 0], [0, dy, 0], nx, ny, [0, 0, -1], color, emit, mat);
+      if (faces.includes('+x')) grid([bx, ay, az], [0, 0, dz], [0, dy, 0], nz, ny, [1, 0, 0], color, emit);
+      if (faces.includes('-x')) grid([ax, ay, az], [0, 0, dz], [0, dy, 0], nz, ny, [-1, 0, 0], color, emit);
+      if (faces.includes('+y')) grid([ax, by, az], [dx, 0, 0], [0, 0, dz], nx, nz, [0, 1, 0], color, emit);
+      if (faces.includes('-y')) grid([ax, ay, az], [dx, 0, 0], [0, 0, dz], nx, nz, [0, -1, 0], color, emit);
+      if (faces.includes('+z')) grid([ax, ay, bz], [dx, 0, 0], [0, dy, 0], nx, ny, [0, 0, 1], color, emit);
+      if (faces.includes('-z')) grid([ax, ay, az], [dx, 0, 0], [0, dy, 0], nx, ny, [0, 0, -1], color, emit);
     },
     // a (tapering) vertical cylinder, smooth-shaded
-    cyl(cx, cz, y0, y1, r0, r1, color, { seg = 8, emit = false, cap = true, mat = '' } = {}) {
-      const { pos, nor, col, uv, idx } = grp(mat);
+    cyl(cx, cz, y0, y1, r0, r1, color, { seg = 8, emit = false, cap = true } = {}) {
       const base = pos.length / 3;
       const slope = (r0 - r1) / Math.max(1e-6, y1 - y0);
-      const circ = Math.PI * (r0 + r1);
       for (let k = 0; k <= seg; k++) {
         const a = (k / seg) * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
         const n = [ca, slope, sa], m = Math.hypot(...n);
         for (const [y, r] of [[y0, r0], [y1, r1]]) {
           const x = cx + ca * r, z = cz + sa * r;
           const c = emit ? color : lightAt(x, y, z, n[0] / m, n[1] / m, n[2] / m).map((q, i) => q * color[i]);
-          pos.push(x, y, z); nor.push(n[0] / m, n[1] / m, n[2] / m); col.push(c[0], c[1], c[2]); uv.push(k / seg * circ, y);
+          pos.push(x, y, z); nor.push(n[0] / m, n[1] / m, n[2] / m); col.push(c[0], c[1], c[2]);
         }
       }
       for (let k = 0; k < seg; k++) { const a = base + k * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
       if (cap && r1 > 0.001) {
         const t = pos.length / 3, c = emit ? color : lightAt(cx, y1, cz, 0, 1, 0).map((q, i) => q * color[i]);
-        pos.push(cx, y1, cz); nor.push(0, 1, 0); col.push(c[0], c[1], c[2]); uv.push(cx, cz);
-        for (let k = 0; k <= seg; k++) { const a = (k / seg) * Math.PI * 2; pos.push(cx + Math.cos(a) * r1, y1, cz + Math.sin(a) * r1); nor.push(0, 1, 0); col.push(c[0], c[1], c[2]); uv.push(cx + Math.cos(a) * r1, cz + Math.sin(a) * r1); }
+        pos.push(cx, y1, cz); nor.push(0, 1, 0); col.push(c[0], c[1], c[2]);
+        for (let k = 0; k <= seg; k++) { const a = (k / seg) * Math.PI * 2; pos.push(cx + Math.cos(a) * r1, y1, cz + Math.sin(a) * r1); nor.push(0, 1, 0); col.push(c[0], c[1], c[2]); }
         for (let k = 0; k < seg; k++) idx.push(t, t + 2 + k, t + 1 + k);
       }
     },
-    /** One material group's geometry; with no name, every group merged into one (the penthouse and casino use that) */
-    geometry(name) {
+    geometry() {
       const g = new THREE.BufferGeometry();
-      let src;
-      if (name === undefined) {
-        src = { pos: [], nor: [], col: [], uv: [], idx: [] };
-        for (const s of groups.values()) { const off = src.pos.length / 3; for (const k of ['pos', 'nor', 'col', 'uv']) for (const v of s[k]) src[k].push(v); for (const i of s.idx) src.idx.push(i + off); }
-      } else src = grp(name);
-      g.setAttribute('position', new THREE.Float32BufferAttribute(src.pos, 3));
-      g.setAttribute('normal', new THREE.Float32BufferAttribute(src.nor, 3));
-      g.setAttribute('color', new THREE.Float32BufferAttribute(src.col, 3));
-      g.setAttribute('uv', new THREE.Float32BufferAttribute(src.uv, 2));
-      g.setIndex(src.idx);
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+      g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+      g.setIndex(idx);
       g.computeBoundingSphere();
       return g;
     },
-    get verts() { let n = 0; for (const s of groups.values()) n += s.pos.length / 3; return n; }
+    get verts() { return pos.length / 3; }
   };
   return api;
 }
@@ -201,188 +180,142 @@ export function createInteriors({ scene, controllerManager, cameraSystem, lighti
     { x: -208.5, y: Y + 2.9, z: 133.5, c: WARM, i: 0.7, r: 5.0 },
     { x: -208.5, y: Y + 2.9, z: 139.0, c: WARM, i: 0.55, r: 5.0 }
   ];
-  const B = makeBuilder(lights, [1, 1, 1], solids, true, ROOM, { pbr: true });
-  const W = [1, 1, 1];
-  const wood = (hex, k = 1) => { const c = C(hex); return [c[0] * k, c[1] * k, c[2] * k]; };
+  const B = makeBuilder(lights, [0.42, 0.31, 0.24], solids);
 
   // ---- the shell ----------------------------------------------------------------------------------------------------
-  // Material groups (`mat`): floor, panel, paper, ceil, wood, top (varnished), leather, brass, paint (plain colour),
-  // glass, mirror, emit (unlit glow). Textured groups take their albedo from the Poly Haven maps; vertex colour = AO.
   const T = 0.3;
-  const DARK = C(0x2a1a10);
-  B.box([x0, Y - 0.3, z0], [x1, Y, z1], W, { step: 0.5, faces: '+y', mat: 'floor' });
-  // ceiling: dark pressed plaster with three beams
-  B.box([x0, Y + H, z0], [x1, Y + H + T, z1], W, { faces: '-y', step: 1, mat: 'ceil' });
-  for (const bx of [-211, -207, -203]) B.box([bx - 0.12, Y + H - 0.28, z0], [bx + 0.12, Y + H, z1], wood(0x6b4426, 0.7), { step: 1, faces: '-y+x-x', mat: 'wood' });
-  // walls: panelling to 1.1 m, a timber rail, then deep red damask paper (the west wall's door is below)
-  const BASE = C(0x1c120c);
+  const WOOD = C(0x6b4426), DARK = C(0x2a1a10), PLANK = [C(0x5b3a20), C(0x4f321b), C(0x63401f), C(0x47301c)];
+  // floor: planks running east-west, 0.2 m wide, cut into 0.5 m cells so each one takes the lamp light
+  B.box([x0, Y - 0.3, z0], [x1, Y, z1], (x, y, z) => {
+    const row = Math.floor((z - z0) / 0.2), seg = Math.floor((x - x0 + hash(row, 1) * 2.4) / 2.2);
+    const p = PLANK[Math.floor(hash(row, seg) * 4)], v = 0.86 + hash(row + 7, seg) * 0.28;
+    const gap = (z - z0) % 0.2 < 0.012 ? 0.55 : 1;
+    return [p[0] * v * gap, p[1] * v * gap, p[2] * v * gap];
+  }, { step: 0.2, faces: '+y' });
+  // (the floor planks get 0.2 m cells in z but that is 50 x 70 cells: fine for one mesh)
+  // ceiling: dark pressed tin with three beams
+  B.box([x0, Y + H, z0], [x1, Y + H + T, z1], C(0x3a2a20), { faces: '-y', step: 1 });
+  for (const bx of [-211, -207, -203]) B.box([bx - 0.12, Y + H - 0.28, z0], [bx + 0.12, Y + H, z1], DARK, { step: 1, faces: '-y+x-x' });
+  // walls: dark green panelling to 1.1 m, a timber rail, then deep red paper (the west wall's door is below)
+  const PAN = C(0x1f3a2e), PAPER = C(0x7a2d28), RAIL = C(0x8a5a2e), BASE = C(0x1c120c);
+  const paper = (x, y, z) => { const v = 0.9 + hash(Math.floor(x * 2), Math.floor(z * 2)) * 0.2; return [PAPER[0] * v, PAPER[1] * v, PAPER[2] * v]; };
+  // each wall in three bands: panelling, a rail, paper (the inner face only)
   for (const [[ax, az, bx, bz], face] of [[[x0 - T, z0 - T, x0, z1 + T], '+x'], [[x1, z0 - T, x1 + T, z1 + T], '-x'], [[x0, z0 - T, x1, z0], '+z'], [[x0, z1, x1, z1 + T], '-z']]) {
-    B.box([ax, Y, az], [bx, Y + 1.05, bz], W, { step: 0.4, faces: face, mat: 'panel' });
-    B.box([ax, Y + 1.05, az], [bx, Y + 1.2, bz], wood(0x8a5a2e), { step: 1, faces: face, mat: 'top' });
-    B.box([ax, Y + 1.2, az], [bx, Y + H, bz], W, { step: 0.4, faces: face, mat: 'paper' });
+    B.box([ax, Y, az], [bx, Y + 1.05, bz], PAN, { step: 0.4, faces: face });
+    B.box([ax, Y + 1.05, az], [bx, Y + 1.2, bz], RAIL, { step: 1, faces: face });
+    B.box([ax, Y + 1.2, az], [bx, Y + H, bz], paper, { step: 0.4, faces: face });
   }
   // skirting
-  B.box([x0, Y, z0], [x1, Y + 0.16, z0 + 0.05], BASE, { faces: '+z', step: 1, mat: 'paint' });
-  B.box([x0, Y, z1 - 0.05], [x1, Y + 0.16, z1], BASE, { faces: '-z', step: 1, mat: 'paint' });
-  B.box([x0, Y, z0], [x0 + 0.05, Y + 0.16, z1], BASE, { faces: '+x', step: 1, mat: 'paint' });
-  B.box([x1 - 0.05, Y, z0], [x1, Y + 0.16, z1], BASE, { faces: '-x', step: 1, mat: 'paint' });
+  B.box([x0, Y, z0], [x1, Y + 0.16, z0 + 0.05], BASE, { faces: '+z', step: 1 });
+  B.box([x0, Y, z1 - 0.05], [x1, Y + 0.16, z1], BASE, { faces: '-z', step: 1 });
+  B.box([x0, Y, z0], [x0 + 0.05, Y + 0.16, z1], BASE, { faces: '+x', step: 1 });
+  B.box([x1 - 0.05, Y, z0], [x1, Y + 0.16, z1], BASE, { faces: '-x', step: 1 });
 
   // ---- the street door (west wall) and the exit sign -----------------------------------------------------------------
   const zc = DOOR_IN.z;
-  const DF = { mat: 'wood', step: 1 }, DFC = wood(0x6b4426, 0.5);
-  B.box([x0, Y, zc - 0.62], [x0 + 0.1, Y + 2.35, zc - 0.5], DFC, { ...DF, faces: '+x+z-z+y' }); // frame
-  B.box([x0, Y, zc + 0.5], [x0 + 0.1, Y + 2.35, zc + 0.62], DFC, { ...DF, faces: '+x+z-z+y' });
-  B.box([x0, Y + 2.2, zc - 0.62], [x0 + 0.1, Y + 2.35, zc + 0.62], DFC, { ...DF, faces: '+x-y' });
-  B.box([x0 + 0.06, Y + 2.42, zc - 0.28], [x0 + 0.1, Y + 2.62, zc + 0.28], [0.1, 0.85, 0.3], { faces: '+x', emit: true, step: 1, mat: 'emit' }); // EXIT
+  B.box([x0, Y, zc - 0.62], [x0 + 0.1, Y + 2.35, zc - 0.5], C(0x1b110a), { faces: '+x+z-z+y', step: 1 }); // frame
+  B.box([x0, Y, zc + 0.5], [x0 + 0.1, Y + 2.35, zc + 0.62], C(0x1b110a), { faces: '+x+z-z+y', step: 1 });
+  B.box([x0, Y + 2.2, zc - 0.62], [x0 + 0.1, Y + 2.35, zc + 0.62], C(0x1b110a), { faces: '+x-y', step: 1 });
+  // (the leaf: makeSwingDoor below, opening into the room)
+  B.box([x0 + 0.06, Y + 2.42, zc - 0.28], [x0 + 0.1, Y + 2.62, zc + 0.28], [0.1, 0.85, 0.3], { faces: '+x', emit: true, step: 1 }); // EXIT
 
   // ---- the bar --------------------------------------------------------------------------------------------------------
-  const BRASS = C(0xd9a54a);
-  const BR = { mat: 'brass', step: 1 };
-  B.box([-204.15, Y, 133.2], [-203.0, Y + 1.0, 141.0], W, { step: 0.4, mat: 'panel' }); // body
-  B.box([-204.4, Y + 1.0, 133.05], [-202.85, Y + 1.1, 141.15], W, { step: 0.4, mat: 'top' }); // top
-  B.box([-204.24, Y + 0.16, 133.4], [-204.1, Y + 0.2, 140.8], BRASS, { ...BR, faces: '-x+y' }); // the foot rail
-  for (let z = 133.7; z < 140.9; z += 1.8) B.box([-204.3, Y + 0.12, z - 0.02], [-204.18, Y + 0.24, z + 0.02], BRASS, { ...BR, faces: '-x' });
-  for (const z of [135.4, 136.2, 137.0]) { B.box([-203.7, Y + 1.1, z - 0.03], [-203.64, Y + 1.38, z + 0.03], BRASS, BR); B.box([-203.76, Y + 1.34, z - 0.03], [-203.52, Y + 1.4, z + 0.03], BRASS, BR); } // taps
+  const BARWOOD = C(0x35200f), TOP = C(0x6e4524), BRASS = C(0xc59a43);
+  B.box([-204.15, Y, 133.2], [-203.0, Y + 1.0, 141.0], BARWOOD, { step: 0.4 }); // body
+  B.box([-204.4, Y + 1.0, 133.05], [-202.85, Y + 1.1, 141.15], TOP, { step: 0.4 }); // top
+  B.box([-204.24, Y + 0.16, 133.4], [-204.1, Y + 0.2, 140.8], BRASS, { step: 1, faces: '-x+y' }); // the foot rail
+  for (let z = 133.7; z < 140.9; z += 1.8) B.box([-204.3, Y + 0.12, z - 0.02], [-204.18, Y + 0.24, z + 0.02], BRASS, { step: 1, faces: '-x' });
+  for (const z of [135.4, 136.2, 137.0]) { B.box([-203.7, Y + 1.1, z - 0.03], [-203.64, Y + 1.38, z + 0.03], BRASS, { step: 1 }); B.box([-203.76, Y + 1.34, z - 0.03], [-203.52, Y + 1.4, z + 0.03], BRASS, { step: 1 }); } // taps
   for (const [x, z] of STOOLS) { // stools: a seat on a post and a foot ring
-    B.cyl(x, z, Y + 0.7, Y + 0.78, 0.23, 0.23, W, { seg: 12, mat: 'leather' });
-    B.cyl(x, z, Y, Y + 0.7, 0.03, 0.03, BRASS, { seg: 8, cap: false, mat: 'brass' });
-    B.cyl(x, z, Y + 0.05, Y + 0.09, 0.2, 0.2, BRASS, { seg: 10, cap: false, mat: 'brass' });
+    B.cyl(x, z, Y + 0.7, Y + 0.78, 0.23, 0.23, C(0x7a1f1f), { seg: 10 });
+    B.cyl(x, z, Y, Y + 0.7, 0.03, 0.03, BRASS, { seg: 6, cap: false });
+    B.cyl(x, z, Y + 0.05, Y + 0.09, 0.2, 0.2, BRASS, { seg: 8, cap: false });
   }
   // the back bar: a mirror, three shelves of bottles, a cabinet
-  B.box([x1 - 0.06, Y + 1.0, 132.5], [x1, Y + 2.5, 140.6], [0.8, 0.85, 0.82], { faces: '-x', step: 0.5, mat: 'mirror' });
-  B.box([x1 - 0.7, Y, 132.5], [x1 - 0.05, Y + 1.0, 140.6], W, { step: 0.5, mat: 'panel' });
-  B.box([x1 - 0.75, Y + 1.0, 132.5], [x1 - 0.02, Y + 1.04, 140.6], W, { step: 0.5, mat: 'top' });
-  B.box([x1 - 0.08, Y + 0.97, 132.44], [x1, Y + 2.56, 132.5], BRASS, { ...BR, faces: '+z-x' }); B.box([x1 - 0.08, Y + 0.97, 140.6], [x1, Y + 2.56, 140.66], BRASS, { ...BR, faces: '-z-x' });
+  B.box([x1 - 0.06, Y + 1.0, 132.5], [x1, Y + 2.5, 140.6], [0.5, 0.58, 0.56], { faces: '-x', step: 0.5 });
+  B.box([x1 - 0.7, Y, 132.5], [x1 - 0.05, Y + 1.0, 140.6], BARWOOD, { step: 0.5 });
+  B.box([x1 - 0.75, Y + 1.0, 132.5], [x1 - 0.02, Y + 1.04, 140.6], TOP, { step: 0.5 });
   const BOTTLES = [C(0xb8742a), C(0x2f6b3a), C(0x6fa9a0), C(0x9a1f24), C(0xd8c98a), C(0x3b5a96), C(0xa4642a)];
   for (const sy of [1.45, 1.9, 2.35]) {
-    B.box([x1 - 0.34, Y + sy - 0.03, 132.5], [x1 - 0.04, Y + sy, 140.6], wood(0x6b4426), { step: 1, mat: 'wood' });
+    B.box([x1 - 0.34, Y + sy - 0.03, 132.5], [x1 - 0.04, Y + sy, 140.6], WOOD, { step: 1 });
     for (let z = 132.75, n = 0; z < 140.4; z += 0.26, n++) {
       const col = BOTTLES[Math.floor(hash(n, sy * 10) * BOTTLES.length)], tall = 0.2 + hash(n, sy) * 0.1;
-      B.cyl(x1 - 0.2, z, Y + sy, Y + sy + tall, 0.045, 0.045, col, { seg: 8, mat: 'glass' });
-      B.cyl(x1 - 0.2, z, Y + sy + tall, Y + sy + tall + 0.1, 0.017, 0.017, col, { seg: 6, mat: 'glass' });
+      const k = col.map((v) => Math.min(1, v * 1.5 + 0.06)); // glass catches the lamps: a little extra
+      B.cyl(x1 - 0.2, z, Y + sy, Y + sy + tall, 0.045, 0.045, k, { seg: 6, emit: true });
+      B.cyl(x1 - 0.2, z, Y + sy + tall, Y + sy + tall + 0.1, 0.017, 0.017, k, { seg: 5, emit: true });
     }
   }
   // glasses on the counter
-  for (const z of [134.6, 138.2, 139.0]) B.cyl(-203.55, z, Y + 1.1, Y + 1.2, 0.035, 0.045, [0.8, 0.85, 0.85], { seg: 8, mat: 'glass' });
+  for (const z of [134.6, 138.2, 139.0]) B.cyl(-203.55, z, Y + 1.1, Y + 1.2, 0.035, 0.045, [0.8, 0.85, 0.85], { seg: 6, emit: true });
 
   // ---- tables, stools, the booth ----------------------------------------------------------------------------------
+  const TABLE = C(0x4a2e18);
   for (const [x, z] of TABLES) {
-    B.cyl(x, z, Y + 0.72, Y + 0.78, 0.45, 0.45, W, { seg: 14, mat: 'top' });
-    B.cyl(x, z, Y, Y + 0.72, 0.05, 0.05, BRASS, { seg: 8, cap: false, mat: 'brass' });
-    B.cyl(x, z, Y, Y + 0.04, 0.25, 0.25, BRASS, { seg: 10, mat: 'brass' });
-    B.cyl(x, z, Y + 0.78, Y + 0.84, 0.03, 0.02, [0.95, 0.75, 0.4], { seg: 6, emit: true, mat: 'emit' }); // a candle
+    B.cyl(x, z, Y + 0.72, Y + 0.78, 0.45, 0.45, TABLE, { seg: 10 });
+    B.cyl(x, z, Y, Y + 0.72, 0.05, 0.05, DARK, { seg: 6, cap: false });
+    B.cyl(x, z, Y, Y + 0.04, 0.25, 0.25, DARK, { seg: 8 });
+    B.cyl(x, z, Y + 0.78, Y + 0.84, 0.03, 0.02, [0.95, 0.75, 0.4], { seg: 5, emit: true }); // a candle
   }
   for (const [x, z] of TSTOOLS) {
-    B.cyl(x, z, Y + 0.42, Y + 0.48, 0.21, 0.21, W, { seg: 10, mat: 'leather' });
-    B.cyl(x, z, Y, Y + 0.42, 0.03, 0.03, BRASS, { seg: 6, cap: false, mat: 'brass' });
+    B.cyl(x, z, Y + 0.42, Y + 0.48, 0.21, 0.21, C(0x7a1f1f), { seg: 8 });
+    B.cyl(x, z, Y, Y + 0.42, 0.03, 0.03, BRASS, { seg: 5, cap: false });
   }
-  const LD = { mat: 'leather', step: 0.5 };
-  B.box([-212.4, Y + 0.05, 140.15], [-208.4, Y + 0.46, z1], DFC, { step: 1, mat: 'wood' }); // the booth: a bench along the wall
-  B.box([-212.4, Y + 0.46, 140.15], [-208.4, Y + 0.56, z1 - 0.28], W, LD);
-  B.box([-212.4, Y + 0.56, z1 - 0.28], [-208.4, Y + 1.3, z1], W, LD);
-  B.box([-212.4, Y + 1.3, z1 - 0.3], [-208.4, Y + 1.36, z1], DFC, { step: 1, mat: 'wood' });
-  B.box([-212.0, Y + 0.72, 138.9], [-208.8, Y + 0.78, 139.75], W, { step: 0.4, mat: 'top' });
-  for (const x of [-211.2, -209.6]) B.box([x - 0.04, Y, 139.2], [x + 0.04, Y + 0.72, 139.45], DFC, { step: 1, mat: 'wood' });
+  const LEATHER = C(0x6a1c1c);
+  B.box([-212.4, Y + 0.05, 140.15], [-208.4, Y + 0.46, z1], DARK, { step: 1 }); // the booth: a bench along the wall
+  B.box([-212.4, Y + 0.46, 140.15], [-208.4, Y + 0.56, z1 - 0.28], LEATHER, { step: 0.5 });
+  B.box([-212.4, Y + 0.56, z1 - 0.28], [-208.4, Y + 1.3, z1], LEATHER, { step: 0.5 });
+  B.box([-212.4, Y + 1.3, z1 - 0.3], [-208.4, Y + 1.36, z1], DARK, { step: 1 });
+  B.box([-212.0, Y + 0.72, 138.9], [-208.8, Y + 0.78, 139.75], TABLE, { step: 0.4 });
+  for (const x of [-211.2, -209.6]) B.box([x - 0.04, Y, 139.2], [x + 0.04, Y + 0.72, 139.45], DARK, { step: 1 });
   for (const x0c of [-212.2, -209.2]) { // two chairs across the table
-    B.box([x0c, Y + 0.42, 137.85], [x0c + 0.6, Y + 0.5, 138.45], W, LD);
-    B.box([x0c, Y, 137.85], [x0c + 0.06, Y + 0.42, 137.91], DFC, { step: 1, mat: 'wood' }); B.box([x0c + 0.54, Y, 137.85], [x0c + 0.6, Y + 0.42, 137.91], DFC, { step: 1, mat: 'wood' });
-    B.box([x0c, Y + 0.5, 137.85], [x0c + 0.6, Y + 1.0, 137.92], W, LD);
+    B.box([x0c, Y + 0.42, 137.85], [x0c + 0.6, Y + 0.5, 138.45], LEATHER, { step: 0.5 });
+    B.box([x0c, Y, 137.85], [x0c + 0.06, Y + 0.42, 137.91], DARK, { step: 1 }); B.box([x0c + 0.54, Y, 137.85], [x0c + 0.6, Y + 0.42, 137.91], DARK, { step: 1 });
+    B.box([x0c, Y + 0.5, 137.85], [x0c + 0.6, Y + 1.0, 137.92], LEATHER, { step: 0.5 });
   }
   // lamps hung from the beams: three over the bar, the green one over the booth
   const lamp = (x, z, y, shade, bulb) => {
-    B.box([x - 0.008, y, z - 0.008], [x + 0.008, Y + H - 0.28, z + 0.008], DARK, { step: 1, faces: '+x+z', mat: 'paint' });
-    B.cyl(x, z, y, y + 0.22, 0.26, 0.05, shade, { seg: 12, cap: true, mat: 'paint' });
-    B.cyl(x, z, y - 0.03, y + 0.02, 0.07, 0.04, bulb, { seg: 8, emit: true, mat: 'emit' });
+    B.box([x - 0.008, y, z - 0.008], [x + 0.008, Y + H - 0.28, z + 0.008], DARK, { step: 1, faces: '+x+z' });
+    B.cyl(x, z, y, y + 0.22, 0.26, 0.05, shade, { seg: 10, cap: true });
+    B.cyl(x, z, y - 0.03, y + 0.02, 0.07, 0.04, bulb, { seg: 6, emit: true });
   };
-  for (const z of [134.6, 136.5, 138.4]) lamp(-204.9, z, Y + 2.1, C(0x1a2a22), [3.0, 2.2, 1.2]);
-  lamp(-210.4, 139.3, Y + 1.65, C(0x1f5a3a), [2.4, 3.0, 1.4]); // the booth lamp
+  for (const z of [134.6, 136.5, 138.4]) lamp(-204.9, z, Y + 2.1, C(0x1a2a22), [1.5, 1.1, 0.6]);
+  lamp(-210.4, 139.3, Y + 1.65, C(0x1f5a3a), [1.4, 1.5, 0.8]); // the booth lamp
 
   // ---- the jukebox, the office door, the phone, pictures -------------------------------------------------------------
   const JB = C(0x4a1a2a);
-  B.box([-206.6, Y, 140.9], [-205.4, Y + 1.35, z1], JB, { step: 0.4, mat: 'paint' });
-  B.cyl(-206.0, 141.0, Y + 1.35, Y + 1.35 + 0.01, 0.6, 0.6, JB, { seg: 6, cap: false, mat: 'paint' });
-  B.box([-206.5, Y + 1.0, 140.86], [-205.5, Y + 1.5, 140.9], [1.8, 0.9, 0.25], { faces: '-z', emit: true, step: 1, mat: 'emit' }); // the amber window
-  B.box([-206.5, Y + 0.45, 140.86], [-205.5, Y + 0.95, 140.9], [0.15, 0.7, 0.8], { faces: '-z', emit: true, step: 1, mat: 'emit' });
-  B.box([-206.55, Y + 1.5, 140.88], [-205.45, Y + 1.56, 140.92], [1.2, 0.3, 0.7], { faces: '-z', emit: true, step: 1, mat: 'emit' });
-  B.box([-203.5, Y, z0 + 0.02], [-202.0, Y + 2.15, z0 + 0.08], W, { faces: '+z', step: 0.4, mat: 'panel' }); // the back office door
-  B.box([-203.6, Y, z0], [-203.5, Y + 2.25, z0 + 0.12], DFC, { faces: '+z+x', step: 1, mat: 'wood' }); B.box([-202.0, Y, z0], [-201.9, Y + 2.25, z0 + 0.12], DFC, { faces: '+z-x', step: 1, mat: 'wood' });
-  B.box([-203.6, Y + 2.15, z0], [-201.9, Y + 2.25, z0 + 0.12], DFC, { faces: '+z-y', step: 1, mat: 'wood' });
-  B.box([-203.28, Y + 1.3, z0 + 0.08], [-202.22, Y + 1.9, z0 + 0.1], [0.55, 0.7, 0.5], { faces: '+z', emit: true, step: 1, mat: 'emit' }); // frosted glass
-  B.box([-202.25, Y + 1.0, z0 + 0.08], [-202.15, Y + 1.04, z0 + 0.2], BRASS, BR); // handle
-  B.box([-203.0, Y + 1.98, z0 + 0.08], [-202.5, Y + 2.08, z0 + 0.1], BRASS, { ...BR, faces: '+z' }); // OFFICE plate
+  B.box([-206.6, Y, 140.9], [-205.4, Y + 1.35, z1], JB, { step: 0.4 });
+  B.cyl(-206.0, 141.0, Y + 1.35, Y + 1.35 + 0.01, 0.6, 0.6, JB, { seg: 3, cap: false });
+  B.box([-206.5, Y + 1.0, 140.86], [-205.5, Y + 1.5, 140.9], [1.5, 0.75, 0.2], { faces: '-z', emit: true, step: 1 }); // the amber window
+  B.box([-206.5, Y + 0.45, 140.86], [-205.5, Y + 0.95, 140.9], [0.15, 0.7, 0.8], { faces: '-z', emit: true, step: 1 });
+  B.box([-206.55, Y + 1.5, 140.88], [-205.45, Y + 1.56, 140.92], [1.2, 0.3, 0.7], { faces: '-z', emit: true, step: 1 });
+  const DOORC = C(0x3b2415);
+  B.box([-203.5, Y, z0 + 0.02], [-202.0, Y + 2.15, z0 + 0.08], DOORC, { faces: '+z', step: 0.4 }); // the back office door
+  B.box([-203.6, Y, z0], [-203.5, Y + 2.25, z0 + 0.12], DARK, { faces: '+z+x', step: 1 }); B.box([-202.0, Y, z0], [-201.9, Y + 2.25, z0 + 0.12], DARK, { faces: '+z-x', step: 1 });
+  B.box([-203.6, Y + 2.15, z0], [-201.9, Y + 2.25, z0 + 0.12], DARK, { faces: '+z-y', step: 1 });
+  B.box([-203.28, Y + 1.3, z0 + 0.08], [-202.22, Y + 1.9, z0 + 0.1], [0.45, 0.55, 0.4], { faces: '+z', emit: true, step: 1 }); // frosted glass
+  B.box([-202.25, Y + 1.0, z0 + 0.08], [-202.15, Y + 1.04, z0 + 0.2], BRASS, { step: 1 }); // handle
+  B.box([-203.0, Y + 1.98, z0 + 0.08], [-202.5, Y + 2.08, z0 + 0.1], BRASS, { faces: '+z', step: 1 }); // OFFICE plate
   // the office phone on the wall: a black box with a handset and a dial
-  B.box([-205.5, Y + 1.25, z0], [-204.95, Y + 1.7, z0 + 0.12], [0.05, 0.05, 0.06], { faces: '+z+x-x+y', step: 1, mat: 'paint' });
-  B.box([-205.58, Y + 1.38, z0 + 0.1], [-205.48, Y + 1.7, z0 + 0.17], [0.03, 0.03, 0.04], { faces: '+z+x-x+y', step: 1, mat: 'paint' });
-  B.cyl(-205.22, z0 + 0.12, Y + 1.43, Y + 1.46, 0.07, 0.07, BRASS, { seg: 10, cap: false, mat: 'brass' });
+  B.box([-205.5, Y + 1.25, z0], [-204.95, Y + 1.7, z0 + 0.12], [0.05, 0.05, 0.06], { faces: '+z+x-x+y', step: 1 });
+  B.box([-205.58, Y + 1.38, z0 + 0.1], [-205.48, Y + 1.7, z0 + 0.17], [0.03, 0.03, 0.04], { faces: '+z+x-x+y', step: 1 });
+  B.cyl(-205.22, z0 + 0.12, Y + 1.43, Y + 1.46, 0.07, 0.07, [0.9, 0.82, 0.55], { seg: 8, cap: false });
   for (const [px, pz, pw, ph, side, art] of [[-208, z0, 1.0, 0.7, 'n', 0x3a5a6a], [-211.3, z0, 0.7, 0.9, 'n', 0x7a5a2a], [-206.0, z0, 0.6, 0.5, 'n', 0x4a6a3a], [x0, 133.2, 0.7, 0.55, 'w', 0x8a3a3a], [x0, 140.0, 0.6, 0.8, 'w', 0x2a4a7a]]) {
     const cx = px, cz = pz, y = Y + 1.55;
-    if (side === 'n') { B.box([cx - pw / 2 - 0.05, y - 0.05, cz], [cx + pw / 2 + 0.05, y + ph + 0.05, cz + 0.06], BRASS, { ...BR, faces: '+z' }); B.box([cx - pw / 2, y, cz + 0.06], [cx + pw / 2, y + ph, cz + 0.07], C(art), { faces: '+z', step: 1, mat: 'paint' }); }
-    else { B.box([cx, y - 0.05, cz - pw / 2 - 0.05], [cx + 0.06, y + ph + 0.05, cz + pw / 2 + 0.05], BRASS, { ...BR, faces: '+x' }); B.box([cx + 0.06, y, cz - pw / 2], [cx + 0.07, y + ph, cz + pw / 2], C(art), { faces: '+x', step: 1, mat: 'paint' }); }
+    if (side === 'n') { B.box([cx - pw / 2 - 0.05, y - 0.05, cz], [cx + pw / 2 + 0.05, y + ph + 0.05, cz + 0.06], BRASS, { faces: '+z', step: 1 }); B.box([cx - pw / 2, y, cz + 0.06], [cx + pw / 2, y + ph, cz + 0.07], C(art), { faces: '+z', step: 1 }); }
+    else { B.box([cx, y - 0.05, cz - pw / 2 - 0.05], [cx + 0.06, y + ph + 0.05, cz + pw / 2 + 0.05], BRASS, { faces: '+x', step: 1 }); B.box([cx + 0.06, y, cz - pw / 2], [cx + 0.07, y + ph, cz + pw / 2], C(art), { faces: '+x', step: 1 }); }
   }
 
-  // ---- materials: Poly Haven CC0 sets in assets/pbr/<name>/ (credited in CREDITS.md), world-metre UVs ------------------
-  const lowTier = QUALITY === 'low';
-  const texSet = (name, tile, mat = {}, Mat = THREE.MeshStandardNodeMaterial) => {
-    const map = pbrTexture(name, 'color'), nm = pbrTexture(name, 'normal'), rm = pbrTexture(name, 'rough');
-    for (const t of [map, nm, rm]) t.repeat.set(1 / tile, 1 / tile);
-    return new Mat({ vertexColors: true, map, normalMap: lowTier ? null : nm, roughnessMap: rm, metalness: 0, roughness: 1, ...mat });
-  };
-  const mats = {
-    floor: texSet('floorboards', 1.6, { color: new THREE.Color(1.5, 1.05, 0.75) }),
-    panel: texSet('panelling', 1.0, { color: new THREE.Color(1.5, 1.35, 1.2) }),
-    paper: texSet('wallpaper', 1.2, { color: new THREE.Color(0.8, 0.8, 0.8) }),
-    ceil: texSet('plaster', 1.5, { color: new THREE.Color(0.5, 0.35, 0.26) }),
-    wood: texSet('bartop', 0.8, { color: new THREE.Color(1.3, 1.1, 0.95) }),
-    top: texSet('bartop', 0.8, { color: new THREE.Color(1.5, 1.2, 1.0), clearcoat: 1, clearcoatRoughness: 0.06 }, THREE.MeshPhysicalNodeMaterial),
-    leather: texSet('leather', 0.5, { color: new THREE.Color(1.1, 0.9, 0.9) }),
-    brass: new THREE.MeshStandardNodeMaterial({ vertexColors: true, metalness: 1, roughness: 0.26 }),
-    paint: new THREE.MeshStandardNodeMaterial({ vertexColors: true, metalness: 0, roughness: 0.6 }),
-    glass: new THREE.MeshPhysicalNodeMaterial({ vertexColors: true, metalness: 0, roughness: 0.04, ior: 1.5, transparent: true, opacity: 0.8, color: new THREE.Color(0.7, 0.7, 0.7) }),
-    mirror: new THREE.MeshStandardNodeMaterial({ vertexColors: true, metalness: 1, roughness: 0.05 }),
-    emit: new THREE.MeshBasicNodeMaterial({ vertexColors: true, fog: false })
-  };
-  mats.glass.emissiveNode = vertexColor().mul(0.75); // (so the bottles still read in the dark)
-  const CAST = new Set(['panel', 'wood', 'top', 'leather', 'brass', 'paint']);
-  const roomMesh = new THREE.Group(); // (the room: one mesh per material, drawn only while the player is inside)
+  const roomMat = new THREE.MeshBasicNodeMaterial({ vertexColors: true, fog: false });
+  const roomMesh = new THREE.Mesh(B.geometry(), roomMat);
+  roomMat.color.setScalar(1.8); // (a gain on the baked light)
   roomMesh.name = 'QuietRoom';
-  for (const [name, mat] of Object.entries(mats)) {
-    const me = new THREE.Mesh(B.geometry(name), mat);
-    me.name = 'QuietRoom_' + name;
-    me.frustumCulled = false;
-    me.castShadow = CAST.has(name);
-    me.receiveShadow = name !== 'emit' && name !== 'glass';
-    roomMesh.add(me);
-  }
+  roomMesh.frustumCulled = false;
   // the neon over the back bar, and the street sign on the outside
   const neonTex = signTexture('QUIET ROOM', { fg: '#ff5a9a', bg: '#000', glow: 18, font: '700 78px "Playfair Display", Georgia, serif', w: 640, h: 160 });
   const neon = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.6), new THREE.MeshBasicNodeMaterial({ map: neonTex, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false }));
   neon.position.set(x1 - 0.04, Y + 2.78, 136.5);
   neon.rotation.y = -Math.PI / 2;
   neon.frustumCulled = false;
-
-  // ---- the real lights (only while the player is inside) ----------------------------------------------------------------
-  const roomLights = [];
-  const roomLightGroup = new THREE.Group();
-  roomLightGroup.name = 'QuietRoomLights';
-  const addLight = (L, name) => { L.name = 'QuietRoomLight_' + name; L.visible = false; roomLights.push(L); roomLightGroup.add(L); return L; };
-  for (const [i, z] of [134.6, 136.5, 138.4].entries()) { // the pendants: spots from just under each shade; the middle one casts a shadow
-    const s = addLight(new THREE.SpotLight(0xffa955, LIGHT.pendant, 8, 1.05, 0.75, 2), 'pendant' + i);
-    s.position.set(-204.9, Y + 2.04, z);
-    s.target.position.set(-204.9, Y, z);
-    if (i === 1 && Q.shadows && !location.search.includes("noshadow")) { s.castShadow = true; s.shadow.mapSize.set(1024, 1024); s.shadow.camera.near = 0.1; s.shadow.camera.far = 4; s.shadow.bias = -0.0004; s.shadow.normalBias = 0.02; }
-    roomLightGroup.add(s.target);
-  }
-  { // the booth lamp: a spot down from under its green shade (a point light washed the ceiling green)
-    const b = addLight(new THREE.SpotLight(0xf2e2a8, LIGHT.booth, 5, 1.0, 0.8, 2), 'booth');
-    b.position.set(-210.4, Y + 1.6, 139.3); b.target.position.set(-210.4, Y, 139.3); roomLightGroup.add(b.target);
-  }
-  // a soft warm fill over the middle of the room, so the walls and floor read between the pools of lamp light
-  addLight(new THREE.PointLight(0xffc890, LIGHT.fill, 9, 1.4), 'fill').position.set(-209.0, Y + 2.8, 136.5);
-  addLight(new THREE.PointLight(0xffa040, LIGHT.backbar, 6, 2), 'backbar').position.set(-202.0, Y + 2.3, 136.5);
-  if (!lowTier) {
-    addLight(new THREE.PointLight(0xff4f90, LIGHT.neon, 5, 2), 'neon').position.set(x1 - 0.6, Y + 2.75, 136.5);
-    addLight(new THREE.PointLight(0xc050d0, LIGHT.jukebox, 3.5, 2), 'jukebox').position.set(-206.0, Y + 1.2, 140.4);
-  }
 
   // ---- the street door, outside ----------------------------------------------------------------------------------------
   const groundY = cm.getGroundHeight(STAND_OUT.x, STAND_OUT.z, 'person') ?? 0.22;
@@ -421,7 +354,7 @@ export function createInteriors({ scene, controllerManager, cameraSystem, lighti
 
   const group = new THREE.Group();
   group.name = 'Interiors';
-  group.add(roomMesh, neon, outMesh, sign, signBack, glow, roomLightGroup);
+  group.add(roomMesh, neon, outMesh, sign, signBack, glow);
   // ---- the doors (js/door-scene.js): pulled open on to the street, and into the room from inside ----------------------
   const WOODDOOR = { frame: 0x3a2314, panel: 0x3a2314, glass: 0xffa04a, glassFrom: 0.95, glassTo: 2.25, handle: 0xd2a24a, thick: 0.05 };
   const outDoor = makeSwingDoor({ hinge: { x: FX - 0.03, y: GY, z: DZ - 0.78 }, t: { x: 0, z: 1 }, n: { x: -1, z: 0 }, w: 1.56, h: 2.45, style: WOODDOOR });
@@ -467,30 +400,6 @@ body.in-room #minimap-card { display: none; }
   elFade.className = 'in-fade';
   document.body.append(elFade);
 
-  // ---- the room's environment map: a warm, simple room (PMREM, built once on the first visit) for the metal and glass ----
-  let roomEnv = null;
-  function ensureEnv() {
-    const pm = lightingSystem?.pmremGenerator;
-    if (roomEnv || !pm) return;
-    const es = new THREE.Scene();
-    const face = (c) => new THREE.MeshBasicNodeMaterial({ color: new THREE.Color(...c), side: THREE.BackSide });
-    const wallC = [0.3, 0.07, 0.06];
-    const box = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, H, z1 - z0), [face(wallC), face(wallC), face([0.05, 0.035, 0.03]), face([0.1, 0.06, 0.035]), face(wallC), face(wallC)]);
-    box.position.set(0, H / 2 - 1.3, 0); // (the room's centre is the origin: the same axes as the real room)
-    es.add(box);
-    const glow = (w, hh, px, py, pz, ry, c) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, hh), new THREE.MeshBasicNodeMaterial({ color: new THREE.Color(...c), side: THREE.DoubleSide })); m.position.set(px - (x0 + x1) / 2, py - Y - 1.3, pz - (z0 + z1) / 2); m.rotation.y = ry; es.add(m); };
-    for (const z of [134.6, 136.5, 138.4]) glow(0.7, 0.7, -204.9, Y + 2.0, z, 0, [14, 8, 3]); // the pendants
-    glow(0.6, 0.12, -205.0, Y + 1.0, 136.5, 0, [0, 0, 0]);
-    glow(1.8, 1.0, x1 - 0.1, Y + 1.8, 136.5, Math.PI / 2, [5, 3, 1.4]); // the back bar's glow
-    glow(2.0, 0.3, x1 - 0.1, Y + 2.8, 136.5, Math.PI / 2, [9, 1.5, 4]); // the neon
-    glow(1.0, 2.0, x0 + 0.1, Y + 1.1, 136.5, Math.PI / 2, [1.6, 2.0, 3.2]); // the street door
-    glow(1.0, 1.0, -206.0, Y + 1.0, z1 - 0.1, 0, [4, 2, 0.6]); // the jukebox
-    roomEnv = pm.fromScene(es, 0.02);
-    mats.mirror.envMap = roomEnv.texture; mats.mirror.envMapIntensity = 1.3; mats.mirror.needsUpdate = true;
-    for (const k of ['brass', 'glass', 'top']) { mats[k].envMap = roomEnv.texture; mats[k].needsUpdate = true; }
-    mats.brass.envMapIntensity = 1.2;
-  }
-
   // ---- state -------------------------------------------------------------------------------------------------------------------
   let fade = null; // { to: 'in' | 'out', t, moved }
   let promptFor = '';
@@ -522,19 +431,14 @@ body.in-room #minimap-card { display: none; }
         saved.on = true;
         saved.sun = L.sunLight.intensity; saved.hemi = L.hemiLight.intensity;
         saved.sky = L.hemiLight.color.getHex(); saved.ground = L.hemiLight.groundColor.getHex();
-        saved.env = scene.environmentIntensity; saved.envTex = scene.environment; saved.rain = !!L.rain?.visible; saved.preset = L.activePresetId;
+        saved.env = scene.environmentIntensity; saved.rain = !!L.rain?.visible; saved.preset = L.activePresetId;
       }
       L.sunLight.intensity = 0;
-      L.hemiLight.color.setHex(0xffe2b8); L.hemiLight.groundColor.setHex(0x9a7a5a); L.hemiLight.intensity = INDOOR.hemi;
-      if (!location.search.includes("noenv")) ensureEnv();
-      if (roomEnv) scene.environment = roomEnv.texture;
-      scene.environmentIntensity = INDOOR.env;
-      for (const l of roomLights) l.visible = true;
+      L.hemiLight.color.setHex(0xffe2b8); L.hemiLight.groundColor.setHex(0x9a7a5a); L.hemiLight.intensity = 3.0;
+      scene.environmentIntensity = 0.6;
       if (L.rain) L.rain.visible = false;
     } else if (saved.on) {
       saved.on = false;
-      for (const l of roomLights) l.visible = false;
-      if (saved.envTex !== undefined) scene.environment = saved.envTex;
       if (L.activePresetId !== saved.preset) L.applyPreset(L.activePresetId, true); // (the time of day changed while in here)
       else {
         L.sunLight.intensity = saved.sun; L.hemiLight.intensity = saved.hemi;
@@ -546,7 +450,7 @@ body.in-room #minimap-card { display: none; }
   }
 
   function setInside(v, { place = true } = {}) {
-    roomMesh.visible = neon.visible = !!v; if (!v) for (const l of roomLights) l.visible = false; // (never drawn from the street: it is unculled and ~16k triangles)
+    roomMesh.visible = neon.visible = !!v; // (never drawn from the street: it is unculled and ~16k triangles)
     if (v) {
       inside = true;
       document.body.classList.add('in-room');
