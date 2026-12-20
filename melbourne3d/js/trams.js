@@ -6,11 +6,16 @@ import { GEO } from './geodata.js';
 import { Q } from './quality.js';
 import { freewayClearance } from './freeway-footprint.js';
 import { groundIndexFor } from './ground-index.js';
+import { TRAM_TIMETABLE } from './tram-timetable.js';
 
 // Melbourne's trams (js/melbourne-geodata.js `trams` and `tramTracks`, from OpenStreetMap):
 // - the rails of every at-grade track, as pairs of steel strips set into the road, and the overhead wire above them;
 // - trams running the real routes (86, 96, 109, 11, 12, 30, 35, 48, 58, 70...), stopping about every 300 m and, at a
-//   terminus, turning onto the route's line in the other direction. The tram is the old game's model
+//   terminus, turning onto the route's line in the other direction. How many run on each route follows the real Yarra Trams
+//   timetable (js/tram-timetable.js, from the Transport Victoria GTFS Schedule, CC BY 4.0; built by
+//   tools/melbourne/build-tram-timetable.mjs): the headway for the day and hour (Melbourne's real clock, the game has none),
+//   route length / (running time incl. stops) / headway trams per line, spawned and retired at the line ends as it changes,
+//   none late at night, stopping at the route's real stops. The tram is the old game's model
 //   (models/custom/tram.json, made in Blender by tools/make_models.py), its parts merged by material into one
 //   instanced mesh each, so all the trams together cost a handful of draw calls.
 
@@ -20,7 +25,10 @@ const RAIL_Y = 0.022; // (1 cm over the road paint, js/road-paint.js, which is 0
 const WIRE_Y = 5.6;
 const CRUISE = 11; // m/s (40 km/h)
 const ACCEL = 1.1;
-const STOP_EVERY = 300;
+const STOP_EVERY = 300; // (a line with no timetable stops)
+const SNAP = 15; // a timetable stop counts as on a line within this far (m)
+const RETARGET = 5; // s between recounting how many trams each line should have
+const SPAWN_GAP = 3; // s between two trams entering
 const DWELL = 7;
 // A tram looks down its track: anyone (or any car) within this far of its front, near the rails, and it brakes to a
 // stop until they're clear
@@ -151,6 +159,20 @@ class Line {
     for (let i = 1; i < this.pts.length; i++) this.cum.push(this.cum[i - 1] + this.pts[i].distanceTo(this.pts[i - 1]));
     this.length = this.cum[this.cum.length - 1];
     this.next = null; // the line a tram carries on along at the end of this one
+    this.stops = []; // { name, s, x, z } along the line, in running order
+    this.dir = 0; // which GTFS direction this line runs
+    this.target = 0; this.count = 0; this.hw = 0; this.T = 1;
+  }
+  /** The distance along the line of the point nearest (x, z), and how far off it is */
+  project(x, z) {
+    let best = 1e9, bs = 0;
+    for (let i = 0; i + 1 < this.pts.length; i++) {
+      const a = this.pts[i], b = this.pts[i + 1], dx = b.x - a.x, dz = b.y - a.y, L2 = dx * dx + dz * dz || 1e-6;
+      const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.y) * dz) / L2));
+      const d = Math.hypot(x - a.x - dx * t, z - a.y - dz * t);
+      if (d < best) { best = d; bs = this.cum[i] + Math.sqrt(L2) * t; }
+    }
+    return { s: bs, d: best };
   }
   sample(s, out) {
     s = Math.max(0, Math.min(this.length, s));
@@ -191,14 +213,94 @@ export async function createTramSystem(scene) {
     console.warn('[trams] model failed to load', e);
   }
   const maxTrams = { low: 14, medium: 26, high: 40 }[Q.cars >= 200 ? 'high' : Q.cars >= 130 ? 'medium' : 'low'];
-  const spacing = Q.cars >= 200 ? 650 : Q.cars >= 130 ? 900 : 1400;
-  const trams = [];
+
+  // The real stops on each line, its direction (read from the order of direction 0's stops along it), and how long a trip
+  // along it takes (running between the stops at CRUISE with its pull-away and braking, plus the dwell at each)
   for (const l of lines) {
-    const n = Math.max(1, Math.floor(l.length / spacing));
-    for (let k = 0; k < n && trams.length < maxTrams * 2; k++) trams.push({ line: l, s: (k + 0.37) * (l.length / n), v: CRUISE * 0.5, dwell: 0 });
+    const tt = TRAM_TIMETABLE[l.ref];
+    if (tt) {
+      let asc = 0, desc = 0, last = null;
+      const found = [];
+      tt.stops.forEach(([name, x, z], i) => {
+        const pr = l.project(x, z);
+        if (pr.d > SNAP) return;
+        found.push({ name, s: pr.s, x, z });
+        if (i < tt.n0) { if (last !== null) { if (pr.s > last + 5) asc++; else if (pr.s < last - 5) desc++; } last = pr.s; }
+      });
+      l.dir = asc >= desc ? 0 : 1;
+      found.sort((p, q) => p.s - q.s);
+      for (const f of found) if (!l.stops.length || f.s - l.stops[l.stops.length - 1].s > 70) l.stops.push(f);
+    }
+    if (l.stops.length < 2) { // no timetable (or none on this line): a stop every STOP_EVERY
+      l.stops = [];
+      for (let s = STOP_EVERY; s < l.length - 20; s += STOP_EVERY) { const p = l.sample(s, new THREE.Vector2()); l.stops.push({ name: '', s, x: p.x, z: p.y }); }
+    }
+    let T = 0, prev = 0;
+    for (const st of [...l.stops.map((q) => q.s), l.length]) { T += (st - prev) / CRUISE + 6.6 + DWELL; prev = st; }
+    l.T = T;
   }
-  // keep an even spread when there are more slots than the quality allows
-  while (trams.length > maxTrams) trams.splice(Math.floor(Math.random() * trams.length), 1);
+  const lineHw = (l, clock) => {
+    const tt = TRAM_TIMETABLE[l.ref];
+    if (!tt) return 0;
+    const day = tt.hw[clock.day];
+    const d = day[l.dir].some((v) => v) ? l.dir : 1 - l.dir; // (a loop like the City Circle only has one direction)
+    return day[d][clock.hour] || 0;
+  };
+
+  // Melbourne's clock: the game has no day or hour of its own. { day: wk|fri|sat|sun, hour: 0..28 }, where the small hours
+  // (before 5 am) are the night before's 24..28, as the timetable has them
+  let clockOverride = null;
+  const DAYKEY = ['sun', 'wk', 'wk', 'wk', 'wk', 'fri', 'sat'];
+  function melbClock() {
+    if (clockOverride) return clockOverride;
+    const f = new Intl.DateTimeFormat('en-AU', { timeZone: 'Australia/Melbourne', weekday: 'short', hour: '2-digit', hourCycle: 'h23' }).formatToParts(new Date());
+    const wd = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(f.find((p) => p.type === 'weekday').value);
+    return clockFor(wd, +f.find((p) => p.type === 'hour').value);
+  }
+  function clockFor(wd, h) { return h < 5 ? { day: DAYKEY[(wd + 6) % 7], hour: h + 24 } : { day: DAYKEY[wd], hour: h }; }
+
+  const trams = [];
+  for (let k = 0; k < maxTrams; k++) trams.push({ line: null, active: false, s: 0, v: 0, dwell: 0, stop: 0 });
+  let camX = 0, camZ = 0;
+  const lineDist = (l) => { let d = 1e18; for (let i = 0; i < l.pts.length; i += 6) d = Math.min(d, (l.pts[i].x - camX) ** 2 + (l.pts[i].y - camZ) ** 2); return d; };
+  const stopIndex = (t) => { const st = t.line.stops; let i = 0; while (i < st.length && st[i].s <= t.s + 0.5) i++; return i; };
+  function retarget(clock) {
+    for (const l of lines) { l.hw = lineHw(l, clock); l.count = 0; l.target = 0; }
+    for (const t of trams) if (t.active) t.line.count++;
+    // how many each line wants (running time / headway); when the quality's cap is short, every line gets its share of the
+    // cap, the spare trams going to the lines nearest the camera
+    const want = lines.map((l) => (l.hw ? l.T / (l.hw * 60) : 0));
+    const W = want.reduce((x, y) => x + y, 0);
+    const f = W > maxTrams ? maxTrams / W : 1;
+    const order = lines.map((l, i) => ({ i, d: lineDist(l) })).sort((p, q) => p.d - q.d).map((e) => e.i);
+    let left = maxTrams;
+    const frac = [];
+    for (const i of order) {
+      const w = want[i] * f;
+      lines[i].target = Math.floor(w); left -= lines[i].target;
+      if (w >= 0.3) frac.push([i, w - Math.floor(w) + (Math.floor(w) === 0 ? 0.5 : 0)]); // (a line with a tram or two a trip gets one before another gets a second)
+    }
+    frac.sort((p, q) => q[1] - p[1]);
+    let extra = Math.min(left, Math.round(want.reduce((x, y, i) => x + y * f - lines[i].target, 0)));
+    for (const [i] of frac) { if (extra <= 0) break; lines[i].target++; extra--; }
+  }
+  function spawn(l, s) {
+    const t = trams.find((q) => !q.active);
+    if (!t) return null;
+    t.active = true; t.line = l; t.s = s; t.v = 0; t.dwell = 0; t.stop = 0; t.ahead = Infinity;
+    t.stop = stopIndex(t);
+    l.count++;
+    return t;
+  }
+  function retire(t) { if (t.line) t.line.count--; t.active = false; t.line = null; t.m = null; t.cx = undefined; }
+  /** Put every line's trams on it at once (at the start, or when the clock is set by hand) */
+  function fill() {
+    for (const t of trams) if (t.active) retire(t);
+    retarget(melbClock());
+    for (const l of lines) for (let k = 0; k < l.target; k++) spawn(l, (k + 0.2 + Math.random() * 0.6) * (l.length / l.target));
+  }
+  fill();
+  let nextRetarget = RETARGET, nextSpawn = 0;
 
   const meshes = parts.map(({ material, geometry }) => {
     const m = new THREE.InstancedMesh(geometry, material, Math.max(1, trams.length));
@@ -246,7 +348,7 @@ export async function createTramSystem(scene) {
     for (const m of signMeshes) m.count = signs;
     if (cam) for (const m of meshes) m.visible = any && m.count > 0; // (an instanced mesh with no instances still costs a draw call; all shown at load for the shader precompile)
   }
-  trams.forEach((t, i) => place(i, t));
+  trams.forEach((t, i) => { if (t.active) place(i, t); });
   compact(null);
 
   // Is there someone or something on the track in the next LOOK metres ahead of tram t? Returns the distance, or Infinity
@@ -276,47 +378,102 @@ export async function createTramSystem(scene) {
   function update(dt, obstacles = null, cam = null) {
     if (!meshes.length) return;
     dt = Math.min(dt, 0.1);
+    if (cam) { camX = cam.x; camZ = cam.z; }
+    // the timetable: recount the trams each line should have, retire the surplus out of sight, let one more in now and then
+    if ((nextRetarget -= dt) <= 0) {
+      nextRetarget = RETARGET;
+      retarget(melbClock());
+      for (const t of trams) if (t.active && t.line.count > t.line.target && (t.cx - camX) ** 2 + (t.cz - camZ) ** 2 > 450 * 450) retire(t);
+    }
+    if ((nextSpawn -= dt) <= 0) {
+      nextSpawn = SPAWN_GAP;
+      for (const l of lines) {
+        if (l.count >= l.target) continue;
+        const p = l.pts[0];
+        if ((p.x - camX) ** 2 + (p.y - camZ) ** 2 < 150 * 150 || trams.some((t) => t.active && t.line === l && t.s < 120)) continue;
+        spawn(l, 0);
+        break;
+      }
+    }
     const obs = obstacles ? obstacles() : null;
     trams.forEach((t, i) => {
+      if (!t.active) return;
+      const line = t.line;
       if (t.dwell > 0) {
         t.dwell -= dt;
       } else {
         // brake for the next stop (and for anyone on the track ahead), dwell there, then pull away
-        const nextStop = (Math.floor(t.s / STOP_EVERY) + 1) * STOP_EVERY;
-        const toStop = Math.min(nextStop, t.line.length) - t.s;
+        const stop = line.stops[t.stop];
+        const nextStop = stop ? stop.s : line.length;
+        const toStop = Math.min(nextStop, line.length) - t.s;
         const ahead = (t.check = (t.check || 0) - dt) <= 0 ? (t.check = 0.25, t.ahead = blockedAhead(t, obs)) : t.ahead ?? Infinity;
         const room = Math.max(0, ahead - FRONT - 2.5);
         const vMax = Math.min(CRUISE, Math.sqrt(2 * ACCEL * Math.max(0, toStop)) + 0.3, ahead < Infinity ? Math.sqrt(2 * 2.5 * room) : Infinity);
         if (t.v > vMax) t.v = Math.max(vMax, t.v - 3.5 * dt); // the brakes are firmer than the pull-away
         t.v = Math.min(vMax, t.v + ACCEL * dt);
         t.s += t.v * dt;
-        if (toStop < 0.4 && t.s < t.line.length - 1) {
+        if (stop && toStop < 0.4 && t.s < line.length - 1) {
           t.s = nextStop + 0.5;
           t.v = 0;
           t.dwell = DWELL;
+          t.stop++;
         }
       }
-      if (t.s >= t.line.length) {
-        const next = t.line.next;
-        t.line = next || t.line;
-        t.s = 0;
-        t.v = 0;
-        t.dwell = next ? DWELL * 2 : 0;
+      if (t.s >= line.length) {
+        const next = line.next || line;
+        // carry on along the next line unless it already has all it should (or the timetable has no trams now)
+        if (next.target > 0 && next.count - (next === line ? 1 : 0) <= next.target) {
+          if (next !== line) { line.count--; next.count++; }
+          t.line = next;
+          t.s = 0;
+          t.v = 0;
+          t.dwell = line.next ? DWELL * 2 : 0;
+          t.stop = stopIndex(t);
+        } else {
+          retire(t);
+          return;
+        }
       }
       place(i, t);
     });
+    for (const t of trams) if (!t.active) t.m = null;
     compact(cam);
   }
 
-  console.info(`[trams] ${lines.length} route lines (${new Set(lines.map((l) => l.ref)).size} routes), ${trams.length} trams, ${tracks.rails} rail pieces`);
+  console.info(`[trams] ${lines.length} route lines (${new Set(lines.map((l) => l.ref)).size} routes), up to ${maxTrams} trams (${trams.filter((t) => t.active).length} now), ${tracks.rails} rail pieces`);
   /** Each tram's footprint (centre, heading, half length and width, speed), near (x, z) */
   function footprints(x = 0, z = 0, r = Infinity) {
     const out = [];
     for (const t of trams) {
-      if (t.cx === undefined || Math.abs(t.cx - x) > r || Math.abs(t.cz - z) > r) continue;
+      if (!t.active || t.cx === undefined || Math.abs(t.cx - x) > r || Math.abs(t.cz - z) > r) continue;
       out.push({ key: t, kind: 'tram', x: t.cx, z: t.cz, yaw: t.yaw, halfL: TRAM_HALF_L, halfW: TRAM_HALF_W, speed: t.v, mass: 0 });
     }
     return out;
   }
-  return { group, update, trams, lines, footprints, settleRails: () => settleRails(scene) };
+  /** Hold the clock at a day (0 = Sunday .. 6 = Saturday) and hour (0..23), or let it follow Melbourne's again (no arguments); refills the lines */
+  function setClock(wd, h) {
+    clockOverride = wd === undefined || wd === null ? null : clockFor(wd, h);
+    fill();
+    for (let i = 0; i < trams.length; i++) if (trams[i].active) place(i, trams[i]);
+    compact(null);
+    return clockOverride || melbClock();
+  }
+  /** The timetable's state: the clock, each route's headway (minutes, per direction), how many trams run and where they stop next */
+  function debug() {
+    const clock = melbClock();
+    const routes = {};
+    for (const l of lines) {
+      const r = routes[l.ref] ||= { headway: [0, 0], lines: 0, target: 0, trams: 0, stops: TRAM_TIMETABLE[l.ref] ? TRAM_TIMETABLE[l.ref].stops.length : 0 };
+      r.headway[l.dir] = l.hw; r.lines++; r.target += l.target; r.trams += l.count;
+    }
+    const active = trams.filter((t) => t.active);
+    return {
+      clock, cap: maxTrams, total: active.length, routes,
+      trams: active.map((t) => ({ ref: t.line.ref, dir: t.line.dir, x: t.cx, z: t.cz, s: t.s, v: t.v, dwell: t.dwell,
+        stopped: t.dwell > 0, at: t.dwell > 0 ? t.line.stops[t.stop - 1]?.name ?? '' : null,
+        next: t.line.stops.slice(t.stop, t.stop + 2).map((q) => q.name) })),
+      lineStops: lines.map((l) => ({ ref: l.ref, dir: l.dir, stops: l.stops.map((q) => ({ name: q.name, x: q.x, z: q.z })) }))
+    };
+  }
+  return { group, update, trams, lines, footprints, setClock, debug, settleRails: () => settleRails(scene) };
 }

@@ -1089,6 +1089,7 @@ async function initApp() {
     });
     window.__city.solids = solids;
     window.__city.tramSystem = tramSystem;
+    window.__city.trams = tramSystem;
   }
   // what the player can vault, climb or stand on besides the static colliders (js/parkour.js): stopped traffic cars and buses and the
   // player's own parked car, as boxes with a height

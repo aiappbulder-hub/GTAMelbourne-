@@ -295,3 +295,7 @@ Not used: Highvale's facade atlas (`architecture/facades.png`, Japanese shop sig
 
 - **Open-Meteo** (https://open-meteo.com, weather data CC BY 4.0, free API, no key): the current Melbourne weather for Live Melbourne weather (`js/live-weather.js`). Only the data is used; no code.
 - **City of Melbourne Open Data**: Public artworks, fountains and monuments; Public memorials and sculptures (https://data.melbourne.vic.gov.au, CC BY 4.0). Names, artists, years and locations of the public artworks placed by `js/artworks.js` (data built by `tools/melbourne/build-artworks.mjs` into `js/artworks-data.js`). Sculptures are simplified interpretations; artists retain rights to their works.
+
+## Tram timetable
+
+- Transport Victoria GTFS Schedule, CC BY 4.0 (https://opendata.transport.vic.gov.au/dataset/gtfs-schedule): the Yarra Trams headways and stop names/positions in js/tram-timetable.js (built by tools/melbourne/build-tram-timetable.mjs).
