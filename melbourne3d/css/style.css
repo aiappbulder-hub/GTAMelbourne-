@@ -1547,3 +1547,9 @@ body.touch-enabled .gp-gun .gp-icon { display: block; }
 .vp-text small { font-size: 11px; font-weight: 450; opacity: 0.68; line-height: 1.25; }
 .vp-card kbd { flex: none; }
 @media (max-width: 520px) { .vp-grid { grid-template-columns: 1fr; } .vp-card { min-height: 52px; } }
+
+/* Weather chooser (index.html #weather-popover) */
+.wx-pop { min-width: 300px; }
+.wx-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding: 0 2px; }
+.wx-btn { gap: 6px; padding: 6px 9px; }
+#mu-vol { width: 110px; }

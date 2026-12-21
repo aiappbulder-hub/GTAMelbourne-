@@ -49,7 +49,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   log('closest vertex of each route to the CBD:', ctr);
 
   // screenshots
-  await p.click('#time-midday').catch(() => {});
+  await p.evaluate(() => document.querySelector('#time-midday')?.click());
   await p.waitForTimeout(1500);
   const shot = async (idx, key, frac, file, back, side, height, look) => {
     const info = await p.evaluate(([idx, key, frac, back, side, height, look]) => {

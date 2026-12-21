@@ -416,8 +416,6 @@ async function initApp() {
   const weatherBtn = document.getElementById('btn-weather');
   const weatherLabel = document.getElementById('weather-label');
   if (!IS_MELBOURNE) { if (carCycleBtn) carCycleBtn.hidden = true; }
-  const nextWeather = () => { const name = lightingSystem.cycleWeather(); if (weatherLabel) weatherLabel.textContent = name; };
-  if (weatherBtn) weatherBtn.style.display = 'none'; // weather switching is off: always clear
   let vehiclePicker = null;
   if (carCycleBtn) carCycleBtn.addEventListener('click', () => vehiclePicker?.toggle());
   window.addEventListener('keydown', (e) => {
@@ -760,6 +758,7 @@ async function initApp() {
 
   timeButtons.forEach((btn) => {
     btn.addEventListener('click', () => {
+      closePopovers();
       if (weather.mode === 'live') { weather.withTime(() => selectTime(btn.getAttribute('data-time'))); return; } // Live Melbourne keeps its weather over the new time
       if (weather.owns) weather.set('realtime'); // picking a time of day by hand goes back to Real time
       selectTime(btn.getAttribute('data-time'));
@@ -1485,13 +1484,20 @@ async function initApp() {
       settings.onChange((k) => { if (k === 'highvaleLook') paint(); });
     }
   }
-  {
-    const sel = document.getElementById('weather-select');
-    if (sel) {
-      for (const [id, name] of weather.choices) sel.add(new Option(name, id));
-      sel.value = settings.str('weather');
-      sel.addEventListener('change', () => weather.set(sel.value));
-      settings.onChange((k, v) => { if (k === 'weather') sel.value = v; });
+  { // the Weather chooser: Live Melbourne, the presets and the times of day (the time buttons are wired with timeButtons above)
+    const list = document.getElementById('wx-list');
+    if (list) {
+      const btns = new Map();
+      for (const [id, name] of weather.choices) {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'pop-item wx-btn'; b.dataset.weather = id; b.id = `wx-${id}`;
+        const n = document.createElement('span'); n.className = 'pop-name'; n.textContent = name; b.append(n);
+        b.addEventListener('click', () => { weather.set(id); closePopovers(); });
+        list.append(b); btns.set(id, b);
+      }
+      const paint = () => { const cur = settings.str('weather'); for (const [id, b] of btns) b.classList.toggle('active', id === cur); };
+      paint();
+      settings.onChange((k) => { if (k === 'weather') paint(); });
     }
   }
   markInit('ui');

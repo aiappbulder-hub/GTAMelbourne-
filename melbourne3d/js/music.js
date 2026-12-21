@@ -4,12 +4,17 @@ import { sharedAudioContext, audioGestured } from "./audio-context.js";
 //  - Car radio: five invented stations, each its own procedural style (synthwave, lo-fi beat, driving rock, house,
 //    ambient) plus "Radio off". Each is a bar-by-bar step sequencer: synth drums, bass, chords and a lead, with sections
 //    and chord progressions that change every pass so it does not loop in an obvious four bars.
-//  - On foot: a quiet ambient bed; a tenser track with a wanted level or fighting on a job. Tracks cross-fade.
+//  - Music is for cars only: on foot there is no music bed and no tense track (only the world's own sound). A venue's own
+//    deck (api.venue) is the one exception.
+//  - Real tracks: each invented station plays a shuffled playlist of free-licensed files from assets/audio/radio/<station>/
+//    (Kevin MacLeod, CC BY 4.0; credits in melbourne3d/CREDITS.md) through an HTMLAudioElement routed into the music bus, so
+//    ducking and the volume setting apply. A file loads only when its station is tuned in; it pauses on leaving the car. If a
+//    station's files will not load, the synthesised station plays instead.
 //  - Behaviour: starts after a user gesture, ducks under dialogue and cut scenes, obeys a volume and mute setting
-//    (saved in localStorage, panel on the toolbar's note button), and pauses when the tab is hidden or the sound is muted.
+//    (saved in localStorage; the controls live in the Graphics panel), and pauses when the tab is hidden or the sound is muted.
 //  - Scheduling uses the audio clock with a look-ahead timer (not per-frame work). Each bar is queued about a second ahead.
 //
-// Keys: U = next radio station (Shift+U = previous) while in a car. window.__city.music exposes the state for checks.
+// Keys: U = next radio station (Shift+U = previous) while in a car; the mouse wheel steps stations in a car (js/gameplay.js). window.__city.music exposes the state for checks.
 
 const KEY = 'gta-melbourne3d-music';
 const mtof = (m) => 440 * 2 ** ((m - 69) / 12);
@@ -409,6 +414,17 @@ STYLES.foot.bar = STYLES.ambient.bar;
 export const RADIO = ['synthwave', 'lofi', 'rock', 'house', 'ambient'];
 export const STATION_NAMES = RADIO.map((id) => STYLES[id].name);
 
+// Real tracks per station (all Kevin MacLeod, incompetech.com, CC BY 4.0: credited in melbourne3d/CREDITS.md). Files live in
+// assets/audio/radio/<station>/<file>.mp3 (64 kbps). Not in the service worker's precache.
+export const TRACKS = {
+  synthwave: [['neon-laser-horizon', 'Neon Laser Horizon'], ['cyborg-ninja', 'Cyborg Ninja'], ['digital-lemonade', 'Digital Lemonade'], ['newer-wave', 'Newer Wave'], ['crypto', 'Crypto']],
+  lofi: [['dreamy-flashback', 'Dreamy Flashback'], ['lobby-time', 'Lobby Time'], ['local-forecast---elevator', 'Local Forecast - Elevator'], ['smooth-lovin', 'Smooth Lovin'], ['backbay-lounge', 'Backbay Lounge']],
+  rock: [['volatile-reaction', 'Volatile Reaction'], ['take-a-chance', 'Take a Chance'], ['rollin-at-5', "Rollin' at 5"], ['protofunk', 'Protofunk'], ['killers', 'Killers']],
+  house: [['funk-game-loop', 'Funk Game Loop'], ['electro-cabello', 'Electro Cabello'], ['backed-vibes-clean', 'Backed Vibes Clean'], ['edm-detection-mode', 'EDM Detection Mode'], ['mechanolith', 'Mechanolith']],
+  ambient: [['ethereal-relaxation', 'Ethereal Relaxation'], ['healing', 'Healing'], ['almost-in-f', 'Almost in F'], ['dreamlike', 'Dreamlike'], ['floating-cities', 'Floating Cities']]
+};
+const TRACK_URL = new URL('../../assets/audio/radio/', import.meta.url);
+
 // ---------------------------------------------------------------------------------------------------------------------
 // Engine: owns the effects chain and any number of cross-fading tracks, queues bars ahead of the audio clock
 // ---------------------------------------------------------------------------------------------------------------------
@@ -508,13 +524,6 @@ const CSS = `
   font: 600 14px/1.2 Inter, system-ui, sans-serif; letter-spacing: .02em; pointer-events: none; opacity: 0; transition: opacity .25s, transform .25s; white-space: nowrap; }
 .mu-toast.on { opacity: 1; transform: translate(-50%, 0); }
 .mu-toast small { opacity: .6; font-weight: 500; margin-left: 8px; }
-.mu-panel { position: fixed; z-index: 40; right: 12px; top: 56px; width: 220px; padding: 12px; border-radius: 12px; background: rgba(12,14,22,.94); color: #fff; font: 13px/1.4 Inter, system-ui, sans-serif;
-  box-shadow: 0 8px 28px rgba(0,0,0,.45); display: none; }
-.mu-panel.on { display: block; }
-.mu-panel h4 { margin: 0 0 8px; font-size: 13px; letter-spacing: .04em; }
-.mu-panel label { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
-.mu-panel input[type=range] { flex: 1; }
-.mu-panel button { margin-top: 6px; width: 100%; padding: 6px; border-radius: 8px; border: 1px solid rgba(255,255,255,.2); background: rgba(255,255,255,.08); color: #fff; font: inherit; cursor: pointer; }
 .mu-touch { position: fixed; right: 14px; top: 130px; z-index: 35; display: none; padding: 8px 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,.35); background: rgba(8,10,16,.7); color: #fff; font: 600 13px Inter, system-ui, sans-serif; }
 body.touch-enabled .mu-touch.car { display: block; }
 `;
@@ -560,23 +569,65 @@ export function createMusic({ audioSystem = null, controllerManager, voices = nu
   const wantedScene = () => {
     const mode = controllerManager?.activeMode;
     if (mode === 'car' && station !== null && station >= 0) return `radio:${station}`;
-    const tense = (wanted?.stars > 0) || (missionSystem?.onJob && (gameplay?.combat?.alive ?? 0) > 0);
-    // a venue's own music on foot (api.venue: a RADIO style, e.g. Arbory Afloat's deck plays house, js/arbory-afloat.js)
-    if (!tense && mode !== 'car' && api.venue && RADIO.includes(api.venue)) return `radio:${RADIO.indexOf(api.venue)}`;
-    return tense ? 'tense' : (mode === 'car' ? 'none' : 'foot');
+    // a venue's own deck on foot (api.venue: a RADIO style, e.g. Arbory Afloat plays house, js/arbory-afloat.js): synthesised, in place.
+    // Otherwise no music on foot at all (no bed, no tense track): only the world's sound.
+    if (mode !== 'car' && api.venue && RADIO.includes(api.venue)) return `venue:${RADIO.indexOf(api.venue)}`;
+    return 'none';
   };
-  function applyScene(next) {
-    if (next === scene) return;
+
+  // ---- real tracks: one audio element, routed through the music bus (fileG -> duckG -> master), one station at a time
+  let fileEl = null, fileG = null, fileStation = null, fileOrder = [], fileIdx = 0, fileFails = 0, usingFile = false;
+  const fileFailed = new Set();
+  const shuffled = (n) => { const a = [...Array(n).keys()]; for (let i = n - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  function ensureFile() {
+    if (fileEl) return true;
+    if (!ctx || typeof Audio === 'undefined') return false;
+    try {
+      const el = new Audio(); el.preload = 'none';
+      const node = ctx.createMediaElementSource(el);
+      fileG = ctx.createGain(); fileG.gain.value = 0.9;
+      node.connect(fileG).connect(duckG);
+      el.addEventListener('ended', () => { fileFails = 0; nextTrack(); });
+      el.addEventListener('error', onFileError);
+      fileEl = el;
+    } catch { fileEl = null; return false; }
+    return true;
+  }
+  const currentTrack = () => (usingFile && fileStation ? TRACKS[fileStation][fileOrder[fileIdx]] : null);
+  function loadTrack() {
+    const t = TRACKS[fileStation][fileOrder[fileIdx]];
+    fileEl.src = new URL(`${fileStation}/${t[0]}.mp3`, TRACK_URL).href;
+    fileEl.play().catch(() => { /* a blocked play() is retried by pump */ });
+  }
+  function nextTrack() { if (!usingFile || !fileStation) return; fileIdx = (fileIdx + 1) % fileOrder.length; loadTrack(); }
+  function onFileError() {
+    if (!usingFile || !fileStation) return;
+    if (++fileFails >= TRACKS[fileStation].length) { // nothing loads: this station falls back to the synthesised one
+      fileFailed.add(fileStation); stopFile(); applyScene(wantedScene(), true); return;
+    }
+    nextTrack();
+  }
+  function startFile(id) {
+    usingFile = true;
+    if (fileStation !== id) { fileStation = id; fileOrder = shuffled(TRACKS[id].length); fileIdx = 0; fileFails = 0; loadTrack(); }
+    else if (fileEl.paused) { if (fileEl.src) fileEl.play().catch(() => {}); else loadTrack(); }
+  }
+  function stopFile() { usingFile = false; if (fileEl && !fileEl.paused) fileEl.pause(); }
+  function applyScene(next, force = false) {
+    if (next === scene && !force) return;
     scene = next;
     if (!eng) return;
+    const id = next === 'none' ? null : RADIO[+next.slice(next.indexOf(':') + 1)];
+    if (id && next.startsWith('radio:') && TRACKS[id]?.length && !fileFailed.has(id) && ensureFile()) { eng.stopAll(0.6); startFile(id); return; }
+    stopFile();
     if (next === 'none') eng.stopAll(1.2);
-    else eng.startTrack(next.startsWith('radio:') ? RADIO[+next.slice(6)] : next, { fade: next.startsWith('radio') ? 0.8 : 2.5 });
+    else eng.startTrack(id, { fade: 0.8 });
   }
   function pump() {
     if (!ensure()) return;
     const mute = silent();
     // muting is a gain of 0, never a suspend: the context is shared, and suspending it would silence the voices and the city too
-    if (mute) { if (masterSet !== 0) { master.gain.setTargetAtTime(0, ctx.currentTime, 0.04); masterSet = 0; } return; }
+    if (mute) { if (masterSet !== 0) { master.gain.setTargetAtTime(0, ctx.currentTime, 0.04); masterSet = 0; } if (fileEl && !fileEl.paused) fileEl.pause(); return; }
     if (ctx.state !== 'running') { ctx.resume().catch(() => {}); return; }
     const mode = controllerManager?.activeMode;
     const nowCar = mode === 'car';
@@ -593,6 +644,7 @@ export function createMusic({ audioSystem = null, controllerManager, voices = nu
     if (target !== ducked) { ducked = target; duckG.gain.setTargetAtTime(target, ctx.currentTime, target < 1 ? 0.12 : 0.6); }
     const vol = (Number.isFinite(settings.volume) ? settings.volume : 0.7) * 0.9;
     if (vol !== masterSet) { masterSet = vol; master.gain.setTargetAtTime(vol, ctx.currentTime, 0.1); } // (only on a change: it was a new automation event every 100 ms)
+    if (usingFile && fileEl?.paused && fileEl.src && !fileEl.ended && fileEl.error === null) fileEl.play().catch(() => {}); // (after a mute or a hidden tab)
     eng.tick();
   }
 
@@ -606,26 +658,16 @@ export function createMusic({ audioSystem = null, controllerManager, voices = nu
   }
   const next = (d = 1) => { if (inCar) setStation(station + d); };
 
-  // ---- UI: toolbar note button + panel, touch button, U key
+  // ---- UI: touch button, U key (the volume controls are in the Graphics panel)
   const touchBtn = document.createElement('button');
   touchBtn.className = 'mu-touch'; touchBtn.type = 'button'; touchBtn.textContent = '♪ Next station';
   document.body.append(touchBtn);
   touchBtn.addEventListener('click', () => { gestured = true; next(1); });
-  const panel = document.createElement('div'); panel.className = 'mu-panel';
-  panel.innerHTML = '<h4>MUSIC</h4><label>Volume <input type="range" min="0" max="100" step="1" data-mu="vol"></label><label><input type="checkbox" data-mu="mute"> Mute music</label><button type="button" data-mu="next">Next station [U]</button>';
-  document.body.append(panel);
-  const volEl = panel.querySelector('[data-mu=vol]'), muteEl = panel.querySelector('[data-mu=mute]');
+  // volume and mute live in the Graphics panel (index.html: #mu-vol, #mu-mute); there is no toolbar button for music
+  const volEl = document.getElementById('mu-vol') || document.createElement('input'), muteEl = document.getElementById('mu-mute') || document.createElement('input');
   volEl.value = Math.round(settings.volume * 100); muteEl.checked = settings.muted;
   volEl.addEventListener('input', () => { settings.volume = volEl.value / 100; persist(); });
   muteEl.addEventListener('change', () => { settings.muted = muteEl.checked; persist(); pump(); });
-  panel.querySelector('[data-mu=next]').addEventListener('click', () => next(1));
-  const soundBtn = document.getElementById('btn-sound');
-  if (soundBtn) {
-    const b = document.createElement('button');
-    b.id = 'btn-music'; b.className = 'tool-btn icon-only'; b.type = 'button'; b.title = 'Music: volume, mute, radio [U]'; b.setAttribute('aria-label', 'Music settings'); b.textContent = '♪';
-    soundBtn.after(b);
-    b.addEventListener('click', () => panel.classList.toggle('on'));
-  }
   const typing = (e) => e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);
   window.addEventListener('keydown', (e) => {
     gestured = true;
@@ -637,16 +679,18 @@ export function createMusic({ audioSystem = null, controllerManager, voices = nu
   document.addEventListener('visibilitychange', () => { try { pump(); } catch { /* ignore */ } });
 
   Object.defineProperties(api, {
+    audioElement: { get: () => fileEl }, engine: { get: () => eng },
     state: { get: () => ({
       station: station !== null && station >= 0 ? STATION_NAMES[station] : null, stationIndex: station, scene,
-      playing: !!ctx && ctx.state === 'running' && !silent() && scene !== 'none' && !!eng?.current,
+      source: usingFile ? 'file' : (scene !== 'none' ? 'synth' : null), track: currentTrack()?.[1] ?? null,
+      playing: !!ctx && ctx.state === 'running' && !silent() && scene !== 'none' && (usingFile ? !!fileEl && !fileEl.paused && fileEl.readyState >= 2 : !!eng?.current),
       level: level(), muted: settings.muted, volume: settings.volume, inCar, context: ctx?.state ?? 'none'
     }) }
   });
   Object.assign(api, {
     nextStation: next, setStation, setMuted(m) { settings.muted = !!m; muteEl.checked = settings.muted; persist(); pump(); },
     setVolume(v) { settings.volume = Number.isFinite(+v) ? clamp(+v, 0, 1) : settings.volume; volEl.value = Math.round(settings.volume * 100); persist(); },
-    get engine() { return eng; }, stations: STATION_NAMES, dispose() { clearInterval(timer); }
+     stations: STATION_NAMES, dispose() { clearInterval(timer); }
   });
   return api;
 }

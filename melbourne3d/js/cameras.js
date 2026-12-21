@@ -115,7 +115,8 @@ class CameraSystem {
 
     canvas.addEventListener('wheel', (e) => {
       e.preventDefault();
-      if (this.controllerManager?.activeMode === 'person') return; // on foot the wheel changes weapon (js/gameplay.js)
+      const mode = this.controllerManager?.activeMode;
+      if (mode === 'person' || mode === 'car') return; // on foot the wheel changes weapon, in a car the radio station (js/gameplay.js); it zooms in the helicopter and on a bike
       this.zoomMultiplier = Math.max(0.45, Math.min(2.4, this.zoomMultiplier + e.deltaY * 0.001));
     }, { passive: false });
   }
