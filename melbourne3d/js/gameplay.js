@@ -386,6 +386,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     if (riding === 'sports') parkCurrent(); // (the car being driven, left where it stands)
     const prev = sports.ready && sports.mesh && sports.mesh.parent ? { def: sports.def, x: sports.x, z: sports.z, heading: sports.heading, y: sports.y, pitch: sports.pitch, roll: sports.roll } : null;
     dropShown(s.root);
+    if (s.def.id === 'skyline-snake') missionSystem?.setFlag?.('ownSnakeCar', true); // taken from the dead Snake: his car is the player's for good (vehicle picker)
     sports.x = s.x; sports.z = s.z; sports.heading = s.heading; sports.y = s.y; sports.pitch = sports.roll = 0;
     await useCarModel(s.def);
     if (prev && prev.def.id !== s.def.id) {
@@ -828,7 +829,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
   // Spread bloom (weapons.js `bloom`, `aimMod`): `bloom` is the extra spread (radians) built up by shots in a row; it fades
   // back to 0 in BLOOM_FADE s once the player has stopped firing for 1.5 shots' time. Headshots: a player's bullet through
   // a hostile's head does HEADSHOT_MULT x (GASShooter's GSDamageExecutionCalc). Both after tranek/GASShooter (MIT).
-  const BLOOM_FADE = 0.4, HEADSHOT_MULT = 1.5;
+  const BLOOM_FADE = 0.4; // (a head hit kills outright: see the 'gunman' hit)
   let bloom = 0, headshots = 0, headshotT = 0;
   let lastShot = null, hitMarkT = 0, cooldown = 0, reloading = 0, triggerHeld = false, aimHeld = false, raisedT = 0;
   let lockTarget = null, cycleTarget = false, freeYaw = null, freePitch = 0, armPitch = 0, armYaw = null, lastFireT = -1, aimFrame = 0;
@@ -1376,7 +1377,8 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
       } else if (hit.kind === 'gunman') {
         hitKind = 'ped';
         const head = hit.part === 'head';
-        combat.hurt(hit.g, w.dmg * (head ? HEADSHOT_MULT : 1), pp.x, pp.z);
+        // a head hit is lethal with every gun, unless the story marks the gunman noHeadKill (a boss that must live by script)
+        combat.hurt(hit.g, head && !hit.g.noHeadKill ? Math.max(w.dmg, hit.g.hp + 1) : w.dmg, pp.x, pp.z);
         if (head) headshot();
       } else if (hit.kind === 'car') {
         hitKind = hitKind || 'car';
