@@ -140,6 +140,10 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
     ok(act.active.some((v) => want.test(v.id)), `a recorded plea of the right sex plays (${ped.female ? 'woman' : 'man'}): ${JSON.stringify(act.active.map((v) => v.id))}`);
     await p.evaluate(() => __city.gameplay.streetTalk.seek(2, 9));
   }
+  // both sexes have recorded lines in every pool (matched by id prefix: lm = men, lf = women)
+  const pools = await p.evaluate(() => { const r = {}; for (const f of [false, true]) for (const c of ['talk', 'plead', 'defy', 'flee']) { const q = __city.voices.localLine({ female: f, castId: 'x' + c }, c); r[`${f ? 'f' : 'm'}_${c}`] = q ? q.id : null; } return r; });
+  log('pools', JSON.stringify(pools));
+  for (const [k, id] of Object.entries(pools)) ok(!!id && (k[0] === 'f' ? /^lf/ : /^(lm|male)/).test(id), `a recorded ${k} line in a matching voice (${id})`);
   ok(errs.length === 0, `no page errors${errs.length ? ': ' + errs.join(' | ') : ''}`);
   await b.close();
 })();

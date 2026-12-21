@@ -3666,63 +3666,117 @@
       "character": "local_female",
       "category": "defy",
       "folder": "voices/local-female",
-      "text": "Are you serious right now? Get stuffed!"
+      "text": "Are you serious right now? Get stuffed!",
+      "file": "voices/local-female/lf_defy_1.mp3",
+      "duration": 3.05,
+      "check": {
+        "heard": "Are you serious right now? Get stuffed!",
+        "score": 1.0
+      }
     },
     {
       "id": "lf_defy_2",
       "character": "local_female",
       "category": "defy",
       "folder": "voices/local-female",
-      "text": "You're not getting a cent, you creep!"
+      "text": "You're not getting a cent, you creep!",
+      "file": "voices/local-female/lf_defy_2.mp3",
+      "duration": 3.62,
+      "check": {
+        "heard": "You're not getting a seat, you creep. Umm...",
+        "score": 0.8
+      }
     },
     {
       "id": "lf_flee_1",
       "character": "local_female",
       "category": "flee",
       "folder": "voices/local-female",
-      "text": "Somebody help me! He's got a gun!"
+      "text": "Somebody help me! He's got a gun!",
+      "file": "voices/local-female/lf_flee_1.mp3",
+      "duration": 3.1,
+      "check": {
+        "heard": "Somebody help me. He's got a gun.",
+        "score": 1.0
+      }
     },
     {
       "id": "lf_flee_2",
       "character": "local_female",
       "category": "flee",
       "folder": "voices/local-female",
-      "text": "I'm calling the police right now!"
+      "text": "I'm calling the police right now!",
+      "file": "voices/local-female/lf_flee_2.mp3",
+      "duration": 3.86,
+      "check": {
+        "heard": "I'm calling the police right now. Who?",
+        "score": 0.92
+      }
     },
     {
       "id": "lf2_talk_1",
       "character": "local_female2",
       "category": "talk",
       "folder": "voices/local-female",
-      "text": "Hi there! You have a great day, okay?"
+      "text": "Hi there! You have a great day, okay?",
+      "file": "voices/local-female/lf2_talk_1.mp3",
+      "duration": 2.86,
+      "check": {
+        "heard": "Hi there! You have a great day, okay?",
+        "score": 1.0
+      }
     },
     {
       "id": "lf2_talk_2",
       "character": "local_female2",
       "category": "talk",
       "folder": "voices/local-female",
-      "text": "I'm on a call, can you not? Thanks."
+      "text": "I'm on a call, can you not? Thanks.",
+      "file": "voices/local-female/lf2_talk_2.mp3",
+      "duration": 3.67,
+      "check": {
+        "heard": "I'm on a call. Can you not? Thanks.",
+        "score": 1.0
+      }
     },
     {
       "id": "lf2_talk_3",
       "character": "local_female2",
       "category": "talk",
       "folder": "voices/local-female",
-      "text": "Sorry, what was that? These headphones are loud."
+      "text": "Sorry, what was that? These headphones are loud.",
+      "file": "voices/local-female/lf2_talk_3.mp3",
+      "duration": 3.26,
+      "check": {
+        "heard": "Sorry, what was that? These headphones are loud.",
+        "score": 1.0
+      }
     },
     {
       "id": "lf2_talk_4",
       "character": "local_female2",
       "category": "talk",
       "folder": "voices/local-female",
-      "text": "You seem a bit odd. I'll just be going, thanks."
+      "text": "You seem a bit odd. I'll just be going, thanks.",
+      "file": "voices/local-female/lf2_talk_4.mp3",
+      "duration": 2.76,
+      "check": {
+        "heard": "You're saying a bit odd. I'll just be going, thanks.",
+        "score": 0.8
+      }
     },
     {
       "id": "lf2_talk_5",
       "character": "local_female2",
       "category": "talk",
       "folder": "voices/local-female",
-      "text": "Aw, that's sweet. Thanks for stopping to say hello."
+      "text": "Aw, that's sweet. Thanks for stopping to say hello.",
+      "file": "voices/local-female/lf2_talk_5.mp3",
+      "duration": 3.65,
+      "check": {
+        "heard": "Aww, that's sweet. Thanks for stopping to say hello.",
+        "score": 0.89
+      }
     },
     {
       "id": "lf2_plead_1",
