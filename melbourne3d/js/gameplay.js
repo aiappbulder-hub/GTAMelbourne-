@@ -1686,7 +1686,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
         if (s.flameT <= 0) { // tongues over the bonnet, the cabin and the boot
           s.flameT = 0.035;
           const a = Math.random() < 0.5 ? 1.4 : Math.random() < 0.6 ? 0.1 : -1.1;
-          cfx.flame(s.x + fx * a, s.y + 0.75 + Math.random() * 0.4, s.z + fz * a, 1.5);
+          cfx.flame(s.x + fx * a, s.y + 0.75 + Math.random() * 0.4, s.z + fz * a, 2.6);
         }
         fireNear = s;
         s.burnT += dt;

@@ -59,7 +59,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
     const ts = __city.trafficSystem, cars = ts.cars.filter((v) => !v.driven && !v.isPolice && !v.bus);
     const park = (v, x, z) => { ts.takeCar(v); ts.parkCar(v); v.x = x; v.z = z; v.prevX = x; v.prevZ = z; v.yaw = Math.PI / 2; v.yawOffset = 0; v.y = undefined; v.hits = 0; };
     window.__A = cars[0]; window.__B = cars[1];
-    park(__A, SPOT.x, SPOT.z + 10); park(__B, SPOT.x + 4, SPOT.z + 10);
+    park(__A, SPOT.x, SPOT.z + 6.5); park(__B, SPOT.x + 4, SPOT.z + 7.5);
     __city.gameplay.carFire.subs.clear();
   }, { SPOT });
   await sim(1);
@@ -81,9 +81,11 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   await p.evaluate(() => { const gp = __city.gameplay; for (let t = 0; t < 4 && gp.carFire.stage(__A) < 3; t += 0.05) gp.update(0.05); gp.update(0.05); });
   const post = await p.evaluate(() => ({ st: __city.gameplay.carFire.stage(__A), burnt: !!__A.burnt, blasts: __city.gameplay.blastLog.length, parked: __A.parked, hpB: __city.gameplay.carFire.hp(__B), stB: __city.gameplay.carFire.stage(__B) }));
   ok(post.st === 3 && post.burnt && post.blasts > blasts0, 'it explodes after about 4 s of fire and leaves a burnt hulk ' + JSON.stringify(post));
+  await p.waitForTimeout(300);
   await snap('/car-explosion-800x450.png');
   ok(post.hpB < 220 || post.stB > 0, 'the car next to it took blast damage (hp ' + Math.round(post.hpB) + ', stage ' + post.stB + ')');
   await sim(0.5);
+  await p.waitForTimeout(2500); // (let the frame catch up: the first draw of the new effect materials can blank a frame)
   await snap('/car-hulk-800x450.png');
   await p.evaluate(() => { for (let t = 0; t < 12; t += 0.25) __city.gameplay.update(0.25); }); // (nobody saw it: the report reaches the police a few seconds later)
   ok((await p.evaluate(() => __city.wanted.heat)) > 0, 'shooting the car raised the wanted heat: ' + await p.evaluate(() => __city.wanted.heat));
