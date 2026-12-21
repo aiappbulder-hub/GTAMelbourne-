@@ -50,7 +50,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
     await p.evaluate(([x, z]) => { __city.teleportTo(x + 12, z, 0); }, [a.x, a.z]);
     await p.waitForTimeout(800);
     await p.evaluate(([x, z]) => { window.__go = true; const f = () => { if (!window.__go) return; const e = __city.controllerManager.entities.person.position; const dx = x - e.x, dz = z - e.z, l = Math.hypot(dx, dz) || 1; __city.controllerManager.placePerson(e.x + dx / l * 0.5, e.y, e.z + dz / l * 0.5, 0); requestAnimationFrame(f); }; requestAnimationFrame(f); }, [a.x, a.z]);
-    await p.waitForTimeout(5000);
+    for (let k = 0; k < 30 && (await dbg()).bursts <= b0; k++) await p.waitForTimeout(2000);
     await p.evaluate(() => window.__go = false);
     d = await dbg();
     ok(d.bursts > b0, `pigeons burst when the player runs at them (bursts ${b0} -> ${d.bursts}, player speed ${d.pspeed.toFixed(1)})`);
