@@ -16,7 +16,11 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   await p.goto(`http://localhost:${process.env.PORT || 8786}/melbourne3d/index.html?webgl&quality=low&nointro&nofilm`, { timeout: 120000 });
   await p.waitForFunction(() => window.__city && __city.gameplay && __city.trafficSystem && __city.cast && __city.cast.ready && __city.vehiclePicker && __city.missions, null, { timeout: 480000 });
   await p.waitForTimeout(3000);
-  const snap = (f) => p.screenshot({ path: OUT + f, timeout: 180000 }).catch((e) => log('screenshot failed', f, e.message.slice(0, 60)));
+  const snap = async (f) => { // (a frame can come out blank in the software renderer: keep the fullest of a few)
+    let best = null;
+    for (let i = 0; i < 3; i++) { const buf = await p.screenshot({ timeout: 180000 }).catch((e) => { log('screenshot failed', f, e.message.slice(0, 60)); return null; }); if (buf && (!best || buf.length > best.length)) best = buf; await p.waitForTimeout(400); }
+    if (best) fs.writeFileSync(OUT + f, best);
+  };
   const sim = (secs) => p.evaluate((secs) => { for (let t = 0; t < secs - 1e-9; t += 0.05) { __city.gameplay.update(0.05); __city.cast.posePlayer(0.05); } }, secs).catch(() => {});
   const SPOT = { x: -240.68, z: -221 };
   const setup = () => p.evaluate((SPOT) => {
@@ -75,6 +79,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   ok(shotKind === 'car' || shotKind === '', 'the pistol hits the car (' + shotKind + ')');
   ok(stages.has(1) && stages.has(2), 'smoke then fire stages reached: ' + [...stages]);
   ok(smoke > 0 && flames > 0, `smoke puffs (${smoke}) and flames (${flames}) are live`);
+  log('car A at', JSON.stringify(await p.evaluate(() => [__A.x, __A.gy, __A.z, __city.controllerManager.entities.person.position.x, __city.controllerManager.entities.person.position.z, __city.gameplay.carFire.cfx.flamePositions()])));
   await sim(1.5);
   await snap('/car-on-fire-800x450.png');
   const blasts0 = await p.evaluate(() => __city.gameplay.blastLog.length);

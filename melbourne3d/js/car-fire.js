@@ -148,5 +148,5 @@ export function createCarFire({ scene }) {
       if (hulks[i].t <= 0) { scene.remove(hulks[i].root); hulks.splice(i, 1); }
     }
   }
-  return { puff, flame, burst, setFire, hulk, update, charMat, get hulks() { return hulks; }, get smokeLive() { return smoke.filter((m) => m.visible).length; }, get flameLive() { return flames.filter((m) => m.visible).length; } };
+  return { puff, flame, burst, setFire, hulk, update, charMat, get hulks() { return hulks; }, flamePositions: () => flames.filter((m) => m.visible).slice(0, 3).map((m) => [+m.position.x.toFixed(1), +m.position.y.toFixed(1), +m.position.z.toFixed(1)]), get smokeLive() { return smoke.filter((m) => m.visible).length; }, get flameLive() { return flames.filter((m) => m.visible).length; } };
 }
