@@ -3068,35 +3068,65 @@
       "character": "dolan",
       "category": "bust",
       "folder": "voices/dolan",
-      "text": "Easy now. You're not going anywhere, mate."
+      "text": "Easy now. You're not going anywhere, mate.",
+      "file": "voices/dolan/dolan_close_1.mp3",
+      "duration": 3.24,
+      "check": {
+        "heard": "Easy now. You're not going anywhere, mate.",
+        "score": 1.0
+      }
     },
     {
       "id": "dolan_close_2",
       "character": "dolan",
       "category": "bust",
       "folder": "voices/dolan",
-      "text": "Hands up where I can see them. That's it, nice and slow."
+      "text": "Hands up where I can see them. That's it, nice and slow.",
+      "file": "voices/dolan/dolan_close_2.mp3",
+      "duration": 3.91,
+      "check": {
+        "heard": "Hands up where I can see them, that's it, nice and slow.",
+        "score": 1.0
+      }
     },
     {
       "id": "dolan_cuff_1",
       "character": "dolan",
       "category": "bust",
       "folder": "voices/dolan",
-      "text": "Well, well. Look who's run out of road."
+      "text": "Well, well. Look who's run out of road.",
+      "file": "voices/dolan/dolan_cuff_1.mp3",
+      "duration": 2.5,
+      "check": {
+        "heard": "Well, well, look who's run out of road.",
+        "score": 1.0
+      }
     },
     {
       "id": "dolan_cuff_2",
       "character": "dolan",
       "category": "bust",
       "folder": "voices/dolan",
-      "text": "Turn around, sunshine. Hands behind your back."
+      "text": "Turn around, sunshine. Hands behind your back.",
+      "file": "voices/dolan/dolan_cuff_2.mp3",
+      "duration": 3.38,
+      "check": {
+        "heard": "Turn around, sunshine. Hands behind your back.",
+        "score": 1.0
+      }
     },
     {
       "id": "dolan_cuff_3",
       "character": "dolan",
       "category": "bust",
       "folder": "voices/dolan",
-      "text": "Wrists together. Tighter than you'd like, I reckon."
+      "text": "Wrists together. Tighter than you'd like, I reckon.",
+      "file": "voices/dolan/dolan_cuff_3.mp3",
+      "duration": 3.22,
+      "check": {
+        "heard": "Wrist together? Tighter than you'd like, I reckon.",
+        "score": 0.88
+      }
     },
     {
       "id": "dolan_cuff_4",

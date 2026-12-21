@@ -240,7 +240,7 @@ export function createWanted({ scene, controllerManager, trafficSystem, voices =
     if (fine) missionSystem?.addMoney?.(-fine);
     reset();
     flash('BUSTED', 4);
-    say(`BUSTED. The fine is $${fine.toLocaleString('en-AU')}. Behave yourself.`, 5);
+    if (!bustScene) say(`BUSTED. The fine is $${fine.toLocaleString('en-AU')}. Behave yourself.`, 5);
     // the arrest cut scene (js/bust-scene.js): cuffs, the police car, the station. The fine is paid and the heat gone already.
     if (bustScene && !cinematic()) bustScene.start({ fine });
   }
