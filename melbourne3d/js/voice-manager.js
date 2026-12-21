@@ -17,8 +17,8 @@
 
 const DATA_URL = new URL('../../data/character-voices.json', import.meta.url);
 const AUDIO_URL = new URL('../../assets/audio/', import.meta.url);
-const PRIORITY = { story: 3, radio: 2, bark: 2, talk: 1, chat: 0 };
-const COOLDOWN = { story: 0, radio: 50, bark: 12, talk: 45, chat: 90 }; // seconds before the same line again
+const PRIORITY = { story: 3, bust: 3, radio: 2, bark: 2, talk: 1, plead: 1, defy: 1, flee: 1, chat: 0 };
+const COOLDOWN = { story: 0, bust: 0, radio: 50, bark: 12, talk: 45, plead: 20, defy: 20, flee: 20, chat: 90 }; // seconds before the same line again
 const VOLUME_KEY = 'gta-melbourne3d-voice-volume';
 const BOOST = 1.7; // voices sit above the traffic and the city's hum
 const SUBS_KEY = 'gta-melbourne3d-subtitles';
@@ -42,7 +42,7 @@ const key = (text) => words(text).join(' ');
 /** A manager that does nothing: used when there is no Web Audio or no voice data, so callers need no checks */
 function silent() {
   const none = () => null;
-  return { ready: false, sayText: none, say: none, preload() {}, talkLine: none, event: none, stopStory() {}, stopAll() {}, update() {},
+  return { ready: false, sayText: none, say: none, preload() {}, talkLine: none, localLine: none, bustLine: none, event: none, stopStory() {}, stopAll() {}, update() {},
     playSeconds: (l) => l?.duration || 3, volume: 0, setVolume() {}, subtitles: true, setSubtitles() {}, ambient: false, setAmbient() {}, lines: [] };
 }
 
@@ -210,7 +210,7 @@ export async function createVoiceManager({ audioSystem, cameraSystem, trafficSys
   // (words/s over the whole clip, pauses included) x rate = what is heard. The player's takes were a slow read (2.3 w/s):
   // they are re-timed offline to ~3.0 w/s, pitch kept (tools/voices/retime.mjs), so play at 1.0. The women stay as they were
   // (1.18); the other men, whose takes already run near 2.8-3.0 w/s, come back to about natural.
-  const RATE = { player: 1.0, ruby: 1.18, kaz: 1.18, marsh: 1.18, local_female: 1.18,
+  const RATE = { player: 1.0, ruby: 1.18, kaz: 1.18, marsh: 1.18, local_female: 1.18, local_female2: 1.18,
     davo: 0.95, vince: 1.0, mick: 1.0, local_male: 1.0, gus: 1.1, nico: 1.15, terry: 1.1, sully: 1.0, shooter: 1.0, bouncer: 1.1, police: 1.0 };
   const speedOf = (character) => RATE[character] ?? 1;
   // The sound of a voice: now if the audio is running, else as soon as it is (the browser only allows sound after the
@@ -332,11 +332,25 @@ export async function createVoiceManager({ audioSystem, cameraSystem, trafficSys
   if (typeof speechSynthesis !== 'undefined') speechSynthesis.addEventListener?.('voiceschanged', () => { speechVoices = null; });
 
   /** What a pedestrian says when you talk to them: a fresh line for their voice, played when you call play() */
-  function talkLine(ped) {
-    const character = ped?.female ? 'local_female' : 'local_male';
-    const line = pick(character, 'talk');
+  // A passer-by's recorded voice: two men's and two women's voices, fixed per person (their cast model / id), so the same
+  // person always sounds the same. category: 'talk' (a reply to a chat), 'plead' (a hold-up), 'defy' (mouthing off first),
+  // 'flee' (running off). Returns { text, duration, play } or null when there is no recording.
+  const VOICES_OF = { male: ['local_male', 'local_male2'], female: ['local_female', 'local_female2'] };
+  const hashOf = (s) => { let h = 7; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
+  function localLine(ped, category = 'talk') {
+    const group = VOICES_OF[ped?.female ? 'female' : 'male'];
+    const first = hashOf(ped?.castId ?? ped?.id ?? ped?.x ?? 0) % group.length;
+    let line = null;
+    for (let i = 0; i < group.length && !line; i++) line = pick(group[(first + i) % group.length], category); // (their own voice first)
     if (!line) return null;
-    return { text: line.text, duration: (line.duration || 3) / speedOf(line.character), play: () => say(line, { at: ped, subtitle: false }) };
+    return { text: line.text, id: line.id, character: line.character, duration: (line.duration || 3) / speedOf(line.character), play: () => say(line, { at: ped, subtitle: false }) };
+  }
+  const talkLine = (ped) => localLine(ped, 'talk');
+  /** The bad cop's line for a stage of the arrest ('close', 'cuff', 'walk', 'seat', 'release'): { text, duration, play } or null */
+  function bustLine(stage, at = null) {
+    const line = pick('dolan', 'bust', (l) => l.id.startsWith(`dolan_${stage}_`));
+    if (!line) return null;
+    return { text: line.text, id: line.id, duration: (line.duration || 3) / speedOf(line.character), play: () => say(line, { at, subtitle: true }) };
   }
 
   // World events: police radio after gunfire or a carjacking, and a nearby police car's officer shouting
@@ -469,6 +483,8 @@ export async function createVoiceManager({ audioSystem, cameraSystem, trafficSys
     sayText,
     preload,
     talkLine,
+    localLine,
+    bustLine,
     event,
     update,
     /** End the story line that's playing (a skipped cut scene) */

@@ -1866,13 +1866,14 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     if (armed && aimHeld) {
       // a hold-up
       const cash = 20 + Math.floor(Math.random() * 10) * 10;
-      if (streetTalk?.start(q, { mug: true, cash })) {
+      if (streetTalk?.start(q, { mug: true, cash, defy: Math.random() < 0.25 })) {
         missionSystem?.onTalk?.(true);
         wanted?.crime('robbery', q.x, q.z);
         return;
       }
       trafficSystem.talkToPed(q, person.position.x, person.position.z, 1.5);
-      chat = { p: q, lines: [['You', 'Wallet. Now.'], ['Local', `Alright, alright! Take it, $${cash}, just don't shoot!`]], k: 0, t: 0 };
+      const plea = voices?.localLine(q, 'plead');
+      chat = { p: q, lines: [['You', 'Wallet. Now.'], ['Local', plea ? plea.text : `Alright, alright! Take it, $${cash}, just don't shoot!`, plea && Math.max(2.6, plea.duration + 0.6), plea && plea.play]], k: 0, t: 0 };
       missionSystem?.addMoney?.(cash);
       missionSystem?.onTalk?.(true);
       wanted?.crime('robbery', q.x, q.z);

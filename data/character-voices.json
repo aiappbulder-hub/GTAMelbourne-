@@ -226,6 +226,45 @@
       "gain": 1,
       "refDistance": 6,
       "maxDistance": 60
+    },
+    "dolan": {
+      "name": "Sgt. Dolan",
+      "role": "police",
+      "voice": {
+        "speaker": "angus",
+        "gender": "male",
+        "temperature": 0.72,
+        "seed": 131
+      },
+      "gain": 1.15,
+      "refDistance": 10,
+      "maxDistance": 90
+    },
+    "local_male2": {
+      "name": "Local",
+      "role": "pedestrian",
+      "voice": {
+        "speaker": "cooper",
+        "gender": "male",
+        "temperature": 0.65,
+        "seed": 141
+      },
+      "gain": 0.95,
+      "refDistance": 4,
+      "maxDistance": 35
+    },
+    "local_female2": {
+      "name": "Local",
+      "role": "pedestrian",
+      "voice": {
+        "speaker": "delta",
+        "gender": "female",
+        "temperature": 0.65,
+        "seed": 151
+      },
+      "gain": 0.95,
+      "refDistance": 4,
+      "maxDistance": 35
     }
   },
   "lines": [
@@ -3023,6 +3062,786 @@
       "category": "story",
       "folder": "dialogue/the-quiet-room",
       "text": "There. Inside the earpiece. That is a Kestrel bug, and it is still warm."
+    },
+    {
+      "id": "dolan_close_1",
+      "character": "dolan",
+      "category": "bust",
+      "folder": "voices/dolan",
+      "text": "Easy now. You're not going anywhere, mate.",
+      "file": "voices/dolan/dolan_close_1.mp3",
+      "duration": 3.24,
+      "check": {
+        "heard": "Easy now. You're not going anywhere, mate.",
+        "score": 1.0
+      }
+    },
+    {
+      "id": "dolan_close_2",
+      "character": "dolan",
+      "category": "bust",
+      "folder": "voices/dolan",
+      "text": "Hands up where I can see them. That's it, nice and slow.",
+      "file": "voices/dolan/dolan_close_2.mp3",
+      "duration": 3.91,
+      "check": {
+        "heard": "Hands up where I can see them, that's it, nice and slow.",
+        "score": 1.0
+      }
+    },
+    {
+      "id": "dolan_cuff_1",
+      "character": "dolan",
+      "category": "bust",
+      "folder": "voices/dolan",
+      "text": "Well, well. Look who's run out of road.",
+      "file": "voices/dolan/dolan_cuff_1.mp3",
+      "duration": 2.5,
+      "check": {
+        "heard": "Well, well, look who's run out of road.",
+        "score": 1.0
+      }
+    },
+    {
+      "id": "dolan_cuff_2",
+      "character": "dolan",
+      "category": "bust",
+      "folder": "voices/dolan",
+      "text": "Turn around, sunshine. Hands behind your back.",
+      "file": "voices/dolan/dolan_cuff_2.mp3",
+      "duration": 3.38,
+      "check": {
+        "heard": "Turn around, sunshine. Hands behind your back.",
+        "score": 1.0
+      }
+    },
+    {
+      "id": "dolan_cuff_3",
+      "character": "dolan",
+      "category": "bust",
+      "folder": "voices/dolan",
+      "text": "Wrists together. Tighter than you'd like, I reckon.",
+      "file": "voices/dolan/dolan_cuff_3.mp3",
+      "duration": 3.22,
+      "check": {
+        "heard": "Wrist together? Tighter than you'd like, I reckon.",
+        "score": 0.88
+      }
+    },
+    {
+      "id": "dolan_cuff_4",
+      "character": "dolan",
+      "category": "bust",
+      "folder": "voices/dolan",
+      "text": "Don't make me ask twice. I've got all night and a very short temper.",
+      "file": "voices/dolan/dolan_cuff_4.mp3",
+      "duration": 4.73,
+      "check": {
+        "heard": "Don't make me ask twice, I've got all night in a very short temper.",
+        "score": 0.93
+      }
+    },
+    {
+      "id": "dolan_walk_1",
+      "character": "dolan",
+      "category": "bust",
+      "folder": "voices/dolan",
+      "text": "Move it. Mind your head, and mind your manners.",
+      "file": "voices/dolan/dolan_walk_1.mp3",
+      "duration": 3.14,
+      "check": {
+        "heard": "Move it, mind your head, and mind your mammoths.",
+        "score": 0.89
+      }
+    },
+    {
+      "id": "dolan_walk_2",
+      "character": "dolan",
+      "category": "bust",
+      "folder": "voices/dolan",
+      "text": "Nobody's coming to save you. They never do.",
+      "file": "voices/dolan/dolan_walk_2.mp3",
+      "duration": 2.9,
+      "check": {
+        "heard": "Nobody's coming to save you. They never do.",
+        "score": 1.0
+      }
+    },
+    {
+      "id": "dolan_walk_3",
+      "character": "dolan",
+      "category": "bust",
+      "folder": "voices/dolan",
+      "text": "I've arrested better crooks than you before breakfast.",
+      "file": "voices/dolan/dolan_walk_3.mp3",
+      "duration": 3.46,
+      "check": {
+        "heard": "I've arrested better crooks than you before breakfast.",
+        "score": 1.0
+      }
+    },
+    {
+      "id": "dolan_seat_1",
+      "character": "dolan",
+      "category": "bust",
+      "folder": "voices/dolan",
+      "text": "In you get. Watch the head. Oh, whoops.",
+      "file": "voices/dolan/dolan_seat_1.mp3",
+      "duration": 3.43,
+      "check": {
+        "heard": "Didn't you get? Watch the head. Oh, whoops.",
+        "score": 0.88
+      }
+    },
+    {
+      "id": "dolan_seat_2",
+      "character": "dolan",
+      "category": "bust",
+      "folder": "voices/dolan",
+      "text": "Comfy? Good. It's the nicest seat you'll see all week.",
+      "file": "voices/dolan/dolan_seat_2.mp3",
+      "duration": 3.74,
+      "check": {
+        "heard": "Comfy? Good. It's the nicest seat you'll see all week.",
+        "score": 1.0
+      }
+    },
+    {
+      "id": "dolan_seat_3",
+      "character": "dolan",
+      "category": "bust",
+      "folder": "voices/dolan",
+      "text": "Say goodbye to the city, mate. Cheers for the paperwork.",
+      "file": "voices/dolan/dolan_seat_3.mp3",
+      "duration": 3.86,
+      "check": {
+        "heard": "Say goodbye to the city, mate. Cheers for the paperwork.",
+        "score": 1.0
+      }
+    },
+    {
+      "id": "dolan_release_1",
+      "character": "dolan",
+      "category": "bust",
+      "folder": "voices/dolan",
+      "text": "Lucky for you, the paperwork's a pain. You're free to go. This time.",
+      "file": "voices/dolan/dolan_release_1.mp3",
+      "duration": 4.39,
+      "check": {
+        "heard": "Lappy for you, the paperwork's a-pone. You're free to go. This time.",
+        "score": 0.85
+      }
+    },
+    {
+      "id": "dolan_release_2",
+      "character": "dolan",
+      "category": "bust",
+      "folder": "voices/dolan",
+      "text": "Your fine's been docked. Call it a donation to my retirement fund.",
+      "file": "voices/dolan/dolan_release_2.mp3",
+      "duration": 3.98,
+      "check": {
+        "heard": "Your fine's been docked. Call it a donation to my retirement fund.",
+        "score": 1.0
+      }
+    },
+    {
+      "id": "dolan_release_3",
+      "character": "dolan",
+      "category": "bust",
+      "folder": "voices/dolan",
+      "text": "Stay out of my city, or next time I'll lose the paperwork and keep you.",
+      "file": "voices/dolan/dolan_release_3.mp3",
+      "duration": 4.37,
+      "check": {
+        "heard": "Stay outta my city, or next time I'll lose the paperwork and keep ya.",
+        "score": 0.83
+      }
+    },
+    {
+      "id": "dolan_release_4",
+      "character": "dolan",
+      "category": "bust",
+      "folder": "voices/dolan",
+      "text": "Off you pop. And don't let me catch you on my patch again.",
+      "file": "voices/dolan/dolan_release_4.mp3",
+      "duration": 3.89,
+      "check": {
+        "heard": "off ya pop. And don't let me catch you on my patch again.",
+        "score": 0.92
+      }
+    },
+    {
+      "id": "lm_talkb_1",
+      "character": "local_male",
+      "category": "talk",
+      "folder": "voices/local-male",
+      "text": "Hey, mate! Cracking day for it, isn't it?",
+      "file": "voices/local-male/lm_talkb_1.mp3",
+      "duration": 2.21,
+      "check": {
+        "heard": "Hey, mate, cracking day four, isn't it?",
+        "score": 0.8
+      }
+    },
+    {
+      "id": "lm_talkb_2",
+      "character": "local_male",
+      "category": "talk",
+      "folder": "voices/local-male",
+      "text": "Can't stop, mate, I'm running late for work.",
+      "file": "voices/local-male/lm_talkb_2.mp3",
+      "duration": 2.42,
+      "check": {
+        "heard": "Can't stop me not running late for work.",
+        "score": 0.75
+      }
+    },
+    {
+      "id": "lm_talkb_3",
+      "character": "local_male",
+      "category": "talk",
+      "folder": "voices/local-male",
+      "text": "What do you want? I don't have any spare change.",
+      "file": "voices/local-male/lm_talkb_3.mp3",
+      "duration": 3.62,
+      "check": {
+        "heard": "What do you want? I don't have any spare change.",
+        "score": 1.0
+      }
+    },
+    {
+      "id": "lm_talkb_4",
+      "character": "local_male",
+      "category": "talk",
+      "folder": "voices/local-male",
+      "text": "Sorry, what? I didn't catch that. Do I know you?",
+      "file": "voices/local-male/lm_talkb_4.mp3",
+      "duration": 3.12,
+      "check": {
+        "heard": "Sorry, what? I didn't catch that. Do I know you?",
+        "score": 1.0
+      }
+    },
+    {
+      "id": "lm_talkb_5",
+      "character": "local_male",
+      "category": "talk",
+      "folder": "voices/local-male",
+      "text": "Ah, you're a legend. Have a good one, yeah?",
+      "file": "voices/local-male/lm_talkb_5.mp3",
+      "duration": 2.35,
+      "check": {
+        "heard": "Ah, you're a legend. Have a good one, yeah?",
+        "score": 1.0
+      }
+    },
+    {
+      "id": "lm_plead_1",
+      "character": "local_male",
+      "category": "plead",
+      "folder": "voices/local-male",
+      "text": "Take it, take it! Just don't shoot me!",
+      "file": "voices/local-male/lm_plead_1.mp3",
+      "duration": 2.86,
+      "check": {
+        "heard": "Take it, take it, just don't shoot me.",
+        "score": 1.0
+      }
+    },
+    {
+      "id": "lm_plead_2",
+      "character": "local_male",
+      "category": "plead",
+      "folder": "voices/local-male",
+      "text": "Whoa, whoa! Easy, mate! It's all yours!",
+      "file": "voices/local-male/lm_plead_2.mp3",
+      "duration": 3.62,
+      "check": {
+        "heard": "Whoa, whoa, easy mate, it's all yours.",
+        "score": 1.0
+      }
+    },
+    {
+      "id": "lm_plead_3",
+      "character": "local_male",
+      "category": "plead",
+      "folder": "voices/local-male",
+      "text": "Okay, okay! Here, take the lot, please!",
+      "file": "voices/local-male/lm_plead_3.mp3",
+      "duration": 2.81,
+      "check": {
+        "heard": "Okay, okay. Here, take the lock, please.",
+        "score": 0.86
+      }
+    },
+    {
+      "id": "lm_defy_1",
+      "character": "local_male",
+      "category": "defy",
+      "folder": "voices/local-male",
+      "text": "You've got to be joking, mate. Do you know who I am?",
+      "file": "voices/local-male/lm_defy_1.mp3",
+      "duration": 2.98,
+      "check": {
+        "heard": "You got to be joking, mate. Do you know who I am?",
+        "score": 0.92
+      }
+    },
+    {
+      "id": "lm_defy_2",
+      "character": "local_male",
+      "category": "defy",
+      "folder": "voices/local-male",
+      "text": "Bugger off, you mongrel! I worked hard for this!",
+      "file": "voices/local-male/lm_defy_2.mp3",
+      "duration": 2.95,
+      "check": {
+        "heard": "Bugger off, you mungo, I worked hard for this.",
+        "score": 0.89
+      }
+    },
+    {
+      "id": "lm_flee_1",
+      "character": "local_male",
+      "category": "flee",
+      "folder": "voices/local-male",
+      "text": "Help! Somebody call the cops!",
+      "file": "voices/local-male/lm_flee_1.mp3",
+      "duration": 3.0,
+      "check": {
+        "heard": "Hell, somebody call the cops.",
+        "score": 0.8
+      }
+    },
+    {
+      "id": "lm_flee_2",
+      "character": "local_male",
+      "category": "flee",
+      "folder": "voices/local-male",
+      "text": "You'll pay for this, you animal!",
+      "file": "voices/local-male/lm_flee_2.mp3",
+      "duration": 2.9,
+      "check": {
+        "heard": "You'll pay for this, you animal!",
+        "score": 1.0
+      }
+    },
+    {
+      "id": "lm2_talk_1",
+      "character": "local_male2",
+      "category": "talk",
+      "folder": "voices/local-male",
+      "text": "G'day, how's it going? Nice to see a friendly face.",
+      "file": "voices/local-male/lm2_talk_1.mp3",
+      "duration": 4.54,
+      "check": {
+        "heard": "Should I? How's it going? Wants to see a friendly face?",
+        "score": 0.76
+      }
+    },
+    {
+      "id": "lm2_talk_2",
+      "character": "local_male2",
+      "category": "talk",
+      "folder": "voices/local-male",
+      "text": "Mate, I've got a tram to catch. Make it quick.",
+      "file": "voices/local-male/lm2_talk_2.mp3",
+      "duration": 4.32,
+      "check": {
+        "heard": "Made. I've got a tram to catch. Make it quick.",
+        "score": 0.9
+      }
+    },
+    {
+      "id": "lm2_talk_3",
+      "character": "local_male2",
+      "category": "talk",
+      "folder": "voices/local-male",
+      "text": "Do I look like a tour guide? Ask someone else.",
+      "file": "voices/local-male/lm2_talk_3.mp3",
+      "duration": 4.01,
+      "check": {
+        "heard": "Do I look like a tour guide? Ask someone else.",
+        "score": 1.0
+      }
+    },
+    {
+      "id": "lm2_talk_4",
+      "character": "local_male2",
+      "category": "talk",
+      "folder": "voices/local-male",
+      "text": "Huh? Sorry, I was miles away. Say again?",
+      "file": "voices/local-male/lm2_talk_4.mp3",
+      "duration": 3.6,
+      "check": {
+        "heard": "Oh, sorry I was miles away. Say again?",
+        "score": 0.88
+      }
+    },
+    {
+      "id": "lm2_talk_5",
+      "character": "local_male2",
+      "category": "talk",
+      "folder": "voices/local-male",
+      "text": "Not today, thanks. Go bother somebody else.",
+      "file": "voices/local-male/lm2_talk_5.mp3",
+      "duration": 3.77,
+      "check": {
+        "heard": "Not today, thanks. God bother somebody else.",
+        "score": 0.86
+      }
+    },
+    {
+      "id": "lm2_plead_1",
+      "character": "local_male2",
+      "category": "plead",
+      "folder": "voices/local-male",
+      "text": "Don't hurt me! Here's my wallet, take it!",
+      "file": "voices/local-male/lm2_plead_1.mp3",
+      "duration": 4.1,
+      "check": {
+        "heard": "Don't hurt, don't hurt me. Here's my wallet. Take it.",
+        "score": 0.89
+      }
+    },
+    {
+      "id": "lm2_plead_2",
+      "character": "local_male2",
+      "category": "plead",
+      "folder": "voices/local-male",
+      "text": "Alright, alright! I've got kids, mate, please!",
+      "file": "voices/local-male/lm2_plead_2.mp3",
+      "duration": 3.72,
+      "check": {
+        "heard": "Where are I? Where are I? I've got kids, mate, please!",
+        "score": 0.56
+      }
+    },
+    {
+      "id": "lm2_plead_3",
+      "character": "local_male2",
+      "category": "plead",
+      "folder": "voices/local-male",
+      "text": "Easy, easy! Just take it and go!",
+      "file": "voices/local-male/lm2_plead_3.mp3",
+      "duration": 3.17,
+      "check": {
+        "heard": "Lazy! Lazy! Just take it and go!",
+        "score": 0.71
+      }
+    },
+    {
+      "id": "lm2_defy_1",
+      "character": "local_male2",
+      "category": "defy",
+      "folder": "voices/local-male",
+      "text": "Ha! You wouldn't dare. Go on, then, try it.",
+      "file": "voices/local-male/lm2_defy_1.mp3",
+      "duration": 3.7,
+      "check": {
+        "heard": "Ah, you wouldn't dare. Go on then, try it.",
+        "score": 0.89
+      }
+    },
+    {
+      "id": "lm2_flee_1",
+      "character": "local_male2",
+      "category": "flee",
+      "folder": "voices/local-male",
+      "text": "You're a bloody lunatic! Police!",
+      "file": "voices/local-male/lm2_flee_1.mp3",
+      "duration": 3.05,
+      "check": {
+        "heard": "You're a bloody lunatic police!",
+        "score": 1.0
+      }
+    },
+    {
+      "id": "lf_talkb_1",
+      "character": "local_female",
+      "category": "talk",
+      "folder": "voices/local-female",
+      "text": "Oh, hello! Lovely weather we're having, isn't it?",
+      "file": "voices/local-female/lf_talkb_1.mp3",
+      "duration": 3.22,
+      "check": {
+        "heard": "Oh, hello. Lovely weather we're having, isn't it?",
+        "score": 1.0
+      }
+    },
+    {
+      "id": "lf_talkb_2",
+      "character": "local_female",
+      "category": "talk",
+      "folder": "voices/local-female",
+      "text": "Sorry, love, I'm in a massive rush. Maybe later.",
+      "file": "voices/local-female/lf_talkb_2.mp3",
+      "duration": 3.22,
+      "check": {
+        "heard": "Sorry love, I'm in a massive rush. Maybe later.",
+        "score": 1.0
+      }
+    },
+    {
+      "id": "lf_talkb_3",
+      "character": "local_female",
+      "category": "talk",
+      "folder": "voices/local-female",
+      "text": "Excuse me? Do I know you? That's a bit forward.",
+      "file": "voices/local-female/lf_talkb_3.mp3",
+      "duration": 3.6,
+      "check": {
+        "heard": "Excuse me, do I know you? That's a bit forward.",
+        "score": 1.0
+      }
+    },
+    {
+      "id": "lf_talkb_4",
+      "character": "local_female",
+      "category": "talk",
+      "folder": "voices/local-female",
+      "text": "Oh, um, are you lost? Flinders Street is just that way.",
+      "file": "voices/local-female/lf_talkb_4.mp3",
+      "duration": 3.98,
+      "check": {
+        "heard": "Oh, oh, are you lost? Fender Street is just that way.",
+        "score": 0.82
+      }
+    },
+    {
+      "id": "lf_talkb_5",
+      "character": "local_female",
+      "category": "talk",
+      "folder": "voices/local-female",
+      "text": "Ugh, not now. I've had the worst day.",
+      "file": "voices/local-female/lf_talkb_5.mp3",
+      "duration": 3.77,
+      "check": {
+        "heard": "Oh, not now. I've had the worst day.",
+        "score": 0.88
+      }
+    },
+    {
+      "id": "lf_plead_1",
+      "character": "local_female",
+      "category": "plead",
+      "folder": "voices/local-female",
+      "text": "Please don't hurt me! Take it, take it!",
+      "file": "voices/local-female/lf_plead_1.mp3",
+      "duration": 3.31,
+      "check": {
+        "heard": "Please don't hurt me. Take it. Take it.",
+        "score": 1.0
+      }
+    },
+    {
+      "id": "lf_plead_2",
+      "character": "local_female",
+      "category": "plead",
+      "folder": "voices/local-female",
+      "text": "Oh my god, okay, okay! Here, it's yours!",
+      "file": "voices/local-female/lf_plead_2.mp3",
+      "duration": 6.48,
+      "check": {
+        "heard": "Oh my god! Okay! Okay! Here, it's yours!",
+        "score": 1.0
+      }
+    },
+    {
+      "id": "lf_plead_3",
+      "character": "local_female",
+      "category": "plead",
+      "folder": "voices/local-female",
+      "text": "Just don't shoot! Please, I'm giving it to you!",
+      "file": "voices/local-female/lf_plead_3.mp3",
+      "duration": 3.58,
+      "check": {
+        "heard": "Just don't shoot. Please. I'm giving it to you.",
+        "score": 1.0
+      }
+    },
+    {
+      "id": "lf_defy_1",
+      "character": "local_female",
+      "category": "defy",
+      "folder": "voices/local-female",
+      "text": "Are you serious right now? Get stuffed!",
+      "file": "voices/local-female/lf_defy_1.mp3",
+      "duration": 3.05,
+      "check": {
+        "heard": "Are you serious right now? Get stuffed!",
+        "score": 1.0
+      }
+    },
+    {
+      "id": "lf_defy_2",
+      "character": "local_female",
+      "category": "defy",
+      "folder": "voices/local-female",
+      "text": "You're not getting a cent, you creep!",
+      "file": "voices/local-female/lf_defy_2.mp3",
+      "duration": 3.62,
+      "check": {
+        "heard": "You're not getting a seat, you creep. Umm...",
+        "score": 0.8
+      }
+    },
+    {
+      "id": "lf_flee_1",
+      "character": "local_female",
+      "category": "flee",
+      "folder": "voices/local-female",
+      "text": "Somebody help me! He's got a gun!",
+      "file": "voices/local-female/lf_flee_1.mp3",
+      "duration": 3.1,
+      "check": {
+        "heard": "Somebody help me. He's got a gun.",
+        "score": 1.0
+      }
+    },
+    {
+      "id": "lf_flee_2",
+      "character": "local_female",
+      "category": "flee",
+      "folder": "voices/local-female",
+      "text": "I'm calling the police right now!",
+      "file": "voices/local-female/lf_flee_2.mp3",
+      "duration": 3.86,
+      "check": {
+        "heard": "I'm calling the police right now. Who?",
+        "score": 0.92
+      }
+    },
+    {
+      "id": "lf2_talk_1",
+      "character": "local_female2",
+      "category": "talk",
+      "folder": "voices/local-female",
+      "text": "Hi there! You have a great day, okay?",
+      "file": "voices/local-female/lf2_talk_1.mp3",
+      "duration": 2.86,
+      "check": {
+        "heard": "Hi there! You have a great day, okay?",
+        "score": 1.0
+      }
+    },
+    {
+      "id": "lf2_talk_2",
+      "character": "local_female2",
+      "category": "talk",
+      "folder": "voices/local-female",
+      "text": "I'm on a call, can you not? Thanks.",
+      "file": "voices/local-female/lf2_talk_2.mp3",
+      "duration": 3.67,
+      "check": {
+        "heard": "I'm on a call. Can you not? Thanks.",
+        "score": 1.0
+      }
+    },
+    {
+      "id": "lf2_talk_3",
+      "character": "local_female2",
+      "category": "talk",
+      "folder": "voices/local-female",
+      "text": "Sorry, what was that? These headphones are loud.",
+      "file": "voices/local-female/lf2_talk_3.mp3",
+      "duration": 3.26,
+      "check": {
+        "heard": "Sorry, what was that? These headphones are loud.",
+        "score": 1.0
+      }
+    },
+    {
+      "id": "lf2_talk_4",
+      "character": "local_female2",
+      "category": "talk",
+      "folder": "voices/local-female",
+      "text": "You seem a bit odd. I'll just be going, thanks.",
+      "file": "voices/local-female/lf2_talk_4.mp3",
+      "duration": 2.76,
+      "check": {
+        "heard": "You're saying a bit odd. I'll just be going, thanks.",
+        "score": 0.8
+      }
+    },
+    {
+      "id": "lf2_talk_5",
+      "character": "local_female2",
+      "category": "talk",
+      "folder": "voices/local-female",
+      "text": "Aw, that's sweet. Thanks for stopping to say hello.",
+      "file": "voices/local-female/lf2_talk_5.mp3",
+      "duration": 3.65,
+      "check": {
+        "heard": "Aww, that's sweet. Thanks for stopping to say hello.",
+        "score": 0.89
+      }
+    },
+    {
+      "id": "lf2_plead_1",
+      "character": "local_female2",
+      "category": "plead",
+      "folder": "voices/local-female",
+      "text": "Here! Take it, just don't hurt me!",
+      "file": "voices/local-female/lf2_plead_1.mp3",
+      "duration": 2.78,
+      "check": {
+        "heard": "Here, take it. Just don't hurt me.",
+        "score": 1.0
+      }
+    },
+    {
+      "id": "lf2_plead_2",
+      "character": "local_female2",
+      "category": "plead",
+      "folder": "voices/local-female",
+      "text": "Oh no, oh no, please! Take my wallet!",
+      "file": "voices/local-female/lf2_plead_2.mp3",
+      "duration": 4.9,
+      "check": {
+        "heard": "Oh no! Oh no! Please! Take my wallet!",
+        "score": 1.0
+      }
+    },
+    {
+      "id": "lf2_plead_3",
+      "character": "local_female2",
+      "category": "plead",
+      "folder": "voices/local-female",
+      "text": "Alright! Don't shoot! It's all I've got!",
+      "file": "voices/local-female/lf2_plead_3.mp3",
+      "duration": 4.78,
+      "check": {
+        "heard": "Alright, don't shoot. That's all I've got.",
+        "score": 0.86
+      }
+    },
+    {
+      "id": "lf2_defy_1",
+      "character": "local_female2",
+      "category": "defy",
+      "folder": "voices/local-female",
+      "text": "Not a chance. I'll scream the whole street down.",
+      "file": "voices/local-female/lf2_defy_1.mp3",
+      "duration": 2.81,
+      "check": {
+        "heard": "Not a chance. I'll screen the whole street down.",
+        "score": 0.89
+      }
+    },
+    {
+      "id": "lf2_flee_1",
+      "character": "local_female2",
+      "category": "flee",
+      "folder": "voices/local-female",
+      "text": "Call triple zero! Call triple zero!",
+      "file": "voices/local-female/lf2_flee_1.mp3",
+      "duration": 3.84,
+      "check": {
+        "heard": "Call triple zero! Call triple zero!",
+        "score": 1.0
+      }
     }
   ]
 }

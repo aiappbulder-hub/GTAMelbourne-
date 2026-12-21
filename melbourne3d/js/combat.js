@@ -23,6 +23,7 @@ const rand = (a, b) => a + Math.random() * (b - a);
 export function createCombat({ cm, cast, trafficSystem, trace, fx, world, nav = null }) {
   const list = [];
   let serial = 0;
+  let carBoxes = null; // (x, z, r) => [{ x, z, yaw, halfL, halfW }]: the cars an officer must not walk through (main.js sets it)
   const groundAt = (x, z) => cm.getGroundHeight(x, z, 'person') ?? 0;
   const free = (x, z, r = 0.5) => cm.nearColliders(x, z, r).every((c) => !(x > c.minX - r && x < c.maxX + r && z > c.minZ - r && z < c.maxZ + r && (c.minY ?? 0) - (c.groundY ?? 0) < 2 && (c.maxY === undefined || c.maxY > 0.3)));
 
@@ -211,6 +212,19 @@ export function createCombat({ cm, cast, trafficSystem, trace, fx, world, nav = 
           else g.strafe = -g.strafe;
         }
       }
+      // an officer does not walk through a car (his own, another police car, traffic, a tram): pushed out of its footprint, and
+      // sidestepped along it towards the nearer end when he walks straight at its side (the same boxes the player is kept out of)
+      if (g.cop && carBoxes && (vx || vz)) {
+        for (const b of carBoxes(g.x, g.z, 9)) {
+          const fx = Math.sin(b.yaw), fz = Math.cos(b.yaw), dx = g.x - b.x, dz = g.z - b.z;
+          const a = dx * fx + dz * fz, sd = dx * fz - dz * fx, R = 0.45;
+          const pa = b.halfL + R - Math.abs(a), ps = b.halfW + R - Math.abs(sd);
+          if (pa <= 0 || ps <= 0) continue;
+          g.carBumps = (g.carBumps || 0) + 1; // (for checks)
+          if (ps < pa) { const k = Math.sign(sd || 1) * ps; g.x += fz * k; g.z -= fx * k; const e = Math.sign(a || 1) * 2.2 * dt; g.x += fx * e; g.z += fz * e; }
+          else { const k = Math.sign(a || 1) * pa; g.x += fx * k; g.z += fz * k; const e = Math.sign(sd || 1) * 2.2 * dt; g.x += fz * e; g.z -= fx * e; }
+        }
+      }
       g.speed += (Math.hypot(vx, vz) - g.speed) * Math.min(1, dt * 6);
       g.y = groundAt(g.x, g.z);
       const pitch = engaged ? Math.atan2(P.y + 1.1 - (g.y + 1.45), Math.max(1, d)) : 0;
@@ -233,6 +247,8 @@ export function createCombat({ cm, cast, trafficSystem, trace, fx, world, nav = 
 
   return {
     list, spawn, spawnGroup, clear, remove, hurt, blast, update, shootFrom,
+    /** Officers keep out of these footprints: fn(x, z, r) -> [{ x, z, yaw, halfL, halfW }] */
+    setCarBoxes(fn) { carBoxes = fn; },
     nav,
     get alive() { return list.filter((g) => !g.dead).length; },
     /** For checks */

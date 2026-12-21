@@ -989,6 +989,23 @@ async function initApp() {
   // Victoria Police up close: light bars, the siren, officers on foot (js/police.js)
   const police = wanted && gameplay ? (await import('./police.js')).createPolice({ scene, controllerManager, wanted, gameplay, missionSystem, lightingSystem, audioSystem, cast: castSystem }) : null;
   if (police) { wanted.attachPolice(police); window.__city.police = police; }
+  // The arrest cut scene (js/bust-scene.js): cuffs, the police car, the station
+  const bustScene = wanted && castSystem ? (await import('./bust-scene.js')).createBustScene({ scene, cm: controllerManager, cameraSystem, cast: castSystem, voices, selectMode: (m) => selectMode(m) }) : null;
+  // Officers on foot keep out of cars (police cars, traffic, buses, trams, the player's own car): the footprints the player
+  // is kept out of on foot (the frame loop below), near (x, z)
+  if (police && gameplay?.combat?.setCarBoxes) gameplay.combat.setCarBoxes((x, z, r) => {
+    const boxes = [];
+    for (const v of [...trafficSystem.cars, ...(trafficSystem.buses || [])]) {
+      if (v.driven || !(v.edge || v.parked) || Math.abs(v.x - x) > r || Math.abs(v.z - z) > r) continue;
+      boxes.push({ x: v.x, z: v.z, yaw: Math.atan2(v.tx, v.tz) + (v.yawOffset || 0), halfL: v.halfL || v.half, halfW: v.halfWidth });
+    }
+    if (tramSystem) boxes.push(...tramSystem.footprints(x, z, r + 3));
+    const own = controllerManager.entities.car;
+    if (own && own.mesh && own.mesh.visible && Math.abs(own.position.x - x) < r && Math.abs(own.position.z - z) < r) boxes.push({ x: own.position.x, z: own.position.z, yaw: own.heading, halfL: 2.25, halfW: 0.92 });
+    for (const b of wanted.boxes()) if (Math.abs(b.x - x) < r + 3 && Math.abs(b.z - z) < r + 3) boxes.push({ x: b.x, z: b.z, yaw: b.yaw, halfL: b.halfL, halfW: b.halfW });
+    return boxes;
+  });
+  if (bustScene) { wanted.attachBustScene(bustScene); window.__city.bustScene = bustScene; }
   // Roadblocks with spike strips at three stars and up (js/roadblock.js)
   const roadblocks = police ? (await import('./roadblock.js')).createRoadblocks({ scene, controllerManager, trafficSystem, wanted, police, missionSystem }) : null;
   if (roadblocks) { wanted.attachRoadblocks(roadblocks); window.__city.roadblocks = roadblocks; }
@@ -1686,6 +1703,7 @@ async function initApp() {
     if (castSystem && voices) castSystem.setVoiceLevel(voices.level || 0);
     castSystem?.tick(dt);
     doorScene?.update(dt); // (a walk through a door: where the player is, before the cast poses them)
+    bustScene?.update(dt); // (the arrest scene poses the player and the officers the same way)
     castSystem?.posePlayer(dt);
     if (gameplay) gameplay.update(dt);
     cameraSystem.update(dt, elapsed);
@@ -1698,6 +1716,7 @@ async function initApp() {
     missionSystem?.applyCamera(dt); // a job's cut scene takes the camera
     gameplay?.streetTalkCamera?.(dt); // and so does a chat on the street (js/street-talk.js)
     doorScene?.applyCamera();
+    bustScene?.applyCamera();
     interiors?.postCamera(cameraSystem.camera); // (and in the bar, the camera stays inside it)
     casino?.postCamera(cameraSystem.camera);
     penthouse?.postCamera(cameraSystem.camera);

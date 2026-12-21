@@ -109,7 +109,11 @@ export function createStreetTalk({ scene, cm, cameraSystem, cast, trafficSystem,
     const beats = [];
     if (opts.mug) {
       beats.push({ who: 'You', text: 'Wallet. Now.', ped: 'listen', hands: 'up', aim: true });
-      beats.push({ who: 'Local', text: MUG_PLEAS[Math.floor(Math.random() * MUG_PLEAS.length)], voice: voiceWho, ped: 'talk_nervous', hands: 'up', aim: true });
+      // (recorded lines in a voice matching their sex: js/voice-manager.js localLine; some mouth off first (opts.defy))
+      const defy = opts.defy ? voices?.localLine(p, 'defy') : null;
+      if (defy) beats.push({ who: 'Local', text: defy.text, play: defy.play, dur: Math.max(2.2, defy.duration + 0.5), ped: 'talk_nervous', hands: 'up', aim: true });
+      const plea = voices?.localLine(p, 'plead');
+      beats.push({ who: 'Local', text: plea ? plea.text : MUG_PLEAS[Math.floor(Math.random() * MUG_PLEAS.length)], play: plea?.play, dur: plea && Math.max(2.2, plea.duration + 0.5), voice: plea ? null : voiceWho, ped: 'talk_nervous', hands: 'up', aim: true });
       beats.push({ give: { from: 'Local', item: 'wallet', cash: opts.cash }, ped: 'nervous_idle', aim: true });
     } else {
       beats.push({ who: 'You', text: opts.greeting || 'G\'day.', ped: 'listen' });
@@ -184,7 +188,7 @@ export function createStreetTalk({ scene, cm, cameraSystem, cast, trafficSystem,
     document.body.classList.remove('cinematic', 'street-talk');
     // they go about their business (a hold-up: they run), still played by their cast model
     trafficSystem.talkToPed(p, person().position.x, person().position.z, 0.3);
-    if (s.opts.mug) trafficSystem.scarePeds?.(p.x, p.z, 6, 10);
+    if (s.opts.mug) { trafficSystem.scarePeds?.(p.x, p.z, 6, 10); voices?.localLine?.(p, 'flee')?.play(); }
     linger = { p, id: p.castId, t: 0, lx: p.x, lz: p.z, speed: 0, heading: Math.atan2(person().position.x - p.x, person().position.z - p.z) };
     s.opts.onEnd?.();
     s = null;

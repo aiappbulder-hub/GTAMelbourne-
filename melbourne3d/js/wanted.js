@@ -54,6 +54,7 @@ export function createWanted({ scene, controllerManager, trafficSystem, voices =
   const history = []; // the route the player drove: a point every 4 m, newest last
   let roadblocks = null; // js/roadblock.js
   let heli = null; // js/police-heli.js
+  let bustScene = null; // js/bust-scene.js
   let police = null; // js/police.js: officers, siren, light bars
   let farT = 0, bustT = 0, label = '', labelT = 0, spawnWait = 0;
   // The state machine (js/wanted-machine.js, after Leonida): active / searching / responding, the search circle, evasion
@@ -239,7 +240,9 @@ export function createWanted({ scene, controllerManager, trafficSystem, voices =
     if (fine) missionSystem?.addMoney?.(-fine);
     reset();
     flash('BUSTED', 4);
-    say(`BUSTED. The fine is $${fine.toLocaleString('en-AU')}. Behave yourself.`, 5);
+    if (!bustScene) say(`BUSTED. The fine is $${fine.toLocaleString('en-AU')}. Behave yourself.`, 5);
+    // the arrest cut scene (js/bust-scene.js): cuffs, the police car, the station. The fine is paid and the heat gone already.
+    if (bustScene && !cinematic()) bustScene.start({ fine });
   }
 
   // The police pedestrians' hits: a car of the player's that knocks someone down is a crime
@@ -332,6 +335,8 @@ export function createWanted({ scene, controllerManager, trafficSystem, voices =
     attachRoadblocks(r) { roadblocks = r; },
     /** js/police-heli.js plugs in here */
     attachHeli(h) { heli = h; },
+    /** js/bust-scene.js plugs in here */
+    attachBustScene(b) { bustScene = b; },
     machine,
     /** 'none' | 'active' | 'responding' | 'searching' */
     get state() { return machine.state; },
