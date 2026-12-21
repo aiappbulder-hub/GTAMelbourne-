@@ -253,7 +253,7 @@ export function createWildlife({ scene, controllerManager: cm, cameraSystem, lig
   const root = new THREE.Group(); root.name = 'wildlife'; scene.add(root);
   const bodyMat = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.9 });
   const wingMat = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide });
-  const possumMat = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.95, emissive: new THREE.Color(0x585a60) }); // (a faint lift so the grey fur reads at night)
+  const possumMat = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.95, emissive: new THREE.Color(0x3a3c42) }); // (a faint lift so the grey fur reads at night)
   const eyeMat = new THREE.MeshBasicNodeMaterial({ color: 0xffe9a0 });
   const weightSum = SPECIES.reduce((s, d) => s + d.w, 0);
   const sp = SPECIES.map((d, k) => {
