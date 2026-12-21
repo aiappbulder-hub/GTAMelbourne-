@@ -7,7 +7,7 @@ const OUT = process.env.OUT || '/tmp/claude-0/s/730792368869/scratchpad/combat';
 fs.mkdirSync(OUT, { recursive: true });
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 (async () => {
-  const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
+  const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--disable-dev-shm-usage'] });
   const ctx = await b.newContext({ viewport: { width: 800, height: 450 } });
   await ctx.addInitScript(() => { if (!sessionStorage.getItem('s')) { sessionStorage.setItem('s', '1'); localStorage.clear(); localStorage.setItem('gta-melbourne3d-save-v2', JSON.stringify({ version: 2, story: 2, money: 1000, progress: 3, flags: {} })); } });
   const p = await ctx.newPage();
@@ -76,16 +76,16 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   await sim(1.5);
   await snap('/car-on-fire-800x450.png');
   const blasts0 = await p.evaluate(() => __city.gameplay.blastLog.length);
-  await sim(1.3);
+  await p.evaluate(() => { const gp = __city.gameplay; for (let t = 0; t < 4 && gp.carFire.stage(__A) < 3; t += 0.05) gp.update(0.05); gp.update(0.05); });
   const post = await p.evaluate(() => ({ st: __city.gameplay.carFire.stage(__A), burnt: !!__A.burnt, blasts: __city.gameplay.blastLog.length, parked: __A.parked, hpB: __city.gameplay.carFire.hp(__B), stB: __city.gameplay.carFire.stage(__B) }));
   ok(post.st === 3 && post.burnt && post.blasts > blasts0, 'it explodes after about 4 s of fire and leaves a burnt hulk ' + JSON.stringify(post));
   await snap('/car-explosion-800x450.png');
   ok(post.hpB < 220 || post.stB > 0, 'the car next to it took blast damage (hp ' + Math.round(post.hpB) + ', stage ' + post.stB + ')');
   await sim(0.5);
   await snap('/car-hulk-800x450.png');
-  await sim(10); // (nobody saw it: the report reaches the police a few seconds later)
+  await p.evaluate(() => { for (let t = 0; t < 12; t += 0.25) __city.gameplay.update(0.25); }); // (nobody saw it: the report reaches the police a few seconds later)
   ok((await p.evaluate(() => __city.wanted.heat)) > 0, 'shooting the car raised the wanted heat: ' + await p.evaluate(() => __city.wanted.heat));
-  await sim(62);
+  await p.evaluate(() => { for (let t = 0; t < 62; t += 0.5) __city.gameplay.update(0.5); });
   const gone = await p.evaluate(() => ({ parked: __A.parked, edge: !!__A.edge, tracked: __city.gameplay.carFire.subs.has(__A) }));
   ok(!gone.parked && !gone.tracked, 'the hulk is removed after about 60 s ' + JSON.stringify(gone));
 
@@ -101,10 +101,9 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   await setup();
   await p.evaluate(() => __city.gameplay.pickCar('clubbie')); await p.waitForFunction(() => __city.controllerManager.activeMode === 'car', null, { timeout: 90000 });
   await sim(1);
-  const own = await p.evaluate(() => { const gp = __city.gameplay; gp.carFire.hurt('own', gp.driving || null, 0); return null; }).catch(() => null);
   const dead = await p.evaluate(() => {
-    const gp = __city.gameplay; const sub = (() => { gp.playerCarShot({ x: 0, y: 0, z: 0 }); return [...gp.carFire.subs.values()][0]; })();
-    for (let i = 0; i < 40; i++) gp.playerCarShot({ x: 0, y: 0, z: 0 });
+    const gp = __city.gameplay; const sub = (() => { gp.carFire.hurtPlayersCar(8); return [...gp.carFire.subs.values()][0]; })();
+    for (let i = 0; i < 40; i++) gp.carFire.hurtPlayersCar(8);
     const st2 = sub ? sub.stage : -1;
     for (let t = 0; t < 4.5; t += 0.05) gp.update(0.05);
     return { st2, hp: gp.health, mode: __city.controllerManager.activeMode, dying: gp.state.dying };

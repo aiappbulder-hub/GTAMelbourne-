@@ -2457,7 +2457,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     // for scripted checks
     carjack,
     get aimSens() { return aimSens(); },
-    carFire: { hurt: hurtCar, subs: carSubs, cfx, CAR_HP, BURN_TIME, stage: (o) => carSubs.get(o)?.stage ?? 0, hp: (o) => carSubs.get(o)?.hp ?? CAR_HP },
+    carFire: { hurt: hurtCar, hurtPlayersCar, subs: carSubs, cfx, CAR_HP, BURN_TIME, stage: (o) => carSubs.get(o)?.stage ?? 0, hp: (o) => carSubs.get(o)?.hp ?? CAR_HP },
     /** Camera shake from blasts (js/main.js, after the camera update) */
     applyShake(cam, dt) { if (shakeAmt < 0.02) return; const a = shakeAmt * 0.35; cam.position.x += (Math.random() - 0.5) * a; cam.position.y += (Math.random() - 0.5) * a; cam.position.z += (Math.random() - 0.5) * a; },
     fire, switchWeapon, selectSlot, talk, tryEnter, exitCar, combat, hurtPlayer, explode, blastLog,
