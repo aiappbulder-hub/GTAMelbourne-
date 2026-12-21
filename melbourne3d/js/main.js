@@ -862,7 +862,7 @@ async function initApp() {
   }
 
   // Hooks for scripted checks (tools and the browser console): teleport, switch modes and cameras
-  window.__city = { cityClutter, weather, scene, renderer, controllerManager, cameraSystem, trafficSystem, teleportTo, bridges, railOverpasses, freeways, highwayTraffic, get map() { return mapSystem; }, selectCamera: (id) => selectCamera(id, true), selectMode: (m) => selectMode(m) };
+  window.__city = { cityClutter, streetDetails, weather, scene, renderer, controllerManager, cameraSystem, trafficSystem, teleportTo, bridges, railOverpasses, freeways, highwayTraffic, get map() { return mapSystem; }, selectCamera: (id) => selectCamera(id, true), selectMode: (m) => selectMode(m) };
 
   const mapSystem = new NYCMapSystem({
     controllerManager,
