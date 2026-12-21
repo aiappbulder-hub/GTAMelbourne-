@@ -131,20 +131,6 @@
   <!-- Top-Right Toolbar: Time of Day, Teleport, Map & Clean View -->
   <div class="hud hud-top-right">
     <div id="hud-toolbar" class="panel toolbar">
-      <div class="time-switch" role="group" aria-label="Atmosphere &amp; time of day">
-        <button id="time-golden" class="time-btn active" data-time="golden" type="button" title="Golden Hour">
-          <svg class="icon" aria-hidden="true"><use href="#i-golden"/></svg><span class="seg-label">Golden Hour</span>
-        </button>
-        <button id="time-midday" class="time-btn" data-time="midday" type="button" title="Sunny Midday">
-          <svg class="icon" aria-hidden="true"><use href="#i-sun"/></svg><span class="seg-label">Midday</span>
-        </button>
-        <button id="time-twilight" class="time-btn" data-time="twilight" type="button" title="Blue Hour">
-          <svg class="icon" aria-hidden="true"><use href="#i-twilight"/></svg><span class="seg-label">Blue Hour</span>
-        </button>
-        <button id="time-midnight" class="time-btn" data-time="midnight" type="button" title="Night 23:00">
-          <svg class="icon" aria-hidden="true"><use href="#i-moon"/></svg><span class="seg-label">Night</span>
-        </button>
-      </div>
       <span class="toolbar-divider" aria-hidden="true"></span>
       <button id="btn-teleport" class="tool-btn" type="button" popovertarget="teleport-popover" title="Teleport the active player">
         <svg class="icon" aria-hidden="true"><use href="#i-pin"/></svg><span class="tool-label">Teleport</span><svg class="icon icon-sm" aria-hidden="true"><use href="#i-chevron-down"/></svg>
@@ -154,7 +140,7 @@
       </button>
       <span class="toolbar-divider" aria-hidden="true"></span>
       <button id="btn-car-cycle" class="tool-btn" type="button" title="Choose a vehicle [X]" aria-label="Choose a vehicle"><span class="gfx-label">Vehicles</span></button>
-      <button id="btn-weather" class="tool-btn" type="button" title="Change the weather [Y]" aria-label="Change the weather"><span class="gfx-label" id="weather-label">Clear</span></button>
+      <button id="btn-weather" class="tool-btn" type="button" popovertarget="weather-popover" title="Weather and time of day" aria-label="Weather and time of day"><span class="gfx-label" id="weather-label">Weather</span></button>
       <button id="btn-quality" class="tool-btn" type="button" popovertarget="quality-popover" title="Graphics quality" aria-label="Graphics quality"><span class="gfx-label" id="quality-label">GFX</span></button>
       <button id="btn-sound" class="tool-btn icon-only" type="button" title="Mute sound [N]" aria-label="Mute sound" aria-pressed="true">
         <svg class="icon" aria-hidden="true"><use href="#i-sound"/></svg>
@@ -172,12 +158,26 @@
     <button class="pop-item q-btn" data-quality="medium" type="button"><span class="pop-name">Medium</span><span class="pop-sub">Bloom and softer shadows, no reflections, less traffic</span></button>
     <button class="pop-item q-btn" data-quality="low" type="button"><span class="pop-name">Low</span><span class="pop-sub">For laptops and older phones: no shadows or effects, lower resolution</span></button>
     <button class="pop-item q-btn" id="btn-sharper" type="button" hidden aria-pressed="false"><span class="pop-name">Sharper (higher resolution)</span><span class="pop-sub">Phones: render up to 1.5x instead of 1.0x. Crisper, but slower</span></button>
-    <div class="pop-title">Weather</div>
-    <label class="pop-item"><span class="pop-name">Weather and time</span><select id="weather-select" aria-label="Weather preset"></select><span class="pop-sub">Live Melbourne (default) uses the real current weather in Melbourne over the time of day. Real time keeps the usual sky; the others set time of day, cloud, fog, rain and wet roads. Cycle moves through them.</span></label>
+    <div class="pop-title">Music (in cars)</div>
+    <label class="pop-item"><span class="pop-name">Volume</span><input type="range" id="mu-vol" min="0" max="100" step="1" aria-label="Music volume"></label>
+    <label class="pop-item"><span class="pop-name">Mute music</span><input type="checkbox" id="mu-mute" aria-label="Mute music"></label>
     <button class="pop-item" id="btn-classic-handling" type="button" aria-pressed="false"><span class="pop-name">Classic handling</span><span class="pop-sub">Driving: the old car handling instead of Highvale's</span></button>
     <button class="pop-item" id="btn-skyline-look" type="button" aria-pressed="true"><span class="pop-name">Skyline look</span><span class="pop-sub">Driving: speed blur, streaking night lights, Skyline Run's colour grade. Medium and High only</span></button>
     <button class="pop-item" id="btn-classic-look" type="button" aria-pressed="false"><span class="pop-name">Classic look</span><span class="pop-sub">The old colour and haze. Off: the Highvale look (film grade, softer haze, sun glare, clearcoat paint; contact shading on High)</span></button>
     <div class="pop-sub q-note" id="quality-note"></div>
+  </div>
+
+  <!-- Weather and time of day (js/main.js fills #wx-list from js/weather-presets.js; the four time buttons keep their old ids and data-time) -->
+  <div id="weather-popover" class="popover wx-pop" popover data-side="below" data-anchor="hud-toolbar" aria-label="Weather and time of day">
+    <div class="pop-title">Weather</div>
+    <div id="wx-list" class="wx-grid"></div>
+    <div class="pop-title">Time of day</div>
+    <div class="wx-grid">
+      <button id="time-golden" class="pop-item wx-btn active" data-time="golden" type="button"><span class="pop-name">Golden Hour</span></button>
+      <button id="time-midday" class="pop-item wx-btn" data-time="midday" type="button"><span class="pop-name">Midday</span></button>
+      <button id="time-twilight" class="pop-item wx-btn" data-time="twilight" type="button"><span class="pop-name">Blue Hour</span></button>
+      <button id="time-midnight" class="pop-item wx-btn" data-time="midnight" type="button"><span class="pop-name">Night</span></button>
+    </div>
   </div>
 
   <!-- Teleport Destinations (native popover: light-dismiss & Esc) -->

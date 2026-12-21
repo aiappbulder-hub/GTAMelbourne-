@@ -1889,13 +1889,18 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
   // the mouse wheel changes weapon on foot (one step per notch; a trackpad's stream of small deltas is collected first)
   let wheelAcc = 0, wheelT = 0;
+  // (in a car the same wheel steps the radio station instead: js/music.js)
   canvas.addEventListener('wheel', (e) => {
-    if (cm.activeMode !== 'person') return;
+    const mode = cm.activeMode;
+    if (mode !== 'person' && mode !== 'car') return;
     e.preventDefault();
     const now = performance.now();
     if (now - wheelT > 250) wheelAcc = 0;
     wheelT = now; wheelAcc += e.deltaMode === 1 ? e.deltaY * 40 : e.deltaY;
-    if (Math.abs(wheelAcc) >= 60) { switchWeapon(Math.sign(wheelAcc)); wheelAcc = 0; wheelT = now + 120; }
+    if (Math.abs(wheelAcc) >= 60) {
+      if (mode === 'car') window.__city?.music?.nextStation?.(Math.sign(wheelAcc)); else switchWeapon(Math.sign(wheelAcc));
+      wheelAcc = 0; wheelT = now + 120;
+    }
   }, { passive: false });
   fireBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); triggerHeld = true; assistCone = 0.1; engageSticky(); fire(); });
   fireBtn.addEventListener('pointerup', () => { triggerHeld = false; });

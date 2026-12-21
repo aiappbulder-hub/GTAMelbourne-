@@ -306,3 +306,15 @@ Not used: Highvale's facade atlas (`architecture/facades.png`, Japanese shop sig
 ## Building gap fill
 
 - Overture Maps Foundation, buildings theme, release 2026-12-16.0 (https://docs.overturemaps.org/guides/buildings/). Licence: ODbL 1.0 for the extract used here (every record in it comes from OpenStreetMap, © OpenStreetMap contributors, or Microsoft ML Buildings, both ODbL 1.0; Overture's buildings theme as a whole carries per-source licences, ODbL 1.0 or CDLA Permissive 2.0, e.g. Google Open Buildings footprints are CDLA Permissive 2.0). Only the Microsoft ML Buildings footprints (and any other non-OSM source) are used, to fill blocks where OpenStreetMap has no building: `tools/melbourne/fetch-overture.py` and `tools/melbourne/overture-gapfill.mjs`, called by `tools/melbourne/build-buildings.mjs --overture=<extract>`; the result is in `js/melbourne-building-geodata.bin.gz`.
+
+## Car radio music
+
+Free music for the invented car-radio stations (`assets/audio/radio/<station>/`, re-encoded to 64 kbps mp3, last track faded and long ones cut at 200 s; `js/music.js` TRACKS). All by **Kevin MacLeod** (https://incompetech.com), licensed **CC BY 4.0** (https://creativecommons.org/licenses/by/4.0/). Each is at `https://incompetech.com/music/royalty-free/mp3-royaltyfree/<title>.mp3`.
+
+- Neon Tram FM (synthwave): "Neon Laser Horizon", "Cyborg Ninja", "Digital Lemonade", "Newer Wave", "Crypto"
+- Tram Shed Beats (lo-fi): "Dreamy Flashback", "Lobby Time", "Local Forecast - Elevator", "Smooth Lovin", "Backbay Lounge"
+- Westgate 104 (rock): "Volatile Reaction", "Take a Chance", "Rollin' at 5", "Protofunk", "Killers"
+- Docklands 124 (house): "Funk Game Loop", "Electro Cabello", "Backed Vibes Clean", "EDM Detection Mode", "Mechanolith"
+- Yarra Drift (ambient): "Ethereal Relaxation", "Healing", "Almost in F", "Dreamlike", "Floating Cities"
+
+Music by Kevin MacLeod (incompetech.com), licensed under Creative Commons: By Attribution 4.0 (http://creativecommons.org/licenses/by/4.0/).
