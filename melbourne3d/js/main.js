@@ -6,6 +6,7 @@ import { ClusteredLighting } from 'three/addons/lighting/ClusteredLighting.js';
 import { getLocationLabel, isTypingInField, ROADS, NYC_LANDMARKS, TELEPORT_LOCATIONS } from './city-config.js';
 import { buildCityGrid, getStreetGroundHeight } from './city-grid.js';
 import { IS_MELBOURNE } from './city.js';
+import { initVehiclePicker } from './vehicle-picker.js';
 import { Q, QUALITY, LITE, QUALITY_SOURCE, GPU_NAME, QUALITY_LEVELS, setQuality, MANUAL_QUALITY, LOW_FPS, DISTRESS_FPS, DISTRESS_SECS, reloadLowered, takeLoweredNotice, IS_SAFARI_IOS, IS_MOBILE, SHARPER, setSharper, lowerTier, reloadWithAutoQuality, applyTierLive, rememberAutoQuality } from './quality.js';
 import { buildCityBlocks } from './buildings.js';
 import { buildStreetDetails } from './street-details.js';
@@ -409,9 +410,7 @@ async function initApp() {
   const timeButtons = document.querySelectorAll('[data-time]');
   const teleportButtons = document.querySelectorAll('[data-teleport]');
   const hudToggleBtn = document.getElementById('btn-toggle-hud');
-  const modeSwitch = document.getElementById('mode-switch');
-  touchControls.onAvailabilityChange = placeModeIndicator;
-
+  
   // The car and weather buttons: one press, the next one (also X and Y)
   const carCycleBtn = document.getElementById('btn-car-cycle');
   const weatherBtn = document.getElementById('btn-weather');
@@ -419,11 +418,12 @@ async function initApp() {
   if (!IS_MELBOURNE) { if (carCycleBtn) carCycleBtn.hidden = true; }
   const nextWeather = () => { const name = lightingSystem.cycleWeather(); if (weatherLabel) weatherLabel.textContent = name; };
   if (weatherBtn) weatherBtn.style.display = 'none'; // weather switching is off: always clear
-  if (carCycleBtn) carCycleBtn.addEventListener('click', () => gameplay?.cycleCar());
+  let vehiclePicker = null;
+  if (carCycleBtn) carCycleBtn.addEventListener('click', () => vehiclePicker?.toggle());
   window.addEventListener('keydown', (e) => {
     if (isTypingInField(e) || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
     // (Y no longer changes the weather: weather switching is off)
-    else if (e.code === 'KeyX' && gameplay) gameplay.cycleCar();
+    else if (e.code === 'KeyX' && vehiclePicker) vehiclePicker.toggle();
   });
 
   // Graphics menu: High / Medium / Low, the current one ticked; picking another saves it and reloads (js/quality.js)
@@ -657,14 +657,6 @@ async function initApp() {
     elControlsHint.replaceChildren(...items);
   }
 
-  // The taxi-yellow pill under the selected mode glides from button to button
-  function placeModeIndicator() {
-    const active = modeSwitch ? modeSwitch.querySelector('.mode-btn.active') : null;
-    if (!active) return;
-    modeSwitch.style.setProperty('--ind-x', `${active.offsetLeft}px`);
-    modeSwitch.style.setProperty('--ind-w', `${active.offsetWidth}px`);
-  }
-
   function selectMode(mode) {
     // Melbourne: getting into and out of cars goes through js/gameplay.js, which keeps taken and parked cars straight
     if (gameplay && !gameplay.beforeMode(mode)) return;
@@ -675,7 +667,6 @@ async function initApp() {
       btn.classList.toggle('active', btn.getAttribute('data-mode') === mode);
     });
     document.body.dataset.mode = mode;
-    placeModeIndicator();
     const ent = controllerManager.getActiveEntity();
     if (elMode) elMode.textContent = ent.label;
     renderControlHints(mode);
@@ -871,7 +862,7 @@ async function initApp() {
   }
 
   // Hooks for scripted checks (tools and the browser console): teleport, switch modes and cameras
-  window.__city = { cityClutter, weather, scene, renderer, controllerManager, cameraSystem, trafficSystem, teleportTo, bridges, railOverpasses, freeways, highwayTraffic, get map() { return mapSystem; }, selectCamera: (id) => selectCamera(id, true) };
+  window.__city = { cityClutter, weather, scene, renderer, controllerManager, cameraSystem, trafficSystem, teleportTo, bridges, railOverpasses, freeways, highwayTraffic, get map() { return mapSystem; }, selectCamera: (id) => selectCamera(id, true), selectMode: (m) => selectMode(m) };
 
   const mapSystem = new NYCMapSystem({
     controllerManager,
@@ -980,6 +971,7 @@ async function initApp() {
     scene, renderer, controllerManager, cameraSystem, trafficSystem, missionSystem, selectMode, voices, cast: castSystem, audioSystem, wanted, highwayTraffic, lightingSystem
   }) : null;
   window.__city.gameplay = gameplay;
+  if (gameplay) { vehiclePicker = initVehiclePicker({ gameplay, selectMode, controllerManager, missionSystem }); window.__city.vehiclePicker = vehiclePicker; }
   window.__city.carjack = gameplay?.carjack; // (debugNpcJack(), victims, the NPC carjacker's state)
   shops?.attach({ missionSystem, wanted, gameplay });
   casino?.attach({ gameplay }); // (the Lucky Wheel's rare car)
@@ -1457,7 +1449,6 @@ async function initApp() {
   window.addEventListener('resize', () => {
     cameraSystem.onResize(window.innerWidth, window.innerHeight);
     renderer.setSize(window.innerWidth, window.innerHeight);
-    placeModeIndicator();
     if (mapSystem.isFullMapOpen) {
       mapSystem.resizeFullCanvas();
       mapSystem.renderFullMap();
@@ -1503,8 +1494,6 @@ async function initApp() {
       settings.onChange((k, v) => { if (k === 'weather') sel.value = v; });
     }
   }
-  // the web fonts change the buttons' widths once they arrive
-  if (document.fonts) document.fonts.ready.then(placeModeIndicator);
   markInit('ui');
 
   // Compile shaders behind the loading screen. Overlapping compileAsync() jobs keep compilation moving

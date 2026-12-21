@@ -42,7 +42,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   }
 
   // ---- a route to follow, then trouble ------------------------------------------------------------------------------
-  await p.evaluate(() => { document.querySelector('[data-mode="person"]').click(); });
+  await p.evaluate(() => { __city.selectMode('person'); });
   await p.waitForTimeout(3000);
   await p.evaluate(() => { __city.teleportTo(-600, -221, Math.PI / 2); });
   await p.waitForTimeout(25000);

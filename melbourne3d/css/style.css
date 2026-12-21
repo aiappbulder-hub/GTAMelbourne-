@@ -1529,3 +1529,21 @@ body.touch-enabled .gp-gun .gp-icon { display: block; }
 .touch-nitro[hidden] { display: none; }
 .touch-nitro > [aria-hidden] { color: #6aa8ff; }
 .touch-nitro.is-pressed > [aria-hidden] { color: inherit; }
+
+/* ------------------------------------------------------------------------------------------------------------------
+   Vehicle window ([X] / the Vehicles button): js/vehicle-picker.js
+   ------------------------------------------------------------------------------------------------------------------ */
+.vp-backdrop { position: fixed; inset: 0; z-index: 95; display: flex; align-items: center; justify-content: center; padding: 12px; background: rgba(6, 8, 12, 0.55); }
+.vp-backdrop[hidden] { display: none; }
+.vp-panel { width: min(720px, 100%); max-height: calc(100vh - 24px); display: flex; flex-direction: column; padding: 8px; overflow: hidden; }
+.vp-head { display: flex; align-items: baseline; gap: 12px; padding: 8px 10px 10px; }
+.vp-head h2 { margin: 0; font-size: 17px; font-weight: 700; }
+.vp-head span { flex: 1; font-size: 12px; opacity: 0.65; }
+.vp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 6px; overflow-y: auto; overscroll-behavior: contain; padding: 2px; }
+.vp-card { justify-content: flex-start; gap: 10px; padding: 10px; border: 1px solid var(--glass-border); min-height: 58px; }
+.vp-card:focus-visible { outline: 2px solid var(--taxi); outline-offset: 1px; }
+.vp-icon { width: 26px; height: 26px; flex: none; color: var(--taxi); }
+.vp-text { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.vp-text small { font-size: 11px; font-weight: 450; opacity: 0.68; line-height: 1.25; }
+.vp-card kbd { flex: none; }
+@media (max-width: 520px) { .vp-grid { grid-template-columns: 1fr; } .vp-card { min-height: 52px; } }

@@ -20,7 +20,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   await p.goto(`http://localhost:${process.env.PORT || 8765}/melbourne3d/index.html?webgl&quality=low&nointro&nofilm&story&police=0`, { timeout: 120000 });
   await p.waitForFunction(() => window.__city && __city.gameplay && __city.cast && __city.trafficSystem, null, { timeout: 480000 });
   await p.waitForTimeout(3000);
-  await p.evaluate(() => { document.querySelector('[data-mode="person"]')?.click(); });
+  await p.evaluate(() => { __city.selectMode('person'); });
 
   // a passer-by near the player, with their model loaded; the player stands 2 m from them
   async function findPed() {

@@ -25,7 +25,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   await p.goto('http://localhost:' + (process.env.PORT || 8765) + '/melbourne3d/index.html?webgl&quality=low&nointro&nofilm&story&police=0', { timeout: 120000 });
   await p.waitForFunction(() => window.__city && __city.rival && __city.gameplay, null, { timeout: 480000 }); await p.waitForTimeout(3000);
   const ok = (c, w) => { log(c ? 'PASS' : 'FAIL', w); if (!c) process.exitCode = 1; };
-  await p.evaluate(() => { document.querySelector('[data-mode="car"]').click(); });
+  await p.evaluate(() => { __city.selectMode('car'); });
   await p.waitForTimeout(2000);
   await p.evaluate(() => __city.teleportTo(-700, -219, Math.PI / 2));
   await p.waitForTimeout(15000);
@@ -115,7 +115,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   ok(!r6.blip, 'his blip is off');
 
   // on foot: down the middle of the road for a route, then onto the footpath
-  await p.evaluate(() => { document.querySelector('[data-mode="person"]').click(); });
+  await p.evaluate(() => { __city.selectMode('person'); });
   await p.waitForTimeout(3000);
   await p.evaluate(() => __city.teleportTo(-700, -219, Math.PI / 2));
   await p.waitForTimeout(5000);

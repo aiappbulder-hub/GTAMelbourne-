@@ -20,7 +20,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   const stars = () => p.evaluate(() => __city.wanted.stars);
   const foot = (x, z, h = 0) => p.evaluate(([x, z, h]) => { const cm = __city.controllerManager; __city.gameplay.leaveCarNow(); cm.placePerson(x, cm.getGroundHeight(x, z, 'person'), z, h); __city.cameraSystem.resetForTeleport(); }, [x, z, h]);
   const shop = (id) => p.evaluate((id) => { const s = __city.shops.shop(id); return { x: s.x, z: s.z, cx: s.cx, cz: s.cz, r: s.r }; }, id);
-  await p.evaluate(() => document.querySelector('[data-mode="person"]')?.click());
+  await p.evaluate(() => __city.selectMode('person'));
   ok(await p.evaluate(() => __city.shops.list.length >= 6 && __city.shops.list.filter((s) => s.kind === 'store').length >= 4), 'shop table has 4+ stores and the other three shops');
   ok(await p.evaluate(() => __city.map.blipSources && [...__city.map.blipSources].some((f) => f().some((b) => b.label && /Night Owl/.test(b.label)))), 'the shops are blips on the map');
 

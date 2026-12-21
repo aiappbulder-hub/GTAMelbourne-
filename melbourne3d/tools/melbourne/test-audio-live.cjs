@@ -94,12 +94,12 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 
   // in the car: the radio
   await p.evaluate(() => __peak());
-  await p.evaluate(() => document.querySelector('[data-mode=car]').click());
+  await p.evaluate(() => __city.selectMode('car'));
   const rs = await p.evaluate(async () => { const t = Date.now(); while (Date.now() - t < 30000 && !(__city.music.state.scene || '').startsWith('radio')) await new Promise((r) => setTimeout(r, 300)); return __city.music.state; });
   log('radio state', JSON.stringify(rs));
   const r = await heard(0.01, 40000);
   ok(r > 0.01, `the car radio is audible (rms ${r.toFixed(4)})`);
-  await p.evaluate(() => document.querySelector('[data-mode=person]').click());
+  await p.evaluate(() => __city.selectMode('person'));
   ok(errs.length === 0, `no page errors ${JSON.stringify(errs.slice(0, 5))}`);
   await b.close();
 })().catch((e) => { console.error('ERROR', e.message.slice(0, 600)); process.exit(1); });

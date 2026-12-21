@@ -20,7 +20,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   await p.goto(`http://localhost:${process.env.PORT || 8765}/melbourne3d/index.html?webgl&quality=low&nointro&nofilm&story&police=1`, { timeout: 120000 });
   await p.waitForFunction(() => window.__city && __city.gameplay && __city.carjack && __city.cast && __city.trafficSystem, null, { timeout: 480000 });
   await p.waitForTimeout(3000);
-  await p.evaluate(() => { document.querySelector('[data-mode="person"]')?.click(); __city.carjack.enabled = false; });
+  await p.evaluate(() => { __city.selectMode('person'); __city.carjack.enabled = false; });
 
   // a traffic car with a driver near the player: put the player a few metres from its door
   async function findCar() {

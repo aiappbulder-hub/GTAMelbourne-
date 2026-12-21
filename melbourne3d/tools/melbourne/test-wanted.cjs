@@ -24,7 +24,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   const waitFor = (fn, ms, arg) => p.waitForFunction(fn, arg, { timeout: ms, polling: 500 });
   ok((await dbg()).stars === 0, 'starts with no wanted level');
   // a route to follow: walk the player along Bourke St, 12 m at a time (the route is recorded every 4 m)
-  await p.evaluate(() => { document.querySelector('[data-mode="person"]').click(); });
+  await p.evaluate(() => { __city.selectMode('person'); });
   await p.waitForTimeout(3000);
   await p.evaluate(() => { __city.teleportTo(-600, -221, Math.PI / 2); });
   await p.waitForTimeout(25000);

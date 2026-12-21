@@ -15,7 +15,7 @@ const { chromium } = require('playwright');
   await p.waitForTimeout(2000);
   const ok = (c, w) => { console.log(c ? 'PASS' : 'FAIL', w); if (!c) process.exitCode = 1; };
   const shot = (n) => process.env.SHOTDIR && p.screenshot({ path: `${process.env.SHOTDIR}/fx-${n}.png` });
-  await p.evaluate(() => document.querySelector('[data-mode=car]').click());
+  await p.evaluate(() => __city.selectMode('car'));
   await p.waitForTimeout(1000);
   for (let i = 0; i < 4; i++) {
     if (await p.evaluate(() => __city.controllerManager.entities.car.label?.includes('Mustang'))) break;

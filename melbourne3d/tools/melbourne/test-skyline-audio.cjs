@@ -13,7 +13,7 @@ const { chromium } = require('playwright');
   await p.waitForTimeout(2000);
   const ok = (c, w) => { console.log(c ? 'PASS' : 'FAIL', w); if (!c) process.exitCode = 1; };
   await p.mouse.click(480, 270); // a gesture, so the audio context may run
-  await p.evaluate(() => document.querySelector('[data-mode=car]').click());
+  await p.evaluate(() => __city.selectMode('car'));
   await p.waitForTimeout(1000);
   await p.evaluate(() => __city.gameplay.cycleCar());
   await p.waitForFunction(() => __city.gameplay.state.mode === 'car' && __city.controllerManager.entities.car.label?.includes('Clubbie'), null, { timeout: 120000 }).catch(() => {});

@@ -412,6 +412,11 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
     at a top 1.3-2.4 m up (walls, containers, shelters, van roofs) for a 1.1 s pull-up onto it, where you can walk about (a thin wall is climbed
     over). Higher just blocks. A fall over 4 m rolls (Ara/UAL "Roll" clip); over 8 m it hurts (never below 5 hp left). Vault and climb poses
     are procedural (no clips). No jump in cut scenes, rooms or while getting into a car.
+  - **X** (or the **Vehicles** button on the toolbar) opens the vehicle window (`js/vehicle-picker.js`): the fast cars (HSB Clubbie R8,
+    HSB Redback V12, Ford Mustang GT-R, Fjord Falcor GT, Holdan Comodo SSV Redline and SS, the Victoria Police pursuit car), the
+    helicopter and the bike. Click a card or press **1-9** to jump in (a car is brought round beside you); **Esc**, **X** or Close
+    shuts it, and the game ignores the keys while it is up. The bottom mode bar is gone; slower cars, buses and emergency vehicles
+    stay in the traffic and can still be taken with **F**. **F** gets out. Shift+1-4 still switch mode on foot.
   - **F** gets into your taxi or takes any car in the traffic (walking to the driver's door, the right-hand side,
     from a few metres away), and gets out again. A taken car keeps its own body and paint and stays parked where you
     leave it.

@@ -153,7 +153,7 @@
         <svg class="icon" aria-hidden="true"><use href="#i-map"/></svg><span class="tool-label">Map</span><kbd>M</kbd>
       </button>
       <span class="toolbar-divider" aria-hidden="true"></span>
-      <button id="btn-car-cycle" class="tool-btn" type="button" title="Next car [X]" aria-label="Next car"><span class="gfx-label">Car ⟳</span></button>
+      <button id="btn-car-cycle" class="tool-btn" type="button" title="Choose a vehicle [X]" aria-label="Choose a vehicle"><span class="gfx-label">Vehicles</span></button>
       <button id="btn-weather" class="tool-btn" type="button" title="Change the weather [Y]" aria-label="Change the weather"><span class="gfx-label" id="weather-label">Clear</span></button>
       <button id="btn-quality" class="tool-btn" type="button" popovertarget="quality-popover" title="Graphics quality" aria-label="Graphics quality"><span class="gfx-label" id="quality-label">GFX</span></button>
       <button id="btn-sound" class="tool-btn icon-only" type="button" title="Mute sound [N]" aria-label="Mute sound" aria-pressed="true">
@@ -205,21 +205,6 @@
   <!-- Bottom-Center: Third-Person Mode Switcher & Controls Guide -->
   <footer class="hud hud-bottom-center">
     <div id="hud-controls-hint" class="controls-hint"></div>
-    <nav id="mode-switch" class="panel mode-switch" aria-label="Third-Person Navigation Mode">
-      <span class="mode-indicator" aria-hidden="true"></span>
-      <button id="mode-person" class="mode-btn" data-mode="person" type="button" title="Person [1; Shift+1 on foot]">
-        <svg class="icon" aria-hidden="true"><use href="#i-walk"/></svg><span class="mode-label">Walk</span><kbd>1</kbd>
-      </button>
-      <button id="mode-car" class="mode-btn active" data-mode="car" type="button" title="Car · Yellow Cab [2; Shift+2 on foot]">
-        <svg class="icon" aria-hidden="true"><use href="#i-car"/></svg><span class="mode-label">Drive</span><kbd>2</kbd>
-      </button>
-      <button id="mode-cyclist" class="mode-btn" data-mode="cyclist" type="button" title="Cyclist [3; Shift+3 on foot]">
-        <svg class="icon" aria-hidden="true"><use href="#i-bike"/></svg><span class="mode-label">Cycle</span><kbd>3</kbd>
-      </button>
-      <button id="mode-helicopter" class="mode-btn" data-mode="helicopter" type="button" title="Helicopter [4; Shift+4 on foot]">
-        <svg class="icon" aria-hidden="true"><use href="#i-heli"/></svg><span class="mode-label">Fly</span><kbd>4</kbd>
-      </button>
-    </nav>
   </footer>
 
   <!-- Bottom-Right: Speed Cluster & Camera Switcher -->

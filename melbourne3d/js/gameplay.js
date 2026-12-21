@@ -607,6 +607,18 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     }
   }
 
+  /** The vehicle window's car: brought round beside the player and boarded at once (in a car already: swapped on the spot) */
+  async function pickCar(id) {
+    if (missionSystem?.busy || document.body.classList.contains('in-room')) return false;
+    if (!CUSTOM_CARS.some((d) => d.id === id)) return false;
+    if (cm.activeMode === 'car') { await cycleCar(id); return true; }
+    if (cm.activeMode !== 'person') return false;
+    const p = person.position, h = person.heading;
+    await placeCar(id, p.x + Math.cos(h) * 3.5, p.z - Math.sin(h) * 3.5, h);
+    enterSports();
+    return true;
+  }
+
   // the nearest car to get into: [kind, target, distance to its driver's door]
   function nearestRide() {
     const p = person.position;
@@ -2195,7 +2207,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     /** A collision event from the controller or traffic (js/main.js chains it): sparks if it involves the player's car */
     fxCollision(ev) { if (cm.activeMode === 'car' && (ev.a === car || ev.b === car)) skyFx.collision(ev, car); },
     get topSpeedKmh() { return cm.activeMode === 'car' ? Math.round(((car.drive && car.drive.speed) || 50) * 3.6 / DISPLAY_DIV / 10) * 10 + 20 : 0; },
-    summonSports, summon, cycleCar, placeCar, leaveCarNow, showcase,
+    summonSports, summon, cycleCar, pickCar, placeCar, leaveCarNow, showcase,
     /** Every one of the player's parked cars as a box (sportsBox and each showcased car), for the player on foot */
     sportsBoxes() {
       const out = [];

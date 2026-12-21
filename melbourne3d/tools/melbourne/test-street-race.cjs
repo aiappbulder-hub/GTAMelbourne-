@@ -9,7 +9,7 @@ const { chromium } = require('playwright');
   await p.waitForFunction(() => window.__city && __city.streetRace && __city.gameplay && __city.gameplay.carDrives, null, { timeout: 480000 });
   await p.waitForTimeout(3000);
   const ok = (c, w) => { console.log(c ? 'PASS' : 'FAIL', w); if (!c) process.exitCode = 1; };
-  await p.evaluate(() => document.querySelector('[data-mode=car]').click()); await p.waitForTimeout(1500);
+  await p.evaluate(() => __city.selectMode('car')); await p.waitForTimeout(1500);
   const r0 = await p.evaluate(() => __city.streetRace.start(0));
   console.log('start', r0);
   await p.waitForTimeout(1500);

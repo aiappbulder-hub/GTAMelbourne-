@@ -15,7 +15,7 @@ const { chromium } = require('playwright');
   await p.waitForFunction(() => window.__city && __city.gameplay && __city.gameplay.carDrives, null, { timeout: 600000 });
   await p.waitForTimeout(2000);
   const ok = (c, w) => { console.log(c ? 'PASS' : 'FAIL', w); if (!c) process.exitCode = 1; };
-  await p.evaluate(() => document.querySelector('[data-mode=car]').click()); // into the taxi, the way a player does
+  await p.evaluate(() => __city.selectMode('car')); // into the taxi, the way a player does
   await p.waitForTimeout(1500);
   const r = await p.evaluate(() => {
     const cm = __city.controllerManager, c = cm.entities.car;

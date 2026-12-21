@@ -17,7 +17,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   await p.goto(`http://localhost:${process.env.PORT || 8765}/melbourne3d/index.html?webgl&quality=low&nointro&nofilm&story&police=1`, { timeout: 120000 });
   await p.waitForFunction(() => window.__city && __city.pedBrains && __city.wanted && __city.gameplay, null, { timeout: 480000 });
   await p.waitForTimeout(3000);
-  await p.evaluate(() => document.querySelector('[data-mode="person"]')?.click());
+  await p.evaluate(() => __city.selectMode('person'));
   const foot = (x, z, h = 0) => p.evaluate(([x, z, h]) => { const cm = __city.controllerManager; __city.gameplay.leaveCarNow(); cm.placePerson(x, cm.getGroundHeight(x, z, 'person'), z, h); __city.cameraSystem.resetForTeleport(); }, [x, z, h]);
 
   // 1. haunts: sample the type table at each haunt
@@ -90,7 +90,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   // screenshot: Bourke St Mall by day
   if (PREFIX) {
     await p.evaluate(async () => { const m = await import('/melbourne3d/js/melbourne-config.js'); const l = m.TELEPORT_LOCATIONS.bourke; __city.gameplay.leaveCarNow(); __city.teleportTo(l.x, l.z, l.heading); });
-    await p.evaluate(() => document.querySelector('[data-mode="person"]')?.click());
+    await p.evaluate(() => __city.selectMode('person'));
     await p.waitForTimeout(7000);
     await p.screenshot({ path: `${PREFIX}-bourke.png` });
   }
