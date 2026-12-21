@@ -5,7 +5,7 @@ const { chromium } = require('playwright');
 const fs = require('fs');
 const OUT = process.env.OUT || '/tmp/claude-0/s/730792368869/scratchpad/picker';
 fs.mkdirSync(OUT, { recursive: true });
-const ALLOWED = ['clubbie', 'eo-exoticCoupe', 'skyline-mustang', 'eo-coupe', 'eo-sedanSport', 'comodo', 'police', 'heli', 'bike'];
+const ALLOWED = ['clubbie', 'eo-exoticCoupe', 'skyline-mustang', 'eo-coupe', 'eo-sedanSport', 'comodo', 'police', 'motorbike', 'heli', 'bike'];
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });

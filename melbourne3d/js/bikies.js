@@ -593,6 +593,20 @@ export function createBikies({ scene, trafficSystem, controllerManager: cm, game
     try { engine(dt); } catch { /* no audio */ }
   }
 
+  // A bike with nobody on it (its rider got off, or was knocked off) can be taken by the player with F (gameplay.js nearestRide / stealBike)
+  gameplay.bikeSource = {
+    near(x, z, r) {
+      if (!pack) return null;
+      let best = null, bd = r;
+      for (const b of pack.bikes) {
+        if ((b.state !== 'parked' && b.state !== 'down') || b.g.mounted) continue;
+        const d = Math.hypot(b.x - x, b.z - z);
+        if (d < bd) { bd = d; best = b; }
+      }
+      return best && { x: best.x, z: best.z, heading: best.heading, b: best };
+    },
+    take(o) { o.b.state = 'gone'; o.b.parts.group.visible = false; } // (drawPack hides it from here on)
+  };
   return {
     update, spawnPack, group,
     /** the pack riding now (or null) */

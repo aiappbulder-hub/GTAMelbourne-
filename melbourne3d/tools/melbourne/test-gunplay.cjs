@@ -68,7 +68,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   const body = await shoot(0), head = await shoot(0.45);
   log('body', JSON.stringify(body), 'head', JSON.stringify(head));
   ok(body.dmg === 34 && body.heads === 0, 'a body shot does the normal 34');
-  ok(head.part === 'head' && head.dmg === 51 && head.heads === 1, 'a head shot does 1.5x (51)');
+  ok(head.part === 'head' && head.dmg >= 5000 && head.heads === 1, 'a head shot kills outright (hp 5000 gone)');
 
   // ---- (c) shield: soaks damage first, regenerates ~4 s after the last hit ---------------------------------------
   await p.evaluate(() => { const gp = __city.gameplay; gp.combat.clear(); gp.health = 100; gp.shield = 50; });

@@ -413,6 +413,9 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
     at a top 1.3-2.4 m up (walls, containers, shelters, van roofs) for a 1.1 s pull-up onto it, where you can walk about (a thin wall is climbed
     over). Higher just blocks. A fall over 4 m rolls (Ara/UAL "Roll" clip); over 8 m it hurts (never below 5 hp left). Vault and climb poses
     are procedural (no clips). No jump in cut scenes, rooms or while getting into a car.
+  - **Cars take damage** (`js/gameplay.js`, `js/car-fire.js`): bullets wear a car down; at half health it smokes, at 20% it burns for about 4 s, then it explodes (blast, fireball, shake; the cars alongside catch fire in turn) and leaves a charred hulk for about 60 s. Rockets destroy at once. Get out of a burning car (**F**) in time or die with it. A shot at a car is a crime.
+  - **Headshots kill**: a player's bullet to the head kills any person at once (a gunman with `noHeadKill` set is spared, for story characters).
+  - **Motorbike** (`js/motorbike.js`): the bikies' chopper as a player vehicle (vehicles window, or **F** on a bikie's empty bike): fast, leans into turns, wheelies off the line. Snake's black Aventador joins the window as "Snake's Aventador SVJ" once you have taken it from the dead Snake (save flag `ownSnakeCar`).
   - **X** (or the **Vehicles** button on the toolbar) opens the vehicle window (`js/vehicle-picker.js`): the fast cars (HSB Clubbie R8,
     HSB Redback V12, Ford Mustang GT-R, Fjord Falcor GT, Holdan Comodo SSV Redline and SS, the Victoria Police pursuit car), the
     helicopter and the bike. Click a card or press **1-9** to jump in (a car is brought round beside you); **Esc**, **X** or Close

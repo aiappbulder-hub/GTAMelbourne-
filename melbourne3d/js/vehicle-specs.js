@@ -63,6 +63,9 @@ export const SPECS = {
     top: 230, accel: 9.84, power: 17, brake: 7.99, lat: 1.6, mass: 1500, height: 1.3, pitch: 0.035, roll: 0.045, wheelbase: 2.7, audio: 'skyline' },
   clubbie: { real: { model: 'Audi R8 V10 (supercar)', zeroTo100: 3.8, brake100: 33 },
     top: 273, accel: 10.65, power: 30, brake: 8.74, lat: 1.8, mass: 1600, height: 1.24, pitch: 0.03, roll: 0.035, wheelbase: 2.7, audio: 'skyline' },
+  // The player's motorbike (js/motorbike.js): the bikies' chopper. Light and very quick; the bike leans itself, so no body roll here
+  motorbike: { real: { model: 'Ducati Monster 1200 (naked bike)', zeroTo100: 3.2, brake100: 33 },
+    top: 240, accel: 11, power: 28, brake: 8.5, lat: 1.7, mass: 420, height: 1.1, pitch: 0.0, roll: 0.0, wheelbase: 1.95 },
   // Skyline Run's car (js/skyline-mustang.js): a RWD muscle car, quick and loose, less grip than the R8 so it drifts
   // Highvale's own Mustang profile ('gtr' in Highvale's drivingProfiles.js: 0-100 in 3.4 s, 350 km/h); with Classic
   // handling on it goes back to Skyline Run's model (classicHandling: 'skyline', 0-100 in 2.6 s, ~300 km/h)

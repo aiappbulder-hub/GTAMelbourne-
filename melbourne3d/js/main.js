@@ -996,6 +996,8 @@ async function initApp() {
   if (gameplay) {
     const rcc = (await import('./rcc-cars.js')).buildConvertible();
     gameplay.addCar({ id: 'rcc-roadster', name: 'Red Clay Roadster', root: rcc.root, wheels: rcc.wheels, handling: [60, 7.4, 13], wheelbase: rcc.wheelbase, line: 'The Red Clay Roadster. Hold on to your hood.' });
+    // The motorbike (js/motorbike.js): the bikies' chopper as one of the player's vehicles (vehicle picker 'Motorbike')
+    { const mb = await import('./motorbike.js'); const b = mb.buildMotorbike(); gameplay.addCar({ ...mb.MOTORBIKE, root: b.root, wheels: b.wheels }); }
     // Earth Online's cars (MIT, js/eo-cars.js): the GLBs load the first time the car button reaches them. addCar inserts after the
     // first car, so they go in last to first to cycle in list order.
     const eo = await import('./eo-cars.js');
@@ -1681,6 +1683,7 @@ async function initApp() {
     castSystem?.posePlayer(dt);
     if (gameplay) gameplay.update(dt);
     cameraSystem.update(dt, elapsed);
+    gameplay?.applyShake?.(cameraSystem.camera, dt);
     if (intro) intro.apply(dt);
     areaCards?.update(dt);
     cityEvents?.update(dt, elapsed);

@@ -9,6 +9,9 @@ const PICKS = [
   { id: 'eo-sedanSport', name: 'Holdan Comodo SSV Redline', desc: 'The sports sedan. Properly quick.', icon: 'i-car' },
   { id: 'comodo', name: 'Holdan Comodo SS', desc: 'Every dad in Melbourne wants one.', icon: 'i-car' },
   { id: 'police', name: 'Victoria Police pursuit car', desc: 'A pursuit car. Bold.', icon: 'i-car' },
+  { id: 'motorbike', name: 'Motorbike', desc: 'Fast. Leans into the turns. Hold on.', icon: 'i-bike' },
+  // Snake's black Aventador: only once the player has killed him and taken it (save flag 'ownSnakeCar', set by gameplay.js)
+  { id: 'skyline-snake', name: "Snake's Aventador SVJ", desc: "Earned. He won't need it", icon: 'i-car', flag: 'ownSnakeCar' },
   { id: 'heli', name: 'Helicopter', desc: 'Take to the sky over the city.', icon: 'i-heli', mode: 'helicopter' },
   { id: 'bike', name: 'Bike', desc: 'Pedal the laneways and the bike paths.', icon: 'i-bike', mode: 'cyclist' }
 ];
@@ -47,7 +50,7 @@ export function initVehiclePicker({ gameplay, selectMode, controllerManager, mis
   let isOpen = false;
   const available = () => {
     const have = gameplay?.carDrives ? gameplay.carDrives() : {};
-    return PICKS.filter((p) => p.mode || p.id in have);
+    return PICKS.filter((p) => (p.mode || p.id in have) && (!p.flag || missionSystem?.flags?.[p.flag]));
   };
   function render() {
     grid.textContent = '';
