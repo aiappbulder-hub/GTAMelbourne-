@@ -30,7 +30,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
     const H = a.root.getObjectByName('RightHand').getWorldPosition(a.group.position.clone());
     return { bad: bad.slice(0, 5), gp, gun: g?.name || null, handToGun: g ? +H.distanceTo(g.position).toFixed(3) : null, heap: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1e6) : null, gs: (({ raise, drawK, shownId }) => ({ raise: +raise.toFixed(2), drawK, shownId }))(__city.cast.gunState()) };
   });
-  for (const slot of [1, 2, 3, 4, 5]) {
+  for (const slot of [1, 2, 3, 4, 5, 6]) {
     await p.evaluate((s) => __city.gameplay.selectSlot(s - 1), slot);
     await frames(20);
     const low = await check();

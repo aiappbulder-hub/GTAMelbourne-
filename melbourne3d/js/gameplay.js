@@ -11,6 +11,8 @@ import { createSkylineFx } from './skyline-fx.js';
 import { createSkylineAudio } from './skyline-audio.js';
 import { WEAPONS, WEAPON_BY_ID, weaponIconSVG } from './weapons.js';
 import { createCombat } from './combat.js';
+import { createGunAim } from './gun-aim.js';
+import { createViewmodel } from './viewmodel.js';
 import { createNavigation } from './navmesh.js';
 import { terrainHeight } from './terrain.js';
 import { settings } from './settings.js';
@@ -50,9 +52,9 @@ for (const d of CUSTOM_CARS) { const sd = carSpecDrive(d.id); if (sd) d.drive = 
 //   few metres away the player walks to the driver's door first (the right-hand side: cars here are right-hand
 //   drive). A car taken from the traffic keeps its own body and paint (traffic.js draws it where the player's car
 //   physics puts it) and stays parked where it's left.
-// - Guns: pistol, Uzi and shotgun (Tab or the wheel to change, G to holster). Hold the right mouse button to aim
-//   where the camera looks (or hold Q); left click (or J, or FIRE on touch) to shoot. Without aiming, a shot locks on to the nearest
-//   person or car in front. Shots hit people, cars and walls; people nearby run.
+// - Guns (js/weapons.js the table, js/gun-aim.js the mouse, the aim and the recoil, js/viewmodel.js first person): a click takes
+//   the mouse, and from then on it always turns the view; left click (J, FIRE) shoots where the crosshair is, the right button (Q,
+//   AIM) aims down the sights or through the scope. Shots hit people, cars and walls; people nearby run.
 // - People: T talks to the person in front of you (they stop and turn to you); T with a gun drawn robs them.
 
 const WALK_REACH = 9; // metres: walk to the door first
@@ -68,8 +70,6 @@ const wrapAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const lerpAngle = (a, b, k) => a + wrapAngle(b - a) * k;
 const TALK_REACH = 3.6;
 const CROSS_Y = 0.5; // the crosshair's height on screen (fraction from the top), see .gp-cross
-const LOCK_CONE = 0.62; // radians either side of the facing for lock-on without aiming
-const LOCK_RANGE = 40;
 
 import { MELBOURNE_LINES } from './melbourne-lines.js';
 import { createCarjack, jackPose, JACK_STEPS, JACK_TIME } from './carjack.js';
@@ -135,7 +135,6 @@ body.touch-enabled .gp-weapon { display: none; }
 .gp-shield[hidden] { display: none; }
 .gp-headshot { position: fixed; left: 50%; top: 40%; transform: translate(-50%, 0); z-index: 31; font: 900 15px/1 Inter, sans-serif; letter-spacing: .2em; color: #ff2a1a; text-shadow: 0 1px 3px #000; pointer-events: none; opacity: 0; transition: opacity .15s; }
 .gp-headshot.on { opacity: 1; }
-.gp-cross.head::before { background: linear-gradient(45deg, transparent 42%, #ffd23f 42%, #ffd23f 58%, transparent 58%), linear-gradient(-45deg, transparent 42%, #ffd23f 42%, #ffd23f 58%, transparent 58%); }
 .gp-hurt { position: fixed; inset: 0; z-index: 28; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at center, rgba(180,0,0,0) 45%, rgba(180,0,0,.75) 100%); }
 .gp-wasted { position: fixed; inset: 0; z-index: 60; pointer-events: none; opacity: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
   background: radial-gradient(ellipse at center, rgba(40,0,0,.55), rgba(0,0,0,.92)); }
@@ -145,11 +144,25 @@ body.touch-enabled .gp-weapon { display: none; }
 .gp-gun { position: fixed; right: 20px; bottom: 296px; z-index: 31; width: 92px; height: 50px; padding: 2px 4px; border-radius: 14px; border: 0; display: none; touch-action: none;
   background: rgba(10,12,16,.7); color: #ffd23f; font: 800 13px/1 Inter, sans-serif; border: 2px solid rgba(255,255,255,.5); }
 body.touch-enabled .gp-gun.on { display: block; }
-.gp-cross { position: fixed; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; z-index: 29; pointer-events: none;
-  border: 2px solid rgba(255,255,255,.85); border-radius: 50%; box-shadow: 0 0 0 1px rgba(0,0,0,.4); }
-.gp-cross::after { content: ''; position: absolute; left: 8px; top: 8px; width: 2px; height: 2px; background: #fff; border-radius: 1px; }
-.gp-cross.lock { border-color: #ff4040; }
-.gp-cross.hit::before { content: ''; position: absolute; left: -7px; top: -7px; width: 32px; height: 32px; background: linear-gradient(45deg, transparent 46%, #ff3b30 46%, #ff3b30 54%, transparent 54%), linear-gradient(-45deg, transparent 46%, #ff3b30 46%, #ff3b30 54%, transparent 54%); }
+/* the crosshair: four lines whose gap is the real cone of fire, a dot, and an X for a hit */
+.gp-cross { position: fixed; left: 50%; top: 50%; width: 2px; height: 2px; margin: -1px 0 0 -1px; z-index: 29; pointer-events: none; --g: 6px; background: #d8ffd0; box-shadow: 0 0 0 1px rgba(0,0,0,.55); }
+.gp-cross i { position: absolute; background: #d8ffd0; box-shadow: 0 0 0 1px rgba(0,0,0,.55); }
+.gp-cross i:nth-child(1), .gp-cross i:nth-child(2) { width: 9px; height: 2px; top: 0; }
+.gp-cross i:nth-child(3), .gp-cross i:nth-child(4) { width: 2px; height: 9px; left: 0; }
+.gp-cross i:nth-child(1) { right: calc(100% + var(--g)); } .gp-cross i:nth-child(2) { left: calc(100% + var(--g)); }
+.gp-cross i:nth-child(3) { bottom: calc(100% + var(--g)); } .gp-cross i:nth-child(4) { top: calc(100% + var(--g)); }
+.gp-cross.ads i { opacity: .55; }
+body.first-person .gp-cross.ads { background: #ff3b2a; } body.first-person .gp-cross.ads i { display: none; }
+body.first-person #hud-cluster { visibility: hidden; } /* (the gun is there) */
+body.scoped .hud, body.scoped .gm-objective, body.scoped #hud-cluster, body.scoped #minimap-card, body.scoped .gp-prompt { visibility: hidden; }
+.gp-hit { position: fixed; left: 50%; top: 50%; width: 30px; height: 30px; margin: -15px 0 0 -15px; z-index: 32; pointer-events: none; opacity: 0; color: #fff; }
+.gp-hit.on { opacity: 1; } .gp-hit.head { color: #ffd23f; transform: scale(1.35); } .gp-hit.kill { color: #ff4a3d; }
+.gp-hit svg { width: 100%; height: 100%; filter: drop-shadow(0 0 1px #000); }
+/* the telescopic sight: black round a circle, fine lines, a red dot in the middle */
+.gp-scope { position: fixed; inset: 0; z-index: 28; pointer-events: none; background: radial-gradient(circle at center, transparent 0, transparent 40vmin, rgba(0,0,0,.55) 43.5vmin, #000 45vmin); }
+.gp-scope svg { position: absolute; left: 50%; top: 50%; width: 90vmin; height: 90vmin; transform: translate(-50%, -50%); }
+.gp-scope b { position: absolute; left: calc(50% + 26vmin); top: calc(50% + 24vmin); font: 700 13px 'JetBrains Mono', monospace; color: #ff5a4a; text-shadow: 0 0 3px #000; }
+.gp-scope[hidden] { display: none; }
 .gp-cross[hidden] { display: none; }
 .gp-horn { position: fixed; right: 20px; bottom: 214px; z-index: 31; width: 74px; height: 74px; border-radius: 50%; border: 0; display: none; touch-action: none;
   background: rgba(255,210,63,.86); color: #111; font: 800 15px/1 Inter, system-ui, sans-serif; box-shadow: 0 6px 20px rgba(0,0,0,.45); }
@@ -157,9 +170,6 @@ body.touch-enabled .gp-horn.on { display: block; }
 .gp-fire { position: fixed; right: 26px; bottom: 210px; z-index: 31; width: 74px; height: 74px; border-radius: 50%; border: 0;
   background: rgba(220, 40, 40, .82); color: #fff; font: 800 14px/1 Inter, sans-serif; display: none; }
 body.touch-enabled .gp-fire.on { display: block; }
-.gp-lock { position: fixed; z-index: 31; width: 34px; height: 34px; margin: -17px 0 0 -17px; border: 3px solid #ff3b30; border-radius: 50%;
-  box-shadow: 0 0 10px rgba(255,59,48,.7); pointer-events: none; }
-.gp-lock[hidden] { display: none; }
 .gp-aim { position: fixed; right: 108px; bottom: 150px; z-index: 31; width: 74px; height: 74px; border-radius: 50%; display: none;
   border: 2px solid rgba(255,255,255,.6); background: rgba(10,12,16,.6); color: #fff; font: 800 15px Inter, sans-serif; touch-action: none; }
 .gp-aim.on { display: block; }
@@ -186,6 +196,12 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
   const elWeapon = div('gp-weapon');
   const elCross = div('gp-cross');
   elCross.hidden = true;
+  elCross.innerHTML = '<i></i><i></i><i></i><i></i>';
+  const elHit = div('gp-hit');
+  elHit.innerHTML = '<svg viewBox="0 0 30 30"><path d="M4 4l7 7M26 4l-7 7M4 26l7-7M26 26l-7-7" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';
+  const elScope = div('gp-scope');
+  elScope.hidden = true;
+  elScope.innerHTML = `<svg viewBox="-100 -100 200 200" stroke="#000" fill="none"><path d="M-100 0H-3M3 0H100M0 -100V-3M0 3V100" stroke-width=".5"/><path d="M-100 0H-45M45 0H100M0 45V100" stroke-width="2.2"/><path d="${[-30, -20, -10, 10, 20, 30].map((n) => `M${n} -2V2M-2 ${n}H2`).join('')}" stroke-width=".5"/><circle r=".9" fill="#ff2a1a" stroke="none"/></svg><b></b>`;
   const elSay = div('gp-say');
   elSay.hidden = true;
   // The speedo: a dial with a needle and the speed in km/h, while driving (its scale from the car's top speed)
@@ -272,7 +288,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
   const elName = document.createElement('span');
   elNameBox.append(elName, elAmmo);
   elWeapon.append(elIcon, elNameBox);
-  elWeapon.title = '1-6 or Tab: change weapon. Right click or Q: aim. Left click or J: fire. R: reload. G: holster';
+  elWeapon.title = '1-7, Tab or the wheel: change weapon. Right click or Q: aim. Left click or J: fire. R: reload. G: holster. V: first person';
   let stripT = 0;
   function showStrip(hold = false) {
     elSlots.classList.add('show');
@@ -892,83 +908,79 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
   // a hostile's head does HEADSHOT_MULT x (GASShooter's GSDamageExecutionCalc). Both after tranek/GASShooter (MIT).
   const BLOOM_FADE = 0.4; // (a head hit kills outright: see the 'gunman' hit)
   let bloom = 0, headshots = 0, headshotT = 0;
-  let lastShot = null, hitMarkT = 0, cooldown = 0, reloading = 0, triggerHeld = false, aimHeld = false, raisedT = 0;
-  let lockTarget = null, cycleTarget = false, freeYaw = null, freePitch = 0, armPitch = 0, armYaw = null, lastFireT = -1, aimFrame = 0;
-  // Mouse aim: holding aim captures the mouse (pointer lock) and moving it turns the aim; letting go frees it
-  // mouse sensitivity, radians per pixel: the Options slider (js/settings.js 'aimSens'); 0.0026 by default (0.0042 before
-  // v42 was far too fast: a short flick turned the view right round)
-  const aimSens = () => settings.num('aimSens');
-  const AIM_SENS_TOUCH = 0.0055; // radians per pixel of a finger drag
-  const AIM_PITCH = (70 * Math.PI) / 180; // free pitch, 70 degrees up or down
-  const STICKY_AIM = 3; // seconds the aim stays up after a left click / touch drag / FIRE, so clicking to shoot also aims
-  let keyAim = false, stickyT = 0, touchDrag = null, aimBtn = false, assistCone = 0; // (aim assist: off with a mouse, gentle on touch)
-  // where the camera is looking (the aim starts from it, so raising the gun never jerks the view)
-  const camYaw = () => (cameraSystem.personYaw ?? person.heading) + (cameraSystem.orbitYawOffset || 0);
-  const PITCH_TOL = 0.14; // aim assist only draws to a target whose chest is within this of the crosshair's elevation
+  let lastShot = null, hitMarkT = 0, cooldown = 0, reloading = 0, triggerHeld = false, raisedT = 0;
+  let lastFireT = -9, queued = false, firedNow = false, assistCone = 0, lookDone = false; // (aim assist: never with a mouse, gentle on touch)
   const canvasEl = renderer.domElement;
-  const grabMouse = () => { try { if (document.pointerLockElement !== canvasEl) canvasEl.requestPointerLock?.()?.catch?.(() => {}); } catch { /* not allowed */ } };
-  const freeMouse = () => { try { if (document.pointerLockElement === canvasEl) document.exitPointerLock(); } catch { /* fine */ } };
-  let lastMouseX = null, lastMouseY = null, aimByMouse = false, lockFresh = false;
-  const stopMouseAim = () => { if (aimByMouse) { aimByMouse = false; aimHeld = false; freeMouse(); } };
-  // The mouse turns the aim. Captured (pointer lock): by the event's movement. Not captured: by how far the pointer went
-  // since the last move, with no carry-over (the first move after the aim comes up, or after the capture starts or
-  // ends, only sets the starting point). The movement a browser reports can spike: Chrome on Windows sometimes sends
-  // hundreds of pixels at once as the capture starts or the cursor wraps. So:
-  // - the first captured move after the lock is dropped
-  // - a move over MOUSE_SPIKE px is dropped
-  // - any other move is held to MOUSE_STEP px
-  const MOUSE_STEP = 80, MOUSE_SPIKE = 300;
-  const resetMouse = () => { lastMouseX = lastMouseY = null; };
-  document.addEventListener('pointerlockchange', () => { resetMouse(); lockFresh = document.pointerLockElement === canvasEl; });
-  window.addEventListener('mousemove', (e) => {
-    if (!aimHeld || cm.activeMode !== 'person') { resetMouse(); return; }
-    let dx, dy;
-    if (document.pointerLockElement === canvasEl) {
-      if (lockFresh) { lockFresh = false; return; }
-      dx = e.movementX || 0; dy = e.movementY || 0;
-    } else {
-      const fresh = lastMouseX === null;
-      dx = fresh ? 0 : e.clientX - lastMouseX; dy = fresh ? 0 : e.clientY - lastMouseY;
-      lastMouseX = e.clientX; lastMouseY = e.clientY;
-    }
-    if (Math.abs(dx) > MOUSE_SPIKE || Math.abs(dy) > MOUSE_SPIKE) return;
-    dx = Math.max(-MOUSE_STEP, Math.min(MOUSE_STEP, dx)); dy = Math.max(-MOUSE_STEP, Math.min(MOUSE_STEP, dy));
-    if (freeYaw === null) freeYaw = camYaw();
-    const k = aimSens();
-    freeYaw = wrapAngle(freeYaw - dx * k); // (kept within +-pi)
-    freePitch = Math.max(-AIM_PITCH, Math.min(AIM_PITCH, freePitch - dy * k));
+  const body = document.body.classList;
+  const SOFT_AIM = 3; // seconds the view stays over the shoulder after a shot with J or FIRE, or a finger's drag
+  let touchDrag = null;
+  // the player may look and shoot: on foot, nothing else going on (a cut scene, a choice, a menu, getting into a car)
+  const freeOnFoot = () => cm.activeMode === 'person' && !seq && !dying && !stepOut && !missionSystem?.busy && !streetTalk?.active &&
+    !body.contains('cutscene') && !body.contains('cinematic') && !body.contains('in-room');
+  const menuUp = () => body.contains('vehicle-picker-open') || !!document.querySelector('.popover:popover-open, .fullmap-modal:not(.hidden), .sh-panel:not([hidden])');
+  const looking = () => freeOnFoot() && (cameraSystem.activePresetId === 'chase' || cameraSystem.activePresetId === 'pov');
+  const gun = createGunAim({
+    canvas: canvasEl, cameraSystem,
+    onFoot: () => looking(),
+    canCapture: () => !menuUp(),
+    onTrigger: (on) => { if (on) { assistCone = 0; pull(); } else triggerHeld = false; },
+    onZoom: () => bang('click')
   });
-  const _lk = new THREE.Vector3();
-  // the lock-on marker (over the target) and, on touch screens, a hold-to-aim button
-  const elLock = document.createElement('div');
-  elLock.className = 'gp-lock';
-  elLock.hidden = true;
-  document.body.append(elLock);
+  cm.look = gun.view;
+  const viewmodel = createViewmodel({ scene, camera: cameraSystem.camera });
+  // the walls behind the view (js/cameras.js updateLook): how far along the ray the first one is
+  cameraSystem.wallRay = (ox, oy, oz, dx, dy, dz, len) => {
+    let best = len;
+    for (const c of cm.nearColliders(ox + dx * len * 0.5, oz + dz * len * 0.5, len)) { const t = rayCollider(c, ox, oy, oz, dx, dy, dz, 0, best); if (t !== null) best = Math.max(0, t); }
+    return best;
+  };
+  // on touch screens, a button that puts the sights up and down
   const elAim = document.createElement('button');
   elAim.className = 'gp-aim';
   elAim.type = 'button';
   elAim.textContent = 'AIM';
   document.body.append(elAim);
-  elAim.addEventListener('pointerdown', (e) => { e.preventDefault(); aimHeld = true; aimBtn = true; });
-  elAim.addEventListener('pointerup', () => { aimHeld = false; aimBtn = false; });
-  elAim.addEventListener('pointercancel', () => { aimHeld = false; aimBtn = false; });
+  elAim.addEventListener('pointerdown', (e) => { e.preventDefault(); gun.held.button = !gun.held.button; assistCone = 0.06; gun.nudge(SOFT_AIM); });
 
   // tracers and muzzle flashes, pooled
-  const tracerMat = new THREE.LineBasicNodeMaterial({ color: 0xffe2a0, transparent: true, opacity: 0.9, depthWrite: false });
-  const tracers = Array.from({ length: 16 }, () => {
+  // (a tracer is a short bright streak that flies from the muzzle to where the shot lands)
+  const tracerMat = new THREE.LineBasicNodeMaterial({ color: 0xffe2a0, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending });
+  const TRACER_SPEED = 420, TRACER_LEN = 7;
+  const tracers = Array.from({ length: 20 }, () => {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(6), 3));
     const l = new THREE.LineSegments(g, tracerMat);
     l.frustumCulled = false;
     l.visible = false;
-    l.userData.t = 0;
+    Object.assign(l.userData, { a: new THREE.Vector3(), d: new THREE.Vector3(), len: 0, s: 0 });
     scene.add(l);
     return l;
   });
+  function drawTracer(tr) {
+    const u = tr.userData, pos = tr.geometry.attributes.position, s0 = Math.max(0, u.s - TRACER_LEN), s1 = Math.min(u.len, u.s);
+    pos.setXYZ(0, u.a.x + u.d.x * s0, u.a.y + u.d.y * s0, u.a.z + u.d.z * s0);
+    pos.setXYZ(1, u.a.x + u.d.x * s1, u.a.y + u.d.y * s1, u.a.z + u.d.z * s1);
+    pos.needsUpdate = true;
+  }
   let tracerNext = 0;
-  const flashMat = new THREE.MeshBasicNodeMaterial({ color: 0xffc860, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending });
+  // the muzzle flash: a jagged star, turned a new way every shot
+  const flashTex = (() => {
+    const c = document.createElement('canvas'); c.width = c.height = 128;
+    const g = c.getContext('2d'); g.translate(64, 64);
+    const glow = g.createRadialGradient(0, 0, 0, 0, 0, 62);
+    glow.addColorStop(0, 'rgba(255,240,190,1)'); glow.addColorStop(0.18, 'rgba(255,205,110,.8)'); glow.addColorStop(0.5, 'rgba(255,130,40,.2)'); glow.addColorStop(1, 'rgba(255,90,20,0)');
+    g.fillStyle = glow; g.fillRect(-64, -64, 128, 128);
+    for (let i = 0; i < 7; i++) {
+      g.rotate((Math.PI * 2) / 7);
+      const L = i % 2 ? 40 : 60, sp = g.createLinearGradient(0, 0, L, 0);
+      sp.addColorStop(0, 'rgba(255,250,225,1)'); sp.addColorStop(1, 'rgba(255,170,60,0)');
+      g.fillStyle = sp; g.beginPath(); g.moveTo(0, -7); g.lineTo(L, 0); g.lineTo(0, 7); g.fill();
+    }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  })();
   const flashes = Array.from({ length: 6 }, () => {
-    const m = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), flashMat);
+    const m = new THREE.Sprite(new THREE.SpriteNodeMaterial({ map: flashTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
     m.visible = false;
     m.userData.t = 0;
     scene.add(m);
@@ -977,7 +989,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
   let flashNext = 0;
   const sparkMat = new THREE.MeshBasicNodeMaterial({ color: 0xfff0c0, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending });
   const sparks = Array.from({ length: 10 }, () => {
-    const m = new THREE.Mesh(new THREE.SphereGeometry(0.09, 6, 4), sparkMat);
+    const m = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 4), sparkMat);
     m.visible = false;
     m.userData.t = 0;
     scene.add(m);
@@ -1027,6 +1039,28 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
           thump(1900, 900, 0.025, 0.12, 0, 'square');
           thump(1300, 600, 0.03, 0.1, 0.07, 'square');
           return;
+        case 'click': // a dry trigger, a scope's ring
+          thump(2300, 1500, 0.015, 0.1, 0, 'square');
+          return;
+        case 'reload': // the magazine out, in, and the slide
+          thump(700, 300, 0.05, 0.12, 0, 'square');
+          thump(900, 380, 0.05, 0.14, dist * 0.55, 'square');
+          thump(1800, 800, 0.03, 0.12, dist * 0.82, 'square');
+          thump(1300, 500, 0.04, 0.12, dist * 0.88, 'square');
+          return;
+        case 'hit':
+          thump(1500, 1100, 0.03, 0.09, 0, 'triangle');
+          return;
+        case 'headshot':
+          thump(2700, 2200, 0.16, 0.14, 0, 'triangle');
+          thump(4100, 3600, 0.1, 0.05, 0, 'sine');
+          return;
+        case 'sniper':
+          noise(0.06, 2600, 0.7 * att, 1.5, 'highpass');
+          noise(1.1, 1500 / far, 0.95 * att, 3);
+          thump(110, 32, 0.28, 0.8 * att);
+          if (!dist) { thump(1400, 600, 0.04, 0.1, 0.5, 'square'); thump(900, 1500, 0.05, 0.08, 0.68, 'square'); thump(1500, 500, 0.04, 0.1, 0.92, 'square'); } // (the bolt)
+          return;
         case 'hurt':
           thump(150, 55, 0.14, 0.4);
           noise(0.1, 700, 0.25, 2);
@@ -1044,7 +1078,8 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
           thump(90, 40, 0.3, 0.5);
           return;
         case 'm4':
-          noise(0.16, 3800 / far, 0.65 * att, 3.2);
+          noise(0.03, 2500, 0.45 * att, 1.5, 'highpass');
+          noise(0.3, 2600 / far, 0.6 * att, 4);
           thump(130, 45, 0.11, 0.5 * att);
           return;
         case 'shotgun':
@@ -1052,11 +1087,13 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
           thump(90, 40, 0.12, 0.5 * att);
           return;
         case 'uzi':
-          noise(0.12, 4200 / far, 0.6 * att, 3.5);
+          noise(0.025, 3000, 0.35 * att, 1.5, 'highpass');
+          noise(0.16, 3000 / far, 0.5 * att, 3.5);
           thump(140, 40, 0.12, 0.5 * att);
           return;
         default: // pistol
-          noise(0.28, 3400 / far, 0.6 * att, 3.5);
+          noise(0.035, 2600, 0.45 * att, 1.5, 'highpass');
+          noise(0.32, 2800 / far, 0.55 * att, 4);
           thump(140, 40, 0.12, 0.5 * att);
       }
     } catch { /* no audio */ }
@@ -1225,75 +1262,23 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     return inside;
   }
 
-  // Lock-on: the nearest living person or car within the cone in front of `yaw`
-  function findTarget(yaw, cone, pedsOnly = false, skip = null, pitch = null) {
-    const p = person.position;
-    let best = null, bestScore = Infinity;
-    const consider = (x, z, t) => {
-      const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz);
-      if (d < 0.8 || d > LOCK_RANGE) return;
-      let a = Math.atan2(dx, dz) - yaw;
-      a = Math.atan2(Math.sin(a), Math.cos(a));
-      if (Math.abs(a) > cone) return;
-      if (skip && t[t.kind === 'ped' ? 'q' : 'v'] === skip) return;
-      // aim assist never pulls the aim off where the crosshair points up or down: the target's chest (above ITS ground,
-      // not world y 0: the terrain has hills) must be near the crosshair's elevation
-      if (pitch !== null) {
-        const gy = cm.getGroundHeight(x, z, 'person') ?? p.y;
-        if (Math.abs(Math.atan2(gy + (t.kind === 'ped' ? 1.25 : 0.9) - (p.y + 1.5), d) - pitch) > PITCH_TOL) return;
-      }
-      const score = d * (1 + Math.abs(a) * 2);
-      if (score < bestScore) { bestScore = score; best = t; }
-    };
-    for (const q of trafficSystem.peds) if (q.placed && !q.dead) consider(q.x, q.z, { kind: 'ped', q, get x() { return q.x; }, get z() { return q.z; } });
-    for (const q of combat.list) if (!q.dead) consider(q.x, q.z, { kind: 'ped', q, get x() { return q.x; }, get z() { return q.z; } });
-    if (!pedsOnly) for (const v of trafficSystem.cars) if (!v.driven && (v.edge || v.parked)) consider(v.x, v.z, { kind: 'car', v, get x() { return v.x; }, get z() { return v.z; } });
-    return best;
-  }
-
   // ---- The crosshair and the aim: one source for the crosshair drawn, the shot, the arms and the facing ----
   const _co = new THREE.Vector3(), _cd = new THREE.Vector3(), _cn = { x: 0, y: 1 - 2 * CROSS_Y };
-  // Where the crosshair is, in the canvas's normalised device coordinates. That's the middle of the .gp-cross element as
-  // laid out, or, while it's hidden, where its CSS puts it (the middle of the window). It's measured afresh for each shot
-  // and every 20 frames for the arms (a layout read).
+  // Where the crosshair is (the middle of the window), in the canvas's normalised device coordinates
   function crossNDC() {
     const r = canvasEl.getBoundingClientRect();
-    let cx = window.innerWidth / 2, cy = window.innerHeight * CROSS_Y;
-    if (!elCross.hidden) {
-      const b = elCross.getBoundingClientRect();
-      if (b.width > 0) { cx = b.left + b.width / 2; cy = b.top + b.height / 2; }
-    }
+    const cx = window.innerWidth / 2, cy = window.innerHeight * CROSS_Y;
     if (r.width > 0 && r.height > 0) { _cn.x = ((cx - r.left) / r.width) * 2 - 1; _cn.y = 1 - ((cy - r.top) / r.height) * 2; }
     return _cn;
   }
-  // The crosshair's ray, into o (origin) and d (unit direction). Once the view is in its aim framing (cameras.js
-  // aimSettled), it comes from the camera as drawn, with that frame's matrices: what the player sees is what they hit.
-  // Before then (the view still gliding in from behind, or a click from the hip with no crosshair up yet), it comes from
-  // the aim view the camera is going to.
-  function crosshairRay(o, d, fresh = true) {
+  // The crosshair's ray, into o (origin) and d (unit direction): from the camera as last drawn, with that frame's matrices, so
+  // what the player saw under the crosshair is what they hit
+  function crosshairRay(o, d) {
     const cam = cameraSystem.camera;
-    if (cameraSystem.aimSettled || !cameraSystem.aimPose || cm.activeMode !== 'person') {
-      cam.updateMatrixWorld();
-      cam.getWorldPosition(o);
-      const n = fresh ? crossNDC() : _cn;
-      d.set(n.x, n.y, 0.5).unproject(cam).sub(o).normalize();
-    } else cameraSystem.aimPose(person, freeYaw ?? camYaw(), freePitch, o, d);
-  }
-  // What the crosshair is on: the first person, car, wall or ground along its ray. The ray starts level with the muzzle
-  // (mx, my, mz), so whatever is between the camera and the gun is left out. If the ray meets nothing, the point is the far
-  // end of it. On a touch screen with nobody under the crosshair, a person in plain sight within assistCone of it is used.
-  function aimAt(range, mx, my, mz, fresh = true) {
-    crosshairRay(_co, _cd, fresh);
-    const from = Math.max(0, (mx - _co.x) * _cd.x + (my - _co.y) * _cd.y + (mz - _co.z) * _cd.z);
-    const h = trace(_co.x, _co.y, _co.z, _cd.x, _cd.y, _cd.z, range + from, from);
-    const point = new THREE.Vector3(h.x, h.y, h.z);
-    let kind = h.kind, assist = null;
-    if (h.kind === 'ped' || h.kind === 'gunman' || h.kind === 'car' || h.kind === 'pcar' || h.kind === 'owncar') point.addScaledVector(_cd, 0.05); // (just inside it: the muzzle's ray can't graze past)
-    else if (assistCone > 0) {
-      assist = assistTarget(_co, _cd, from, range + from);
-      if (assist) { point.copy(assist.point); kind = assist.hit; }
-    }
-    return { point, kind, assist, hit: h, o: _co.clone(), d: _cd.clone() };
+    cam.updateMatrixWorld();
+    cam.getWorldPosition(o);
+    const n = crossNDC();
+    d.set(n.x, n.y, 0.5).unproject(cam).sub(o).normalize();
   }
   // Aim assist (touch only): the person, within assistCone of the crosshair's ray as seen from the camera, whose chest the
   // camera can see (the ray to it meets them first). The aim goes to their chest; the camera itself never moves.
@@ -1318,19 +1303,20 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
   // Shots and blasts, drawn for anyone: the player's own and the hostiles' (js/combat.js)
   const fx = {
     tracer(ax, ay, az, bx, by, bz) {
-      const tr = tracers[tracerNext++ % tracers.length];
-      const pos = tr.geometry.attributes.position;
-      pos.setXYZ(0, ax, ay, az);
-      pos.setXYZ(1, bx, by, bz);
-      pos.needsUpdate = true;
+      const tr = tracers[tracerNext++ % tracers.length], u = tr.userData;
+      u.a.set(ax, ay, az); u.d.set(bx - ax, by - ay, bz - az); u.len = u.d.length();
+      if (u.len < 2) return;
+      u.d.divideScalar(u.len); u.s = Math.min(u.len, TRACER_LEN);
+      drawTracer(tr);
       tr.visible = true;
-      tr.userData.t = 0.06;
     },
-    flash(x, y, z) {
+    flash(x, y, z, size = 0.55) {
       const f = flashes[flashNext++ % flashes.length];
       f.position.set(x, y, z);
+      f.scale.setScalar(size * (0.8 + Math.random() * 0.4));
+      f.material.rotation = Math.random() * Math.PI * 2;
       f.visible = true;
-      f.userData.t = 0.05;
+      f.userData.t = 0.045;
     },
     spark(x, y, z) {
       const sp = sparks[sparkNext++ % sparks.length];
@@ -1341,107 +1327,112 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     bang: (kind, dist = 0) => bang(kind, dist)
   };
 
-  // a headshot: the crosshair's marker turns gold and HEADSHOT flashes
+  // a hit: the X over the crosshair (gold for a head, red for a kill)
+  function hitMark(kind) {
+    hitMarkT = kind === 'hit' ? 0.14 : 0.24;
+    elHit.className = `gp-hit on ${kind === 'hit' ? '' : kind}`;
+    bang(kind === 'head' ? 'headshot' : 'hit');
+  }
   function headshot() {
     headshots++;
     headshotT = 0.6;
     elHeadshot.classList.add('on');
-    elCross.classList.add('head');
   }
+  // The cone a shot falls in now (half-angle, radians): the weapon's own, wider on the move and in the air, plus the bloom of
+  // the shots just fired; tighter down the sights. The crosshair's gap is drawn from it
+  function spreadNow() {
+    const w = WEAPONS[wi];
+    if (w.melee) return 0.02;
+    const k = gun.view.k, mod = 1 + ((w.aimMod ?? 1) - 1) * k;
+    const move = Math.min(1, Math.abs(person.speed) / 4.4) * (w.move || 0) * (1 - k * 0.7) + (person.airborne ? 0.05 : 0);
+    return (w.spread + bloom) * mod + move;
+  }
+  /** The trigger goes down: a shot now, or as soon as the gun is ready for one if that's only a moment away */
+  function pull() {
+    triggerHeld = true;
+    if (cooldown > 0 && cooldown < 0.14 && reloading <= 0) queued = true; else fire();
+  }
+  const _so = new THREE.Vector3(), _sd = new THREE.Vector3(), _su = new THREE.Vector3(), _sr2 = new THREE.Vector3(), _pd = new THREE.Vector3();
   function fire() {
-    if (missionSystem?.busy || document.body.classList.contains('cutscene') || document.body.classList.contains('cinematic')) return; // no shooting in a cut scene, the intro, or with a choice up
-    if (seq || dying) return; // (getting into a car: both hands busy)
-    if (!armed || cm.activeMode !== 'person' || reloading > 0 || cooldown > 0) return;
+    queued = false;
+    if (!freeOnFoot()) return; // no shooting in a cut scene, the intro, with a choice up, or getting into a car
+    if (!armed || reloading > 0 || cooldown > 0) return;
     const w = WEAPONS[wi];
     if (w.melee) return punch(w);
-    if (ammo[wi] <= 0) { reloading = w.reload; return; }
+    if (ammo[wi] <= 0) { startReload(); return; }
     ammo[wi]--;
     window.dispatchEvent(new Event('mp-shot')); // (js/multiplayer.js: friends hear and see the shot)
-    cooldown = w.rate;
-    // Where the shot is aimed. Aiming: the point under the crosshair. A ray from the camera drawn, through the crosshair,
-    // meets the first person, car, wall or ground; on a touch screen with nobody under it, a hostile or local just off it
-    // is taken instead (in plain sight only). Not aiming (J): the nearest person or car in front, else straight ahead.
-    // The bullet then flies from the muzzle to that point, and whatever is in its way takes it.
-    const pp = person.position;
-    let yaw = person.heading;
-    const aimPt = new THREE.Vector3();
-    let haveAim = false, cross = null;
-    const mz0 = cast?.muzzle();
-    let mx = mz0 ? mz0.x : pp.x + Math.sin(yaw) * 0.55, my = mz0 ? mz0.y : pp.y + 1.38, mz = mz0 ? mz0.z : pp.z + Math.cos(yaw) * 0.55;
-    // a click from the hip (the gun only now coming up: no crosshair on screen yet) takes the nearest person or car in
-    // front that the muzzle can see, as a shot without aiming does
-    const hip = aimHeld && !cameraSystem.aimSettled ? findTarget(freeYaw ?? camYaw(), LOCK_CONE) : null;
-    const hipPt = hip && new THREE.Vector3(hip.x, (cm.getGroundHeight(hip.x, hip.z, 'person') ?? pp.y) + (hip.kind === 'ped' ? 1.15 : 0.9), hip.z);
-    const hipSeen = hipPt && (() => {
-      const vx = hipPt.x - mx, vy = hipPt.y - my, vz = hipPt.z - mz, L = Math.hypot(vx, vy, vz) || 1;
-      const h = trace(mx, my, mz, vx / L, vy / L, vz / L, L + 0.5, 0);
-      return (h.p || h.g || h.v) === (hip.q || hip.v);
-    })();
-    if (hipSeen) {
-      aimPt.copy(hipPt);
-      haveAim = true;
-    } else if (aimHeld && cameraSystem.camera) {
-      const a = aimAt(w.range, mx, my, mz);
-      aimPt.copy(a.point);
-      cross = a;
-      haveAim = true;
-    } else {
-      const t = findTarget(person.heading, LOCK_CONE);
-      if (t) {
-        const gy = cm.getGroundHeight(t.x, t.z, 'person') ?? pp.y;
-        aimPt.set(t.x, gy + (t.kind === 'ped' ? 1.2 : 0.9), t.z);
-        haveAim = true;
-      }
+    cooldown = Math.max(cooldown, -0.03) + w.rate; // (what the last frame ran over by is taken off: the rate holds at any frame rate)
+    const pp = person.position, fresh = !gun.view.on;
+    // The shot goes along the crosshair's own ray, from the camera as drawn, off it by the spread. It starts level with the
+    // player, so nothing between the camera and them is hit; then, from the shoulder, the way to that point must be clear too
+    // (round a corner the camera sees past the wall, the gun doesn't)
+    crosshairRay(_so, _sd);
+    if (fresh) { gun.nudge(SOFT_AIM); _sd.set(Math.sin(person.heading), 0, Math.cos(person.heading)); _so.set(pp.x, pp.y + 1.45, pp.z); } // (from the hip with the view behind: straight ahead)
+    if (gun.view.on && !gun.locked) gun.nudge(SOFT_AIM);
+    const eyes = gun.view.first || gun.view.scoped || fresh;
+    const from = eyes ? 0.1 : Math.max(0.2, (pp.x - _so.x) * _sd.x + (pp.y + 1.45 - _so.y) * _sd.y + (pp.z - _so.z) * _sd.z + 0.25);
+    let assist = null;
+    if (assistCone > 0) {
+      const h = trace(_so.x, _so.y, _so.z, _sd.x, _sd.y, _sd.z, w.range + from, from);
+      if (h.kind !== 'ped' && h.kind !== 'gunman' && (assist = assistTarget(_so, _sd, from, w.range + from))) _sd.subVectors(assist.point, _so).normalize();
     }
-    if (haveAim && Math.hypot(aimPt.x - pp.x, aimPt.z - pp.z) > 0.6) yaw = Math.atan2(aimPt.x - pp.x, aimPt.z - pp.z);
-    person.heading = yaw;
-    if (!mz0) { mx = pp.x + Math.sin(yaw) * 0.55; mz = pp.z + Math.cos(yaw) * 0.55; }
-    raisedT = 0.7; // the gun comes up to fire, and stays up a moment
-    kickNow = true;
-    fx.flash(mx, my, mz);
+    const spread = w.id === 'rocket' ? 0 : spreadNow();
+    if (w.bloom) bloom = Math.min(w.bloom.max, bloom + w.bloom.inc); // (this shot's bloom shows in the next one)
+    lastFireT = clock;
+    raisedT = 1.4; // the gun comes up to fire, and stays up a moment
+    kickNow = firedNow = true;
+    gun.recoil(w, 1 - gun.view.k * 0.25);
+    const mz0 = viewmodel.visible ? viewmodel.muzzle : cast?.muzzle();
+    const hy = Math.atan2(_sd.x, _sd.z);
+    const mx = mz0 ? mz0.x : pp.x + Math.sin(hy) * 0.55, my = mz0 ? mz0.y : pp.y + 1.38, mz = mz0 ? mz0.z : pp.z + Math.cos(hy) * 0.55;
+    if (!gun.view.scoped) fx.flash(mx, my, mz, viewmodel.visible ? 0.13 : w.id === 'shotgun' || w.id === 'sniper' ? 0.8 : 0.5);
     bang(w.sound);
     if (!missionSystem?.onJob) voices?.event('gunfire', pp); // (no police chatter on a job)
     missionSystem?.onGunfire?.();
     wanted?.crime('shot', pp.x, pp.z);
-    // the shot's direction: from the muzzle to the aim point (straight along the facing if there is none)
-    const dir = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
-    if (haveAim) { dir.set(aimPt.x - mx, aimPt.y - my, aimPt.z - mz); if (dir.lengthSq() < 0.25) dir.set(Math.sin(yaw), 0, Math.cos(yaw)); }
-    dir.normalize();
-    // the spread: an aimed single shot after a pause goes exactly where the crosshair is; held or rapid fire spreads
-    const pinned = aimHeld && w.pellets === 1 && clock - lastFireT > w.rate * 1.6;
-    const spread = pinned ? 0 : (w.spread + bloom) * (aimHeld ? w.aimMod ?? 1 : 1);
-    if (w.bloom) bloom = Math.min(w.bloom.max, bloom + w.bloom.inc); // (this shot's bloom shows in the next one)
-    lastFireT = clock;
-    const baseYaw = Math.atan2(dir.x, dir.z), basePitch = Math.asin(Math.max(-1, Math.min(1, dir.y)));
-    const kick = w.kick ?? (w.id === 'shotgun' ? 0.05 : 0.012);
+    // the shoulder the way is checked from
+    const sx = pp.x - Math.cos(hy) * 0.18, sy = pp.y + 1.45, sz = pp.z + Math.sin(hy) * 0.18;
+    _sr2.set(-_sd.z, 0, _sd.x).normalize(); _su.crossVectors(_sr2, _sd);
+    const shot = (off, ang) => {
+      _pd.copy(_sd).addScaledVector(_sr2, Math.cos(ang) * Math.tan(off)).addScaledVector(_su, Math.sin(ang) * Math.tan(off)).normalize();
+      const h = trace(_so.x, _so.y, _so.z, _pd.x, _pd.y, _pd.z, w.range + from, from);
+      if (eyes) return h;
+      const vx = h.x - sx, vy = h.y - sy, vz = h.z - sz, L = Math.hypot(vx, vy, vz);
+      if (L < 0.6) return h;
+      const b = trace(sx, sy, sz, vx / L, vy / L, vz / L, L - 0.4, 0.05);
+      return b.kind === 'none' ? h : b;
+    };
     if (w.id === 'rocket') {
-      launchRocket(mx, my, mz, dir, w);
-      if (aimHeld) freePitch = Math.min(AIM_PITCH, freePitch + kick);
-      if (ammo[wi] <= 0) reloading = w.reload;
+      const h = shot(0, 0), dir = new THREE.Vector3(h.x - mx, h.y - my, h.z - mz);
+      if (dir.lengthSq() < 1) dir.copy(_sd);
+      lastShot = { kind: 'rocket', x: h.x, y: h.y, z: h.z, from: [mx, my, mz], weapon: w.id };
+      launchRocket(mx, my, mz, dir.normalize(), w);
+      if (ammo[wi] <= 0) startReload();
       return;
     }
-    let hitKind = null;
+    let hitKind = null, killed = false, headHit = false;
     const shotAt = new Set();
     for (let k = 0; k < w.pellets; k++) {
-      const a = baseYaw + (Math.random() - 0.5) * 2 * spread;
-      const pa = basePitch + (Math.random() - 0.5) * 2 * spread * 0.6;
-      const cp = Math.cos(pa);
-      // (from the muzzle itself, to past the aim point: the first thing on the way takes the hit)
-      const hit = trace(mx, my, mz, Math.sin(a) * cp, Math.sin(pa), Math.cos(a) * cp, w.range, 0);
-      if (k === 0) lastShot = { kind: hit.kind, part: hit.part, x: hit.x, y: hit.y, z: hit.z, aim: haveAim ? [aimPt.x, aimPt.y, aimPt.z] : null, from: [mx, my, mz], weapon: w.id,
-        cross: cross && { kind: cross.kind, o: cross.o.toArray(), d: cross.d.toArray(), assist: cross.assist } };
-      fx.tracer(mx, my, mz, hit.x, hit.y, hit.z);
+      // (one bullet falls nearer the middle more often than not; a shotgun's pattern fills its circle)
+      const hit = shot(spread * (w.pellets > 1 ? Math.sqrt((k + Math.random()) / w.pellets) : Math.random()), w.pellets > 1 ? k * 2.4 + Math.random() : Math.random() * Math.PI * 2);
+      if (k === 0) lastShot = { kind: hit.kind, part: hit.part, x: hit.x, y: hit.y, z: hit.z, aim: [_so.x + _sd.x * hit.dist, _so.y + _sd.y * hit.dist, _so.z + _sd.z * hit.dist], from: [mx, my, mz], weapon: w.id, spread,
+        cross: { kind: hit.kind, o: _so.toArray(), d: _sd.toArray(), assist } };
+      if (w.pellets === 1 || k % 2 === 0) fx.tracer(mx, my, mz, hit.x, hit.y, hit.z);
+      if (hit.kind === 'wall' || hit.kind === 'ground') { const pf = puffs[puffNext++ % puffs.length]; pf.position.set(hit.x - _sd.x * 0.05, hit.y - _sd.y * 0.05, hit.z - _sd.z * 0.05); pf.visible = true; pf.scale.setScalar(0.5); pf.userData.t = 0.3; } // (dust)
       if (hit.kind !== 'none') fx.spark(hit.x, hit.y, hit.z);
       if (hit.kind === 'ped') {
         hitKind = 'ped';
         if (!hit.p.dead) { trafficSystem.killPed(hit.p, pp.x, pp.z); wanted?.crime('kill', hit.p.x, hit.p.z); }
-        if (hit.part === 'head') headshot();
+        killed = true;
+        if (hit.part === 'head') { headshot(); headHit = true; }
       } else if (hit.kind === 'gunman') {
         hitKind = 'ped';
         const head = hit.part === 'head';
         // a head hit is lethal with every gun, unless the story marks the gunman noHeadKill (a boss that must live by script)
-        combat.hurt(hit.g, head && !hit.g.noHeadKill ? Math.max(w.dmg, hit.g.hp + 1) : w.dmg, pp.x, pp.z);
-        if (head) headshot();
+        combat.hurt(hit.g, head && !hit.g.noHeadKill ? Math.max(w.dmg, hit.g.hp + 1) : w.dmg * (hit.part === 'legs' ? 0.75 : 1), pp.x, pp.z);
+        if (hit.g.dead || hit.g.hp <= 0) killed = true;
+        if (head) { headshot(); headHit = true; }
       } else if (hit.kind === 'car') {
         hitKind = hitKind || 'car';
         if (w.pellets === 1 || !shotAt.has(hit.v)) trafficSystem.shootCar(hit.v);
@@ -1460,11 +1451,15 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
         if (root) api.carHit?.({ root, pos: { x: hit.sb.x, z: hit.sb.z }, heading: hit.sb.yaw, own: true, x: hit.x, y: hit.y, z: hit.z });
       }
     }
-    // recoil: the aim kicks up a little (the camera follows), more for the shotgun
-    if (aimHeld) freePitch = Math.min(AIM_PITCH, freePitch + kick);
-    if (hitKind) { hitMarkT = 0.18; elCross.classList.add('hit'); }
+    if (hitKind) hitMark(headHit ? 'head' : killed ? 'kill' : 'hit');
     trafficSystem.scarePeds(pp.x, pp.z, 40, 10);
-    if (ammo[wi] <= 0) reloading = w.reload;
+    if (ammo[wi] <= 0) startReload();
+  }
+  function startReload() {
+    const w = WEAPONS[wi];
+    if (reloading > 0 || w.melee || dying || ammo[wi] >= w.mag) return;
+    reloading = w.reload;
+    bang('reload', w.reload);
   }
   // A punch: the swing takes 0.3 s and lands a moment in; whoever is nearest in front (a person, a hostile) takes it
   let punchT = 0, punchLeft = false, punchPending = 0, kickNow = false;
@@ -1490,8 +1485,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     for (const g of combat.list) if (!g.dead) consider(g, 'gunman');
     wanted?.crime('hit', p.x, p.z);
     if (!best) return;
-    hitMarkT = 0.18;
-    elCross.classList.add('hit');
+    hitMark('hit');
     lastShot = { kind: best.kind === 'gunman' ? 'gunman' : 'ped', x: best.o.x, y: p.y + 1.2, z: best.o.z, aim: null, from: [p.x, p.y + 1.2, p.z], weapon: 'fists' };
     if (best.kind === 'gunman') combat.hurt(best.o, w.dmg, p.x, p.z);
     else {
@@ -1752,7 +1746,8 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     if (i === wi && armed) return;
     wi = i;
     armed = true;
-    reloading = 0;
+    reloading = 0; queued = false;
+    gun.resetScope();
     bloom = 0; // (a fresh weapon: no bloom)
     cooldown = Math.max(cooldown, 0.3); // (the draw)
     bang('draw');
@@ -1808,8 +1803,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     const onJob = !!missionSystem?.onJob;
     if (cm.activeMode === 'car') leaveCarNow();
     triggerHeld = false;
-    stopMouseAim();
-    aimHeld = false;
+    gun.dropAim();
     dying = { t: 0, x: person.position.x, y: person.position.y, z: person.position.z, h: person.heading, onJob };
     elWasted.querySelector('small').textContent = onJob ? 'The job is lost' : '';
   }
@@ -1910,7 +1904,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     const q = nearestPed(TALK_REACH);
     if (!q) return;
     person.heading = Math.atan2(q.x - person.position.x, q.z - person.position.z);
-    if (armed && aimHeld) {
+    if (armed && cm.ads) {
       // a hold-up
       const cash = 20 + Math.floor(Math.random() * 10) * 10;
       if (streetTalk?.start(q, { mug: true, cash, defy: Math.random() < 0.25 })) {
@@ -1965,8 +1959,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
         honk(true);
         break;
       case 'KeyJ':
-        triggerHeld = true;
-        fire();
+        pull();
         break;
       case 'Tab':
         e.preventDefault();
@@ -1977,14 +1970,14 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
         drawHud();
         break;
       case 'KeyR':
-        if (ammo[wi] < WEAPONS[wi].mag && !dying) { reloading = WEAPONS[wi].reload; bang('draw'); }
+        startReload();
         break;
     }
   });
-  // 1-6 pick a weapon on foot (Shift+1-6 stay the mode and camera keys; before main.js's mode and camera keys see them; with a choice up they pick the answer)
+  // 1-7 pick a weapon on foot (Shift+1-6 stay the mode and camera keys; before main.js's mode and camera keys see them; with a choice up they pick the answer)
   window.addEventListener('keydown', (e) => {
     if (e.repeat || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || typing(e) || cm.activeMode !== 'person' || document.body.classList.contains('vehicle-picker-open') || missionSystem?.busy || document.body.classList.contains('cinematic')) return;
-    const m = /^Digit([1-6])$/.exec(e.code);
+    const m = /^Digit([1-7])$/.exec(e.code);
     if (!m) return;
     e.stopImmediatePropagation();
     if (!dying) selectSlot(+m[1] - 1);
@@ -2017,85 +2010,23 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
   hornBtn.addEventListener('pointerup', () => honk(false));
   hornBtn.addEventListener('pointercancel', () => honk(false));
   const canvas = renderer.domElement;
-  let down = null;
-  // aim with the right mouse button anywhere off the menus (the camera's own handlers can take the canvas's events),
-  // or hold Q (touchpads); fire with a left click or J
-  const offUi = (e) => !(e.target instanceof Element && e.target.closest('button, input, select, a, [role=dialog], .pop-item, .gm-cut, .intro-card'));
-  window.addEventListener('pointerdown', (e) => {
-    if (!offUi(e)) return;
-    // right button: aim (held)
-    if (e.button === 2) { if (!aimHeld) resetMouse(); aimHeld = true; aimByMouse = true; e.preventDefault(); if (cm.activeMode === 'person') grabMouse(); return; }
-    // (a mouse click shoots; a finger on the screen never does: on touch screens only the FIRE button fires)
-    if (e.button === 0 && e.pointerType === 'mouse') {
-      down = { x: e.clientX, y: e.clientY, t: performance.now() };
-      assistCone = 0; // (a mouse aims exactly: no aim assist)
-      // on foot with a gun a click captures the mouse (pointer lock) and aims, so you can turn right round and shoot
-      if (armed && cm.activeMode === 'person' && e.target === canvas) { engageSticky(); grabMouse(); }
-    }
-  }, true);
-  window.addEventListener('contextmenu', (e) => { if (offUi(e)) e.preventDefault(); });
-  // Sticky aim: a left click (mouse, pointer lock) or a finger on the view brings the gun up for a few seconds
-  const engageSticky = () => { if (armed && cm.activeMode === 'person') { if (!aimHeld) resetMouse(); stickyT = STICKY_AIM; aimHeld = true; } };
-  // Touch: drag anywhere on the view (not on a button or the stick) to aim; the drag turns the aim, the FIRE button shoots
+  // (the mouse itself, aiming and firing with it: js/gun-aim.js)
+  // Touch: drag anywhere on the view (not on a button or the stick) to look and aim; the FIRE button shoots
   canvas.addEventListener('pointerdown', (e) => {
-    if (e.pointerType !== 'touch' || !armed || cm.activeMode !== 'person' || touchDrag) return;
+    if (e.pointerType !== 'touch' || !looking() || touchDrag || !(armed || settings.get('firstPerson'))) return;
     touchDrag = { id: e.pointerId, x: e.clientX, y: e.clientY };
-    assistCone = 0.1; // a finger is rough: a gentle magnet (about 6 degrees), only when nobody is under the crosshair
-    engageSticky();
+    assistCone = 0.06; // a finger is rough: a gentle magnet (about 3 degrees), only when nobody is under the crosshair
   }, true);
   window.addEventListener('pointermove', (e) => {
     if (!touchDrag || e.pointerId !== touchDrag.id) return;
     const dx = e.clientX - touchDrag.x, dy = e.clientY - touchDrag.y;
     touchDrag.x = e.clientX; touchDrag.y = e.clientY;
-    if (!aimHeld || cm.activeMode !== 'person') return;
-    if (freeYaw === null) freeYaw = camYaw();
-    freeYaw = wrapAngle(freeYaw - Math.max(-MOUSE_STEP, Math.min(MOUSE_STEP, dx)) * AIM_SENS_TOUCH);
-    freePitch = Math.max(-AIM_PITCH, Math.min(AIM_PITCH, freePitch - Math.max(-MOUSE_STEP, Math.min(MOUSE_STEP, dy)) * AIM_SENS_TOUCH));
-    stickyT = STICKY_AIM;
+    if (looking()) gun.turnTouch(dx, dy);
   });
   for (const t of ['pointerup', 'pointercancel']) window.addEventListener(t, (e) => { if (touchDrag && e.pointerId === touchDrag.id) touchDrag = null; });
-  window.addEventListener('keydown', (e) => {
-    if (typing(e)) return;
-    if (e.code === 'KeyQ' && !aimHeld) { resetMouse(); aimHeld = true; keyAim = true; if (cm.activeMode === 'person') grabMouse(); }
-    if (e.code === 'KeyE' && aimHeld && !e.repeat) cycleTarget = true; // the next target
-  });
-  window.addEventListener('keyup', (e) => { if (e.code === 'KeyQ' && !aimByMouse) { keyAim = false; aimHeld = false; freeMouse(); } });
-  // quick turn: V spins the aim 180 degrees (brings the gun up if it was down)
-  window.addEventListener('keydown', (e) => {
-    if (e.code !== 'KeyV' || e.repeat || typing(e) || !armed || cm.activeMode !== 'person') return;
-    if (freeYaw === null) freeYaw = camYaw();
-    freeYaw = wrapAngle(freeYaw + Math.PI);
-    engageSticky();
-  });
-  window.addEventListener('mouseup', (e) => { if (e.button === 2) stopMouseAim(); });
-  // a left click while the right button is held (aiming): browsers send no pointerdown for a second button, only the
-  // mouse events, so the shot is taken here
-  window.addEventListener('mousedown', (e) => {
-    if (e.button !== 0 || !(e.buttons & 2) || !offUi(e)) return;
-    down = null;
-    fire();
-    if (WEAPONS[wi].auto) triggerHeld = true;
-  }, true);
-  window.addEventListener('mouseup', (e) => { if (e.button === 0 && (e.buttons & 2)) triggerHeld = false; }, true);
-  // Esc (or the browser) took the mouse back: stop aiming with it
-  // (only when the right button is up too: a lock the browser drops by itself, or never really gives, leaves the aim on
-  // while the button's held, turned by the pointer's movement instead)
-  let rightDown = false;
-  window.addEventListener('mousedown', (e) => { if (e.button === 2) rightDown = true; }, true);
-  window.addEventListener('mouseup', (e) => { if (e.button === 2) rightDown = false; }, true);
-  document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement !== canvasEl && !rightDown) stopMouseAim(); });
-  window.addEventListener('pointerup', (e) => {
-    if (e.button === 2) stopMouseAim();
-    if (e.button === 0 && down) {
-      // a click, not a camera drag
-      if (document.pointerLockElement === canvasEl || (Math.hypot(e.clientX - down.x, e.clientY - down.y) < 6 && performance.now() - down.t < 350)) fire();
-      down = null;
-      triggerHeld = false;
-    }
-  });
-  canvas.addEventListener('pointermove', (e) => {
-    if (down && WEAPONS[wi].auto && aimHeld && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 6) triggerHeld = true;
-  });
+  // Q holds the sights up, as the right mouse button does
+  window.addEventListener('keydown', (e) => { if (e.code === 'KeyQ' && !typing(e) && looking()) gun.held.key = true; });
+  window.addEventListener('keyup', (e) => { if (e.code === 'KeyQ') gun.held.key = false; });
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
   // the mouse wheel changes weapon on foot (one step per notch; a trackpad's stream of small deltas is collected first)
   let wheelAcc = 0, wheelT = 0;
@@ -2108,11 +2039,12 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     if (now - wheelT > 250) wheelAcc = 0;
     wheelT = now; wheelAcc += e.deltaMode === 1 ? e.deltaY * 40 : e.deltaY;
     if (Math.abs(wheelAcc) >= 60) {
+      if (mode === 'person' && gun.wheel(Math.sign(wheelAcc), WEAPONS[wi])) { wheelAcc = 0; return; } // (through a scope: its power)
       if (mode === 'car') window.__city?.music?.nextStation?.(Math.sign(wheelAcc)); else switchWeapon(Math.sign(wheelAcc));
       wheelAcc = 0; wheelT = now + 120;
     }
   }, { passive: false });
-  fireBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); triggerHeld = true; assistCone = 0.1; engageSticky(); fire(); });
+  fireBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); assistCone = 0.06; pull(); });
   fireBtn.addEventListener('pointerup', () => { triggerHeld = false; });
   fireBtn.addEventListener('pointercancel', () => { triggerHeld = false; });
   fireBtn.addEventListener('pointerleave', () => { triggerHeld = false; });
@@ -2126,12 +2058,64 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
   // Frame
   // ------------------------------------------------------------------------------------------------------------------
   let skyDt = 0.016;
+  // First thing in a frame (js/main.js, before the player moves and is posed): where the view and the gun point, and any
+  // shots of held fire. Everything after it, the body, the arms and the camera, uses this frame's aim
+  function preUpdate(dt) {
+    lookDone = true;
+    const w = WEAPONS[wi], first = settings.get('firstPerson'), can = looking(), menu = can && menuUp();
+    // a menu, a car or a cut scene gets the mouse; it's taken back afterwards if the player hadn't let go of it with Esc
+    if (gun.locked && (!can || menu)) gun.release();
+    else if (can && !menu && !gun.locked && gun.wantsMouse) gun.recapture();
+    const ready = reloading <= 0 && !person.airborne && !person.move;
+    const ads = gun.update(dt, { allowed: can, armed, weapon: w, ready, first, touch: !!touchDrag });
+    const V = gun.view;
+    raisedT = Math.max(0, raisedT - dt);
+    cm.ads = ads;
+    cm.aiming = V.on && !person.move && (ads || V.first || (armed && !w.melee && raisedT > 0)); // (the body faces the view and steps any way)
+    cm.aimYaw = V.yaw;
+    cm.aimPitch = V.on ? V.pitch : 0;
+    cm.aimSpeed = ads ? w.adsSpeed ?? 2.4 : cm.keys.sprint && raisedT <= 0 ? 6.6 : 4.2;
+    if ((triggerHeld && w.auto) || queued) fire();
+    const up = V.on && armed && (ads || raisedT > 0 || V.first);
+    // the gun in the player's hands (js/people.js): up while aiming or just after a shot, at their side otherwise
+    cast?.setPlayerWeapon({ id: w.id, armed: armed && cm.activeMode === 'person' && !seq && !stepOut && !dying, aiming: up || !!streetTalk?.aiming,
+      yaw: up ? V.yaw : person.heading, pitch: up ? V.pitch : 0,
+      punch: punchT > 0 ? 1 - punchT / 0.3 : 0, punchLeft, kick: kickNow, reload: reloading > 0 && w.reload > 0 ? 1 - reloading / w.reload : 0 });
+    cast?.hidePlayer?.(V.on && (V.first || V.scoped));
+    kickNow = false;
+  }
+  // After the camera is placed: the gun in first person, a blast's shake, the crosshair and the scope
+  let shakeT = 0;
+  function postCamera(dt) {
+    const V = gun.view, w = WEAPONS[wi], cam = cameraSystem.camera;
+    if (shakeAmt > 0.02 && !V.scoped) {
+      // (a blast: a few smooth swings that die away, not a new place every frame)
+      shakeT += dt;
+      const a = Math.min(1, shakeAmt) * 0.13;
+      cam.position.x += Math.sin(shakeT * 31) * a; cam.position.y += Math.sin(shakeT * 37 + 1) * a; cam.position.z += Math.sin(shakeT * 29 + 2) * a;
+    } else shakeT = 0;
+    viewmodel.update(dt, { on: V.on && V.first && !V.scoped && armed && !w.melee && looking(), id: w.id, k: V.k, yaw: V.yaw, pitch: V.pitch, speed: Math.abs(person.speed), sprint: !!cm.keys.sprint && Math.abs(person.speed) > 5 && raisedT <= 0,
+      air: !!person.airborne, reload: reloading > 0 && w.reload > 0 ? 1 - reloading / w.reload : 0, fired: firedNow });
+    firedNow = false;
+    const cross = V.on && armed && looking() && !V.scoped;
+    if (elCross.hidden === cross) elCross.hidden = !cross;
+    if (elScope.hidden === V.scoped) elScope.hidden = !V.scoped;
+    body.toggle('scoped', V.scoped); body.toggle('first-person', V.on && V.first);
+    if (V.scoped) { const t = `${(Math.tan((58 * Math.PI) / 360) / Math.tan((V.fov * Math.PI) / 360)).toFixed(0)}x`; if (elScope.lastChild.textContent !== t) elScope.lastChild.textContent = t; }
+    if (cross) {
+      const px = (Math.tan(spreadNow()) / Math.tan((cam.fov * Math.PI) / 360)) * window.innerHeight * 0.5;
+      elCross.style.setProperty('--g', `${Math.max(3, Math.min(window.innerHeight * 0.3, px)).toFixed(1)}px`);
+      elCross.classList.toggle('ads', V.k > 0.5);
+    }
+  }
   function update(dt) {
+    if (!lookDone) preUpdate(dt); // (scripted checks step this alone)
+    lookDone = false;
     clock += dt;
     skyDt = dt;
     streetTalk?.update(dt);
     testHooks.pre?.(dt);
-    cooldown = Math.max(0, cooldown - dt);
+    cooldown = Math.max(-0.03, cooldown - dt);
     stepRockets(dt);
     stepBlasts(dt);
     stepCars(dt);
@@ -2144,64 +2128,12 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
       if (reloading <= 0) ammo[wi] = WEAPONS[wi].mag;
     }
     const onFoot = cm.activeMode === 'person';
-    // aiming: face where the camera looks, crosshair on, lock on to whoever is under it
-    // sticky aim runs out (unless a held aim input keeps it): the gun goes down, the mouse is freed
-    if (stickyT > 0 && !aimByMouse && !aimBtn && !touchDrag && !keyAim && !triggerHeld && (stickyT -= dt) <= 0) { stickyT = 0; aimHeld = false; freeMouse(); }
-    cm.aiming = onFoot && armed && aimHeld && !missionSystem?.busy && !seq && !dying;
-    // menus, cars and cut scenes get the mouse back
-    if (!cm.aiming && document.pointerLockElement === canvasEl) freeMouse();
-    if (cm.aiming) {
-      // free aim, turned by the mouse or a finger (see the pointer handlers); E jumps the aim to the next one along.
-      // (on touch only, a gentle magnet: see assistTarget)
-      if (freeYaw === null) freeYaw = camYaw();
-      if (cycleTarget) {
-        cycleTarget = false;
-        const cur = lockTarget && (lockTarget.q || lockTarget.v);
-        const next = findTarget(freeYaw, 1.4, true, cur, freePitch);
-        if (next) freeYaw = Math.atan2(next.x - person.position.x, next.z - person.position.z);
-      }
-      cm.aimCamYaw = freeYaw; // (the view looks exactly along the mouse's yaw: aim assist never moves it)
-      cm.aimPitch = freePitch;
-      // what the crosshair is on (the same ray the shot takes): the body turns to it and the arms point the gun at it,
-      // eased (a jump from a far wall to someone near swings them round rather than snapping). The camera is over the
-      // shoulder, so this isn't the mouse's own yaw: at 5 m the point under the crosshair is ~8 degrees right of it
-      if (aimFrame++ % 20 === 0) crossNDC();
-      const pp = person.position, sy = pp.y + 1.4;
-      const a = aimAt(120, pp.x, sy, pp.z, false);
-      lockTarget = a.assist;
-      const hd = Math.hypot(a.point.x - pp.x, a.point.z - pp.z);
-      const wantYaw = hd > 2.5 ? Math.atan2(a.point.x - pp.x, a.point.z - pp.z) : freeYaw;
-      const wantPitch = hd > 2.5 ? Math.max(-AIM_PITCH, Math.min(AIM_PITCH, Math.atan2(a.point.y - sy, hd))) : freePitch;
-      const ek = 1 - Math.exp(-dt * 18);
-      armYaw = armYaw === null ? lerpAngle(person.heading, wantYaw, ek) : lerpAngle(armYaw, wantYaw, ek);
-      armPitch += (wantPitch - armPitch) * ek;
-      cm.aimYaw = armYaw;
-    } else { lockTarget = null; freeYaw = null; freePitch = 0; cm.aimPitch = 0; armPitch = 0; armYaw = null; cm.aimCamYaw = null; }
-    // the lock marker over the target's head
-    if (lockTarget && cm.aiming) {
-      _lk.set(lockTarget.x, lockTarget.kind === 'ped' ? 1.9 : 1.6, lockTarget.z).project(cameraSystem.camera);
-      if (_lk.z < 1) {
-        elLock.style.left = `${((_lk.x + 1) / 2) * window.innerWidth}px`;
-        elLock.style.top = `${((1 - _lk.y) / 2) * window.innerHeight}px`;
-        elLock.hidden = false;
-      } else elLock.hidden = true;
-    } else elLock.hidden = true;
     elAim.classList.toggle('on', onFoot && armed && document.body.classList.contains('touch-enabled'));
-    elAim.classList.toggle('held', aimHeld);
-    elCross.hidden = !cm.aiming;
-    // the gun in the player's hands (js/people.js): up while aiming or just after a shot, at their side otherwise
-    raisedT = Math.max(0, raisedT - dt);
-    cast?.setPlayerWeapon({ id: WEAPONS[wi].id, armed: armed && onFoot && !seq && !stepOut && !dying, aiming: cm.aiming || raisedT > 0 || !!streetTalk?.aiming,
-      yaw: cm.aiming ? cm.aimYaw ?? person.heading : person.heading, pitch: cm.aiming ? armPitch : 0,
-      punch: punchT > 0 ? 1 - punchT / 0.3 : 0, punchLeft, kick: kickNow, reload: reloading > 0 && WEAPONS[wi].reload > 0 ? 1 - reloading / WEAPONS[wi].reload : 0 });
-    kickNow = false;
-    elCross.classList.toggle('lock', !!lockTarget);
-    if (hitMarkT > 0 && (hitMarkT -= dt) <= 0) { elCross.classList.remove('hit'); elCross.classList.remove('head'); }
+    elAim.classList.toggle('held', gun.held.button);
+    if (hitMarkT > 0 && (hitMarkT -= dt) <= 0) elHit.className = 'gp-hit';
     if (headshotT > 0 && (headshotT -= dt) <= 0) elHeadshot.classList.remove('on');
-    // the bloom fades once the trigger has been let go for 1.5 shots; the crosshair widens with the current spread
+    // the bloom fades once the trigger has been let go for 1.5 shots
     if (bloom > 0 && clock - lastFireT > WEAPONS[wi].rate * 1.5) bloom = Math.max(0, bloom - (WEAPONS[wi].bloom?.max || bloom) / BLOOM_FADE * dt);
-    elCross.style.transform = `scale(${(1 + (WEAPONS[wi].spread + bloom) * (aimHeld ? WEAPONS[wi].aimMod ?? 1 : 1) * 14).toFixed(3)})`;
-    if (triggerHeld && WEAPONS[wi].auto) fire();
     gunBtn.classList.toggle('on', onFoot);
 
     // a car in the traffic the player is going for, braking to a stop
@@ -2323,7 +2255,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
 
     // effects
     for (const f of flashes) if (f.visible) { f.userData.t -= dt; if (f.userData.t <= 0) f.visible = false; }
-    for (const tr of tracers) if (tr.visible) { tr.userData.t -= dt; if (tr.userData.t <= 0) tr.visible = false; }
+    for (const tr of tracers) if (tr.visible) { const u = tr.userData; if (u.s - TRACER_LEN >= u.len) tr.visible = false; else { u.s += TRACER_SPEED * dt; drawTracer(tr); } }
     for (const sp of sparks) if (sp.visible) { sp.userData.t -= dt; if (sp.userData.t <= 0) sp.visible = false; }
 
     // chat bubbles over the speaker
@@ -2350,7 +2282,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
       if (r && r.kind === 'traffic' && r.dist < 5 && cast) cast.preload([driverModel(r.v)]); // (whoever's driving, ready to be dragged out)
       const q = nearestPed(TALK_REACH);
       if (r && r.dist < 5) { act = 'enter'; label = r.kind === 'taxi' ? 'Get in your taxi' : r.kind === 'sports' ? `Drive the ${sports.def.name}` : r.kind === 'shown' ? `Drive the ${r.s.def.name}` : r.kind === 'bikie' ? 'Take the bike' : 'Take this car'; }
-      else if (q && !chat && !streetTalk?.active) { act = 'talk'; label = armed && aimHeld ? 'Rob them' : 'Talk'; if (q.castId) cast?.preload([q.castId]); }
+      else if (q && !chat && !streetTalk?.active) { act = 'talk'; label = armed && cm.ads ? 'Rob them' : 'Talk'; if (q.castId) cast?.preload([q.castId]); }
     } else if (cm.activeMode === 'car' && Math.abs(car.speed) < 3) { act = 'exit'; label = 'Get out'; }
     if (elPrompt.dataset.act !== act) {
       elPrompt.dataset.act = act;
@@ -2417,7 +2349,10 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
   }
 
   const api = {
-    update, beforeMode, weapons: WEAPONS,
+    update, preUpdate, postCamera, gun, viewmodel, beforeMode,
+    /** Over the shoulder or through the eyes, on foot (V); remembered */
+    toggleFirstPerson() { settings.set('firstPerson', !settings.get('firstPerson')); return settings.get('firstPerson'); },
+    weapons: WEAPONS,
     /** The street conversation's camera (main.js, after the follow camera) and its state (tests) */
     streetTalkCamera: (dt) => streetTalk?.applyCamera(dt) || false,
     streetTalk,
@@ -2507,18 +2442,18 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     },
     // for scripted checks
     carjack,
-    get aimSens() { return aimSens(); },
+    get aimSens() { return gun.sens; },
     carFire: { hurt: hurtCar, hurtPlayersCar, subs: carSubs, cfx, CAR_HP, BURN_TIME, stage: (o) => carSubs.get(o)?.stage ?? 0, hp: (o) => carSubs.get(o)?.hp ?? CAR_HP },
-    /** Camera shake from blasts (js/main.js, after the camera update) */
-    applyShake(cam, dt) { if (shakeAmt < 0.02) return; const a = shakeAmt * 0.35; cam.position.x += (Math.random() - 0.5) * a; cam.position.y += (Math.random() - 0.5) * a; cam.position.z += (Math.random() - 0.5) * a; },
+    trigger(on) { if (on) pull(); else triggerHeld = false; },
+    reload: startReload,
     fire, switchWeapon, selectSlot, talk, tryEnter, exitCar, combat, hurtPlayer, explode, blastLog,
     get health() { return hp; },
     set health(v) { hp = v; },
     get shield() { return shield; },
     set shield(v) { shield = v; },
     get state() {
-      return { approach: approach ? { way: approach.way.length, slide: approach.slide ? approach.slide.t : null } : null, lastShot, armed, wi, weapon: WEAPONS[wi].id, hp, dying: !!dying, rockets: rockets.length, ammo: ammo[wi], cooldown, reloading, shield, bloom, spread: (WEAPONS[wi].spread + bloom) * (aimHeld ? WEAPONS[wi].aimMod ?? 1 : 1), headshots, mode: cm.activeMode, approaching: !!approach, boarding: seq ? { t: seq.t, jack: seq.jack, kind: seq.r.kind } : null,
-        carjack: carjack.npc ? { state: carjack.npc.state } : null, aimYaw: freeYaw, aimPitch: freePitch, aimHeld, steppingOut: !!stepOut, jacked: jacked ? { id: jacked.id, t: jacked.t, at: jacked.at } : null };
+      return { approach: approach ? { way: approach.way.length, slide: approach.slide ? approach.slide.t : null } : null, lastShot, armed, wi, weapon: WEAPONS[wi].id, hp, dying: !!dying, rockets: rockets.length, ammo: ammo[wi], cooldown, reloading, shield, bloom, spread: spreadNow(), headshots, mode: cm.activeMode, approaching: !!approach, boarding: seq ? { t: seq.t, jack: seq.jack, kind: seq.r.kind } : null,
+        carjack: carjack.npc ? { state: carjack.npc.state } : null, aimYaw: gun.view.on ? gun.view.yaw : null, aimPitch: gun.view.pitch, aimHeld: !!cm.ads, scoped: gun.view.scoped, firstPerson: gun.view.first, mouse: gun.locked, steppingOut: !!stepOut, jacked: jacked ? { id: jacked.id, t: jacked.t, at: jacked.at } : null };
     }
   };
   api.aimTest = (o) => import('./aim-test.js').then((m) => m.runAimTest({ cm, cameraSystem, trafficSystem, combat, canvas: renderer.domElement, api, hooks: testHooks }, o));

@@ -31,13 +31,15 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   log('setup', JSON.stringify(await setup(0)));
   await p.keyboard.down('KeyQ');
   await p.waitForTimeout(3500);
-  // fire with the ped at (dist m ahead, lateral m right of) the aim; returns whether it went down
+  // fire with the ped at (dist m ahead, lateral m right of) the crosshair's own line; returns whether it went down
   const shoot = (idx, dist, lateral, weapon = 0) => p.evaluate(async ({ idx, dist, lateral, weapon }) => {
     const g = __city.gameplay, cm = __city.controllerManager, e = cm.entities.person, q = __peds[idx];
-    while (g.state.wi !== weapon) g.switchWeapon(1);
+    g.selectSlot(weapon);
     await new Promise((r) => setTimeout(r, 100));
-    const ex = e.position.x, ez = e.position.z, h = 0; // (the aim stays on +z; the player's own heading follows each shot)
-    q.x = ex + Math.cos(h) * -lateral + Math.sin(h) * dist; q.z = ez + Math.sin(h) * lateral + Math.cos(h) * dist;
+    // level and along +z, the view settled; the lane is measured from the camera, which is over the right shoulder
+    g.gun.setHeading(0, 0);
+    await new Promise((r) => { let n = 6; const f = () => (--n ? requestAnimationFrame(f) : r()); f(); });
+    q.x = __city.cameraSystem.camera.position.x - lateral; q.z = e.position.z + dist;
     const px = q.x, pz = q.z;
     let tries = 0;
     while (g.state.cooldown > 0 || g.state.reloading > 0) { await new Promise((r) => setTimeout(r, 100)); if (++tries > 60) break; }

@@ -26,7 +26,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   await p.evaluate(() => { const gp = __city.gameplay; gp.combat.clear(); gp.selectSlot(3); });
   await sim(1);
   const s0 = await p.evaluate(() => __city.gameplay.state);
-  ok(s0.weapon === 'm4' && s0.bloom === 0 && Math.abs(s0.spread - 0.012) < 1e-9, 'M4 at rest: base spread only (' + s0.spread + ')');
+  ok(s0.weapon === 'm4' && s0.bloom === 0 && Math.abs(s0.spread - 0.007) < 1e-9, 'M4 at rest: base spread only (' + s0.spread + ')');
   const seen = await p.evaluate(() => {
     const gp = __city.gameplay, out = [];
     for (let i = 0; i < 40; i++) { gp.fire(); for (let t = 0; t < 0.11; t += 0.05) { gp.update(0.05); } out.push(gp.state.bloom); }
@@ -34,8 +34,8 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   });
   const peak = Math.max(...seen);
   log('bloom while firing', seen.slice(0, 12).map((x) => x.toFixed(3)).join(' '), '... peak', peak);
-  ok(seen[3] > seen[0] && peak > 0.02, 'bloom grows with held fire');
-  ok(peak <= 0.05 + 1e-9, 'and is capped at the weapon max (0.05)');
+  ok(seen[3] > seen[0] && peak > 0.012, 'bloom grows with held fire');
+  ok(peak <= 0.02 + 1e-9, 'and is capped at the weapon max (0.02)');
   await sim(0.2);
   const mid = (await p.evaluate(() => __city.gameplay.state)).bloom;
   await sim(0.5);
@@ -54,10 +54,11 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
     const g = gm.spawn({ x: SPOT.x, z: SPOT.z + 8, weapon: 'pistol', hp: 5000, sight: 0.1 });
     gp.selectSlot(0);
     for (let t = 0; t < 1; t += 0.05) { gp.update(0.05); __city.cast.posePlayer(0.05); }
-    // the hip shot aims at the chest (1.2 m above the ground); dropping the hostile's feet by `h` puts that point on his head
+    // a shot from the hip goes straight ahead at 1.45 m or so: `h` moves the hostile's feet to put his chest or head there
     const hs0 = gp.state.headshots, hp0 = g.hp;
     const rnd = Math.random; Math.random = () => 0.5;
     g.y -= h;
+    gp.gun.rest(); e.heading = 0;
     gp.fire();
     for (let t = 0; t < 0.3; t += 0.05) gp.update(0.05);
     Math.random = rnd;
@@ -65,7 +66,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
     gm.clear();
     return r;
   }, { SPOT, h });
-  const body = await shoot(0), head = await shoot(0.45);
+  const body = await shoot(-0.3), head = await shoot(0.17);
   log('body', JSON.stringify(body), 'head', JSON.stringify(head));
   ok(body.dmg === 34 && body.heads === 0, 'a body shot does the normal 34');
   ok(head.part === 'head' && head.dmg >= 5000 && head.heads === 1, 'a head shot kills outright (hp 5000 gone)');

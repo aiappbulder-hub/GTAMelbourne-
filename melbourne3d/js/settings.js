@@ -9,13 +9,14 @@ const DEFAULTS = {
   sirens: true,     // siren sounds (only exist while police are on)
   footsteps: true,
   horns: true,      // horns and crashes
+  firstPerson: false, // on foot: seen from the eyes (V), as in a first-person shooter (js/gun-aim.js, js/viewmodel.js)
   classicHandling: false, // the old driving model instead of Highvale's (js/highvale-handling.js, js/controllers.js updateCar)
   highvaleLook: true, // Highvale look (the owner's Highvale): its film grade, contact shading, sun glare, haze and clearcoat paint. Off = Classic (js/post-processing.js, js/lighting.js)
   skylineLook: true // Skyline Run's image look while driving a car: speed blur, streak bloom, grade, vignette (js/post-processing.js)
 };
 // number options: [default, min, max]
 const NUMBERS = {
-  aimSens: [0.0026, 0.001, 0.006] // mouse aim sensitivity, radians per pixel (js/gameplay.js)
+  aimSens: [0.0022, 0.0004, 0.006] // mouse aim sensitivity, radians per pixel (js/gameplay.js)
 };
 // string options: [default, allowed values]
 const STRINGS = {

@@ -636,7 +636,7 @@ async function initApp() {
   // Keyboard guide for each mode: [keys, action]
   const controlHints = {
     person: IS_MELBOURNE
-      ? [[['WASD'], 'Move'], [['Shift'], 'Sprint'], [['F'], 'Get in'], [['Shift', '1-4'], 'Mode'], [['V'], 'Camera'], [['RMB', 'Q'], 'Aim (mouse turns)'], [['Click', 'J'], 'Shoot'], [['T'], 'Talk']]
+      ? [[['WASD'], 'Move'], [['Shift'], 'Sprint'], [['F'], 'Get in'], [['Shift', '1-4'], 'Mode'], [['V'], 'First person'], [['Click'], 'Take the mouse, shoot'], [['RMB', 'Q'], 'Aim / scope'], [['R'], 'Reload'], [['T'], 'Talk']]
       : [[['W', 'S'], 'Walk / Run'], [['A', 'D'], 'Turn'], [['Space'], 'Jump'], [['Drag'], 'Orbit']],
     car: IS_MELBOURNE
       ? [[['W', 'S'], 'Drive / Reverse'], [['A', 'D'], 'Steer'], [['Space'], 'Handbrake'], [['Shift'], 'Nitrous (N₂O)'], [['F'], 'Get out'], [['B'], 'Horn'], [['P'], 'Rideshare shift']]
@@ -1368,7 +1368,7 @@ async function initApp() {
     const sens = document.createElement('input');
     Object.assign(sens, { type: 'range', min: String(sensLo), max: String(sensHi), step: '0.0001', value: String(settings.num('aimSens')) });
     sens.style.width = '100%';
-    const paintSens = () => { sensName.textContent = `Mouse aim speed: ${Math.round((settings.num('aimSens') / sensDef) * 100)}%`; sensSub.textContent = 'How far the aim turns for each move of the mouse'; };
+    const paintSens = () => { sensName.textContent = `Mouse speed: ${Math.round((settings.num('aimSens') / sensDef) * 100)}%`; sensSub.textContent = 'How far the view turns for each move of the mouse'; };
     sens.addEventListener('input', () => { settings.setNum('aimSens', sens.value); paintSens(); });
     paintSens();
     sensRow.append(sensName, sens, sensSub);
@@ -1478,6 +1478,12 @@ async function initApp() {
         selectCamera('chryslerGCT', true);
         break;
       case 'KeyV':
+        // on foot V is over the shoulder / through the eyes; Shift+V, and V anywhere else, steps through the cameras
+        if (gameplay && controllerManager.activeMode === 'person' && !e.shiftKey) {
+          if (e.repeat) break;
+          if (cameraSystem.activePresetId !== 'chase') selectCamera('chase', false); else { const on = gameplay.toggleFirstPerson(); if (elCamera) elCamera.textContent = on ? 'First Person' : cameraSystem.getActivePreset().name; }
+          break;
+        }
         cycleCamera(e.shiftKey ? -1 : 1);
         break;
       case 'KeyH':
@@ -1683,6 +1689,7 @@ async function initApp() {
 
     // Update 3rd-person controllers, camera, signals, traffic & vehicle collisions, building LODs, and dynamic shadow focus
     gamepadControls.update(dt);
+    gameplay?.preUpdate?.(dt); // (where the player looks and aims this frame)
     // the follow camera's yaw: on foot the movement keys are relative to it (controllers.js)
     if (cameraSystem.initialized) {
       controllerManager.cameraYaw = Math.atan2(cameraSystem.currentLookAt.x - cameraSystem.currentPos.x, cameraSystem.currentLookAt.z - cameraSystem.currentPos.z);
@@ -1722,7 +1729,7 @@ async function initApp() {
     if (gameplay) gameplay.update(dt);
     cameraSystem.update(dt, elapsed);
     try { multiplayer?.updateLabels(); } catch (e) { /* tags are cosmetic */ }
-    gameplay?.applyShake?.(cameraSystem.camera, dt);
+    gameplay?.postCamera?.(dt);
     if (intro) intro.apply(dt);
     areaCards?.update(dt);
     cityEvents?.update(dt, elapsed);

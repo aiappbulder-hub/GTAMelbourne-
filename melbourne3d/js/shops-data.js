@@ -31,7 +31,7 @@ export const SHOPS = [
 ];
 
 // The gun shop's stock: only weapons that exist in js/weapons.js. A purchase gives a full magazine (reserve ammo is unlimited in this game)
-export const GUN_PRICES = { pistol: 150, uzi: 650, shotgun: 800, m4: 1500, rocket: 4000 };
+export const GUN_PRICES = { pistol: 150, uzi: 650, shotgun: 800, m4: 1500, sniper: 2500, rocket: 4000 };
 
 // What a traffic car is worth by body type (an own car is valued from js/vehicle-specs.js instead)
 export const TRAFFIC_VALUE = { sedan: 1200, hatch: 900, suv: 1800, pickup: 1500, taxi: 1000, van: 1400, ute: 1500, wagon: 1300 };

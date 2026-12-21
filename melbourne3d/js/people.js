@@ -54,8 +54,8 @@ const TALK_KEYS = { 'UAL talk': ['talk', 'talk_cool', 'talk_assured', 'talk_angr
   'UAL yes': ['nod'], 'UAL no': ['deny', 'no'], 'UAL phone': ['phone'], 'UAL sit talk': ['sit_talk'], 'UAL rail call': ['call'] };
 const JOG_STRIDE = 5.75 * 0.866, SPRINT_STRIDE = 7.2 * 0.6667; // metres a left-foot cycle covers (the planted foot's speed on Ara's legs, tools/ara/run-sheet.html)
 // Recoil per weapon: how far the muzzle flips up (rad), the gun is pulled back (m) and the torso rocks back (rad) at a shot
-const RECOIL = { pistol: { rise: 0.17, back: 0.05, torso: 0.07 }, uzi: { rise: 0.06, back: 0.035, torso: 0.035 }, shotgun: { rise: 0.3, back: 0.13, torso: 0.17 },
-  m4: { rise: 0.09, back: 0.055, torso: 0.07 }, rocket: { rise: 0.36, back: 0.17, torso: 0.22 } };
+const RECOIL = { pistol: { rise: 0.17, back: 0.05, torso: 0.07 }, uzi: { rise: 0.05, back: 0.03, torso: 0.02 }, shotgun: { rise: 0.3, back: 0.13, torso: 0.17 },
+  m4: { rise: 0.07, back: 0.045, torso: 0.03 }, sniper: { rise: 0.26, back: 0.12, torso: 0.13 }, rocket: { rise: 0.36, back: 0.17, torso: 0.22 } };
 // (Act I's people are Rocketbox bodies for now; each loads when their job first wants them)
 const ACT1_CAST = { Gus: 'Male_Adult_07', Ruby: 'Business_Female_01', Nico: 'Male_Adult_04', Marsh: 'Business_Female_02', Terry: 'Business_Male_02',
   Sully: 'Male_Adult_12', Bianca: 'Female_Adult_06', Shooter: 'Male_Adult_18', Bouncer: 'Male_Adult_17',
@@ -556,7 +556,7 @@ export function createCast({ scene, controllerManager }) {
   // palm), drawn each frame in the hand (or at the shoulder for the long guns), the arms solved to hold them
   const newGunState = () => ({ id: 'pistol', armed: false, aiming: false, yaw: 0, pitch: 0, raise: 0, drawK: 1, shownId: null, models: {},
     muzzle: new THREE.Vector3(), muzzleValid: false, punch: 0, punchLeft: false, kick: 0, reload: 0, run: 0, rl: 0, t: 0 });
-  const weapon = newGunState(); // the player's
+  const weapon = Object.assign(newGunState(), { player: true }); // the player's
   const gunModel = (gs, id) => {
     let g = gs.models[id];
     if (!g) { g = buildWeaponModel(id); g.visible = false; scene.add(g); gs.models[id] = g; }
@@ -626,7 +626,7 @@ export function createCast({ scene, controllerManager }) {
   function bodyLayer(a, k) {
     const S = skelOf(a);
     if (!S.Spine) return;
-    const h = a.heading;
+    const h = k.yaw ?? a.heading; // (bends are about the aim's own axes when a gun is up and the legs go another way)
     AX.fw.set(Math.sin(h), 0, Math.cos(h));
     AX.left.set(Math.cos(h), 0, -Math.sin(h));
     unlayer(a);
@@ -944,10 +944,10 @@ export function createCast({ scene, controllerManager }) {
   }
   const smoothK = (k) => { k = Math.min(1, Math.max(0, k)); return k * k * (3 - 2 * k); };
   // how far the torso turns right for a weapon's stance (rad): the long guns bladed, the Uzi a little, the pistol square on
-  const STANCE = { shotgun: 0.32, m4: 0.34, rocket: 0.3, uzi: 0.12 };
-  // (and while aiming, the upper body turns towards the aim when the body hasn't caught up with it yet: up to 35 degrees, positive left)
+  const STANCE = { shotgun: 0.32, m4: 0.34, sniper: 0.34, rocket: 0.3, uzi: 0.12 };
+  // (and while aiming, the upper body turns towards the aim over legs that go another way: up to 65 degrees, positive left)
   const stanceTwist = (gs, spec, a) => (STANCE[gs.shownId || gs.id] || 0) * (spec.twoHanded && gs.shownId !== 'uzi' ? 0.45 + 0.55 * gs.raise : gs.raise)
-    - THREE.MathUtils.clamp(wrapPi((gs.ay ?? gs.yaw) - a.heading), -0.6, 0.6) * gs.raise;
+    - THREE.MathUtils.clamp(wrapPi((gs.ay ?? gs.yaw) - a.heading), -1.15, 1.15) * gs.raise;
   // Holding the weapon gs describes (the player's, or a hostile's): the model in the hand (a short draw when the weapon
   // changes: it rises from the hip and the arms come up), the arms solved to hold it, the muzzle for the flash and tracers.
   //  - the pistol: the right arm straight along the aim, the left hand coming under it when aimed; lowered, it hangs
@@ -973,7 +973,7 @@ export function createCast({ scene, controllerManager }) {
     const spec = WEAPON_BY_ID[gs.shownId];
     const draw = smoothK(gs.drawK);
     // the raise: eased up over ~0.2 s (a little slower on the run) and down over ~0.3 s
-    gs.raiseLin = THREE.MathUtils.clamp((gs.raiseLin || 0) + (gs.aiming ? dt / (gs.run > 0.5 ? 0.26 : 0.18) : -dt / 0.3), 0, 1);
+    gs.raiseLin = THREE.MathUtils.clamp((gs.raiseLin || 0) + (gs.aiming ? dt / (gs.run > 0.5 ? 0.16 : 0.12) : -dt / 0.3), 0, 1);
     gs.raise = smoothK(gs.raiseLin);
     const B = bonesOf(a);
     if (!B.R_Hand || !B.R_Forearm || !B.R_UpperArm) return;
@@ -1024,7 +1024,7 @@ export function createCast({ scene, controllerManager }) {
 
   // ---------------------------------------------------------------------------------------------------------------
   // The player
-  let playerActor = null, playerAction = null;
+  let playerActor = null, playerAction = null, playerHidden = false;
   // hands reaching for points while the player stands as usual (a street hand-over, js/street-talk.js): [{ x, y, z, w, left }] or null
   let playerReach = null;
   // getting into or out of a car: { x, y, z, heading, anim, timeScale, reach: { x, y, z, w, left } } or null
@@ -1253,7 +1253,19 @@ export function createCast({ scene, controllerManager }) {
     const loose = standing && !weapon.aiming && !playerAction && !(weapon.punch > 0);
     if (a.vh === undefined) a.vh = p.heading;
     const resid = wrapPi(p.heading - a.vh);
-    const rate = loose ? 3.4 : 11; // (not standing free: the body catches up with the controller at once, in a tenth of a second)
+    const gunUp = weapon.armed && weapon.aiming && !p.move;
+    const rate = loose ? 3.4 : gunUp ? 60 : 11; // (not standing free: the body catches up with the controller at once, in a tenth of a second; a gun up: with it)
+    // Gun up and moving: the legs step the way they go while the chest stays on the aim. Going mostly forwards or mostly
+    // backwards the hips turn into the direction; straight across they stay square and sidestep. Which of the three changes only
+    // well past the diagonal (W+A held sits exactly on it, and would flicker between two clips every frame)
+    let legWant = 0;
+    if (gunUp && !standing && p._strafeX !== undefined) {
+      const rel = wrapPi(Math.atan2(p._strafeX, p._strafeZ) - p.heading), r = Math.abs(rel), fast = a.vs > 2.6;
+      const was = a.step || 'fwd', inF = fast ? 1.75 : 1.05, inB = fast ? 1.75 : 2.1, hyst = 0.17;
+      a.step = r < inF + (was === 'fwd' ? hyst : -hyst) ? 'fwd' : r > inB + (was === 'back' ? -hyst : hyst) ? 'back' : was === 'fwd' || was === 'back' || was !== (rel > 0 ? 'strafe_left' : 'strafe_right') ? (rel > 0 ? 'strafe_left' : 'strafe_right') : was;
+      legWant = a.step === 'fwd' ? THREE.MathUtils.clamp(rel, -1.05, 1.05) : a.step === 'back' ? THREE.MathUtils.clamp(wrapPi(rel - Math.PI), -0.8, 0.8) : 0;
+    } else a.step = null;
+    a.legOff = (a.legOff || 0) + (legWant - (a.legOff || 0)) * (1 - Math.exp(-dt * 11));
     a.vh += THREE.MathUtils.clamp(resid, -rate * dt, rate * dt);
     a.lastHeading = p.heading;
     const turning = loose && Math.abs(resid) > 0.1 && has(a, 'turn_left');
@@ -1270,12 +1282,8 @@ export function createCast({ scene, controllerManager }) {
     else if (playerAction && standing) { const m = has(a, playerAction) ? playerAction : 'idle'; play(a, m, talkRate(m)); }
     else if (standing && weapon.armed && weapon.aiming && has(a, 'aim')) play(a, 'aim'); // the pistol stance (the arms then point it)
     else if (weapon.aiming && !standing && has(a, 'strafe_left') && p._strafeX !== undefined) {
-      // gun up and moving: step the way they go, still facing the aim (forwards, backwards or sideways)
-      let rel = Math.atan2(p._strafeX, p._strafeZ) - p.heading;
-      rel = wrapPi(rel);
-      const G = a.gaitSpeed;
-      const ts = THREE.MathUtils.clamp(Math.abs(a.vs) / (Math.abs(rel) > 2.35 ? 1.05 : G.walk), 0.5, 2.2);
-      if (Math.abs(rel) < 0.8) gait(a, a.vs, 'idle'); else play(a, Math.abs(rel) > 2.35 ? 'back' : rel > 0 ? 'strafe_left' : 'strafe_right', ts);
+      if (!a.step || a.step === 'fwd') gait(a, a.vs, 'idle');
+      else play(a, a.step, THREE.MathUtils.clamp(Math.abs(a.vs) / (a.step === 'back' ? 1.05 : a.gaitSpeed.walk), 0.5, 2.8), 0.16);
     }
     else if (a.turnT > 0 && standing) play(a, resid > 0 ? 'turn_left' : 'turn_right', THREE.MathUtils.clamp(Math.abs(resid) * 3.4 / 1.62 + 0.4, 0.8, 2.2));
     else {
@@ -1283,7 +1291,7 @@ export function createCast({ scene, controllerManager }) {
       // standing a while, they look about, then wait
       gait(a, a.vs, a.still > 14 ? 'wait' : a.still > 5 ? 'look' : 'idle');
     }
-    place(a, p.position.x, p.position.y, p.position.z, a.vh, dt, false);
+    place(a, p.position.x, p.position.y, p.position.z, a.vh + a.legOff, dt, false);
     // a punch plays its clip on the upper body, over whatever the legs are doing
     const fistsOut = weapon.armed && WEAPON_BY_ID[weapon.id]?.melee;
     if (fistsOut && weapon.punch > 0 && !a.prevPunch) startLayer(a, weapon.punchLeft ? 'punch_jab' : 'punch_cross', 0.55);
@@ -1314,6 +1322,7 @@ export function createCast({ scene, controllerManager }) {
     const fl = a.layerHit ? 0 : a.flinchK * a.flinchK * (a.flinchK > 0.7 ? 1 : 0.7); // (a hit clip, when there is one, does the flinch)
     const punchW = !a.layerAct && gs.armed && spec?.melee && gs.punch > 0 ? Math.sin(Math.PI * Math.min(1, gs.punch)) : 0;
     bodyLayer(a, {
+      yaw: gun && gs.raise > 0.5 ? gs.yaw : undefined,
       fwd: runLean * (1 - 0.6 * gs.raise) - pitchUp * 0.55 - (gun ? (gs.recoil || 0) * rec.torso : 0) - fl * 0.3 + punchW * 0.08 + (turning ? 0 : 0),
       head: -pitchUp * 0.5 - fl * 0.35,
       twist: (turning ? THREE.MathUtils.clamp(resid * 0.4, -0.5, 0.5) : 0) - blade + (punchW ? (gs.punchLeft ? -1 : 1) * punchW * (gs.punchLeft ? 0.25 : 0.55) : 0) + fl * (a.flinchSide || 1) * 0.28,
@@ -1324,6 +1333,7 @@ export function createCast({ scene, controllerManager }) {
     a.group.updateMatrixWorld(true);
     poseGun(a, weapon, dt);
     if (playerReach) { a.group.updateMatrixWorld(true); for (const r of playerReach) if (r.w > 0.01) reachArm(a, r, Math.min(1, r.w)); }
+    if (playerHidden) { a.group.visible = false; for (const g of Object.values(weapon.models)) g.visible = false; } // (seen from their own eyes)
   }
   /** The player is hit: a flinch (the torso snaps back and round, the head jerks) over about 0.3 s */
   function flinch(side = 0) {
@@ -1639,6 +1649,8 @@ export function createCast({ scene, controllerManager }) {
       const held = Object.entries(weapon.models).find(([, g]) => g.visible)?.[0] || null;
       return { held, drawK: weapon.drawK, raise: weapon.raise, muzzle: weapon.muzzleValid };
     },
+    /** Seen through their own eyes (first person, a scope): the player's body isn't drawn */
+    hidePlayer(v) { playerHidden = !!v; },
     setGunman,
     /** For checks (tools/ara/npc-sheet.html): the actor drawing a gunman */
     _gunman: (key) => gunmen.get(key) || null,

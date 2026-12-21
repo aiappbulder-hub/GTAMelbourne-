@@ -6,7 +6,7 @@
 // - one partly behind a parked car
 // - one fully behind a building
 // - a target under the crosshair with a nearer decoy just off it (aim assist must not steal the shot)
-// - a click from the hip, made without aiming first
+// - a shot from the hip with J, made without aiming first: straight ahead
 // It aims the real camera at each target with the real input path (a held right button, mouse movement and a left
 // click: the same handlers a player uses). For every shot it logs:
 // - what took the hit
@@ -31,7 +31,7 @@ export async function runAimTest(ctx, opts = {}) {
     bubbles: true, cancelable: true, composed: true, clientX: mx, clientY: my, pointerType: 'mouse', pointerId: 1, isPrimary: true, ...init }));
   const moveMouse = (dx, dy) => {
     fx += dx; fy += dy;
-    // (in steps of up to 60 px: gameplay.js holds a move to 80 px and drops a spike)
+    // (in steps of up to 60 px, as a hand's)
     while (Math.abs(fx) >= 0.5 || Math.abs(fy) >= 0.5) {
       const ix = Math.round(Math.max(-60, Math.min(60, fx))), iy = Math.round(Math.max(-60, Math.min(60, fy)));
       fx -= ix; fy -= iy;
@@ -261,17 +261,15 @@ export async function runAimTest(ctx, opts = {}) {
     aimUp();
     const g = await spawn(at(10), awayYaw + Math.PI);
     for (let k = 0; k < 3; k++) {
-      for (let i = 0; i < 400 && api.state.aimHeld; i++) await frames(1); // (the sticky aim runs out)
+      for (let i = 0; i < 400 && api.state.aimHeld; i++) await frames(1); // (the aim goes down)
       place(P, awayYaw);
       cameraSystem.personYaw = awayYaw;
       cameraSystem.orbitYawOffset = 0;
       await frames(15);
       await waitReady();
       const before = g.hp, prev = api.state.lastShot;
-      // (down and up in one go: on a slow machine a pause between them is longer than a click's 350 ms and reads as a drag)
-      ev('pointerdown', { button: 0, buttons: 1 });
-      if (opts.hipFrames) await frames(opts.hipFrames);
-      ev('pointerup', { button: 0, buttons: 0 });
+      api.gun.rest(); person.heading = awayYaw;
+      api.fire(); // (J: straight ahead)
       const s = api.state.lastShot === prev ? null : api.state.lastShot;
       const hit = Math.round((before - g.hp) / 34);
       results.push({ case: 'click from the hip, 10 m', expect: 'target', kind: s?.kind ?? null, hitTarget: hit, otherHits: 0, pass: hit === 1,

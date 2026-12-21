@@ -242,7 +242,10 @@ class ThirdPersonControllerManager {
     // The follow camera's yaw (main.js sets it every frame): on foot, movement keys are relative to it
     this.cameraYaw = null;
     // Gun drawn (js/gameplay.js): the player faces the aim and walks while aiming
-    this.aiming = false;
+    this.aiming = false; // (the gun is up: the body faces aimYaw and steps any way)
+    this.ads = false; // (down the sights)
+    this.aimSpeed = 2;
+    this.look = null; // the view on foot: js/gun-aim.js
     this.aimYaw = 0;
 
     this.entities = {
@@ -1242,7 +1245,7 @@ class ThirdPersonControllerManager {
       const mx = Math.sin(camYaw) * fwd - Math.cos(camYaw) * side;
       const mz = Math.cos(camYaw) * fwd + Math.sin(camYaw) * side;
       const moveYaw = Math.atan2(mx, mz);
-      const gait = this.aiming ? WALK * 1.2 : mag < 0.55 ? WALK : this.keys.sprint ? SPRINT : JOG;
+      const gait = this.aiming ? this.aimSpeed : mag < 0.55 ? WALK : this.keys.sprint ? SPRINT : JOG;
       targetSpeed = gait * Math.max(mag, 0.35);
       if (this.aiming) {
         // strafing: face the aim, move any way (the speed is signed along the facing, sideways steps slide)
@@ -1268,28 +1271,29 @@ class ThirdPersonControllerManager {
     if (this.aiming) {
       let d = this.aimYaw - p.heading;
       d = Math.atan2(Math.sin(d), Math.cos(d));
-      p.heading += Math.sign(d) * Math.min(Math.abs(d), 14 * dt);
+      p.heading += d * (1 - Math.exp(-dt * 32)); // (with the view, not after it)
     }
     const cur = Math.abs(p.speed);
     const speedUp = targetSpeed > cur;
     // Weight: a quick first step (7 m/s/s), then the push fades as the legs come up to speed (about 1 s to a jog, 2 to a full
     // sprint); stopping takes a couple of slowing steps (10 m/s/s, a sprint stops in ~4 m), a skid bites harder. Aiming stays snappy
-    const rate = p.airborne ? PARKOUR.airAccel : this.aiming ? (speedUp ? 9 : 13) : speedUp ? 7 - 4.2 * Math.min(1, cur / SPRINT) : p._skid ? 15 : 10;
+    const rate = p.airborne ? PARKOUR.airAccel : this.aiming ? (speedUp ? 24 : 30) : speedUp ? 7 - 4.2 * Math.min(1, cur / SPRINT) : p._skid ? 15 : 10;
     const next = cur + Math.max(-rate * dt, Math.min(rate * dt, targetSpeed - cur));
     p.speed = next;
     let dirX = Math.sin(p.heading), dirZ = Math.cos(p.heading);
-    if (this.aiming && mag > 0.05) { dirX = p._strafeX; dirZ = p._strafeZ; }
+    if (this.aiming && p._strafeX !== undefined && (mag > 0.05 || cur > 0.05)) { dirX = p._strafeX; dirZ = p._strafeZ; } // (stopping, it slides on the way it was going)
+    if (!this.aiming) { p._strafeX = dirX; p._strafeZ = dirZ; }
     p.position.x += dirX * p.speed * dt;
     p.position.z += dirZ * p.speed * dt;
     const bx = p.position.x, bz = p.position.z;
     this.resolveHorizontalCollision(p.position, 0.42);
     // vault / climb: a jump pressed at something, or running into it (probes run only then)
-    if (!p.airborne && !this.aiming && !this.jumpBlocked()) {
+    if (!p.airborne && !this.ads && !this.jumpBlocked()) {
       const pressed = !!this.keys.jump && !p._jumpHeld;
       const hx = Math.sin(p.heading), hz = Math.cos(p.heading);
       let plan = null;
       if (pressed) plan = probe(this, p, hx, hz, mag > 0.05);
-      else if (PARKOUR.autoVault && mag > 0.05 && Math.abs(p.speed) >= PARKOUR.vaultMinSpeed && !p._skid &&
+      else if (PARKOUR.autoVault && !this.aiming && mag > 0.05 && Math.abs(p.speed) >= PARKOUR.vaultMinSpeed && !p._skid &&
         (Math.hypot(p.position.x - bx, p.position.z - bz) > 1e-3 || bodyAhead(this, p, hx, hz))) plan = probe(this, p, hx, hz, false);
       if (plan) { startMove(p, plan); p._jumpHeld = !!this.keys.jump; p._jumpBuf = 0; return; }
     }
@@ -1309,7 +1313,7 @@ class ThirdPersonControllerManager {
     p._jumpHeld = jumpHeld;
     if (pressed) p._jumpBuf = PARKOUR.jumpBuffer;
     else p._jumpBuf = Math.max(0, (p._jumpBuf || 0) - dt);
-    if (p._jumpBuf > 0 && onGround && !this.aiming && !this.jumpBlocked()) {
+    if (p._jumpBuf > 0 && onGround && !this.ads && !this.jumpBlocked()) {
       p.verticalVel = Math.sqrt(2 * PARKOUR.gravity * PARKOUR.jumpHeight);
       p._jumpBuf = 0;
     }

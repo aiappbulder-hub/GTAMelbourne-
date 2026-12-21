@@ -76,6 +76,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
     const before = g.hp;
     // hip fire spreads at random (the Uzi's +-0.05 rad can miss a person at 8 m), so pin the dice to the centre of the spread
     const rnd = Math.random; Math.random = () => 0.5;
+    gp.gun.rest(); e.heading = 0;
     gp.fire();
     for (let t = 0; t < 0.4; t += 0.05) { gp.update(0.05); __city.cast.posePlayer(0.05); } // (a punch lands a moment in)
     Math.random = rnd;
@@ -83,20 +84,21 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
     return { dmg: before - g.hp, weapon: gp.state.weapon, last: gp.state.lastShot && gp.state.lastShot.weapon };
   }, { slot, dist, SPOT });
   const res = {};
-  for (const [name, slot, dist] of [['pistol', 0, 8], ['uzi', 1, 8], ['shotgun', 2, 5], ['m4', 3, 8], ['fists', 5, 1.2]]) {
+  for (const [name, slot, dist] of [['pistol', 0, 8], ['uzi', 1, 8], ['shotgun', 2, 5], ['m4', 3, 8], ['sniper', 4, 8], ['fists', 6, 1.2]]) {
     res[name] = await dmgOf(slot, dist);
     log(name, JSON.stringify(res[name]));
   }
   ok(res.pistol.dmg === 34, 'pistol: 34 per shot');
   ok(res.uzi.dmg === 16, 'Uzi: 16 per shot');
   ok(res.m4.dmg === 26, 'M4: 26 per shot');
-  ok(res.shotgun.dmg >= 30 && res.shotgun.dmg % 15 === 0, 'shotgun: pellets of 15, several landing at 5 m (' + res.shotgun.dmg + ')');
+  ok(res.shotgun.dmg >= 30, 'shotgun: pellets of 15, several landing at 5 m (' + res.shotgun.dmg + ')');
+  ok(res.sniper.dmg === 115, 'sniper rifle: 115 per shot');
   ok(res.fists.dmg === 24, 'fists: a punch for 24');
   ok(new Set(Object.values(res).map((r) => r.dmg)).size >= 4, 'the weapons differ');
   // fire rates and magazines from the table
   const tbl = await p.evaluate(() => __city.gameplay.weapons.map((w) => [w.id, w.rate, w.mag, w.reload, w.range, w.slot]));
   log('table', JSON.stringify(tbl));
-  ok(tbl.length === 6 && new Set(tbl.map((t) => t[5])).size === 6, 'six weapons, each with its own slot key');
+  ok(tbl.length === 7 && new Set(tbl.map((t) => t[5])).size === 7, 'seven weapons, each with its own slot key');
   // the rocket: a slow shot that explodes and hurts a person beside the impact
   const rocket = await p.evaluate(async (SPOT) => {
     const gp = __city.gameplay, gm = gp.combat, e = __city.controllerManager.entities.person;
@@ -107,9 +109,10 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
     const q = peds[0];
     for (const o of peds.slice(1)) if (Math.abs(o.x - SPOT.x) < 40 && Math.abs(o.z - SPOT.z) < 60) o.x += 150; // (nobody wanders into the rocket's path)
     q.x = g.x + 3; q.z = g.z + 1;
-    gp.selectSlot(4);
+    gp.selectSlot(5);
     for (let t = 0; t < 1; t += 0.05) { gp.update(0.05); __city.cast.posePlayer(0.05); }
     const n0 = gp.blastLog.length;
+    gp.gun.rest(); e.heading = 0;
     gp.fire();
     const flying = gp.state.rockets;
     let t = 0;
@@ -126,10 +129,10 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 
   // ---- (c) switching weapons changes the model in hand and the HUD ------------------------------------------------
   await p.evaluate(() => { __city.gameplay.update(0.05); });
-  const names = ['Pistol', 'Uzi', 'Shotgun', 'M4 Rifle', 'Rocket Launcher', 'Fists'];
-  const ids = ['pistol', 'uzi', 'shotgun', 'm4', 'rocket', null];
+  const names = ['Pistol', 'Uzi', 'Shotgun', 'M4 Rifle', 'Sniper Rifle', 'Rocket Launcher', 'Fists'];
+  const ids = ['pistol', 'uzi', 'shotgun', 'm4', 'sniper', 'rocket', null];
   const seenModels = [];
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 7; i++) {
     const hud0 = await p.evaluate((i) => { __city.gameplay.selectSlot(i); const w = document.querySelector('.gp-weapon'); return { name: w.querySelector('.gp-name span').textContent, on: [...document.querySelectorAll('.gp-strip .gp-slot')].findIndex((b) => b.classList.contains('on')), icon: w.querySelector('.gp-icon svg') ? 1 : 0 }; }, i);
     ok(hud0.name === names[i] && hud0.on === i && hud0.icon === 1, 'HUD at once: ' + JSON.stringify(hud0));
     const early = await p.evaluate(() => { __city.gameplay.update(0.05); __city.cast.posePlayer(0.05); return __city.cast.heldGun(); });

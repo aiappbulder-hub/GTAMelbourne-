@@ -64,6 +64,9 @@ class CameraSystem {
 
     canvas.addEventListener('pointerdown', (e) => {
       if (e.button !== 0 || pointers.size >= 2) return;
+      // on foot the mouse is the shooter's (js/gun-aim.js). (Cancelling its pointerdown here would also stop every mousedown and
+      // mousemove until the button came up)
+      if (e.pointerType === 'mouse' && this.controllerManager?.activeMode === 'person' && this.controllerManager.look) return;
       // Only two touch pointers may share a gesture; mouse and pen drags stay independent.
       if (pointers.size && (e.pointerType !== 'touch' || pointers.values().next().value.type !== 'touch')) return;
       e.preventDefault();
@@ -162,6 +165,7 @@ class CameraSystem {
     this.followLookOffset.set(0, 0, 0);
     this.followBaseY = 0;
     this._hvCam = null;
+    this._look = null;
     this.setCameraPreset('chase', true);
   }
 
@@ -175,22 +179,66 @@ class CameraSystem {
   }
 
   /**
-   * The over-the-shoulder aim view for a person aiming along (yaw, pitch). The camera orbits a pivot 0.7 m right of and
-   * 1.55 m above the feet, 2.4 m back along the aim, pushed out of any wall. Sets pos and the unit view direction dir.
-   * gameplay.js casts the shot along this pose before the view has glided into it.
+   * On foot with the mouse captured, or a gun up (js/gun-aim.js `view`): over the right shoulder, or from the eyes in first
+   * person and through a scope. The direction is exactly the view's own, never eased; only the camera's place glides, when the
+   * framing changes. The arm shortens for a wall or the ground behind (in at once, out gently) instead of sliding round it.
    */
-  aimPose(entity, yaw, pitch, pos, dir) {
-    const cp = Math.cos(pitch), sp = Math.sin(pitch);
-    const ax = Math.sin(yaw), az = Math.cos(yaw), rx = -az, rz = ax;
-    const px = entity.position.x + rx * 0.7, py = entity.position.y + 1.55, pz = entity.position.z + rz * 0.7;
-    pos.set(px - ax * cp * 2.4, py - sp * 2.4, pz - az * cp * 2.4);
-    // never inside a wall: pushed back out of any building it ends up in (standing with your back to one)
-    this.controllerManager.resolveHorizontalCollision?.(pos, 0.35);
-    dir.set(ax * cp, sp, az * cp);
+  updateLook(entity, L, dt) {
+    const P = entity.position, eyes = L.first || L.scoped;
+    const cp = Math.cos(L.pitch), sp = Math.sin(L.pitch), ax = Math.sin(L.yaw), az = Math.cos(L.yaw), rx = -az, rz = ax;
+    if (!this._look) this._look = { t: 0, from: new THREE.Vector3().subVectors(this.currentPos, P), eyes, y: P.y, arm: 1, dur: 0.22, off: new THREE.Vector3() };
+    const S = this._look;
+    if (S.eyes !== eyes) { S.eyes = eyes; S.from.copy(S.off); S.t = 0; S.dur = 0.07; }
+    // (kerbs and steps are eased; a jump or a fall isn't)
+    S.y = entity.airborne || Math.abs(P.y - S.y) > 0.7 ? P.y : S.y + (P.y - S.y) * (1 - Math.exp(-dt * 18));
+    const to = this._desiredPos;
+    if (eyes) to.set(P.x + ax * 0.12, S.y + 1.66, P.z + az * 0.12);
+    else {
+      const side = 0.5 + 0.08 * L.k, back = 3.0 - 1.25 * L.k, h = 1.6;
+      const wall = (ox, oy, oz, dx, dy, dz, len) => this.wallRay?.(ox, oy, oz, dx, dy, dz, len) ?? len;
+      const s = Math.max(0.05, wall(P.x, S.y + h, P.z, rx, 0, rz, side + 0.3) - 0.3); // (the shoulder's own side, with a wall there)
+      const sx = P.x + rx * Math.min(side, s), sy = S.y + h, sz = P.z + rz * Math.min(side, s);
+      let d = Math.min(back, Math.max(0.25, wall(sx, sy, sz, -ax * cp, -sp, -az * cp, back + 0.35) - 0.35));
+      for (let k = 1; k <= 10; k++) {
+        const f = (d * k) / 10, x = sx - ax * cp * f, y = sy - sp * f, z = sz - az * cp * f;
+        if (y < floorAt(x, z, y + 0.4) + 0.22) { d = Math.max(0.25, (d * (k - 1)) / 10); break; }
+      }
+      const arm = d / back;
+      S.arm = arm < S.arm ? arm : Math.min(arm, S.arm + dt * 2.2);
+      const r = back * S.arm;
+      to.set(sx - ax * cp * r, sy - sp * r, sz - az * cp * r);
+    }
+    S.t = Math.min(1, S.t + dt / S.dur);
+    const k = S.t * S.t * (3 - 2 * S.t);
+    S.off.subVectors(to, P);
+    if (k < 1) S.off.lerpVectors(S.from, S.off, k);
+    this.currentPos.copy(P).add(S.off);
+    this.currentLookAt.set(this.currentPos.x + ax * cp * 20, this.currentPos.y + sp * 20, this.currentPos.z + az * cp * 20);
+    this.personYaw = L.yaw;
+    this.orbitYawOffset = 0;
+    this.initialized = true;
+    this.followEntity = null;
+    this.aimSettled = S.t >= 1;
+    const cam = this.camera;
+    cam.position.copy(this.currentPos);
+    cam.lookAt(this.currentLookAt);
+    // the lens: in and out of a scope at once, the rest over about a tenth of a second
+    const fov = L.scoped || this._scoped ? L.fov : cam.fov + (L.fov - cam.fov) * (1 - Math.exp(-dt * 20));
+    this._scoped = L.scoped;
+    const near = L.first && !L.scoped ? 0.02 : 0.2; // (the gun in the hands is drawn small and close: js/viewmodel.js)
+    if (Math.abs(cam.fov - fov) > 0.01 || cam.near !== near) { cam.fov = fov; cam.near = near; cam.updateProjectionMatrix(); }
+    cam.updateMatrixWorld();
   }
 
   update(dt, elapsed) {
     const entity = this.controllerManager.getActiveEntity();
+    const L = this.controllerManager.look;
+    if (L?.on && entity.type === 'person' && (this.activePresetId === 'chase' || this.activePresetId === 'pov')) { this.updateLook(entity, L, dt); return; }
+    if (this._look) { // back to the follow camera, from where the view is
+      this._look = null; this._scoped = false; this.aimSettled = false; this.followEntity = null;
+      this.camera.near = 0.35; this.camera.updateProjectionMatrix();
+      this.orbitPitchOffset = 0.09;
+    }
     // A car on Skyline Run's handling (js/skyline-handling.js) gets Skyline's own chase camera on the default preset
     if (this.activePresetId === 'chase' && entity.type === 'car' && entity.handlingMode === 'skyline' && entity.skyline) {
       this.updateSkylineChase(entity, dt);
@@ -220,19 +268,17 @@ class CameraSystem {
     this.smoothedSpeed += (Math.abs(entity.speed) - this.smoothedSpeed) * (1 - Math.exp(-dt * 3.0));
     const speedLag = this.smoothedSpeed * 0.1;
 
-    // On foot the camera swings round behind the player lazily (and not while aiming or standing still), so the
+    // On foot the camera swings round behind the player lazily (and not while standing still), so the
     // camera-relative movement keys keep their meaning (controllers.js); vehicles keep it locked behind them
     if (entity.type === 'person') {
       if (this.personYaw === undefined || !this.initialized) this.personYaw = entity.heading;
       let d = entity.heading - this.personYaw;
       d = Math.atan2(Math.sin(d), Math.cos(d));
-      const follow = this.controllerManager.aiming ? 6.0 : Math.min(1, Math.abs(entity.speed) / 3) * 1.6;
+      const follow = Math.min(1, Math.abs(entity.speed) / 3) * 1.6;
       this.personYaw += d * Math.min(1, follow * dt);
     } else {
       this.personYaw = entity.heading;
     }
-    // aiming: the view's yaw is the aim's own (gameplay.js), straight, so turning is instant and the crosshair ray is exact
-    if (entity.type === 'person' && this.controllerManager.aiming && this.controllerManager.aimCamYaw != null) { this.personYaw = this.controllerManager.aimCamYaw; this.orbitYawOffset = 0; }
     const totalYaw = (entity.type === 'person' ? this.personYaw : entity.heading) + this.orbitYawOffset;
 
     // A city with its own scenic views (Melbourne) takes them instead of New York's built-in ones below
@@ -254,13 +300,6 @@ class CameraSystem {
         break;
       }
       case 'chase': {
-        if (entity.type === 'person' && this.controllerManager.aiming) {
-          // aiming: over the right shoulder, looking exactly along the aim (free pitch), so the crosshair at screen centre is
-          // where the shot goes; the camera orbits a shoulder pivot, so looking up or down swings it down or up behind
-          this.aimPose(entity, totalYaw, this.controllerManager.aimPitch || 0, desiredPos, desiredLook);
-          desiredLook.multiplyScalar(20).add(desiredPos);
-          break;
-        }
         const dist = entity.chaseDistance * this.zoomMultiplier * (1 + Math.min(0.4, this.smoothedSpeed * 0.01));
         const height = entity.chaseHeight * this.zoomMultiplier + Math.sin(this.orbitPitchOffset) * dist * 0.85;
         const horizDist = Math.cos(this.orbitPitchOffset) * dist + speedLag;
@@ -417,11 +456,7 @@ class CameraSystem {
         this.followOffset.subVectors(this.currentPos, entity.position);
         this.followLookOffset.subVectors(this.currentLookAt, entity.position);
       }
-      // aiming over the shoulder: a quick glide into the aim view (0.2 s), then the view tracks the aim exactly, frame for
-      // frame, so the crosshair never trails the mouse and the camera drawn is the one the shot is cast from (gameplay.js)
-      const shoulder = entity.type === 'person' && this.controllerManager.aiming && this.activePresetId === 'chase';
-      this.aimBlend = shoulder ? Math.min(1, (this.aimBlend || 0) + dt / 0.2) : 0;
-      const k = shoulder && this.aimBlend >= 1 ? 1 : 1 - Math.exp(-dt * (this.controllerManager.aiming ? 22 : 8.5));
+      const k = 1 - Math.exp(-dt * 8.5);
       this.followBaseY += (entity.position.y - this.followBaseY) * k;
       this.followOffset.lerp(desiredPos.sub(entity.position), k);
       this.followLookOffset.lerp(desiredLook.sub(entity.position), k);
@@ -447,9 +482,6 @@ class CameraSystem {
       this.camera.position.y += (Math.sin(t * 53.1) + Math.sin(t * 31.7)) * 0.5 * a;
     }
     this.camera.lookAt(this.currentLookAt);
-    // the view is in its aim framing (the crosshair is shown on it): over the shoulder once the glide in is done, any other view at once
-    this.aimSettled = !!this.controllerManager.aiming && (this.activePresetId !== 'chase' || (this.aimBlend || 0) >= 1);
-
     // Speed: in a car on the follow cameras the view widens as it goes faster (up to 14 degrees at ~250 km/h)
     const preset = this.getActivePreset();
     const baseFov = preset.fov || 56;

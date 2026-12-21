@@ -167,6 +167,17 @@ class GamepadControls {
     this.controller.setGamepadInput('down', Math.max(0, -vertical));
     this.controller.setGamepadInput('nitro', mode === 'car' ? Number(Boolean(held(2))) : 0); // X / Square
     const zoom = Number(Boolean(held(13))) - Number(Boolean(held(12)));
+    // on foot: the right stick looks, LT aims, RT shoots, X reloads (js/gun-aim.js)
+    const gp = mode === 'person' ? window.__city?.gameplay : null;
+    if (gp?.gun) {
+      const lt = held(6), rt = held(7);
+      gp.gun.held.pad = lt;
+      if (look.x || look.y || lt) gp.gun.turnPad(look.x, look.y, Number.isFinite(dt) ? Math.min(0.1, dt) : 0);
+      if (rt !== this.trigger) { this.trigger = rt; gp.trigger(rt); }
+      if (held(2) && !this.reloadHeld) gp.reload();
+      this.reloadHeld = held(2);
+      if (gp.gun.view.on) return;
+    }
     this.camera.applyGamepadInput(look.x, look.y, zoom, Number.isFinite(dt) ? Math.max(0, Math.min(0.1, dt)) : 0);
   }
 }

@@ -209,6 +209,7 @@ const HOLD = {
   uzi: { grip: [-0.035, -0.03], fore: [0.05, 0.17, 0.035], bore: 0.055 },
   shotgun: { grip: [-0.04, 0.0], fore: [0.0, 0.3, 0.023], butt: [0.0, -0.37], bore: 0.06 },
   m4: { grip: [-0.04, -0.025], fore: [0.05, 0.32, 0.026], butt: [0.035, -0.31], bore: 0.055 },
+  sniper: { grip: [-0.04, -0.03], fore: [0.012, 0.34, 0.026], butt: [0.01, -0.37], bore: 0.066 },
   rocket: { grip: [-0.03, 0.0], foreGrip: [-0.03, 0.28], butt: [0.065, -0.06], bore: 0.12, onShoulder: true }
 };
 const v3 = () => new THREE.Vector3();
@@ -226,12 +227,12 @@ export function holdGun(a, gs, spec, g, dt, k) {
   const r = gs.raise;
   // ---- the aim: eased after the camera (a little lag), the breath, the recoil spring
   if (gs.ay === undefined) { gs.ay = gs.yaw; gs.ap = gs.pitch; gs.rx = 0; gs.rv = 0; }
-  const ka = 1 - Math.exp(-dt * 16);
+  const ka = 1 - Math.exp(-dt * (gs.player ? 60 : 16)); // (the player's goes with the view; a lag there reads as a wobble)
   gs.ay += wrapPi(gs.yaw - gs.ay) * ka;
   gs.ap += (gs.pitch - gs.ap) * ka;
-  if (k.fired) gs.rv = Math.min(gs.rv, 0) + (spec.auto ? 30 : 44);
-  for (let n = Math.ceil(dt / 0.008), i = 0, h = dt / Math.max(1, n); i < n; i++) { // (a spring: ω 26/s, damping 0.42: a kick, then a small overshoot back)
-    gs.rv += (-676 * gs.rx - 21.8 * gs.rv) * h;
+  if (k.fired) gs.rv = Math.min(gs.rv, 0) + (spec.auto ? 15 : 36);
+  for (let n = Math.ceil(dt / 0.008), i = 0, h = dt / Math.max(1, n); i < n; i++) { // (a spring: ω 26/s; held fire is damped so it judders into the shoulder and never swings, a single shot has a small overshoot)
+    gs.rv += (-676 * gs.rx - (spec.auto ? 44 : 32) * gs.rv) * h;
     gs.rx += gs.rv * h;
   }
   gs.rx = THREE.MathUtils.clamp(gs.rx, -0.4, 1.4);
@@ -247,6 +248,21 @@ export function holdGun(a, gs, spec, g, dt, k) {
   const hd = a.heading;
   W.fw.set(Math.sin(hd), 0, Math.cos(hd)); W.rt.set(-Math.cos(hd), 0, Math.sin(hd));
   rig.R.upper.getWorldPosition(W.SR); rig.L.upper.getWorldPosition(W.SL);
+  // aimed, the gun hangs off steadied shoulders: where they've been on average, in the aim's own frame, not where this
+  // instant of the step has thrown them. The arms take up the difference, as a person's do
+  {
+    const ca = Math.cos(gs.ay), sa = Math.sin(gs.ay), P = a.group.position, kk = 1 - Math.exp(-dt * 7);
+    if (r < 0.02) gs.steady = null;
+    else {
+      const S = gs.steady || (gs.steady = [null, null]);
+      [W.SR, W.SL].forEach((w, i) => {
+        const dx = w.x - P.x, dz = w.z - P.z, lx = dx * ca - dz * sa, lz = dx * sa + dz * ca, ly = w.y - P.y;
+        const q = S[i] || (S[i] = new THREE.Vector3(lx, ly, lz));
+        q.x += (lx - q.x) * kk; q.y += (ly - q.y) * kk; q.z += (lz - q.z) * kk;
+        w.lerp(W.t1.set(P.x + q.x * ca + q.z * sa, P.y + q.y, P.z - q.x * sa + q.z * ca), r);
+      });
+    }
+  }
   W.M.addVectors(W.SR, W.SL).multiplyScalar(0.5);
   W.inw.subVectors(W.SL, W.SR).setY(0).normalize(); // (from the right shoulder in towards the chest)
   // the clip's own right-hand swing (its hand position less a slow average): a lowered gun keeps a share of it

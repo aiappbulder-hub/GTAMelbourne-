@@ -402,7 +402,7 @@ body.door-scene .intro-skip, body.door-scene .in-prompt { display: none !importa
 
   /** Not in a fight: no gun up, not dying, no gunmen on to the player */
   function calm() {
-    if (cm.aiming) return false;
+    if (cm.ads) return false;
     const g = window.__city?.gameplay;
     if (g?.state?.dying) return false;
     return !g?.combat?.list?.some((m) => !m.dead && (m.alert || m.sees));

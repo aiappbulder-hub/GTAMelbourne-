@@ -734,7 +734,7 @@ export function createPenthouse({ scene, controllerManager, cameraSystem, lighti
   }
   const onKey = (e) => {
     if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) return;
-    if ((e.code !== 'KeyF' && !(e.code === 'KeyE' && !cm.aiming)) || e.repeat) return;
+    if ((e.code !== 'KeyF' && e.code !== 'KeyE') || e.repeat) return;
     const k = doorNear();
     if (k) { e.stopImmediatePropagation(); go(k); }
   };

@@ -4,50 +4,72 @@
 // `support` (where the other hand holds it) are distances along z.
 //
 //   slot     the number key; Tab / the wheel / the GUN button cycle in table order
-//   rate     seconds between shots; mag, reload (s); range (m); pellets; spread (radians, half-angle, the player's)
-//   bloom    { inc, max } (radians): every shot adds `inc` to the player's current bloom, capped at `max`; the bloom is added
-//            to `spread` and fades back to 0 in ~0.4 s once the player stops firing (js/gameplay.js, reset on switching weapon).
-//            The crosshair widens with it. Re-implemented from tranek/GASShooter's GSGATA_Trace (BaseSpread + CurrentTargetingSpread)
-//   aimMod   multiplies the whole spread (base + bloom) while aiming (GASShooter's AimingSpreadMod); a paused aimed single
-//            shot is still pin-accurate (spread 0)
+//   rate     seconds between shots; mag, reload (s); range (m); pellets
+//   spread   the cone (radians, half-angle) a standing, unaimed first shot falls in; `move` is added at a run (js/gameplay.js
+//            spreadNow). The crosshair's gap is drawn from the same number, so it always shows the real cone
+//   bloom    { inc, max } (radians): every shot adds `inc`, capped at `max`; it fades in ~0.35 s once firing stops
+//   aimMod   multiplies spread + bloom while aiming down the sights (0: exact)
+//   recoil   { up, side, hold }: how far a shot kicks the view (radians); held fire climbs for `hold` shots, then weaves from
+//            side to side in the same pattern every time, so it can be learnt and pulled against. It settles by itself
+//   zoom     the view's field (degrees) while aiming; scope: [far, farther] fields through a telescopic sight instead
+//   adsSpeed walking speed while aiming (m/s)
 //   dmg      per pellet / hit. People in the crowd go down at any hit; the hostile's `hp` is spent.
 //            A player's bullet through a hostile's head does x1.5 (HEADSHOT_MULT in js/gameplay.js; not rockets or fists)
 //   blast    rockets: { r: radius m, dmg: at the centre, falls off to 0 at r }, speed m/s
 //   npc      what a hostile shoots with: rate, burst (shots), err (aim error, radians, at 20 m standing still),
 //            dmg (to the player per hit), range, sight
 import * as THREE from 'three/webgpu';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const metal = { color: 0x1b1c1e, roughness: 0.35, metalness: 0.8 };
 const dark = { color: 0x2b2d31, roughness: 0.45, metalness: 0.6 };
 const grip = { color: 0x2b2420, roughness: 0.7, metalness: 0 };
 const olive = { color: 0x4a5a3a, roughness: 0.6, metalness: 0.3 };
-const MATS = { metal, dark, grip, olive };
-// a part: ['b', w, h, d, x, y, z, mat] (a box) or ['c', radius, length, x, y, z, mat] (a cylinder along z)
-const B = (w, h, d, x, y, z, m = 'metal') => ['b', w, h, d, x, y, z, m];
+const wood = { color: 0x5a3820, roughness: 0.55, metalness: 0 };
+const brass = { color: 0xb08a3c, roughness: 0.35, metalness: 0.9 };
+const glass = { color: 0x2a4a7a, roughness: 0.05, metalness: 0.9 };
+const MATS = { metal, dark, grip, olive, wood, brass, glass };
+// a part: ['b', w, h, d, x, y, z, mat, tilt] (a box with bevelled edges; tilt about x, radians) or ['c', radius, length, x, y, z, mat] (a cylinder along z)
+const B = (w, h, d, x, y, z, m = 'metal', tilt = 0) => ['b', w, h, d, x, y, z, m, tilt];
 const C = (r, len, x, y, z, m = 'metal') => ['c', r, len, x, y, z, m];
 
 export const WEAPONS = [
-  { id: 'pistol', slot: 1, name: 'Pistol', mag: 12, rate: 0.28, reload: 1.2, range: 60, pellets: 1, spread: 0.012, dmg: 34, auto: false, sound: 'pistol', bloom: { inc: 0.01, max: 0.04 }, aimMod: 0.8,
+  { id: 'pistol', slot: 1, name: 'Pistol', mag: 12, rate: 0.28, reload: 1.2, range: 90, pellets: 1, spread: 0.006, move: 0.01, dmg: 34, auto: false, sound: 'pistol', bloom: { inc: 0.008, max: 0.032 }, aimMod: 0.35, recoil: { up: 0.013, side: 0.003, hold: 99 }, zoom: 42, adsSpeed: 2.8,
     muzzle: 0.17, support: 0, hand: { fwd: 0.07, down: 0.03 }, twoHanded: false,
     npc: { rate: 0.5, burst: 3, err: 0.05, dmg: 8, range: 45, sight: 38 },
-    parts: [B(0.03, 0.04, 0.19, 0, 0.055, 0.075), B(0.026, 0.03, 0.12, 0, 0.025, 0.03), B(0.028, 0.115, 0.04, 0, -0.035, -0.02, 'grip'), B(0.02, 0.012, 0.05, 0, 0.0, 0.045)] },
-  { id: 'uzi', slot: 2, name: 'Uzi', mag: 32, rate: 0.085, reload: 1.6, range: 45, pellets: 1, spread: 0.05, dmg: 16, auto: true, sound: 'uzi', bloom: { inc: 0.012, max: 0.07 }, aimMod: 0.6,
+    parts: [B(0.029, 0.036, 0.192, 0, 0.058, 0.074), B(0.026, 0.02, 0.17, 0, 0.032, 0.07, 'dark'), C(0.007, 0.02, 0, 0.056, 0.172, 'dark'), B(0.03, 0.028, 0.03, 0, 0.058, -0.004, 'dark'),
+      B(0.029, 0.112, 0.042, 0, -0.034, -0.02, 'grip', 0.2), B(0.031, 0.012, 0.048, 0, -0.093, -0.031, 'dark', 0.2), B(0.008, 0.005, 0.05, 0, -0.005, 0.042, 'dark'), B(0.008, 0.03, 0.005, 0, 0.008, 0.066, 'dark'), B(0.005, 0.02, 0.006, 0, 0.01, 0.035),
+      B(0.004, 0.009, 0.006, 0, 0.08, 0.16), B(0.018, 0.008, 0.007, 0, 0.08, -0.012)] },
+  { id: 'uzi', slot: 2, name: 'Uzi', mag: 32, rate: 0.085, reload: 1.6, range: 70, pellets: 1, spread: 0.015, move: 0.012, dmg: 16, auto: true, sound: 'uzi', bloom: { inc: 0.0032, max: 0.03 }, aimMod: 0.55, recoil: { up: 0.0065, side: 0.005, hold: 9 }, zoom: 44, adsSpeed: 2.8,
     muzzle: 0.27, support: 0.1, hand: { fwd: 0.06, down: 0.03 }, hold: { f: 0.3, s: -0.1, u: -0.12 }, twoHanded: true,
     npc: { rate: 0.13, burst: 6, err: 0.085, dmg: 4, range: 38, sight: 34 },
-    parts: [B(0.05, 0.07, 0.26, 0, 0.05, 0.1), C(0.008, 0.1, 0, 0.055, 0.28), B(0.03, 0.16, 0.035, 0, -0.07, 0.05), B(0.03, 0.1, 0.035, 0, -0.03, -0.03, 'grip'), B(0.02, 0.02, 0.1, 0, 0.09, 0.08)] },
-  { id: 'shotgun', slot: 3, name: 'Shotgun', mag: 6, rate: 0.85, reload: 2.2, range: 26, pellets: 8, spread: 0.11, dmg: 15, auto: false, sound: 'shotgun', bloom: { inc: 0.02, max: 0.05 }, aimMod: 0.8,
+    parts: [B(0.046, 0.06, 0.26, 0, 0.055, 0.1), B(0.04, 0.016, 0.24, 0, 0.09, 0.1, 'dark'), C(0.011, 0.06, 0, 0.055, 0.25, 'dark'), C(0.007, 0.05, 0, 0.055, 0.29), B(0.026, 0.17, 0.034, 0, -0.085, 0.03, 'dark'), B(0.036, 0.1, 0.05, 0, -0.03, 0.025, 'grip'),
+      B(0.034, 0.085, 0.036, 0, -0.028, -0.03, 'grip'), B(0.05, 0.034, 0.1, 0, 0.02, 0.17, 'grip'), B(0.006, 0.02, 0.008, 0, 0.108, 0.2), B(0.022, 0.018, 0.008, 0, 0.107, -0.01), B(0.012, 0.014, 0.02, 0, 0.104, 0.1), B(0.034, 0.05, 0.012, 0, 0.05, -0.036, 'dark')] },
+  { id: 'shotgun', slot: 3, name: 'Shotgun', mag: 6, rate: 0.85, reload: 2.2, range: 26, pellets: 8, spread: 0.055, move: 0.01, dmg: 15, auto: false, sound: 'shotgun', bloom: { inc: 0.01, max: 0.02 }, aimMod: 0.75, recoil: { up: 0.045, side: 0.006, hold: 99 }, zoom: 46, adsSpeed: 2.4,
     muzzle: 0.6, support: 0.3, hand: { fwd: 0.06, down: 0.03 }, hold: { f: 0.34, s: -0.11, u: -0.1 }, twoHanded: true,
     npc: { rate: 1.1, burst: 1, err: 0.06, dmg: 9, range: 24, sight: 30, pellets: 4 },
-    parts: [C(0.016, 0.64, 0, 0.06, 0.3), C(0.014, 0.42, 0, 0.025, 0.31), B(0.045, 0.045, 0.16, 0, 0.0, 0.3, 'grip'), B(0.045, 0.07, 0.2, 0, 0.05, 0.02), B(0.04, 0.1, 0.3, 0, 0.0, -0.25, 'grip'), B(0.028, 0.08, 0.035, 0, -0.04, 0.0, 'grip')] },
-  { id: 'm4', slot: 4, name: 'M4 Rifle', mag: 30, rate: 0.11, reload: 1.9, range: 90, pellets: 1, spread: 0.012, dmg: 26, auto: true, sound: 'm4', bloom: { inc: 0.006, max: 0.05 }, aimMod: 0.5,
-    muzzle: 0.62, support: 0.38, hand: { fwd: 0.06, down: 0.03 }, hold: { f: 0.36, s: -0.11, u: -0.1 }, twoHanded: true, kick: 0.012,
+    parts: [C(0.0125, 0.62, 0, 0.062, 0.32), C(0.0125, 0.48, 0, 0.032, 0.28, 'dark'), C(0.015, 0.02, 0, 0.032, 0.525), B(0.046, 0.042, 0.17, 0, 0.018, 0.3, 'wood'), B(0.04, 0.066, 0.2, 0, 0.045, 0.01), B(0.042, 0.02, 0.06, 0, 0.055, 0.0, 'dark'),
+      B(0.036, 0.056, 0.12, 0, 0.018, -0.13, 'wood', 0.24), B(0.038, 0.1, 0.2, 0, -0.008, -0.27, 'wood', 0.08), B(0.04, 0.108, 0.018, 0, -0.008, -0.375, 'grip', 0.04), B(0.03, 0.07, 0.036, 0, -0.03, -0.01, 'wood', 0.35), B(0.008, 0.005, 0.06, 0, -0.02, 0.05), B(0.005, 0.01, 0.005, 0, 0.079, 0.62, 'brass')] },
+  { id: 'm4', slot: 4, name: 'M4 Rifle', mag: 30, rate: 0.11, reload: 1.9, range: 150, pellets: 1, spread: 0.007, move: 0.02, dmg: 26, auto: true, sound: 'm4', bloom: { inc: 0.0016, max: 0.02 }, aimMod: 0.25, recoil: { up: 0.0085, side: 0.0055, hold: 10 }, zoom: 30, adsSpeed: 2.2,
+    muzzle: 0.62, support: 0.38, hand: { fwd: 0.06, down: 0.03 }, hold: { f: 0.36, s: -0.11, u: -0.1 }, twoHanded: true,
     npc: { rate: 0.16, burst: 4, err: 0.04, dmg: 5, range: 60, sight: 45 },
-    parts: [B(0.045, 0.075, 0.3, 0, 0.055, 0.1, 'dark'), B(0.052, 0.052, 0.28, 0, 0.05, 0.4, 'dark'), C(0.008, 0.16, 0, 0.055, 0.58), B(0.042, 0.085, 0.24, 0, 0.035, -0.2), B(0.02, 0.03, 0.22, 0, 0.105, 0.12), B(0.03, 0.15, 0.05, 0, -0.08, 0.1), B(0.03, 0.1, 0.04, 0, -0.04, -0.025, 'grip')] },
-  { id: 'rocket', slot: 5, name: 'Rocket Launcher', mag: 1, rate: 1.4, reload: 2.6, range: 140, pellets: 1, spread: 0.004, dmg: 120, auto: false, sound: 'rocket', bloom: { inc: 0, max: 0 }, aimMod: 1,
-    speed: 42, blast: { r: 9, dmg: 150 }, muzzle: 0.6, support: 0.28, hand: { fwd: 0.04, down: 0.06 }, hold: { f: 0.3, s: -0.04, u: -0.02 }, twoHanded: true, kick: 0.05,
+    parts: [B(0.04, 0.05, 0.22, 0, 0.066, 0.08, 'dark'), B(0.036, 0.04, 0.17, 0, 0.03, 0.05), B(0.048, 0.048, 0.25, 0, 0.056, 0.31, 'dark'), B(0.052, 0.008, 0.24, 0, 0.056, 0.31), B(0.008, 0.052, 0.24, 0, 0.056, 0.31), B(0.022, 0.01, 0.42, 0, 0.094, 0.21),
+      C(0.0085, 0.2, 0, 0.056, 0.52), C(0.013, 0.05, 0, 0.056, 0.6, 'dark'), B(0.012, 0.045, 0.014, 0, 0.085, 0.45), C(0.014, 0.14, 0, 0.05, -0.1), B(0.034, 0.075, 0.13, 0, 0.032, -0.23, 'dark'), B(0.036, 0.1, 0.018, 0, 0.026, -0.3, 'grip'),
+      B(0.024, 0.085, 0.056, 0, -0.03, 0.11, 'metal', -0.08), B(0.024, 0.085, 0.054, 0, -0.1, 0.125, 'metal', -0.24), B(0.03, 0.095, 0.038, 0, -0.035, -0.028, 'grip', 0.3), B(0.008, 0.005, 0.055, 0, -0.012, 0.035),
+      B(0.034, 0.012, 0.07, 0, 0.105, 0.09), B(0.006, 0.038, 0.05, 0.016, 0.128, 0.09), B(0.006, 0.038, 0.05, -0.016, 0.128, 0.09), B(0.038, 0.006, 0.05, 0, 0.149, 0.09)] },
+  { id: 'sniper', slot: 5, name: 'Sniper Rifle', mag: 5, rate: 1.25, reload: 2.6, range: 400, pellets: 1, spread: 0.055, move: 0.05, dmg: 115, auto: false, sound: 'sniper', bloom: { inc: 0, max: 0 }, aimMod: 0, recoil: { up: 0.05, side: 0.006, hold: 99 }, zoom: 40, scope: [15, 6], adsSpeed: 1.5,
+    muzzle: 0.86, support: 0.34, hand: { fwd: 0.06, down: 0.03 }, hold: { f: 0.36, s: -0.11, u: -0.1 }, twoHanded: true,
+    npc: { rate: 2.4, burst: 1, err: 0.02, dmg: 24, range: 120, sight: 90 },
+    parts: [B(0.044, 0.05, 0.36, 0, 0.03, 0.12, 'olive'), B(0.048, 0.036, 0.26, 0, 0.026, 0.36, 'olive'), C(0.017, 0.24, 0, 0.066, 0.08), C(0.0115, 0.52, 0, 0.066, 0.52), C(0.017, 0.07, 0, 0.066, 0.83, 'dark'), B(0.038, 0.06, 0.12, 0, 0.022, -0.11, 'olive', 0.2),
+      B(0.04, 0.11, 0.21, 0, 0.0, -0.25, 'olive', 0.05), B(0.038, 0.03, 0.15, 0, 0.068, -0.23, 'olive'), B(0.042, 0.116, 0.02, 0, 0.0, -0.36, 'grip'), B(0.032, 0.095, 0.042, 0, -0.035, -0.03, 'olive', 0.32), B(0.026, 0.055, 0.075, 0, -0.018, 0.12, 'dark'), B(0.008, 0.005, 0.055, 0, -0.012, 0.035),
+      C(0.017, 0.24, 0, 0.125, 0.08, 'dark'), C(0.027, 0.09, 0, 0.125, 0.23, 'dark'), C(0.022, 0.06, 0, 0.125, -0.06, 'dark'), C(0.0235, 0.004, 0, 0.125, 0.2755, 'glass'), B(0.02, 0.03, 0.02, 0, 0.1, 0.02), B(0.02, 0.03, 0.02, 0, 0.1, 0.14), B(0.018, 0.02, 0.022, 0, 0.148, 0.08), B(0.045, 0.01, 0.012, -0.034, 0.058, -0.03), B(0.018, 0.018, 0.018, -0.06, 0.053, -0.03, 'dark')] },
+  { id: 'rocket', slot: 6, name: 'Rocket Launcher', mag: 1, rate: 1.4, reload: 2.6, range: 140, pellets: 1, spread: 0.004, move: 0.01, dmg: 120, auto: false, sound: 'rocket', bloom: { inc: 0, max: 0 }, aimMod: 0.5, recoil: { up: 0.05, side: 0.004, hold: 99 }, zoom: 44, adsSpeed: 1.8,
+    speed: 42, blast: { r: 9, dmg: 150 }, muzzle: 0.6, support: 0.28, hand: { fwd: 0.04, down: 0.06 }, hold: { f: 0.3, s: -0.04, u: -0.02 }, twoHanded: true,
     npc: { rate: 3, burst: 1, err: 0.08, dmg: 30, range: 70, sight: 45, rocket: true },
-    parts: [C(0.055, 1.0, 0, 0.12, 0.1, 'olive'), C(0.072, 0.1, 0, 0.12, -0.42, 'dark'), C(0.04, 0.1, 0, 0.12, 0.62, 'dark'), B(0.03, 0.1, 0.04, 0, -0.03, 0, 'grip'), B(0.03, 0.1, 0.04, 0, -0.03, 0.28, 'grip'), B(0.02, 0.04, 0.16, 0, 0.2, 0.1)] },
-  { id: 'fists', slot: 6, name: 'Fists', melee: true, mag: Infinity, rate: 0.38, reload: 0, range: 1.9, pellets: 1, spread: 0, dmg: 24, auto: false, sound: 'punch', bloom: { inc: 0, max: 0 }, aimMod: 1,
+    parts: [C(0.052, 0.86, 0, 0.12, 0.08, 'olive'), C(0.066, 0.12, 0, 0.12, -0.42, 'dark'), C(0.058, 0.05, 0, 0.12, -0.33, 'olive'), C(0.058, 0.06, 0, 0.12, 0.5, 'dark'), C(0.045, 0.12, 0, 0.12, 0.58, 'olive'), C(0.022, 0.06, 0, 0.12, 0.66, 'brass'),
+      B(0.03, 0.1, 0.04, 0, -0.03, 0, 'grip', 0.2), B(0.03, 0.1, 0.04, 0, -0.03, 0.28, 'grip'), B(0.04, 0.03, 0.12, 0, 0.055, 0.02, 'dark'), B(0.04, 0.03, 0.06, 0, 0.055, 0.28, 'dark'), B(0.024, 0.07, 0.14, 0.05, 0.19, 0.12, 'dark'), C(0.02, 0.15, 0.05, 0.215, 0.12)] },
+  { id: 'fists', slot: 7, name: 'Fists', melee: true, mag: Infinity, rate: 0.38, reload: 0, range: 1.9, pellets: 1, spread: 0, dmg: 24, auto: false, sound: 'punch', bloom: { inc: 0, max: 0 }, aimMod: 1,
     muzzle: 0, support: 0, hand: { fwd: 0, down: 0 }, twoHanded: false, npc: null, parts: [] }
 ];
 export const WEAPON_BY_ID = Object.fromEntries(WEAPONS.map((w) => [w.id, w]));
@@ -57,14 +79,32 @@ const material = (name) => {
   if (!matCache.has(name)) matCache.set(name, new THREE.MeshStandardNodeMaterial(MATS[name]));
   return matCache.get(name);
 };
+const partCache = new Map();
+// (a weapon's parts as one geometry per material: a few draw calls each, shared by everyone holding one)
+function partGeometries(id) {
+  if (partCache.has(id)) return partCache.get(id);
+  const by = new Map();
+  for (const p of WEAPON_BY_ID[id].parts) {
+    let g, mat;
+    if (p[0] === 'b') {
+      g = new RoundedBoxGeometry(p[1], p[2], p[3], 1, Math.min(p[1], p[2], p[3]) * 0.18);
+      if (p[8]) g.rotateX(p[8]);
+      g.translate(p[4], p[5], p[6]); mat = p[7];
+    } else { g = new THREE.CylinderGeometry(p[1], p[1], p[2], 14).rotateX(Math.PI / 2).translate(p[3], p[4], p[5]); mat = p[6]; }
+    if (g.index) g = g.toNonIndexed();
+    if (!by.has(mat)) by.set(mat, []);
+    by.get(mat).push(g);
+  }
+  const out = [...by].map(([mat, list]) => [mat, mergeGeometries(list)]);
+  partCache.set(id, out);
+  return out;
+}
 /** A weapon's model: a Group pointing down +z (empty for fists) */
 export function buildWeaponModel(id) {
   const g = new THREE.Group();
   g.name = `Gun:${id}`;
-  for (const p of WEAPON_BY_ID[id].parts) {
-    let m;
-    if (p[0] === 'b') { m = new THREE.Mesh(new THREE.BoxGeometry(p[1], p[2], p[3]), material(p[7])); m.position.set(p[4], p[5], p[6]); }
-    else { m = new THREE.Mesh(new THREE.CylinderGeometry(p[1], p[1], p[2], 10), material(p[6])); m.rotation.x = Math.PI / 2; m.position.set(p[3], p[4], p[5]); }
+  for (const [mat, geo] of partGeometries(id)) {
+    const m = new THREE.Mesh(geo, material(mat));
     m.castShadow = true;
     g.add(m);
   }
