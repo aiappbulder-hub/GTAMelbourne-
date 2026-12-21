@@ -22,13 +22,13 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   const setTime = (id) => p.evaluate((i) => { document.querySelector(`[data-time="${i}"]`)?.click(); }, id);
   const dbg = () => p.evaluate(() => __city.wildlife.debug());
   const shot = async (n) => p.screenshot({ path: `${DIR}/${n}.png`, timeout: 500000 }).catch((e) => ok(false, `screenshot ${n}: ${e.message.split('\n')[0]}`));
-  const at = (x, z, h = 0) => p.evaluate(([x, z, h]) => { __city.gameplay.leaveCarNow?.(); __city.teleportTo(x, z, h); }, [x, z, h]);
+  const at = (x, z, h = 0) => p.evaluate(([x, z, h]) => { __city.gameplay.leaveCarNow?.(); __city.selectMode('person'); __city.teleportTo(x, z, h); }, [x, z, h]);
   // a fixed camera at (cx,cy,cz) looking at (lx,ly,lz): the game's camera update is replaced
   const cam = (c, l) => p.evaluate(([c, l]) => {
     const cs = __city.cameraSystem; cs.update = () => {}; cs.camera.position.set(...c); cs.currentPos.set(...c); cs.camera.lookAt(...l); cs.camera.updateMatrixWorld(true);
   }, [c, l]);
-  const freeze = () => p.evaluate(() => { __city.wildlife.update = () => {}; });
-  const thaw = () => p.evaluate(() => { delete __city.wildlife.update; });
+  const freeze = () => p.evaluate(() => { window.__wu = __city.wildlife.update; __city.wildlife.update = () => {}; });
+  const thaw = () => p.evaluate(() => { if (window.__wu) __city.wildlife.update = window.__wu; });
   log('debug', JSON.stringify(await dbg()).slice(0, 400));
   await setTime('midday');
 
