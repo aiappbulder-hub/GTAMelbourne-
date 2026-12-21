@@ -17,6 +17,7 @@ export function createParkGreenery({ trees, greenery }) {
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), pos = new THREE.Vector3(), sc = new THREE.Vector3(), col = new THREE.Color();
   const Y = new THREE.Vector3(0, 1, 0);
 
+  // (the instanced meshes are built flat: street-details.js lifts every instanced mesh onto the terrain afterwards)
   // 1. AO patches under the park trees
   const parkTrees = trees.filter((t) => t.fixed);
   if (parkTrees.length) {
@@ -28,7 +29,7 @@ export function createParkGreenery({ trees, greenery }) {
     mesh.name = 'ParkTreeShade';
     parkTrees.forEach((t, i) => {
       const r = (CROWN[t.species] || 5) * t.scale * 1.05;
-      pos.set(t.x, (t.y || 0) + terrainHeight(t.x, t.z) + 0.06, t.z);
+      pos.set(t.x, (t.y || 0) + 0.06, t.z);
       mesh.setMatrixAt(i, m4.compose(pos, q.identity(), sc.set(r * 2, 1, r * 2)));
     });
     mesh.frustumCulled = false;
@@ -63,16 +64,16 @@ export function createParkGreenery({ trees, greenery }) {
   const hash = (s) => { const v = Math.sin(s.x * 12.9898 + s.z * 78.233) * 43758.5453; return v - Math.floor(v); };
   mk(kinds.hedge, blob, 'ParkHedges', (s) => {
     const r = hash(s);
-    m4.compose(pos.set(s.x, s.y + terrainHeight(s.x, s.z), s.z), q.setFromAxisAngle(Y, r * 6.28), sc.set(1.5 * s.s, 1.35 * s.s, 1.5 * s.s));
+    m4.compose(pos.set(s.x, s.y, s.z), q.setFromAxisAngle(Y, r * 6.28), sc.set(1.5 * s.s, 1.35 * s.s, 1.5 * s.s));
     col.setHex(0x2f5a26).lerp(col.clone().setHex(0x3f7a30), r);
   });
   mk(kinds.shrub, blob, 'ParkShrubs', (s) => {
     const r = hash(s);
-    m4.compose(pos.set(s.x, s.y + terrainHeight(s.x, s.z), s.z), q.setFromAxisAngle(Y, r * 6.28), sc.set(1.6 * s.s, 1.1 * s.s, 1.6 * s.s));
+    m4.compose(pos.set(s.x, s.y, s.z), q.setFromAxisAngle(Y, r * 6.28), sc.set(1.6 * s.s, 1.1 * s.s, 1.6 * s.s));
     col.setHex(r < 0.3 ? 0x4a6a2c : r < 0.7 ? 0x2d5a2f : 0x557a34);
   });
   mk(kinds.flower, new THREE.IcosahedronGeometry(0.2, 1).translate(0, 0.25, 0), 'ParkFlowers', (s) => {
-    m4.compose(pos.set(s.x, s.y + terrainHeight(s.x, s.z), s.z), q.identity(), sc.set(s.s * 1.3, s.s, s.s * 1.3));
+    m4.compose(pos.set(s.x, s.y, s.z), q.identity(), sc.set(s.s * 1.3, s.s, s.s * 1.3));
     col.setHex(s.col);
   });
   stats.hedges = kinds.hedge.length; stats.shrubs = kinds.shrub.length; stats.flowers = kinds.flower.length;
