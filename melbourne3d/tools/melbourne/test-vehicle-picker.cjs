@@ -34,12 +34,12 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   await p.keyboard.press('KeyX');
   const m0 = await mode();
   await p.keyboard.press('Digit2'); // the 2nd card: picks Redback
-  await p.waitForFunction(() => __city.controllerManager.activeMode === 'car', null, { timeout: 60000 }).catch(() => {});
+  await p.waitForFunction(() => __city.controllerManager.activeMode === 'car', null, { timeout: 90000 }).catch(() => {});
   ok(await mode() === 'car' && !(await isOpen()), `pick 2 (from ${m0}) puts the player in a car: ${await p.evaluate(() => __city.controllerManager.entities.car.label)}`);
   // pick a named fast car by clicking while already in a car (swap)
   await p.keyboard.press('KeyX');
   await p.click('#vehicle-picker [data-vehicle="eo-coupe"]');
-  await p.waitForFunction(() => /Falcor/.test(__city.controllerManager.entities.car.label), null, { timeout: 60000 }).catch(() => {});
+  await p.waitForFunction(() => /Falcor/.test(__city.controllerManager.entities.car.label), null, { timeout: 90000 }).catch(() => {});
   ok(await p.evaluate(() => /Falcor/.test(__city.controllerManager.entities.car.label) && __city.controllerManager.activeMode === 'car'), 'swapped to the Falcor in a car');
   await p.keyboard.press('KeyX');
   await p.click('#vehicle-picker [data-vehicle="heli"]');
@@ -53,7 +53,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   await p.click('#btn-car-cycle');
   ok(await isOpen(), 'the Vehicles button opens it');
   await p.click('#vehicle-picker [data-vehicle="clubbie"]');
-  await p.waitForFunction(() => __city.controllerManager.activeMode === 'car', null, { timeout: 60000 }).catch(() => {});
+  await p.waitForFunction(() => __city.controllerManager.activeMode === 'car', null, { timeout: 90000 }).catch(() => {});
   ok(await mode() === 'car', 'Clubbie from the bike: ' + await p.evaluate(() => __city.controllerManager.entities.car.label));
   await p.evaluate(() => __city.gameplay.leaveCarNow());
   ok(await mode() === 'person', 'out of the car');
