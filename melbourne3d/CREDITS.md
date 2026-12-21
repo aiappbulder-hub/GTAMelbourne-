@@ -323,3 +323,9 @@ Free music for the invented car-radio stations (`assets/audio/radio/<station>/`,
 - Yarra Drift (ambient): "Ethereal Relaxation", "Healing", "Almost in F", "Dreamlike", "Floating Cities"
 
 Music by Kevin MacLeod (incompetech.com), licensed under Creative Commons: By Attribution 4.0 (http://creativecommons.org/licenses/by/4.0/).
+
+## Explosion, fire and smoke flipbooks (melbourne3d/assets/fx/)
+
+- Project: Effekseer, https://github.com/effekseer/EffekseerForGodot4 (Demo/effects/sample-material3: `ef_fire01.efkefc`, `ef_fire01_projectile.efkefc`, texture `tx_smoke01_256.png`) and the EffekseerForWebGL 1.80.8 runtime (https://github.com/effekseer/EffekseerForWebGL) used offline by the baker.
+- Licence: MIT. "MIT License. Copyright (c) 2020 Effekseer. Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software..." (EffekseerForWebGL: "The MIT License (MIT) Copyright (c) 2011 Effekseer Project", same grant.) The demo effects carry no separate asset licence in that repository.
+- Used: `explosion.webp` (fireball explosion, 36 frames) and `flame.webp` (looping fire, 20 frames) are the two effects baked to premultiplied-alpha flipbook atlases by `tools/melbourne/bake-effekseer.cjs`; `smoke.png` is the demo smoke puff texture, used as is. The game does not load the Effekseer runtime.
