@@ -338,3 +338,7 @@ Animal models and calls are original and procedural (low-poly geometry built in 
 
 - Orpheus Australian-English TTS (ablmontazer/orpheus-australian-en-tts, Apache-2.0), GGUF quantisation by mradermacher, run with llama.cpp (MIT): the bad cop Sgt. Dolan, the passers-by's talk, hold-up, defiant and run-off lines.
 - SNAC audio codec (hubertsiuzdak/snac_24khz, MIT) decodes the speech; faster-whisper small.en (MIT) checks each take against its script.
+
+## Trystero
+- Project: https://github.com/dmotz/trystero (Dan Motzenbecker), MIT licence, version 0.21.5 loaded from jsDelivr at run time.
+- Used for: peer-to-peer WebRTC rooms with public signalling in the multiplayer mode (`js/multiplayer.js`).

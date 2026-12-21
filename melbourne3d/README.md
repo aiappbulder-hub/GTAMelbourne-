@@ -801,3 +801,11 @@ Trams run to the real Yarra Trams timetable (headway by day and hour, Melbourne'
   Mar-May, mostly bare Jun-Aug, light green with a few blossoming trees Sep-Nov. Eucalypts and palms don't change. `?season=summer|autumn|winter|spring`
   (or a month number 0-11) overrides the date; `window.__season` shows the state in use.
 - Test: `node tools/melbourne/test-parks.cjs`.
+
+## Playing together (multiplayer, first version)
+
+No game server: players connect directly (WebRTC data channels) and find each other through public relays via [Trystero](https://github.com/dmotz/trystero) (MIT, pinned 0.21.5, loaded from jsDelivr only when you open a room; torrent-tracker strategy first, then nostr).
+- Click **Multiplayer** in the toolbar, set your name, then **Create room** (a code like `MELB-7K2Q`) and send friends the code, or **Copy invite link** (`?room=CODE` joins automatically). Friends type the code under **Join**. **Leave** closes the room.
+- You see each other as people (walking, running, idle) or in their car, motorbike, bike or helicopter, with a floating name tag and a coloured dot on the minimap. About 10 updates a second, drawn 100 ms behind with smoothing; a player silent for 10 s is dropped. Horns and gunshots are heard and seen at the sender's position. No hits, damage or missions are shared yet, and everyone plays in their own traffic.
+- Numbers (update rate, buffer, timeout) are in `MP_CONFIG` in `js/multiplayer.js`. If the relays are blocked, the panel says so and the game is unaffected.
+- Test: `tools/melbourne/test-multiplayer.cjs` (`MP=local`, the default, uses a test-only `?mpLocal` BroadcastChannel transport between two tabs; `MP=real` uses the public relays).

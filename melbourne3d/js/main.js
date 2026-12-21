@@ -1095,6 +1095,12 @@ async function initApp() {
   streetRace = IS_MELBOURNE ? (await import('./street-race.js')).createStreetRace({ scene, controllerManager, missionSystem, teleportTo, selectMode, trafficSystem, mapSystem, wanted, getGround: (x, z) => controllerManager.getGroundHeight(x, z, 'car') }) : null;
   window.__city.streetRace = streetRace;
   markInit('race');
+  // Multiplayer (js/multiplayer.js): optional; the game runs the same if it fails to load. Trystero is only fetched when a room is opened.
+  let multiplayer = null;
+  import('./multiplayer.js').then((m) => {
+    multiplayer = m.createMultiplayer({ scene, controllerManager, gameplay, cast: castSystem, mapSystem, cameraSystem });
+    window.__city.multiplayer = multiplayer;
+  }).catch((err) => { console.warn('[multiplayer] unavailable', err); document.getElementById('btn-multiplayer')?.setAttribute('hidden', ''); });
   // trams, police units and mission cars are solid to the player's car or bike (js/vehicle-solids.js)
   const solidsMod = IS_MELBOURNE ? await import('./vehicle-solids.js') : null;
   const SOLID_CAR_MASS = solidsMod?.SOLID_MASS.car ?? 1600;
@@ -1701,12 +1707,14 @@ async function initApp() {
       if (!controllerManager.entities.person.ghost) pushOutOfBoxes(pp, 0.4, boxes); // (not while vaulting over a car or standing on it)
     }
     if (castSystem && voices) castSystem.setVoiceLevel(voices.level || 0);
+    try { multiplayer?.update(dt); } catch (e) { if (!multiplayer.failed) { multiplayer.failed = true; console.warn('[multiplayer]', e); } }
     castSystem?.tick(dt);
     doorScene?.update(dt); // (a walk through a door: where the player is, before the cast poses them)
     bustScene?.update(dt); // (the arrest scene poses the player and the officers the same way)
     castSystem?.posePlayer(dt);
     if (gameplay) gameplay.update(dt);
     cameraSystem.update(dt, elapsed);
+    try { multiplayer?.updateLabels(); } catch (e) { /* tags are cosmetic */ }
     gameplay?.applyShake?.(cameraSystem.camera, dt);
     if (intro) intro.apply(dt);
     areaCards?.update(dt);

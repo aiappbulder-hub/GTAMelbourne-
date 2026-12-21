@@ -1310,6 +1310,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     if (w.melee) return punch(w);
     if (ammo[wi] <= 0) { reloading = w.reload; return; }
     ammo[wi]--;
+    window.dispatchEvent(new Event('mp-shot')); // (js/multiplayer.js: friends hear and see the shot)
     cooldown = w.rate;
     // Where the shot is aimed. Aiming: the point under the crosshair. A ray from the camera drawn, through the crosshair,
     // meets the first person, car, wall or ground; on a touch screen with nobody under it, a hostile or local just off it
@@ -1962,6 +1963,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
   // the horn: B (held) in a car, or the HORN button on touch screens; people just ahead of a moving car take the hint
   function honk(on) {
     if (on && cm.activeMode !== 'car') return;
+    if (on) window.dispatchEvent(new Event('mp-horn')); // (js/multiplayer.js)
     sounds.horn(on);
   }
   window.addEventListener('blur', () => honk(false));
