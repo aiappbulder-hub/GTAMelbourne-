@@ -49,7 +49,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
     const b0 = (await dbg()).bursts;
     await p.evaluate(([x, z]) => { __city.teleportTo(x + 12, z, 0); }, [a.x, a.z]);
     await p.waitForTimeout(800);
-    await p.evaluate(([x, z]) => { window.__go = true; const f = () => { if (!window.__go) return; const e = __city.controllerManager.entities.person.position; const dx = x - e.x, dz = z - e.z, l = Math.hypot(dx, dz) || 1; __city.controllerManager.placePerson(e.x + dx / l * 0.5, e.y, e.z + dz / l * 0.5, 0); requestAnimationFrame(f); }; requestAnimationFrame(f); }, [a.x, a.z]);
+    await p.evaluate(([x, z]) => { window.__go = true; const f = () => { if (!window.__go) return; const e = __city.controllerManager.entities.person.position; const gp = __city.wildlife.animals('pigeon').filter((q) => q.st === 'ground').sort((m, n) => Math.hypot(m.x - e.x, m.z - e.z) - Math.hypot(n.x - e.x, n.z - e.z))[0]; if (gp) { x = gp.x; z = gp.z; } const dx = x - e.x, dz = z - e.z, l = Math.hypot(dx, dz) || 1; __city.controllerManager.placePerson(e.x + dx / l * 0.5, e.y, e.z + dz / l * 0.5, 0); requestAnimationFrame(f); }; requestAnimationFrame(f); }, [a.x, a.z]);
     for (let k = 0; k < 30 && (await dbg()).bursts <= b0; k++) await p.waitForTimeout(2000);
     await p.evaluate(() => window.__go = false);
     d = await dbg();

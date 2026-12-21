@@ -555,7 +555,7 @@ export function createWildlife({ scene, controllerManager: cm, cameraSystem, lig
         if (a.st === S_GROUND) {
           wander(a, dt, 0.5, 2.5, true); a.fold += (0 - a.fold) * Math.min(1, dt * 8); a.hz = 0;
           a.callT -= dt; if (a.callT <= 0) { a.callT = rnd(10, 25); if (dp < 40) sound('coo', a.x, a.y, a.z, 0.5); }
-          const scared = (dp < CONFIG.pigeonScare && (st.running || !st.onFoot)) || dp < 1.4 || carThreat(a, CONFIG.carScare);
+          const scared = (dp < CONFIG.pigeonScare && (st.running || !st.onFoot)) || dp < 2.2 || carThreat(a, CONFIG.carScare);
           if (scared) {
             st.bursts++; st.lastBurst = st.t;
             let away = Math.atan2(a.x - st.px, a.z - st.pz); if (dp > 8) away = rnd(0, TAU);
