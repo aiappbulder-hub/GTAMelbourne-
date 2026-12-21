@@ -27,6 +27,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
     gp.health = 100; gp.combat.clear(); __city.wanted.reset?.(); gp.selectSlot(0); gp.giveAmmo('pistol');
   }, SPOT);
   await p.waitForFunction(() => !/Compiling scene shaders|Preparing shadows/.test(document.body.innerText), null, { timeout: 400000 }).catch(() => {});
+  await p.evaluate(() => document.querySelector('[data-time="midday"]')?.click()); // (daylight, so the hulk can be seen)
   await setup(); await sim(2);
 
   // ---- headshots ------------------------------------------------------------------------------------------------------------

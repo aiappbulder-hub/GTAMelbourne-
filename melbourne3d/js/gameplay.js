@@ -1505,26 +1505,16 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     for (const pf of puffs) if (pf.visible) { pf.userData.t -= dt; pf.scale.setScalar(Math.max(0.05, pf.userData.t / 0.8) * 1.6); if (pf.userData.t <= 0) pf.visible = false; }
   }
   // The blast: a fireball and a scorch mark, the boom, and damage to everyone and everything inside the radius
-  const fireballs = [0, 1, 2].map(() => {
-    const mat = new THREE.MeshBasicNodeMaterial({ color: 0xff8a20, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending });
-    const m = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), mat);
-    m.visible = false; m.userData.t = 0; scene.add(m);
-    return m;
-  });
   const scorches = [0, 1, 2, 3].map(() => {
     const mat = new THREE.MeshBasicNodeMaterial({ color: 0x111111, transparent: true, opacity: 0.55, depthWrite: false });
     const m = new THREE.Mesh(new THREE.CircleGeometry(1, 20).rotateX(-Math.PI / 2), mat);
     m.visible = false; m.renderOrder = 2; m.userData.t = 0; scene.add(m);
     return m;
   });
-  let fireNext = 0, scorchNext = 0;
+  let scorchNext = 0;
   const blastLog = []; // for checks: the blasts so far
   function explode(x, y, z, b, src = null) {
-    const f = fireballs[fireNext++ % fireballs.length];
-    f.position.set(x, y + 0.4, z);
-    f.visible = true;
-    f.userData.t = 0.5;
-    f.userData.r = b.r * 0.55;
+    cfx.burst(x, y + 0.3, z, b.r); // (fireball burst, flash, debris, black smoke: js/car-fire.js)
     const sc = scorches[scorchNext++ % scorches.length];
     sc.position.set(x, (cm.getGroundHeight(x, z, 'person') ?? 0) + 0.04, z);
     sc.scale.setScalar(b.r * 0.4);
@@ -1549,13 +1539,6 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     blastLog.push({ x, y, z, r: R, kills, cars });
   }
   function stepBlasts(dt) {
-    for (const f of fireballs) if (f.visible) {
-      f.userData.t -= dt;
-      const k = 1 - Math.max(0, f.userData.t) / 0.5;
-      f.scale.setScalar(Math.max(0.1, f.userData.r * (0.25 + 0.75 * Math.sqrt(k))));
-      f.material.opacity = Math.max(0, 0.9 * (1 - k));
-      if (f.userData.t <= 0) f.visible = false;
-    }
     for (const s of scorches) if (s.visible) { s.userData.t -= dt; s.material.opacity = Math.max(0, Math.min(0.55, s.userData.t / 9 * 0.8)); if (s.userData.t <= 0) s.visible = false; }
   }
 
@@ -1683,11 +1666,13 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
   }
   function stepCars(dt) {
     for (let i = blastQ.length - 1; i >= 0; i--) { const q = blastQ[i]; q.t -= dt; if (q.t <= 0) { blastQ.splice(i, 1); detonate(q.s); } }
+    let fireNear = null;
     for (const s of carSubs.values()) {
       const o = s.o;
       if (s.kind === 'traffic' && (o.carGen || 0) !== s.gen) { carSubs.delete(o); continue; } // (recycled into the traffic: whole again)
       if (s.stage === 3) { // a traffic hulk stays, then is taken off the road
         s.hulkT -= dt;
+        if (s.hulkT > HULK_LIFE - 30 && (s.puffT -= dt) <= 0) { s.puffT = 0.45; subPos(s); cfx.puff(s.x, s.y + 1.1, s.z, 0.7, 0.8, 2.6); } // (thin smoke rises off the hulk for a while)
         if (s.hulkT <= 0) { if (!o.driven) { o.parked = false; o.edge = null; o.speed = 0; } carSubs.delete(o); }
         continue;
       }
@@ -1695,14 +1680,20 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
       subPos(s);
       const fx = Math.sin(s.yaw), fz = Math.cos(s.yaw), bx = s.x + fx * 1.3, bz = s.z + fz * 1.3, by = s.y + 0.95;
       s.puffT -= dt;
-      if (s.puffT <= 0) { s.puffT = s.stage === 2 ? 0.06 : 0.16; cfx.puff(bx, by, bz, s.stage === 2 ? 1.4 : 0.8); }
+      if (s.puffT <= 0) { s.puffT = s.stage === 2 ? 0.07 : 0.16; cfx.puff(bx, by, bz, s.stage === 2 ? 1.3 : 0.8, s.stage === 2 ? 0.9 : 0.4, s.stage === 2 ? 2.4 : 1.8); }
       if (s.stage === 2) {
         s.flameT -= dt;
-        if (s.flameT <= 0) { s.flameT = 0.07; cfx.flame(bx, by - 0.1, bz); }
+        if (s.flameT <= 0) { // tongues over the bonnet, the cabin and the boot
+          s.flameT = 0.035;
+          const a = Math.random() < 0.5 ? 1.4 : Math.random() < 0.6 ? 0.1 : -1.1;
+          cfx.flame(s.x + fx * a, s.y + 0.75 + Math.random() * 0.4, s.z + fz * a, 1.5);
+        }
+        fireNear = s;
         s.burnT += dt;
         if (s.burnT >= BURN_TIME && !s.queued) detonate(s);
       }
     }
+    if (fireNear) cfx.setFire(fireNear.x, fireNear.y, fireNear.z); else cfx.setFire(null);
     if (taxiWreck > 0) {
       taxiWreck -= dt;
       if (taxiWreck <= 0) { taxiWreck = 0; if (riding === 'taxi' || lastRide === 'taxi') carMesh.visible = true; } // (the taxi is back, whole)
