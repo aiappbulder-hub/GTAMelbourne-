@@ -3315,84 +3315,156 @@
       "character": "local_male",
       "category": "talk",
       "folder": "voices/local-male",
-      "text": "Sorry, what? I didn't catch that. Do I know you?"
+      "text": "Sorry, what? I didn't catch that. Do I know you?",
+      "file": "voices/local-male/lm_talkb_4.mp3",
+      "duration": 3.12,
+      "check": {
+        "heard": "Sorry, what? I didn't catch that. Do I know you?",
+        "score": 1.0
+      }
     },
     {
       "id": "lm_talkb_5",
       "character": "local_male",
       "category": "talk",
       "folder": "voices/local-male",
-      "text": "Ah, you're a legend. Have a good one, yeah?"
+      "text": "Ah, you're a legend. Have a good one, yeah?",
+      "file": "voices/local-male/lm_talkb_5.mp3",
+      "duration": 2.35,
+      "check": {
+        "heard": "Ah, you're a legend. Have a good one, yeah?",
+        "score": 1.0
+      }
     },
     {
       "id": "lm_plead_1",
       "character": "local_male",
       "category": "plead",
       "folder": "voices/local-male",
-      "text": "Take it, take it! Just don't shoot me!"
+      "text": "Take it, take it! Just don't shoot me!",
+      "file": "voices/local-male/lm_plead_1.mp3",
+      "duration": 2.86,
+      "check": {
+        "heard": "Take it, take it, just don't shoot me.",
+        "score": 1.0
+      }
     },
     {
       "id": "lm_plead_2",
       "character": "local_male",
       "category": "plead",
       "folder": "voices/local-male",
-      "text": "Whoa, whoa! Easy, mate! It's all yours!"
+      "text": "Whoa, whoa! Easy, mate! It's all yours!",
+      "file": "voices/local-male/lm_plead_2.mp3",
+      "duration": 3.62,
+      "check": {
+        "heard": "Whoa, whoa, easy mate, it's all yours.",
+        "score": 1.0
+      }
     },
     {
       "id": "lm_plead_3",
       "character": "local_male",
       "category": "plead",
       "folder": "voices/local-male",
-      "text": "Okay, okay! Here, take the lot, please!"
+      "text": "Okay, okay! Here, take the lot, please!",
+      "file": "voices/local-male/lm_plead_3.mp3",
+      "duration": 2.81,
+      "check": {
+        "heard": "Okay, okay. Here, take the lock, please.",
+        "score": 0.86
+      }
     },
     {
       "id": "lm_defy_1",
       "character": "local_male",
       "category": "defy",
       "folder": "voices/local-male",
-      "text": "You've got to be joking, mate. Do you know who I am?"
+      "text": "You've got to be joking, mate. Do you know who I am?",
+      "file": "voices/local-male/lm_defy_1.mp3",
+      "duration": 2.98,
+      "check": {
+        "heard": "You got to be joking, mate. Do you know who I am?",
+        "score": 0.92
+      }
     },
     {
       "id": "lm_defy_2",
       "character": "local_male",
       "category": "defy",
       "folder": "voices/local-male",
-      "text": "Bugger off, you mongrel! I worked hard for this!"
+      "text": "Bugger off, you mongrel! I worked hard for this!",
+      "file": "voices/local-male/lm_defy_2.mp3",
+      "duration": 2.95,
+      "check": {
+        "heard": "Bugger off, you mungo, I worked hard for this.",
+        "score": 0.89
+      }
     },
     {
       "id": "lm_flee_1",
       "character": "local_male",
       "category": "flee",
       "folder": "voices/local-male",
-      "text": "Help! Somebody call the cops!"
+      "text": "Help! Somebody call the cops!",
+      "file": "voices/local-male/lm_flee_1.mp3",
+      "duration": 3.0,
+      "check": {
+        "heard": "Hell, somebody call the cops.",
+        "score": 0.8
+      }
     },
     {
       "id": "lm_flee_2",
       "character": "local_male",
       "category": "flee",
       "folder": "voices/local-male",
-      "text": "You'll pay for this, you animal!"
+      "text": "You'll pay for this, you animal!",
+      "file": "voices/local-male/lm_flee_2.mp3",
+      "duration": 2.9,
+      "check": {
+        "heard": "You'll pay for this, you animal!",
+        "score": 1.0
+      }
     },
     {
       "id": "lm2_talk_1",
       "character": "local_male2",
       "category": "talk",
       "folder": "voices/local-male",
-      "text": "G'day, how's it going? Nice to see a friendly face."
+      "text": "G'day, how's it going? Nice to see a friendly face.",
+      "file": "voices/local-male/lm2_talk_1.mp3",
+      "duration": 4.54,
+      "check": {
+        "heard": "Should I? How's it going? Wants to see a friendly face?",
+        "score": 0.76
+      }
     },
     {
       "id": "lm2_talk_2",
       "character": "local_male2",
       "category": "talk",
       "folder": "voices/local-male",
-      "text": "Mate, I've got a tram to catch. Make it quick."
+      "text": "Mate, I've got a tram to catch. Make it quick.",
+      "file": "voices/local-male/lm2_talk_2.mp3",
+      "duration": 4.32,
+      "check": {
+        "heard": "Made. I've got a tram to catch. Make it quick.",
+        "score": 0.9
+      }
     },
     {
       "id": "lm2_talk_3",
       "character": "local_male2",
       "category": "talk",
       "folder": "voices/local-male",
-      "text": "Do I look like a tour guide? Ask someone else."
+      "text": "Do I look like a tour guide? Ask someone else.",
+      "file": "voices/local-male/lm2_talk_3.mp3",
+      "duration": 4.01,
+      "check": {
+        "heard": "Do I look like a tour guide? Ask someone else.",
+        "score": 1.0
+      }
     },
     {
       "id": "lm2_talk_4",
