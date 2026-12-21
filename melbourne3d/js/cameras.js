@@ -115,6 +115,7 @@ class CameraSystem {
 
     canvas.addEventListener('wheel', (e) => {
       e.preventDefault();
+      if (this.controllerManager?.activeMode === 'person') return; // on foot the wheel changes weapon (js/gameplay.js)
       this.zoomMultiplier = Math.max(0.45, Math.min(2.4, this.zoomMultiplier + e.deltaY * 0.001));
     }, { passive: false });
   }

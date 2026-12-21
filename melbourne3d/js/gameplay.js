@@ -1875,7 +1875,16 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     if (down && WEAPONS[wi].auto && aimHeld && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 6) triggerHeld = true;
   });
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
-  canvas.addEventListener('wheel', (e) => { if (cm.activeMode === 'person' && aimHeld) { e.preventDefault(); switchWeapon(Math.sign(e.deltaY)); } }, { passive: false });
+  // the mouse wheel changes weapon on foot (one step per notch; a trackpad's stream of small deltas is collected first)
+  let wheelAcc = 0, wheelT = 0;
+  canvas.addEventListener('wheel', (e) => {
+    if (cm.activeMode !== 'person') return;
+    e.preventDefault();
+    const now = performance.now();
+    if (now - wheelT > 250) wheelAcc = 0;
+    wheelT = now; wheelAcc += e.deltaMode === 1 ? e.deltaY * 40 : e.deltaY;
+    if (Math.abs(wheelAcc) >= 60) { switchWeapon(Math.sign(wheelAcc)); wheelAcc = 0; wheelT = now + 120; }
+  }, { passive: false });
   fireBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); triggerHeld = true; assistCone = 0.1; engageSticky(); fire(); });
   fireBtn.addEventListener('pointerup', () => { triggerHeld = false; });
   fireBtn.addEventListener('pointercancel', () => { triggerHeld = false; });
