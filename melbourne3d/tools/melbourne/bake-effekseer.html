@@ -17,8 +17,7 @@ window.bakeEffect = async function (spec) {
   const half = spec.size / 2, cx = spec.cx || 0, cy = spec.cy || 0;
   ctx.setProjectionOrthographic(spec.size, spec.size, 0.1, 400);
   ctx.setCameraLookAt(cx, cy, 100, cx, cy, 0, 0, 1, 0);
-  const out = document.createElement('canvas'); out.width = spec.cols * S; out.height = spec.rows * S;
-  const o = out.getContext('2d'), buf = new Uint8Array(S * S * 4), bufW = new Uint8Array(S * S * 4);
+  const W = spec.cols * S, atlas = new Uint8Array(W * spec.rows * S * 4), buf = new Uint8Array(S * S * 4), bufW = new Uint8Array(S * S * 4); // raw RGBA (a canvas would quantise low-alpha colour)
   const read = (r, g, b, dst) => { gl.viewport(0, 0, S, S); gl.clearColor(r, g, b, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); ctx.draw(); gl.readPixels(0, 0, S, S, gl.RGBA, gl.UNSIGNED_BYTE, dst); };
   const handle = ctx.play(eff, spec.px || 0, spec.py || 0, spec.pz || 0);
   if (spec.rot) handle.setRotation(spec.rot[0], spec.rot[1], spec.rot[2]);
@@ -27,19 +26,19 @@ window.bakeEffect = async function (spec) {
   for (let f = 0; f < spec.frames; f++) {
     ctx.update(f === 0 && !spec.warm ? 0.0001 : spec.step);
     read(0, 0, 0, buf); read(1, 1, 1, bufW);
-    const img = o.createImageData(S, S); let sumA = 0;
+    let sumA = 0; const ox = (f % spec.cols) * S, oy = Math.floor(f / spec.cols) * S;
     for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
-      const i = ((S - 1 - y) * S + x) * 4, j = (y * S + x) * 4;
+      const i = ((S - 1 - y) * S + x) * 4, j = ((oy + y) * W + ox + x) * 4;
       let a = 1 - ((bufW[i] - buf[i]) + (bufW[i + 1] - buf[i + 1]) + (bufW[i + 2] - buf[i + 2])) / (3 * 255);
       a = Math.max(0, Math.min(1, a));
       if (spec.matte === 'max') a = Math.max(a, Math.max(buf[i], buf[i + 1], buf[i + 2]) / 255); // never less alpha than the brightest channel
       const e = Math.min(x, y, S - 1 - x, S - 1 - y), fe = Math.min(1, e / (spec.feather || 12)); // feather the cell border so a halo cut by the frame never shows a hard edge
       if (fe < 1) { a *= fe; buf[i] *= fe; buf[i + 1] *= fe; buf[i + 2] *= fe; }
-      img.data[j] = buf[i]; img.data[j + 1] = buf[i + 1]; img.data[j + 2] = buf[i + 2]; img.data[j + 3] = Math.round(a * 255); sumA += a;
+      atlas[j] = buf[i]; atlas[j + 1] = buf[i + 1]; atlas[j + 2] = buf[i + 2]; atlas[j + 3] = Math.round(a * 255); sumA += a;
     }
-    o.putImageData(img, (f % spec.cols) * S, Math.floor(f / spec.cols) * S);
     stats.push(+(sumA / (S * S)).toFixed(4));
   }
-  return { png: out.toDataURL('image/png'), stats };
+  let bin = ''; for (let i = 0; i < atlas.length; i += 8192) bin += String.fromCharCode.apply(null, atlas.subarray(i, i + 8192));
+  return { raw: btoa(bin), w: W, h: spec.rows * S, stats };
 };
 </script>
