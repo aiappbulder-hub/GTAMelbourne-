@@ -1553,3 +1553,20 @@ body.touch-enabled .gp-gun .gp-icon { display: block; }
 .wx-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding: 0 2px; }
 .wx-btn { gap: 6px; padding: 6px 9px; }
 #mu-vol { width: 110px; }
+
+/* Multiplayer (index.html #mp-popover, js/multiplayer.js) */
+.mp-pop { min-width: 290px; }
+.mp-pop input[type='text'] { background: rgba(255, 255, 255, 0.08); color: inherit; border: 1px solid var(--glass-border); border-radius: 8px; padding: 5px 8px; font: inherit; min-width: 0; }
+.mp-pop .pop-item > input[type='text'] { margin-left: auto; width: 150px; }
+.mp-join-row { display: flex; gap: 6px; align-items: center; }
+.mp-join-row input { flex: 1; text-transform: uppercase; }
+.mp-small { background: var(--taxi); color: #14120a; border: 0; border-radius: 8px; padding: 6px 14px; font: inherit; font-weight: 600; cursor: pointer; }
+.mp-codebox { display: flex; justify-content: space-between; align-items: baseline; }
+.mp-codebox .pop-name { letter-spacing: 0.08em; font-weight: 700; }
+.mp-list { display: flex; flex-direction: column; gap: 2px; padding: 0 8px 4px; }
+.mp-row { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
+.mp-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.45); }
+#mp-tags { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 4; }
+.mp-tag { position: absolute; left: 0; top: 0; padding: 2px 8px; font: 600 12px/1.2 system-ui, sans-serif; color: #fff; background: rgba(10, 12, 15, 0.62); border: 1px solid var(--mp-col, #3f8cff); border-radius: 999px; white-space: nowrap; text-shadow: 0 1px 2px #000; will-change: transform; }
+.mp-tag[hidden] { display: none; }
+body.hud-minimized #mp-tags, body.cinematic #mp-tags { display: none; }

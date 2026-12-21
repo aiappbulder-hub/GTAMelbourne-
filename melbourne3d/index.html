@@ -141,6 +141,7 @@
       <span class="toolbar-divider" aria-hidden="true"></span>
       <button id="btn-car-cycle" class="tool-btn" type="button" title="Choose a vehicle [X]" aria-label="Choose a vehicle"><span class="gfx-label">Vehicles</span></button>
       <button id="btn-weather" class="tool-btn" type="button" popovertarget="weather-popover" title="Weather and time of day" aria-label="Weather and time of day"><span class="gfx-label" id="weather-label">Weather</span></button>
+      <button id="btn-multiplayer" class="tool-btn" type="button" popovertarget="mp-popover" title="Play with friends (peer to peer, no server)" aria-label="Multiplayer"><span class="gfx-label" id="mp-label">Multiplayer</span></button>
       <button id="btn-quality" class="tool-btn" type="button" popovertarget="quality-popover" title="Graphics quality" aria-label="Graphics quality"><span class="gfx-label" id="quality-label">GFX</span></button>
       <button id="btn-sound" class="tool-btn icon-only" type="button" title="Mute sound [N]" aria-label="Mute sound" aria-pressed="true">
         <svg class="icon" aria-hidden="true"><use href="#i-sound"/></svg>
@@ -166,6 +167,25 @@
     <button class="pop-item" id="btn-classic-look" type="button" aria-pressed="false"><span class="pop-name">Classic look</span><span class="pop-sub">The old colour and haze. Off: the Highvale look (film grade, softer haze, sun glare, clearcoat paint; contact shading on High)</span></button>
     <div class="pop-sub q-note" id="quality-note"></div>
   </div>
+
+  <!-- Multiplayer (js/multiplayer.js): peer to peer, rooms by short code -->
+  <div id="mp-popover" class="popover mp-pop" popover data-side="below" data-anchor="hud-toolbar" aria-label="Multiplayer">
+    <div class="pop-title">Multiplayer</div>
+    <label class="pop-item"><span class="pop-name">Your name</span><input type="text" id="mp-name" maxlength="16" autocomplete="off" spellcheck="false" aria-label="Your display name"></label>
+    <div id="mp-lobby">
+      <button class="pop-item" id="mp-create" type="button"><span class="pop-name">Create room</span><span class="pop-sub">Makes a short code like MELB-7K2Q to share with friends</span></button>
+      <div class="pop-item mp-join-row"><input type="text" id="mp-code-input" maxlength="12" placeholder="MELB-XXXX" autocomplete="off" spellcheck="false" aria-label="Room code"><button id="mp-join" type="button" class="mp-small">Join</button></div>
+    </div>
+    <div id="mp-room" hidden>
+      <div class="pop-item mp-codebox"><span class="pop-sub">Room</span><span class="pop-name" id="mp-code"></span></div>
+      <button class="pop-item" id="mp-copy" type="button"><span class="pop-name">Copy invite link</span></button>
+      <div class="pop-title">Players</div>
+      <div id="mp-list" class="mp-list"></div>
+      <button class="pop-item" id="mp-leave" type="button"><span class="pop-name">Leave</span></button>
+    </div>
+    <div class="pop-sub q-note" id="mp-status"></div>
+  </div>
+  <div id="mp-tags" aria-hidden="true"></div>
 
   <!-- Weather and time of day (js/main.js fills #wx-list from js/weather-presets.js; the four time buttons keep their old ids and data-time) -->
   <div id="weather-popover" class="popover wx-pop" popover data-side="below" data-anchor="hud-toolbar" aria-label="Weather and time of day">
