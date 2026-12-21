@@ -3471,105 +3471,195 @@
       "character": "local_male2",
       "category": "talk",
       "folder": "voices/local-male",
-      "text": "Huh? Sorry, I was miles away. Say again?"
+      "text": "Huh? Sorry, I was miles away. Say again?",
+      "file": "voices/local-male/lm2_talk_4.mp3",
+      "duration": 3.6,
+      "check": {
+        "heard": "Oh, sorry I was miles away. Say again?",
+        "score": 0.88
+      }
     },
     {
       "id": "lm2_talk_5",
       "character": "local_male2",
       "category": "talk",
       "folder": "voices/local-male",
-      "text": "Not today, thanks. Go bother somebody else."
+      "text": "Not today, thanks. Go bother somebody else.",
+      "file": "voices/local-male/lm2_talk_5.mp3",
+      "duration": 3.77,
+      "check": {
+        "heard": "Not today, thanks. God bother somebody else.",
+        "score": 0.86
+      }
     },
     {
       "id": "lm2_plead_1",
       "character": "local_male2",
       "category": "plead",
       "folder": "voices/local-male",
-      "text": "Don't hurt me! Here's my wallet, take it!"
+      "text": "Don't hurt me! Here's my wallet, take it!",
+      "file": "voices/local-male/lm2_plead_1.mp3",
+      "duration": 4.1,
+      "check": {
+        "heard": "Don't hurt, don't hurt me. Here's my wallet. Take it.",
+        "score": 0.89
+      }
     },
     {
       "id": "lm2_plead_2",
       "character": "local_male2",
       "category": "plead",
       "folder": "voices/local-male",
-      "text": "Alright, alright! I've got kids, mate, please!"
+      "text": "Alright, alright! I've got kids, mate, please!",
+      "file": "voices/local-male/lm2_plead_2.mp3",
+      "duration": 3.72,
+      "check": {
+        "heard": "Where are I? Where are I? I've got kids, mate, please!",
+        "score": 0.56
+      }
     },
     {
       "id": "lm2_plead_3",
       "character": "local_male2",
       "category": "plead",
       "folder": "voices/local-male",
-      "text": "Easy, easy! Just take it and go!"
+      "text": "Easy, easy! Just take it and go!",
+      "file": "voices/local-male/lm2_plead_3.mp3",
+      "duration": 3.17,
+      "check": {
+        "heard": "Lazy! Lazy! Just take it and go!",
+        "score": 0.71
+      }
     },
     {
       "id": "lm2_defy_1",
       "character": "local_male2",
       "category": "defy",
       "folder": "voices/local-male",
-      "text": "Ha! You wouldn't dare. Go on, then, try it."
+      "text": "Ha! You wouldn't dare. Go on, then, try it.",
+      "file": "voices/local-male/lm2_defy_1.mp3",
+      "duration": 3.7,
+      "check": {
+        "heard": "Ah, you wouldn't dare. Go on then, try it.",
+        "score": 0.89
+      }
     },
     {
       "id": "lm2_flee_1",
       "character": "local_male2",
       "category": "flee",
       "folder": "voices/local-male",
-      "text": "You're a bloody lunatic! Police!"
+      "text": "You're a bloody lunatic! Police!",
+      "file": "voices/local-male/lm2_flee_1.mp3",
+      "duration": 3.05,
+      "check": {
+        "heard": "You're a bloody lunatic police!",
+        "score": 1.0
+      }
     },
     {
       "id": "lf_talkb_1",
       "character": "local_female",
       "category": "talk",
       "folder": "voices/local-female",
-      "text": "Oh, hello! Lovely weather we're having, isn't it?"
+      "text": "Oh, hello! Lovely weather we're having, isn't it?",
+      "file": "voices/local-female/lf_talkb_1.mp3",
+      "duration": 3.22,
+      "check": {
+        "heard": "Oh, hello. Lovely weather we're having, isn't it?",
+        "score": 1.0
+      }
     },
     {
       "id": "lf_talkb_2",
       "character": "local_female",
       "category": "talk",
       "folder": "voices/local-female",
-      "text": "Sorry, love, I'm in a massive rush. Maybe later."
+      "text": "Sorry, love, I'm in a massive rush. Maybe later.",
+      "file": "voices/local-female/lf_talkb_2.mp3",
+      "duration": 3.22,
+      "check": {
+        "heard": "Sorry love, I'm in a massive rush. Maybe later.",
+        "score": 1.0
+      }
     },
     {
       "id": "lf_talkb_3",
       "character": "local_female",
       "category": "talk",
       "folder": "voices/local-female",
-      "text": "Excuse me? Do I know you? That's a bit forward."
+      "text": "Excuse me? Do I know you? That's a bit forward.",
+      "file": "voices/local-female/lf_talkb_3.mp3",
+      "duration": 3.6,
+      "check": {
+        "heard": "Excuse me, do I know you? That's a bit forward.",
+        "score": 1.0
+      }
     },
     {
       "id": "lf_talkb_4",
       "character": "local_female",
       "category": "talk",
       "folder": "voices/local-female",
-      "text": "Oh, um, are you lost? Flinders Street is just that way."
+      "text": "Oh, um, are you lost? Flinders Street is just that way.",
+      "file": "voices/local-female/lf_talkb_4.mp3",
+      "duration": 3.98,
+      "check": {
+        "heard": "Oh, oh, are you lost? Fender Street is just that way.",
+        "score": 0.82
+      }
     },
     {
       "id": "lf_talkb_5",
       "character": "local_female",
       "category": "talk",
       "folder": "voices/local-female",
-      "text": "Ugh, not now. I've had the worst day."
+      "text": "Ugh, not now. I've had the worst day.",
+      "file": "voices/local-female/lf_talkb_5.mp3",
+      "duration": 3.77,
+      "check": {
+        "heard": "Oh, not now. I've had the worst day.",
+        "score": 0.88
+      }
     },
     {
       "id": "lf_plead_1",
       "character": "local_female",
       "category": "plead",
       "folder": "voices/local-female",
-      "text": "Please don't hurt me! Take it, take it!"
+      "text": "Please don't hurt me! Take it, take it!",
+      "file": "voices/local-female/lf_plead_1.mp3",
+      "duration": 3.31,
+      "check": {
+        "heard": "Please don't hurt me. Take it. Take it.",
+        "score": 1.0
+      }
     },
     {
       "id": "lf_plead_2",
       "character": "local_female",
       "category": "plead",
       "folder": "voices/local-female",
-      "text": "Oh my god, okay, okay! Here, it's yours!"
+      "text": "Oh my god, okay, okay! Here, it's yours!",
+      "file": "voices/local-female/lf_plead_2.mp3",
+      "duration": 6.48,
+      "check": {
+        "heard": "Oh my god! Okay! Okay! Here, it's yours!",
+        "score": 1.0
+      }
     },
     {
       "id": "lf_plead_3",
       "character": "local_female",
       "category": "plead",
       "folder": "voices/local-female",
-      "text": "Just don't shoot! Please, I'm giving it to you!"
+      "text": "Just don't shoot! Please, I'm giving it to you!",
+      "file": "voices/local-female/lf_plead_3.mp3",
+      "duration": 3.58,
+      "check": {
+        "heard": "Just don't shoot. Please. I'm giving it to you.",
+        "score": 1.0
+      }
     },
     {
       "id": "lf_defy_1",

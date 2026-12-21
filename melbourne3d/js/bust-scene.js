@@ -90,32 +90,41 @@ function makeStation() {
   const g = new THREE.Group();
   g.name = 'PoliceStation';
   const add = (w, h, d, color, x, y, z, mat) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat || flat(color)); m.position.set(x, y, z); g.add(m); return m; };
-  add(16, 9, 4, 0x7d7a74, 0, 4.5, -2.3); // the front (a facade only)
-  add(16.4, 0.5, 4.4, 0x56534e, 0, 9.2, -2.3);
-  for (const x of [-5.5, -2.8, 2.8, 5.5]) add(1.6, 2.2, 0.15, 0x1c2a3a, x, 5.2, -0.22); // windows
-  for (const x of [-5.5, -2.8, 2.8, 5.5]) add(1.6, 2.2, 0.15, 0x1c2a3a, x, 2.0, -0.22);
-  add(3.2, 3.4, 0.2, 0x2a1d14, 0, 1.7, -0.2); // the doors
-  add(0.06, 3.3, 0.22, 0x111111, 0, 1.7, -0.19);
-  add(3.4, 0.35, 1.6, 0x3a3a3a, 0, 3.55, 0.5); // the canopy
-  for (let i = 0; i < 3; i++) add(6 - i * 0.2, 0.14 * (3 - i), 0.55, 0x8c8a85, 0, 0.07 * (3 - i), 0.8 + i * 0.55); // the steps
-  // the sign: a blue lightbox with POLICE
+  const glass = new THREE.MeshStandardNodeMaterial({ color: 0x2a4a68, roughness: 0.08, metalness: 0.4, transparent: true, opacity: 0.85 });
+  add(18, 10, 4, 0xd9d4c8, 0, 5, -2.3); // the front: a cream render
+  add(18.6, 0.5, 4.6, 0x8a857b, 0, 10.25, -2.3); // the cornice
+  add(18.2, 0.9, 0.12, 0x0a3d9c, 0, 3.55, -0.26); // a blue band along the front
+  for (const x of [-9, 9]) add(0.7, 10, 0.4, 0xb9b3a6, x, 5, -0.2); // corner pilasters
+  for (const x of [-6.2, -3.4, 3.4, 6.2]) for (const y of [1.9, 6.4]) { // windows: frame, glass, sill
+    add(1.9, 2.5, 0.1, 0xf2f2f2, x, y, -0.25); add(1.6, 2.2, 0.12, 0, x, y, -0.22, glass); add(2.2, 0.15, 0.3, 0xb9b3a6, x, y - 1.35, -0.12);
+  }
+  for (const x of [-2.1, 0.0, 2.1]) add(0.5, 2.2, 0.1, 0xf2f2f2, x, 6.4, -0.25); // (the middle floor's piers)
+  // the entrance: a white frame, two glass doors with push bars, a canopy with a blue and white chequer edge
+  add(4.0, 3.5, 0.2, 0xf2f2f2, 0, 1.75, -0.22);
+  for (const x of [-0.95, 0.95]) { add(1.7, 3.1, 0.1, 0, x, 1.55, -0.1, glass); add(1.8, 0.1, 0.14, 0xf2f2f2, x, 3.1, -0.08); add(0.06, 1.0, 0.1, 0xcfd3d8, x + (x < 0 ? 0.65 : -0.65), 1.4, 0.0); }
+  add(0.1, 3.1, 0.14, 0xf2f2f2, 0, 1.55, -0.08);
+  add(5.2, 0.3, 1.8, 0x3a3f46, 0, 3.75, 0.7); // the canopy
+  for (let i = 0; i < 13; i++) add(0.4, 0.2, 0.06, i % 2 ? 0xf2f2f2 : 0x0a3d9c, -2.4 + i * 0.4, 3.68, 1.62);
+  for (let i = 0; i < 3; i++) add(6 - i * 0.2, 0.14 * (3 - i), 0.55, 0x9a968d, 0, 0.07 * (3 - i), 0.8 + i * 0.55); // the steps
+  add(0.12, 0.9, 0.12, 0x333333, -2.5, 0.45 + 0.4, 2.2); add(0.12, 0.9, 0.12, 0x333333, 2.5, 0.45 + 0.4, 2.2); // (rail posts)
+  // the sign: the classic blue and white POLICE, a lit panel over the door
   const c = document.createElement('canvas');
   c.width = 512; c.height = 128;
   const x = c.getContext('2d');
   x.fillStyle = '#0a3d9c'; x.fillRect(0, 0, 512, 128);
-  x.strokeStyle = '#fff'; x.lineWidth = 6; x.strokeRect(6, 6, 500, 116);
-  x.fillStyle = '#fff'; x.font = '900 82px Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('POLICE', 256, 68);
+  x.strokeStyle = '#fff'; x.lineWidth = 7; x.strokeRect(7, 7, 498, 114);
+  x.fillStyle = '#fff'; x.font = '900 84px Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('POLICE', 256, 68);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  const sign = new THREE.Mesh(new THREE.PlaneGeometry(5, 1.25), new THREE.MeshBasicNodeMaterial({ map: tex, fog: false }));
-  sign.position.set(0, 7.3, -0.15);
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 1.4), new THREE.MeshBasicNodeMaterial({ map: tex, fog: false }));
+  sign.position.set(0, 4.75, -0.12);
   sign.name = 'PoliceSign';
   g.add(sign);
-  for (const sx of [-1, 1]) { // blue lamps either side of the door
-    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 8), new THREE.MeshBasicNodeMaterial({ color: 0x2f7bff, fog: false }));
-    lamp.position.set(sx * 2.4, 3.0, -0.05);
-    g.add(lamp);
-  }
+  // the blue lamp: a lantern on a bracket beside the door
+  add(0.08, 0.08, 0.5, 0x333333, 2.9, 3.3, 0.1);
+  const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.45, 14), new THREE.MeshBasicNodeMaterial({ color: 0x3a86ff, fog: false }));
+  lamp.position.set(2.9, 3.0, 0.4);
+  g.add(lamp);
   g.visible = false;
   return g;
 }
@@ -149,11 +158,16 @@ export function createBustScene({ scene, cm, cameraSystem, cast, voices = null, 
       // the rear door on the car's right (local -x): a leaf hinged at its front edge, swinging out
       const hinge = new THREE.Group();
       hinge.position.set(-0.94, 0, -0.1);
-      const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.78, 0.98), flat(0xf2f4f6));
-      leaf.position.set(0, 0.95, -0.5);
-      const band = new THREE.Mesh(new THREE.BoxGeometry(0.056, 0.18, 0.98), flat(0x0a3d9c));
-      band.position.set(0, 0.78, -0.5);
-      hinge.add(leaf, band);
+      // a real door: a skin below the window line with the blue band, a frame round a dark pane above it, a handle
+      const white = flat(0xf2f4f6), glassM = new THREE.MeshStandardNodeMaterial({ color: 0x1a2430, roughness: 0.1, metalness: 0.3, transparent: true, opacity: 0.75 });
+      const part = (w, h, d, mat, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(0, y, z); hinge.add(m); return m; };
+      part(0.075, 0.52, 0.98, white, 0.71, -0.5); // the skin (0.45 to 0.97 m)
+      part(0.082, 0.14, 0.98, flat(0x0a3d9c), 0.62, -0.5); // the blue band
+      part(0.07, 0.05, 0.98, white, 1.4, -0.5); // the top of the frame
+      part(0.07, 0.4, 0.05, white, 1.2, -0.04); // the front pillar
+      part(0.07, 0.4, 0.06, white, 1.2, -0.97); // the rear pillar
+      part(0.02, 0.39, 0.86, glassM, 1.19, -0.5); // the window
+      part(0.1, 0.03, 0.16, flat(0x2a2d31), 0.92, -0.18); // the handle
       c.root.add(hinge);
       hinge.visible = false;
       c.door = hinge;
@@ -351,7 +365,7 @@ export function createBustScene({ scene, cm, cameraSystem, cast, voices = null, 
       setCop('a', COP_A, T.x - 0.5, T.z + 0.6 + (t > 3.2 ? 0 : 0), 0, { anim: 'idle' });
       setCop('b', COP_B, T.x + 2.3, T.z + 1.4, wrap(Math.PI + 0.3));
       if (t > 0.6) once('l', () => dolan('release'));
-      cam({ x: T.x + 3.6, z: T.z + 6.5 }, 1.55, { x: T.x, z: T.z + 2.0 }, 1.3);
+      cam({ x: T.x + 3.0, z: T.z + 8.5 }, 1.7, { x: T.x, z: T.z + 1.5 }, 2.3);
       if (t > DURS.station) finish();
     }
     if (!sc) return;
