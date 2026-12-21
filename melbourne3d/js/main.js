@@ -932,6 +932,12 @@ async function initApp() {
   const dogs = IS_MELBOURNE ? (await import('./dogs.js')).createDogs({ scene, controllerManager, cast: castSystem, getAudio: () => window.__city.audio, getPeds: () => trafficSystem.peds, getCars: () => trafficSystem.cars, getMissions: () => missionSystem }) : null;
   window.__city.dogs = dogs;
   markInit('dogs');
+  // Wildlife: gulls, pelicans, ducks, pigeons, magpies, lapwings, lorikeets, possums, flying foxes, butterflies (js/wildlife.js; ?nowildlife turns it off)
+  let wildlife = null;
+  if (IS_MELBOURNE && !new URLSearchParams(location.search).has('nowildlife')) {
+    try { wildlife = (await import('./wildlife.js')).createWildlife({ scene, controllerManager, cameraSystem, lightingSystem, getAudio: () => window.__city.audio, getCars: () => trafficSystem.cars }); } catch (err) { console.warn('[wildlife]', err); }
+  }
+  window.__city.wildlife = wildlife;
   // Food-delivery scooters riding the CBD's roads (js/delivery-scooters.js)
   const deliveryScooters = IS_MELBOURNE ? (await import('./delivery-scooters.js')).createDeliveryScooters({ scene, trafficSystem, controllerManager, cast: castSystem }) : null;
   window.__city.deliveryScooters = deliveryScooters;
@@ -1742,6 +1748,7 @@ async function initApp() {
     window.__city.planes?.update(dt, cameraSystem.currentPos);
     riverPath?.update(dt);
     dogs?.update(dt);
+    wildlife?.update(dt);
     deliveryScooters?.update(dt);
     deliveryJob?.update(dt);
     riverBoats?.update(dt, cameraSystem.currentPos);

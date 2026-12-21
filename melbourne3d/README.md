@@ -628,6 +628,23 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
   - How they play: positional, with word-by-word subtitles, priorities and interruptions, and no repeats.
   - See `../assets/audio/README.md` for the licences and how to make more.
 
+## Wildlife (js/wildlife.js)
+
+Melbourne's animals spawn out of habitat around the camera and are released beyond 250 m. Caps by quality: low-lite 40, low 60,
+medium 120, high 200 animals in all. `?nowildlife` turns it off; `__city.wildlife.debug()` reports counts and states
+(`.animals(id)`, `.focus(id)`, `.forceSwoop()`, `.clear()`).
+
+- Silver gulls: flocks circling over the Yarra, Docklands and the bay (simple boids), some standing on the banks (they take off when you come within 8 m).
+- Pelicans glide low over the water; Pacific black ducks swim on the river and ponds and dabble.
+- Feral pigeons peck in Federation Square, the Town Hall frontage and the Bourke St Mall. When the player runs, or a car passes within about 4 m, the flock bursts up, flies off and lands again later.
+- Australian magpies on lawns (in spring, Sep to Nov, rarely one swoops the player with a sound; `?swoop` forces spring), masked lapwings on ovals and lawns, rainbow lorikeet pairs flitting between trees, butterflies over park lawns by day.
+- Brushtail possums (night only, glowing eyes, in park trees) and grey-headed flying foxes (dusk and night, over the river).
+
+Habitat is a 10 m raster painted from `GEO.water` and `GEO.parks`, plus the mapped trees bucketed in a grid. Each species is
+up to three InstancedMeshes (body and two wings; the wings flap by their per-instance matrices). Calls are procedural Web Audio
+(magpie carolling by day, gull squawks, lorikeet screeches, lapwing kek, duck quacks, pigeon coos and wing clatter). Test:
+`PORT=8765 node tools/melbourne/test-wildlife.cjs`.
+
 ## Freeway Run
 
 `js/freeway-run.js`: an arcade score run along CityLink / West Gate through the ambient highway traffic, at night.

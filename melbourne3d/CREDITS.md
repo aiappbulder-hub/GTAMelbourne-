@@ -323,3 +323,7 @@ Free music for the invented car-radio stations (`assets/audio/radio/<station>/`,
 - Yarra Drift (ambient): "Ethereal Relaxation", "Healing", "Almost in F", "Dreamlike", "Floating Cities"
 
 Music by Kevin MacLeod (incompetech.com), licensed under Creative Commons: By Attribution 4.0 (http://creativecommons.org/licenses/by/4.0/).
+
+## Wildlife (js/wildlife.js)
+
+Animal models and calls are original and procedural (low-poly geometry built in code, Web Audio synthesis); no samples or third-party assets. Habitat comes from the OpenStreetMap-derived geodata (see Melbourne data).
