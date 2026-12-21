@@ -28,7 +28,7 @@ const serve = (req, res) => {
     if (r.err) { console.log('FAIL', s.name, r.err.slice(0, 300)); process.exitCode = 1; await p.close(); continue; }
     const rawf = path.join(require('os').tmpdir(), s.name + '.rgba'); fs.writeFileSync(rawf, Buffer.from(r.raw, 'base64')); // encoded by python/Pillow (webp lossy, alpha)
     require('child_process').execFileSync('python3', ['-I', path.join(__dirname, 'bake-effekseer-encode.py'), rawf, r.w, r.h, path.join(OUT, s.name + '.webp')], { stdio: 'inherit' }); fs.unlinkSync(rawf);
-    const meta = { name: s.name, source: s.source, cols: s.cols, rows: s.rows, frames: s.frames, fps: Math.round(60 / s.step), duration: +(s.frames * s.step / 60).toFixed(3), loop: !!s.loop, alpha: 'premultiplied', cell: s.cell, worldWidth: s.world, anchor: s.anchor || [0.5, 0.5] };
+    const meta = { name: s.name, source: s.source, cols: s.cols, rows: s.rows, frames: s.frames, fps: Math.round(60 / s.step), duration: +(s.frames * s.step / 60).toFixed(3), loop: !!s.loop, alpha: 'premultiplied', cell: s.cell, worldWidth: s.world, anchor: [0.5, +(0.5 + (s.cy || 0) / s.size).toFixed(3)] }; // anchor: the effect origin in a cell, as a fraction from the left / top
     fs.writeFileSync(path.join(OUT, s.name + '.json'), JSON.stringify(meta));
     console.log('baked', s.name, 'mean alpha per frame', r.stats.filter((_, i) => i % 4 === 0).join(' '));
     await p.close();

@@ -1684,7 +1684,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
       if (s.stage === 2) {
         s.flameT -= dt;
         if (s.flameT <= 0) { // tongues over the bonnet, the cabin and the boot
-          s.flameT = 0.03;
+          s.flameT = 0.06;
           const a = Math.random() < 0.5 ? 1.4 : Math.random() < 0.6 ? 0.1 : -1.1;
           cfx.flame(s.x + fx * a, s.y + 1.0 + Math.random() * 0.8, s.z + fz * a, 3.4);
         }
