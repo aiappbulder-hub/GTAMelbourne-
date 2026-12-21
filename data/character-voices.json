@@ -3133,56 +3133,104 @@
       "character": "dolan",
       "category": "bust",
       "folder": "voices/dolan",
-      "text": "Don't make me ask twice. I've got all night and a very short temper."
+      "text": "Don't make me ask twice. I've got all night and a very short temper.",
+      "file": "voices/dolan/dolan_cuff_4.mp3",
+      "duration": 4.73,
+      "check": {
+        "heard": "Don't make me ask twice, I've got all night in a very short temper.",
+        "score": 0.93
+      }
     },
     {
       "id": "dolan_walk_1",
       "character": "dolan",
       "category": "bust",
       "folder": "voices/dolan",
-      "text": "Move it. Mind your head, and mind your manners."
+      "text": "Move it. Mind your head, and mind your manners.",
+      "file": "voices/dolan/dolan_walk_1.mp3",
+      "duration": 3.14,
+      "check": {
+        "heard": "Move it, mind your head, and mind your mammoths.",
+        "score": 0.89
+      }
     },
     {
       "id": "dolan_walk_2",
       "character": "dolan",
       "category": "bust",
       "folder": "voices/dolan",
-      "text": "Nobody's coming to save you. They never do."
+      "text": "Nobody's coming to save you. They never do.",
+      "file": "voices/dolan/dolan_walk_2.mp3",
+      "duration": 2.9,
+      "check": {
+        "heard": "Nobody's coming to save you. They never do.",
+        "score": 1.0
+      }
     },
     {
       "id": "dolan_walk_3",
       "character": "dolan",
       "category": "bust",
       "folder": "voices/dolan",
-      "text": "I've arrested better crooks than you before breakfast."
+      "text": "I've arrested better crooks than you before breakfast.",
+      "file": "voices/dolan/dolan_walk_3.mp3",
+      "duration": 3.46,
+      "check": {
+        "heard": "I've arrested better crooks than you before breakfast.",
+        "score": 1.0
+      }
     },
     {
       "id": "dolan_seat_1",
       "character": "dolan",
       "category": "bust",
       "folder": "voices/dolan",
-      "text": "In you get. Watch the head. Oh, whoops."
+      "text": "In you get. Watch the head. Oh, whoops.",
+      "file": "voices/dolan/dolan_seat_1.mp3",
+      "duration": 3.43,
+      "check": {
+        "heard": "Didn't you get? Watch the head. Oh, whoops.",
+        "score": 0.88
+      }
     },
     {
       "id": "dolan_seat_2",
       "character": "dolan",
       "category": "bust",
       "folder": "voices/dolan",
-      "text": "Comfy? Good. It's the nicest seat you'll see all week."
+      "text": "Comfy? Good. It's the nicest seat you'll see all week.",
+      "file": "voices/dolan/dolan_seat_2.mp3",
+      "duration": 3.74,
+      "check": {
+        "heard": "Comfy? Good. It's the nicest seat you'll see all week.",
+        "score": 1.0
+      }
     },
     {
       "id": "dolan_seat_3",
       "character": "dolan",
       "category": "bust",
       "folder": "voices/dolan",
-      "text": "Say goodbye to the city, mate. Cheers for the paperwork."
+      "text": "Say goodbye to the city, mate. Cheers for the paperwork.",
+      "file": "voices/dolan/dolan_seat_3.mp3",
+      "duration": 3.86,
+      "check": {
+        "heard": "Say goodbye to the city, mate. Cheers for the paperwork.",
+        "score": 1.0
+      }
     },
     {
       "id": "dolan_release_1",
       "character": "dolan",
       "category": "bust",
       "folder": "voices/dolan",
-      "text": "Lucky for you, the paperwork's a pain. You're free to go. This time."
+      "text": "Lucky for you, the paperwork's a pain. You're free to go. This time.",
+      "file": "voices/dolan/dolan_release_1.mp3",
+      "duration": 4.39,
+      "check": {
+        "heard": "Lappy for you, the paperwork's a-pone. You're free to go. This time.",
+        "score": 0.85
+      }
     },
     {
       "id": "dolan_release_2",
