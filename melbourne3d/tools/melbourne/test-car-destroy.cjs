@@ -26,6 +26,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
     e.position.x = SPOT.x; e.position.z = SPOT.z; e.heading = 0; e.speed = 0;
     gp.health = 100; gp.combat.clear(); __city.wanted.reset?.(); gp.selectSlot(0); gp.giveAmmo('pistol');
   }, SPOT);
+  await p.waitForFunction(() => !/Compiling scene shaders|Preparing shadows/.test(document.body.innerText), null, { timeout: 400000 }).catch(() => {});
   await setup(); await sim(2);
 
   // ---- headshots ------------------------------------------------------------------------------------------------------------
@@ -102,7 +103,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   await p.evaluate(() => __city.gameplay.pickCar('clubbie')); await p.waitForFunction(() => __city.controllerManager.activeMode === 'car', null, { timeout: 90000 });
   await sim(1);
   const dead = await p.evaluate(() => {
-    const gp = __city.gameplay; const sub = (() => { gp.carFire.hurtPlayersCar(8); return [...gp.carFire.subs.values()][0]; })();
+    const gp = __city.gameplay; const sub = (() => { gp.carFire.hurtPlayersCar(8); return [...gp.carFire.subs.values()].find((c) => c.kind === 'own'); })();
     for (let i = 0; i < 40; i++) gp.carFire.hurtPlayersCar(8);
     const st2 = sub ? sub.stage : -1;
     for (let t = 0; t < 4.5; t += 0.05) gp.update(0.05);
