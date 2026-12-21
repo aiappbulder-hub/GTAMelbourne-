@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { STATION } from './police-hq.js';
 
 // BUSTED: the arrest cut scene (the wanted level's bust, js/wanted.js busted(); skipped with Esc, any key or a tap).
 //
@@ -9,7 +10,7 @@ import * as THREE from 'three/webgpu';
 //   4. walk    the officers walk them to a police car, Sgt Dolan holding their arm
 //   5. seat    the rear door opens, a hand on the head, in they go, the door shuts
 //   6. drive   the car pulls away; a fade to black
-//   7. station a simple station front with a blue POLICE sign; the cuffs come off at the front steps, the player is let go.
+//   7. station outside the police HQ (js/police-hq.js); the cuffs come off at the front steps, the player is let go.
 //      The fine and the wanted level were dealt with by wanted.js when the bust began (wanted 0 throughout).
 //
 // The bad cop is Senior Sergeant Rex Dolan (invented): sarcastic, crooked, menacing, a thick Aussie accent. His lines
@@ -30,8 +31,7 @@ const COP_A = 'Police_Male_01', COP_B = 'Police_Male_03'; // (Dolan, and his par
 const WALK = 1.45; // m/s
 const CAR_DIST = 7; // m from the arrest to the police car
 const CUFF_AT = 0.8; // s into the cuffing stage
-// the station: a free-standing front (the CBD, by Russell St x La Trobe St, where Victoria Police's old HQ was); its steps face +z
-const STATION = { x: 262, z: -716 };
+// (the station is a permanent building: js/police-hq.js)
 const DURS = { close: 2.8, turn: 2.2, cuff: 3.4, seat: 2.6, drive: 3.0, station: 6.2 };
 const FALLBACK = {
   close: ["Easy now. You're not going anywhere, mate."],
@@ -85,50 +85,6 @@ function makeCuffs() {
   return g;
 }
 
-/** The police station front: a low civic building, a blue lamp and a lit POLICE sign over the door, steps down to the street */
-function makeStation() {
-  const g = new THREE.Group();
-  g.name = 'PoliceStation';
-  const add = (w, h, d, color, x, y, z, mat) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat || flat(color)); m.position.set(x, y, z); g.add(m); return m; };
-  const glass = new THREE.MeshStandardNodeMaterial({ color: 0x2a4a68, roughness: 0.08, metalness: 0.4, transparent: true, opacity: 0.85 });
-  add(18, 10, 4, 0xd9d4c8, 0, 5, -2.3); // the front: a cream render
-  add(18.6, 0.5, 4.6, 0x8a857b, 0, 10.25, -2.3); // the cornice
-  add(18.2, 0.9, 0.12, 0x0a3d9c, 0, 3.55, -0.26); // a blue band along the front
-  for (const x of [-9, 9]) add(0.7, 10, 0.4, 0xb9b3a6, x, 5, -0.2); // corner pilasters
-  for (const x of [-6.2, -3.4, 3.4, 6.2]) for (const y of [1.9, 6.4]) { // windows: frame, glass, sill
-    add(1.9, 2.5, 0.1, 0xf2f2f2, x, y, -0.25); add(1.6, 2.2, 0.12, 0, x, y, -0.22, glass); add(2.2, 0.15, 0.3, 0xb9b3a6, x, y - 1.35, -0.12);
-  }
-  for (const x of [-2.1, 0.0, 2.1]) add(0.5, 2.2, 0.1, 0xf2f2f2, x, 6.4, -0.25); // (the middle floor's piers)
-  // the entrance: a white frame, two glass doors with push bars, a canopy with a blue and white chequer edge
-  add(4.0, 3.5, 0.2, 0xf2f2f2, 0, 1.75, -0.22);
-  for (const x of [-0.95, 0.95]) { add(1.7, 3.1, 0.1, 0, x, 1.55, -0.1, glass); add(1.8, 0.1, 0.14, 0xf2f2f2, x, 3.1, -0.08); add(0.06, 1.0, 0.1, 0xcfd3d8, x + (x < 0 ? 0.65 : -0.65), 1.4, 0.0); }
-  add(0.1, 3.1, 0.14, 0xf2f2f2, 0, 1.55, -0.08);
-  add(5.2, 0.3, 1.8, 0x3a3f46, 0, 3.75, 0.7); // the canopy
-  for (let i = 0; i < 13; i++) add(0.4, 0.2, 0.06, i % 2 ? 0xf2f2f2 : 0x0a3d9c, -2.4 + i * 0.4, 3.68, 1.62);
-  for (let i = 0; i < 3; i++) add(6 - i * 0.2, 0.14 * (3 - i), 0.55, 0x9a968d, 0, 0.07 * (3 - i), 0.8 + i * 0.55); // the steps
-  add(0.12, 0.9, 0.12, 0x333333, -2.5, 0.45 + 0.4, 2.2); add(0.12, 0.9, 0.12, 0x333333, 2.5, 0.45 + 0.4, 2.2); // (rail posts)
-  // the sign: the classic blue and white POLICE, a lit panel over the door
-  const c = document.createElement('canvas');
-  c.width = 512; c.height = 128;
-  const x = c.getContext('2d');
-  x.fillStyle = '#0a3d9c'; x.fillRect(0, 0, 512, 128);
-  x.strokeStyle = '#fff'; x.lineWidth = 7; x.strokeRect(7, 7, 498, 114);
-  x.fillStyle = '#fff'; x.font = '900 84px Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('POLICE', 256, 68);
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  const sign = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 1.4), new THREE.MeshBasicNodeMaterial({ map: tex, fog: false }));
-  sign.position.set(0, 4.75, -0.12);
-  sign.name = 'PoliceSign';
-  g.add(sign);
-  // the blue lamp: a lantern on a bracket beside the door
-  add(0.08, 0.08, 0.5, 0x333333, 2.9, 3.3, 0.1);
-  const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.45, 14), new THREE.MeshBasicNodeMaterial({ color: 0x3a86ff, fog: false }));
-  lamp.position.set(2.9, 3.0, 0.4);
-  g.add(lamp);
-  g.visible = false;
-  return g;
-}
-
 export function createBustScene({ scene, cm, cameraSystem, cast, voices = null, getGameplay = () => window.__city?.gameplay, selectMode = () => {} }) {
   const style = document.createElement('style');
   style.textContent = CSS;
@@ -145,8 +101,7 @@ export function createBustScene({ scene, cm, cameraSystem, cast, voices = null, 
   const ground = (x, z) => cm.getGroundHeight(x, z, 'person') ?? 0;
 
   const cuffs = makeCuffs();
-  const station = makeStation();
-  scene.add(cuffs, station);
+  scene.add(cuffs);
   let car = null; // { root, wheels, door }
   let sc = null;
   const eye = new THREE.Vector3(), look = new THREE.Vector3();
@@ -387,8 +342,6 @@ export function createBustScene({ scene, cm, cameraSystem, cast, voices = null, 
     // the front steps: the station faces +z, we stand on its steps (ground height there; the front stands on it)
     const y = ground(STATION.x, STATION.z + 2);
     sc.sta = { x: STATION.x, z: STATION.z, y };
-    station.position.set(STATION.x, y, STATION.z);
-    station.visible = true;
     if (car) car.root.visible = false;
     cast?.setActor('bust_a', null, null); cast?.setActor('bust_b', null, null);
     go('station');
@@ -434,7 +387,6 @@ export function createBustScene({ scene, cm, cameraSystem, cast, voices = null, 
     const T = s.sta || { x: STATION.x, z: STATION.z, y: ground(STATION.x, STATION.z + 2) };
     sc = null;
     cuffs.visible = false;
-    station.visible = false;
     if (car) { car.root.visible = false; if (car.door) car.door.visible = false; }
     cast?.setActor('bust_a', null, null); cast?.setActor('bust_b', null, null);
     cast?.setPlayerPose(null);
@@ -485,7 +437,7 @@ export function createBustScene({ scene, cm, cameraSystem, cast, voices = null, 
         out.behindL = +((_a.x - p.position.x) * fw.x + (_a.z - p.position.z) * fw.z).toFixed(3);
         out.behindR = +((_b.x - p.position.x) * fw.x + (_b.z - p.position.z) * fw.z).toFixed(3);
       }
-      return { stage: sc.stage, t: +sc.t.toFixed(2), cuffs: cuffs.visible, cuffed: sc.cuffed, ...out, a: sc.a || null, b: sc.b || null, carVisible: !!car?.root.visible, carReady: !!car, stationVisible: station.visible, door: car?.door ? +car.door.rotation.y.toFixed(2) : null };
+      return { stage: sc.stage, t: +sc.t.toFixed(2), cuffs: cuffs.visible, cuffed: sc.cuffed, ...out, a: sc.a || null, b: sc.b || null, carVisible: !!car?.root.visible, carReady: !!car, stationVisible: !!scene.getObjectByName('PoliceStation')?.visible, door: car?.door ? +car.door.rotation.y.toFixed(2) : null };
     },
     get cuffsObject() { return cuffs; },
     /** the wrist-to-wrist cuff fit, for checks: distance from each ring to its wrist */

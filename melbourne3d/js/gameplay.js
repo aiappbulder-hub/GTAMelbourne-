@@ -27,10 +27,16 @@ const drive = (speed0, acceleration0, grip0, extra = {}) => {
     wheelbase: 2.76, grip, cornering: grip * 1.05, ...extra
   });
 };
+// the player's own police car: the same cruiser that chases him (js/rcc-police.js), with its light bar (js/police.js)
+async function loadCruiser() {
+  const { root, wheels } = (await import('./rcc-police.js')).buildPoliceCruiser();
+  window.__city?.police?.dress({ root });
+  return { root, wheels: Object.fromEntries(['wheel-front-left', 'wheel-front-right', 'wheel-back-left', 'wheel-back-right'].map((n, i) => [n, wheels[i]])) };
+}
 const CUSTOM_CARS = [
   { id: 'clubbie', file: 'clubbie', name: 'HSB Clubbie R8', color: 0xd8221d, drive: SPORTS_DRIVE, line: 'HSB Clubbie R8. Try not to wrap it round a tram.' },
   { id: 'comodo', file: 'comodo', name: 'Holdan Comodo SS', drive: drive(52, 6.5, 11), line: 'The Comodo SS. Every dad in Melbourne wants one.' },
-  { id: 'police', file: 'police', name: 'Victoria Police pursuit car', drive: drive(62, 7.8, 12.5), line: 'A pursuit car. Bold.' },
+  { id: 'police', load: loadCruiser, name: 'Victoria Police pursuit car', drive: drive(62, 7.8, 12.5), line: 'A pursuit car. Bold.' },
   { id: 'strainger', file: 'strainger', name: 'Fjord Strainger ute', drive: drive(46, 5.2, 9.5, { wheelbase: 3.2 }), line: 'The Strainger. Tradie royalty.' },
   { id: 'barrina', file: 'barrina', name: 'Barrina hatch', drive: drive(47, 5.6, 11.5, { wheelbase: 2.55 }), line: 'The Barrina. Zippy enough.' },
   { id: 'territorial', file: 'territorial', name: 'Fjord Territorial', drive: drive(45, 5, 9.5), line: 'The Territorial. A school-run tank.' }
@@ -665,8 +671,48 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     await placeCar('motorbike', bk.x, bk.z, bk.heading);
     enterSports();
   }
-  let approach = null; // walking to a car's door
+  let approach = null; // walking to a car's door: { ride, t, way: points on the way there, slide: sliding over the bonnet }
+  // A car's size for getting round it: { halfL, halfW, top: its bonnet's height, or null when it's too tall to slide over }
+  function shapeOf(r) {
+    const id = r.kind === 'sports' ? sports.def.id : r.kind === 'shown' ? r.s.def?.id || '' : r.kind === 'traffic' ? r.v.spKind || r.v.bodyType || '' : 'taxi';
+    if (/bike|cycle|scooter/i.test(id)) return null; // (nothing to go round)
+    if (/bus/i.test(id)) return { halfL: 6.1, halfW: 1.3, top: null };
+    if (/boxTruck|fireTruck/i.test(id)) return { halfL: 3.7, halfW: 1.15, top: null };
+    const halfL = (r.kind === 'traffic' && r.v.halfL) || (/van|ambulance|ute|pickup|strainger/i.test(id) ? 2.8 : 2.25);
+    if (/van|ambulance/i.test(id)) return { halfL, halfW: 0.97, top: null };
+    return { halfL, halfW: 0.93, top: /suv|pickup|ute|strainger|territorial|patrolSuv/i.test(id) ? 1.12 : 0.96 };
+  }
+  // The way to the driver's door from where the player stands. Beside the passenger's side: over the bonnet (a van, a truck or a
+  // bus: round the nearer end). Off one end: round that corner. Points are { along, out }: metres forward of the car's middle, and
+  // out on the driver's side
+  function wayTo(r) {
+    const sh = shapeOf(r);
+    if (!sh) return [];
+    const c = carPose(r), dx = person.position.x - c.x, dz = person.position.z - c.z;
+    const along = dx * Math.sin(c.h) + dz * Math.cos(c.h), out = -dx * Math.cos(c.h) + dz * Math.sin(c.h);
+    if (out > 0.3) return [];
+    const end = (along >= 0 ? 1 : -1) * (sh.halfL + 0.8), far = { along: end, out: sh.halfW + 0.75 };
+    if (Math.abs(along) > sh.halfL + 0.15) return [far];
+    if (sh.top === null) return [{ along: end, out: -(sh.halfW + 0.65) }, far];
+    return [{ along: sh.halfL * 0.55, out: -(sh.halfW + 0.5), slide: { from: -(sh.halfW + 0.5), to: sh.halfW + 0.55, top: sh.top } }];
+  }
+  const SLIDE_TIME = 0.8;
+  // One frame of the slide: a hand on the bonnet, hips over it, down on the driver's side. true while it lasts
+  function stepSlide(dt) {
+    const s = approach.slide, c = carPose(approach.ride);
+    s.t += dt;
+    const k = Math.min(1, s.t / SLIDE_TIME), q = besideCar(c, s.along, lerp(s.from, s.to, k * 0.55 + smooth(k) * 0.45));
+    const h = c.h - Math.PI / 2, y = person.position.y;
+    person.position.x = q.x; person.position.z = q.z;
+    person.heading = h; person.speed = 0; person.ghost = true; // (not pushed back out of the car's footprint meanwhile)
+    if (k >= 1) { cast?.setPlayerPose(null); approach.slide = null; approach.t = 0; return false; }
+    const lift = (s.top - 0.36) * Math.min(1, smooth(k / 0.3)) * (1 - smooth((k - 0.68) / 0.32));
+    const hand = besideCar(c, s.along - 0.3, -0.15), w = Math.max(0, smooth(k / 0.2) * (1 - smooth((k - 0.45) / 0.25)));
+    cast?.setPlayerPose({ x: q.x, y: y + lift, z: q.z, heading: h, anim: 'idle', fade: 0.12, mantle: { kind: 'vault', t: k }, reach: w > 0.02 ? [{ x: hand.x, y: y + s.top + 0.04, z: hand.z, w, left: false }] : null });
+    return true;
+  }
   function tryEnter() {
+    if (approach?.slide) return; // (halfway over a bonnet)
     if (missionSystem?.busy || document.body.classList.contains('in-room')) return; // not during a cut scene or with a choice up, nor indoors
     // already getting in: F again skips the rest of a carjack once the driver is out (it's over, in the car)
     if (seq) { if (seq.jack && seq.t > JACK_STEPS.yank) seq.t = Math.max(seq.t, JACK_TIME); return; }
@@ -685,7 +731,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     }
     // (always to the door first, however close: the sequence starts there)
     if (r.dist <= 0.7 && !(halted && halted.v === r.v)) return board(r);
-    approach = { ride: r, t: 0 };
+    approach = { ride: r, t: 0, way: wayTo(r), slide: null };
   }
   function board(r) {
     approach = null;
@@ -2173,16 +2219,22 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     // walking to a car's door, then in
     if (approach) {
       const anyKey = cm.keys.forward || cm.keys.backward || cm.keys.left || cm.keys.right;
-      if (!onFoot || anyKey) approach = null;
+      if (!onFoot || (anyKey && !approach.slide)) { if (approach.slide) cast?.setPlayerPose(null); approach = null; }
+      else if (approach.slide) stepSlide(dt);
       else {
-        const r = approach.ride;
+        const r = approach.ride, wp = approach.way[0], still = !(halted && halted.v === r.v);
         // the target moves if it's a car in traffic: follow its door
         if (r.kind === 'traffic') Object.assign(r.door, doorOf(r.v.x, r.v.z, r.v.yaw));
-        const dx = r.door.x - person.position.x, dz = r.door.z - person.position.z, d = Math.hypot(dx, dz);
+        const to = wp ? besideCar(carPose(r), wp.along, wp.out) : r.door;
+        const dx = to.x - person.position.x, dz = to.z - person.position.z, d = Math.hypot(dx, dz);
         approach.t += dt;
         // (at the door once the car has stopped; or, if something's in the way, after a few seconds whatever)
-        if ((d < 0.7 && !(halted && halted.v === r.v)) || approach.t > 4) board(r);
-        else if (d < 0.7) { person.speed = 0; person.heading = Math.atan2(dx, dz); }
+        if (wp && (d < 0.45 || approach.t > 4)) {
+          if (!wp.slide) { approach.way.shift(); approach.t = 0; }
+          else if (still) { approach.way.shift(); approach.slide = { ...wp.slide, along: wp.along, t: 0 }; }
+          else { person.speed = 0; person.heading = carPose(r).h - Math.PI / 2; }
+        } else if (!wp && ((d < 0.7 && still) || approach.t > 4)) board(r);
+        else if (!wp && d < 0.7) { person.speed = 0; person.heading = Math.atan2(dx, dz); }
         else {
           person.heading = Math.atan2(dx, dz);
           const sp = Math.min(4.3, d * 3);
@@ -2465,7 +2517,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     get shield() { return shield; },
     set shield(v) { shield = v; },
     get state() {
-      return { lastShot, armed, wi, weapon: WEAPONS[wi].id, hp, dying: !!dying, rockets: rockets.length, ammo: ammo[wi], cooldown, reloading, shield, bloom, spread: (WEAPONS[wi].spread + bloom) * (aimHeld ? WEAPONS[wi].aimMod ?? 1 : 1), headshots, mode: cm.activeMode, approaching: !!approach, boarding: seq ? { t: seq.t, jack: seq.jack, kind: seq.r.kind } : null,
+      return { approach: approach ? { way: approach.way.length, slide: approach.slide ? approach.slide.t : null } : null, lastShot, armed, wi, weapon: WEAPONS[wi].id, hp, dying: !!dying, rockets: rockets.length, ammo: ammo[wi], cooldown, reloading, shield, bloom, spread: (WEAPONS[wi].spread + bloom) * (aimHeld ? WEAPONS[wi].aimMod ?? 1 : 1), headshots, mode: cm.activeMode, approaching: !!approach, boarding: seq ? { t: seq.t, jack: seq.jack, kind: seq.r.kind } : null,
         carjack: carjack.npc ? { state: carjack.npc.state } : null, aimYaw: freeYaw, aimPitch: freePitch, aimHeld, steppingOut: !!stepOut, jacked: jacked ? { id: jacked.id, t: jacked.t, at: jacked.at } : null };
     }
   };

@@ -67,10 +67,10 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   const car = await p.evaluate(() => {
     const root = __city.wanted.units[0].p.root, mats = new Set(), names = new Set();
     root.traverse((o) => { names.add(o.name); if (o.isMesh && o.material) mats.add(o.material.name); });
-    return { mats: [...mats], hasChequer: [...names].some((n) => /^check/.test(n)), bar: !!root.getObjectByName('LightBar'), text: [...names].some((n) => /POLICE/.test(n)) };
+    return { mats: [...mats], hasChequer: root.userData.livery === 'victoria-police', bar: !!root.getObjectByName('LightBar'), text: names.has('police-body') };
   });
   log('car', JSON.stringify(car));
-  ok(car.hasChequer && (car.mats.includes('Livery-Blue') || car.text), // (the Red Clay Chase cruiser, js/rcc-police.js: a tartan band mesh and POLICE lettering)
+  ok(car.hasChequer && (car.mats.includes('Livery-Blue') || car.text), // (js/rcc-police.js: the traffic's patrol sedan, its band and lettering drawn by the material)
      'the police car wears the chequer livery (blue and white band) with POLICE lettering: ' + car.text);
   ok(car.bar, 'the police car has a light bar');
   ok(await p.evaluate(() => __city.police.barsOn), 'the bars flash during the chase');

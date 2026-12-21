@@ -172,10 +172,26 @@ function flashBar(meshes, root, isOn) {
   root.userData.flash = { redName: red.name, tick };
 }
 
+const linerMat = new THREE.MeshStandardMaterial({ color: 0x0b0c0d, roughness: 0.95 });
+/** The models have open wheel arches: a dark block between each pair of wheels, so nobody sees daylight through the car */
+function addArchLiners(root) {
+  const p = new THREE.Vector3(), b = new THREE.Box3();
+  root.updateMatrixWorld(true);
+  for (const id of ['FL', 'RL']) {
+    const w = root.getObjectByName('Wheel_' + id);
+    if (!w) continue;
+    root.worldToLocal(w.getWorldPosition(p));
+    const r = b.setFromObject(w).getSize(new THREE.Vector3()).y / 2;
+    const m = new THREE.Mesh(new THREE.BoxGeometry(Math.max(0.4, Math.abs(p.x) * 2 - 0.36), r * 1.3, r * 2.2), linerMat);
+    m.name = 'ArchLiner-' + id; m.position.set(0, p.y + r * 0.38, p.z);
+    root.add(m);
+  }
+}
+
 /** The car's model, repainted and dressed: { root, wheels }. opts.always: the lights stay on (the traffic's) */
 async function build(def, opts = {}) {
   const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
-  const gltf = await new GLTFLoader().loadAsync(`${BASE}${def.file}-lod${LOD}.glb`);
+  const gltf = await new GLTFLoader().loadAsync(`${BASE}${def.file}-lod${def.police || def.livery === 'police' ? 1 : LOD}.glb`);
   const root = gltf.scene;
   root.name = 'EoCar_' + def.id;
   const flat = new Map();
@@ -186,9 +202,12 @@ async function build(def, opts = {}) {
     const key = o.material;
     if (!flat.has(key)) { const m = flatten(key).clone(); flat.set(key, m); }
     o.material = flat.get(key);
+    // (a police car's glass is solid and dark: blended glass over a bare cabin made the whole car look see-through)
+    if ((def.police || def.livery === 'police') && /^VehicleGlass/.test(o.material.name)) { o.material.transparent = false; o.material.opacity = 1; o.material.depthWrite = true; o.material.color.setHex(0x0d1318); o.material.roughness = 0.12; o.castShadow = true; }
     if (def.paint !== undefined && (o.material.name === 'VehiclePaint')) o.material.color.setHex(def.paint);
   });
   const merged = mergeByMaterial(root);
+  addArchLiners(root);
   const fit = def.fit || POLICE_FIT;
   if (def.police || def.livery === 'police') policeLivery(merged, root, fit);
   else if (def.livery === 'ambulance') ambulanceLivery(merged, root);

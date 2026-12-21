@@ -9,21 +9,23 @@
 // (the pedal-stroke rocking and breathing of a seated rider, as the lean/bob of the bike) and js/bikies.js' way of seating a
 // person on a bike (js/people.js setRider: the seated clip, hands solved onto grips).
 //
-// Cost: the strip and its dashes are 2 draw calls; each cyclist is 3 meshes (merged frame + 2 wheels). 4 cyclists on
+// Where it runs, and how it goes round the bridges' ends: js/river-path-line.js.
+// Cost: the strip, its paint and the crossings are 3 draw calls; each cyclist is 3 meshes (merged frame + 2 wheels). 4 cyclists on
 // Medium/High, 2 on Low-lite. Hidden beyond 250 m; the person is only posed within 110 m.
 import { groundIndexFor } from './ground-index.js';
 import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GEO } from './melbourne-geodata.js';
 import { terrainHeight } from './terrain.js';
+import { LINE, PATH_BRIDGES, buildPathLine } from './river-path-line.js';
+export { buildPathLine };
 import { LITE, QUALITY } from './quality.js';
 import { RIDER_PROFILES, evaluateRiderMotion } from './procedural-rider.js';
 
 export const CONFIG = {
-  x0: -650, x1: 420, // the path's extent along the bank (world x)
-  inset: 4.2, // metres north of the bank line (the quay's edge)
+  x0: LINE.x0, x1: LINE.x1, // the path's extent along the bank (world x)
   lift: 0.12, // above the rendered ground (a real step, so it never depends on polygonOffset, which WebGPU treats differently)
-  halfWidth: 1.9, // the strip is 3.8 m wide: two lanes
+  halfWidth: LINE.halfWidth,
   lane: 0.85, // a rider's offset from the centre line (to the left of travel)
   count: LITE ? 3 : QUALITY === 'low' ? 4 : 6,
   speed: [4.2, 7.0], // m/s
@@ -31,45 +33,6 @@ export const CONFIG = {
   models: ['Male_Adult_04', 'Female_Adult_04', 'Male_Adult_10', 'Female_Adult_06', 'Male_Adult_05'],
   colours: [0xd23a2c, 0x1f7ae0, 0x2a9d5c, 0xf2b01e, 0x8a4fc4]
 };
-
-// ---------------------------------------------------------------------------------------------------------------------
-// The bank: the Yarra's north edge at x (as melbourne-config.js' riverZ, east of the harbour)
-// (the rendered water: the merged outline the land deck is cut by in js/city-grid.js, the ring that spans the whole reach;
-// the raw OSM Yarra rings (GEO.water) sit up to 8 m off it, which put the old strip over the water)
-const RINGS = (GEO.waterOutlines || []).map((flat) => {
-  const o = [];
-  for (let i = 0; i < flat.length; i += 2) o.push([flat[i], flat[i + 1]]);
-  return o;
-}).filter((r) => Math.min(...r.map((p) => p[0])) < CONFIG.x0 + 50 && Math.max(...r.map((p) => p[0])) > CONFIG.x1 - 50);
-function bankZ(x, side = -1) { // side -1: north bank (smallest z), +1: south bank (largest z)
-  let best = side < 0 ? Infinity : -Infinity;
-  for (const r of RINGS) {
-    for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
-      const a = r[j], b = r[i];
-      if ((a[0] > x) === (b[0] > x)) continue;
-      const zc = a[1] + ((x - a[0]) * (b[1] - a[1])) / (b[0] - a[0]);
-      if (zc > -900) best = side < 0 ? Math.min(best, zc) : Math.max(best, zc);
-    }
-  }
-  return best;
-}
-
-/** The path's centre line: points every ~10 m east, smoothed, with cumulative length. [{ x, z, cum }] */
-export function buildPathLine(side = -1) {
-  const raw = [];
-  for (let x = CONFIG.x0; x <= CONFIG.x1; x += 10) {
-    const z = bankZ(x, side);
-    if (Number.isFinite(z)) raw.push({ x, z: z + side * CONFIG.inset });
-  }
-  // a moving average so the quay's little steps don't wobble the path
-  const pts = raw.map((p, i) => {
-    let s = 0, n = 0;
-    for (let k = -3; k <= 3; k++) { const q = raw[i + k]; if (q) { s += q.z; n++; } }
-    return { x: p.x, z: s / n, cum: 0, y: 0 };
-  });
-  for (let i = 1; i < pts.length; i++) pts[i].cum = pts[i - 1].cum + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z);
-  return pts;
-}
 
 // ---------------------------------------------------------------------------------------------------------------------
 // The rendered ground under the path: a downward ray onto the city grid's meshes (deck, kerb islands, park paving), the
@@ -83,17 +46,40 @@ function groundSampler(scene) {
     return h > t ? h : t;
   };
 }
-/** Fill line[i].y with the rendered ground (max over the path's width, then the max of neighbours so it never dips under a kerb step) */
+/** Mark where the line crosses a street (`street`: no strip there) and fill in y, the height of the path's surface: the
+ *  rendered ground (the highest over the path's width and its neighbours, so it never dips under a kerb) plus the strip's lift,
+ *  which eases down to the footpath at each crossing; on the crossing itself, the road. */
 function setLineHeights(line, ground) {
   const n = line.length, raw = [];
   for (let i = 0; i < n; i++) {
-    const a = line[Math.max(0, i - 1)], b = line[Math.min(n - 1, i + 1)];
-    const dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1, nx = -dz / l, nz = dx / l, p = line[i];
-    raw.push(Math.max(ground(p.x, p.z), ground(p.x + nx * CONFIG.halfWidth, p.z + nz * CONFIG.halfWidth), ground(p.x - nx * CONFIG.halfWidth, p.z - nz * CONFIG.halfWidth)));
+    const a = line[Math.max(0, i - 1)], b = line[Math.min(n - 1, i + 1)], p = line[i];
+    const dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1, nx = (-dz / l) * CONFIG.halfWidth, nz = (dx / l) * CONFIG.halfWidth;
+    p.road = onStreet(p.x, p.z, 0);
+    p.street = onStreet(p.x, p.z, CONFIG.halfWidth) || onApproach(p.x, p.z);
+    raw.push(p.street ? ground(p.x, p.z) : Math.max(ground(p.x, p.z), ground(p.x + nx, p.z + nz), ground(p.x - nx, p.z - nz)));
   }
-  for (let i = 0; i < n; i++) line[i].y = Math.max(raw[Math.max(0, i - 1)], raw[i], raw[Math.min(n - 1, i + 1)]);
+  // (a crossing runs from its first carriageway to its last: the strips of median between them are part of it)
+  for (let i = 0; i < n; i++) {
+    if (!line[i].street) continue;
+    let j = i; while (j + 1 < n && line[j + 1].street) j++;
+    let k = i, m = j; while (k <= j && !line[k].road) k++; while (m >= i && !line[m].road) m--;
+    for (let q = k; q <= m; q++) line[q].road = true;
+    i = j;
+  }
+  let since = 1e9;
+  const to = new Array(n).fill(1e9);
+  for (let i = 0; i < n; i++) { since = line[i].street ? 0 : since + 1; to[i] = since; }
+  since = 1e9;
+  for (let i = n - 1; i >= 0; i--) { since = line[i].street ? 0 : since + 1; to[i] = Math.min(to[i], since); }
+  for (let i = 0; i < n; i++) {
+    if (line[i].street) { line[i].y = raw[i] + 0.02; continue; }
+    let h = raw[i];
+    if (i > 0 && !line[i - 1].street) h = Math.max(h, raw[i - 1]);
+    if (i + 1 < n && !line[i + 1].street) h = Math.max(h, raw[i + 1]);
+    line[i].y = h + CONFIG.lift * Math.min(1, 0.25 + (to[i] - 1) * 0.375);
+  }
 }
-/** Ground height along the line at cumulative length s */
+/** The path's surface along the line at cumulative length s */
 function yAt(line, s) {
   let lo = 0, hi = line.length - 1;
   s = Math.max(0, Math.min(line[hi].cum, s));
@@ -102,8 +88,8 @@ function yAt(line, s) {
   return a.y + (b.y - a.y) * k;
 }
 
-// Where the path meets a street (the bridges' approaches: Spencer St, Queen St, Swanston St at Princes Bridge...) it is
-// left out: a raised strip across the carriageway buried the road, its tram rails and its lane paint (it was drawn over
+// Where the path meets a street (the bridges' approaches: Queens Bridge St, Swanston St at Princes Bridge...) it gives way
+// to a painted crossing flat on the road: a raised strip across the carriageway buried the road, its tram rails and its lane paint (it was drawn over
 // the bridges' decks). Near the path: every road (GEO.roads: [name, width, ..., flat points]) and tram track, as segments.
 const NEAR_ROADS = (() => {
   const segs = [], x0 = CONFIG.x0 - 60, x1 = CONFIG.x1 + 60;
@@ -130,67 +116,64 @@ function onStreet(x, z, pad = 0) {
   }
   return false;
 }
-/** The line resampled every `step` m (x, z, y, cum), each point marked `street` if the path's width there meets a street */
-function resample(line, step = 2) {
-  const out = [], total = line[line.length - 1].cum, o = {};
-  for (let d = 0; ; d = Math.min(total, d + step)) {
-    pointAt(line, d, o);
-    out.push({ x: o.x, z: o.z, y: yAt(line, d), cum: d, street: onStreet(o.x, o.z, CONFIG.halfWidth) });
-    if (d >= total) break;
+/** On a road bridge's approach (its footpaths' width, off the deck's end): the path stops at the bridge's own footpath */
+function onApproach(x, z) {
+  for (const b of PATH_BRIDGES) {
+    if (!b.road) continue;
+    const dx = x - b.ax, dz = z - b.az, s = dx * b.ux + dz * b.uz, o = dx * b.uz - dz * b.ux;
+    if (Math.abs(o) < b.half + 0.3 && s > b.s0 - 25 && s < b.s1 + 25) return true;
   }
-  return out;
+  return false;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-function buildStrip(coarse) {
-  const line = resample(coarse);
+function buildStrip(line) {
   const n = line.length, pos = [], idx = [], dpos = [], didx = [];
-  const open = (i) => !line[i].street && !line[Math.min(n - 1, i + 1)].street; // (the piece from i to i + 1 is drawn)
-  const normal = (i) => {
-    const a = line[Math.max(0, i - 1)], b = line[Math.min(n - 1, i + 1)];
-    const dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1;
-    return { nx: -dz / l, nz: dx / l, dx: dx / l, dz: dz / l };
-  };
-  for (let i = 0; i < n; i++) {
-    const p = line[i], { nx, nz } = normal(i);
-    for (const s of [-1, 1]) {
-      const x = p.x + nx * CONFIG.halfWidth * s, z = p.z + nz * CONFIG.halfWidth * s;
-      pos.push(x, p.y + CONFIG.lift, z);
+  const open = (i) => i >= 0 && i < n - 1 && !line[i].street && !line[i + 1].street; // (the piece from i to i + 1 is drawn)
+  // the path's sides at each point: unit normals, kept from flipping
+  const nrm = line.map((_, i) => {
+    const a = line[Math.max(0, i - 1)], b = line[Math.min(n - 1, i + 1)], dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1;
+    return [-dz / l, dx / l];
+  });
+  const at = (i, off, dy) => [line[i].x + nrm[i][0] * off, line[i].y + dy, line[i].z + nrm[i][1] * off];
+  const quad = (P, I, a, b, c, d) => { const k = P.length / 3; P.push(...a, ...b, ...c, ...d); I.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); };
+  const HW = CONFIG.halfWidth, DOWN = -(CONFIG.lift + 0.06);
+  for (let i = 0; i < n - 1; i++) {
+    if (!open(i)) continue;
+    quad(pos, idx, at(i, -HW, 0), at(i, HW, 0), at(i + 1, -HW, 0), at(i + 1, HW, 0));
+    // skirts down the two edges to the ground, so the path reads as a raised strip, and a face across each end
+    for (const s of [-HW, HW]) quad(pos, idx, at(i, s, 0), at(i, s, DOWN), at(i + 1, s, 0), at(i + 1, s, DOWN));
+    if (!open(i - 1)) quad(pos, idx, at(i, -HW, 0), at(i, HW, 0), at(i, -HW, DOWN), at(i, HW, DOWN));
+    if (!open(i + 1)) quad(pos, idx, at(i + 1, -HW, 0), at(i + 1, HW, 0), at(i + 1, -HW, DOWN), at(i + 1, HW, DOWN));
+    // painted edge lines along both sides, and the dashed centre line (4 m on, 6 m off)
+    for (const s of [-1, 1]) quad(dpos, didx, at(i, s * (HW - 0.3), 0.02), at(i, s * (HW - 0.14), 0.02), at(i + 1, s * (HW - 0.3), 0.02), at(i + 1, s * (HW - 0.14), 0.02));
+    if (i % 5 < 2) quad(dpos, didx, at(i, -0.08, 0.02), at(i, 0.08, 0.02), at(i + 1, -0.08, 0.02), at(i + 1, 0.08, 0.02));
+    // a stop bar where the path meets a crossing
+    if (!open(i - 1) && i > 0 || !open(i + 1) && i + 2 < n) {
+      const e = !open(i - 1) ? i : i + 1, f = e === i ? 1 : -1, p = line[e], q = line[e + f], l = Math.hypot(q.x - p.x, q.z - p.z) || 1, ux = (q.x - p.x) / l, uz = (q.z - p.z) / l;
+      const bar = (off, along) => { const [x, y, z] = at(e, off, 0.02); return [x + ux * along, y + ((q.y - p.y) * along) / l, z + uz * along]; };
+      quad(dpos, didx, bar(-HW + 0.3, 0.3), bar(HW - 0.3, 0.3), bar(-HW + 0.3, 0.65), bar(HW - 0.3, 0.65));
     }
-    if (i < n - 1 && open(i)) { const k = i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
   }
-  // skirts down the two edges to the ground, so the path reads as a raised strip from the air
-  const top = pos.length / 3;
-  for (let i = 0; i < n; i++) for (let s2 = 0; s2 < 2; s2++) { const o = (i * 2 + s2) * 3; pos.push(pos[o], line[i].y - 0.03, pos[o + 2]); }
-  for (let i = 0; i < n - 1; i++) for (let s2 = 0; s2 < 2; s2++) {
-    if (!open(i)) continue;
-    const a = i * 2 + s2, b = a + 2, c = top + a, d = top + b;
-    idx.push(a, c, b, b, c, d);
-  }
-  // dashes every 9 m, 3.5 m long, 0.16 m wide
-  for (let d = 4; d < line[n - 1].cum - 4; d += 9) {
-    const a = { ...pointAt(line, d) }, b = pointAt(line, d + 3.5), ya = yAt(line, d), yb = yAt(line, d + 3.5);
-    if (onStreet(a.x, a.z, CONFIG.halfWidth) || onStreet(b.x, b.z, CONFIG.halfWidth)) continue;
-    const dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1, nx = -dz / l * 0.08, nz = dx / l * 0.08;
-    const k = dpos.length / 3;
-    for (const [px, pz, py] of [[a.x - nx, a.z - nz, ya], [a.x + nx, a.z + nz, ya], [b.x - nx, b.z - nz, yb], [b.x + nx, b.z + nz, yb]]) dpos.push(px, py + CONFIG.lift + 0.02, pz);
-    didx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2);
-  }
-  // painted edge lines along both sides of the strip
-  for (const s2 of [-1, 1]) for (let i = 0; i < n - 1; i++) {
-    if (!open(i)) continue;
-    const a = line[i], b = line[i + 1], dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1, nx = -dz / l, nz = dx / l;
-    const k = dpos.length / 3, o0 = (CONFIG.halfWidth - 0.3) * s2, o1 = (CONFIG.halfWidth - 0.14) * s2;
-    for (const [px, pz, py] of [[a.x + nx * o0, a.z + nz * o0, a.y], [a.x + nx * o1, a.z + nz * o1, a.y], [b.x + nx * o0, b.z + nz * o0, b.y], [b.x + nx * o1, b.z + nz * o1, b.y]]) dpos.push(px, py + CONFIG.lift + 0.02, pz);
-    didx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2);
+  // the crossings: a green lane over the carriageway between two rows of white blocks (laid on the road, over its paint)
+  const gpos = [], gidx = [];
+  for (let i = 0; i < n - 1; i++) {
+    if (!line[i].road || !line[i + 1].road) continue;
+    const a = line[i], b = line[i + 1];
+    const mix = (off, t, dy) => { const p = at(i, off, dy), q = at(i + 1, off, dy); return [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t]; };
+    if (Math.abs(a.y - b.y) > 0.12) continue; // (up a kerb: left bare)
+    quad(gpos, gidx, mix(-HW + 0.5, 0, 0.015), mix(HW - 0.5, 0, 0.015), mix(-HW + 0.5, 1, 0.015), mix(HW - 0.5, 1, 0.015));
+    for (const t of [0.05, 0.55]) for (const s of [-1, 1]) quad(dpos, didx, mix(s * (HW - 0.05), t, 0.02), mix(s * (HW - 0.45), t, 0.02), mix(s * (HW - 0.05), t + 0.25, 0.02), mix(s * (HW - 0.45), t + 0.25, 0.02));
   }
   const mk = (p, i) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(i); g.computeVertexNormals(); return g; };
+  const flat = (o) => ({ side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -o, polygonOffsetUnits: -2 * o });
   const strip = new THREE.Mesh(mk(pos, idx), new THREE.MeshStandardNodeMaterial({ color: 0x4f4b46, roughness: 0.95, side: THREE.DoubleSide }));
-  const dash = new THREE.Mesh(mk(dpos, didx), new THREE.MeshStandardNodeMaterial({ color: 0xeee8d4, roughness: 0.9, side: THREE.DoubleSide }));
-  for (const m of [strip, dash]) { m.receiveShadow = true; m.frustumCulled = false; }
-  // (normals of an upward strip may come out down: make sure they face up)
-  for (const m of [dash]) { const nrm = m.geometry.attributes.normal; for (let i = 0; i < nrm.count; i++) if (nrm.getY(i) < 0) nrm.setXYZ(i, -nrm.getX(i), -nrm.getY(i), -nrm.getZ(i)); }
-  return [strip, dash];
+  const green = new THREE.Mesh(mk(gpos, gidx), new THREE.MeshStandardNodeMaterial({ color: 0x2f6b45, roughness: 0.9, ...flat(3) }));
+  const dash = new THREE.Mesh(mk(dpos, didx), new THREE.MeshStandardNodeMaterial({ color: 0xeee8d4, roughness: 0.9, ...flat(4) }));
+  strip.name = 'RiverPathStrip'; green.name = 'RiverPathCrossings'; dash.name = 'RiverPathPaint';
+  for (const m of [strip, green, dash]) { m.receiveShadow = true; m.frustumCulled = false; }
+  for (const m of [dash, green]) { const a = m.geometry.attributes.normal; for (let i = 0; i < a.count; i++) if (a.getY(i) < 0) a.setXYZ(i, -a.getX(i), -a.getY(i), -a.getZ(i)); } // (paint faces up)
+  return gpos.length ? [strip, green, dash] : [strip, dash];
 }
 const _o = { x: 0, z: 0, dx: 1, dz: 0 };
 /** The centre line at cumulative length s (clamped): { x, z, dx, dz } (shared object) */
@@ -303,7 +286,7 @@ export function createRiverPath({ scene, controllerManager: cm, cast = null }) {
       const p = pointAt(line, sAt);
       const fx = p.dx * w.dir, fz = p.dz * w.dir;
       const x = p.x + fz * w.edge, z = p.z - fx * w.edge; // keep left, on the path's edge
-      cast?.setActor(w.key, w.model, { x, y: yAt(line, sAt) + CONFIG.lift, z, heading: Math.atan2(fx, fz), speed: w.speed, ease: 3 }, 'idle');
+      cast?.setActor(w.key, w.model, { x, y: yAt(line, sAt), z, heading: Math.atan2(fx, fz), speed: w.speed, ease: 3 }, 'idle');
       w.posed = true;
     }
   }
@@ -332,7 +315,7 @@ export function createRiverPath({ scene, controllerManager: cm, cast = null }) {
       const dyaw = Math.atan2(Math.sin(hd - c.heading), Math.cos(hd - c.heading));
       c.heading += dyaw * Math.min(1, dt * 6);
       const hF = yAt(line, c.s + c.dir * 0.6), hB = yAt(line, c.s - c.dir * 0.6);
-      g.position.set(x, (hF + hB) / 2 + CONFIG.lift, z);
+      g.position.set(x, (hF + hB) / 2, z);
       g.rotation.set(-Math.atan2(hF - hB, 1.2), c.heading, 0, 'YXZ');
       // the pedal stroke rocks the bike a little (js/procedural-rider.js)
       const cadence = 50 + c.speed * 5;
