@@ -1,0 +1,4 @@
+[
+  { "name": "explosion", "file": "ef_fire01.efkefc", "source": "EffekseerForGodot4 Demo/effects/sample-material3/ef_fire01.efkefc (fireball explosion)", "cell": 256, "cols": 6, "rows": 6, "frames": 36, "step": 2, "size": 4.4, "cy": 0.5, "world": 4.4, "anchor": [0.5, 0.39], "scale": 1 },
+  { "name": "flame", "file": "ef_fire01_projectile.efkefc", "source": "EffekseerForGodot4 Demo/effects/sample-material3/ef_fire01_projectile.efkefc (steady fire ball, looped)", "cell": 256, "cols": 4, "rows": 5, "frames": 20, "step": 2, "warm": 14, "size": 3, "cy": 0, "world": 3, "scale": 1, "loop": true }
+]

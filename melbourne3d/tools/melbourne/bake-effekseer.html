@@ -1,0 +1,45 @@
+<!doctype html><meta charset="utf-8"><title>bake-effekseer</title>
+<!-- Offline Effekseer flipbook baker (driven by bake-effekseer.cjs). Plays an Effekseer effect with EffekseerForWebGL in a raw WebGL2 context,
+     orthographic side camera, steps it frame by frame and renders each frame twice (on black and on white). The two renders give a premultiplied
+     RGBA by difference matting: alpha = 1 - mean(white - black), rgb = the black render (exact for over and additive blends). -->
+<canvas id="c" width="256" height="256"></canvas>
+<script src="/rt/effekseer.min.js"></script>
+<script>
+window.bakeEffect = async function (spec) {
+  // spec: { url, scale, cell, cols, rows, frames, step (effekseer frames per baked frame, 60 = 1 s), size (world width of the view), cx, cy (view centre), cam: [ex,ey,ez] dir, matte }
+  const S = spec.cell, c = document.getElementById('c');
+  c.width = c.height = S;
+  const gl = c.getContext('webgl2', { alpha: true, premultipliedAlpha: false, antialias: false, preserveDrawingBuffer: true });
+  await new Promise((ok, no) => effekseer.initRuntime('/rt/effekseer.wasm', ok, no));
+  const ctx = effekseer.createContext();
+  ctx.init(gl, { instanceMaxCount: 4000, squareMaxCount: 20000 });
+  const eff = await new Promise((ok, no) => { const e = ctx.loadEffect(spec.url, spec.scale || 1, () => ok(e), (m, u) => no(new Error('load ' + m + ' ' + u))); });
+  const half = spec.size / 2, cx = spec.cx || 0, cy = spec.cy || 0;
+  ctx.setProjectionOrthographic(spec.size, spec.size, 0.1, 400);
+  ctx.setCameraLookAt(cx, cy, 100, cx, cy, 0, 0, 1, 0);
+  const out = document.createElement('canvas'); out.width = spec.cols * S; out.height = spec.rows * S;
+  const o = out.getContext('2d'), buf = new Uint8Array(S * S * 4), bufW = new Uint8Array(S * S * 4);
+  const read = (r, g, b, dst) => { gl.viewport(0, 0, S, S); gl.clearColor(r, g, b, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); ctx.draw(); gl.readPixels(0, 0, S, S, gl.RGBA, gl.UNSIGNED_BYTE, dst); };
+  const handle = ctx.play(eff, spec.px || 0, spec.py || 0, spec.pz || 0);
+  if (spec.rot) handle.setRotation(spec.rot[0], spec.rot[1], spec.rot[2]);
+  for (let w = 0; w < (spec.warm || 0); w++) ctx.update(1);
+  const stats = [];
+  for (let f = 0; f < spec.frames; f++) {
+    ctx.update(f === 0 && !spec.warm ? 0.0001 : spec.step);
+    read(0, 0, 0, buf); read(1, 1, 1, bufW);
+    const img = o.createImageData(S, S); let sumA = 0;
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+      const i = ((S - 1 - y) * S + x) * 4, j = (y * S + x) * 4;
+      let a = 1 - ((bufW[i] - buf[i]) + (bufW[i + 1] - buf[i + 1]) + (bufW[i + 2] - buf[i + 2])) / (3 * 255);
+      a = Math.max(0, Math.min(1, a));
+      if (spec.matte === 'max') a = Math.max(a, Math.max(buf[i], buf[i + 1], buf[i + 2]) / 255); // never less alpha than the brightest channel
+      const e = Math.min(x, y, S - 1 - x, S - 1 - y), fe = Math.min(1, e / (spec.feather || 12)); // feather the cell border so a halo cut by the frame never shows a hard edge
+      if (fe < 1) { a *= fe; buf[i] *= fe; buf[i + 1] *= fe; buf[i + 2] *= fe; }
+      img.data[j] = buf[i]; img.data[j + 1] = buf[i + 1]; img.data[j + 2] = buf[i + 2]; img.data[j + 3] = Math.round(a * 255); sumA += a;
+    }
+    o.putImageData(img, (f % spec.cols) * S, Math.floor(f / spec.cols) * S);
+    stats.push(+(sumA / (S * S)).toFixed(4));
+  }
+  return { png: out.toDataURL('image/png'), stats };
+};
+</script>
