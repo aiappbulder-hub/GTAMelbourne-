@@ -426,20 +426,28 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
   - **F** gets into your taxi or takes any car in the traffic (walking to the driver's door, the right-hand side,
     from a few metres away), and gets out again. A taken car keeps its own body and paint and stays parked where you
     leave it.
-  - Guns (`js/weapons.js` holds every weapon in one table: numbers, model, HUD icon; `js/combat.js` the hostiles):
-    pistol (**1**), Uzi (**2**), shotgun (**3**), M4 rifle (**4**), rocket launcher (**5**) and fists (**6**). On foot the
-    number keys pick one (in a car they keep their old jobs: modes and cameras; on foot Shift+1-4 switch mode and V cycles cameras), **Tab** (Shift+Tab back), the wheel while
-    aiming, the slot buttons on the weapon panel or the GUN button on touch screens cycle; **G** holsters, **R** reloads.
-    Hold the right mouse button (or **Q**) to aim (crosshair, lock-on), click or **J** (or FIRE on touch) to shoot;
-    without aiming, shots lock on to the nearest person, hostile or car in front. People fall and stay down a while;
-    everyone nearby runs; shot cars flee, then stall.
+  - Guns (`js/weapons.js` holds every weapon in one table: numbers, recoil, model, HUD icon; `js/gun-aim.js` the mouse, the aim
+    and the kick; `js/viewmodel.js` first person; `js/combat.js` the hostiles): pistol (**1**), Uzi (**2**), shotgun (**3**),
+    M4 rifle (**4**), sniper rifle (**5**), rocket launcher (**6**) and fists (**7**). On foot the number keys pick one (in a
+    car they keep their old jobs; on foot Shift+1-4 switch mode), **Tab** (Shift+Tab back), the wheel or the GUN button on touch
+    screens cycle; **G** holsters, **R** reloads.
+    - **The mouse**: a click takes it (Esc gives it back, and so does any menu, car or cut scene), and from then on it turns the
+      view, 1:1, gun up or not. Nothing else turns the view: no lock-on. The speed is in the options.
+    - **Shooting**: left click (or **J**, or FIRE) shoots the moment it goes down, along the crosshair. The crosshair's gap is
+      the real cone of fire: wider on the move, in the air and in a spray. Each gun kicks by its own pattern and settles.
+    - **Aiming**: hold the right button (or **Q**; AIM on touch screens) for the sights: closer, tighter, slower on your feet.
+      The sniper rifle has a scope with two powers (the wheel). The mouse slows with the zoom.
+    - **V** switches between over the shoulder and first person (remembered); Shift+V steps through the other cameras.
+    - On a gamepad: right stick looks, LT aims, RT shoots, X reloads. On touch only, a gentle magnet of about 3 degrees.
+    - People fall and stay down a while; everyone nearby runs; shot cars flee, then stall.
+    - Sniper rifle: 115 a shot, 400 m, dead on through the scope and hopeless without it, 5 rounds, a slow bolt.
     - Pistol: accurate, 34 a shot, 12 rounds. Uzi: automatic, 16 a shot, wide spread, 32 rounds. Shotgun: eight pellets
-      of 15, deadly inside 8 m and useless past 26, 6 shells, slow pump. M4: automatic and accurate, 26 a shot, 90 m,
+      of 15, deadly inside 8 m and useless past 26, 6 shells, slow pump. M4: automatic and accurate, 26 a shot, 150 m,
       30 rounds. Rocket launcher: one rocket, 42 m/s, 2.6 s to reload; the blast (9 m) kills people and wrecks cars in
       range, hurts hostiles and, close up, you. Fists: a punch for 24 (two punches put an ordinary person down).
-    - Drawing a weapon takes 0.3 s (it rises from the hip and the arms come up) with a click; the panel shows the six
+    - Drawing a weapon takes 0.3 s (it rises from the hip and the arms come up) with a click; the panel shows the seven
       slots, the icon, the name and the ammo and changes the moment you switch.
-  - **Bloom, headshots, shield** (ideas from tranek/GASShooter, MIT): held fire widens the spread (`bloom`/`aimMod` per weapon in `js/weapons.js`; the crosshair widens too, and it fades in ~0.4 s); a bullet through a hostile's head does x1.5 (gold marker, HEADSHOT); the player has a 50 point blue shield above the health bar that soaks hits first and refills ~4 s after the last one (`tools/melbourne/test-gunplay.cjs`).
+  - **Bloom, headshots, shield** (ideas from tranek/GASShooter, MIT): held fire widens the spread (`bloom`/`aimMod` per weapon in `js/weapons.js`; the crosshair widens too, and it fades in ~0.4 s); a bullet through a head kills (gold marker, HEADSHOT); the player has a 50 point blue shield above the health bar that soaks hits first and refills ~4 s after the last one (`tools/melbourne/test-gunplay.cjs`).
   - **Hostiles shoot back** (`js/combat.js`): the Nomads of *Westside Bikies* (3, pistols and an Uzi) and *Tobacco Wars*
     (3 at the warehouse, Uzi, shotgun, pistol) are armed people who spawn round you when the step starts, and *Harbour
     Run* has 3 waiting at the boat (Uzi, pistol, M4) who open up as you come within 110 m. A hostile stands about until you
@@ -522,7 +530,7 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
   - Fingers (Ara and Rocketbox rigs, frames worked out from the bind pose): three wrapped round the grip and the trigger
     finger along the trigger; the other hand round the first or under the fore-end; free hands slightly curled, closing to
     loose fists as a run quickens; fists for the fists.
-  - The raise eases over ~0.2 s, the aim follows the camera with a little lag (and the torso turns to it while the body
+  - The raise eases over ~0.2 s, the player's aim is the view's own, the gun hung off steadied shoulders so a stride does not shake it (and the torso turns to it while the body
     catches up), the recoil is a spring (a kick into the wrists and shoulders, a small overshoot back), and an aimed gun
     sways with the breath. Reloads take the gun to the chest and the left hand to the belt and back.
   - Shots flash from the muzzle; a hostile's from his.
