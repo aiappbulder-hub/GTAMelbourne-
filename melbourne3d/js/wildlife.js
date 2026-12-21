@@ -219,7 +219,7 @@ const SPECIES = [
       ell(0.032, 0.05, 0.012, 0.042, 0.25, 0.145, 0x8c8a86, 7, 6), ell(0.022, 0.036, 0.008, 0.042, 0.25, 0.155, 0xe0aaa4, 6, 5), ell(0.032, 0.05, 0.012, -0.042, 0.25, 0.145, 0x8c8a86, 7, 6), ell(0.022, 0.036, 0.008, -0.042, 0.25, 0.155, 0xe0aaa4, 6, 5),
       ell(0.034, 0.034, 0.05, 0, 0.12, -0.18, 0x6e6a66, 7, 6), ell(0.036, 0.036, 0.06, 0, 0.1, -0.25, 0x2c2826, 7, 6), ell(0.038, 0.038, 0.06, 0, 0.09, -0.34, 0x24201f, 7, 6), ell(0.04, 0.04, 0.06, 0, 0.1, -0.43, 0x1d1a19, 7, 6),
       ell(0.042, 0.042, 0.05, 0, 0.14, -0.5, 0x1a1817, 7, 6), ell(0.04, 0.04, 0.045, 0, 0.2, -0.53, 0x1a1817, 7, 6), ell(0.034, 0.034, 0.04, 0, 0.26, -0.5, 0x151312, 7, 6),
-      ell(0.03, 0.04, 0.04, 0.07, 0.04, 0.11, 0x6f6c68, 6, 5), ell(0.03, 0.04, 0.04, -0.07, 0.04, 0.11, 0x6f6c68, 6, 5), ell(0.034, 0.045, 0.05, 0.075, 0.04, -0.1, 0x6f6c68, 6, 5), ell(0.034, 0.045, 0.05, -0.075, 0.04, -0.1, 0x6f6c68, 6, 5)]),
+      ell(0.02, 0.03, 0.03, 0.07, 0.03, 0.11, 0x8a8782, 6, 5), ell(0.02, 0.03, 0.03, -0.07, 0.03, 0.11, 0x8a8782, 6, 5), ell(0.024, 0.035, 0.04, 0.075, 0.03, -0.1, 0x8a8782, 6, 5), ell(0.024, 0.035, 0.04, -0.075, 0.03, -0.1, 0x8a8782, 6, 5)]),
     eyes: () => mergeGeometries([ell(0.016, 0.016, 0.012, 0.03, 0.205, 0.205, 0xffd878, 6, 4), ell(0.016, 0.016, 0.012, -0.03, 0.205, 0.205, 0xffd878, 6, 4)]) },
   { id: 'bat', w: 0.07, shoulder: [0.04, 0.0, 0.05], flap: 3.4, speed: 8,
     wing: { hs: 0.5, c0: 0.2, c1: 0.05, sw: 0.1, cols: [0x2a211c, 0x1b1714, 0x100e0d, 0x1b1714, 0x241c18] },
@@ -253,7 +253,7 @@ export function createWildlife({ scene, controllerManager: cm, cameraSystem, lig
   const root = new THREE.Group(); root.name = 'wildlife'; scene.add(root);
   const bodyMat = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.9 });
   const wingMat = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide });
-  const possumMat = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.95, emissive: new THREE.Color(0x2b2b30) }); // (a faint lift so the grey fur reads at night)
+  const possumMat = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.95, emissive: new THREE.Color(0x585a60) }); // (a faint lift so the grey fur reads at night)
   const eyeMat = new THREE.MeshBasicNodeMaterial({ color: 0xffe9a0 });
   const weightSum = SPECIES.reduce((s, d) => s + d.w, 0);
   const sp = SPECIES.map((d, k) => {
