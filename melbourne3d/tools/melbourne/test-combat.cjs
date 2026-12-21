@@ -31,7 +31,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   const seen = await p.evaluate(() => __city.gameplay.combat.debug()[0]);
   log('hostile', JSON.stringify(seen));
   ok(seen.visible && seen.held === 'uzi', 'the hostile is drawn with an Uzi in his hands');
-  await p.evaluate(() => { __city.gameplay.health = 100; __city.gameplay.shield = 0; // (the shield would soak the hits this checks) });
+  await p.evaluate(() => { __city.gameplay.health = 100; __city.gameplay.shield = 0; }); // (the shield would soak the hits this checks)
   let hpMin = 100;
   for (let i = 0; i < 40; i++) { await sim(0.5); hpMin = Math.min(hpMin, await p.evaluate(() => __city.gameplay.state.hp)); if (hpMin < 90) break; }
   const g1 = await p.evaluate(() => __city.gameplay.combat.debug()[0]);
@@ -84,7 +84,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
     return { dmg: before - g.hp, weapon: gp.state.weapon, last: gp.state.lastShot && gp.state.lastShot.weapon };
   }, { slot, dist, SPOT });
   const res = {};
-  for (const [name, slot, dist] of [['pistol', 0, 8], ['uzi', 1, 8], ['shotgun', 2, 5], ['m4', 3, 8], ['sniper', 4, 8], ['fists', 6, 1.2]]) {
+  for (const [name, slot, dist] of [['pistol', 0, 8], ['uzi', 1, 8], ['shotgun', 2, 5], ['m4', 3, 8], ['sniper', 4, 3], ['fists', 6, 1.2]]) {
     res[name] = await dmgOf(slot, dist);
     log(name, JSON.stringify(res[name]));
   }

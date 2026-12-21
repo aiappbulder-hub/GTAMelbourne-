@@ -37,10 +37,10 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   await move(-300, 0); await frames(2); a = await st();
   ok(near(a.yaw, c.yaw + 300 * c.sens, 0.003), 'a fast flick isn\'t cut short');
   await frames(12); c = await st(); ok(near(a.yaw, c.yaw, 1e-6) && a.pitch === c.pitch, 'with the mouse still, nothing turns it');
-  await p.mouse.down(); c = await st(); await p.mouse.up();
+  const pre = await st(); await p.mouse.down(); c = await st(); await p.mouse.up();
   ok(c.ammo === 11, 'the shot goes the moment the button goes down');
   { const s = c.shot, o = s.cross.o, d = s.cross.d, v = [s.x - o[0], s.y - o[1], s.z - o[2]], L = Math.hypot(...v), off = Math.acos(Math.min(1, (v[0] * d[0] + v[1] * d[1] + v[2] * d[2]) / L)); log('shot', s.kind, 'off by', off.toFixed(4), 'spread', s.spread.toFixed(4)); ok(off <= s.spread * 1.1 + 0.02, 'it lands under the crosshair'); }
-  await frames(30); a = await st(); ok(near(a.yaw, c.yaw, 0.002) && Math.abs(a.pitch - c.pitch) < 0.003, 'the recoil settles back');
+  await frames(30); a = await st(); ok(near(a.yaw, pre.yaw, 0.002) && Math.abs(a.pitch - pre.pitch) < 0.003, 'the recoil settles back');
   // held fire, stepped by hand at 60 a second (this machine draws too few frames)
   await p.evaluate(() => __city.gameplay.selectSlot(3)); await step(40);
   a = await st();
