@@ -27,12 +27,12 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
     const T = __city.trains;
     const start = new Map(T.debug().trains.map((t) => [t.route + '|' + Math.round(t.s / 1e5), t]));
     const first = T.trains.filter((t) => t.active).map((t) => ({ t, s: t.s, r: t.route }));
-    for (let i = 0; i < 300; i++) T.update(0.1, null, { x: 1e5, z: 1e5 });
+    for (let i = 0; i < 300; i++) T.update(0.1, null, __city.cameraSystem.camera.position);
     const mv0 = first.filter((f) => f.t.active && f.t.route === f.r && Math.abs(f.t.s - f.s) > 100).length;
     let maxGap = 0, stops = [], moved = 0, curved = 0;
-    for (let i = 0; i < 4800; i++) {
-      T.update(0.1, null, { x: 1e5, z: 1e5 });
-      if (i % 10 === 0) for (const t of T.debug().trains) {
+    for (let i = 0; i < 3600; i++) {
+      T.update(0.1, null, __city.cameraSystem.camera.position);
+      if (i % 20 === 0) for (const t of T.debug().trains) {
         if (t.cars === 6) maxGap = Math.max(maxGap, t.maxGap);
         if (t.stopped && t.dwell > 25 && t.at !== null) stops.push({ at: t.at, x: t.x, z: t.z, route: t.route });
       }
@@ -48,36 +48,29 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   const shot = (name) => p.screenshot({ path: `${SHOTS}/${name}.png` });
   await p.waitForFunction(() => !/Compiling|Loading/i.test(document.body.innerText.slice(0, 600)) , null, { timeout: 300000 }).catch(() => {});
   await p.waitForTimeout(5000);
-  const frame = await p.evaluate((mode) => {
+  await p.evaluate(() => { try { __city.weather.set('midday'); } catch (e) {} document.querySelector('[data-time="midday"]')?.click(); __city.gameplay.leaveCarNow(); });
+  // hold a train still for each picture: one at grade (a station if there is one), one up on a viaduct or bridge
+  const pick = (want) => p.evaluate((want) => {
     const T = __city.trains; T.setClock(12);
-    for (let i = 0; i < 300; i++) T.update(0.1, null, { x: 1e5, z: 1e5 });
-    const ds = T.debug().trains.filter((t) => t.cars === 6);
-    ds.sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z));
-    const t = ds[0];
-    for (const q of T.trains) if (q.active && Math.abs(q.cars[3].x - t.x) < 1) { q.dwell = 600; q.v = 0; } // hold it still for the picture
-    __city.weather.set('midday');
-    __city.gameplay.leaveCarNow();
+    for (let i = 0; i < 300; i++) T.update(0.1, null, __city.cameraSystem.camera.position);
+    const ds = T.debug().trains.filter((t) => t.cars === 6 && (want === 'high' ? t.elev > 3 : t.elev < 1.5));
+    const t = ds.find((q) => q.stopped) || ds[0] || T.debug().trains[0];
+    for (const q of T.trains) if (q.active && Math.abs(q.cars[3].x - t.x) < 1 && Math.abs(q.cars[3].z - t.z) < 1) { q.dwell = 900; q.v = 0; }
     return t;
-  });
-  log('train for shot', JSON.stringify(frame));
-  if (frame) {
-    await p.evaluate((t) => {
-      // stand 45 m to the side of the middle of the train, looking at it
+  }, want);
+  const view = async (t, name, dist, up) => {
+    await p.evaluate(([t, dist, up]) => {
       const fx = Math.sin(t.yaw), fz = Math.cos(t.yaw);
-      const sx = t.x + fz * 40, sz = t.z - fx * 40;
+      const sx = t.x + fz * dist + fx * 8, sz = t.z - fx * dist + fz * 8;
       __city.teleportTo(sx, sz, Math.atan2(t.x - sx, t.z - sz));
-    }, frame);
-    await p.waitForTimeout(4000);
-    await shot('train-1');
-    // a second view: 28 m ahead of the head, from the other side and higher
-    await p.evaluate((t) => {
-      const fx = Math.sin(t.yaw), fz = Math.cos(t.yaw);
-      const sx = t.headX + fx * 55 - fz * 12, sz = t.headZ + fz * 55 + fx * 12;
-      __city.teleportTo(sx, sz, Math.atan2(t.headX - sx, t.headZ - sz));
-    }, frame);
-    await p.waitForTimeout(4000);
-    await shot('train-2');
-  }
+    }, [t, dist, up]);
+    await p.waitForTimeout(6000);
+    await p.screenshot({ path: `${SHOTS}/${name}.png` });
+  };
+  const t1 = await pick('low'); log('shot 1', JSON.stringify({ route: t1.route, stopped: t1.stopped, at: t1.at, elev: t1.elev }));
+  await view(t1, 'train-1', 42);
+  const t2 = await pick('high'); log('shot 2', JSON.stringify({ route: t2.route, elev: t2.elev }));
+  await view(t2, 'train-2', 55);
   ok(errs.length === 0, `no page errors ${errs.slice(0, 3).join(' ; ')}`);
   await b.close();
 })();

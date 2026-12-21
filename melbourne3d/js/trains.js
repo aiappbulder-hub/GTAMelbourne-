@@ -47,6 +47,36 @@ class Route {
     this.count = 0; this.target = 0; this.hw = 0;
     this.T = this.length / 14 + this.stops.length * (DWELL + 25);
   }
+  /** The rail's height every 2 m: the bridges' decks and embankments where there are some, bridged across the gaps between
+   *  them (a viaduct runs on between the streets it crosses), else the ground; never steeper than 1 in 5 */
+  buildProfile(bed, ground) {
+    const n = Math.floor(this.length / 2) + 2, y = new Float32Array(n), has = new Uint8Array(n);
+    const q = new THREE.Vector2();
+    for (let i = 0; i < n; i++) {
+      this.sample(i * 2, q);
+      const b = bed(q.x, q.y);
+      has[i] = b !== null ? 1 : 0;
+      y[i] = b !== null ? b + 0.16 : ground(q.x, q.y) + RAIL_LIFT;
+    }
+    for (let i = 0; i < n; i++) { // gaps between two bed stretches: straight across when the bed is well over the ground
+      if (has[i]) continue;
+      let j = i; while (j < n && !has[j]) j++;
+      if (i > 0 && j < n && j - i < 220) {
+        const y0 = y[i - 1], y1 = y[j], g0 = y[i], g1 = y[j - 1];
+        if (y0 - g0 > 1.5 && y1 - g1 > 1.5) for (let k = i; k < j; k++) y[k] = y0 + ((y1 - y0) * (k - i + 1)) / (j - i + 1);
+      }
+      i = j;
+    }
+    for (let pass = 0; pass < 2; pass++) { // (a ramp no steeper than 1 in 5: the lower side is lifted)
+      for (let i = 1; i < n; i++) y[i] = Math.max(y[i], y[i - 1] - 0.4);
+      for (let i = n - 2; i >= 0; i--) y[i] = Math.max(y[i], y[i + 1] - 0.4);
+    }
+    this.prof = y;
+  }
+  yAt(s) {
+    const f = Math.max(0, Math.min(this.prof.length - 1.001, s / 2)), i = Math.floor(f);
+    return this.prof[i] + (this.prof[i + 1] - this.prof[i]) * (f - i);
+  }
   sample(s, out) {
     s = Math.max(0, Math.min(this.length, s));
     let lo = 0, hi = this.cum.length - 1;
@@ -57,36 +87,43 @@ class Route {
 }
 
 function buildTracks(group, routes, bed) {
-  const rails = [], ballast = [];
+  const rails = [], ballast = [], eRails = [], eBallast = [];
   for (const r of routes) {
     const P = r.pts;
     for (let i = 0; i + 1 < P.length; i++) {
       const a = P[i], b = P[i + 1];
       const mx = (a.x + b.x) / 2, mz = (a.y + b.y) / 2;
       if (bed(mx, mz) !== null) continue; // (the bridge draws its own)
+      const ym = r.yAt(r.cum[i]) - RAIL_LIFT;
+      const elevated = ym - terrainHeight(mx, mz) > 1.2; // a viaduct between two bridges: drawn at the rail's own height
       const dx = b.x - a.x, dz = b.y - a.y, L = Math.hypot(dx, dz);
       if (L < 0.05) continue;
       const nx = -dz / L, nz = dx / L;
-      const strip = (o0, o1, y, out) => out.push(a.x + nx * o0, y, a.y + nz * o0, b.x + nx * o1, y, b.y + nz * o1, b.x + nx * o0, y, b.y + nz * o0,
-        a.x + nx * o0, y, a.y + nz * o0, a.x + nx * o1, y, a.y + nz * o1, b.x + nx * o1, y, b.y + nz * o1);
+      const ya = r.yAt(r.cum[i]) - RAIL_LIFT + 0.03, yb = r.yAt(r.cum[i + 1]) - RAIL_LIFT + 0.03;
+      const strip = (o0, o1, lift, out) => out.push(a.x + nx * o0, ya + lift, a.y + nz * o0, b.x + nx * o1, yb + lift, b.y + nz * o1, b.x + nx * o0, yb + lift, b.y + nz * o0,
+        a.x + nx * o0, ya + lift, a.y + nz * o0, a.x + nx * o1, ya + lift, a.y + nz * o1, b.x + nx * o1, yb + lift, b.y + nz * o1);
+      if (elevated) { strip(-1.9, 1.9, 0, eBallast); for (const sd of [-GAUGE / 2, GAUGE / 2]) strip(sd - RAIL_W / 2, sd + RAIL_W / 2, 0.1, eRails); continue; }
       strip(-1.9, 1.9, 0, ballast);
       for (const sd of [-GAUGE / 2, GAUGE / 2]) strip(sd - RAIL_W / 2, sd + RAIL_W / 2, 0, rails);
     }
   }
-  const mk = (arr, color, lift, metal, name) => {
+  // (the grounded strips are flat at y = 0 and draped on the terrain; the elevated ones keep the height they were given)
+  for (const arr of [ballast, rails]) for (let i = 1; i < arr.length; i += 3) arr[i] = 0;
+  const mk = (arr, color, lift, metal, name, drape = true) => {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3));
     g.computeVertexNormals();
     const n = g.attributes.normal;
     for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 1, 0);
-    drapeGeometry(g, { maxEdge: 6, lift });
+    if (drape) drapeGeometry(g, { maxEdge: 6, lift });
     const m = new THREE.Mesh(g, new THREE.MeshStandardNodeMaterial({ color, metalness: metal, roughness: metal ? 0.32 : 0.95 }));
     m.receiveShadow = true; m.name = name;
     group.add(m);
   };
   mk(ballast, 0x5d5a55, 0.05, 0, 'TrainBallast');
   mk(rails, 0x8d9094, 0.12, 0.85, 'TrainRails');
-  return { rails: rails.length / 18 };
+  if (eBallast.length) { mk(eBallast, 0x5d5a55, 0, 0, 'TrainViaductBallast', false); mk(eRails, 0x8d9094, 0, 0.85, 'TrainViaductRails', false); }
+  return { rails: (rails.length + eRails.length) / 18 };
 }
 
 async function loadParts(name) {
@@ -122,6 +159,7 @@ export async function createTrainSystem(scene, { railBedHeight = null } = {}) {
   scene.add(group);
   const bed = railBedHeight || (() => null);
   const routes = TRAIN_ROUTES.map((r, i) => new Route(r, i)).filter((r) => r.length > 500);
+  for (const r of routes) r.buildProfile(bed, terrainHeight);
   const tracks = buildTracks(group, routes, bed);
   let cabParts = [], midParts = [];
   try { [cabParts, midParts] = await Promise.all([loadParts('train_cab'), loadParts('train_mid')]); } catch (e) { console.warn('[trains] model failed to load', e); }
@@ -171,7 +209,6 @@ export async function createTrainSystem(scene, { railBedHeight = null } = {}) {
   }
   function retire(t) { if (t.route) t.route.count--; t.active = false; t.route = null; for (const c of t.cars) { c.on = false; c.m = null; } }
   const P = new THREE.Vector2(), A = new THREE.Vector2(), B = new THREE.Vector2();
-  function railY(x, z) { const b = bed(x, z); return b !== null ? b + 0.16 : terrainHeight(x, z) + RAIL_LIFT; }
   function place(t) {
     const r = t.route;
     for (let k = 0; k < N_CARS; k++) {
@@ -179,7 +216,7 @@ export async function createTrainSystem(scene, { railBedHeight = null } = {}) {
       c.on = sc > BOGIE && sc < r.length - BOGIE;
       if (!c.on) { c.m = null; continue; }
       r.sample(sc + BOGIE, A); r.sample(sc - BOGIE, B);
-      const yF = railY(A.x, A.y), yR = railY(B.x, B.y);
+      const yF = r.yAt(sc + BOGIE), yR = r.yAt(sc - BOGIE);
       const yaw = Math.atan2(A.x - B.x, A.y - B.y);
       const d = Math.hypot(A.x - B.x, A.y - B.y) || 1;
       const flip = k === N_CARS - 1 ? Math.PI : 0; // the rear cab faces backwards
@@ -398,7 +435,7 @@ export async function createTrainSystem(scene, { railBedHeight = null } = {}) {
         const mid = cars[Math.floor(cars.length / 2)];
         return { route: t.route.name, line: t.route.line, s: t.s, len: t.route.length, v: t.v, dwell: t.dwell, stopped: t.dwell > 0,
           at: t.dwell > 0 ? t.route.stops[t.stop - 1]?.name ?? '' : null, cars: cars.length, maxGap,
-          x: mid ? mid.x : null, z: mid ? mid.z : null, headX: t.cars[0].x, headZ: t.cars[0].z, yaw: t.cars[0].yaw, y: t.cars[0].y };
+          x: mid ? mid.x : null, z: mid ? mid.z : null, elev: t.cars[0].y - terrainHeight(t.cars[0].x, t.cars[0].z), headX: t.cars[0].x, headZ: t.cars[0].z, yaw: t.cars[0].yaw, y: t.cars[0].y };
       }),
       routeStops: routes.map((r) => ({ name: r.name, stops: r.stops.map((q) => ({ name: q.name, s: q.s })) }))
     };
