@@ -342,9 +342,10 @@ const NYC_LANDMARKS = [
   ['shrine', 'Shrine of Remembrance', 'Shrine', 'Shrine of Remembrance'],
   ['youngjackson', 'Young & Jackson', 'Young & Jackson', 'Young and Jackson'],
   ['musicbowl', 'Sidney Myer Music Bowl', 'Music Bowl', 'Sidney Myer Music Bowl'],
-  ['star', 'Melbourne Star', 'Melbourne Star', 'Melbourne Star']
+  ['star', 'Melbourne Star', 'Melbourne Star', 'Melbourne Star'],
+  ['policehq', 'Russell Street Police HQ', 'Police HQ', 'Russell Street Police HQ']
 ].map(([id, name, short, osm]) => {
-  const s = site(osm, id === 'musicbowl' ? { x: 390, z: 1006 } : { x: 0, z: 0 }); // (the Bowl's lot is a park, js/music-bowl.js)
+  const s = site(osm, id === 'musicbowl' ? { x: 390, z: 1006 } : id === 'policehq' ? { x: 261.5, z: -743 } : { x: 0, z: 0 }); // (the Bowl's lot is a park, js/music-bowl.js)
   return { id, name, short, x: s.x, z: s.z, district: DISTRICT_NAMES[districtAt(s.x, s.z)] };
 });
 
@@ -358,6 +359,7 @@ const TELEPORT_LOCATIONS = {
   southerncross: { x: spencer + 3.6, z: zOf('Collins Street') - 40, heading: Math.PI, name: 'Southern Cross Station', sub: 'Spencer St · CBD' },
   parliament: { x: spring - 3.6, z: zOf('Bourke Street') + 30, heading: Math.PI, name: 'Parliament House', sub: 'Spring St · CBD' },
   latrobe: { x: swan + 3.6, z: zOf('La Trobe Street') + 40, heading: Math.PI, name: 'State Library', sub: 'Swanston St · La Trobe St' },
+  policehq: { x: 261.5, z: -704, heading: Math.PI, name: 'Police HQ', sub: 'Russell St · La Trobe St' },
   albertpark: { x: -1340.5, z: 2716.9, heading: Math.PI, name: 'Albert Park', sub: 'The Grand Prix pits · Aughtie Dr' },
   shrine: { x: -109.8, z: 1648.2, heading: 0, name: 'Shrine of Remembrance', sub: 'St Kilda Rd · Kings Domain' },
   crown: { x: -872.1, z: 494.2, heading: 0.24, name: 'Crown Casino', sub: 'The Southbank promenade · walk in at the doors' },

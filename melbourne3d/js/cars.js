@@ -1650,7 +1650,7 @@ function createLoftedCarMaterial(spec, fixedColorHex = null) {
             // Victoria Police: a blue and white chequered (Sillitoe tartan) band along the doors, blue lettering above
             const band2 = band(p.y.sub(0.57), 0.085, fwY).mul(along);
             const cells = sin(p.z.mul(22.0)).mul(sin(p.y.sub(0.57).mul(37.0).add(1.5708)));
-            const chequer = mix(float(0.5), step(0.0, cells), fadeFine(max(fwZ, fwY)));
+            const chequer = mix(float(0.5), step(0.0, cells), fadeMed(max(fwZ, fwY)));
             bCol.assign(mix(bCol, mix(color(0xf4f6f8), color(0x10326e), chequer), band2.mul(polMask)));
             bCol.assign(mix(bCol, color(0x10326e), decalMask.mul(polMask)));
           } else {

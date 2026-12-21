@@ -1195,6 +1195,8 @@ export function createCast({ scene, controllerManager }) {
       a.vh = o.heading;
       place(a, o.x, o.y, o.z, o.heading, dt, false);
       tickActor(a, dt);
+      if (o.mantle || a.poseMantle) bodyLayer(a, { mantle: o.mantle || null }); // (sliding over a bonnet; once more after it, to put the bones back)
+      a.poseMantle = !!o.mantle;
       faceLife(a, dt);
       a.group.updateMatrixWorld(true);
       for (const r of [].concat(o.reach || [])) if (r.w > 0.01) reachArm(a, r, Math.min(1, r.w)); // (one hand, or both)

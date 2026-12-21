@@ -4,6 +4,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { LANDMARK_SITES } from './city-config.js';
 import { terrainRange } from './terrain.js';
 import { buildFormaLandmarks } from './forma-landmarks.js';
+import { buildPoliceHQ } from './police-hq.js';
 
 // Melbourne's landmarks: the old game's Blender models (models/landmarks/*.json, made by tools/make_landmarks.py)
 // stood on their real sites (js/melbourne-geodata.js `landmarks`, from OpenStreetMap). The models were built in the old
@@ -70,6 +71,7 @@ export async function buildMelbourneLandmarks(scene) {
     colliders.push({ minX: s.x - hx, maxX: s.x + hx, minZ: s.z - hz, maxZ: s.z + hz, minY: lo - 3, groundY: lo - 3, maxY: base + height, landmark: id });
   })]);
   console.info(`[landmarks] ${group.children.length} Melbourne landmarks placed`);
+  buildPoliceHQ(group, colliders); // Russell St: js/police-hq.js
   return { group, colliders };
 }
 
