@@ -1,4 +1,5 @@
 import { sharedAudioContext } from './audio-context.js';
+import { createCarFire } from './car-fire.js';
 import * as THREE from 'three/webgpu';
 import { ALBERT_PARK, OPEN_PARK_LAWN_Y } from './race-track.js';
 import { createCarSounds } from './car-sounds.js';
@@ -512,7 +513,9 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
   // instant: straight out on to the footpath (a mission taking over); otherwise the player is shown climbing out of the
   // seat (the mode changes at once all the same: only the drawing catches up)
   function exitCar(instant = false) {
-    if (Math.abs(car.speed) > 9) { missionSystem?.sub?.('Slow down before you get out.', 1.5); return; }
+    const burning = [...carSubs.values()].some((c) => c.stage === 2 && playerInside(c));
+    if (Math.abs(car.speed) > 9 && !burning) { missionSystem?.sub?.('Slow down before you get out.', 1.5); return; }
+    if (burning) car.speed = 0;
     const d = doorOf(car.position.x, car.position.z, car.heading, 1.6);
     const h = car.heading, seat = besideCar({ x: car.position.x, z: car.position.z, h }, 0.05, 0.38);
     if (riding !== 'taxi') {
@@ -629,7 +632,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     // nearer: F beside Davo's car must not carjack whoever is driving by)
     const rank = (r) => r.dist + (r.kind === 'traffic' ? 3.5 : 0);
     const consider = (r) => { if (!best || rank(r) < rank(best)) best = r; };
-    if (ownTaxiParked()) {
+    if (ownTaxiParked() && !taxiWreck) {
       const t = taxiClone || car;
       const h = taxiClone ? taxiClone.rotation.y : car.heading;
       const d = doorOf(t.position.x, t.position.z, h);
@@ -647,7 +650,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     const bk = api.bikeSource?.near(p.x, p.z, WALK_REACH);
     if (bk) consider({ kind: 'bikie', bk, door: { x: bk.x, z: bk.z }, dist: Math.hypot(bk.x - p.x, bk.z - p.z) });
     const v = trafficSystem.nearestCar(p.x, p.z, WALK_REACH + 3);
-    if (v) {
+    if (v && !v.burnt) {
       const d = doorOf(v.x, v.z, v.yaw);
       consider({ kind: 'traffic', v, door: d, dist: Math.hypot(d.x - p.x, d.z - p.z) });
     }
@@ -1396,12 +1399,16 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
         hitKind = hitKind || 'car';
         if (w.pellets === 1 || !shotAt.has(hit.v)) trafficSystem.shootCar(hit.v);
         shotAt.add(hit.v);
+        hurtCar('traffic', hit.v, w.dmg, false, 0, true);
         api.carHit?.({ v: hit.v, x: hit.x, y: hit.y, z: hit.z });
       } else if (hit.kind === 'pcar') {
         hitKind = hitKind || 'car';
+        hurtCar('police', hit.p, w.dmg, false, 0, true);
         api.carHit?.({ root: hit.p.root, pos: hit.p.position, heading: hit.p.heading, p: hit.p, x: hit.x, y: hit.y, z: hit.z });
       } else if (hit.kind === 'owncar') {
         hitKind = hitKind || 'car';
+        const src = hit.sb.src;
+        if (src === 'sports') hurtCar('own', sports, w.dmg, false, 0, true); else if (src === 'taxi') hurtCar('own', taxiKey, w.dmg, false, 0, true); else if (src) hurtCar('shown', src, w.dmg, false, 0, true);
         const root = sports.mesh && sports.mesh.parent && sports.mesh.visible ? sports.mesh : taxiClone;
         if (root) api.carHit?.({ root, pos: { x: hit.sb.x, z: hit.sb.z }, heading: hit.sb.yaw, own: true, x: hit.x, y: hit.y, z: hit.z });
       }
@@ -1512,7 +1519,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
   });
   let fireNext = 0, scorchNext = 0;
   const blastLog = []; // for checks: the blasts so far
-  function explode(x, y, z, b) {
+  function explode(x, y, z, b, src = null) {
     const f = fireballs[fireNext++ % fireballs.length];
     f.position.set(x, y + 0.4, z);
     f.visible = true;
@@ -1524,17 +1531,14 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     sc.visible = true;
     sc.userData.t = 9;
     bang('boom', Math.hypot(person.position.x - x, person.position.z - z));
+    shakeAmt = Math.max(shakeAmt, 0.9 * Math.max(0, 1 - Math.hypot(cm.getActiveEntity().position.x - x, cm.getActiveEntity().position.z - z) / 70));
     const R = b.r;
     let kills = 0;
     for (const q of trafficSystem.peds) {
       if (!q.placed || q.dead) continue;
       if (Math.hypot(q.x - x, q.z - z) < R * 0.8) { trafficSystem.killPed(q, x, z); kills++; }
     }
-    let cars = 0;
-    for (const v of trafficSystem.cars) {
-      if (v.driven || !(v.edge || v.parked)) continue;
-      if (Math.hypot(v.x - x, v.z - z) < R) { for (let k = 0; k < 8; k++) trafficSystem.shootCar(v); cars++; } // wrecked: it stalls where it is
-    }
+    let cars = blastCars(x, z, R, src);
     combat.blast(x, y, z, R, b.dmg);
     const pd = Math.hypot(person.position.x - x, person.position.z - z);
     if (cm.activeMode === 'person' && pd < R * 0.75) hurtPlayer(b.dmg * 0.55 * (1 - pd / (R * 0.75)), x, z);
@@ -1553,6 +1557,158 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
       if (f.userData.t <= 0) f.visible = false;
     }
     for (const s of scorches) if (s.visible) { s.userData.t -= dt; s.material.opacity = Math.max(0, Math.min(0.55, s.userData.t / 9 * 0.8)); if (s.userData.t <= 0) s.visible = false; }
+  }
+
+  // ------------------------------------------------------------------------------------------------------------------
+  // Car health: bullets and blasts wear every car down (traffic, parked, police, showcase, the player's own). At 50% it smokes from
+  // the bonnet; at 20% it is on fire and burns for BURN_TIME s, then it explodes (explode(): blast, fireball, boom, shake) and leaves a
+  // charred hulk for HULK_LIFE s. A blast near other cars hurts them hard enough to set them off in turn. Rockets destroy at once.
+  // Whoever is in a car that blows up dies: the player has the burn time to get out (F). A traffic driver may bail out at the fire stage.
+  // Smoke and flames are pooled meshes (js/car-fire.js). The reward car (Snake's) can't be destroyed while it waits for the player.
+  // ------------------------------------------------------------------------------------------------------------------
+  const cfx = createCarFire({ scene });
+  const CAR_HP = 220, SMOKE_AT = 0.5, FIRE_AT = 0.2, BURN_TIME = 4, HULK_LIFE = 60;
+  const CAR_BLAST = { r: 8, dmg: 70 };
+  const carSubs = new Map(); // car object -> { kind, o, hp, stage (0 fine, 1 smoking, 2 burning, 3 wrecked), burnT, hulkT }
+  const taxiKey = {};
+  let taxiWreck = 0, bailN = 0, shakeAmt = 0;
+  const blastQ = []; // explosions waiting their turn (a chain reaction goes off car by car)
+  const ownDriven = (o) => cm.activeMode === 'car' && ((o === sports && riding === 'sports') || (o === taxiKey && riding === 'taxi'));
+  function subOf(kind, o) {
+    let s = carSubs.get(o);
+    if (!s) { s = { kind, o, hp: CAR_HP, stage: 0, burnT: 0, hulkT: 0, gen: o.carGen || 0, queued: false, hit: false, puffT: 0, flameT: 0, bailed: false, x: 0, y: 0, z: 0, yaw: 0 }; carSubs.set(o, s); }
+    return s;
+  }
+  function subPos(s) {
+    const o = s.o;
+    if (s.kind === 'traffic') { s.x = o.x; s.z = o.z; s.y = o.gy ?? o.y ?? 0; s.yaw = o.yaw + (o.yawOffset || 0); }
+    else if (s.kind === 'police') { s.x = o.position.x; s.z = o.position.z; s.y = o.position.y; s.yaw = o.heading; }
+    else if (s.kind === 'shown') { s.x = o.x; s.z = o.z; s.y = o.y; s.yaw = o.heading; }
+    else if (ownDriven(o)) { s.x = car.position.x; s.z = car.position.z; s.y = car.position.y; s.yaw = car.heading; }
+    else if (o === sports) { s.x = sports.x; s.z = sports.z; s.y = sports.y; s.yaw = sports.heading; }
+    else if (taxiClone) { s.x = taxiClone.position.x; s.z = taxiClone.position.z; s.y = taxiClone.position.y; s.yaw = taxiClone.rotation.y; }
+    else { s.x = car.position.x; s.z = car.position.z; s.y = car.position.y; s.yaw = car.heading; }
+  }
+  const playerInside = (s) => cm.activeMode === 'car' && (s.kind === 'traffic' ? (s.o.driven || riding === s.o) : s.kind === 'own' && ownDriven(s.o));
+  /** Damage a car. instant: destroyed (after `delay` s); byPlayer: the player did it (a crime, once per car) */
+  function hurtCar(kind, o, dmg, instant = false, delay = 0, byPlayer = false) {
+    if (!o) return;
+    if (kind === 'shown' && o.def?.id === 'skyline-snake') return; // (the reward is safe until it is taken)
+    if (kind === 'traffic' && o.burnt) return;
+    const s = subOf(kind, o);
+    if (s.stage >= 3 || s.queued) return;
+    subPos(s);
+    if (!s.hit && byPlayer && kind !== 'police') { s.hit = true; wanted?.crime('hit', s.x, s.z); } // (shooting someone's car: a crime)
+    s.hp -= dmg;
+    if (instant) { s.hp = -1; if (delay <= 0) { detonate(s); } else { s.queued = true; blastQ.push({ t: delay, s }); } return; }
+    const f = s.hp / CAR_HP;
+    if (s.stage < 1 && f <= SMOKE_AT) s.stage = 1;
+    if (s.stage < 2 && (f <= FIRE_AT || s.hp <= 0)) ignite(s);
+  }
+  function ignite(s) {
+    s.stage = 2; s.burnT = 0;
+    const o = s.o;
+    if (s.kind === 'traffic' && !o.driven) {
+      if ((o.edge || o.hasDriver) && !s.bailed) { // the driver bails out
+        s.bailed = true;
+        try { carjack.spawnVictim(o, { x: o.x, z: o.z, h: o.yaw }, { key: 'bail:' + (++bailN) }); } catch { /* no cast */ }
+      }
+      o.hits = 7; trafficSystem.shootCar(o); // (stalls where it stands)
+      o.edge = null; o.parked = true; o.speed = 0; o.acc = 0;
+    }
+    if (playerInside(s)) missionSystem?.sub?.('The car is on fire! Get out (F)!', 3);
+  }
+  function detonate(s) {
+    if (s.stage >= 3 && s.done) return;
+    subPos(s);
+    s.stage = 3; s.hulkT = HULK_LIFE; s.queued = false; s.done = true;
+    const o = s.o, inside = playerInside(s);
+    explode(s.x, s.y + 0.6, s.z, CAR_BLAST, s);
+    const crash = () => { if (inside) hurtPlayer(1e4, s.x, s.z); };
+    if (s.kind === 'traffic') {
+      crash();
+      o.burnt = true; o.paint0 ||= o.paint; o.paint = [0.015, 0.015, 0.016];
+      o.edge = null; o.driven = false; o.parked = true; o.speed = 0; o.acc = 0;
+      if (!s.bailed && !inside) wanted?.crime('kill', s.x, s.z); // (someone died in it)
+    } else if (s.kind === 'police') {
+      if (o.root) cfx.hulk(o.root);
+      o.stop?.();
+      wanted?.crime('cop', s.x, s.z);
+      carSubs.delete(o);
+    } else if (s.kind === 'shown') {
+      cfx.hulk(o.root);
+      dropShown(o.root);
+      if (o.root.parent) o.root.parent.remove(o.root);
+      carSubs.delete(o);
+    } else if (o === sports) {
+      if (sports.mesh) cfx.hulk(sports.mesh);
+      crash();
+      if (sports.mesh) scene.remove(sports.mesh);
+      sports.ready = false;
+      carSubs.delete(o);
+    } else {
+      cfx.hulk(taxiClone || carMesh);
+      crash();
+      if (taxiClone) { scene.remove(taxiClone); taxiClone = null; }
+      carMesh.visible = false;
+      taxiWreck = HULK_LIFE;
+      carSubs.delete(o);
+    }
+  }
+  // the player's own car, shot at (js/combat.js playerCarShot)
+  function hurtPlayersCar(dmg) {
+    if (cm.activeMode !== 'car') return;
+    if (riding === 'sports') hurtCar('own', sports, dmg);
+    else if (riding === 'taxi') hurtCar('own', taxiKey, dmg);
+    else if (riding) hurtCar('traffic', riding, dmg);
+  }
+  // A blast at (x, z): every car inside it. A rocket destroys those close to it at once; the rest, and a car's own blast, hurt
+  // hard enough that the cars alongside catch fire (and go up in their turn)
+  function blastCars(x, z, R, src) {
+    let n = 0;
+    const one = (kind, o, cx, cz) => {
+      if (src && src.o === o) return;
+      const d = Math.hypot(cx - x, cz - z);
+      if (d >= R) return;
+      n++;
+      if (!src && d < R * 0.45) hurtCar(kind, o, 0, true, d * 0.04);
+      else hurtCar(kind, o, (src ? 400 : 300) * (1 - d / R), false, 0, !src);
+    };
+    for (const v of trafficSystem.cars) if (!v.burnt && (v.driven || v.edge || v.parked)) one('traffic', v, v.x, v.z);
+    for (const u of wanted ? wanted.units : []) if (u.p.active && u.p.position) one('police', u.p, u.p.position.x, u.p.position.z);
+    for (const sh of shownCars) one('shown', sh, sh.x, sh.z);
+    if (sports.ready && sports.mesh?.parent) { const dr = ownDriven(sports); one('own', sports, dr ? car.position.x : sports.x, dr ? car.position.z : sports.z); }
+    if (!taxiWreck && (taxiClone || riding === 'taxi' || lastRide === 'taxi')) one('own', taxiKey, taxiClone ? taxiClone.position.x : car.position.x, taxiClone ? taxiClone.position.z : car.position.z);
+    return n;
+  }
+  function stepCars(dt) {
+    for (let i = blastQ.length - 1; i >= 0; i--) { const q = blastQ[i]; q.t -= dt; if (q.t <= 0) { blastQ.splice(i, 1); detonate(q.s); } }
+    for (const s of carSubs.values()) {
+      const o = s.o;
+      if (s.kind === 'traffic' && (o.carGen || 0) !== s.gen) { carSubs.delete(o); continue; } // (recycled into the traffic: whole again)
+      if (s.stage === 3) { // a traffic hulk stays, then is taken off the road
+        s.hulkT -= dt;
+        if (s.hulkT <= 0) { if (!o.driven) { o.parked = false; o.edge = null; o.speed = 0; } carSubs.delete(o); }
+        continue;
+      }
+      if (s.stage < 1) continue;
+      subPos(s);
+      const fx = Math.sin(s.yaw), fz = Math.cos(s.yaw), bx = s.x + fx * 1.3, bz = s.z + fz * 1.3, by = s.y + 0.95;
+      s.puffT -= dt;
+      if (s.puffT <= 0) { s.puffT = s.stage === 2 ? 0.06 : 0.16; cfx.puff(bx, by, bz, s.stage === 2 ? 1.4 : 0.8); }
+      if (s.stage === 2) {
+        s.flameT -= dt;
+        if (s.flameT <= 0) { s.flameT = 0.07; cfx.flame(bx, by - 0.1, bz); }
+        s.burnT += dt;
+        if (s.burnT >= BURN_TIME && !s.queued) detonate(s);
+      }
+    }
+    if (taxiWreck > 0) {
+      taxiWreck -= dt;
+      if (taxiWreck <= 0) { taxiWreck = 0; if (riding === 'taxi' || lastRide === 'taxi') carMesh.visible = true; } // (the taxi is back, whole)
+    }
+    cfx.update(dt);
+    shakeAmt = Math.max(0, shakeAmt - dt * 1.6);
   }
   function switchTo(i) {
     if (i === wi && armed) return;
@@ -1688,7 +1844,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     holdFire: () => !!missionSystem?.busy || document_.contains('cutscene') || document_.contains('cinematic') || document_.contains('in-room') || !!dying || testHooks.calm,
     hurtPlayer,
     // a hostile's bullet that hit the player's car (js/combat.js): the car takes it
-    playerCarShot(h) { const root = api.activeBody?.(); if (root) api.carHit?.({ root, pos: car.position, heading: car.heading, x: h.x, y: h.y, z: h.z }); }
+    playerCarShot(h) { hurtPlayersCar(8); const root = api.activeBody?.(); if (root) api.carHit?.({ root, pos: car.position, heading: car.heading, x: h.x, y: h.y, z: h.z }); }
   };
   // the on-foot AI's paths round buildings (js/navmesh.js: Recast, built lazily round the fight)
   const nav = createNavigation({ cm, scene });
@@ -1933,6 +2089,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     cooldown = Math.max(0, cooldown - dt);
     stepRockets(dt);
     stepBlasts(dt);
+    stepCars(dt);
     if (punchT > 0) punchT = Math.max(0, punchT - dt);
     if (punchPending > 0 && (punchPending -= dt) <= 0) punchLands();
     stepHealth(dt);
@@ -2141,7 +2298,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
       const r = nearestRide();
       if (r && r.kind === 'traffic' && r.dist < 5 && cast) cast.preload([driverModel(r.v)]); // (whoever's driving, ready to be dragged out)
       const q = nearestPed(TALK_REACH);
-      if (r && r.dist < 5) { act = 'enter'; label = r.kind === 'taxi' ? 'Get in your taxi' : r.kind === 'sports' ? `Drive the ${sports.def.name}` : r.kind === 'shown' ? `Drive the ${r.s.def.name}` : 'Take this car'; }
+      if (r && r.dist < 5) { act = 'enter'; label = r.kind === 'taxi' ? 'Get in your taxi' : r.kind === 'sports' ? `Drive the ${sports.def.name}` : r.kind === 'shown' ? `Drive the ${r.s.def.name}` : r.kind === 'bikie' ? 'Take the bike' : 'Take this car'; }
       else if (q && !chat && !streetTalk?.active) { act = 'talk'; label = armed && aimHeld ? 'Rob them' : 'Talk'; if (q.castId) cast?.preload([q.castId]); }
     } else if (cm.activeMode === 'car' && Math.abs(car.speed) < 3) { act = 'exit'; label = 'Get out'; }
     if (elPrompt.dataset.act !== act) {
@@ -2289,17 +2446,20 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     },
     /** The player's parked sports car (or the parked taxi), for the player on foot to bump into */
     sportsBox() {
-      if (riding !== 'sports' && sports.mesh && sports.mesh.visible && sports.mesh.parent) return { x: sports.x, z: sports.z, yaw: sports.heading, halfL: 2.3, halfW: 0.95 };
+      if (riding !== 'sports' && sports.mesh && sports.mesh.visible && sports.mesh.parent) return { x: sports.x, z: sports.z, yaw: sports.heading, halfL: 2.3, halfW: 0.95, src: 'sports' };
       const p = person.position;
       let near = null, nd = Infinity;
       for (const s of shownCars) { const d = Math.hypot(s.x - p.x, s.z - p.z); if (s.root?.parent && d < nd) { nd = d; near = s; } }
-      if (near) return { x: near.x, z: near.z, yaw: near.heading, halfL: 2.4, halfW: 0.98 };
-      if (taxiClone && taxiClone.visible && taxiClone.parent) return { x: taxiClone.position.x, z: taxiClone.position.z, yaw: taxiClone.rotation.y, halfL: 2.25, halfW: 0.92 };
+      if (near) return { x: near.x, z: near.z, yaw: near.heading, halfL: 2.4, halfW: 0.98, src: near };
+      if (taxiClone && taxiClone.visible && taxiClone.parent) return { x: taxiClone.position.x, z: taxiClone.position.z, yaw: taxiClone.rotation.y, halfL: 2.25, halfW: 0.92, src: 'taxi' };
       return null;
     },
     // for scripted checks
     carjack,
     get aimSens() { return aimSens(); },
+    carFire: { hurt: hurtCar, subs: carSubs, cfx, CAR_HP, BURN_TIME, stage: (o) => carSubs.get(o)?.stage ?? 0, hp: (o) => carSubs.get(o)?.hp ?? CAR_HP },
+    /** Camera shake from blasts (js/main.js, after the camera update) */
+    applyShake(cam, dt) { if (shakeAmt < 0.02) return; const a = shakeAmt * 0.35; cam.position.x += (Math.random() - 0.5) * a; cam.position.y += (Math.random() - 0.5) * a; cam.position.z += (Math.random() - 0.5) * a; },
     fire, switchWeapon, selectSlot, talk, tryEnter, exitCar, combat, hurtPlayer, explode, blastLog,
     get health() { return hp; },
     set health(v) { hp = v; },

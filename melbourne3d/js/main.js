@@ -1669,6 +1669,7 @@ async function initApp() {
     castSystem?.posePlayer(dt);
     if (gameplay) gameplay.update(dt);
     cameraSystem.update(dt, elapsed);
+    gameplay?.applyShake?.(cameraSystem.camera, dt);
     if (intro) intro.apply(dt);
     areaCards?.update(dt);
     cityEvents?.update(dt, elapsed);

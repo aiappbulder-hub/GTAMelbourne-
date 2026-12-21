@@ -1688,6 +1688,9 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
     v.acc = 0;
     v.impactTime = 0;
     v.wreck = 0; v.wreckT = 0;
+    // a car back in the traffic is whole again (js/gameplay.js car health: a burnt-out hulk is blackened and hidden from the sp model)
+    v.carGen = (v.carGen || 0) + 1;
+    if (v.burnt) { v.burnt = false; if (v.paint0) { v.paint = v.paint0; v.paint0 = null; } }
     v.dl = v.dlv = 0;
     v.evade = v.alarm = v.panicUntil = v.panicAcc = 0;
     v.vx = v.vz = v.yawOffset = v.yawVel = v.pitch = v.pitchVel = v.roll = v.rollVel = 0;
@@ -1923,7 +1926,7 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
     // details did)
     const slot = c.typeSlot;
     // a car of Earth Online's models close to the camera is drawn as that model (its instance slot is left to be hidden)
-    const glb = near && c.sp ? c.sp.root : null;
+    const glb = near && c.sp && !c.burnt ? c.sp.root : null; // (a burnt-out hulk is drawn as the blackened body)
     if (c.sp) c.sp.root.visible = !!glb && seen;
     if (!glb) bodyInst.userData.used[slot] = 1;
     if (bodyInst.count <= slot) bodyInst.count = slot + 1;
