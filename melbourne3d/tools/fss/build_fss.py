@@ -1,4 +1,4 @@
-"""Flinders Street Station for melbourne3d, built headless in Blender 4.2 and exported as glTF.
+"""Flinders Street Station for melbourne3d, built headless in Blender (4.2, or `pip install bpy`) and exported as glTF.
 
   blender -b -P build_fss.py -- TEX_DIR OUT.glb
   (then: gltfpack -i OUT.glb -o ../../assets/landmarks/flinders-station.glb -c -kn -km)
@@ -7,7 +7,10 @@ TEX_DIR holds fss_color.png / fss_emit.png from paint_textures.py (the trim shee
 Everything is placed from the OSM footprint in js/melbourne-geodata.js (landmarks["Flinders Street Station"].ring), in the
 game's frame (x = grid east, z = grid south, y up, metres) relative to ORIGIN, the site centre the game places the model at.
 One mesh per level of detail and one material (the trim sheet), so the whole station is one draw call:
-  FSS_LOD0  the full model (facades per 7.5 m bay, dome, clock towers, pavilions, platform canopies)
+  FSS_LOD0  the full model (facades per 7.5 m bay with pilasters, sills and hoods in relief, the street awning, dome, clock
+            towers, pavilions). The platforms behind are the game's own: js/station-platforms.js
+No two faces may lie in one plane: that is what made the old platform canopies flicker (each roof's underside was its top
+turned over). The material is single-sided for the same reason, and check_coplanar() stops the build if any do.
   FSS_LOD1  the far model (the same masses as plain boxes, the dome and towers simplified)
 """
 import math
@@ -24,7 +27,8 @@ PX = 34.0
 # trim sheet rows (px, top-down) from paint_textures.py
 ROWS = {'A': (0, 714), 'B': (720, 1026), 'C': (1032, 1338), 'D': (1344, 1600), 'E': (1606, 1734), 'F': (1740, 2048)}
 SWATCH = {'cream': (1600, 1660), 'ochre': (1666, 1726), 'red': (1732, 1792), 'dark': (1798, 1858), 'glass': (1864, 1924),
-          'stone': (1930, 1990)}
+          'stone': (1930, 1990), 'green': (1534, 1594), 'gold': (1468, 1528), 'soffit': (1402, 1462)}
+AWNING = (330, 1354, 1760, 1788)  # the awning's fascia with the station's name (x0, x1, y0, y1)
 BAYW = 256 / PX  # 7.53 m
 
 # OSM footprint, game frame
@@ -178,6 +182,76 @@ class MeshB:
             f.reverse()
             self.uv[-1].reverse()
 
+    def frustum(self, cx, cz, levels, rows, u=(0, 512), cap=None):
+        """a four-sided roof on a rectangle: levels = [(half x, half z, y), ...] bottom to top"""
+        rt, rb = rows
+        for i in range(len(levels) - 1):
+            (ax, az, ya), (bx, bz, yb) = levels[i], levels[i + 1]
+            A = [(cx - ax, cz - az), (cx + ax, cz - az), (cx + ax, cz + az), (cx - ax, cz + az)]
+            B = [(cx - bx, cz - bz), (cx + bx, cz - bz), (cx + bx, cz + bz), (cx - bx, cz + bz)]
+            va, vb = lerp(rb, rt, i / (len(levels) - 1)), lerp(rb, rt, (i + 1) / (len(levels) - 1))
+            for k in range(4):
+                a, b, c, d = A[k], A[(k + 1) % 4], B[(k + 1) % 4], B[k]
+                w = math.hypot(b[0] - a[0], b[1] - a[1]) * PX
+                self.face([(a[0], ya, a[1]), (b[0], ya, b[1]), (c[0], yb, c[1]), (d[0], yb, d[1])],
+                          [(u[0], va), (u[0] + w, va), (u[0] + w * 0.8, vb), (u[0] + w * 0.2, vb)])
+                self.fix_tri_winding(cx, cz)
+        if cap:
+            (hx, hz, y) = levels[-1]
+            self.flat([(cx - hx, cz - hz), (cx + hx, cz - hz), (cx + hx, cz + hz), (cx - hx, cz + hz)], y, sw_uv(cap))
+
+    def proud(self, p0, p1, inside, a, b, y0, y1, out, sw, top=True, bottom=True):
+        """a block standing `out` m proud of the wall p0 -> p1, from a to b m along it and y0 to y1 up it (no back face)"""
+        (x0, z0), (x1, z1) = p0, p1
+        L = math.hypot(x1 - x0, z1 - z0)
+        # (at a wall's ends each block stops at its own depth's distance from the corner, so no two end faces share a plane)
+        if a < 0.03:
+            a = 0.01 + 0.3 * out
+        if b > L - 0.03:
+            b = L - 0.01 - 0.3 * out
+        ux, uz = (x1 - x0) / L, (z1 - z0) / L
+        nx, nz = uz, -ux
+        if nx * (inside[0] - x0) + nz * (inside[1] - z0) > 0:
+            nx, nz = -nx, -nz
+        P = lambda s, o: (x0 + ux * s + nx * o, z0 + uz * s + nz * o)
+        s0, s1 = SWATCH[sw]
+        uv = (s0 + 2, s1 - 2, 1882, 2038)
+        c = (P((a + b) / 2, out / 2))
+        self.oriented_quad(P(a, out), P(b, out), y0, y1, *uv, c)
+        self.oriented_quad(P(a, 0), P(a, out), y0, y1, *uv, c)
+        self.oriented_quad(P(b, 0), P(b, out), y0, y1, *uv, c)
+        ring = [P(a, 0), P(b, 0), P(b, out), P(a, out)]
+        if top:
+            self.flat(ring, y1, uv, up=True)
+        if bottom:
+            self.flat(ring, y0, uv, up=False)
+
+    def relief(self, p0, p1, inside, bay=BAYW, edges=True):
+        """the main facade's stonework in relief over strip A: pilasters at the bay edges, sills and hoods at the windows,
+        keystones over the ground floor arches"""
+        L = math.hypot(p1[0] - p0[0], p1[1] - p0[1])
+        n = max(1, round(L / bay))
+        w = L / n
+        for k in range(n + 1):
+            s = k * w
+            a, b = max(0.02, s - 0.46), min(L - 0.02, s + 0.46)
+            if not edges and k in (0, n):
+                continue
+            self.proud(p0, p1, inside, a, b, 0.9, 6.78, 0.16, 'cream', top=False)
+            self.proud(p0, p1, inside, a, b, 7.32, 17.58, 0.16, 'cream', top=False, bottom=False)
+            self.proud(p0, p1, inside, max(0.02, a - 0.1), min(L - 0.02, b + 0.1), 16.95, 17.4, 0.26, 'cream')
+            self.proud(p0, p1, inside, max(0.02, a - 0.1), min(L - 0.02, b + 0.1), 0.0, 1.05, 0.24, 'stone', bottom=False)
+        for k in range(n):
+            c = (k + 0.5) * w
+            self.proud(p0, p1, inside, c - 0.3, c + 0.3, 5.75, 6.72, 0.2, 'cream')
+            for o in (-1.35, 1.35):
+                o *= w / BAYW
+                self.proud(p0, p1, inside, c + o - 1.02, c + o + 1.02, 7.72, 7.9, 0.2, 'cream')
+                self.proud(p0, p1, inside, c + o - 0.95, c + o + 0.95, 13.42, 13.6, 0.2, 'cream')
+                self.proud(p0, p1, inside, c + o - 0.18, c + o + 0.18, 11.7, 12.2, 0.14, 'cream')
+                self.proud(p0, p1, inside, c + o - 0.18, c + o + 0.18, 16.72, 16.93, 0.14, 'cream')
+        self.proud(p0, p1, inside, 0.02, L - 0.02, 12.55, 12.95, 0.21, 'cream')
+
     def to_object(self, name, mat):
         me = bpy.data.meshes.new(name)
         me.from_pydata(self.v, [], self.f)
@@ -198,6 +272,7 @@ class MeshB:
 def material():
     m = bpy.data.materials.new('FSS')
     m.use_nodes = True
+    m.use_backface_culling = True  # single-sided in the game
     nt = m.node_tree
     bsdf = nt.nodes['Principled BSDF']
     col = nt.nodes.new('ShaderNodeTexImage')
@@ -213,6 +288,13 @@ def material():
     bsdf.inputs['Roughness'].default_value = 0.82
     bsdf.inputs['Metallic'].default_value = 0.0
     return m
+
+
+SWROW = (1884, 2036)
+
+
+def SWU(name):
+    return (SWATCH[name][0] + 3, SWATCH[name][1] - 3)
 
 
 def sw_uv(name):
@@ -249,14 +331,191 @@ def tower(mb, cx, cz, half, y0, y1, clock_y, cap_h, lod=0, strip='B'):
             tx, tz = -nz, nx  # along the face
             q0 = (px_ - tx * r, pz_ - tz * r)
             q1 = (px_ + tx * r, pz_ + tz * r)
-            mb.oriented_quad(q0, q1, clock_y - r, clock_y + r, u0, u1, v0, v1, (cx, cz))
+            # (the face on a cream square standing 0.3 m proud, the dial 6 cm in front of it)
+            g0 = (cx + nx * half - tx * half, cz + nz * half - tz * half)
+            g1 = (cx + nx * half + tx * half, cz + nz * half + tz * half)
+            mb.proud(g0, g1, (cx, cz), half - r - 0.35, half + r + 0.35, clock_y - r - 0.35, clock_y + r + 0.35, 0.3, 'cream')
+            n_ = 24
+            face, fuv = [], []
+            for q in range(n_):
+                a = 2 * math.pi * q / n_
+                ca, sa = math.cos(a), math.sin(a)
+                face.append((cx + nx * (half + 0.36) + tx * r * ca, clock_y + r * sa, cz + nz * (half + 0.36) + tz * r * ca))
+                fuv.append(((u0 + u1) / 2 + (u1 - u0) / 2 * 0.985 * ca, (v0 + v1) / 2 - (v1 - v0) / 2 * 0.985 * sa))
+            mb.face(face, fuv)
+            mb._fix(lambda c, a_=nx, b_=nz: (a_, -b_, 0.0))
+            for e in (0.02, half * 2 - 0.52):  # corner piers
+                mb.proud(g0, g1, (cx, cz), e, e + 0.5, max(y0, H_MAIN) + 0.0, y1 - 0.02, 0.15, 'cream', top=False, bottom=False)
     # cap: square base, ogee profile in copper (4 or 8 sides)
     yb = y1 + 0.9
     prof = [(half * 1.42, yb), (half * 1.3, yb + cap_h * 0.18), (half * 1.0, yb + cap_h * 0.45), (half * 0.55, yb + cap_h * 0.75),
             (half * 0.22, yb + cap_h * 0.9), (0.0, yb + cap_h)]
     mb.revolve(cx, cz, prof, 4 if lod else 8, ROWS['D'], (0, 512), ang0=math.pi / 4 if lod else math.pi / 8)
     if lod == 0:
-        mb.swatch_box(cx, cz, 0.12, 0.12, yb + cap_h, yb + cap_h + 2.4, 'dark')
+        mb.revolve(cx, cz, [(0.12, yb + cap_h - 0.3), (0.12, yb + cap_h + 0.7), (0.34, yb + cap_h + 1.0), (0.12, yb + cap_h + 1.35), (0.0, yb + cap_h + 3.0)], 8, SWROW, SWU('gold'))
+
+
+def portal(mb, p0, p1, inside):
+    """the corner entrance in relief: the great arch's voussoirs, pilasters, the cornice, and the row of clocks"""
+    L = math.hypot(p1[0] - p0[0], p1[1] - p0[1])
+    ux, uz = (p1[0] - p0[0]) / L, (p1[1] - p0[1]) / L
+    nx, nz = uz, -ux
+    if nx * (inside[0] - p0[0]) + nz * (inside[1] - p0[1]) > 0:
+        nx, nz = -nx, -nz
+    k = L / 15.06  # (the panel is painted 15.06 m wide)
+    P = lambda s, y, o: (p0[0] + ux * s + nx * o, y, p0[1] + uz * s + nz * o)
+    out = lambda c: (nx, -nz, 0.0)
+    c, r, y0 = L / 2, 4.7, 16.8 - 4.7
+    s0, s1 = SWATCH['cream']
+    UV = [(s0 + 4, 1890), (s1 - 4, 1890), (s1 - 4, 2030), (s0 + 4, 2030)]
+    n = 26
+    ri, ro, o = r + 0.02, r + 0.78, 0.35
+    for i in range(n):
+        a, b = math.pi * i / n, math.pi * (i + 1) / n
+        A = lambda R, t, off: P(c + R * k * math.cos(t), y0 + R * math.sin(t), off)
+        mb.face([A(ri, a, o), A(ro, a, o), A(ro, b, o), A(ri, b, o)], UV)
+        mb._fix(out)
+        m = (a + b) / 2
+        up = (ux * math.cos(m), -uz * math.cos(m), math.sin(m))
+        mb.face([A(ro, a, 0), A(ro, b, 0), A(ro, b, o), A(ro, a, o)], UV)
+        mb._fix(lambda q, d=up: d)
+        mb.face([A(ri, a, 0), A(ri, b, 0), A(ri, b, o), A(ri, a, o)], UV)
+        mb._fix(lambda q, d=up: (-d[0], -d[1], -d[2]))
+    for sgn in (-1, 1):
+        a, b = sorted((c + sgn * ri * k, c + sgn * ro * k))
+        mb.proud(p0, p1, inside, a, b, 0.0, y0, o, 'cream', top=False, bottom=False)
+        mb.proud(p0, p1, inside, a - 0.12, b + 0.12, y0 - 0.45, y0 - 0.05, o + 0.12, 'cream')
+        a = 0.02 if sgn < 0 else L - 0.62
+        mb.proud(p0, p1, inside, a, a + 0.6, 0.9, 17.58, 0.2, 'cream', top=False)
+    mb.proud(p0, p1, inside, c - 0.45, c + 0.45, 16.75, 17.68, 0.55, 'cream')  # keystone
+    mb.proud(p0, p1, inside, 0.02, L - 0.02, 18.68, 19.05, 0.7, 'cream')  # cornice over the name
+    mb.proud(p0, p1, inside, 0.02, L - 0.02, 20.65, 21.05, 0.25, 'cream')
+    # the clocks: nine dials on a dark board across the arch, a little canopy over the doors under them
+    mb.proud(p0, p1, inside, c - 4.4 * k, c + 4.4 * k, 5.9, 7.6, 0.3, 'dark')
+    for i in range(9):
+        s, R = c + (i - 4) * 0.95 * k, 0.42
+        ring, uv = [], []
+        for q in range(16):
+            a = 2 * math.pi * q / 16
+            # (seen from the street: p0 -> p1 runs right to left on this corner, so the dial's x is turned about)
+            ring.append(P(s - R * math.cos(a) * SIDE, 6.8 + R * math.sin(a), 0.34))
+            uv.append((150 + 136 * math.cos(a), 1894 - 136 * math.sin(a)))
+        mb.face(ring, uv)
+        mb._fix(out)
+    mb.proud(p0, p1, inside, c - 4.6 * k, c + 4.6 * k, 5.35, 5.6, 1.6, 'green')
+    # flagpoles on the parapet over the entrance
+    for sgn in (-1, 1):
+        q = P(c + sgn * 5.6, 0, -0.6)
+        mb.swatch_box(q[0], q[2], 0.06, 0.06, H_MAIN, 28.0, 'cream')
+        mb.revolve(q[0], q[2], [(0.02, 27.9), (0.16, 28.08), (0.0, 28.3)], 6, SWROW, SWU('gold'))
+
+
+SIDE = 1
+
+
+def awning(mb, x0, x1, off):
+    """the verandah over Flinders St's footpath, from x0 to x1: a thin roof falling to a green fascia with the station's
+    name, a lit soffit, and tie rods up to the wall. off: how far the wall behind stands in front of the wing's line"""
+    A, B = (x0, front_z(x0) - off), (x1, front_z(x1) - off)
+    D = 2.5
+    ya, yb = 5.15, 4.85  # its top at the wall and at the kerb
+    inn = lambda p, d: (p[0], p[1] - d)
+    top = [(A[0], ya, A[1]), (B[0], yb + 0.3, B[1]), (B[0], yb, B[1] - D), (A[0], yb, A[1] - D)]
+    g0, g1 = SWATCH['dark']
+    guv = [(g0 + 3, 1890), (g1 - 3, 1890), (g1 - 3, 2030), (g0 + 3, 2030)]
+    mb.face(top, guv)
+    mb._fix(lambda c: (0.0, 0.1, 1.0))
+    s0, s1 = SWATCH['soffit']
+    mb.face([(p[0], 4.62, p[2]) for p in top], [(s0 + 3, 1890), (s1 - 3, 1890), (s1 - 3, 2030), (s0 + 3, 2030)])
+    mb._fix(lambda c: (0.0, 0.0, -1.0))
+    L = x1 - x0
+    n = max(1, round(L / 15.0))
+    fx0, fx1, fy0, fy1 = AWNING
+    mid = (fx0 + fx1) / 2
+    for i in range(n):  # the fascia, one name to every 15 m
+        q0, q1 = lerp(x0, x1, i / n), lerp(x0, x1, (i + 1) / n)
+        span = min(511.0, (q1 - q0) * PX)
+        c = (fx0 + mid) / 2
+        P0, P1 = (q0, front_z(q0) - off - D - 0.02), (q1, front_z(q1) - off - D - 0.02)
+        # (read from the street, to the north: its left is the east end)
+        mb.oriented_quad(P1, P0, 4.45, 5.27, c - span / 2, c + span / 2, fy0 + 0.5, fy1 - 0.5, (q0, front_z(q0) + 5))
+        mb.oriented_quad(P1, P0, 4.45, 5.27, SWATCH['green'][0] + 3, SWATCH['green'][1] - 3, 1890, 2030, (q0, front_z(q0) - 20))
+        mb.v[-4:] = [(v[0], v[1] - 0.05, v[2]) for v in mb.v[-4:]]  # (its back, 5 cm behind)
+    for (x, s) in ((x0, 1), (x1, -1)):  # closed ends
+        z = front_z(x) - off
+        mb.oriented_quad((x, z), (x, z - D), 4.45, 5.27, SWATCH['green'][0] + 3, SWATCH['green'][1] - 3, 1890, 2030, (x + s * 5, z - D / 2))
+    k = max(1, round(L / 7.5))
+    for i in range(k + 1):  # tie rods
+        x = min(x1 - 0.1, max(x0 + 0.1, lerp(x0, x1, i / k)))
+        z = front_z(x) - off
+        w = 0.035
+        a, b = (z - 0.05, 8.4), (z - D + 0.15, 5.1)
+        for (dx0, dy0, dx1, dy1) in ((-w, w, w, w), (w, w, w, -w), (w, -w, -w, -w), (-w, -w, -w, w)):
+            mb.face([(x + dx0, a[1] + dy0, a[0]), (x + dx1, a[1] + dy1, a[0]), (x + dx1, b[1] + dy1, b[0]), (x + dx0, b[1] + dy0, b[0])], guv)
+            mb._fix(lambda c, d=(dx0 + dx1, 0.0, dy0 + dy1): d)
+
+
+def check_coplanar(mb, name):
+    """stop the build if two faces lie in one plane (within 1 cm, facing the same or opposite ways) and overlap: they would
+    flicker in the game. Overlap is tested at each face's centre and near its corners."""
+    from collections import defaultdict
+    planes = defaultdict(list)
+    for fi, f in enumerate(mb.f):
+        P = [mb.v[i] for i in f]
+        n = [0.0, 0.0, 0.0]
+        for i in range(len(P)):  # Newell
+            a, b = P[i], P[(i + 1) % len(P)]
+            n[0] += (a[1] - b[1]) * (a[2] + b[2]); n[1] += (a[2] - b[2]) * (a[0] + b[0]); n[2] += (a[0] - b[0]) * (a[1] + b[1])
+        l = math.sqrt(sum(c * c for c in n))
+        if l < 2e-3:
+            continue
+        n = [c / l for c in n]
+        s = -1 if (n[0], n[1], n[2]) < (0, 0, 0) else 1
+        if max(abs(n[0]), abs(n[1])) < 1e-4:
+            s = 1 if n[2] > 0 else -1
+        same = s
+        n = [c * s for c in n]
+        d = sum(n[k] * P[0][k] for k in range(3))
+        planes[(round(n[0], 2), round(n[1], 2), round(n[2], 2))].append((d, fi, P, n, same, l / 2))
+    bad = []
+    for fs in planes.values():
+        fs.sort(key=lambda q: q[0])
+        for i in range(len(fs)):
+            for j in range(i + 1, len(fs)):
+                if fs[j][0] - fs[i][0] > 0.35:
+                    break
+                A, B = fs[i][2], fs[j][2]
+                n = fs[i][3]
+                ax = max(range(3), key=lambda k: abs(n[k]))
+                u, v = [k for k in range(3) if k != ax]
+                if max(p[u] for p in A) < min(p[u] for p in B) + 0.03 or max(p[u] for p in B) < min(p[u] for p in A) + 0.03 or \
+                   max(p[v] for p in A) < min(p[v] for p in B) + 0.03 or max(p[v] for p in B) < min(p[v] for p in A) + 0.03:
+                    continue
+                S, T = (A, B) if fs[i][5] < fs[j][5] else (B, A)
+                c = [sum(p[k] for p in S) / len(S) for k in range(3)]
+                hit = False
+                for q in [c] + [[lerp(p[k], c[k], 0.12) for k in range(3)] for p in S]:
+                    w = True
+                    sg = 0
+                    for m in range(len(T)):
+                        a, b = T[m], T[(m + 1) % len(T)]
+                        cr = (b[u] - a[u]) * (q[v] - a[v]) - (b[v] - a[v]) * (q[u] - a[u])
+                        if abs(cr) < 1e-6:
+                            continue
+                        if sg == 0:
+                            sg = 1 if cr > 0 else -1
+                        elif (cr > 0) != (sg > 0):
+                            w = False
+                            break
+                    if w and abs(sum(fs[i][3][k] * (q[k] - T[0][k]) for k in range(3))) < 0.01:
+                        hit = True
+                        break
+                if hit and fs[i][4] == fs[j][4]:
+                    bad.append((round(fs[i][5], 2), round(fs[j][5], 2), [round(x, 1) for x in (c[0] + ORIGIN[0], c[2], -c[1] + ORIGIN[1])], [round(x, 2) for x in fs[i][3]]))
+    print(name, 'coplanar overlaps:', len(bad))
+    for b in bad[:30]:
+        print('  ', b)
+    return bad
 
 
 def build(lod):
@@ -268,6 +527,15 @@ def build(lod):
     fz = front_z
     if lod == 0:
         mb.wall((xw, fz(xw)), (xe, fz(xe)), 0, H_MAIN, 'A', inside_wing(-200), m0=0, m1=21)
+        cuts = sorted([(p - BAYW * 1.25, p + BAYW * 1.25) for p in PAVILIONS + [ELIZ_X]] + [(CLOCK_X - 4.4, CLOCK_X + 4.4)])
+        # (whole bays only, between the pavilions and towers that stand in front of the wall)
+        bays = round((xe - xw) / BAYW)
+        bw = (xe - xw) / bays
+        for k in range(bays):
+            q0, q1 = xw + k * bw, xw + (k + 1) * bw
+            if any(q1 > c0 + 0.3 and q0 < c1 - 0.3 for c0, c1 in cuts):
+                continue
+            mb.relief((q0, fz(q0)), (q1, fz(q1)), inside_wing((q0 + q1) / 2))
     else:
         mb.wall((xw, fz(xw)), (xe, fz(xe)), 0, H_MAIN, 'A', inside_wing(-200), m0=0, m1=21, bay=BAYW * 3)
     # back and west end: strip C stacked (0-9, 9-18), then 18-21 plain ochre
@@ -277,6 +545,19 @@ def build(lod):
     s0, s1 = SWATCH['ochre']
     mb.oriented_quad((xw, back_z(xw)), (xe, back_z(xe)), 18, H_MAIN, s0 + 2, s1 - 2, 1882, 2038, inside_wing(-200))
     mb.oriented_quad((xw, fz(xw)), (xw, back_z(xw)), 18, H_MAIN, s0 + 2, s1 - 2, 1882, 2038, inside_wing(-300))
+    if lod == 0:
+        mb.proud((xw, back_z(xw)), (xe, back_z(xe)), inside_wing(-200), 0.02, -xw + xe - 0.02, 18.0, 18.5, 0.3, 'cream')
+        mb.proud((xw, back_z(xw)), (xe, back_z(xe)), inside_wing(-200), 0.02, -xw + xe - 0.02, 20.5, 21.3, 0.35, 'cream')
+        mb.proud((xw, back_z(xw)), (xe, back_z(xe)), inside_wing(-200), 0.02, -xw + xe - 0.02, 8.6, 9.05, 0.2, 'cream')
+        for k in range(36):  # downpipes and piers
+            mb.proud((xw, back_z(xw)), (xe, back_z(xe)), inside_wing(-200), 3.2 + k * 7.26, 3.6 + k * 7.26, 0.0, 17.98, 0.14, 'cream', top=False, bottom=False)
+        # chimneys along the ridge
+        for x in range(-300, -90, 30):
+            zc = (fz(x) + back_z(x)) / 2 + 2.2
+            mb.swatch_box(x, zc, 0.9, 0.55, 22.0, 26.4, 'red')
+            mb.swatch_box(x, zc, 1.05, 0.7, 26.4, 26.8, 'cream', bottom=True)
+            for o in (-0.45, 0.45):
+                mb.swatch_box(x + o, zc, 0.2, 0.2, 26.8, 27.4, 'ochre')
     # hipped roof over the wing (slate), ridge 3.2 m above the parapet, set back 0.6 m inside it
     e0, e1 = ROWS['E']
     ins = 0.6
@@ -321,6 +602,10 @@ def build(lod):
             mb.wall(f0, f1, 0, H_MAIN, 'A', inside, 0, 21, start=2)
             mb.wall(p0, f0, 0, H_MAIN, 'A', inside, 0, 21, bay=1.2, start=1)
             mb.wall(f1, p1, 0, H_MAIN, 'A', inside, 0, 21, bay=1.2, start=1)
+            mb.relief(f0, f1, inside)
+            mb.proud(f0, f1, inside, 0.02, 2 * w - 0.02, 17.6, 18.7, 0.5, 'cream')
+            mb.proud(f0, f1, inside, 0.02, 2 * w - 0.02, 6.8, 7.3, 0.3, 'cream')
+            mb.proud(f0, f1, inside, 0.02, 2 * w - 0.02, 20.65, 21.05, 0.2, 'cream')
         else:
             mb.wall(f0, f1, 0, H_MAIN, 'A', inside, 0, 21, start=2, bay=w * 2)
         if px_ == ELIZ_X:
@@ -333,9 +618,20 @@ def build(lod):
         for i in range(4):
             mb.wall(cc[i], cc[(i + 1) % 4], H_MAIN, top, 'B', (cx, cz), 4.6, 8.6, variants=8, start=i, bay=hx * 2 + 0.01)
         mb.swatch_box(cx, cz, hx + 0.3, hz + 0.3, top, top + 0.6, 'cream')
-        # a low copper mansard (4 sides) to a short finial
-        prof = [(math.hypot(hx, hz) + 0.3, top + 0.6), (math.hypot(hx, hz) * 0.8, top + 2.0), (1.0, top + 2.9), (0.0, top + 3.4)]
-        mb.revolve(cx, cz, prof, 4, ROWS['D'], (0, 512), ang0=math.atan2(hz, hx))
+        # a steep copper mansard on the pavilion's own rectangle, with a flat iron-crested top and a finial at each end
+        mb.frustum(cx, cz, [(hx + 0.05, hz + 0.05, top + 0.6), (hx - 0.9, hz - 0.9, top + 2.3), (hx - 1.5, hz - 1.5, top + 4.2)], ROWS['D'], cap='dark')
+        if lod == 0:
+            ty = top + 4.2
+            for (ax, az, bx, bz) in ((-1, -1, 1, -1), (-1, 1, 1, 1), (-1, -1, -1, 1), (1, -1, 1, 1)):
+                X0_, Z0_, X1_, Z1_ = cx + ax * (hx - 1.6), cz + az * (hz - 1.6), cx + bx * (hx - 1.6), cz + bz * (hz - 1.6)
+                dy = 0.0 if az == bz else -0.025
+                mb.swatch_box((X0_ + X1_) / 2, (Z0_ + Z1_) / 2, abs(X1_ - X0_) / 2 + (0.05 if az == bz else 0.03), abs(Z1_ - Z0_) / 2 + (0.05 if az == bz else -0.02), ty + 0.45 + dy, ty + 0.53 + dy, 'dark', bottom=True)
+                L_ = max(abs(X1_ - X0_), abs(Z1_ - Z0_))
+                for q in range(int(L_ / 1.2) + 1) if az == bz else range(1, int(L_ / 1.2)):
+                    t = q / int(L_ / 1.2)
+                    mb.swatch_box(lerp(X0_, X1_, t), lerp(Z0_, Z1_, t), 0.035, 0.035, ty, ty + 0.75, 'dark')
+            for sx in (-1, 1):
+                mb.revolve(cx + sx * (hx - 1.6), cz, [(0.22, ty), (0.1, ty + 0.9), (0.2, ty + 1.2), (0.0, ty + 2.4)], 6, SWROW, SWU('gold'))
     # ---- the Elizabeth St clock tower -----------------------------------------------------------------------------
     ez = fz(ELIZ_X) + 2.6
     tower(mb, ELIZ_X, ez, 3.2, H_MAIN, 30.0, 27.2 if lod == 0 else None, 6.0, lod, 'C')
@@ -343,6 +639,17 @@ def build(lod):
     cz_ = fz(CLOCK_X) + 3.2
     # tower base projects from the facade
     tower(mb, CLOCK_X, cz_, 4.4, 0.0 if lod == 0 else H_MAIN, 36.0, 33.0 if lod == 0 else None, 9.0, lod, 'C')
+    # ---- the street awning, broken at the clock tower ----------------------------------------------------------------
+    if lod == 0:
+        edges = sorted([(p - BAYW * 1.25, p + BAYW * 1.25, 1.2) for p in PAVILIONS + [ELIZ_X]])
+        x = xw + 0.3
+        for (c0, c1, off) in edges + [(CLOCK_X - 4.4, CLOCK_X + 4.4, None), (xe, xe, None)]:
+            if c0 - x > 3:
+                awning(mb, x + 0.02, c0 - 0.02, 0.17)
+            if off is not None and c1 > c0:
+                awning(mb, max(c0, x), c1, off + 0.17)
+            x = max(x, c1)
+        awning(mb, xe + 0.02, -42.0, 0.17)
     # ---- the dome pavilion at Flinders and Swanston -----------------------------------------------------------
     ring = [(-71.0, 260.2), (-71.1, 262.7), (-67.3, 266.3), (-66.5, 280.3), (-22.5, 279.4), (-22.6, 270.2),
             (-26.5, 266.4), (-23.3, 263.2), (-36.2, 250.4), (-40.0, 249.0)]
@@ -362,9 +669,16 @@ def build(lod):
         if is_portal:
             # one portal panel, the full 21 m
             mb.oriented_quad(p0, p1, 0, H_MAIN, 1536.5, 2047.5, 0, 714, inside)
+            if lod == 0:
+                portal(mb, p0, p1, inside)
             mb.oriented_quad(p0, p1, -SKIRT, 0.0, SWATCH['stone'][0] + 2, SWATCH['stone'][1] - 2, 1882, 2038, inside)
         elif is_front or is_swan:
             mb.wall(p0, p1, 0, H_MAIN, 'A', inside, 0, 21, bay=BAYW if lod == 0 else L)
+            if lod == 0:
+                if L > 6:
+                    mb.relief(p0, p1, inside)
+                for (y0, y1, o) in ((17.6, 18.7, 0.5), (6.8, 7.3, 0.3), (20.65, 21.05, 0.2)):
+                    mb.proud(p0, p1, inside, 0.02, L - 0.02, y0, y1, o, 'cream')
         else:
             for (y0, y1) in ((0, 9), (9, 18)):
                 mb.wall(p0, p1, y0, y1, 'C', inside, 0, 9, variants=8, bay=BAYW if lod == 0 else L)
@@ -393,43 +707,60 @@ def build(lod):
         prof.append((max(r, 1.5 if i == steps else r), y))
     prof[-1] = (1.5, prof[-1][1])
     mb.revolve(dcx, dcz, prof, 32 if lod == 0 else 12, ROWS['D'], (0, 2048))
+    if lod == 0:
+        for k in range(16):  # raised ribs, and round dormer windows low between every other pair
+            a = 2 * math.pi * k / 16
+            ca, sa = math.cos(a), math.sin(a)
+            hw = 0.16
+            for i in range(len(prof) - 1):
+                (r0, h0), (r1, h1) = prof[i], prof[i + 1]
+                q = lambda r, h, s_, o: (dcx + (r + o) * ca - sa * s_ * hw, h + o * 0.5, dcz + (r + o) * sa + ca * s_ * hw)
+                u0, u1 = SWATCH['green']
+                uv = [(4 , 1350), (20, 1350), (20, 1590), (4, 1590)]
+                mb.face([q(r0, h0, -1, 0.16), q(r0, h0, 1, 0.16), q(r1, h1, 1, 0.16), q(r1, h1, -1, 0.16)], uv)
+                mb._fix(lambda c, x=ca, z=sa: (x, -z, 0.4))
+                for s_ in (-1, 1):
+                    mb.face([q(r0, h0, s_, -0.1), q(r0, h0, s_, 0.16), q(r1, h1, s_, 0.16), q(r1, h1, s_, -0.1)], uv)
+                    mb._fix(lambda c, x=-sa * s_, z=ca * s_: (x, -z, 0.0))
+        for k in range(8):
+            a = 2 * math.pi * (k + 0.25) / 8
+            ca, sa = math.cos(a), math.sin(a)
+            P_ = lambda s_, h, o: (dcx + (R + o) * ca - sa * s_, h, dcz + (R + o) * sa + ca * s_)
+            yy, rr = 34.0, 0.75
+            o_ = 0.12
+            for (rad, off, sw) in ((rr + 0.28, o_, 'cream'), (rr, o_ + 0.08, 'glass')):
+                t0, t1 = SWATCH[sw]
+                ring_, uv_ = [], []
+                for q_ in range(14):
+                    b = 2 * math.pi * q_ / 14
+                    ring_.append(P_(rad * math.cos(b), yy + rad * math.sin(b), off))
+                    uv_.append(((t0 + t1) / 2 + 24 * math.cos(b), 1960 + 60 * math.sin(b)))
+                mb.face(ring_, uv_)
+                mb._fix(lambda c, x=ca, z=sa: (x, -z, 0.0))
+            n_ = 14
+            for q_ in range(n_):  # the frame's sides, back into the dome
+                b0, b1 = 2 * math.pi * q_ / n_, 2 * math.pi * (q_ + 1) / n_
+                R_ = rr + 0.28
+                t0, t1 = SWATCH['cream']
+                mb.face([P_(R_ * math.cos(b0), yy + R_ * math.sin(b0), o_), P_(R_ * math.cos(b1), yy + R_ * math.sin(b1), o_), P_(R_ * math.cos(b1), yy + R_ * math.sin(b1), -2.2), P_(R_ * math.cos(b0), yy + R_ * math.sin(b0), -2.2)], [(t0 + 4, 1890), (t1 - 4, 1890), (t1 - 4, 2030), (t0 + 4, 2030)])
+                bm = (b0 + b1) / 2
+                mb._fix(lambda c, d=(-sa * math.cos(bm), -ca * math.cos(bm), math.sin(bm)): d)
     ytop = prof[-1][1]
     # lantern: a small drum and cap
     if lod == 0:
         mb.revolve(dcx, dcz, [(1.5, ytop), (1.5, ytop + 2.4)], 8, (ROWS['C'][1] - 9.0 * PX, ROWS['C'][1] - 5.0 * PX), (0, 512))
         mb.revolve(dcx, dcz, [(1.9, ytop + 2.4), (1.2, ytop + 3.4), (0.0, ytop + 5.2)], 8, ROWS['D'], (0, 512))
+        mb.revolve(dcx, dcz, [(0.1, ytop + 4.9), (0.1, ytop + 6.2), (0.4, ytop + 6.6), (0.1, ytop + 7.0), (0.0, ytop + 9.2)], 8, SWROW, SWU('gold'))
         # four small turrets around the drum's base, on the pavilion roof corners
         for k in range(4):
             a = k * math.pi / 2  # on the axes: two flank the corner portal, none stands in front of it
             tx, tz = dcx + (R + 3.4) * math.cos(a), dcz + (R + 3.4) * math.sin(a)
             mb.revolve(tx, tz, [(1.3, H_MAIN), (1.3, 26.0)], 8, (ROWS['B'][1] - 5 * PX, ROWS['B'][1]), (0, 256))
             mb.revolve(tx, tz, [(1.6, 26.0), (1.6, 26.5), (1.0, 27.8), (0.0, 29.6)], 8, ROWS['D'], (0, 256))
-        # entrance steps in front of the corner portal
-        for k in range(3):
-            o = 2.4 - k * 0.8
-            q0, q1 = (-36.2, 250.4), (-23.3, 263.2)
-            nx, nz = 0.7071, -0.7071
-            pts = [(q0[0] + nx * o, q0[1] + nz * o), (q1[0] + nx * o, q1[1] + nz * o), q1, q0]
-            mb.flat(pts, 0.18 * (k + 1) - 0.1, sw_uv('stone'))
-    # ---- platform canopies behind (lod 0 only; far away they are not visible behind the building) -----------------
-    if lod == 0:
-        for k in range(6):
-            z0 = 284.0 + k * 10.0
-            x0, x1 = -320.0, -78.0 if k < 2 else -30.0
-            # roof: a shallow gable of corrugated iron (strip E), eaves at 5.6 m, ridge 6.4 m
-            ya, yb_, w = 5.6, 6.4, 3.8
-            for side in (-1, 1):
-                pe = [(x0, ya, z0 + side * w), (x1, ya, z0 + side * w), (x1, yb_, z0), (x0, yb_, z0)]
-                mb.face(pe, [(0, e1 - 2), (2048, e1 - 2), (2048, e0 + 2), (0, e0 + 2)])
-                mb._fix(lambda cc, s=side: (0.0, -0.4 * s, 1.0))
-                # underside
-                mb.face(pe[::-1], [(SWATCH['dark'][0] + 2, 1882), (SWATCH['dark'][1] - 2, 1882), (SWATCH['dark'][1] - 2, 2038), (SWATCH['dark'][0] + 2, 2038)][::-1])
-                mb._fix(lambda cc: (0.0, 0.0, -1.0))
-            # posts every 18 m
-            xx = x0 + 6
-            while xx < x1 - 3:
-                mb.swatch_box(xx, z0, 0.15, 0.15, 0.0, ya, 'dark', top=False)
-                xx += 18.0
+        # entrance steps in front of the corner portal: a landing at the doors' sill (0.9 m) and eleven treads down to the
+        # footpath, which lies up to 1.2 m under the model's base there (js/station-platforms.js walks people up them)
+        for k in range(12):
+            mb.proud((-36.2, 250.4), (-23.3, 263.2), inside, 0.6 + 0.06 * k, 17.57 - 0.06 * k, -SKIRT + 0.1 * k, 0.9 - 0.19 * (11 - k), 0.9 + 0.36 * (11 - k), 'stone', bottom=False)
     return mb
 
 
@@ -437,8 +768,10 @@ def main():
     for ob in list(bpy.data.objects):
         bpy.data.objects.remove(ob)
     mat = material()
-    o0 = build(0).to_object('FSS_LOD0', mat)
-    o1 = build(1).to_object('FSS_LOD1', mat)
+    m0, m1 = build(0), build(1)
+    if check_coplanar(m0, 'LOD0') + check_coplanar(m1, 'LOD1') and '--force' not in argv:
+        sys.exit('coplanar faces would flicker: fix them first (or pass --force)')
+    o0, o1 = m0.to_object('FSS_LOD0', mat), m1.to_object('FSS_LOD1', mat)
     for o in (o0, o1):
         print(o.name, 'verts', len(o.data.vertices), 'tris', sum(len(p.vertices) - 2 for p in o.data.polygons))
     bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLB', export_yup=True, export_apply=False,

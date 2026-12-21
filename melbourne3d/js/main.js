@@ -209,6 +209,9 @@ async function initApp() {
   // the railway's bridges over the streets (js/rail-overpasses.js): kept clear of the buildings, solid for the player
   const railOverpasses = IS_MELBOURNE ? (await import('./rail-overpasses.js')).createRailOverpasses({ scene, colliders: allColliders }) : null;
   if (railOverpasses) allColliders.push(...railOverpasses.colliders);
+  // Flinders Street Station's platforms between those trains' tracks (js/station-platforms.js)
+  const stationPlatforms = IS_MELBOURNE ? (await import('./station-platforms.js')).createStationPlatforms({ scene }) : null;
+  if (stationPlatforms) allColliders.push(...stationPlatforms.colliders);
   // Melbourne's metro trains on the real rail lines (js/trains.js; ?notrains turns them off)
   const trainSystem = IS_MELBOURNE && !new URLSearchParams(location.search).has('notrains')
     ? await (await import('./trains.js')).createTrainSystem(scene, { railBedHeight: railOverpasses?.railBedHeight }) : null;
@@ -225,6 +228,7 @@ async function initApp() {
   if (IS_MELBOURNE) controllerManager.parkGroundHeight = getStreetGroundHeight; // people stand on the parks' walks and lawns
   if (cityClutter) cityClutter.commit(scene, (x, z) => controllerManager.getGroundHeight(x, z, 'person')).catch((e) => console.warn('city-clutter', e));
   if (bridges) (controllerManager.extraGround ||= []).push(bridges.groundHeight); // walk and drive on the bridge decks
+  if (stationPlatforms) (controllerManager.extraGround ||= []).push(stationPlatforms.groundHeight);
   if (freeways) {
     // the freeways first: a tunnel under a bridge is still a tunnel (js/freeways.js)
     (controllerManager.extraGround ||= []).unshift(freeways.groundHeight);

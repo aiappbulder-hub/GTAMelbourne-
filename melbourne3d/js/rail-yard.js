@@ -1,37 +1,30 @@
 // Flinders Street rail yard: the bare ground behind the station and out toward Jolimont, painted as one flat decal.
-// The OSM rail-yard polygons (GEO.railYards: the strip behind the station, and the Jolimont yard east of Fed Square,
-// clipped at YARD_EAST_CLIP) are draped on the terrain a few cm up; a procedural TSL material draws ballast, sleepers
-// and parallel rails from a per-vertex (along, across) metre coordinate, so one mesh = one draw call, no textures.
+// The OSM rail-yard polygon west of the station and the ground behind it are draped on the terrain; a procedural TSL
+// material draws the ballast from a per-vertex (along, across) metre coordinate, so one mesh = one draw call, no textures.
+// The rails are the trains' own (js/trains.js).
 import * as THREE from 'three/webgpu';
-import { Fn, vec3, float, uv, mix, smoothstep, fract, abs, max, fwidth, floor, sin, dot, vec2 } from 'three/tsl';
+import { Fn, vec3, float, uv, mix, smoothstep, fract, max, fwidth, floor, sin, dot, vec2 } from 'three/tsl';
 import { GEO } from './melbourne-geodata.js';
 import { drapeGeometry } from './terrain.js';
 
-const YARD_EAST_CLIP = 760;
-// [yard index, track direction (radians from +x toward +z)]
-const YARDS = [[8, 0.06], [9, 0.50]];
-const SPACING = 4.4; // track centre to track centre
+// [a point inside the OSM yard wanted, track direction (radians from +x toward +z)]: found by place, not by its number in
+// GEO.railYards, which shifts whenever the map data is rebuilt (the old numbers had come to paint two yards out west)
+const YARDS = [[[-400, 300], 0.06]];
+// and the ground between the station's back wall and the river path, which OSM leaves out of its yard
+const BEHIND = [[-332, 268], [-229, 263.6], [-72, 261.8], [-72, 362], [-140, 355], [-200, 347], [-260, 340], [-332, 330]];
 
-function clipEast(ring, xmax) { // Sutherland-Hodgman against x <= xmax
-  const out = [];
-  for (let i = 0; i < ring.length; i++) {
-    const a = ring[i], b = ring[(i + 1) % ring.length];
-    const ina = a[0] <= xmax, inb = b[0] <= xmax;
-    if (ina) out.push(a);
-    if (ina !== inb) { const t = (xmax - a[0]) / (b[0] - a[0]); out.push([xmax, a[1] + (b[1] - a[1]) * t]); }
-  }
-  return out;
-}
+const inRing = (r, x, z) => {
+  let k = false;
+  for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > z) !== (r[j][1] > z) && x < ((r[j][0] - r[i][0]) * (z - r[i][1])) / (r[j][1] - r[i][1]) + r[i][0]) k = !k;
+  return k;
+};
 
 export function buildRailYard() {
   const pos = [], nor = [], uvs = [], idx = [];
-  for (const [yi, ang] of YARDS) {
-    const y = GEO.railYards[yi];
-    if (!y) continue;
-    let ring = [];
-    for (let i = 0; i < y.ring.length; i += 2) ring.push([y.ring[i], y.ring[i + 1]]);
-    ring = clipEast(ring, YARD_EAST_CLIP);
-    if (ring.length < 3) continue;
+  const all = (GEO.railYards || []).map((y) => { const r = []; for (let i = 0; i < y.ring.length; i += 2) r.push([y.ring[i], y.ring[i + 1]]); return r; });
+  const rings = YARDS.map(([[x, z], ang]) => [all.find((r) => inRing(r, x, z)), ang]).filter(([r]) => r);
+  rings.push([BEHIND, 0.06]);
+  for (const [ring, ang] of rings) {
     const ca = Math.cos(ang), sa = Math.sin(ang), base = pos.length / 3;
     for (const [x, z] of ring) {
       pos.push(x, 0, z); nor.push(0, 1, 0);
@@ -50,26 +43,17 @@ export function buildRailYard() {
   g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   g.setIndex(idx);
-  drapeGeometry(g, { maxEdge: 30, lift: 0.04 });
+  drapeGeometry(g, { maxEdge: 6, lift: 0.025 }); // (under the trains' own ballast and rails, js/trains.js, at 0.05 and 0.12)
 
   const mat = new THREE.MeshStandardNodeMaterial({ roughness: 1, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   mat.colorNode = Fn(() => {
     const p = uv();
     const along = p.x, across = p.y;
-    const lane = fract(across.div(SPACING)).sub(0.5).mul(SPACING); // metres from the nearest track's centre
-    const aa = max(fwidth(across), 0.02);
-    const fade = smoothstep(0.35, 1.0, aa); // far away the detail averages out
-    const grain = fract(sin(dot(floor(vec2(along, across).mul(4.0)), vec2(12.9898, 78.233))).mul(43758.5453));
-    const dirt = vec3(0.30, 0.27, 0.23).mul(grain.mul(0.35).add(0.8));
-    const gravel = vec3(0.45, 0.43, 0.40).mul(grain.mul(0.5).add(0.75));
-    const bed = float(1).sub(smoothstep(1.85, 2.0, abs(lane))); // ballast shoulder either side of the track
-    const sleeperPhase = abs(fract(along.div(0.62)).sub(0.5)).mul(0.62);
-    const sleeper = float(1).sub(smoothstep(0.13, aa.mul(0.8).add(0.13), sleeperPhase)).mul(float(1).sub(smoothstep(1.3, aa.add(1.3), abs(lane))));
-    const rail = float(1).sub(smoothstep(0.07, aa.add(0.07), abs(abs(lane).sub(0.72))));
-    let c = mix(dirt, gravel, bed);
-    c = mix(c, vec3(0.20, 0.14, 0.10).mul(grain.mul(0.3).add(0.85)), sleeper.mul(float(1).sub(fade)));
-    c = mix(c, vec3(0.55, 0.50, 0.46), rail.mul(float(1).sub(fade.mul(0.6))));
-    return mix(c, mix(dirt, gravel, 0.7).mul(0.95), fade.mul(0.5));
+    const far = smoothstep(0.15, 0.6, max(fwidth(along), fwidth(across))); // the stones average out with distance, so they never shimmer
+    const n = (k) => fract(sin(dot(floor(vec2(along, across).mul(k)), vec2(12.9898, 78.233))).mul(43758.5453));
+    const stones = mix(n(7.0).mul(0.6).add(n(2.5).mul(0.4)), float(0.5), far);
+    const oil = sin(across.mul(0.72)).mul(sin(along.mul(0.05).add(across.mul(0.2)))).mul(0.5).add(0.5); // darker, oily stretches
+    return mix(vec3(0.33, 0.31, 0.28), vec3(0.23, 0.20, 0.17), oil).mul(stones.mul(0.5).add(0.75));
   })();
   const mesh = new THREE.Mesh(g, mat);
   mesh.name = 'FlindersRailYard';

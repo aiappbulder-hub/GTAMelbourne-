@@ -83,7 +83,8 @@ export async function buildMelbourneLandmarks(scene) {
 const FSS_FAR = 520;
 const FSS_BOXES = [ // colliders from the footprint: the long Flinders St wing and the dome pavilion at Swanston St
   { minX: -332.5, maxX: -71, minZ: 248.6, maxZ: 266.8, height: 36 },
-  { minX: -71, maxX: -22.5, minZ: 248.6, maxZ: 280.4, height: 44 }
+  { minX: -71, maxX: -22.5, minZ: 248.6, maxZ: 280.4, height: 44, // (its real outline: the entrance cuts the corner, and the forecourt is open)
+    outline: [[-71, 249.4], [-71, 280.4], [-22.5, 280.4], [-22.5, 263.2], [-23.3, 263.2], [-36.2, 250.4], [-40, 248.8]] }
 ];
 async function buildFlindersStreetStation(group, colliders, plinthMat) {
   const s = LANDMARK_SITES['Flinders Street Station'];
@@ -131,6 +132,7 @@ async function buildFlindersStreetStation(group, colliders, plinthMat) {
       plinth.receiveShadow = true;
       group.add(plinth);
     }
-    colliders.push({ minX: b.minX, maxX: b.maxX, minZ: b.minZ, maxZ: b.maxZ, minY: lo - 3, groundY: lo - 3, maxY: base + b.height, landmark: 'flinders' });
+    colliders.push({ minX: b.minX, maxX: b.maxX, minZ: b.minZ, maxZ: b.maxZ, minY: lo - 3, groundY: lo - 3, maxY: base + b.height, landmark: 'flinders',
+      ...(b.outline ? { polygon: { outer: b.outline.map(([x, z]) => ({ x, z })), holes: [] } } : {}) });
   }
 }

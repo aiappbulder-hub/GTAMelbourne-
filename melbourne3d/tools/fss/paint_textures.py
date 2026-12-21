@@ -16,7 +16,8 @@ Strips (top of the image = y 0):
 import math
 import random
 import sys
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageFilter, ImageFont
+from PIL import ImageDraw as PilDraw
 
 W = H = 2048
 PX = 34  # pixels per metre
@@ -27,7 +28,9 @@ LAYOUT = {
 }
 # swatches in strip F (x0, x1), each spans the strip's rows 1880..2040
 SWATCH = {'cream': (1600, 1660), 'ochre': (1666, 1726), 'red': (1732, 1792), 'dark': (1798, 1858), 'glass': (1864, 1924),
-          'stone': (1930, 1990)}
+          'stone': (1930, 1990), 'green': (1534, 1594), 'gold': (1468, 1528), 'soffit': (1402, 1462)}
+
+AWNING = (330, 1354, 1760, 1788)  # x0, x1, y0, y1 of the awning's fascia in strip F
 
 OCHRE = (214, 160, 74)
 OCHRE_D = (188, 136, 58)
@@ -41,19 +44,60 @@ DARK = (34, 30, 28)
 STONE = (120, 116, 108)
 
 rnd = random.Random(1910)
+SS = 2  # the sheet is painted at SS times its size and scaled down: smooth edges, and thin lines fade instead of shimmering
+
+
+class Draw:
+    """ImageDraw in the sheet's own pixels, on a canvas SS times as big."""
+    def __init__(self, img):
+        self.d = PilDraw.Draw(img)
+
+    @staticmethod
+    def _s(xy):
+        return [tuple(c * SS for c in p) for p in xy] if isinstance(xy[0], (tuple, list)) else [c * SS for c in xy]
+
+    def line(self, xy, fill, width=1):
+        self.d.line(self._s(xy), fill=fill, width=max(1, int(round(width * SS))))
+
+    def rectangle(self, b, fill):
+        x0, y0, x1, y1 = self._s(b)
+        self.d.rectangle([min(x0, x1), min(y0, y1), max(x0, x1), max(y0, y1)], fill=fill)
+
+    def ellipse(self, b, fill):
+        self.d.ellipse(self._s(b), fill=fill)
+
+    def pieslice(self, b, a0, a1, fill):
+        self.d.pieslice(self._s(b), a0, a1, fill=fill)
+
+    def polygon(self, p, fill):
+        self.d.polygon(self._s(p), fill=fill)
+
+    def text(self, cx, cy, t, size, fill, spacing=0.0, font='DejaVuSerif-Bold.ttf'):
+        """one line centred on (cx, cy), `size` px tall capitals, letter spacing in px"""
+        f = ImageFont.truetype(font, int(size * SS * 1.37))
+        w = [f.getlength(c) + spacing * SS for c in t]
+        x = cx * SS - (sum(w) - spacing * SS) / 2
+        for c, a in zip(t, w):
+            self.d.text((x, cy * SS), c, font=f, fill=fill, anchor='lm')
+            x += a
+
+
+class ImageDraw:
+    Draw = Draw
 
 
 def noise_fill(img, box, base, amp=10, grain=3):
     """Fill box with base colour and blotchy noise (painted render / weathering)."""
-    x0, y0, x1, y1 = box
+    x0, y0, x1, y1 = (int(c * SS) for c in box)
     w, h = x1 - x0, y1 - y0
+    grain *= SS
     small = Image.new('RGB', (max(1, w // grain), max(1, h // grain)))
     px = small.load()
     for j in range(small.size[1]):
         for i in range(small.size[0]):
             d = rnd.randint(-amp, amp)
             px[i, j] = tuple(max(0, min(255, c + d)) for c in base)
-    small = small.resize((w, h), Image.BILINEAR).filter(ImageFilter.GaussianBlur(0.6))
+    small = small.resize((w, h), Image.BILINEAR).filter(ImageFilter.GaussianBlur(0.6 * SS))
     img.paste(small, (x0, y0))
 
 
@@ -123,7 +167,7 @@ def strip_a(img, d, e):
     my = lambda m: int(y1 - m * PX)  # metres above ground -> px row
     noise_fill(img, (0, y0, W, y1), OCHRE, 9)
     d = ImageDraw.Draw(img)
-    brick_courses(d, (0, y0, W, y1), (204, 150, 68), 3)
+    brick_courses(d, (0, y0, W, y1), (206, 153, 70), 6)
     for b in range(6):
         x0, x1 = b * BAY, (b + 1) * BAY
         cx = (x0 + x1) / 2
@@ -209,17 +253,19 @@ def strip_a(img, d, e):
         e.rectangle([x - 4, my(5.9), x + 4, my(0.9)], fill=(0, 0, 0))
     # side windows beside the arch
     for k in (-1, 1):
-        sx = cx + k * (r + sw + 1.4 * PX)
-        arch_window(d, e, sx, my(11.8), my(7.9), 1.3 * PX, lit=lit_colour(), bars=2)
-        arch_window(d, e, sx, my(5.0), my(1.6), 1.3 * PX, lit=lit_colour(), bars=1)
+        sx = cx + k * (r + sw + 0.72 * PX)  # (between the arch and the corner quoins)
+        arch_window(d, e, sx, my(11.8), my(7.9), 0.95 * PX, lit=lit_colour(), bars=2)
+        arch_window(d, e, sx, my(5.0), my(1.6), 0.95 * PX, lit=lit_colour(), bars=1)
     d.rectangle([x0, my(18.7), x1, my(17.6)], fill=CREAM)
     d.rectangle([x0, my(17.75), x1, my(17.6)], fill=(150, 112, 60))
     d.rectangle([x0, my(21), x1, my(18.7)], fill=OCHRE)
     d.rectangle([x0, my(21), x1, my(20.6)], fill=CREAM)
-    # words over the arch
-    d.rectangle([cx - 3.6 * PX, my(18.55), cx + 3.6 * PX, my(17.8)], fill=CREAM_D)
-    for k in range(18):
-        d.rectangle([cx - 3.3 * PX + k * 0.37 * PX, my(18.4), cx - 3.3 * PX + k * 0.37 * PX + 6, my(17.95)], fill=(70, 50, 30))
+    # the name over the arch, dark letters on a cream board (lit from below at night)
+    d.rectangle([cx - 6.4 * PX, my(18.62), cx + 6.4 * PX, my(17.72)], fill=(244, 234, 204))
+    d.rectangle([cx - 6.4 * PX, my(17.79), cx + 6.4 * PX, my(17.72)], fill=CREAM_D)
+    d.text(cx, my(18.19), 'FLINDERS STREET STATION', 0.5 * PX, (58, 36, 22), 3.2)
+    e.rectangle([cx - 6.4 * PX, my(18.62), cx + 6.4 * PX, my(17.72)], fill=(70, 56, 34))
+    e.text(cx, my(18.19), 'FLINDERS STREET STATION', 0.5 * PX, (0, 0, 0), 3.2)
 
 
 def clock(d, e, cx, cy, r, hands=None):
@@ -240,8 +286,8 @@ def strip_b(img, d, e):
     my = lambda m: int(y1 - m * PX)
     noise_fill(img, (0, y0, W, y1), RED, 12, 2)
     d = ImageDraw.Draw(img)
-    for y in range(y0, y1, 3):
-        d.line([(0, y), (W, y)], fill=RED_D, width=1)
+    for y in range(y0, y1, 5):
+        d.line([(0, y), (W, y)], fill=(134, 58, 39), width=1)
     for b in range(8):
         x0, x1 = b * BAY, (b + 1) * BAY
         cx = (x0 + x1) / 2
@@ -263,7 +309,7 @@ def strip_c(img, d, e):
     my = lambda m: int(y1 - m * PX)
     noise_fill(img, (0, y0, W, y1), OCHRE, 9)
     d = ImageDraw.Draw(img)
-    brick_courses(d, (0, y0, W, y1), (204, 150, 68), 3)
+    brick_courses(d, (0, y0, W, y1), (206, 153, 70), 6)
     for b in range(8):
         x0, x1 = b * BAY, (b + 1) * BAY
         cx = (x0 + x1) / 2
@@ -303,18 +349,29 @@ def strip_f(img, d, e):
     # the single tower clock face: x 0..300, centred
     clock(d, e, 150, (y0 + y1) / 2, 140, hands=1.1)
     # swatches
-    for name, col in (('cream', CREAM), ('ochre', OCHRE), ('red', RED), ('dark', DARK), ('glass', GLASS), ('stone', STONE)):
+    for name, col in (('cream', CREAM), ('ochre', OCHRE), ('red', RED), ('dark', DARK), ('glass', GLASS), ('stone', STONE), ('green', (32, 66, 52)), ('gold', (206, 164, 74)), ('soffit', (196, 186, 160))):
         sx0, sx1 = SWATCH[name]
         noise_fill(img, (sx0, 1880, sx1, 2040), col, 6)
     d = ImageDraw.Draw(img)
     # lit glass swatch on the emissive sheet
     sx0, sx1 = SWATCH['glass']
     e.rectangle([sx0, 1880, sx1, 2040], fill=(255, 205, 130))
+    sx0, sx1 = SWATCH['soffit']
+    e.rectangle([sx0, 1880, sx1, 2040], fill=(120, 96, 60))  # the street awning's underside, lit from the shops
+    # the street awning's fascia: 1024 x 24 px (30 m of it), gold rule lines and the station's name
+    fx0, fx1, fy0, fy1 = AWNING
+    d.rectangle([fx0, fy0, fx1, fy1], fill=(32, 66, 52))
+    d.rectangle([fx0, fy0, fx1, fy0 + 1.5], fill=(206, 164, 74))
+    d.rectangle([fx0, fy1 - 1.5, fx1, fy1], fill=(206, 164, 74))
+    for k in range(2):
+        mx = fx0 + (k + 0.5) * (fx1 - fx0) / 2
+        d.text(mx, (fy0 + fy1) / 2, 'FLINDERS STREET STATION', 10, (240, 226, 180), 2)
+        e.text(mx, (fy0 + fy1) / 2, 'FLINDERS STREET STATION', 10, (150, 126, 80), 2)
 
 
 def main(out):
-    img = Image.new('RGB', (W, H), OCHRE)
-    emi = Image.new('RGB', (W, H), (0, 0, 0))
+    img = Image.new('RGB', (W * SS, H * SS), OCHRE)
+    emi = Image.new('RGB', (W * SS, H * SS), (0, 0, 0))
     e = ImageDraw.Draw(emi)
     strip_a(img, ImageDraw.Draw(img), e)
     strip_b(img, ImageDraw.Draw(img), e)
@@ -322,8 +379,8 @@ def main(out):
     strip_d(img, ImageDraw.Draw(img))
     strip_e(img, ImageDraw.Draw(img))
     strip_f(img, ImageDraw.Draw(img), e)
-    img.save(out + '/fss_color.png')
-    emi.resize((W // 2, H // 2), Image.BILINEAR).save(out + '/fss_emit.png')
+    img.resize((W, H), Image.LANCZOS).save(out + '/fss_color.png')
+    emi.resize((W // 2, H // 2), Image.LANCZOS).save(out + '/fss_emit.png')
     print('painted', out)
 
 
