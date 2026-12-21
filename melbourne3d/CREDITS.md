@@ -306,3 +306,7 @@ Not used: Highvale's facade atlas (`architecture/facades.png`, Japanese shop sig
 ## Building gap fill
 
 - Overture Maps Foundation, buildings theme, release 2026-12-16.0 (https://docs.overturemaps.org/guides/buildings/). Licence: ODbL 1.0 for the extract used here (every record in it comes from OpenStreetMap, © OpenStreetMap contributors, or Microsoft ML Buildings, both ODbL 1.0; Overture's buildings theme as a whole carries per-source licences, ODbL 1.0 or CDLA Permissive 2.0, e.g. Google Open Buildings footprints are CDLA Permissive 2.0). Only the Microsoft ML Buildings footprints (and any other non-OSM source) are used, to fill blocks where OpenStreetMap has no building: `tools/melbourne/fetch-overture.py` and `tools/melbourne/overture-gapfill.mjs`, called by `tools/melbourne/build-buildings.mjs --overture=<extract>`; the result is in `js/melbourne-building-geodata.bin.gz`.
+
+## Wildlife (js/wildlife.js)
+
+Animal models and calls are original and procedural (low-poly geometry built in code, Web Audio synthesis); no samples or third-party assets. Habitat comes from the OpenStreetMap-derived geodata (see Melbourne data).

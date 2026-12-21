@@ -71,6 +71,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
     const g2 = (await p.evaluate(() => __city.wildlife.animals('gull').filter((a) => a.st !== 'stand')))[0] || g;
     await cam([g2.x + 6, g2.y + 0.5, g2.z + 6], [g2.x - 1, g2.y, g2.z - 1]);
     await p.waitForTimeout(2000);
+    log('gull', JSON.stringify(g2), JSON.stringify(await p.evaluate(() => { const c = __city.cameraSystem.camera, a = __city.wildlife.animals('gull')[0]; const v = new c.position.constructor(a.x, a.y, a.z).project(c); return { cam: c.position.toArray().map((q) => +q.toFixed(1)), ndc: [v.x, v.y, v.z] }; })));
     await shot('2-gulls-yarra');
     await thaw();
   }
@@ -82,8 +83,10 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   d = await dbg();
   log('lawn', JSON.stringify({ magpie: d.by.magpie, lapwing: d.by.lapwing, lorikeet: d.by.lorikeet, butterfly: d.by.butterfly }));
   ok(d.by.magpie.n + d.by.lapwing.n + d.by.lorikeet.n + d.by.butterfly.n >= 1, 'lawn birds spawn in a park by day');
+  await freeze();
   const mg = await p.evaluate(() => __city.wildlife.animals('magpie').concat(__city.wildlife.animals('lapwing')).filter((a) => a.st === 'ground'));
-  if (mg.length) { const a = mg[0]; await freeze(); await cam([a.x + 2.5, a.y + 0.7, a.z + 2.5], [a.x, a.y + 0.25, a.z]); await p.waitForTimeout(2000); await shot('3-lawn-birds'); await thaw(); }
+  if (mg.length) { const a = mg[0]; await cam([a.x + 2.5, a.y + 0.7, a.z + 2.5], [a.x, a.y + 0.25, a.z]); await p.waitForTimeout(2000); await shot('3-lawn-birds'); await thaw(); }
+  await thaw();
   ok(d.by.possum.n === 0, 'no possums by day');
 
   // --- night: possums and flying foxes
@@ -101,9 +104,11 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   }
   ok(best && best.by.possum.n > 0, 'possums at night');
   ok(best && best.by.bat.n > 0 || d.by.bat.n > 0, 'flying foxes at night');
+  await freeze();
   const ps = await p.evaluate(() => __city.wildlife.animals('possum')[0] || __city.wildlife.animals('bat')[0]);
-  if (ps) { await freeze(); await cam([ps.x + 2.5, ps.y + 0.5, ps.z + 2.5], [ps.x, ps.y + 0.1, ps.z]); await p.waitForTimeout(2000); await shot('4-possum-night'); await thaw(); }
+  if (ps) { await cam([ps.x + Math.sin(ps.yaw) * 2.2, ps.y + 0.4, ps.z + Math.cos(ps.yaw) * 2.2], [ps.x, ps.y + 0.1, ps.z]); await p.waitForTimeout(2000); await shot('4-possum-night'); await thaw(); }
   await p.evaluate(() => { const c = __city.cameraSystem; delete c.update; });
+  await thaw();
   await setTime('midday');
   await p.waitForTimeout(4000);
   d = await dbg();
