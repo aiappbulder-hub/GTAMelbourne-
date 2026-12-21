@@ -59,7 +59,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
     const ts = __city.trafficSystem, cars = ts.cars.filter((v) => !v.driven && !v.isPolice && !v.bus);
     const park = (v, x, z) => { ts.takeCar(v); ts.parkCar(v); v.x = x; v.z = z; v.prevX = x; v.prevZ = z; v.yaw = Math.PI / 2; v.yawOffset = 0; v.y = undefined; v.hits = 0; };
     window.__A = cars[0]; window.__B = cars[1];
-    park(__A, SPOT.x, SPOT.z + 6.5); park(__B, SPOT.x + 4, SPOT.z + 7.5);
+    park(__A, SPOT.x - 2.2, SPOT.z + 7); park(__B, SPOT.x - 7, SPOT.z + 8.5); __A.paint = [0.75, 0.08, 0.06]; __B.paint = [0.1, 0.25, 0.7];
     __city.gameplay.carFire.subs.clear();
   }, { SPOT });
   await sim(1);
