@@ -242,7 +242,7 @@ export function createWeatherController({ lighting, getAudio = () => null, onTim
   }
 
   // Live Melbourne (js/live-weather.js): new data arrived -> cross-fade to it (from Real time on the first)
-  const live = createLiveWeather({ onUpdate: (m) => { if (ctl.mode === 'live') ctl.set('live', { persist: false }); } });
+  const live = createLiveWeather({ onUpdate: (m) => { if (m && m.wind !== null && m.wind !== undefined) import('./tsl-materials.js').then((t) => { t.treeWindScale.value = Math.min(2.4, 0.7 + m.wind / 22); }).catch(() => {}); if (ctl.mode === 'live') ctl.set('live', { persist: false }); } });
   ctl.live = live;
   /** Run a time-of-day change (the time buttons); Live Melbourne keeps its weather over the new time */
   ctl.withTime = (fn) => {

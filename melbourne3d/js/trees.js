@@ -425,7 +425,7 @@ const SPECIES = [
     branches: { n: 3, t: [0.3, 0.98], angle: [0.5, 1.0], len: [0.6, 0.4], up: 0, out: 0.03, droop: 0.05, jitter: 0.2, segs: 4 },
     twigs: { n: 3, t: [0.3, 1.0], angle: [0.5, 1.0], len: [1.3, 0.9], up: 0, out: 0, droop: 0.3, jitter: 0.15, segs: 2 },
     cards: { perTwig: 2, scale: [0.9, 1.2], droop: 0.45 },
-    tints: [0x667a58, 0x5a7160, 0x76875a]
+    tints: [0x6b7f5c, 0x62796a, 0x7a8a62]
   },
   { // 4: Canary Island date palm / cabbage palm: tall bare slender trunk, a tight head of arching fronds
     name: 'palm', tile: 1,
@@ -435,6 +435,15 @@ const SPECIES = [
     twigs: { n: 2, t: [0.4, 1.0], angle: [0.4, 0.8], len: [0.9, 0.6], up: 0, out: 0, droop: 0.2, jitter: 0.1, segs: 2 },
     cards: { perTwig: 2, scale: [1.0, 1.3], droop: 0.3 },
     tints: [0x5d7f34, 0x6a8a3a, 0x4f7330]
+  },
+  { // 5: English oak: a short stout trunk under a very broad, dense, rounded crown of big limbs (deciduous, like the elm)
+    name: 'oak', tile: 0,
+    trunk: { r: 0.38, top: 3.2, lean: 0.04, segs: 7 },
+    limbs: { n: 7, y: [2.2, 3.4], tilt: [1.12, 0.68], len: [5.8, 4.6], r: 0.62, up: 0.02, out: 0.02, droop: 0.015, jitter: 0.13, segs: 6 },
+    branches: { n: 4, t: [0.3, 0.98], angle: [0.55, 0.95], len: [0.6, 0.42], up: 0.04, out: 0.02, droop: 0.01, jitter: 0.12, segs: 4 },
+    twigs: { n: 3, t: [0.3, 1.0], angle: [0.6, 1.05], len: [1.1, 0.8], up: 0.02, out: 0, droop: 0.04, jitter: 0.12, segs: 2 },
+    cards: { perTwig: 3, scale: [0.8, 1.05], droop: 0.06 },
+    tints: [0x3d5a23, 0x486a28, 0x34501e]
   }
 ];
 
@@ -957,7 +966,7 @@ function createTreeField(_scene, sites, colliders = []) {
   const tint = new THREE.Color();
   sites.forEach((t) => {
     let sp = Math.min(SPECIES.length - 1, Math.max(0, t.species || 0));
-    if (Q.treeLod >= 0.75 && !OLD_TREES) sp = districtSpecies(t.x, t.z, sp, hashPos(t.z, 2.9, t.x));
+    if (Q.treeLod >= 0.75 && !OLD_TREES && !t.fixed) sp = districtSpecies(t.x, t.z, sp, hashPos(t.z, 2.9, t.x));
     const r1 = hashPos(t.x, 1.3, t.z);
     const r2 = hashPos(t.z, 7.1, t.x);
     const r3 = hashPos(t.x + t.z, 3.3, 0.7);

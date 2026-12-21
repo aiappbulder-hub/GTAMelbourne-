@@ -23,7 +23,8 @@ import { freewayClearance } from './freeway-footprint.js';
 import { placeStreetTrees } from './tree-placements.js';
 import { createCafeProps } from './cafe-props.js';
 import { buildStreetNameBlades } from './street-signs.js';
-import { pavedPlazaRects, centralParkClearings, parkTreeSites, parkLampSites } from './city-grid.js';
+import { pavedPlazaRects, centralParkClearings, parkTreeSites, parkGreenery, parkLampSites } from './city-grid.js';
+import { createParkGreenery } from './park-greenery.js';
 
 // Instanced street furniture, traffic signals, trees and nearby light pools.
 
@@ -881,6 +882,12 @@ function buildStreetDetails(scene, colliders = []) {
   const treeField = createTreeField(scene, treePositions, [...colliders]);
   group.add(treeField.group);
   sidewalkTreePositions = sidewalkTreePositions.filter((t) => treeField.sites.has(t));
+  if (parkGreenery) {
+    const pg = createParkGreenery({ trees: treePositions.filter((t) => treeField.sites.has(t)), greenery: parkGreenery });
+    group.add(pg.group);
+    treeField.parkGreenery = pg.stats;
+    console.info(`[streetDetails] park greenery ${JSON.stringify(pg.stats)}`);
+  }
   console.info(`[streetDetails] ${treeField.stats.trees} trees (${sidewalkTreePositions.length} street trees)`);
 
   const grateMat = createTreeGrateMaterial();

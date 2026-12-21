@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { IS_MELBOURNE } from './city.js';
 import { pbrGround, pbrWall, pbrNormal, phGround, hvGround, combineLayers, PBR_ON, PH_ON } from './pbr.js';
+import { SEASON } from './season.js';
 import { Q, QUALITY, IS_MOBILE, LITE } from './quality.js'; // (transparent effects write the SSR targets only on high quality)
 import {
   Fn,
@@ -1426,6 +1427,8 @@ class TreeNodeMaterial extends THREE.MeshStandardNodeMaterial {
 
 // Prevailing wind (xz, blowing from the west-north-west across Manhattan)
 const TREE_WIND = vec2(0.86, 0.51);
+// Multiplier on the canopy sway: 1 on a breezy day, set from the live weather's wind speed (js/weather-presets.js)
+export const treeWindScale = uniform(1.0);
 
 /**
  * Instanced street & park tree material (js/trees.js): bark tubes and alpha-tested leaf cards in ONE draw per mesh.
@@ -1445,6 +1448,7 @@ const TREE_WIND = vec2(0.86, 0.51);
  * (shadows follow), branches bob and leaves flutter.
  */
 function createTreeMaterial(leafAtlas) {
+  const SEASON_ = SEASON;
   const mat = new TreeNodeMaterial({
     side: THREE.DoubleSide,
     alphaToCoverage: true,
@@ -1467,7 +1471,7 @@ function createTreeMaterial(leafAtlas) {
     const phase = rnd.mul(6.2832);
     // gusts rolling downwind across the city
     const gust = sin(time.mul(0.5).sub(dot(p.xz, TREE_WIND).mul(0.045))).mul(0.5).add(0.5);
-    const strength = gust.mul(gust).mul(0.7).add(0.3);
+    const strength = gust.mul(gust).mul(0.7).add(0.3).mul(treeWindScale);
     // the whole tree bends with height, leaning downwind and rocking across it
     const h = g.y.div(11.0);
     const bend = h.mul(h);
@@ -1482,7 +1486,12 @@ function createTreeMaterial(leafAtlas) {
   })();
 
   // Coverage: leaf cards from the atlas; bark is opaque from outside (its back faces are dropped)
-  const alpha = mix(float(frontFacing), leaf.a, isLeaf);
+  // Deciduous species (plane 0, locust 1, elm 2, oak 5) follow the season (js/season.js); eucalypts and palms don't
+  const decid = max(step(species, 2.5), step(4.5, species));
+  const cardRand = fract(aTree.w.mul(127.1).add(rnd.mul(3.3)));
+  const treeLoss = clamp(float(SEASON_.loss).add(rnd.sub(0.5).mul(0.25)), 0.0, 1.0).mul(decid).mul(step(0.01, float(SEASON_.loss)));
+  const keepLeaf = step(treeLoss, cardRand);
+  const alpha = mix(float(frontFacing), leaf.a.mul(keepLeaf), isLeaf);
   mat.alphaTest = 0.5;
 
   mat.colorNode = Fn(() => {
@@ -1493,7 +1502,17 @@ function createTreeMaterial(leafAtlas) {
     const warm = smoothstep(0.62, 1.0, leaf.g).mul(0.55);
     const cool = smoothstep(0.38, 0.0, leaf.g).mul(0.45);
     const leafCol = mix(mix(base, base.mul(vec3(1.25, 1.08, 0.5)), warm), base.mul(vec3(0.8, 0.92, 1.05)), cool);
-    const foliage = mix(leafCol, color(0x4a3b2c), leaf.b).mul(crownAO.mul(0.45).add(0.55));
+    // Season: leaves turn gold / orange / red (each tree on its own schedule), dead ones brown, spring growth light green,
+    // a few trees in blossom
+    const hue = fract(rnd.mul(7.31));
+    const turned = mix(mix(color(0xd2a21c), color(0xc4601a), smoothstep(0.35, 0.65, hue)), color(0x9a2c1a), smoothstep(0.8, 0.95, hue)).mul(leaf.r.mul(1.25).add(0.15));
+    const autumnT = clamp(float(SEASON_.autumn).mul(1.5).sub(rnd.mul(0.5)), 0.0, 1.0).mul(decid);
+    const brownT = smoothstep(0.3, 0.9, float(SEASON_.loss)).mul(decid);
+    const freshCol = mix(color(0xa6cf4e), color(0x7fb23a), hue).mul(leaf.r.mul(1.3).add(0.1));
+    const freshT = float(SEASON_.fresh).mul(decid).mul(float(1.0).sub(autumnT));
+    const blossomT = step(0.86, fract(rnd.mul(3.7))).mul(float(SEASON_.blossom)).mul(decid).mul(step(0.5, float(SEASON_.blossom)));
+    const seasonal = mix(mix(mix(mix(leafCol, freshCol, freshT), turned, autumnT), color(0x5e4426), brownT), color(0xf1bccf).mul(leaf.r.mul(0.7).add(0.55)), blossomT.mul(0.85));
+    const foliage = mix(seasonal, color(0x4a3b2c), leaf.b).mul(crownAO.mul(0.45).add(0.55));
 
     // Bark (uv in metres): furrowed grey-brown ridges, or the London plane's olive bark flaking to cream & tan
     const bu = uv();
@@ -1502,7 +1521,10 @@ function createTreeMaterial(leafAtlas) {
     const ridge = float(1.0).sub(abs(n1.sub(0.5).mul(2.0)));
     const furrowed = mix(color(0x2e261f), color(0x5c5043), smoothstep(0.35, 0.9, ridge));
     const planeBark = mix(mix(color(0x645e4b), color(0x948c73), smoothstep(0.56, 0.66, n2)), color(0x4a3f31), smoothstep(0.3, 0.22, n2));
-    const bark = mix(furrowed, planeBark, step(species, 0.5)).mul(crownAO.mul(0.4).add(0.6));
+    // eucalypts: smooth pale cream / grey-white trunks with darker mottled patches
+    const gumBark = mix(mix(color(0xb4ab95), color(0xdcd5c2), smoothstep(0.4, 0.7, n2)), color(0x7d735f), smoothstep(0.62, 0.78, n1));
+    const isGum = step(species, 3.5).mul(step(2.5, species));
+    const bark = mix(mix(furrowed, planeBark, step(species, 0.5)), gumBark, isGum).mul(crownAO.mul(0.4).add(0.6));
 
     return vec4(mix(bark, foliage, isLeaf), alpha);
   })();
@@ -3208,9 +3230,9 @@ function createParkLawnMaterial(isMeadow = false) {
     roughness: 0.86
   });
 
-  const cGrassDeep = color(isMeadow ? 0x2c5c28 : 0x224c20);
-  const cGrassMid = color(isMeadow ? 0x457d36 : 0x36682c);
-  const cGrassSun = color(0x6b9c3e);
+  const cGrassDeep = color(isMeadow ? 0x2c5c28 : 0x255a1e);
+  const cGrassMid = color(isMeadow ? 0x457d36 : 0x3f7d2c);
+  const cGrassSun = color(0x7db243);
   const pbr = combineLayers(PBR_ON ? pbrGround('grass', 2.5, 0.8, 0.6) : null, PH_ON ? hvGround('grass', 5.0, 0.6, 0, 40, 150) : null);
 
   mat.colorNode = Fn(() => {
@@ -3218,12 +3240,14 @@ function createParkLawnMaterial(isMeadow = false) {
     const macroPatch = noise2D(wp.mul(0.06));
     const midClover = noise2D(wp.mul(0.35));
     const microBlade = noise2D(wp.mul(3.8));
-    const mowStripe = sin(wp.x.mul(0.55).add(wp.y.mul(0.25))).mul(0.5).add(0.5);
+    // mowed stripes: wide alternating bands, a second set crossing them (the way park lawns are cut)
+    const mowStripe = smoothstep(0.3, 0.7, sin(wp.x.mul(0.62).add(wp.y.mul(0.27))).mul(0.5).add(0.5)).mul(0.75)
+      .add(smoothstep(0.35, 0.65, sin(wp.y.mul(0.5).sub(wp.x.mul(0.2))).mul(0.5).add(0.5)).mul(0.25));
 
     const baseLawn = mix(
       cGrassDeep,
       cGrassMid,
-      macroPatch.mul(0.45).add(midClover.mul(0.35)).add(mowStripe.mul(0.20))
+      macroPatch.mul(0.4).add(midClover.mul(0.3)).add(mowStripe.mul(0.34))
     );
     const lawnCol = mix(baseLawn, cGrassSun, microBlade.mul(0.38));
     return pbr ? lawnCol.mul(pbr.colorRatio) : lawnCol;

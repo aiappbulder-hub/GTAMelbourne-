@@ -65,11 +65,14 @@ import { freewayClearance, polygonOverCutting } from './freeway-footprint.js';
 import { createMelbourneWaterMaterial } from './water.js';
 import { IS_MELBOURNE } from './city.js';
 import { Q, HEAVY_FX } from './quality.js';
+import { planPark } from './park-plan.js';
+import { REAL_TREES as PARK_REAL } from './city-trees.js';
 import { buildRaceTrack, trackHeight, ALBERT_PARK, OPEN_PARK_LAWN_Y } from './race-track.js';
 
 // Live construction data consumed by the building and street-detail builders after buildCityGrid().
 let centralParkClearings;
 let parkTreeSites;
+let parkGreenery = null; // Melbourne: { shrubs, paths } planted by js/park-plan.js, built by js/park-greenery.js
 let parkLampSites;
 let pavedPlazaRects;
 let sidewalkBlocks;
@@ -3845,7 +3848,7 @@ function buildMelbourneGrid(scene) {
   const graniteMat = new THREE.MeshStandardNodeMaterial({ color: 0x86837c, roughness: 0.8 });
   const lawnMat = createParkLawnMaterial(false);
   const PARK_Y = 0.26, BED_Y = 0.41, OPEN_PARK_Y = OPEN_PARK_LAWN_Y;
-  const treeSites = [];
+  const treeSites = [], parkShrubs = [], parkPaths = [];
   const lampMatrices = [];
   const pavedRects = [];
   const parkLawnGeos = [], parkWalkGeos = [], parkEdgeGeos = [], parkCurbGeos = [];
@@ -3878,19 +3881,23 @@ function buildMelbourneGrid(scene) {
     const lawnY = openPark ? OPEN_PARK_Y : BED_Y;
     parkLawnGeos.push((openPark ? extrudeHoles(lawn, holes, 0.0, OPEN_PARK_Y, lawnMat) : extrudeHoles(lawn, holes, 0.3, BED_Y - 0.3, lawnMat)).geometry);
     addStreetGround(lawn, lawnY);
-    // trees on a jittered lattice with glades (big parks get them sparser, the Domain and the Fitzroy and Flagstaff
-    // Gardens have their real trees from street-details.js's survey too)
-    const SP = (b.area > 40000 ? 16 : 11) * (Q.treeDist < 0.5 ? 1.5 : 1); // sparser on low graphics quality
-    for (let gx = b.minX + SP * 0.5; gx < b.maxX; gx += SP) {
-      for (let gz = b.minZ + SP * 0.5; gz < b.maxZ; gz += SP) {
-        const tx = gx + (prand(gx, gz) - 0.5) * SP * 0.7;
-        const tz = gz + (prand(gz, gx, 1) - 0.5) * SP * 0.7;
-        if (prand(tx, tz, 9) < 0.35 || !pointInPolygonXZ(lawn, tx, tz) || inAnyHole(holes, tx, tz)) continue;
-        if (openPark && trackHeight(tx, tz, 6) !== null) continue; // clear of the race track
-        if (freewayClearance(tx, tz, 3) < 14) continue; // nor through a freeway's deck
-        const r = prand(tx, tz, 2);
-        treeSites.push({ x: tx, y: lawnY, z: tz, scale: 0.9 + prand(tx, tz, 3) * 0.4, species: r < 0.55 ? 0 : (r < 0.75 ? 1 : 2) });
+    // trees: js/park-plan.js fills the lawn with Poisson-disk groves and glades round the surveyed trees, elm avenues,
+    // hedges and flower beds (kept in parkGreenery for park-greenery.js)
+    {
+      const real = [];
+      for (let i = 0; i < PARK_REAL.length; i += 2) {
+        const x = PARK_REAL[i], z = PARK_REAL[i + 1];
+        if (x > b.minX && x < b.maxX && z > b.minZ && z < b.maxZ && pointInPolygonXZ(lawn, x, z)) real.push(x, z);
       }
+      const plan = planPark({
+        name: b.parkName || '', area: b.area, bbox: b, lawn, lawnY, real, seed: b.id * 7919 + 13,
+        scale: Q.treeDist < 0.5 ? 1.35 : Q.treeDist < 0.8 ? 1.15 : 1, cap: Q.treeDist < 0.5 ? 2200 : Q.treeDist < 0.8 ? 3500 : 6000,
+        inLawn: (x, z) => pointInPolygonXZ(lawn, x, z) && !inAnyHole(holes, x, z),
+        blocked: (x, z) => { const k = blockAt(x, z); return !k || !(k.park > 0.6) || k.median || (openPark && trackHeight(x, z, 6) !== null) || freewayClearance(x, z, 3) < 14; }
+      });
+      for (const t of plan.trees) treeSites.push(t);
+      for (const sh of plan.shrubs) parkShrubs.push(sh);
+      for (const pa of plan.paths) parkPaths.push(pa);
     }
     for (let i = 0; i < slab.length && !openPark; i++) {
       const a = slab[i], c = slab[(i + 1) % slab.length];
@@ -3939,6 +3946,7 @@ function buildMelbourneGrid(scene) {
 
   centralParkClearings = { polygons: [], drives: [], transverseZ: [], rects: [], circles: [], mall: { x: 1e7, z0: 1e7, z1: 1e7 } };
   parkTreeSites = treeSites;
+  parkGreenery = { shrubs: parkShrubs, paths: parkPaths };
   parkLampSites = lampMatrices.map((m) => ({ x: m.elements[12], y: m.elements[13] + 4.17, z: m.elements[14] }));
   pavedPlazaRects = pavedRects;
   sidewalkBlocks = blockSidewalks;
@@ -3960,6 +3968,7 @@ export {
   batchStaticGroupMeshes,
   centralParkClearings,
   parkTreeSites,
+  parkGreenery,
   parkLampSites,
   pavedPlazaRects,
   sidewalkBlocks,

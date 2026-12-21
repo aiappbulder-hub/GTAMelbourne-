@@ -43,7 +43,8 @@ export function mapWeather(cur) {
   if (baseRain > 0 && pr !== null) rain = clamp(0.75 * baseRain + 0.25 * Math.min(1, pr / 4));
   const fog = kind === 'fog' ? 8 : kind === 'clear' ? 1 : 1 + 0.9 * cloud + 1.4 * rain;
   const wet = rain > 0 ? 0.55 + 0.45 * rain : kind === 'fog' ? 0.35 : kind === 'overcast' ? 0.2 : kind === 'partly' ? 0.1 : 0.05;
-  return { kind, code, cloud, fog, rain, wet, lightning: kind === 'storm' };
+  const wind = Number.isFinite(+cur.wind_speed_10m) && cur.wind_speed_10m !== null ? +cur.wind_speed_10m : null; // km/h
+  return { kind, code, cloud, fog, rain, wet, wind, lightning: kind === 'storm' };
 }
 
 export function createLiveWeather({ onUpdate = () => {}, fetchFn = (...a) => fetch(...a) } = {}) {
