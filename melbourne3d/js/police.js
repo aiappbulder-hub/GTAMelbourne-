@@ -229,9 +229,9 @@ export function createPolice({ scene, controllerManager, wanted, gameplay, missi
         const dx = p.position.x - g.x, dz = p.position.z - g.z, D = Math.hypot(dx, dz);
         g.cop.fire = false;
         g.cop.face = Math.atan2(dx, dz);
-        g.cop.move = D > 2.2 ? RUN : 0;
+        g.cop.move = D > 2.8 ? RUN : 0;
         g.cop.goal = p.position;
-        if (D < 2.4 || crew.t > 25) board(g); else home = false;
+        if (D < 3.0 || crew.t > 25) board(g); else home = false;
       }
       if (home) endCrew(crew, true);
     }
