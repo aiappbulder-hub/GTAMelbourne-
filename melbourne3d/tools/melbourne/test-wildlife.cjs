@@ -69,7 +69,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
     const g = gl[0];
     await freeze();
     const g2 = (await p.evaluate(() => __city.wildlife.animals('gull').filter((a) => a.st !== 'stand')))[0] || g;
-    await cam([g2.x + 6, g2.y + 0.5, g2.z + 6], [g2.x - 1, g2.y, g2.z - 1]);
+    await cam([g2.x + 2.8, g2.y + 0.4, g2.z + 2.8], [g2.x - 1, g2.y, g2.z - 1]);
     await p.waitForTimeout(2000);
     log('gull', JSON.stringify(g2), JSON.stringify(await p.evaluate(() => { const c = __city.cameraSystem.camera, a = __city.wildlife.animals('gull')[0]; const v = new c.position.constructor(a.x, a.y, a.z).project(c); return { cam: c.position.toArray().map((q) => +q.toFixed(1)), ndc: [v.x, v.y, v.z] }; })));
     await shot('2-gulls-yarra');
@@ -85,7 +85,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   ok(d.by.magpie.n + d.by.lapwing.n + d.by.lorikeet.n + d.by.butterfly.n >= 1, 'lawn birds spawn in a park by day');
   await freeze();
   const mg = await p.evaluate(() => __city.wildlife.animals('magpie').concat(__city.wildlife.animals('lapwing')).filter((a) => a.st === 'ground'));
-  if (mg.length) { const a = mg[0]; await cam([a.x + 2.5, a.y + 0.7, a.z + 2.5], [a.x, a.y + 0.25, a.z]); await p.waitForTimeout(2000); await shot('3-lawn-birds'); await thaw(); }
+  if (mg.length) { const a = mg[0]; await cam([a.x + 1.6, a.y + 0.45, a.z + 1.6], [a.x, a.y + 0.2, a.z]); await p.waitForTimeout(2000); await shot('3-lawn-birds'); await thaw(); }
   await thaw();
   ok(d.by.possum.n === 0, 'no possums by day');
 

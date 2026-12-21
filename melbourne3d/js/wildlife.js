@@ -21,6 +21,7 @@ import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GEO } from './melbourne-geodata.js';
 import { terrainHeight } from './terrain.js';
+import { groundIndexFor } from './ground-index.js';
 import { LITE, QUALITY } from './quality.js';
 import { TELEPORT_LOCATIONS } from './city-config.js';
 
@@ -38,7 +39,14 @@ const rnd = (a, b) => a + Math.random() * (b - a);
 const rint = (a, b) => Math.floor(rnd(a, b + 1));
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const angDiff = (d) => ((d + Math.PI) % TAU + TAU) % TAU - Math.PI;
-const gy = (x, z) => terrainHeight(x, z);
+// ground under (x, z): the terrain, or the lawn/path surface of the city grid when a bit above it (js/ground-index.js)
+let hit = null, hitTry = 0, hitScene = null;
+function gy(x, z) {
+  const t = terrainHeight(x, z);
+  if (!hit && hitScene && performance.now() > hitTry) { hit = groundIndexFor(hitScene); hitTry = performance.now() + 3000; }
+  if (hit) { const h = hit(x, z, t, t + 0.8); if (h > t) return h; }
+  return t;
+}
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Habitat mask
@@ -231,6 +239,7 @@ const _Z = new THREE.Vector3(0, 0, 1), _fwd = new THREE.Vector3();
 
 export function createWildlife({ scene, controllerManager: cm, cameraSystem, lightingSystem, getAudio = () => null, getCars = () => [] }) {
   buildMask();
+  hitScene = scene;
   const treesReady = buildTrees();
   const flags = new URLSearchParams(location.search);
   const forceSpring = flags.has('swoop');
