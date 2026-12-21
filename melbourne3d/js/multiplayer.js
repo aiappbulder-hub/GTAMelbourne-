@@ -23,7 +23,7 @@ export const MP_CONFIG = {
   sendHz: 10,                 // state packets per second
   interpMs: 100,              // remote players are drawn this far in the past (one packet + jitter)
   smoothRate: 16,             // 1/s: how fast the drawn position eases to the interpolated one
-  snapDist: 40,               // m: further than this the drawn copy jumps (a teleport) instead of gliding
+  snapDist: 15,               // m: further than this from the interpolated spot the drawn copy jumps (a teleport) instead of gliding
   timeoutMs: 10000,           // a peer silent this long is dropped
   helloMs: 1000,              // ?mpLocal: how often a tab announces itself
   labelRange: 400,            // m: name tags further than this are hidden
@@ -119,7 +119,7 @@ export function createMultiplayer({ scene, controllerManager: cm, gameplay, cast
   const tmp = { t: 0, x: 0, y: 0, z: 0, h: 0, sp: 0 };
   const proj = new THREE.Vector3();
   let lastSend = 0, lastEventSent = 0, lastPos = null, lastPosT = 0, ownSpeed = 0;
-  let nextCheck = 0, waitNoted = false;
+  let nextCheck = 0, waitNoted = false, lastUpdate = 0;
 
   // ---- avatars -------------------------------------------------------------------------------------------------------
   const carTemplates = new Map(); // id → Promise<Object3D>
@@ -312,6 +312,8 @@ export function createMultiplayer({ scene, controllerManager: cm, gameplay, cast
       if (!peerList.length && !waitNoted && roomCode && !connecting && now - roomT > 10000) { waitNoted = true; setStatus(`Waiting for friends (code ${roomCode}). If nobody can join, the public relays may be blocked on this network.`); }
     }
     const rt = now - MP_CONFIG.interpMs;
+    const wall = Math.min(0.25, (now - lastUpdate) * 0.001); lastUpdate = now; // (wall-clock: the game's dt is capped, which would slow the easing on a slow frame)
+    if (wall > dt) dt = wall;
     const k = 1 - Math.exp(-MP_CONFIG.smoothRate * dt);
     blipCount = 0;
     for (let i = 0; i < peerList.length; i++) {

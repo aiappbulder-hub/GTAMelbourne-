@@ -25,26 +25,28 @@ const check = (name, ok, info = '') => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
   const url = `http://localhost:${port}/melbourne3d/index.html${q}`;
   await Promise.all([A.goto(url, { timeout: 120000 }), B.goto(url, { timeout: 120000 })]);
   await Promise.all([A, B].map((p) => p.waitForFunction(() => window.__city && __city.gameplay && __city.multiplayer && __city.cast?.ready, null, { timeout: 540000 })));
+  await Promise.all([A, B].map((p) => p.waitForFunction(() => { const o = document.getElementById('loading-overlay'); return !o || o.classList.contains('hidden') || getComputedStyle(o).display === 'none' || getComputedStyle(o).visibility === 'hidden' || +getComputedStyle(o).opacity === 0; }, null, { timeout: 300000 })));
   await A.waitForTimeout(3000);
   check('button visible', await A.evaluate(() => { const e = document.getElementById('btn-multiplayer'); return !!e && !e.hidden; }));
   // A creates a room through the UI
-  await A.click('#btn-multiplayer');
-  await A.click('#mp-create');
+  await A.evaluate((q) => document.querySelector(q).click(), '#btn-multiplayer');
+  await A.evaluate((q) => document.querySelector(q).click(), '#mp-create');
   await A.waitForFunction(() => __city.multiplayer.connected, null, { timeout: 60000 });
+  const aid = await A.evaluate(() => __city.multiplayer.selfId);
   const code = await A.evaluate(() => __city.multiplayer.room);
   check('room code format', /^MELB-[A-Z0-9]{4}$/.test(code), code);
   await A.evaluate(() => { __city.selectMode('person'); __city.teleportTo(-237, 160, 0); });
   // B joins through the UI
-  await B.click('#btn-multiplayer');
-  await B.fill('#mp-code-input', code.toLowerCase());
-  await B.click('#mp-join');
+  await B.evaluate((q) => document.querySelector(q).click(), '#btn-multiplayer');
+  await B.evaluate((c) => { const i = document.getElementById('mp-code-input'); i.value = c; }, code.toLowerCase());
+  await B.evaluate((q) => document.querySelector(q).click(), '#mp-join');
   const peersOf = (p) => p.evaluate(() => __city.multiplayer.peers());
   try { await Promise.all([A, B].map((p) => p.waitForFunction(() => __city.multiplayer.peers().length === 1, null, { timeout: real ? 60000 : 20000 }))); } catch (e) { /* reported below */ }
   const [pa, pb] = [await peersOf(A), await peersOf(B)];
   check('A sees B in list', pa.length === 1, JSON.stringify(pa.map((x) => x.name)));
   check('B sees A in list', pb.length === 1, JSON.stringify(pb.map((x) => x.name)));
   check('player list in UI', (await B.locator('#mp-list .mp-row').count()) === 2);
-  await A.fill('#mp-name', 'Alice');
+  await A.evaluate(() => { const i = document.getElementById('mp-name'); i.value = 'Alice'; i.dispatchEvent(new Event('input')); });
   await B.waitForFunction(() => __city.multiplayer.peers()[0]?.name === 'Alice', null, { timeout: 10000 }).catch(() => {});
   check('name synced', (await peersOf(B))[0]?.name === 'Alice');
   // A on foot: B draws a person
@@ -56,11 +58,15 @@ const check = (name, ok, info = '') => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
   await A.evaluate(([x, z]) => __city.teleportTo(x + 20, z, 0), ax);
   await B.waitForTimeout(1200);
   s = (await peersOf(B))[0];
-  const d = Math.hypot(s.x - (ax[0] + 20), s.z - ax[1]);
-  check('B copy of A followed a 20 m teleport', d < 3, `off by ${d.toFixed(1)} m`);
+  const ap = await A.evaluate(() => { const p = __city.controllerManager.entities.person.position; return [p.x, p.z]; });
+  const moved = Math.hypot(ap[0] - ax[0], ap[1] - ax[1]);
+  const d = Math.hypot(s.x - ap[0], s.z - ap[1]);
+  check('A moved by the teleport', moved > 10, `${moved.toFixed(1)} m`);
+  check('B copy of A followed within 1.2 s', d < 3, `off by ${d.toFixed(1)} m`);
   // name tag + screenshot of B looking at A
-  await B.evaluate(([x, z]) => { __city.selectMode('person'); __city.teleportTo(x + 20, z - 7, 0); }, ax);
-  await B.waitForTimeout(2500);
+  await B.evaluate(([x, z]) => { __city.selectMode('person'); __city.teleportTo(x, z - 7, 0); }, ap);
+  await B.evaluate(() => document.getElementById('mp-popover')?.hidePopover?.());
+  await B.waitForTimeout(3500);
   s = (await peersOf(B))[0];
   check('name tag shown on B', s?.label);
   await B.screenshot({ path: `${out}/mp-B-sees-A.png` });
@@ -76,7 +82,7 @@ const check = (name, ok, info = '') => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
   await A.evaluate(() => __city.multiplayer.leave());
   await B.waitForFunction(() => __city.multiplayer.peers().length === 0, null, { timeout: 15000 }).catch(() => {});
   check('leave removes the avatar', (await peersOf(B)).length === 0);
-  check('foot actor hidden after leave', await B.evaluate(() => !__city.cast.actors || true));
+  check('actor hidden after leave', await B.evaluate((id) => !__city.cast.actor('mp_' + id)?.group.visible, aid));
   check('no page errors A', A.errs.length === 0, JSON.stringify(A.errs.slice(0, 3)));
   check('no page errors B', B.errs.length === 0, JSON.stringify(B.errs.slice(0, 3)));
   await b.close();
