@@ -102,8 +102,10 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
     log('night', x, z, JSON.stringify({ possum: d.by.possum, bat: d.by.bat, night: d.night }));
     if (d.by.possum.n > 0 || d.by.bat.n > 0) { best = d; break; }
   }
+  for (let k = 0; k < 6 && (await dbg()).by.bat.n === 0; k++) await p.waitForTimeout(8000);
+  d = await dbg();
   ok(best && best.by.possum.n > 0, 'possums at night');
-  ok(best && best.by.bat.n > 0 || d.by.bat.n > 0, 'flying foxes at night');
+  ok(d.by.bat.n > 0, 'flying foxes at night');
   await freeze();
   const ps = await p.evaluate(() => __city.wildlife.animals('possum')[0] || __city.wildlife.animals('bat')[0]);
   if (ps) { await cam([ps.x + Math.sin(ps.yaw) * 2.2, ps.y + 0.4, ps.z + Math.cos(ps.yaw) * 2.2], [ps.x, ps.y + 0.1, ps.z]); await p.waitForTimeout(2000); await shot('4-possum-night'); await thaw(); }
