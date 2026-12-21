@@ -145,6 +145,7 @@ function buildBundle(spec, C, colliders, worldColliders) {
   const clear = [...spec.clear].map((ch) => ch === '1');
   const [d0, d1] = spec.deck;
   const electric = !/ARTC|Standard Gauge/i.test(spec.rail);
+  const prof = []; // [x, z, rail-top y] of every track's bed on the deck and the embankments (js/trains.js rides on it)
 
   // the ground under each sample (the highest of the centre and both edges)
   const ground = P.map((_, i) => Math.max(...[-half, 0, half].map((t) => terrainHeight(...at(i, t)))));
@@ -247,6 +248,7 @@ function buildBundle(spec, C, colliders, worldColliders) {
     // the tracks: a sleeper bed and two rails each
     for (const c of tr) {
       const tc = c - (tr[0] + tr[tr.length - 1]) / 2;
+      for (let q = i; q <= j; q++) { const pt = at(q, tc); prof.push([pt[0], pt[1], top(q) + BALLAST + 0.02]); }
       for (let q = i; q < j; q++) {
         const a0 = at(q, tc - 1.3), b0 = at(q, tc + 1.3), a1 = at(q + 1, tc - 1.3), b1 = at(q + 1, tc + 1.3);
         const y0 = top(q) + BALLAST + 0.02, y1 = top(q + 1) + BALLAST + 0.02, s0 = q * RAIL_STEP, s1 = s0 + RAIL_STEP;
@@ -329,6 +331,7 @@ function buildBundle(spec, C, colliders, worldColliders) {
     // the tracks on the embankment
     for (const c of tr) {
       const tc = c - (tr[0] + tr[tr.length - 1]) / 2;
+      for (let k = a; k <= b; k++) { const pt = at(k, tc); prof.push([pt[0], pt[1], hi(k) + 0.02]); }
       for (let k = a; k < b; k++) {
         const p0 = at(k, tc - 1.3), p1 = at(k, tc + 1.3), p2 = at(k + 1, tc + 1.3), p3 = at(k + 1, tc - 1.3);
         const y0 = hi(k) + 0.02, y1 = hi(k + 1) + 0.02, s0 = k * RAIL_STEP, s1 = s0 + RAIL_STEP;
@@ -337,7 +340,7 @@ function buildBundle(spec, C, colliders, worldColliders) {
       for (const r of [-RAIL_GAUGE / 2, RAIL_GAUGE / 2]) sweep('rail', a, b, tc + r - 0.04, tc + r + 0.04, (k) => hi(k) + 0.02, (k) => hi(k) + 0.18, { bottom: null });
     }
   }
-  return { name: spec.name, deck: runs, piers: piers.length };
+  return { name: spec.name, deck: runs, piers: piers.length, prof };
 }
 
 export function createRailOverpasses({ scene, colliders: worldColliders = [] }) {
@@ -370,5 +373,18 @@ export function createRailOverpasses({ scene, colliders: worldColliders = [] }) 
     group.add(mesh);
   }
   scene.add(group);
-  return { group, bridges: built, colliders, stats: { meshes: group.children.length, triangles } };
+  // the height of the rail bed (the ballast's top) where a track runs on a deck or embankment, or null: a 6 m hash of the
+  // tracks' sample points (every 2 m), the nearest within 2.5 m
+  const hash = new Map();
+  for (const b of built) for (const q of b.prof) { const k = Math.floor(q[0] / 6) * 100003 + Math.floor(q[1] / 6); (hash.get(k) || hash.set(k, []).get(k)).push(q); }
+  function railBedHeight(x, z) {
+    let best = 6.25, y = null;
+    const cx = Math.floor(x / 6), cz = Math.floor(z / 6);
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const q of hash.get((cx + i) * 100003 + cz + j) || []) {
+      const d = (q[0] - x) * (q[0] - x) + (q[1] - z) * (q[1] - z);
+      if (d < best) { best = d; y = q[2]; }
+    }
+    return y;
+  }
+  return { group, bridges: built, colliders, railBedHeight, stats: { meshes: group.children.length, triangles } };
 }

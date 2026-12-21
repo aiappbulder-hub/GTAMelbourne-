@@ -531,6 +531,15 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
 - **Trams** brake for anyone, or anything, on the track ahead.
 - **Steering**: more grip and a lock that falls off more gently with speed. The standard car turns a ~26 m circle at
   70 km/h, and both cars corner at about 1–1.4 g.
+- **Metro trains** (`js/trains.js`; `?notrains` turns them off; `__city.trains.debug()`): 6-car suburban sets (cab, 4 middles, cab:
+  `models/custom/train_cab.json` / `train_mid.json`, `tools/make_trains.py`) on the OpenStreetMap `route=train` relations that the game's tiles
+  cover (Cross City / Sandringham / Werribee / Williamstown, Craigieburn, Upfield, Frankston, Glen Waverley, Lilydale, Belgrave, Alamein, Mernda,
+  Flemington), built into `js/train-data.js` by `node tools/melbourne/build-train-lines.mjs` (needs the OSM tiles from `fetch-osm.mjs`; the data
+  stops where the tiles do, so each route is a few km long and trains enter and leave at its ends). Each car sits on the track by its two bogies
+  (curves), the rail follows the ground, the rail bridges' decks and embankments (`railBedHeight()` in `js/rail-overpasses.js`) and runs on between
+  them on viaducts. Trains stop ~30 s at platforms, brake for trains, cars, people and the player ahead, are solid (`footprints()`), and the traffic
+  waits at level crossings while one approaches (`crossingBoxes()`; no boom gates or lights yet). Headway by the game's time of day (8/15/20 min,
+  none 11 pm to 5 am), capped by quality (4 / 8 / 12). Rumble and horn are procedural Web Audio. Test: `tools/melbourne/test-trains.cjs`.
 - **Trams** (`js/trams.js`): 22 real routes from OpenStreetMap with rails and overhead wire, the old game's tram model.
   The rails are cut where they cross the terrain grid's lines (`terrainBreaks` in `js/terrain.js`, the bends of the
   bilinear ground) and draped in pieces of 6 m or less, so they no longer sag into crests (the road paint too); once the

@@ -303,6 +303,11 @@ Not used: Highvale's facade atlas (`architecture/facades.png`, Japanese shop sig
 
 - Transport Victoria GTFS Schedule, CC BY 4.0 (https://opendata.transport.vic.gov.au/dataset/gtfs-schedule): the Yarra Trams headways and stop names/positions in js/tram-timetable.js (built by tools/melbourne/build-tram-timetable.mjs).
 
+## Metro trains
+
+- OpenStreetMap contributors (ODbL 1.0, https://www.openstreetmap.org/copyright): the route=train relations, rail ways, platforms and station names behind js/train-data.js (built by tools/melbourne/build-train-lines.mjs). No timetable data is used: the headways are plausible values (peak 8 min, day 15, evening 20).
+- The train carriages (models/custom/train_cab.json, train_mid.json) are original, made in Blender by tools/make_trains.py, in a generic silver / blue / red / yellow livery with no real logos. The train rumble and horn are synthesised at run time with Web Audio (no samples, nothing to credit).
+
 ## Building gap fill
 
 - Overture Maps Foundation, buildings theme, release 2026-12-16.0 (https://docs.overturemaps.org/guides/buildings/). Licence: ODbL 1.0 for the extract used here (every record in it comes from OpenStreetMap, © OpenStreetMap contributors, or Microsoft ML Buildings, both ODbL 1.0; Overture's buildings theme as a whole carries per-source licences, ODbL 1.0 or CDLA Permissive 2.0, e.g. Google Open Buildings footprints are CDLA Permissive 2.0). Only the Microsoft ML Buildings footprints (and any other non-OSM source) are used, to fill blocks where OpenStreetMap has no building: `tools/melbourne/fetch-overture.py` and `tools/melbourne/overture-gapfill.mjs`, called by `tools/melbourne/build-buildings.mjs --overture=<extract>`; the result is in `js/melbourne-building-geodata.bin.gz`.
