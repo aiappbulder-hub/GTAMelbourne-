@@ -42,9 +42,12 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   const pg = await p.evaluate(() => __city.wildlife.animals('pigeon').filter((a) => a.st === 'ground'));
   if (pg.length) {
     const a = pg[0], gy = a.y;
-    await cam([a.x + 5, gy + 1.6, a.z + 5], [a.x, gy + 0.2, a.z]);
-    await p.waitForTimeout(2500);
+    await freeze();
+    const q = (await p.evaluate(() => __city.wildlife.animals('pigeon').filter((u) => u.st === 'ground')))[0] || a;
+    await cam([q.x + 2.2, q.y + 0.65, q.z + 2.2], [q.x - 0.3, q.y + 0.1, q.z - 0.3]);
+    await p.waitForTimeout(3000);
     await shot('1-pigeons-fedsquare');
+    await thaw();
     // the player runs at them: the debug harness moves the player 6 m/s toward the flock
     await p.evaluate(() => { delete __city.cameraSystem.update; });
     const b0 = (await dbg()).bursts;
