@@ -3,7 +3,6 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { LANDMARK_SITES } from './city-config.js';
 import { terrainRange } from './terrain.js';
-import { buildRailYard } from './rail-yard.js';
 import { buildFormaLandmarks } from './forma-landmarks.js';
 
 // Melbourne's landmarks: the old game's Blender models (models/landmarks/*.json, made by tools/make_landmarks.py)
@@ -70,8 +69,6 @@ export async function buildMelbourneLandmarks(scene) {
     }
     colliders.push({ minX: s.x - hx, maxX: s.x + hx, minZ: s.z - hz, maxZ: s.z + hz, minY: lo - 3, groundY: lo - 3, maxY: base + height, landmark: id });
   })]);
-  const yard = buildRailYard(); // the painted tracks behind Flinders Street Station
-  if (yard) group.add(yard);
   console.info(`[landmarks] ${group.children.length} Melbourne landmarks placed`);
   return { group, colliders };
 }

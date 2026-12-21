@@ -214,7 +214,9 @@ async function initApp() {
   if (stationPlatforms) allColliders.push(...stationPlatforms.colliders);
   // Melbourne's metro trains on the real rail lines (js/trains.js; ?notrains turns them off)
   const trainSystem = IS_MELBOURNE && !new URLSearchParams(location.search).has('notrains')
-    ? await (await import('./trains.js')).createTrainSystem(scene, { railBedHeight: railOverpasses?.railBedHeight }) : null;
+    ? await (await import('./trains.js')).createTrainSystem(scene, { railBedHeight: railOverpasses?.railBedHeight, colliders: allColliders,
+      blocked: (x, z) => stationPlatforms?.groundHeight(x, z, 'person', 99) != null }) : null;
+  if (trainSystem?.yards) allColliders.push(...trainSystem.yards.colliders); // gantry legs, stabled trains, the covered ends
   markInit('trains');
   // Sculta-made clutter (js/city-clutter.js): laneway skips and crates, coffee carts, e-scooters, bollards, roadworks (?nosculta). The skip and the carts are solid.
   const cityClutter = IS_MELBOURNE ? await (await import('./city-clutter.js')).createCityClutter({ colliders: allColliders, furnitureTaken: streetFurniture?.group.userData.taken || [] }) : null;
@@ -229,6 +231,7 @@ async function initApp() {
   if (cityClutter) cityClutter.commit(scene, (x, z) => controllerManager.getGroundHeight(x, z, 'person')).catch((e) => console.warn('city-clutter', e));
   if (bridges) (controllerManager.extraGround ||= []).push(bridges.groundHeight); // walk and drive on the bridge decks
   if (stationPlatforms) (controllerManager.extraGround ||= []).push(stationPlatforms.groundHeight);
+  if (trainSystem?.yards) controllerManager.extraGround.push((await import('./rail-yard-area.js')).makeYardGround((await import('./terrain.js')).terrainHeight)); // the yards' ballast
   if (freeways) {
     // the freeways first: a tunnel under a bridge is still a tunnel (js/freeways.js)
     (controllerManager.extraGround ||= []).unshift(freeways.groundHeight);
@@ -870,7 +873,7 @@ async function initApp() {
   }
 
   // Hooks for scripted checks (tools and the browser console): teleport, switch modes and cameras
-  window.__city = { cityClutter, streetDetails, weather, scene, renderer, controllerManager, cameraSystem, trafficSystem, teleportTo, bridges, railOverpasses, freeways, highwayTraffic, get map() { return mapSystem; }, selectCamera: (id) => selectCamera(id, true), selectMode: (m) => selectMode(m) };
+  window.__city = { cityClutter, streetDetails, weather, scene, renderer, controllerManager, cameraSystem, trafficSystem, teleportTo, bridges, railOverpasses, stationPlatforms, freeways, highwayTraffic, get map() { return mapSystem; }, selectCamera: (id) => selectCamera(id, true), selectMode: (m) => selectMode(m) };
 
   const mapSystem = new NYCMapSystem({
     controllerManager,

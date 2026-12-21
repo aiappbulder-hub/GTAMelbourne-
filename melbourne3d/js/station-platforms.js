@@ -13,12 +13,12 @@ import { TRAIN_ROUTES } from './train-data.js';
 import { terrainHeight } from './terrain.js';
 import { cityUniforms } from './tsl-materials.js';
 
-const X0 = -292, X1 = -82, STEP = 6; // the platforms' reach along the yard (world x)
+const X0 = -292, X1 = -70, STEP = 6; // the platforms' reach along the yard (world x)
 const RAMP = 9; // metres of ramp at each end
-const HIGH = 1.0; // the deck over the ground
+const HIGH = 1.5; // the deck over the ground (the rails stand 0.62 m over it)
 const TRAIN = 1.72; // from a track's centre to a platform's edge (a train is 3 m wide)
 const MAX_W = 11.5;
-const ROOF = [X0 + 24, X1 - 12], ROOF_H = 3.9;
+const ROOF = [X0 + 24, X1 - 28], ROOF_H = 3.9;
 const PAIRS = [[1, 2], [2, 3], [4, 5], [5, 6]]; // which tracks (north to south, at x = -200) each platform stands between
 
 // Each track's z at x, followed out from x = -200 so a track keeps its number as the yard fans out
@@ -128,9 +128,9 @@ export function createStationPlatforms({ scene }) {
     for (let i = 0; i + 1 < P.length; i++) slab(P[i], P[i + 1], i === 0 ? 'a' : i + 2 === P.length ? 'b' : false);
     // the ramps down to the yard
     const ramps = [];
-    for (const dir of [-1, 1]) {
+    for (const dir of [-1]) { // (the east ends run in under the concourse, js/rail-yards.js)
       const q = dir < 0 ? P[0] : P[P.length - 1], x = q.x + dir * RAMP, in_ = 0.9;
-      const lo = Math.max(terrainHeight(x, q.zn + in_), terrainHeight(x, q.zs - in_)) + 0.03;
+      const lo = Math.max(terrainHeight(x, q.zn + in_), terrainHeight(x, q.zs - in_)) + 0.33;
       const hiS = S(q.x, q.zn + in_, q.zs - in_, foot(q), q.y), loS = S(x, q.zn + in_, q.zs - in_, lo - 0.9, lo);
       block(dir < 0 ? loS : hiS, dir < 0 ? hiS : loS, 0x86837d, { bottom: false, side: 0x6e5a4e });
       ramps.push({ xa: q.x, xb: x, ya: q.y, yb: lo, zn: q.zn + in_, zs: q.zs - in_ });

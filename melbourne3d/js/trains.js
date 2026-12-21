@@ -5,6 +5,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Q } from './quality.js';
 import { TRAIN_ROUTES } from './train-data.js';
 import { sharedAudioContext } from './audio-context.js';
+import { RAIL_LOW, inYard, railLift } from './rail-yard-area.js';
+import { createRailYards } from './rail-yards.js';
 
 // Melbourne's metro trains (the sibling of js/trams.js).
 // - Routes: js/train-data.js, built by tools/melbourne/build-train-lines.mjs from the OpenStreetMap route=train relations
@@ -30,7 +32,7 @@ const DWELL = 30;
 const HALF_L = 11.5, HALF_W = 1.5;
 const LOOK = 70, CLEAR = 2.2;
 const RETARGET = 5, SPAWN_GAP = 4;
-const RAIL_LIFT = 0.12; // the rail head over the ground
+const RAIL_LIFT = RAIL_LOW; // the rail head over the ground (in the city's yards it stands higher, on a ballast bed: Route.lift)
 const PRESET_HOUR = { golden: 17, midday: 12, twilight: 19, midnight: 23 };
 
 class Route {
@@ -52,11 +54,17 @@ class Route {
   buildProfile(bed, ground) {
     const n = Math.floor(this.length / 2) + 2, y = new Float32Array(n), has = new Uint8Array(n);
     const q = new THREE.Vector2();
+    // how high the rails stand over the ground every 2 m: railLift in a yard (down to the street
+    // where one crosses it), RAIL_LOW outside, eased over ~12 m
+    const raw = new Float32Array(n).fill(RAIL_LOW);
+    this.level = new Uint8Array(n); // (in a yard: rail-yards.js draws the track there, crossings included)
+    for (let i = 0; i < n; i++) { this.sample(i * 2, q); if (inYard(q.x, q.y)) { this.level[i] = 1; raw[i] = railLift(q.x, q.y); } }
+    this.lift = raw.map((_, i) => { let s = 0; for (let k = -3; k <= 3; k++) s += raw[Math.max(0, Math.min(n - 1, i + k))]; return Math.max(raw[i] > RAIL_LOW ? raw[i] - 0.04 : 0, s / 7); });
     for (let i = 0; i < n; i++) {
       this.sample(i * 2, q);
       const b = bed(q.x, q.y);
       has[i] = b !== null ? 1 : 0;
-      y[i] = b !== null ? b + 0.16 : ground(q.x, q.y) + RAIL_LIFT;
+      y[i] = b !== null ? b + 0.16 : ground(q.x, q.y) + this.lift[i];
     }
     for (let i = 0; i < n; i++) { // gaps between two bed stretches: straight across when the bed is well over the ground
       if (has[i]) continue;
@@ -94,6 +102,8 @@ function buildTracks(group, routes, bed) {
       const a = P[i], b = P[i + 1];
       const mx = (a.x + b.x) / 2, mz = (a.y + b.y) / 2;
       if (bed(mx, mz) !== null) continue; // (the bridge draws its own)
+      const li = Math.min(r.lift.length - 1, Math.round((r.cum[i] + r.cum[i + 1]) / 4));
+      if (r.lift[li] > RAIL_LOW + 0.004 || r.level[li]) continue; // (in the yards: js/rail-yards.js)
       const ym = r.yAt(r.cum[i]) - RAIL_LIFT;
       const elevated = ym - terrainHeight(mx, mz) > 1.2; // a viaduct between two bridges: drawn at the rail's own height
       const dx = b.x - a.x, dz = b.y - a.y, L = Math.hypot(dx, dz);
@@ -153,7 +163,7 @@ async function loadParts(name) {
   return parts;
 }
 
-export async function createTrainSystem(scene, { railBedHeight = null } = {}) {
+export async function createTrainSystem(scene, { railBedHeight = null, colliders = [], blocked = undefined } = {}) {
   const group = new THREE.Group();
   group.name = 'Trains';
   scene.add(group);
@@ -161,6 +171,7 @@ export async function createTrainSystem(scene, { railBedHeight = null } = {}) {
   const routes = TRAIN_ROUTES.map((r, i) => new Route(r, i)).filter((r) => r.length > 500);
   for (const r of routes) r.buildProfile(bed, terrainHeight);
   const tracks = buildTracks(group, routes, bed);
+  const yards = createRailYards({ scene, routes, bed, colliders, blocked });
   let cabParts = [], midParts = [];
   try { [cabParts, midParts] = await Promise.all([loadParts('train_cab'), loadParts('train_mid')]); } catch (e) { console.warn('[trains] model failed to load', e); }
   const maxTrains = { low: 4, medium: 8, high: 12 }[Q.cars >= 200 ? 'high' : Q.cars >= 130 ? 'medium' : 'low'];
@@ -175,6 +186,17 @@ export async function createTrainSystem(scene, { railBedHeight = null } = {}) {
   });
   const cabMeshes = mkMesh(cabParts, maxTrains * 2, 'TrainCabs');
   const midMeshes = mkMesh(midParts, maxTrains * 4, 'TrainCars');
+  { // the trains stabled on the yards' sidings: the same models, standing still
+    const e = new THREE.Euler(), qt = new THREE.Quaternion(), p = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), m4 = new THREE.Matrix4();
+    for (const [cab, parts] of [[true, cabParts], [false, midParts]]) {
+      const cars = yards.stabled.filter((c) => c.cab === cab);
+      if (!cars.length) continue;
+      for (const m of mkMesh(parts, cars.length, 'StabledTrains')) {
+        cars.forEach((c, i) => m.setMatrixAt(i, m4.compose(p.set(c.x, c.y, c.z), qt.setFromEuler(e.set(c.pitch, c.yaw, 0, 'YXZ')), one)));
+        m.computeBoundingSphere(); m.frustumCulled = true;
+      }
+    }
+  }
 
   let camX = 0, camZ = 0;
   const clockHour = () => {
@@ -441,5 +463,5 @@ export async function createTrainSystem(scene, { railBedHeight = null } = {}) {
     };
   }
   console.info(`[trains] ${routes.length} routes, up to ${maxTrains} trains (${trains.filter((t) => t.active).length} now), ${tracks.rails} rail pieces`);
-  return { group, update, trains, routes, footprints, crossingBoxes, setClock, debug };
+  return { group, update, trains, routes, yards, footprints, crossingBoxes, setClock, debug };
 }

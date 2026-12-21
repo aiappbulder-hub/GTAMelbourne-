@@ -6,6 +6,7 @@ import { pavedPlazaRects } from './city-grid.js';
 import { GEO } from './geodata.js';
 import { terrainHeight } from './terrain.js';
 import { onRiverPath } from './river-path-line.js';
+import { inYard } from './rail-yard-area.js';
 import { freewayClearance } from './freeway-footprint.js';
 import { Q, QUALITY } from './quality.js';
 
@@ -172,7 +173,8 @@ const inPlaza = (x, z, m = 1) => plazas.some((r) => x > r.minX - m && x < r.maxX
 export function onFootpath(x, z, pad = 0.6) {
   const b = blockAt(x, z);
   if (!b || b.median || b.park > 0.6 || inPlaza(x, z, 1)) return false;
-  if (onRiverPath(x, z, pad + 1.6)) return false; // (nothing stands on the Yarra's bike path: room for a coffee cart's own size)
+  if (inYard(x, z)) return false; // (nor in the rail yards)
+  if (onRiverPath(x, z, pad + 2.5)) return false; // (nothing stands on the Yarra's bike path: room for a coffee cart's own size)
   for (const [dx, dz] of [[pad, 0], [-pad, 0], [0, pad], [0, -pad]]) { const q = blockAt(x + dx, z + dz); if (!q || q.median) return false; }
   return freewayClearance(x, z, 4) >= 10;
 }
