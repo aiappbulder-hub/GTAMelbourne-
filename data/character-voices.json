@@ -3783,35 +3783,65 @@
       "character": "local_female2",
       "category": "plead",
       "folder": "voices/local-female",
-      "text": "Here! Take it, just don't hurt me!"
+      "text": "Here! Take it, just don't hurt me!",
+      "file": "voices/local-female/lf2_plead_1.mp3",
+      "duration": 2.78,
+      "check": {
+        "heard": "Here, take it. Just don't hurt me.",
+        "score": 1.0
+      }
     },
     {
       "id": "lf2_plead_2",
       "character": "local_female2",
       "category": "plead",
       "folder": "voices/local-female",
-      "text": "Oh no, oh no, please! Take my wallet!"
+      "text": "Oh no, oh no, please! Take my wallet!",
+      "file": "voices/local-female/lf2_plead_2.mp3",
+      "duration": 4.9,
+      "check": {
+        "heard": "Oh no! Oh no! Please! Take my wallet!",
+        "score": 1.0
+      }
     },
     {
       "id": "lf2_plead_3",
       "character": "local_female2",
       "category": "plead",
       "folder": "voices/local-female",
-      "text": "Alright! Don't shoot! It's all I've got!"
+      "text": "Alright! Don't shoot! It's all I've got!",
+      "file": "voices/local-female/lf2_plead_3.mp3",
+      "duration": 4.78,
+      "check": {
+        "heard": "Alright, don't shoot. That's all I've got.",
+        "score": 0.86
+      }
     },
     {
       "id": "lf2_defy_1",
       "character": "local_female2",
       "category": "defy",
       "folder": "voices/local-female",
-      "text": "Not a chance. I'll scream the whole street down."
+      "text": "Not a chance. I'll scream the whole street down.",
+      "file": "voices/local-female/lf2_defy_1.mp3",
+      "duration": 2.81,
+      "check": {
+        "heard": "Not a chance. I'll screen the whole street down.",
+        "score": 0.89
+      }
     },
     {
       "id": "lf2_flee_1",
       "character": "local_female2",
       "category": "flee",
       "folder": "voices/local-female",
-      "text": "Call triple zero! Call triple zero!"
+      "text": "Call triple zero! Call triple zero!",
+      "file": "voices/local-female/lf2_flee_1.mp3",
+      "duration": 3.84,
+      "check": {
+        "heard": "Call triple zero! Call triple zero!",
+        "score": 1.0
+      }
     }
   ]
 }
