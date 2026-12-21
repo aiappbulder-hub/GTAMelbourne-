@@ -44,7 +44,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
     const a = pg[0], gy = a.y;
     await freeze();
     const q = (await p.evaluate(() => __city.wildlife.animals('pigeon').filter((u) => u.st === 'ground')))[0] || a;
-    await cam([q.x + 2.2, q.y + 0.65, q.z + 2.2], [q.x - 0.3, q.y + 0.1, q.z - 0.3]);
+    await cam([q.x + 1.3, q.y + 0.4, q.z + 1.3], [q.x, q.y + 0.1, q.z]);
     await p.waitForTimeout(3000);
     await shot('1-pigeons-fedsquare');
     await thaw();
@@ -112,7 +112,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   ok(d.by.bat.n > 0, 'flying foxes at night');
   await freeze();
   const ps = await p.evaluate(() => __city.wildlife.animals('possum')[0] || __city.wildlife.animals('bat')[0]);
-  if (ps) { await cam([ps.x + Math.sin(ps.yaw) * 2.2, ps.y + 0.4, ps.z + Math.cos(ps.yaw) * 2.2], [ps.x, ps.y + 0.1, ps.z]); await p.waitForTimeout(2000); await shot('4-possum-night'); await thaw(); }
+  if (ps) { await cam([ps.x + Math.sin(ps.yaw + 1.1) * 1.6, ps.y + 0.3, ps.z + Math.cos(ps.yaw + 1.1) * 1.6], [ps.x, ps.y + 0.1, ps.z]); await p.waitForTimeout(2000); await shot('4-possum-night'); await thaw(); }
   await p.evaluate(() => { const c = __city.cameraSystem; delete c.update; });
   await thaw();
   await setTime('midday');

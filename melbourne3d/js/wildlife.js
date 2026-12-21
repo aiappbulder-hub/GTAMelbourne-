@@ -253,12 +253,13 @@ export function createWildlife({ scene, controllerManager: cm, cameraSystem, lig
   const root = new THREE.Group(); root.name = 'wildlife'; scene.add(root);
   const bodyMat = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.9 });
   const wingMat = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide });
+  const possumMat = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.95, emissive: new THREE.Color(0x2b2b30) }); // (a faint lift so the grey fur reads at night)
   const eyeMat = new THREE.MeshBasicNodeMaterial({ color: 0xffe9a0 });
   const weightSum = SPECIES.reduce((s, d) => s + d.w, 0);
   const sp = SPECIES.map((d, k) => {
     const cap = Math.max(k === G.pelican ? 2 : 3, Math.round((CONFIG.total * d.w) / weightSum));
     const mk = (geo, mat) => { const m = new THREE.InstancedMesh(geo, mat, cap); m.frustumCulled = false; m.castShadow = false; m.receiveShadow = false; for (let i = 0; i < cap; i++) { m.setMatrixAt(i, ZERO); m.setColorAt(i, _c.set(0xffffff)); } m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); root.add(m); return m; };
-    const o = { d, k, cap, n: 0, body: mk(d.body(), bodyMat), wl: null, wr: null, eyes: null, pool: [] };
+    const o = { d, k, cap, n: 0, body: mk(d.body(), k === G.possum ? possumMat : bodyMat), wl: null, wr: null, eyes: null, pool: [] };
     if (d.wing) { const w = d.wing; o.wl = mk(wingGeo(-1, w.hs, w.c0, w.c1, w.sw, w.cols), wingMat); o.wr = mk(wingGeo(1, w.hs, w.c0, w.c1, w.sw, w.cols), wingMat); }
     if (d.eyes) { o.eyes = new THREE.InstancedMesh(d.eyes(), eyeMat, cap); o.eyes.frustumCulled = false; for (let i = 0; i < cap; i++) o.eyes.setMatrixAt(i, ZERO); root.add(o.eyes); }
     for (let i = 0; i < cap; i++) o.pool.push({ s: o, idx: i, on: false, dirty: false, g: null, st: 0, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0, sp: 0, vy: 0, ph: 0, fold: 0, hz: 0, amp: 0, sc: 1, bob: 0,
