@@ -352,7 +352,7 @@ function buildFootbridge(L, F, gaps, railRuns) {
 // ---------------------------------------------------------------------------------------------------------------------
 // The bridge's frame and extents: its axis, the deck's reach (to 2.5 m onto the land past the water at each end, over
 // the quay walls) and the water along its centreline (between the abutments, where the piers go)
-function frameBridge(spec) {
+export function frameBridge(spec) {
   const [ax, az] = spec.a, [bx, bz] = spec.b;
   const L = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / L, uz = (bz - az) / L;
   const half = spec.road / 2 + spec.foot; // to the outer edge of the footpaths
