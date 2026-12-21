@@ -46,6 +46,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
     await p.waitForTimeout(2500);
     await shot('1-pigeons-fedsquare');
     // the player runs at them: the debug harness moves the player 6 m/s toward the flock
+    await p.evaluate(() => { delete __city.cameraSystem.update; });
     const b0 = (await dbg()).bursts;
     await p.evaluate(([x, z]) => { __city.teleportTo(x + 12, z, 0); }, [a.x, a.z]);
     await p.waitForTimeout(800);
