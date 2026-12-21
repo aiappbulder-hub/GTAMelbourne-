@@ -65,7 +65,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
       __city.teleportTo(sx, sz, Math.atan2(t.x - sx, t.z - sz));
     }, [t, dist, up]);
     await p.waitForTimeout(6000);
-    await p.screenshot({ path: `${SHOTS}/${name}.png` });
+    for (let k = 0; k < 3; k++) { try { await p.screenshot({ path: `${SHOTS}/${name}.png`, timeout: 60000 }); break; } catch (e) { log("screenshot retry", e.message.split("\n")[0]); await p.waitForTimeout(3000); } }
   };
   const t1 = await pick('low'); log('shot 1', JSON.stringify({ route: t1.route, stopped: t1.stopped, at: t1.at, elev: t1.elev }));
   await view(t1, 'train-1', 42);
