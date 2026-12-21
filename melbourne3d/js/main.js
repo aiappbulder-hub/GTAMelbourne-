@@ -209,6 +209,10 @@ async function initApp() {
   // the railway's bridges over the streets (js/rail-overpasses.js): kept clear of the buildings, solid for the player
   const railOverpasses = IS_MELBOURNE ? (await import('./rail-overpasses.js')).createRailOverpasses({ scene, colliders: allColliders }) : null;
   if (railOverpasses) allColliders.push(...railOverpasses.colliders);
+  // Melbourne's metro trains on the real rail lines (js/trains.js; ?notrains turns them off)
+  const trainSystem = IS_MELBOURNE && !new URLSearchParams(location.search).has('notrains')
+    ? await (await import('./trains.js')).createTrainSystem(scene, { railBedHeight: railOverpasses?.railBedHeight }) : null;
+  markInit('trains');
   // Sculta-made clutter (js/city-clutter.js): laneway skips and crates, coffee carts, e-scooters, bollards, roadworks (?nosculta). The skip and the carts are solid.
   const cityClutter = IS_MELBOURNE ? await (await import('./city-clutter.js')).createCityClutter({ colliders: allColliders, furnitureTaken: streetFurniture?.group.userData.taken || [] }) : null;
   if (cityClutter) allColliders.push(...cityClutter.colliders);
@@ -292,7 +296,7 @@ async function initApp() {
   const cullingRoots = ['ManhattanCityGrid', 'MelbourneCityGrid', 'ManhattanCityBlocks', 'ManhattanStreetDetails', 'ManhattanLandmarks', 'Boroughs', 'RoadMarkings']
     .map((name) => scene.getObjectByName(name))
     .filter(Boolean);
-  setupSceneCulling(scene, cullingRoots, lightingSystem.sunLight.shadow, ['Trams'].map((n) => scene.getObjectByName(n)).filter(Boolean));
+  setupSceneCulling(scene, cullingRoots, lightingSystem.sunLight.shadow, ['Trams', 'Trains'].map((n) => scene.getObjectByName(n)).filter(Boolean));
   if (tramSystem) { const raised = tramSystem.settleRails(); markInit(`railsSettled(${raised})`); } // the rails onto the rendered ground (js/trams.js)
 
   // Initialize static world matrices once, including the chunks and shadow proxies created above.
@@ -300,6 +304,7 @@ async function initApp() {
   const dynamicRoots = [
     trafficSystem.group,
     ...(tramSystem ? [tramSystem.group] : []),
+    ...(trainSystem ? [trainSystem.group] : []),
     highwayTraffic.group,
     scene.getObjectByName('StoreClusteredLights'),
     scene.getObjectByName('StreetClusteredLights'),
@@ -1072,6 +1077,7 @@ async function initApp() {
   const solids = solidsMod ? solidsMod.createVehicleSolids(controllerManager) : null;
   if (solids) {
     if (tramSystem) solids.addProvider((x, z, r, out) => { for (const f of tramSystem.footprints(x, z, r)) out.push(f); });
+    if (trainSystem) solids.addProvider((x, z, r, out) => { for (const f of trainSystem.footprints(x, z, r)) out.push(f); });
     solids.addProvider((x, z, r, out) => {
       const tail = missionSystem?.pursuerBox?.();
       if (tail) out.push(tail);
@@ -1095,6 +1101,7 @@ async function initApp() {
     window.__city.solids = solids;
     window.__city.tramSystem = tramSystem;
     window.__city.trams = tramSystem;
+    window.__city.trains = trainSystem;
   }
   // what the player can vault, climb or stand on besides the static colliders (js/parkour.js): stopped traffic cars and buses and the
   // player's own parked car, as boxes with a height
@@ -1646,6 +1653,7 @@ async function initApp() {
         boxes.push({ x: v.x, z: v.z, yaw: Math.atan2(v.tx, v.tz) + (v.yawOffset || 0), halfL: v.halfL || v.half, halfW: v.halfWidth });
       }
       if (tramSystem) boxes.push(...tramSystem.footprints(pp.x, pp.z, 12));
+      if (trainSystem) boxes.push(...trainSystem.footprints(pp.x, pp.z, 16));
       // the player's own car where they left it, and the race's cars
       const own = controllerManager.entities.car;
       if (own && own.mesh && own.mesh.visible && Math.abs(own.position.x - pp.x) < 9 && Math.abs(own.position.z - pp.z) < 9) {
@@ -1692,10 +1700,12 @@ async function initApp() {
     cityClutter?.update(cameraSystem.camera.position, dt);
     // trams stop for people, cars and the player on the track ahead
     if (tramSystem) tramSystem.update(dt, () => ({ peds: trafficSystem.peds, cars: trafficSystem.cars, player: controllerManager.getActiveEntity().position }), cameraSystem.camera.position);
+    if (trainSystem) trainSystem.update(dt, () => ({ peds: trafficSystem.peds, cars: trafficSystem.cars, player: controllerManager.getActiveEntity().position }), cameraSystem.camera);
     // the traffic slows and stops behind trams in its lane
     if (tramSystem && trafficSystem.setExternals) {
       const f = controllerManager.getActiveEntity().position;
       const ext = tramSystem.footprints(f.x, f.z, 500);
+      if (trainSystem) ext.push(...trainSystem.footprints(f.x, f.z, 500), ...trainSystem.crossingBoxes(f.x, f.z, 500)); // (level crossings: traffic waits for a train)
       const tail = missionSystem?.pursuerBox?.(); // (and behind police and mission cars, which the knocked traffic can't pass through)
       if (tail) ext.push(tail);
       if (wanted) for (const bx of wanted.boxes()) if (bx.key) ext.push(bx);
