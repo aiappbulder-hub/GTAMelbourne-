@@ -333,6 +333,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
       root.userData.driver = def.root.userData.driver || null; // (an open car: the player is drawn at its wheel)
       root.userData.panels = def.root.userData.panels || null; // (js/car-damage.js uses a car's own hood and door groups)
       root.userData.drive = def.root.userData.drive || null; // (js/skyline-mustang.js: brake lamps)
+      root.userData.ride = def.root.userData.ride || null; // (js/motorbike.js: lean and wheelie)
       const entry = { root, wheels: def.wheels || {} };
       modelCache.set(def.id, entry);
       return entry;
@@ -643,6 +644,8 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
       const d = doorOf(s.x, s.z, s.heading);
       consider({ kind: 'shown', s, door: d, dist: Math.hypot(d.x - p.x, d.z - p.z) });
     }
+    const bk = api.bikeSource?.near(p.x, p.z, WALK_REACH);
+    if (bk) consider({ kind: 'bikie', bk, door: { x: bk.x, z: bk.z }, dist: Math.hypot(bk.x - p.x, bk.z - p.z) });
     const v = trafficSystem.nearestCar(p.x, p.z, WALK_REACH + 3);
     if (v) {
       const d = doorOf(v.x, v.z, v.yaw);
@@ -651,6 +654,14 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     return best && best.dist < WALK_REACH ? best : null;
   }
 
+  // A bikie's empty bike: taken at once (the bike is theirs, so it is a theft) and ridden as the player's Motorbike
+  async function stealBike(bk) {
+    if (!CUSTOM_CARS.some((d) => d.id === 'motorbike')) return;
+    api.bikeSource.take(bk);
+    wanted?.crime('theft', bk.x, bk.z);
+    await placeCar('motorbike', bk.x, bk.z, bk.heading);
+    enterSports();
+  }
   let approach = null; // walking to a car's door
   function tryEnter() {
     if (missionSystem?.busy || document.body.classList.contains('in-room')) return; // not during a cut scene or with a choice up, nor indoors
@@ -658,6 +669,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     if (seq) { if (seq.jack && seq.t > JACK_STEPS.yank) seq.t = Math.max(seq.t, JACK_TIME); return; }
     const r = nearestRide();
     if (!r) return;
+    if (r.kind === 'bikie') { stealBike(r.bk); return; }
     if (r.kind === 'traffic') {
       // someone at the wheel (a car in the traffic, or one stopped for the player before): they brake and stop where
       // they are, and get dragged out
@@ -2057,9 +2069,10 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
         (car.kerbRoll || 0) + (car.chassisPivot ? car.chassisPivot.rotation.z : 0));
       m.updateMatrixWorld(true);
       for (const [n, w] of Object.entries(sports.wheels)) {
-        w.rotation.x = car.wheelSpin || 0;
-        if (n.startsWith('wheel-front')) w.rotation.y = car.steerAngle || 0;
+        if (!n.startsWith('steer')) w.rotation.x = car.wheelSpin || 0; // ('steer*': a bike's bars and fork turn only)
+        if (n.startsWith('wheel-front') || n.startsWith('steer')) w.rotation.y = car.steerAngle || 0;
       }
+      m.userData.ride?.(car, dt, cm.keys);
       // a car with its own lamps (js/skyline-mustang.js): brake lights on the footbrake or the handbrake
       m.userData.drive?.({ brake: Math.max(car.carState?.value.x || 0, cm.keys.up ? 1 : 0), reverse: car.speed < -0.2 ? 1 : 0 });
       sports.x = car.position.x; sports.z = car.position.z; sports.heading = car.heading;
