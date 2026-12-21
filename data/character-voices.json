@@ -226,6 +226,45 @@
       "gain": 1,
       "refDistance": 6,
       "maxDistance": 60
+    },
+    "dolan": {
+      "name": "Sgt. Dolan",
+      "role": "police",
+      "voice": {
+        "speaker": "angus",
+        "gender": "male",
+        "temperature": 0.72,
+        "seed": 131
+      },
+      "gain": 1.15,
+      "refDistance": 10,
+      "maxDistance": 90
+    },
+    "local_male2": {
+      "name": "Local",
+      "role": "pedestrian",
+      "voice": {
+        "speaker": "cooper",
+        "gender": "male",
+        "temperature": 0.65,
+        "seed": 141
+      },
+      "gain": 0.95,
+      "refDistance": 4,
+      "maxDistance": 35
+    },
+    "local_female2": {
+      "name": "Local",
+      "role": "pedestrian",
+      "voice": {
+        "speaker": "delta",
+        "gender": "female",
+        "temperature": 0.65,
+        "seed": 151
+      },
+      "gain": 0.95,
+      "refDistance": 4,
+      "maxDistance": 35
     }
   },
   "lines": [
@@ -3023,6 +3062,426 @@
       "category": "story",
       "folder": "dialogue/the-quiet-room",
       "text": "There. Inside the earpiece. That is a Kestrel bug, and it is still warm."
+    },
+    {
+      "id": "dolan_close_1",
+      "character": "dolan",
+      "category": "bust",
+      "folder": "voices/dolan",
+      "text": "Easy now. You're not going anywhere, mate."
+    },
+    {
+      "id": "dolan_close_2",
+      "character": "dolan",
+      "category": "bust",
+      "folder": "voices/dolan",
+      "text": "Hands up where I can see them. That's it, nice and slow."
+    },
+    {
+      "id": "dolan_cuff_1",
+      "character": "dolan",
+      "category": "bust",
+      "folder": "voices/dolan",
+      "text": "Well, well. Look who's run out of road."
+    },
+    {
+      "id": "dolan_cuff_2",
+      "character": "dolan",
+      "category": "bust",
+      "folder": "voices/dolan",
+      "text": "Turn around, sunshine. Hands behind your back."
+    },
+    {
+      "id": "dolan_cuff_3",
+      "character": "dolan",
+      "category": "bust",
+      "folder": "voices/dolan",
+      "text": "Wrists together. Tighter than you'd like, I reckon."
+    },
+    {
+      "id": "dolan_cuff_4",
+      "character": "dolan",
+      "category": "bust",
+      "folder": "voices/dolan",
+      "text": "Don't make me ask twice. I've got all night and a very short temper."
+    },
+    {
+      "id": "dolan_walk_1",
+      "character": "dolan",
+      "category": "bust",
+      "folder": "voices/dolan",
+      "text": "Move it. Mind your head, and mind your manners."
+    },
+    {
+      "id": "dolan_walk_2",
+      "character": "dolan",
+      "category": "bust",
+      "folder": "voices/dolan",
+      "text": "Nobody's coming to save you. They never do."
+    },
+    {
+      "id": "dolan_walk_3",
+      "character": "dolan",
+      "category": "bust",
+      "folder": "voices/dolan",
+      "text": "I've arrested better crooks than you before breakfast."
+    },
+    {
+      "id": "dolan_seat_1",
+      "character": "dolan",
+      "category": "bust",
+      "folder": "voices/dolan",
+      "text": "In you get. Watch the head. Oh, whoops."
+    },
+    {
+      "id": "dolan_seat_2",
+      "character": "dolan",
+      "category": "bust",
+      "folder": "voices/dolan",
+      "text": "Comfy? Good. It's the nicest seat you'll see all week."
+    },
+    {
+      "id": "dolan_seat_3",
+      "character": "dolan",
+      "category": "bust",
+      "folder": "voices/dolan",
+      "text": "Say goodbye to the city, mate. Cheers for the paperwork."
+    },
+    {
+      "id": "dolan_release_1",
+      "character": "dolan",
+      "category": "bust",
+      "folder": "voices/dolan",
+      "text": "Lucky for you, the paperwork's a pain. You're free to go. This time."
+    },
+    {
+      "id": "dolan_release_2",
+      "character": "dolan",
+      "category": "bust",
+      "folder": "voices/dolan",
+      "text": "Your fine's been docked. Call it a donation to my retirement fund."
+    },
+    {
+      "id": "dolan_release_3",
+      "character": "dolan",
+      "category": "bust",
+      "folder": "voices/dolan",
+      "text": "Stay out of my city, or next time I'll lose the paperwork and keep you."
+    },
+    {
+      "id": "dolan_release_4",
+      "character": "dolan",
+      "category": "bust",
+      "folder": "voices/dolan",
+      "text": "Off you pop. And don't let me catch you on my patch again."
+    },
+    {
+      "id": "lm_talkb_1",
+      "character": "local_male",
+      "category": "talk",
+      "folder": "voices/local-male",
+      "text": "Hey, mate! Cracking day for it, isn't it?"
+    },
+    {
+      "id": "lm_talkb_2",
+      "character": "local_male",
+      "category": "talk",
+      "folder": "voices/local-male",
+      "text": "Can't stop, mate, I'm running late for work."
+    },
+    {
+      "id": "lm_talkb_3",
+      "character": "local_male",
+      "category": "talk",
+      "folder": "voices/local-male",
+      "text": "What do you want? I don't have any spare change."
+    },
+    {
+      "id": "lm_talkb_4",
+      "character": "local_male",
+      "category": "talk",
+      "folder": "voices/local-male",
+      "text": "Sorry, what? I didn't catch that. Do I know you?"
+    },
+    {
+      "id": "lm_talkb_5",
+      "character": "local_male",
+      "category": "talk",
+      "folder": "voices/local-male",
+      "text": "Ah, you're a legend. Have a good one, yeah?"
+    },
+    {
+      "id": "lm_plead_1",
+      "character": "local_male",
+      "category": "plead",
+      "folder": "voices/local-male",
+      "text": "Take it, take it! Just don't shoot me!"
+    },
+    {
+      "id": "lm_plead_2",
+      "character": "local_male",
+      "category": "plead",
+      "folder": "voices/local-male",
+      "text": "Whoa, whoa! Easy, mate! It's all yours!"
+    },
+    {
+      "id": "lm_plead_3",
+      "character": "local_male",
+      "category": "plead",
+      "folder": "voices/local-male",
+      "text": "Okay, okay! Here, take the lot, please!"
+    },
+    {
+      "id": "lm_defy_1",
+      "character": "local_male",
+      "category": "defy",
+      "folder": "voices/local-male",
+      "text": "You've got to be joking, mate. Do you know who I am?"
+    },
+    {
+      "id": "lm_defy_2",
+      "character": "local_male",
+      "category": "defy",
+      "folder": "voices/local-male",
+      "text": "Bugger off, you mongrel! I worked hard for this!"
+    },
+    {
+      "id": "lm_flee_1",
+      "character": "local_male",
+      "category": "flee",
+      "folder": "voices/local-male",
+      "text": "Help! Somebody call the cops!"
+    },
+    {
+      "id": "lm_flee_2",
+      "character": "local_male",
+      "category": "flee",
+      "folder": "voices/local-male",
+      "text": "You'll pay for this, you animal!"
+    },
+    {
+      "id": "lm2_talk_1",
+      "character": "local_male2",
+      "category": "talk",
+      "folder": "voices/local-male",
+      "text": "G'day, how's it going? Nice to see a friendly face."
+    },
+    {
+      "id": "lm2_talk_2",
+      "character": "local_male2",
+      "category": "talk",
+      "folder": "voices/local-male",
+      "text": "Mate, I've got a tram to catch. Make it quick."
+    },
+    {
+      "id": "lm2_talk_3",
+      "character": "local_male2",
+      "category": "talk",
+      "folder": "voices/local-male",
+      "text": "Do I look like a tour guide? Ask someone else."
+    },
+    {
+      "id": "lm2_talk_4",
+      "character": "local_male2",
+      "category": "talk",
+      "folder": "voices/local-male",
+      "text": "Huh? Sorry, I was miles away. Say again?"
+    },
+    {
+      "id": "lm2_talk_5",
+      "character": "local_male2",
+      "category": "talk",
+      "folder": "voices/local-male",
+      "text": "Not today, thanks. Go bother somebody else."
+    },
+    {
+      "id": "lm2_plead_1",
+      "character": "local_male2",
+      "category": "plead",
+      "folder": "voices/local-male",
+      "text": "Don't hurt me! Here's my wallet, take it!"
+    },
+    {
+      "id": "lm2_plead_2",
+      "character": "local_male2",
+      "category": "plead",
+      "folder": "voices/local-male",
+      "text": "Alright, alright! I've got kids, mate, please!"
+    },
+    {
+      "id": "lm2_plead_3",
+      "character": "local_male2",
+      "category": "plead",
+      "folder": "voices/local-male",
+      "text": "Easy, easy! Just take it and go!"
+    },
+    {
+      "id": "lm2_defy_1",
+      "character": "local_male2",
+      "category": "defy",
+      "folder": "voices/local-male",
+      "text": "Ha! You wouldn't dare. Go on, then, try it."
+    },
+    {
+      "id": "lm2_flee_1",
+      "character": "local_male2",
+      "category": "flee",
+      "folder": "voices/local-male",
+      "text": "You're a bloody lunatic! Police!"
+    },
+    {
+      "id": "lf_talkb_1",
+      "character": "local_female",
+      "category": "talk",
+      "folder": "voices/local-female",
+      "text": "Oh, hello! Lovely weather we're having, isn't it?"
+    },
+    {
+      "id": "lf_talkb_2",
+      "character": "local_female",
+      "category": "talk",
+      "folder": "voices/local-female",
+      "text": "Sorry, love, I'm in a massive rush. Maybe later."
+    },
+    {
+      "id": "lf_talkb_3",
+      "character": "local_female",
+      "category": "talk",
+      "folder": "voices/local-female",
+      "text": "Excuse me? Do I know you? That's a bit forward."
+    },
+    {
+      "id": "lf_talkb_4",
+      "character": "local_female",
+      "category": "talk",
+      "folder": "voices/local-female",
+      "text": "Oh, um, are you lost? Flinders Street is just that way."
+    },
+    {
+      "id": "lf_talkb_5",
+      "character": "local_female",
+      "category": "talk",
+      "folder": "voices/local-female",
+      "text": "Ugh, not now. I've had the worst day."
+    },
+    {
+      "id": "lf_plead_1",
+      "character": "local_female",
+      "category": "plead",
+      "folder": "voices/local-female",
+      "text": "Please don't hurt me! Take it, take it!"
+    },
+    {
+      "id": "lf_plead_2",
+      "character": "local_female",
+      "category": "plead",
+      "folder": "voices/local-female",
+      "text": "Oh my god, okay, okay! Here, it's yours!"
+    },
+    {
+      "id": "lf_plead_3",
+      "character": "local_female",
+      "category": "plead",
+      "folder": "voices/local-female",
+      "text": "Just don't shoot! Please, I'm giving it to you!"
+    },
+    {
+      "id": "lf_defy_1",
+      "character": "local_female",
+      "category": "defy",
+      "folder": "voices/local-female",
+      "text": "Are you serious right now? Get stuffed!"
+    },
+    {
+      "id": "lf_defy_2",
+      "character": "local_female",
+      "category": "defy",
+      "folder": "voices/local-female",
+      "text": "You're not getting a cent, you creep!"
+    },
+    {
+      "id": "lf_flee_1",
+      "character": "local_female",
+      "category": "flee",
+      "folder": "voices/local-female",
+      "text": "Somebody help me! He's got a gun!"
+    },
+    {
+      "id": "lf_flee_2",
+      "character": "local_female",
+      "category": "flee",
+      "folder": "voices/local-female",
+      "text": "I'm calling the police right now!"
+    },
+    {
+      "id": "lf2_talk_1",
+      "character": "local_female2",
+      "category": "talk",
+      "folder": "voices/local-female",
+      "text": "Hi there! You have a great day, okay?"
+    },
+    {
+      "id": "lf2_talk_2",
+      "character": "local_female2",
+      "category": "talk",
+      "folder": "voices/local-female",
+      "text": "I'm on a call, can you not? Thanks."
+    },
+    {
+      "id": "lf2_talk_3",
+      "character": "local_female2",
+      "category": "talk",
+      "folder": "voices/local-female",
+      "text": "Sorry, what was that? These headphones are loud."
+    },
+    {
+      "id": "lf2_talk_4",
+      "character": "local_female2",
+      "category": "talk",
+      "folder": "voices/local-female",
+      "text": "You seem a bit odd. I'll just be going, thanks."
+    },
+    {
+      "id": "lf2_talk_5",
+      "character": "local_female2",
+      "category": "talk",
+      "folder": "voices/local-female",
+      "text": "Aw, that's sweet. Thanks for stopping to say hello."
+    },
+    {
+      "id": "lf2_plead_1",
+      "character": "local_female2",
+      "category": "plead",
+      "folder": "voices/local-female",
+      "text": "Here! Take it, just don't hurt me!"
+    },
+    {
+      "id": "lf2_plead_2",
+      "character": "local_female2",
+      "category": "plead",
+      "folder": "voices/local-female",
+      "text": "Oh no, oh no, please! Take my wallet!"
+    },
+    {
+      "id": "lf2_plead_3",
+      "character": "local_female2",
+      "category": "plead",
+      "folder": "voices/local-female",
+      "text": "Alright! Don't shoot! It's all I've got!"
+    },
+    {
+      "id": "lf2_defy_1",
+      "character": "local_female2",
+      "category": "defy",
+      "folder": "voices/local-female",
+      "text": "Not a chance. I'll scream the whole street down."
+    },
+    {
+      "id": "lf2_flee_1",
+      "character": "local_female2",
+      "category": "flee",
+      "folder": "voices/local-female",
+      "text": "Call triple zero! Call triple zero!"
     }
   ]
 }
