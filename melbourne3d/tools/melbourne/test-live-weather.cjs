@@ -21,7 +21,7 @@ const reply = (code, cloud, precip) => JSON.stringify({ current: { weather_code:
     let hits = 0;
     await p.route('**/api.open-meteo.com/**', (r) => { hits++; if (mode === 'fail') return r.abort(); return r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body }); });
     await p.goto(BASE + query, { timeout: 120000 });
-    await p.waitForFunction(() => window.__city && __city.weather && __city.weather.live, null, { timeout: 480000 });
+    await p.waitForFunction(() => window.__city && __city.weather && __city.weather.live && __city.weather.live.debug().enabled, null, { timeout: 480000 });
     await p.waitForTimeout(mode === 'forced' ? 2500 : 6000);
     return { ctx, p, hits: () => hits };
   }
