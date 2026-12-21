@@ -3237,42 +3237,78 @@
       "character": "dolan",
       "category": "bust",
       "folder": "voices/dolan",
-      "text": "Your fine's been docked. Call it a donation to my retirement fund."
+      "text": "Your fine's been docked. Call it a donation to my retirement fund.",
+      "file": "voices/dolan/dolan_release_2.mp3",
+      "duration": 3.98,
+      "check": {
+        "heard": "Your fine's been docked. Call it a donation to my retirement fund.",
+        "score": 1.0
+      }
     },
     {
       "id": "dolan_release_3",
       "character": "dolan",
       "category": "bust",
       "folder": "voices/dolan",
-      "text": "Stay out of my city, or next time I'll lose the paperwork and keep you."
+      "text": "Stay out of my city, or next time I'll lose the paperwork and keep you.",
+      "file": "voices/dolan/dolan_release_3.mp3",
+      "duration": 4.37,
+      "check": {
+        "heard": "Stay outta my city, or next time I'll lose the paperwork and keep ya.",
+        "score": 0.83
+      }
     },
     {
       "id": "dolan_release_4",
       "character": "dolan",
       "category": "bust",
       "folder": "voices/dolan",
-      "text": "Off you pop. And don't let me catch you on my patch again."
+      "text": "Off you pop. And don't let me catch you on my patch again.",
+      "file": "voices/dolan/dolan_release_4.mp3",
+      "duration": 3.89,
+      "check": {
+        "heard": "off ya pop. And don't let me catch you on my patch again.",
+        "score": 0.92
+      }
     },
     {
       "id": "lm_talkb_1",
       "character": "local_male",
       "category": "talk",
       "folder": "voices/local-male",
-      "text": "Hey, mate! Cracking day for it, isn't it?"
+      "text": "Hey, mate! Cracking day for it, isn't it?",
+      "file": "voices/local-male/lm_talkb_1.mp3",
+      "duration": 2.21,
+      "check": {
+        "heard": "Hey, mate, cracking day four, isn't it?",
+        "score": 0.8
+      }
     },
     {
       "id": "lm_talkb_2",
       "character": "local_male",
       "category": "talk",
       "folder": "voices/local-male",
-      "text": "Can't stop, mate, I'm running late for work."
+      "text": "Can't stop, mate, I'm running late for work.",
+      "file": "voices/local-male/lm_talkb_2.mp3",
+      "duration": 2.42,
+      "check": {
+        "heard": "Can't stop me not running late for work.",
+        "score": 0.75
+      }
     },
     {
       "id": "lm_talkb_3",
       "character": "local_male",
       "category": "talk",
       "folder": "voices/local-male",
-      "text": "What do you want? I don't have any spare change."
+      "text": "What do you want? I don't have any spare change.",
+      "file": "voices/local-male/lm_talkb_3.mp3",
+      "duration": 3.62,
+      "check": {
+        "heard": "What do you want? I don't have any spare change.",
+        "score": 1.0
+      }
     },
     {
       "id": "lm_talkb_4",
