@@ -2224,7 +2224,11 @@ function createRoadPaintMaterial() {
   mat.positionNode = positionGeometry.add(sideOffset.mul(widen.sub(1.0)));
 
   // Exact box filter of the dashes (on for `duty` of each period) over the pixel footprint
-  const t = paint.x.div(paint.y);
+  // (paint.z above 1.5 is road wear, js/road-paint.js: 2 tyre track, 3 oil, 4 pit lid; then paint.x runs along and
+  // paint.y -1 .. 1 across)
+  const kind = paint.z;
+  const isWear = kind.greaterThan(1.5);
+  const t = paint.x.div(isWear.select(float(1.0), paint.y));
   const footprint = max(fwidth(t), 0.0001);
   const duty = paint.z;
   const onSoFar = (x) => floor(x).mul(duty).add(clamp(fract(x).sub(float(1.0).sub(duty).mul(0.5)), 0.0, duty));
@@ -2241,7 +2245,37 @@ function createRoadPaintMaterial() {
     });
     return w;
   })();
-  mat.opacityNode = dashes.mul(varying(float(1.0).div(widen))).mul(smoothstep(0.1, 0.6, wear).mul(0.4).add(0.55)).mul(distFade);
+  // Old paint: faded in stretches, there flaked to the asphalt in chips and cut by thin cracks
+  const flaked = Fn(() => {
+    const f = float(0.0).toVar();
+    const faded = smoothstep(0.38, 0.72, noise2D(xz.mul(0.13).add(5.0)));
+    If(detail.greaterThan(0.001), () => {
+      const chips = smoothstep(0.52, 0.72, noise2D(xz.mul(8.0).add(3.0)));
+      const crack = smoothstep(0.05, 0.012, abs(noise2D(xz.mul(2.6).add(19.0)).sub(0.5)));
+      f.assign(chips.mul(faded).mul(0.85).add(crack.mul(0.55)).mul(detail));
+    });
+    return clamp(f.add(faded.mul(0.28)), 0.0, 0.9);
+  })();
+  // (far off, a lane line's 3 m dashes foreshorten to a row of dots: they settle into one faint line instead)
+  const far = smoothstep(45.0, 120.0, camDist).mul(step(5.0, paint.y));
+  const lineAlpha = mix(dashes, duty, far).mul(smoothstep(0.1, 0.6, wear).mul(0.3).add(0.66)).mul(float(1.0).sub(flaked));
+
+  // Wear: blotchy in world space, so no two are alike
+  const u = paint.x;
+  const v = paint.y;
+  const blotch = noise2D(xz.mul(0.23).add(31.0)).mul(0.6).add(noise2D(xz.mul(1.3).add(47.0)).mul(0.4));
+  const tyreAlpha = smoothstep(1.0, 0.15, abs(v)).mul(smoothstep(0.15, 0.75, blotch).mul(0.34).add(0.3));
+  const ragged = noise2D(xz.mul(3.3)).sub(0.5).mul(0.9).add(noise2D(xz.mul(9.0)).sub(0.5).mul(0.5));
+  const oilAlpha = smoothstep(1.0, 0.25, length(vec2(u, v)).add(ragged)).mul(smoothstep(0.2, 0.7, noise2D(xz.mul(1.9).add(11.0))).mul(0.5).add(0.2));
+  const edge = max(abs(u), abs(v));
+  const lidAlpha = smoothstep(1.0, float(1.0).sub(max(fwidth(edge), 0.02)), edge).mul(smoothstep(90.0, 40.0, camDist)).mul(0.92);
+  const wearAlpha = kind.greaterThan(3.5).select(lidAlpha, kind.greaterThan(2.5).select(oilAlpha, tyreAlpha)).mul(smoothstep(150.0, 95.0, camDist));
+  // a lid: its frame paler, the plate inside ribbed
+  const lidShade = kind.greaterThan(3.5).select(
+    smoothstep(0.7, 0.78, edge).mul(0.55).add(0.8).add(step(0.5, fract(u.mul(3.0).add(v.mul(2.0)))).mul(0.18).mul(detail)),
+    float(1.0));
+
+  mat.opacityNode = isWear.select(wearAlpha, lineAlpha).mul(varying(float(1.0).div(widen))).mul(distFade);
 
   // Standing-water puddle mask is zero when uRoadWetness <= 0.1 (e.g. midday); evaluate once and share across channels
   const puddle = Fn(() => {
@@ -2252,7 +2286,7 @@ function createRoadPaintMaterial() {
     return p;
   })();
   const film = smoothstep(0.2, 0.8, cityUniforms.uRoadWetness);
-  mat.colorNode = vec3(mix(float(1.0), float(0.72), puddle).mul(mix(float(1.0), float(0.86), film)));
+  mat.colorNode = vec3(mix(float(1.0), float(0.72), puddle).mul(mix(float(1.0), float(0.86), film)).mul(lidShade));
   mat.roughnessNode = mix(mix(float(0.62), float(0.42), film), float(0.2), puddle);
   mat.aoNode = canyonSkyAONode();
 

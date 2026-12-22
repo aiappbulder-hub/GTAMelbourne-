@@ -2,6 +2,7 @@ import { blockAt } from './city-config.js';
 import { Q } from './quality.js';
 import { terrainHeight } from './terrain.js';
 import { createPedestrianRoutes } from './pedestrian-routes.js';
+import { createCrossingCrowd } from './crossing-crowd.js';
 import { PersonCrowd, PersonRig, PEDESTRIAN_DIVE_DURATION } from './pedestrians.js';
 import { createMelbourneCharacterRig, MELBOURNE_CHARACTER_PRESETS } from './character-presets.js';
 import { castHook, characterFor, isFemale } from './people.js';
@@ -70,6 +71,7 @@ function createPedestrianSystem(network, { player, nearEdges, nearSignals, mayCr
       coord: 0,
       line: 0, // its line over the crosswalk, off the centre line
       waiting: false,
+      wait: null, // their place in a bunch at a kerb (js/crossing-crowd.js)
       walkDelay: 0.2 + hash(i, 8) * 1.3,
       walkAt: -1,
       speed: 1.22 + (i % 5) * 0.1 + hash(i, 3) * 0.08, // preferred walking speed
@@ -137,6 +139,12 @@ function createPedestrianSystem(network, { player, nearEdges, nearSignals, mayCr
     Object.assign(track, route, { route });
     return true;
   }
+
+  // Bunches waiting at the signals (js/crossing-crowd.js)
+  const crossing = createCrossingCrowd({
+    peds, routes: pedRoutes, walkOn, visible, onSidewalk: network.onSidewalk, walkable: network.walkable,
+    maxWaiting: Math.round(NUM_PEDS * 0.36)
+  });
 
   // Who is at (or just past) the curbs of each intersection's crosswalks, for whoever comes up behind to queue
   const QUEUE_GAP = 0.62; // m from one person standing in a queue to the next
@@ -219,6 +227,7 @@ function createPedestrianSystem(network, { player, nearEdges, nearSignals, mayCr
         if (crowded) continue;
       }
       if (p.conversation) endConversation(p.conversation);
+      crossing.leave(p);
       Object.assign(p, track);
       p.t = t;
       p.dir = t < track.len * 0.5 ? 1 : -1;
@@ -514,22 +523,31 @@ function createPedestrianSystem(network, { player, nearEdges, nearSignals, mayCr
       }
     }
     let canCross = true;
+    const bunch = p.node ? p.wait : null; // their place in a bunch at the kerb
+    const stopAt = bunch ? bunch.s : KERB;
     if (p.node) {
       // room to walk before standing: up to the curb unless p may cross, and up to the back of whoever is ahead
       const s = curbProgress(p);
       if (s <= KERB + 1e-6) {
         const walk = walkOn(p.side);
         if (!walk) p.walkAt = -1;
-        else if (p.walkAt < 0) p.walkAt = clock + p.walkDelay;
+        else if (p.walkAt < 0) p.walkAt = clock + (bunch ? bunch.delay : p.walkDelay);
         // React to WALK independently of the queue or vehicles still clearing the crossing.
         canCross = walk && (avoiding || clock >= p.walkAt) && mayCross(p);
       }
-      room = s <= KERB + 1e-6 && !canCross ? Math.max(0, KERB - s) : Infinity;
-      for (const q of p.node.curb) {
+      room = s <= KERB + 1e-6 && !canCross ? Math.max(0, stopAt - s) : Infinity;
+      if (bunch) {
+        bunch.crossing = canCross && (bunch.crossing || s <= KERB + 1e-6 || s > KERB);
+        if (bunch.crossing) room = Math.min(room, crossing.room(p));
+      } else for (const q of p.node.curb) {
+        if (q.wait) continue; // (bunches are kept clear of below, by where they really are)
         if (q === p || q.node !== p.node || q.side !== p.side || q.dir !== p.dir || Math.abs(q.line - p.line) > 0.55) continue;
         const gap = curbProgress(q) - s;
         if (gap > 0) room = Math.min(room, Math.max(0, gap - QUEUE_GAP));
       }
+      if (!bunch) room = Math.min(room, crossing.room(p)); // (stand behind a bunch, not in it)
+      // out on the road nobody stops for anyone ahead: better to brush past than to stand in the traffic's way
+      if (s > 2 && s < p.len - 2) room = Math.max(room, 0.35);
     }
     if (avoiding) room = Math.min(room, Math.max(0, (p.avoidT - p.t) * p.dir));
     vMax = Math.min(vMax, Math.sqrt(2 * brake * room));
@@ -537,10 +555,10 @@ function createPedestrianSystem(network, { player, nearEdges, nearSignals, mayCr
     const movement = diving ? Math.min(Math.abs(p.diveT - p.t), PED_DODGE_SPEED * dt) : Math.min(p.v * dt, room);
     if (p.v * dt > room) p.v = 0;
     let t = p.t + p.dir * movement + chatMove;
-    const reachesCurb = !!p.node && curbProgress(p) <= KERB + 1e-6 && (p.dir > 0 ? t : p.len - t) >= KERB - 1e-6;
+    const reachesCurb = !!p.node && curbProgress(p) <= KERB + 1e-6 && (p.dir > 0 ? t : p.len - t) >= stopAt - 1e-6;
     p.waiting = !diving && reachesCurb && !canCross;
     if (p.waiting) {
-      t = p.dir > 0 ? Math.min(t, KERB) : Math.max(t, p.len - KERB);
+      t = p.dir > 0 ? Math.min(t, stopAt) : Math.max(t, p.len - stopAt);
       p.v = 0;
     }
     if (!dodging && !diving && (p.dir > 0 ? t >= p.len : t <= 0)) {
@@ -569,9 +587,10 @@ function createPedestrianSystem(network, { player, nearEdges, nearSignals, mayCr
     const dodgeStep = (diving || p.dodgeTarget ? PED_DODGE_SPEED : 1.8) * dt;
     p.dodge += clamp(p.dodgeTarget - p.dodge, -dodgeStep, dodgeStep);
     // their side of the footpath (not on a crosswalk, which has its own lines), eased across when they turn round
-    const lineWant = p.node ? 0 : -p.dir * p.lineOff;
-    p.lineCur += clamp(lineWant - p.lineCur, -0.9 * dt, 0.9 * dt);
-    p.sep += clamp(p.sepWant - p.sep, -0.5 * dt, 0.5 * dt);
+    const lineWant = bunch ? (bunch.crossing ? crossing.crossLat(p) : bunch.lat) - p.line : p.node ? 0 : -p.dir * p.lineOff;
+    const drift = (bunch?.crossing ? 0.45 : 0.9) * dt; // (a bunch closes up to its side gently as it goes over)
+    p.lineCur += clamp(lineWant - p.lineCur, -drift, drift);
+    p.sep += clamp(p.sepWant - p.sep, -(p.round ? 1.3 : 0.5) * dt, (p.round ? 1.3 : 0.5) * dt);
     const side = p.dodge + p.lineCur + p.sep;
     p.x = p.ax + p.ux * t + p.uz * side;
     p.z = p.az + p.uz * t - p.ux * side;
@@ -767,6 +786,7 @@ function createPedestrianSystem(network, { player, nearEdges, nearSignals, mayCr
     const heading = diving ? p.diveHeading : clock < p.talkUntil ? Math.atan2(p.talkX - p.x, p.talkZ - p.z)
       : partner ? Math.atan2(partner.x - p.x, partner.z - p.z) + p.chatYaw
       : Math.abs(sideStep) > 0.01 ? Math.atan2(p.uz * Math.sign(sideStep), -p.ux * Math.sign(sideStep))
+      : p.wait && !p.wait.crossing && p.v < 0.3 ? Math.atan2(fx, fz) + p.wait.yaw
       : Math.atan2(fx, fz);
     if (p.actor) {
       // a cast member plays them (js/people.js): the procedural figure stands down
@@ -794,7 +814,13 @@ function createPedestrianSystem(network, { player, nearEdges, nearSignals, mayCr
     rig.sweep = p.conversation && p.conversation.members.length > 2 ? 0.55 : 0.3;
     rig.wantLook = 0;
     rig.wantHands = !p.dead && clock < (p.cowerUntil || 0) ? 1 : 0;
-    if (partner) {
+    const habit = p.wait && !p.wait.crossing && still ? p.wait.habit : null;
+    if (habit === 'phone') rig.wantPhone = 1;
+    if (habit === 'look') {
+      // up the road for traffic, and about
+      rig.wantLook = 1;
+      rig.lookAt = Math.sin(clock * 0.55 + p.wait.phase) * 0.9;
+    } else if (partner) {
       rig.wantLook = 1;
       rig.lookAt = -p.chatYaw * 0.9; // the head back towards them
     } else if (p.glancer && distSq < 36 && !p.activity && clock >= p.fleeUntil) {
@@ -826,7 +852,9 @@ function createPedestrianSystem(network, { player, nearEdges, nearSignals, mayCr
     }
     for (const p of peds) {
       if (!p.placed || p.dead || (p.x - focusX) ** 2 + (p.z - focusZ) ** 2 > R) continue;
+      if (p.wait || (p.node && p.waiting)) { p.sepWant = 0; continue; }
       let push = 0;
+      p.round = false;
       const cx = Math.floor(p.x / 2), cz = Math.floor(p.z / 2);
       for (let i = -1; i <= 1; i++) {
         for (let j = -1; j <= 1; j++) {
@@ -835,6 +863,15 @@ function createPedestrianSystem(network, { player, nearEdges, nearSignals, mayCr
           for (const q of cell) {
             if (q === p || (p.conversation && p.conversation === q.conversation)) continue;
             const dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz);
+            // walking up to a bunch: go round it, starting before reaching the person
+            if (q.wait && !p.node && d < 2.6 && (dx * p.ux + dz * p.uz) * p.dir > -0.3) {
+              const across = dx * p.uz - dz * p.ux;
+              if (Math.abs(across) < 0.75) {
+                push -= Math.sign(across || 1) * (0.75 - Math.abs(across)) * 2;
+                p.round = true;
+              }
+              continue;
+            }
             if (d >= (q.dead ? BODY_SPACE : SPACE) || d < 1e-4) continue;
             // which side of p (across its track) q is on: step the other way, harder the closer they are
             const across = dx * p.uz - dz * p.ux;
@@ -842,7 +879,8 @@ function createPedestrianSystem(network, { player, nearEdges, nearSignals, mayCr
           }
         }
       }
-      p.sepWant = clamp(push === 0 ? p.sepWant * 0.985 : p.sepWant + push * 0.35, -1.0, 1.0);
+      const most = p.round ? 1.5 : 1.0;
+      p.sepWant = clamp(push === 0 ? p.sepWant * 0.985 : p.sepWant + push * 0.35, -most, most);
     }
   }
   let castCandidates = null, lastCandidates = null;
@@ -866,7 +904,7 @@ function createPedestrianSystem(network, { player, nearEdges, nearSignals, mayCr
     if (out > blockCap) {
       for (let i = 0; i < NUM_PEDS; i++) {
         const p = peds[i];
-        if (!p.placed || p.dead || p.actor || p.conversation) continue;
+        if (!p.placed || p.dead || p.actor || p.conversation || p.wait) continue;
         const dx = p.x - focusX, dz = p.z - focusZ;
         if (dx * dx + dz * dz < 3600 || (hasView && visible(p.x, p.z, 2))) continue;
         p.placed = false;
@@ -898,6 +936,7 @@ function createPedestrianSystem(network, { player, nearEdges, nearSignals, mayCr
     }
     meet(dt);
     spread();
+    crossing.update(clock, nearSignals, focusX, focusZ, jump, hasView);
     gatherCurbs();
     // the cast: last frame's visible people decide who gets a cast member this frame
     const cast = castHook.cast;
@@ -920,6 +959,7 @@ function createPedestrianSystem(network, { player, nearEdges, nearSignals, mayCr
 
   // --- The player's game (js/gameplay.js) --------------------------------------------------------------------------
   function leaveConversation(p) {
+    crossing.leave(p); // (and their place at a kerb: shot, scared or spoken to)
     p.activity = null;
     p.activityUntil = 0;
     if (p.conversation) endConversation(p.conversation);
@@ -1037,6 +1077,8 @@ function createPedestrianSystem(network, { player, nearEdges, nearSignals, mayCr
     return p;
   }
 
+  peds.crossing = crossing; // (for tests: traffic.js hands on `peds`)
+
   return {
     peds, meshes: pedCrowd.meshes, update, kill, scare, talk, carContact, setHitListener: (fn) => { hitListener = fn; },
     /** fn(ped) runs each time a pedestrian is placed afresh (js/ped-brains.js gives it a type) */
@@ -1044,7 +1086,7 @@ function createPedestrianSystem(network, { player, nearEdges, nearSignals, mayCr
     get clock() { return clock; },
     /** fn(line, ped) is called when the player stands near a chat and might overhear it */
     setOverheardListener: (fn) => { overheardListener = fn; },
-    debug: { forceChat, forceActivity }
+    debug: { forceChat, forceActivity, crossing }
   };
 }
 
