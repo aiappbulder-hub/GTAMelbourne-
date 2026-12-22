@@ -104,9 +104,9 @@ export const GIRLFRIEND_JOBS = [
       [T, 'He can tell what a man does by his wheels. Cake. Clarendon Street. Go.']],
     outro: [T, 'Dad said "he is all right". Dad has said that about three things. One was a lawnmower.'],
     steps: [
-      { text: 'Get a cake from the South Melbourne shops, Clarendon St at Coventry St.', at: { x: -1109, z: 1433 }, r: 16, car: true, time: 130,
+      { text: 'Get a cake from the South Melbourne shops, Clarendon St at Coventry St.', at: { x: -1102, z: 1436 }, r: 16, car: true, time: 130,
         lines: [[3, T, 'Not a mud cake. Mum has opinions about mud cake.']] },
-      { text: 'Get out and buy it. Stay in the marker.', at: { x: -1109, z: 1433, kerb: true }, r: 4, wait: 3, foot: true },
+      { text: 'Get out and buy it. Stay in the marker.', at: { x: -1102, z: 1436 }, r: 4, wait: 3, foot: true },
       { text: 'Back to Bridport St before the roast is carved.', at: { x: -2016, z: 2344 }, r: 16, car: true, time: 130, chatter: T,
         lines: [[3, T, 'If Dad asks how we met, you parked badly. That is the whole story. Do not improve it.']] },
       { text: 'Knock on the door.', at: BEV, r: 4, foot: true,
