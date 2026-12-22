@@ -15,6 +15,7 @@ import { groundIndexFor } from './ground-index.js';
 import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { terrainHeight } from './terrain.js';
+import { playReal } from './real-sounds.js';
 import { LITE, QUALITY } from './quality.js';
 import { createDogWalk, WALK } from './dogwalk.js';
 import { buildFawknerPaths } from './fawkner-paths.js';
@@ -251,6 +252,7 @@ export function createDogs({ scene, controllerManager: cm, cast = null, getAudio
     if (dist > 70 || ctx.currentTime - lastWoof < 0.35) return;
     lastWoof = ctx.currentTime;
     const t0 = ctx.currentTime, big = clamp(1.25 - d.scale[2] * 0.55, 0.5, 1.2); // small dogs: higher
+    if (kind === 'woof' && playReal(ctx, au.mix, 'bark', { gain: 0.3 / (1 + dist / 6), rate: clamp(0.6 + big * 0.5, 0.8, 1.25), lowpass: dist > 15 ? 3500 : 0 })) return;
     const o = ctx.createOscillator(), o2 = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain();
     o.type = o2.type = 'sawtooth';
     const gv = 0.22 / (1 + dist / 6);

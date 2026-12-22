@@ -134,6 +134,9 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
     smaller one's wall back. Check: `tools/melbourne/test-walls.cjs`
   - Friends in multiplayer are drawn with their gun, aim, sidesteps and tracers; a red arrow points to whoever is hitting you
   - Standing about, the player has a scratch now and then (`scratch` in `js/people.js`). Check: `tools/melbourne/test-scratch-aim.cjs`
+  - Recorded sounds (`js/real-sounds.js`, `assets/audio/real/`, cut by `tools/sounds/cut.py`): horns, crashes, footsteps, guns, doors, tyres,
+    dogs, magpies, gulls, tram bells and a quiet street bed (option **Sound: Street**). The synthesised sound plays while a file isn't
+    loaded. Engines and the siren are still synthesised. Check: `tools/melbourne/test-real-sounds.cjs`
   - Story staging (`js/staging.js`): people in a job walk round cars and buildings instead of through them; a talk puts everybody on
     clear, level ground; each line is filmed from the first place with a clear view (over either shoulder, side on, close up), and
     the shot stays on them while a choice is up. Check: `tools/melbourne/test-staging.cjs` (`PART=walk|scene|crowd`)
