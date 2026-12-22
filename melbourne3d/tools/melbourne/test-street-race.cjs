@@ -48,10 +48,10 @@ const SHOTS = process.env.SHOTS || '';
           const list = S.racers.list, last = list.map((r) => [r.x, r.z]);
           if (racing) {
             const o = [];
-            for (const v of [...T.cars, ...(T.buses || [])]) if ((v.edge || v.parked) && Math.abs(v.x - m.x) < 110 && Math.abs(v.z - m.z) < 110) o.push({ x: v.x, z: v.z, h: v.yaw + (v.yawOffset || 0), v: v.speed || 0, hl: v.halfL ?? v.half, hw: v.halfWidth, mass: v.mass ?? 1600, vx: Math.sin(v.yaw) * (v.speed || 0) + (v.vx || 0), vz: Math.cos(v.yaw) * (v.speed || 0) + (v.vz || 0), hit(q) { v.speed = Math.max(0, q.vx * q.sin + q.vz * q.cos); v.vx = q.vx - q.sin * v.speed; v.vz = q.vz - q.cos * v.speed; v.yawVel = q.angularVel - (v.yawRate || 0); v.impactTime = Math.max(v.impactTime || 0, 0.8); } }); // (shoved, as the player's own car shoves them)
+            for (const v of [...T.cars, ...(T.buses || [])]) if (!v.driven && (v.edge || v.parked) && Math.abs(v.x - m.x) < 110 && Math.abs(v.z - m.z) < 110) o.push({ x: v.x, z: v.z, h: v.yaw + (v.yawOffset || 0), v: v.speed || 0, hl: v.halfL ?? v.half, hw: v.halfWidth, mass: v.mass ?? 1600, vx: Math.sin(v.yaw) * (v.speed || 0) + (v.vx || 0), vz: Math.cos(v.yaw) * (v.speed || 0) + (v.vz || 0), hit(q) { v.speed = Math.max(0, q.vx * q.sin + q.vz * q.cos); v.vx = q.vx - q.sin * v.speed; v.vz = q.vz - q.cos * v.speed; v.yawVel = q.angularVel - (v.yawRate || 0); v.impactTime = Math.max(v.impactTime || 0, 0.8); } }); // (shoved, as the player's own car shoves them)
             for (const f of C.trams.footprints(m.x, m.z, 90)) o.push({ x: f.x, z: f.z, h: f.yaw, v: f.speed || 0, hl: f.halfL, hw: f.halfW, mass: 0 });
             for (const r of list) o.push({ x: r.x, z: r.z, h: r.h, v: r.v, hl: 2.3, hw: 0.95, mass: 1500 });
-            m.x = car.position.x; m.z = car.position.z; // (pushed by a racer)
+            m.x = car.prevX = car.position.x; m.z = car.prevZ = car.position.z; // (pushed by a racer; the traffic sweeps from prevX)
             me.step(dt, o, null, true, () => true);
             car.position.x = m.x; car.position.z = m.z; car.position.y = cm.getGroundHeight(m.x, m.z, 'car'); car.heading = m.h; car.speed = m.v;
           }

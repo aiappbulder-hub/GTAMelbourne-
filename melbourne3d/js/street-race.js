@@ -46,7 +46,7 @@ const CSS = `
   border-radius: 12px; background: rgba(10,12,16,.82); color: #fff; font: 800 17px/1 'JetBrains Mono', monospace; pointer-events: none; white-space: nowrap; }
 .sr-hud.on { display: flex; }
 .sr-hud b { color: #ff4fa0; }
-.sr-count { position: fixed; left: 50%; top: 36%; transform: translate(-50%, -50%); z-index: 40; color: #fff; pointer-events: none; text-align: center;
+.sr-count { position: fixed; left: 50%; top: 62%; transform: translate(-50%, -50%); z-index: 40; color: #fff; pointer-events: none; text-align: center;
   font: 900 clamp(48px, 11vw, 130px)/1.05 Inter, system-ui, sans-serif; text-shadow: 0 6px 30px rgba(0,0,0,.6); display: none; }
 .sr-count small { display: block; font-size: 0.28em; color: #ffd23f; letter-spacing: .08em; }
 .sr-count.on { display: block; }
