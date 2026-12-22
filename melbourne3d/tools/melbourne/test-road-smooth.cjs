@@ -24,7 +24,7 @@ const { chromium } = require('playwright'); const PORT = process.env.PORT || 876
       const line = (name) => { const q = GEO.roads.filter((r) => r[0] === name).map((r) => r[5]).sort((a, d) => len(d) - len(a))[0]; return Array.from({ length: q.length / 2 }, (_, i) => [q[i * 2], q[i * 2 + 1]]); };
       const len = (q) => { let s = 0; for (let i = 2; i < q.length; i += 2) s += Math.hypot(q[i] - q[i - 2], q[i + 1] - q[i - 1]); return s; };
       const roads = ['LYGON STREET', 'COLLINS STREET', 'ALBERT STREET', 'VICTORIA STREET'].map((n) => [n, line(n), 17]);
-      for (const wi of [5, 67, 91]) { const w = c.freeways.ways[wi]; roads.push([w.name + ' ' + wi, w.S.map((s) => [s.x + s.nx * 2, s.z + s.nz * 2, s.y]), 25]); }
+      for (const wi of [5, 67, 113]) { const w = c.freeways.ways[wi]; roads.push([w.name + ' ' + wi, w.S.map((s) => [s.x + s.nx * 2, s.z + s.nz * 2, s.y]), 25]); }
       const car = C.entities.car, out = [];
       for (const [name, P, v] of roads) {
         const dt = 1 / 60; let i = 0, d = 0, Y = [], pitch = [], sink = 0;
@@ -37,8 +37,8 @@ const { chromium } = require('playwright'); const PORT = process.env.PORT || 876
           if (n > 60) { Y.push(car.position.y); pitch.push(car.kerbPitch || 0); }
           const g = c.freeways.surfaceAt(car.position.x, car.position.z, car.position.y) ?? C.getGroundHeight(car.position.x, car.position.z, 'car'); if (n > 60) sink = Math.max(sink, Math.abs(car.position.y - g));
         }
-        let bumps = 0, worst = 0; // vertical acceleration of the body over 1 m/s2
-        for (let k = 1; k + 1 < Y.length; k++) { const a = Math.abs(Y[k + 1] + Y[k - 1] - 2 * Y[k]) / dt / dt; if (a > 1) bumps++; worst = Math.max(worst, a); }
+        let bumps = 0, worst = 0; // vertical acceleration of the body over 3 m/s2 (a 1 mm break at 60 fps)
+        for (let k = 1; k + 1 < Y.length; k++) { const a = Math.abs(Y[k + 1] + Y[k - 1] - 2 * Y[k]) / dt / dt; if (a > 3) bumps++; worst = Math.max(worst, a); }
         out.push({ name, km: +(Y.length * v * dt / 1000).toFixed(2), jolts: bumps, worst: +worst.toFixed(1), offRoad: +sink.toFixed(3) });
       }
       return out;
