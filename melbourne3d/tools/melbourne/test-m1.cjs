@@ -25,7 +25,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   await p.goto(URL_, { timeout: 120000 }); await ready();
   let st = await p.evaluate(() => ({ prog: __city.missions.progress, money: __city.missions.money, flags: __city.missions.flags, v2: !!localStorage.getItem('gta-melbourne3d-save-v2') }));
   ok(st.prog === 0 && st.money === 12345 && JSON.stringify(st.flags) === '{}' && st.v2, `1.1 v1 save migrated (cash kept; the new story starts from the top) ${JSON.stringify(st)}`);
-  ok((await p.evaluate(() => __city.missions.missions.length)) === 19 && (await p.evaluate(() => __city.missions.missions[0].name)) === 'Low Tide', '1.4 Low Tide is job 1 of 18');
+  ok((await p.evaluate(() => __city.missions.missions.length)) === 26 && (await p.evaluate(() => __city.missions.missions[0].name)) === 'Low Tide', '1.4 Low Tide is job 1 of 26');
 
   // to M1's marker: it starts (black card), then the cut scene
   await p.evaluate(() => { const q = __city.missions.jumpTo(0); __city.teleportTo(q.x + 2, q.z + 2, 0); });

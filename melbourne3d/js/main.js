@@ -1401,7 +1401,7 @@ async function initApp() {
       sub.className = 'pop-sub';
       b.append(n, sub);
       b.addEventListener('click', () => {
-        if (i > missionSystem.progress && !m.open) return; // locked
+        if (i > missionSystem.progress && !m.open || missionSystem.openState(i) === 'locked') return; // locked
         // go to the job and start it straight away
         const p = missionSystem.jumpTo(i);
         teleportTo(p.x + 3, p.z + 3, Math.atan2(-3, -3));
@@ -1416,12 +1416,13 @@ async function initApp() {
       const line = pr >= total ? `All ${total} jobs done` : `${pr} of ${total} jobs done. Next: ${rows[pr].m.name}`;
       if (prog.textContent !== line) prog.textContent = line;
       for (const { b, n, sub, m, i } of rows) {
-        const state = i < pr ? 'done' : i === pr ? 'next' : m.open ? 'open' : 'locked';
+        const side = missionSystem.openState(i);
+        const state = side === 'locked' ? 'locked' : i < pr || side === 'done' ? 'done' : i === pr ? 'next' : m.open ? 'open' : 'locked';
         const nm = `${state === 'done' ? '\u2713 ' : state === 'locked' ? '\u{1F512} ' : '\u25B6 '}${i + 1}. ${m.name}`;
         const sb = state === 'done' ? `Done \u00B7 tap to play it again \u00B7 ${m.giver} \u00B7 ${m.crew}`
           : state === 'next' ? `NEXT \u00B7 ${m.giver} \u00B7 ${m.crew} \u00B7 $${m.reward.toLocaleString('en-AU')}`
           : state === 'open' ? `Side story \u00B7 play it any time \u00B7 ${m.giver} \u00B7 $${m.reward.toLocaleString('en-AU')}`
-          : `Locked \u00B7 finish ${i}. ${rows[i - 1].m.name} first`;
+          : `Locked \u00B7 finish ${m.needs ? rows.find((r) => r.m.id === m.needs).m.name : `${i}. ${rows[i - 1].m.name}`} first`;
         if (n.textContent !== nm) n.textContent = nm;
         if (sub.textContent !== sb) sub.textContent = sb;
         b.classList.toggle('job-done', state === 'done');
