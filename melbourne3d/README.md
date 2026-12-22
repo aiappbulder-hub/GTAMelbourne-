@@ -756,13 +756,22 @@ Use 8801 for tests whose URL starts at `index.html`, and 8765 for those whose UR
 ## Street racing (js/street-race.js)
 
 Night street races through real streets and live traffic, against four AI racers. Start from the Jobs list ("Street race: ..."),
-by driving into the pink meet-up marker on Flinders St in the CBD, or `__city.streetRace.start(i)`. Routes (CBD Sprint, Southbank
-Run, St Kilda Rd Sprint) are anchor points joined with the GPS router (js/gps.js), so the minimap shows the line to the next
-checkpoint; glowing gates stand at the next two checkpoints. 3-2-1, then a HUD of position, checkpoint and time. 1st/2nd/3rd
-pay $3,000/$1,500/$600, plus bonus cash for near misses ($300) and overtakes of traffic ($100); a hard hit on traffic adds a
-little heat. Leaving the car for 10 s or the route for 12 s ends it. Not done yet: a CityLink/West Gate race (the freeways are
-not in the GPS street graph, so it needs its own path from js/melbourne-freeways.js). Check: serve the repo root and run the
-steps in `tools/melbourne/test-street-race.cjs`.
+by driving into the pink meet-up marker on Flinders St in the CBD, or `__city.streetRace.start(i)`. 3-2-1, then a HUD of position,
+checkpoint and time. 1st/2nd/3rd pay $3,000/$1,500/$600, plus bonus cash for near misses ($300) and overtakes of traffic ($100,
+once per car); a hard hit on traffic adds a little heat. Leaving the car for 10 s or the route for 12 s ends it.
+
+- `js/race-line.js`: the racing line. A route's anchors are joined along the street graph (js/gps.js), or straight along the drawn
+  road for legs marked `'s'` (the CBD's graph is up to 35 m off its drawn grid); `'v'` anchors only steer the route and have no
+  gate. The line is then moved to our side of the carriageway, bends rounded, and every 2 m knows its kerbs, the room for a
+  car and where the oncoming side starts. Gates run from kerb to kerb, square to the road.
+- `js/race-racers.js`: the racers (no three.js, runs in node). Each steers a car: grip limits, braking for bends and slower cars,
+  picking a lane with room, mistakes by skill and nerve, reversing out when jammed, solid against kerbs, buildings, each other,
+  traffic, trams and the player. Rubber-banding is at most 9% of speed. One wedged for 12 s, more than 170 m from the player,
+  is put back a little further on.
+- Checks: `node tools/melbourne/check-race-lines.mjs` (seconds, no browser: run it after moving an anchor or a road) and
+  `tools/melbourne/test-street-race.cjs` (whole races in the game's traffic on every route; `SHOTS=dir` takes pictures).
+
+Not done yet: a CityLink/West Gate race (the freeways are not in the GPS street graph).
 
 ## Highvale handling (every player car)
 

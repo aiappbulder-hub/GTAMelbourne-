@@ -17,6 +17,7 @@ import { holdGun, relaxHands } from './arms.js';
 import { addCurls } from './curls.js';
 import { actFace, faceState, EXPRESSION } from './face-acting.js';
 import { setHand, applyHands, reachWith, placeProps } from './hand-poses.js';
+import { applyMocap, MOCAP_URL } from './mocap-clips.js';
 
 const BASE = new URL('../assets/people/', import.meta.url);
 
@@ -149,6 +150,56 @@ function calmSeat(clip) {
   }
 }
 
+// The captured 90 degree turns turn the hips themselves, on top of the game turning the person (twice as far round, then
+// a jump back as the clip loops). Keep the stepping and the hips' tilt; take their turning out, so the game alone turns them
+function stepOnSpot(clip) {
+  const q = new THREE.Quaternion(), twist = new THREE.Quaternion();
+  for (const t of clip.tracks) {
+    if (t.name === 'Hips.quaternion') {
+      let first = null;
+      for (let i = 0; i < t.times.length; i++) {
+        q.fromArray(t.values, i * 4);
+        twist.set(0, q.y, 0, q.w).normalize(); // (the turn about the upright)
+        first ||= twist.clone();
+        q.premultiply(twist.invert()).premultiply(first).toArray(t.values, i * 4);
+      }
+    } else if (t.name === 'Hips.position') {
+      for (let i = 1; i < t.times.length; i++) { t.values[i * 3] = t.values[0]; t.values[i * 3 + 2] = t.values[2]; }
+    }
+  }
+}
+
+// The captured landing drops the hips half a metre in a few frames, even off a small hop: hard to watch from behind.
+// Each bone goes 55% of the way from standing (the clip's last frame) into the crouch
+function softLanding(set, clip) {
+  const c = clip.clone(), q = new THREE.Quaternion(), end = new THREE.Quaternion();
+  for (const t of c.tracks) {
+    const size = t.getValueSize(), last = (t.times.length - 1) * size;
+    for (let i = 0; i < t.times.length; i++) {
+      if (size === 4) end.fromArray(t.values, last).slerp(q.fromArray(t.values, i * 4), 0.55).toArray(t.values, i * 4);
+      else for (let k = 0; k < size; k++) t.values[i * size + k] = t.values[last + k] + (t.values[i * size + k] - t.values[last + k]) * 0.55;
+    }
+  }
+  set.jump_land = c;
+}
+
+// The captured take-off and air loop throw the arms and knees wide, a star jump from behind. Each bone comes most of the way back
+// towards standing (the landing's last frame); the body layer then tucks the knees straight ahead (bodyLayer airK)
+function calmJump(set, ual) {
+  const stand = new Map(ual.jump_land.tracks.map((t) => [t.name, t.values.slice(-t.getValueSize())]));
+  const q = new THREE.Quaternion(), to = new THREE.Quaternion();
+  for (const name of ['jump_start', 'jump_air']) {
+    if (!ual[name]) continue;
+    const c = ual[name].clone();
+    for (const t of c.tracks) {
+      const s = stand.get(t.name);
+      if (!s || t.getValueSize() !== 4) continue;
+      for (let i = 0; i < t.times.length; i++) to.fromArray(s).slerp(q.fromArray(t.values, i * 4), 0.3).toArray(t.values, i * 4);
+    }
+    set[name] = c;
+  }
+}
+
 export function createCast({ scene, controllerManager }) {
   const loader = new GLTFLoader();
   const templates = new Map(); // id → glTF scene
@@ -194,6 +245,9 @@ export function createCast({ scene, controllerManager }) {
     c.resetDuration();
     return c;
   }
+  // the recorded walk and standing idle (js/mocap-clips.js), or null if the file isn't there
+  let mocapLoad = null;
+  const loadMocap = () => mocapLoad || (mocapLoad = fetch(MOCAP_URL).then((r) => r.json()).catch((e) => { console.warn('[people] no recorded walk', e); return null; }));
   const loading = new Map();
   function loadPerson(id) {
     if (!loading.has(id)) {
@@ -203,9 +257,12 @@ export function createCast({ scene, controllerManager }) {
         if (ara && g.animations.length) {
           const byName = Object.fromEntries(g.animations.map((c) => [c.name, c]));
           if (byName['Sit idle (chair)']) calmSeat(byName['Sit idle (chair)']);
+          for (const n of ['Turn left 90°', 'Turn right 90°']) if (byName[n]) stepOnSpot(byName[n]);
           ownClips.set(id, Object.fromEntries(Object.entries(ARA_CLIPS).filter(([, n]) => byName[n]).map(([k, n]) => [k, byName[n]])));
+          const walk = applyMocap(ownClips.get(id), await loadMocap()); // (the walk and idle the whole Ara cast shares)
+          if (walk) { ARA_GAIT.walk = walk.stride / walk.duration; ARA_PHASE.walk = 0; WALK_STRIDE = walk.stride; }
           const ual = await loadUal(); // (the others borrow the player's, so the player's set has them all before they're copied)
-          if (ual) Object.assign(ownClips.get(id), ual);
+          if (ual) { Object.assign(ownClips.get(id), ual); if (ual.jump_land) { calmJump(ownClips.get(id), ual); softLanding(ownClips.get(id), ual.jump_land); } }
           const talk = await loadTalk();
           if (talk) {
             const mine = ownClips.get(id);
@@ -372,20 +429,40 @@ export function createCast({ scene, controllerManager }) {
     const again = a.logical === name; // (a gesture still being asked for after it ended stays at its last frame, no restart)
     a.logical = name;
     if (!act) return;
-    if (a.cur !== act || ONCE.has(name) && clock >= a.onceUntil && !again) {
-      act.reset();
-      act.enabled = true;
-      act.setEffectiveWeight(1);
-      // idles and talk start somewhere in their first half, so a crowd doesn't move in step (and there's time before
-      // the next change)
-      if (!oneShot(name) && !['walk', 'run', 'sprint', 'jump_air'].includes(name)) act.time = Math.random() * act.getClip().duration * 0.5;
-      act.play();
-      if (a.cur && a.cur !== act) act.crossFadeFrom(a.cur, fade, false);
+    const replay = ONCE.has(name) && clock >= a.onceUntil && !again;
+    if (a.cur !== act || replay) {
+      // the change is a blend by weights (stepBlend): whatever still shows keeps playing from where it is and fades from the
+      // share it has now. (Resetting it, or fading "from full" one that was only half in, made the body jump)
+      const b = a.blend || (a.blend = new Map());
+      if (!b.has(act) || replay || oneShot(name)) {
+        act.reset();
+        // idles and talk start somewhere in their first half, so a crowd doesn't move in step (and there's time before
+        // the next change)
+        if (!oneShot(name) && !['walk', 'run', 'sprint', 'jump_air'].includes(name)) act.time = Math.random() * act.getClip().duration * 0.5;
+        act.enabled = true;
+        act.play();
+        if (!b.has(act)) b.set(act, b.size ? 0 : 1);
+        act.weight = b.size > 1 ? 0 : 1;
+      }
+      a.fadeRate = 1 / Math.max(fade, 0.14);
       a.cur = act;
       if (ONCE.has(name)) a.onceUntil = clock + act.getClip().duration / timeScale - fade;
     }
     // the playback rate eases towards the wanted one (a sudden change makes the feet skip)
     act.timeScale = a.cur === act && act.timeScale > 0 ? act.timeScale + (timeScale - act.timeScale) * 0.12 : timeScale;
+  }
+  /** Moves every clip's share towards the current one's (all of them together still make one whole pose) */
+  function stepBlend(a, dt) {
+    const b = a.blend;
+    if (!b) return;
+    let sum = 0;
+    for (const [act, was] of b) {
+      const w = act === a.cur ? Math.min(1, was + dt * a.fadeRate) : was - dt * a.fadeRate;
+      if (w <= 0 && act !== a.cur) { act.stop(); b.delete(act); continue; }
+      b.set(act, w);
+      sum += smoothK(w);
+    }
+    for (const [act, w] of b) { act.enabled = true; act.weight = sum > 1e-4 ? smoothK(w) / sum : 1; }
   }
   /** Is this gesture or clip there (the story set loads after the basics)? */
   const has = (a, name) => !!(a.acts[name] || a.set[name]);
@@ -407,7 +484,8 @@ export function createCast({ scene, controllerManager }) {
   // Locomotion for the Ara bodies: the walk and the run clips play together, in step (same foot forward at the same moment), blended by
   // the real ground speed s, and the cycle rate is the speed over the blended stride length, so the planted foot stays put on the
   // ground (no skating) from a stroll up to a sprint. Standing still, the idle takes over through the usual crossfade
-  const WALK_STRIDE = ARA_GAIT.walk * 1.0667, RUN_STRIDE = ARA_GAIT.run * 0.7333;
+  let WALK_STRIDE = ARA_GAIT.walk * 1.0667; // (the recorded walk brings its own, above)
+  const RUN_STRIDE = ARA_GAIT.run * 0.7333;
   // The gaits the speed is spread over (phase-locked, one cycle clock): walk, the CMU run, the UAL jog, the UAL sprint. Each has a
   // share of the blend by speed; the cycle rate is the speed over the blended stride length
   const EXTRA = ['run', 'jog', 'sprint_ual'];
@@ -429,28 +507,30 @@ export function createCast({ scene, controllerManager }) {
     if (!L) return;
     const walk = a.acts.walk;
     const on = L.want && a.cur === walk;
+    // the gait's share of the whole pose: it fades out (and in) with the walk, so stopping or jumping from a run doesn't cut
+    const share = a.blend?.has(walk) ? walk.weight : 0;
     let sum = 0;
     if (on) walk.timeScale = L.f * walk.getClip().duration;
     const wph = walk.time / walk.getClip().duration;
     for (const k of EXTRA) {
       const act = a.acts[k];
       if (!act) continue;
-      if (!on) { L[k] = 0; if (act.isRunning()) act.stop(); continue; } // (not walking any more: the idle or whatever took over, alone)
-      L[k] += (L.w[k] - L[k]) * Math.min(1, dt * 12);
+      if (!share) { L[k] = 0; if (act.isRunning()) act.stop(); continue; }
+      if (on) L[k] += (L.w[k] - L[k]) * Math.min(1, dt * 9);
       if (L[k] > 0.004) {
         const dur = act.getClip().duration;
         if (!act.isRunning()) { act.reset(); act.enabled = true; act.play(); }
         act.time = ((wph - ARA_PHASE.walk + ARA_PHASE[k] + 1) % 1) * dur; // (in step with the walk: the same foot forward at the same moment)
         act.timeScale = L.f * dur;
         act.enabled = true;
-        act.weight = L[k];
+        act.weight = L[k] * share;
         sum += L[k];
       } else if (act.isRunning()) act.stop();
     }
-    if (a.cur === walk) walk.weight = Math.max(0.001, 1 - sum * 0.999);
+    if (share) walk.weight = share * Math.max(0.001, 1 - sum * 0.999);
     L.want = 0;
   }
-  const tickActor = (a, dt) => { stepLoco(a, dt); a.mixer.update(dt * gestureRate(a, dt)); };
+  const tickActor = (a, dt) => { stepBlend(a, dt); stepLoco(a, dt); a.mixer.update(dt * gestureRate(a, dt)); };
   const wrapPi = (d) => Math.atan2(Math.sin(d), Math.cos(d));
   const TURN_RATE = 7; // rad/s, as the crowd's walkers (js/pedestrians.js GAIT.walkTurnRate)
   function place(a, x, y, z, heading, dt, ease = true) {
@@ -508,7 +588,7 @@ export function createCast({ scene, controllerManager }) {
     a.heading = p.castHeading ?? 0;
     a.fall = p.dead ? 1 : 0;
     a.fresh = true; // the first pose snaps to the person's heading (no spin round from wherever the actor last faced)
-    a.cur = null;
+    a.cur = null; a.blend = null; a.loco = null;
     a.mixer.stopAllAction();
     p.actor = a;
     holders.add(p);
@@ -951,6 +1031,28 @@ export function createCast({ scene, controllerManager }) {
   //  - the long guns: held at the shoulder (stock in, muzzle along the aim) when aimed, across the chest muzzle down when
   //    not; both hands are solved to it (the right to the grip, the left to the fore-end)
   //  - fists: a punch is the arm solved out in front over the swing; aimed, both fists up
+  const armBones = (a) => a.armBones || (a.armBones = ['Left', 'Right'].flatMap((S) => ['Shoulder', 'Arm', 'ForeArm', 'Hand'].map((n) => a.root.getObjectByName(S + n))).filter(Boolean));
+  /** After the arm work of a frame (a gun hold, a reach, a scratch): while there is some, remember where the arms are; when
+   * it stops all at once (the gun put away, a scratch cut short by moving off), they come from there over a quarter of a second */
+  function easeArms(a, busy, dt) {
+    const held = a.armHeld || (a.armHeld = new Map());
+    if (busy) {
+      for (const b of armBones(a)) (held.get(b) || held.set(b, b.quaternion.clone()).get(b)).copy(b.quaternion);
+      a.armLetGo = 1;
+      return;
+    }
+    if (!(a.armLetGo > 0)) return;
+    a.armLetGo -= dt / 0.25;
+    const k = smoothK(Math.max(0, a.armLetGo));
+    for (const b of armBones(a)) {
+      const q = held.get(b);
+      if (!q) continue;
+      const rec = layerRec(a, b);
+      b.quaternion.slerp(q, k);
+      rec.post = (rec.post || new THREE.Quaternion()).copy(b.quaternion);
+    }
+  }
+
   function poseGun(a, gs, dt) {
     hideGuns(gs);
     gs.t = (gs.t || 0) + dt;
@@ -1192,17 +1294,23 @@ export function createCast({ scene, controllerManager }) {
       if (a.dead) a.fall = 0;
       if (o.speed != null) gait(a, o.speed, 'idle'); // (walked by a sequence: the gait at that speed, feet planted)
       else play(a, has(a, o.anim) ? o.anim : 'idle', o.timeScale || 1, o.fade ?? 0.3);
-      a.vh = o.heading;
-      place(a, o.x, o.y, o.z, o.heading, dt, false);
+      // (the sequence may turn them at once; the body comes round over a few frames)
+      a.poseH ??= a.heading;
+      a.poseH += THREE.MathUtils.clamp(wrapPi(o.heading - a.poseH) * Math.min(1, dt * 20), -9 * dt, 9 * dt);
+      a.vh = a.poseH;
+      place(a, o.x, o.y, o.z, a.poseH, dt, false);
       tickActor(a, dt);
       if (o.mantle || a.poseMantle) bodyLayer(a, { mantle: o.mantle || null }); // (sliding over a bonnet; once more after it, to put the bones back)
       a.poseMantle = !!o.mantle;
       faceLife(a, dt);
+      a.group.updateMatrixWorld(true);
       hands(a, dt, o.reach || null); // (one hand, or both)
+      easeArms(a, [].concat(o.reach || []).some((r) => r.w > 0.5), dt);
       hideGuns(weapon); // (the gun is away while both hands are busy)
       return;
     }
     if (playerActor.barHands && controllerManager.activeMode !== 'cyclist') { playerActor.barHands = false; setHand(playerActor, 'right', null); setHand(playerActor, 'left', null); }
+    playerActor.poseH = undefined;
     const bike = controllerManager.entities.cyclist;
     if (bike) bike.castModel = false;
     if (controllerManager.activeMode === 'cyclist' && bike?.leanPivot && bike.bikeFrame) {
@@ -1212,6 +1320,9 @@ export function createCast({ scene, controllerManager }) {
       return;
     }
     if (controllerManager.activeMode !== 'person') {
+      // (out of sight: they start afresh when they're back, not fading from whatever they were doing before)
+      const x = playerActor;
+      if (x.cur) { x.mixer.stopAllAction(); x.cur = null; x.blend = null; x.loco = null; x.vs = 0; x.vhV = 0; x.vh = undefined; }
       playerActor.group.visible = false;
       p.castModel = false;
       hideGuns(weapon);
@@ -1246,6 +1357,7 @@ export function createCast({ scene, controllerManager }) {
     }
     a.wasAir = airborne;
     a.land = Math.max(0, (a.land || 0) - dt * 3.4);
+    a.landS = (a.landS || 0) + (a.land - (a.landS || 0)) * Math.min(1, dt * 18); // (the knees give over a few frames, not in one)
     a.airK = (a.airK || 0) + ((airborne ? 1 : 0) - (a.airK || 0)) * Math.min(1, dt * (airborne ? 16 : 10));
     // the body's heading: the controller swings it round at once; standing still it follows at a walking turn's pace, stepping
     // round (the turn clips) with the shoulders leading, not sliding round on the idle
@@ -1266,7 +1378,14 @@ export function createCast({ scene, controllerManager }) {
       legWant = a.step === 'fwd' ? THREE.MathUtils.clamp(rel, -1.05, 1.05) : a.step === 'back' ? THREE.MathUtils.clamp(wrapPi(rel - Math.PI), -0.8, 0.8) : 0;
     } else a.step = null;
     a.legOff = (a.legOff || 0) + (legWant - (a.legOff || 0)) * (1 - Math.exp(-dt * 11));
-    a.vh += THREE.MathUtils.clamp(resid, -rate * dt, rate * dt);
+    if (gunUp) { a.vh += THREE.MathUtils.clamp(resid, -rate * dt, rate * dt); a.vhV = 0; } // (with the aim, no lag)
+    else {
+      // a turn gathers pace and settles, rather than starting and stopping dead like a turntable (only the body's look: the
+      // controller's heading, the way they go, is unchanged)
+      const want = THREE.MathUtils.clamp(resid * (loose ? 7 : 13), -(loose ? 5 : 10), loose ? 5 : 10);
+      a.vhV = (a.vhV || 0) + (want - (a.vhV || 0)) * Math.min(1, dt * (loose ? 12 : 18));
+      a.vh += a.vhV * dt;
+    }
     a.lastHeading = p.heading;
     const turning = loose && Math.abs(resid) > 0.1 && has(a, 'turn_left');
     a.turnT = turning ? 0.2 : Math.max(0, a.turnT - dt);
@@ -1326,7 +1445,7 @@ export function createCast({ scene, controllerManager }) {
       fwd: runLean * (1 - 0.6 * gs.raise) - pitchUp * 0.55 - (gun ? (gs.recoil || 0) * rec.torso : 0) - fl * 0.3 + punchW * 0.08 + (turning ? 0 : 0),
       head: -pitchUp * 0.5 - fl * 0.35,
       twist: (turning ? THREE.MathUtils.clamp(resid * 0.4, -0.5, 0.5) : 0) - blade + (punchW ? (gs.punchLeft ? -1 : 1) * punchW * (gs.punchLeft ? 0.25 : 0.55) : 0) + fl * (a.flinchSide || 1) * 0.28,
-      headTwist: (STANCE[gs.shownId] || 0) * gs.raise * 0.8 * (gun ? 1 : 0), bank, protract: a.acts.jog ? runW * 0.15 * (1 - gs.raise) : 0, airK: a.jumpClips || p.move ? 0 : a.airK, vy: p.verticalVel, mantle: p.move ? { kind: p.move.kind, t: p.move.t, over: p.move.over } : null, land: a.jumpClips && a.landT > 0 ? 0 : a.land, crouch: a.land * 0.1 + fl * 0.03 + (a.airK > 0.1 ? 0.03 * a.airK : 0)
+      headTwist: (STANCE[gs.shownId] || 0) * gs.raise * 0.8 * (gun ? 1 : 0) + (gs.raise > 0.1 ? 0 : THREE.MathUtils.clamp(resid * 0.45, -0.55, 0.55)), bank, protract: a.acts.jog ? runW * 0.15 * (1 - gs.raise) : 0, airK: p.move ? 0 : a.airK * (a.jumpClips ? 0.7 : 1), vy: p.verticalVel, mantle: p.move ? { kind: p.move.kind, t: p.move.t, over: p.move.over } : null, land: a.jumpClips && a.landT > 0 ? 0 : a.landS, crouch: a.landS * 0.1 + fl * 0.03 + (a.airK > 0.1 ? 0.03 * a.airK : 0)
     });
     groundFeet(a, dt, 1 - a.airK);
     convoLayer(a, dt, false);
@@ -1334,6 +1453,7 @@ export function createCast({ scene, controllerManager }) {
     poseGun(a, weapon, dt);
     if (!playerReach && standing && !playerAction && !p.move && !gs.aiming && !(gs.raise > 0.1) && !gs.reloading) scratch(a, dt); else a.itch = null;
     if (playerReach) { a.group.updateMatrixWorld(true); for (const r of playerReach) if (r.w > 0.01) reachArm(a, r, Math.min(1, r.w)); }
+    easeArms(a, !!(a.itch && a.itch.wait <= 0 && a.itch.t > 0) || !!playerReach?.some((r) => r.w > 0.5) || (gs.armed && !spec?.melee), dt);
     if (playerHidden) { a.group.visible = false; for (const g of Object.values(weapon.models)) g.visible = false; } // (seen from their own eyes)
   }
   // Standing about, they have a scratch: the backside, the back of the head, the belly, in turn. The first after a few seconds, then
