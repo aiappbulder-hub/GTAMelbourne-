@@ -9,6 +9,7 @@
 // Until the files load (or if they fail) everything stays as it was.
 import * as THREE from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { texture as mapTexture, vec3 } from 'three/tsl';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { poseBikeRider, releaseBikeRider } from './bicycle-rider.js';
 import { Q } from './quality.js';
@@ -203,7 +204,9 @@ function calmJump(set, ual) {
   }
 }
 
-export function createCast({ scene, controllerManager }) {
+// The city's own glow on a person at night: a little of their own colour, so nobody away from a lamp is a black cut-out
+const NIGHT_FILL = 0.09;
+export function createCast({ scene, controllerManager, night = null }) {
   const loader = new GLTFLoader();
   const templates = new Map(); // id → glTF scene
   const ownClips = new Map(); // id → its own clips by the game's names (Ara characters)
@@ -304,6 +307,7 @@ export function createCast({ scene, controllerManager }) {
           if (!o.isMesh) return;
           for (const m of [].concat(o.material)) {
             if (!LEVEL.normals && m.normalMap && id !== PLAYER) { m.normalMap.dispose(); m.normalMap = null; m.needsUpdate = true; }
+            if (night && m.map && !m.emissiveMap) m.emissiveNode = mapTexture(m.map).rgb.mul(vec3(0.85, 0.92, 1.1)).mul(night.mul(NIGHT_FILL));
             if (/opacity/.test(m.name)) { m.alphaTest = 0.45; m.side = THREE.DoubleSide; } // hair and lashes
             if (ara && m.alphaTest > 0) m.alphaToCoverage = true; // Ara's hair cards: soft strand edges with MSAA, not a hard cut
           }

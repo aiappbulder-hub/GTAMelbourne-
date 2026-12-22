@@ -906,7 +906,7 @@ async function initApp() {
   // The cast (js/people.js): the player's character, the nearest pedestrians as realistic Rocketbox people
   // (MIT), and Vince and Kaz at their jobs
   const cast = IS_MELBOURNE ? (await import('./people.js')) : null;
-  const castSystem = cast ? cast.createCast({ scene, controllerManager }) : null;
+  const castSystem = cast ? cast.createCast({ scene, controllerManager, night: lightingSystem.uNightFactor }) : null;
   if (cast) cast.castHook.cast = castSystem;
   window.__city.cast = castSystem;
   markInit('cast');
