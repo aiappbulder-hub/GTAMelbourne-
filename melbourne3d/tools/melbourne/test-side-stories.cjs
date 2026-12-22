@@ -125,7 +125,7 @@ const FIRSTS = { nan_brayden: 'dob', market_buyer: 'refund', brayden_end: 'contr
         const q = d.lead; if (!q) { await p.waitForTimeout(500); continue; }
         // (someone being followed, with no `catch`, is given room: a car put against theirs stops them dead)
         const room = s.catch ? 4 : 24;
-        await go(q.x + room, q.z + 3, 'car');
+        if (s.catch || q.arrived || q.dist > 90) await go(q.x + room, q.z + 3, 'car'); // (moving the player streams the city in again: not every turn)
         await p.waitForTimeout(700);
         continue;
       }
