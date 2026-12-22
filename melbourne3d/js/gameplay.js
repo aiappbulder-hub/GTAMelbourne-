@@ -293,7 +293,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
   const elName = document.createElement('span');
   elNameBox.append(elName, elAmmo);
   elWeapon.append(elIcon, elNameBox);
-  elWeapon.title = '1-7, Tab or the wheel: change weapon. Right click or Q: aim. Left click or J: fire. R: reload. G: holster. V: first person';
+  elWeapon.title = '1-7, Tab or the wheel: change weapon. Left click or J: fire (hold it to aim as well). Right click or Q: aim. R: reload. G: holster. V: first person';
   let stripT = 0;
   function showStrip(hold = false) {
     elSlots.classList.add('show');
@@ -2392,6 +2392,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
   const api = {
     update, preUpdate, postCamera, gun, viewmodel, beforeMode,
     hurtCar, // (kind, car, damage, at once): for scripted checks
+    tracer: (...a) => fx.tracer(...a), // (a friend's shot, js/multiplayer.js)
     /** Over the shoulder or through the eyes, on foot (V); remembered */
     toggleFirstPerson() { settings.set('firstPerson', !settings.get('firstPerson')); return settings.get('firstPerson'); },
     weapons: WEAPONS,

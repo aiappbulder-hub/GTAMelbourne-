@@ -128,6 +128,12 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
 - **Food delivery** (`js/delivery-job.js`): **L** starts a delivery shift (L again ends it): collect an order at a CBD restaurant (orange marker), deliver it to the blue marker before the timer ends; pay is distance plus a speed bonus. Any vehicle or on foot. `js/delivery-scooters.js` puts 2-5 delivery scooters on the CBD roads, and `js/river-path.js` a bike/foot path with cyclists along the Yarra's north bank.
 - **Rideshare** (`js/rideshare.js`): **P** in a car goes on shift (P again ends it). Stop in the green marker for a fare, then
   drive to a named spot (GPS route on the map); pay is distance plus a speed bonus, hard crashes cost stars. Cash is saved.
+  - Standing cars (blown up, stalled, abandoned) are seen by the traffic (`standing` in `js/traffic.js`): it stops well short, then
+    pulls out round them when the way is clear. Burnt-out cars are matt char. Check: `tools/melbourne/test-wreck-traffic.cjs`
+  - Overlapping buildings whose walls face the same way in nearly one plane flickered; `separateWalls` (`js/city-buildings.js`) sets the
+    smaller one's wall back. Check: `tools/melbourne/test-walls.cjs`
+  - Friends in multiplayer are drawn with their gun, aim, sidesteps and tracers; a red arrow points to whoever is hitting you
+  - Standing about, the player has a scratch now and then (`scratch` in `js/people.js`). Check: `tools/melbourne/test-scratch-aim.cjs`
   - Story staging (`js/staging.js`): people in a job walk round cars and buildings instead of through them; a talk puts everybody on
     clear, level ground; each line is filmed from the first place with a clear view (over either shoulder, side on, close up), and
     the shot stays on them while a choice is up. Check: `tools/melbourne/test-staging.cjs` (`PART=walk|scene|crowd`)
@@ -442,6 +448,7 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
       view, 1:1, gun up or not. Nothing else turns the view: no lock-on. The speed is in the options.
     - **Shooting**: left click (or **J**, or FIRE) shoots the moment it goes down, along the crosshair. The crosshair's gap is
       the real cone of fire: wider on the move, in the air and in a spray. Each gun kicks by its own pattern and settles.
+    - **Left button held**: shoots as it goes down, then brings the sights up after a moment; the click that first takes the mouse aims without shooting.
     - **Aiming**: hold the right button (or **Q**; AIM on touch screens) for the sights: closer, tighter, slower on your feet.
       The sniper rifle has a scope with two powers (the wheel). The mouse slows with the zoom.
     - **V** switches between over the shoulder and first person (remembered); Shift+V steps through the other cameras.

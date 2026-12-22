@@ -1336,8 +1336,35 @@ export function createCast({ scene, controllerManager }) {
     convoLayer(a, dt, false);
     a.group.updateMatrixWorld(true);
     poseGun(a, weapon, dt);
+    if (!playerReach && standing && !playerAction && !p.move && !gs.aiming && !(gs.raise > 0.1) && !gs.reloading) scratch(a, dt); else a.itch = null;
     if (playerReach) { a.group.updateMatrixWorld(true); for (const r of playerReach) if (r.w > 0.01) reachArm(a, r, Math.min(1, r.w)); }
     if (playerHidden) { a.group.visible = false; for (const g of Object.values(weapon.models)) g.visible = false; } // (seen from their own eyes)
+  }
+  // Standing about, they have a scratch: the backside, the back of the head, the belly, in turn. The first after a few seconds, then
+  // every eight or so. The left hand, as the right one may have a gun in it
+  const ITCH_FIRST = 4, ITCH_EVERY = 8, ITCH_TIME = 2.8;
+  let itchN = 0, itchHeld = null;
+  const _i0 = new THREE.Vector3(), _i1 = new THREE.Vector3();
+  function scratch(a, dt) {
+    if (a.still < ITCH_FIRST && itchHeld === null) { a.itch = null; return; }
+    if (!a.itch) { a.itch = { t: 0, wait: 0 }; }
+    const it = a.itch;
+    if (itchHeld !== null) it.wait = 0;
+    if (it.wait > 0) { it.wait -= dt; if (it.wait <= 0) { it.t = 0; itchN++; } return; }
+    it.t = itchHeld ?? it.t + dt;
+    if (it.t >= ITCH_TIME) { it.wait = ITCH_EVERY - ITCH_TIME; return; }
+    const B = bonesOf(a), S = skelOf(a), H = B.L_Hand, hips = S.Hips, head = S.Head;
+    if (!H || !hips || !head) return;
+    a.group.updateMatrixWorld(true);
+    const spot = itchN % 3, h = a.vh ?? a.heading, fx = Math.sin(h), fz = Math.cos(h), lx = Math.cos(h), lz = -Math.sin(h); // forwards, and to their left
+    const at = (spot === 1 ? head : hips).getWorldPosition(_i0);
+    // [forwards, left, up] from the bone to the wrist, and the way the fingers go
+    const o = spot === 0 ? [-0.17, 0.13, 0.0] : spot === 1 ? [-0.13, 0.13, 0.05] : [0.2, 0.1, 0.12];
+    const k = Math.min(1, it.t / 0.5, (ITCH_TIME - it.t) / 0.5), w = k * k * (3 - 2 * k), rub = Math.sin(it.t * 21) * 0.018 * w, rub2 = Math.cos(it.t * 21) * 0.01 * w;
+    const from = H.getWorldPosition(_i1), tx = at.x + fx * o[0] + lx * (o[1] + rub2), ty = at.y + o[2] + rub, tz = at.z + fz * o[0] + lz * (o[1] + rub2);
+    // (an arc out to the side on the way, so the hand goes round the body and not through it)
+    const out = Math.sin(Math.PI * w) * 0.16;
+    reachArm(a, { x: from.x + (tx - from.x) * w + lx * out, y: from.y + (ty - from.y) * w, z: from.z + (tz - from.z) * w + lz * out, left: true }, Math.min(1, w * 4));
   }
   /** The player is hit: a flinch (the torso snaps back and round, the head jerks) over about 0.3 s */
   function flinch(side = 0) {
@@ -1461,7 +1488,8 @@ export function createCast({ scene, controllerManager }) {
     } else {
       a.fall = 0;
       a.dead = false;
-      if (o.speed > 0.3) gait(a, o.speed);
+      if (o.step && o.speed > 0.3 && has(a, o.step)) play(a, o.step, THREE.MathUtils.clamp(o.speed / (o.step === 'back' ? 1.05 : a.gaitSpeed?.walk || 1.4), 0.5, 2.8), 0.16); // (sideways or backwards, facing the aim)
+      else if (o.speed > 0.3) gait(a, o.speed);
       else if (o.aiming && has(a, 'aim')) play(a, 'aim');
       else if (o.armed && has(a, 'ready')) play(a, 'ready');
       else play(a, 'idle');
@@ -1689,6 +1717,9 @@ export function createCast({ scene, controllerManager }) {
     /** which clips a body (model id) has: `clipsFor('Male_Adult_09')` */
     clipNames(id) { return Object.keys(ownClips.get(id) || clips[isFemale(id) ? 'f' : 'm'] || {}); },
     setPlayerAction,
+    /** For checks: the scratch under way { spot, t }, and holding it at t seconds */
+    itch: () => (playerActor?.itch && playerActor.itch.wait <= 0 ? { spot: itchN % 3, t: playerActor.itch.t } : null),
+    itchHold(t, spot = itchN % 3) { itchHeld = t; itchN = spot; },
     /** The cut scene's current line (see convoLayer): { k, speaker, addressee, mood, question, lineT, left }, or null when none */
     setConversation(c) { missionConvo = c; convo = streetConvo || missionConvo; if (!convo) convoActors.clear(); },
     /** A street conversation (js/street-talk.js): as setConversation, and it wins over a job's while it plays */

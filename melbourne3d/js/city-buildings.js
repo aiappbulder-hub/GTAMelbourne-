@@ -63,7 +63,72 @@ function resolveOverlaps(list) {
   return list.filter((_, i) => !drop.has(i));
 }
 
+// Walls: two buildings whose outlines overlap can also have walls facing the same way in all but the same plane (a tower and its podium,
+// neighbours mapped a few centimetres into each other), whatever their heights. Where the planes cross, the two facades cut through each
+// other in a jagged line that crawls as the camera moves. The smaller building's wall is set back, to 0.3 m behind the other's.
+const WALL_GAP = 0.3, WALL_NEAR = 0.28;
+export function separateWalls(list, fix = true) {
+  const C = 60, grid = new Map(), edges = new Map();
+  let moved = 0;
+  list.forEach((b, i) => {
+    for (let x = Math.floor((b.minX - 0.5) / C); x <= Math.floor((b.maxX + 0.5) / C); x++) for (let z = Math.floor((b.minZ - 0.5) / C); z <= Math.floor((b.maxZ + 0.5) / C); z++) {
+      const k = x * 65536 + z;
+      (grid.get(k) || grid.set(k, []).get(k)).push(i);
+    }
+  });
+  // the outer walls: ends, and the outward side (+1 or -1 of the edge's right-hand normal)
+  const wallsOf = (b) => {
+    let E = edges.get(b);
+    if (E) return E;
+    E = [];
+    for (const p of b.polygons) {
+      const r = p.outer;
+      let A = 0;
+      for (let i = 0, j = r.length - 1; i < r.length; j = i++) A += r[j].x * r[i].z - r[i].x * r[j].z;
+      for (let i = 0, j = r.length - 1; i < r.length; j = i++) if (r[i] !== r[j]) E.push({ a: r[j], b: r[i], s: A > 0 ? 1 : -1 });
+    }
+    edges.set(b, E);
+    return E;
+  };
+  const line = (e) => { const dx = e.b.x - e.a.x, dz = e.b.z - e.a.z, l = Math.hypot(dx, dz); return l < 1.5 ? null : { l, dx: dx / l, dz: dz / l, nx: (dz / l) * e.s, nz: (-dx / l) * e.s }; };
+  const seen = new Int32Array(list.length).fill(-1);
+  list.forEach((a, i) => {
+    for (let x = Math.floor(a.minX / C); x <= Math.floor(a.maxX / C); x++) for (let z = Math.floor(a.minZ / C); z <= Math.floor(a.maxZ / C); z++) {
+      for (const j of grid.get(x * 65536 + z) || []) {
+        if (j <= i || seen[j] === i) continue;
+        seen[j] = i;
+        const b = list[j];
+        if (a.maxX + 0.3 <= b.minX || b.maxX + 0.3 <= a.minX || a.maxZ + 0.3 <= b.minZ || b.maxZ + 0.3 <= a.minZ) continue;
+        const [s, l] = area(a) <= area(b) ? [a, b] : [b, a];
+        for (const big of wallsOf(l)) {
+          const L = line(big);
+          if (!L) continue;
+          for (const e of wallsOf(s)) {
+            const M = line(e);
+            if (!M || M.nx * L.nx + M.nz * L.nz < 0.985) continue;
+            // the small wall's ends along the big one, and how far they stand out of it; only the run they share counts
+            const ta = (e.a.x - big.a.x) * L.dx + (e.a.z - big.a.z) * L.dz, tb = (e.b.x - big.a.x) * L.dx + (e.b.z - big.a.z) * L.dz;
+            const oa = (e.a.x - big.a.x) * L.nx + (e.a.z - big.a.z) * L.nz, ob = (e.b.x - big.a.x) * L.nx + (e.b.z - big.a.z) * L.nz;
+            const t0 = Math.max(0, Math.min(ta, tb)), t1 = Math.min(L.l, Math.max(ta, tb));
+            if (t1 - t0 < 0.8) continue;
+            const at = (t) => oa + ((ob - oa) * (t - ta)) / (tb - ta), o0 = at(t0), o1 = at(t1);
+            if (Math.min(o0, o1) > WALL_NEAR || Math.max(o0, o1) < -WALL_NEAR + 1e-6) continue;
+            const back = Math.max(o0, o1) + WALL_GAP;
+            if (back > 1.6) continue; // (really standing out: a bay, not a clash)
+            moved++;
+            if (!fix) continue;
+            for (const q of [e.a, e.b]) { q.x -= L.nx * back; q.z -= L.nz * back; }
+          }
+        }
+      }
+    }
+  });
+  return moved;
+}
+
 const CLEAR = ALL.filter((b) => !b.polygons.some((p) => polygonFreewayClearance(p.outer, 1.5) < b.height + 0.5));
 const T0 = performance.now();
 export const REAL_BUILDINGS = resolveOverlaps(CLEAR);
-console.log('[overlaps]', CLEAR.length - REAL_BUILDINGS.length, 'dropped', Math.round(performance.now() - T0), 'ms');
+let walls = separateWalls(REAL_BUILDINGS);
+walls += separateWalls(REAL_BUILDINGS); // (a wall set back may now meet a third building's)
+console.log('[overlaps]', CLEAR.length - REAL_BUILDINGS.length, 'dropped,', walls, 'walls set back,', Math.round(performance.now() - T0), 'ms');

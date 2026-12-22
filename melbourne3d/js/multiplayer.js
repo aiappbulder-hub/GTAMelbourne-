@@ -11,6 +11,7 @@
 //
 // Test only: ?mpLocal swaps the transport for a BroadcastChannel between same-origin tabs, with the same messages.
 import * as THREE from 'three/webgpu';
+import { WEAPON_BY_ID } from './weapons.js';
 import { sharedAudioContext } from './audio-context.js';
 
 /** Every sync number lives here. Bandwidth: one 'st' packet is about 90 bytes of JSON at 10 Hz, so roughly 0.9 kB/s up per
@@ -24,6 +25,7 @@ export const MP_CONFIG = {
   sendHz: 10,                 // state packets per second
   interpMs: 100,              // remote players are drawn this far in the past (one packet + jitter)
   smoothRate: 16,             // 1/s: how fast the drawn position eases to the interpolated one
+  staleMs: 400,               // no packet for this long: they are shown standing, not running on the spot
   snapDist: 15,               // m: further than this from the interpolated spot the drawn copy jumps (a teleport) instead of gliding
   timeoutMs: 10000,           // a peer silent this long is dropped
   helloMs: 1000,              // ?mpLocal: how often a tab announces itself
@@ -167,6 +169,7 @@ export function createMultiplayer({ scene, controllerManager: cm, gameplay, cast
     p.head = 0; p.count = 0; p.lastSeen = performance.now(); p.gone = false;
     p.mode = 'foot'; p.car = 'comodo'; p.anim = 'idle'; p.speed = 0; p.fall = 0;
     p.sx = p.sy = p.sz = p.sh = 0; p.fresh = true; p.body = null; p.bodyKind = ''; p.shown = '';
+    p.weapon = 'pistol'; p.armed = p.aiming = p.fired = false; p.ay = p.ap = 0; p.muzzle = null; p.hitT = 0;
     p.flash = 0; p.flashMesh = null; p.hasState = false;
     p.blip.color = p.color;
     if (!p.tag && ui.tags) { p.tag = document.createElement('div'); p.tag.className = 'mp-tag'; ui.tags.appendChild(p.tag); }
@@ -184,6 +187,7 @@ export function createMultiplayer({ scene, controllerManager: cm, gameplay, cast
     peerList.splice(peerList.indexOf(p), 1);
     cast?.setActor(p.key, cast.playerModel, null);
     if (p.body) { scene.remove(p.body); p.body = null; }
+    cast?.setGunman?.(p.key, cast.playerModel, null);
     if (p.flashMesh) p.flashMesh.visible = false;
     if (p.tag) p.tag.hidden = true;
     pool.push(p);
@@ -198,6 +202,10 @@ export function createMultiplayer({ scene, controllerManager: cm, gameplay, cast
     const now = performance.now();
     p.lastSeen = now;
     if (typeof d.n === 'string') { const n = cleanName(d.n) || 'Player'; if (n !== p.name) { p.name = n; if (p.tag) p.tag.textContent = n; renderList(); } }
+    // what they hold and where they point it: seen from here as they are, not just running about
+    p.weapon = typeof d.w === 'string' && Object.hasOwn(WEAPON_BY_ID, d.w) ? d.w : 'pistol';
+    p.armed = d.g === 1; p.aiming = d.g === 1 && d.i === 1;
+    p.ay = finite(d.ay) ? d.ay : d.h; p.ap = finite(d.ap) ? Math.max(-1.5, Math.min(1.5, d.ap)) : 0;
     p.mode = d.m === 'car' || d.m === 'bike' || d.m === 'heli' ? d.m : 'foot';
     if (typeof d.c === 'string' && CAR_IDS.has(d.c)) p.car = d.c;
     p.anim = d.a === 'run' || d.a === 'walk' || d.a === 'dead' ? d.a : 'idle';
@@ -211,10 +219,27 @@ export function createMultiplayer({ scene, controllerManager: cm, gameplay, cast
   function onHit(d, p) {
     if (d.to !== transport?.selfId || !finite(d.d) || d.d <= 0 || !gameplay || cm.activeMode !== 'person' || gameplay.state.dying) return;
     gameplay.hurtPlayer(Math.min(200, d.d), p.sx, p.sz);
+    p.hitT = 1.6; // (an arrow points to them: update())
     if (!gameplay.state.dying) return;
     say(`${p.name} took you out`);
     transport.send('ev', { v: MP_CONFIG.version, k: 'died', by: p.id });
     sendState(true);
+  }
+  // Which way a friend's shots are coming from: a red arrow round the crosshair, pointing at them, while they are hitting you
+  let elFrom = null;
+  function showFrom(p, on) {
+    if (!elFrom) {
+      if (!on) return;
+      elFrom = document.createElement('div');
+      elFrom.style.cssText = 'position:fixed;left:50%;top:50%;width:0;height:0;z-index:61;pointer-events:none';
+      elFrom.innerHTML = '<i style="position:absolute;left:-26px;top:-128px;width:52px;height:22px;background:#ff3b30;clip-path:polygon(50% 0,100% 100%,50% 70%,0 100%)"></i>';
+      document.body.append(elFrom);
+    }
+    elFrom.hidden = !on;
+    if (!on) return;
+    const c = cameraSystem.camera, e = c.matrixWorld.elements, dx = p.sx - c.position.x, dz = p.sz - c.position.z;
+    elFrom.style.transform = `rotate(${Math.atan2(dx * e[0] + dz * e[2], -(dx * e[8] + dz * e[10]))}rad)`;
+    elFrom.style.opacity = Math.min(1, p.hitT);
   }
   let elSay = null, sayT = 0;
   function say(text) {
@@ -243,7 +268,9 @@ export function createMultiplayer({ scene, controllerManager: cm, gameplay, cast
     else if (d.k === 'shot') {
       bang(dist);
       if (!p.flashMesh) { p.flashMesh = new THREE.Mesh(flashGeo, flashMat); p.flashMesh.frustumCulled = false; scene.add(p.flashMesh); }
-      p.flash = 0.07;
+      p.flash = 0.07; p.fired = true;
+      const m = p.muzzle, y = p.aiming ? p.ay : p.sh, c = Math.cos(p.ap || 0), x0 = m ? m.x : p.sx + Math.sin(y) * 0.7, y0 = m ? m.y : p.sy + 1.4, z0 = m ? m.z : p.sz + Math.cos(y) * 0.7;
+      if (p.mode === 'foot') gameplay?.tracer?.(x0, y0, z0, x0 + Math.sin(y) * c * 60, y0 + Math.sin(p.ap || 0) * 60, z0 + Math.cos(y) * c * 60);
     }
   }
 
@@ -288,9 +315,11 @@ export function createMultiplayer({ scene, controllerManager: cm, gameplay, cast
     const mode = am === 'car' ? 'car' : am === 'cyclist' ? 'bike' : am === 'helicopter' ? 'heli' : 'foot';
     let car = '';
     if (mode === 'car') { const id = gameplay?.carInfo?.()?.id; car = id && CAR_IDS.has(id) ? id : 'comodo'; }
+    const gs = mode === 'foot' ? gameplay?.state : null, aim = !!(gs?.armed && cm.aiming);
     transport.send('st', {
       v: MP_CONFIG.version, x: r2(pos.x), y: r2(pos.y), z: r2(pos.z), h: r2(ent.heading || 0), s: r2(ownSpeed),
-      m: mode, c: car, a: mode === 'foot' && gameplay?.state.dying ? 'dead' : ownSpeed > 4.2 ? 'run' : ownSpeed > 0.4 ? 'walk' : 'idle', n: name
+      m: mode, c: car, a: mode === 'foot' && gameplay?.state.dying ? 'dead' : ownSpeed > 4.2 ? 'run' : ownSpeed > 0.4 ? 'walk' : 'idle', n: name,
+      ...(gs ? { w: gs.weapon, g: gs.armed ? 1 : 0, i: aim ? 1 : 0, ...(aim ? { ay: r2(cm.aimYaw), ap: r2(cm.aimPitch || 0) } : null) } : null)
     });
   }
   function sendEvent(kind) {
@@ -344,6 +373,8 @@ export function createMultiplayer({ scene, controllerManager: cm, gameplay, cast
       const p = peerList[i];
       if (!p.hasState) continue;
       sampleRing(p, rt);
+      if (now - p.lastSeen > MP_CONFIG.staleMs) tmp.sp = 0;
+      const ox = p.sx, oz = p.sz;
       if (p.fresh || Math.hypot(tmp.x - p.sx, tmp.z - p.sz) > MP_CONFIG.snapDist) { p.sx = tmp.x; p.sy = tmp.y; p.sz = tmp.z; p.sh = tmp.h; p.speed = tmp.sp; p.fresh = false; }
       else {
         p.sx += (tmp.x - p.sx) * k; p.sy += (tmp.y - p.sy) * k; p.sz += (tmp.z - p.sz) * k;
@@ -353,10 +384,21 @@ export function createMultiplayer({ scene, controllerManager: cm, gameplay, cast
       if (p.mode === 'foot') {
         if (p.body) p.body.visible = false;
         p.bodyKind = '';
-        if (cast) cast.setActor(p.key, cast.playerModel, { x: p.sx, y: p.sy, z: p.sz, heading: p.sh, speed: p.anim === 'dead' ? 0 : p.speed, ease: 6, fall: p.fall = Math.max(0, Math.min(1, (p.fall || 0) + (p.anim === 'dead' ? dt / 0.55 : -1))) }, 'idle');
+if (cast) {
+          // the way they go against the way they face: gun up, they step sideways or back
+          const vx = p.sx - ox, vz = p.sz - oz, dead = p.anim === 'dead';
+          if (Math.hypot(vx, vz) > 0.25 * dt) p.go = Math.atan2(vx, vz);
+          const rel = Math.atan2(Math.sin((p.go ?? p.sh) - p.sh), Math.cos((p.go ?? p.sh) - p.sh)), r = Math.abs(rel);
+          const g = cast.setGunman(p.key, cast.playerModel, { x: p.sx, y: p.sy, z: p.sz, heading: p.sh, speed: dead ? 0 : p.speed, dt, dead,
+            weapon: p.weapon, armed: p.armed, aiming: p.aiming && !dead, yaw: p.aiming ? p.ay : p.sh, pitch: p.aiming ? p.ap : 0, fire: p.fired, hurt: false,
+            step: p.aiming && p.speed > 0.3 ? (r > 2.1 ? 'back' : r > 1.05 ? (rel > 0 ? 'strafe_left' : 'strafe_right') : null) : null });
+          p.fired = false;
+          p.muzzle = g?.muzzle || null;
+        }
         p.shown = 'foot';
       } else {
-        cast?.setActor(p.key, cast.playerModel, null);
+        cast?.setGunman?.(p.key, cast.playerModel, null);
+        p.muzzle = null;
         wantBody(p, p.mode === 'car' ? 'car:' + p.car : p.mode);
         if (p.body) {
           p.body.visible = true;
@@ -369,7 +411,8 @@ export function createMultiplayer({ scene, controllerManager: cm, gameplay, cast
         p.flash -= dt;
         if (p.flashMesh) {
           p.flashMesh.visible = p.flash > 0;
-          p.flashMesh.position.set(p.sx + Math.sin(p.sh) * 0.7, p.sy + 1.4, p.sz + Math.cos(p.sh) * 0.7);
+          if (p.muzzle && p.mode === 'foot') p.flashMesh.position.copy(p.muzzle);
+          else p.flashMesh.position.set(p.sx + Math.sin(p.sh) * 0.7, p.sy + 1.4, p.sz + Math.cos(p.sh) * 0.7);
         }
       } else if (p.flashMesh?.visible) p.flashMesh.visible = false;
       const b = p.blip;
@@ -378,6 +421,9 @@ export function createMultiplayer({ scene, controllerManager: cm, gameplay, cast
       blipCount++;
     }
     blips.length = blipCount;
+    let from = null;
+    for (const p of peerList) if (p.hitT > 0) { p.hitT -= dt; if (!from || p.hitT > from.hitT) from = p; }
+    showFrom(from, !!from && from.hitT > 0);
   }
 
   /** After the camera has moved: float each name tag over its player */

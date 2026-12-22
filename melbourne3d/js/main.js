@@ -1007,7 +1007,7 @@ async function initApp() {
     const boxes = [];
     for (const v of [...trafficSystem.cars, ...(trafficSystem.buses || [])]) {
       if (v.driven || !(v.edge || v.parked) || Math.abs(v.x - x) > r || Math.abs(v.z - z) > r) continue;
-      boxes.push({ x: v.x, z: v.z, yaw: Math.atan2(v.tx, v.tz) + (v.yawOffset || 0), halfL: v.halfL || v.half, halfW: v.halfWidth });
+      boxes.push({ x: v.x, z: v.z, yaw: (v.parked ? v.yaw : Math.atan2(v.tx, v.tz)) + (v.yawOffset || 0), halfL: v.halfL || v.half, halfW: v.halfWidth });
     }
     if (tramSystem) boxes.push(...tramSystem.footprints(x, z, r + 3));
     const own = controllerManager.entities.car;

@@ -4,6 +4,8 @@
 //    until Esc, a menu, a car or a cut scene. It turns the view the whole time, gun up or not. Nothing else ever turns it:
 //    no lock-on, no aim assist with a mouse.
 //  - The aim: the right button, Q or AIM holds the sights up (`ads`): the view closes in, the player walks, the cone tightens.
+//    The left button does it too: it shoots as it goes down, and kept down it brings the sights up (LEFT_AIM); the click that
+//    first takes the mouse aims without shooting.
 //    A weapon with a scope looks through it (the wheel changes its power). Mouse speed drops with the zoom, so a move of the
 //    mouse covers about the same distance on screen at any power.
 //  - Recoil: each shot pushes the view by the weapon's own pattern (js/weapons.js `recoil`); it settles back once firing
@@ -17,6 +19,7 @@ const PITCH_MAX = (80 * Math.PI) / 180;
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 export const FOV_THIRD = 58, FOV_FIRST = 70;
+const LEFT_AIM = 180; // ms the left button is down before the sights come up (a quick click stays a shot from the hip)
 const TOUCH_SENS = 0.0055; // radians per pixel of a finger drag
 
 export function createGunAim({ canvas, cameraSystem, onFoot, canCapture, onTrigger, onZoom }) {
@@ -60,7 +63,7 @@ export function createGunAim({ canvas, cameraSystem, onFoot, canCapture, onTrigg
     pitch = clamp(pitch + d, -PITCH_MAX, PITCH_MAX);
   }
   window.addEventListener('mousemove', (e) => {
-    if (!onFoot() || (!locked && !view.on)) { lastX = lastY = null; return; }
+    if (!onFoot() || (!locked && !view.on && !left)) { lastX = lastY = null; return; }
     let dx, dy;
     if (locked) {
       dx = e.movementX || 0; dy = e.movementY || 0;
@@ -74,13 +77,14 @@ export function createGunAim({ canvas, cameraSystem, onFoot, canCapture, onTrigg
       // (no capture to be had: the pointer's own travel turns the view)
       dx = lastX === null ? 0 : e.clientX - lastX; dy = lastX === null ? 0 : e.clientY - lastY;
       lastX = e.clientX; lastY = e.clientY;
-      if (!held.mouse && !held.key && refused < 2) return;
+      if (!held.mouse && !held.key && !left && refused < 2) return;
     }
     if (dx || dy) turn(dx, dy);
   });
 
   const offUi = (e) => !(e.target instanceof Element && e.target.closest('button, input, select, a, [role=dialog], .pop-item, .gm-cut, .intro-card'));
-  let left = false;
+  let left = false, leftAt = 0; // the left button is down, since when
+  const leftAim = () => left && performance.now() - leftAt > LEFT_AIM;
   window.addEventListener('mousedown', (e) => {
     if (!offUi(e) || !onFoot() || !canCapture()) return;
     if (e.button === 2) { held.mouse = true; if (!locked) capture(); e.preventDefault(); return; }
@@ -89,10 +93,11 @@ export function createGunAim({ canvas, cameraSystem, onFoot, canCapture, onTrigg
     if (!locked && !held.mouse) {
       if (e.target !== canvas) return;
       capture();
+      left = true; leftAt = performance.now() - LEFT_AIM; seed();
       if (refused < 2) return;
       soft = 4;
     }
-    left = true;
+    left = true; leftAt = performance.now();
     onTrigger(true);
   }, true);
   window.addEventListener('mouseup', (e) => {
@@ -117,7 +122,7 @@ export function createGunAim({ canvas, cameraSystem, onFoot, canCapture, onTrigg
     turnPad(x, y, dt) { if (!x && !y) return; soft = Math.max(soft, 3); const k = 2.9 * dt * (cameraSystem.camera.fov / FOV_THIRD); turn(x * Math.abs(x), y * Math.abs(y) * 0.7, k); },
     get locked() { return locked; },
     get wantsMouse() { return wantLock; },
-    get ads() { return held.mouse || held.key || held.button || held.pad; },
+    get ads() { return leftAim() || held.mouse || held.key || held.button || held.pad; },
     get sens() { return effSens(); },
     /** Look over the shoulder for `s` seconds more though the mouse isn't captured (a shot with J, or FIRE) */
     nudge(s) { soft = Math.max(soft, s); seed(); },
@@ -148,7 +153,7 @@ export function createGunAim({ canvas, cameraSystem, onFoot, canCapture, onTrigg
     update(dt, o) {
       if (!Number.isFinite(soft) && !o.touch) soft = 3;
       soft = Math.max(0, soft - dt);
-      const ads = o.allowed && o.armed && !o.weapon.melee && o.ready && (held.mouse || held.key || held.button || held.pad);
+      const ads = o.allowed && o.armed && !o.weapon.melee && o.ready && (leftAim() || held.mouse || held.key || held.button || held.pad);
       view.on = o.allowed && (locked || ads || soft > 0 || o.first);
       if (!view.on) { yaw = null; pitch = 0; kick.p = kick.y = kick.showP = kick.showY = 0; adsK = 0; view.k = 0; view.scoped = false; view.first = false; zoomStep = 0; return ads; }
       seed();
