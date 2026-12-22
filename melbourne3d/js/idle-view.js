@@ -5,7 +5,7 @@
 // frame is drawn with: the follow camera carries on underneath, so there is always a place to come back to.
 import * as THREE from 'three/webgpu';
 
-export const IDLE = { after: 15, back: 1.5, radius: 640, height: 400, turn: 0.035 };
+export const IDLE = { after: 22, back: 1.5, radius: 640, height: 400, turn: 0.035 };
 
 export function createIdleView({ cameraSystem, controllerManager, canvas, busy = () => false }) {
   const cam = cameraSystem.camera;

@@ -312,6 +312,35 @@ Not used: Highvale's facade atlas (`architecture/facades.png`, Japanese shop sig
 
 - Overture Maps Foundation, buildings theme, release 2026-12-16.0 (https://docs.overturemaps.org/guides/buildings/). Licence: ODbL 1.0 for the extract used here (every record in it comes from OpenStreetMap, © OpenStreetMap contributors, or Microsoft ML Buildings, both ODbL 1.0; Overture's buildings theme as a whole carries per-source licences, ODbL 1.0 or CDLA Permissive 2.0, e.g. Google Open Buildings footprints are CDLA Permissive 2.0). Only the Microsoft ML Buildings footprints (and any other non-OSM source) are used, to fill blocks where OpenStreetMap has no building: `tools/melbourne/fetch-overture.py` and `tools/melbourne/overture-gapfill.mjs`, called by `tools/melbourne/build-buildings.mjs --overture=<extract>`; the result is in `js/melbourne-building-geodata.bin.gz`.
 
+## Recorded sounds (assets/audio/real/, js/real-sounds.js)
+
+Horns, crashes, tyres, doors, guns, explosions, footsteps, dogs, birds, tram bells and street traffic, cut, filtered and levelled by
+`tools/sounds/cut.py`. All from Freesound, each marked CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/) on its own page:
+
+- Chrysler LHS tire squeal 03 (04-25-2009).wav by audible-edge (https://freesound.org/s/71738/)
+- Car_horn_mid.wav by deleted_user_2104797 (https://freesound.org/s/164626/)
+- Car_horn_long.wav by deleted_user_2104797 (https://freesound.org/s/164627/)
+- one bark of a poodle dog by fabiopx (https://freesound.org/s/170015/)
+- traffic.wav by jjjeahh (https://freesound.org/s/319184/)
+- Footsteps with Concrete and Gravel by Alhoon (https://freesound.org/s/321543/)
+- 2000 Nissan Maxima Car Horn.wav by jmpeeples (https://freesound.org/s/331540/)
+- 2013 Dodge Charger Car Horn .wav by jmpeeples (https://freesound.org/s/331542/)
+- GullsChatter.wav by LouisDirector (https://freesound.org/s/331685/)
+- Single Gunshot 2.wav by morganpurkis (https://freesound.org/s/370304/)
+- Car Door Open and Close 01.wav by DCPoke (https://freesound.org/s/387983/)
+- Dog barking.wav by MichelleGrobler (https://freesound.org/s/410555/)
+- Blaser R8 close shots (clipped).wav by moosegravy (https://freesound.org/s/431838/)
+- tram bell.wav by AmazingRolo (https://freesound.org/s/448366/)
+- Magpie by kangaroovindaloo (https://freesound.org/s/584903/)
+- Browning Hi-Power handgun having its magazine removed and replaced 3x by serøu (https://freesound.org/s/674743/)
+- S38-23 Huge skid and good crash bits.wav by craigsmith (https://freesound.org/s/675844/)
+- Glock 19X by areniporgen (https://freesound.org/s/828786/)
+- Illegal Explosion by qubodup (https://freesound.org/s/840508/)
+- Opening & closing a car door by randbsoundbites (https://freesound.org/s/848932/)
+- A Glock handgun being cocked multiple times // with clicking foley at end by s (https://freesound.org/s/854459/)
+- An M16 Assault Rifle being shot once with crackly tail // one take by serøutōn (https://freesound.org/s/881733/)
+- A SPAS 12 Shotgun being shot once // has metallic sort of action // one take b (https://freesound.org/s/882375/)
+
 ## Car radio music
 
 Free music for the invented car-radio stations (`assets/audio/radio/<station>/`, re-encoded to 64 kbps mp3, last track faded and long ones cut at 200 s; `js/music.js` TRACKS). All by **Kevin MacLeod** (https://incompetech.com), licensed **CC BY 4.0** (https://creativecommons.org/licenses/by/4.0/). Each is at `https://incompetech.com/music/royalty-free/mp3-royaltyfree/<title>.mp3`.
@@ -354,3 +383,12 @@ assets/props/food.PROVENANCE.txt. The plates are made in code.
 The hatch, sedan, wagon, compact SUV, utes, vans and box truck in the street traffic are the Earth Online models credited
 above (MIT). Changes for traffic: meshes baked to a few draw calls, cabins mirrored to right-hand drive, brake calipers and
 clear lamp covers left off; taxi signs, ladder racks, a toolbox and a roof box are made in code.
+
+## 100STYLE motion capture (walking, running and standing)
+
+- Project: 100STYLE, https://www.ianxmason.com/100style/ (files: https://zenodo.org/records/8127870). Authors: Ian Mason, Sebastian Starke, Taku Komura.
+  Licence: Creative Commons Attribution 4.0 (CC BY 4.0), https://creativecommons.org/licenses/by/4.0/.
+- Used: the Neutral (walk, run, idle), Rushed, Old, Proud, OnPhoneRight and HandsInPockets walking recordings.
+- Changed: strides averaged and closed into loops, resampled and made smaller; turned into the street crowd's curves (`js/gait-data.js`);
+  the walk (a blend of Neutral and Rushed, arm swing widened, feet re-planted) and idle retargeted to the Ara skeleton
+  (`assets/mocap/cast-clips.json`). Made by `tools/mocap/build_gait.py`; the raw recordings are not included.

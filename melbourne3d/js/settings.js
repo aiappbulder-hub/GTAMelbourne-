@@ -7,6 +7,7 @@ const DEFAULTS = {
   ambience: false,  // wind, other traffic's engines, crossing ticks, bike packs: the continuous city drone
   voices: false,    // overheard pedestrian chatter and passers-by remarks (story dialogue is not affected)
   sirens: true,     // siren sounds (only exist while police are on)
+  street: true,     // the recorded street: distant traffic and tram bells, quiet (js/real-sounds.js)
   footsteps: true,
   horns: true,      // horns and crashes
   firstPerson: false, // on foot: seen from the eyes (V), as in a first-person shooter (js/gun-aim.js, js/viewmodel.js)

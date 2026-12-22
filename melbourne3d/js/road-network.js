@@ -1151,7 +1151,10 @@ function buildRoadNetwork(sidewalks, obstacles, signalIntersections = []) {
   }
 
   const isRoadClear = (x, z, clear = 0.15) => !blockedOnStreet(x, z, clear);
-  return { nodes, edges, paintEdges, connector, curvePoint, walkable, onSidewalk, isRoadClear };
+  // Room for a car shoved off the road: a kerb is no wall to it, only buildings, street furniture and water are
+  const isOpen = (x, z, clear = 0.8) => onLand(x - clear, x + clear, z - clear, z + clear)
+    && !query(x - clear, x + clear, z - clear, z + clear, (r) => !r.curb && !r.pedestrianOnly && (r.maxX - r.minX < 50 || r.maxZ - r.minZ < 50) && !medianBox(r));
+  return { nodes, edges, paintEdges, connector, curvePoint, walkable, onSidewalk, isRoadClear, isOpen };
 }
 
 // The largest strongly connected set of `list` (a Set), going on from item e to the items next(e)

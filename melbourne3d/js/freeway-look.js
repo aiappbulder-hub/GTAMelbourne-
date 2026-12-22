@@ -42,6 +42,29 @@ const noise = Fn(([p]) => {
   return mix(mix(hash(i), hash(i.add(vec2(1, 0))), u.x), mix(hash(i.add(vec2(0, 1))), hash(i.add(vec2(1, 1))), u.x), u.y);
 });
 
+// The lane lines, painted by the material on every road surface of js/freeways.js: solid edge lines and dashes between lanes
+// (3 m in each 9 m), each filtered over the pixel it covers, so they thin out smoothly with distance instead of breaking
+// into dots. From the road frame `fw` (above) and `lines`: x the number of lanes (0: no lines), y a lane's width in metres.
+const laneLines = Fn(([fw, ln]) => {
+  const x = fw.x, w = ln.y, px = max(fwidth(x).mul(w), 0.0001), py = max(fwidth(fw.y), 0.0001);
+  // how much of the pixel (px wide) a stripe of half width h covers, d metres from its middle
+  const cover = (d, h, p) => clamp(min(d.add(p.mul(0.5)), h).sub(max(d.sub(p.mul(0.5)), h.negate())).div(p), 0, 1);
+  const edge = cover(abs(x).mul(w), float(0.08), px).add(cover(abs(x.sub(ln.x)).mul(w), float(0.08), px));
+  const k = floor(x.add(0.5)), inside = step(0.5, k).mul(step(k, ln.x.sub(0.5)));
+  const dash = cover(abs(fract(fw.y.div(9.0)).sub(0.5)).mul(9.0), float(1.5), py);
+  return clamp(edge.add(cover(abs(x.sub(k)).mul(w), float(0.075), px).mul(inside).mul(mix(dash, float(1 / 3), smoothstep(3.0, 9.0, py)))), 0, 1).mul(step(0.5, ln.x));
+});
+const PAINT = vec3(0.9, 0.885, 0.84);
+
+/** The tunnels' inside: unlit, its light baked into the vertex colours, with the floor's lane lines */
+export function createTunnelMaterial() {
+  const m = new THREE.MeshBasicNodeMaterial({ vertexColors: true });
+  m.name = 'FreewayGlow';
+  // (three multiplies colorNode by the vertex colour: the paint is given as a ratio to the floor's)
+  m.colorNode = vec4(mix(vec3(1), vec3(0.6, 0.6, 0.56).div(max(vertexColor().rgb, vec3(0.01))), laneLines(attribute('fw', 'vec4'), attribute('lines', 'vec2'))), 1);
+  return m;
+}
+
 let _deck = null;
 export function createFreewayDeckMaterial() {
   if (_deck) return _deck;
@@ -52,7 +75,8 @@ export function createFreewayDeckMaterial() {
   const fineN = low ? null : tex('asphalt-n.jpg'), waterN = low ? null : tex('wet-puddles-normal.jpg');
 
   const fw = attribute('fw', 'vec4');
-  const vc = vertexColor();
+  const vc0 = vertexColor(), line = laneLines(fw, attribute('lines', 'vec2')).toVar();
+  const vc = mix(vc0.rgb, PAINT, line).toVar();
   const wp = positionWorld;
   const n = normalWorld;
   const night = smoothstep(0.35, 1.3, cityUniforms.uInteriorGlow);
@@ -60,10 +84,10 @@ export function createFreewayDeckMaterial() {
   const film = smoothstep(0.2, 0.8, wet);
 
   // what a vertex is, from its colour (js/freeways.js C): asphalt (0.25 grey), lane paint (0.9), steel poles (bluish), concrete
-  const maxc = max(vc.r, max(vc.g, vc.b));
-  const isAsphalt = smoothstep(0.34, 0.29, maxc).toVar();
-  const isPaint = smoothstep(0.8, 0.86, vc.r).toVar();
-  const isMetal = smoothstep(0.02, 0.04, vc.b.sub(vc.r)).mul(float(1).sub(isAsphalt)).toVar();
+  const maxc = max(vc0.r, max(vc0.g, vc0.b)); // (`line`: how much of the pixel is a painted lane line)
+  const isAsphalt = smoothstep(0.34, 0.29, maxc).mul(float(1).sub(line)).toVar();
+  const isPaint = max(smoothstep(0.8, 0.86, vc0.r), line).toVar();
+  const isMetal = smoothstep(0.02, 0.04, vc0.b.sub(vc0.r)).mul(float(1).sub(isAsphalt)).mul(float(1).sub(line)).toVar();
   const isConcrete = clamp(float(1).sub(isAsphalt).sub(isPaint).sub(isMetal), 0, 1).toVar();
   const hasFrame = step(fw.z, 900.0).toVar();
   const lane = fw.x, along = fw.y;
@@ -114,7 +138,7 @@ export function createFreewayDeckMaterial() {
     const wetK = mix(float(1), float(0.66), film.mul(float(1).sub(isMetal))).mul(mix(float(1), float(0.4), puddle));
     return tint.mul(k).mul(wetK);
   })().toVar();
-  mat.colorNode = vec4(ratio, 1.0);
+  mat.colorNode = vec4(vc.div(max(vc0.rgb, vec3(0.01))).mul(ratio), 1.0); // (three multiplies by the vertex colour)
 
   mat.roughnessNode = Fn(() => {
     const dry = isAsphalt.mul(float(0.9).sub(wheel.mul(0.14))).add(isPaint.mul(0.62)).add(isConcrete.mul(0.88)).add(isMetal.mul(0.5));
@@ -135,7 +159,7 @@ export function createFreewayDeckMaterial() {
 
   // --- night: the lamps' pools, a sodium wash, and retro-reflective paint -----------------------------------------------
   mat.emissiveNode = Fn(() => {
-    const albedo = vc.rgb.mul(ratio);
+    const albedo = vc.mul(ratio);
     const lampCol = vec3(1.0, 0.66, 0.34);
     const dx = lane.sub(fw.w).mul(3.6);
     const pool = exp(fw.z.div(11.0).pow(2).add(dx.div(8.0).pow(2)).negate()).mul(hasFrame).mul(smoothstep(-0.3, 0.25, n.y));

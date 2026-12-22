@@ -1,3 +1,4 @@
+import { realSound, loudness } from './real-sounds.js';
 import { setControlRate } from './audio-synthesis.js';
 
 const TAU = Math.PI * 2;
@@ -309,6 +310,7 @@ export function createEventResources(ctx, resources) {
   };
 }
 
+const synthLoud = new WeakMap();
 export function playEvent(ctx, resources, kind, output, options = {}) {
   const random = randomSource(options.seed);
   const start = Math.max(ctx.currentTime, finite(options.when, ctx.currentTime));
@@ -347,7 +349,7 @@ export function playEvent(ctx, resources, kind, output, options = {}) {
       if (!fade) for (const source of sources.keys()) release(source);
     }
   };
-  const play = (buffer, when, rate = 1, volume = 1) => {
+  const play = (buffer, when, rate = 1, volume = 1, offset = 0) => {
     const source = ctx.createBufferSource();
     const envelope = ctx.createGain();
     source.buffer = buffer;
@@ -356,16 +358,25 @@ export function playEvent(ctx, resources, kind, output, options = {}) {
     source.connect(envelope).connect(gain);
     sources.set(source, envelope);
     source.onended = () => release(source);
-    const end = when + buffer.duration / rate;
+    const end = when + (buffer.duration - offset) / rate;
     event.endTime = Math.max(event.endTime, end);
-    source.start(when);
+    source.start(when, offset);
     source.stop(end);
     return end;
   };
 
+  // a recorded sound in place of a synthesised one, as loud as it (js/real-sounds.js); false: not loaded, play the other
+  const recorded = (group, like, when, rate, volume = 1) => {
+    const s = realSound(group, random);
+    if (!s) return false;
+    if (!synthLoud.has(like)) synthLoud.set(like, loudness(like));
+    play(s.buffer, when, rate, volume * Math.min(4, synthLoud.get(like) / s.loud), s.start);
+    return true;
+  };
+
   if (kind === 'footstep') {
     const speed = clamp(Math.abs(finite(options.speed)) / 8);
-    play(resources.footsteps[Math.floor(random() * resources.footsteps.length)], start, 0.9 + random() * 0.17 + speed * 0.13);
+    if (!recorded('step', resources.footsteps[0], start, 0.92 + random() * 0.16 + speed * 0.08)) play(resources.footsteps[Math.floor(random() * resources.footsteps.length)], start, 0.9 + random() * 0.17 + speed * 0.13);
   } else if (kind === 'talk') {
     const identity = randomSource(finite(options.voiceSeed, finite(options.seed, 1)));
     const voice = resources.syllables[Math.floor(identity() * resources.syllables.length)];
@@ -380,14 +391,17 @@ export function playEvent(ctx, resources, kind, output, options = {}) {
       variant = (variant + 1 + Math.floor(random() * (voice.length - 1))) % voice.length;
     }
   } else if (kind === 'horn') {
-    play(resources.horns[Math.floor(random() * resources.horns.length)], start, 0.94 + random() * 0.12);
+    // (each car keeps to its own pitch, near enough)
+    if (!recorded('horn', resources.horns[1], start, 0.93 + random() * 0.12)) play(resources.horns[Math.floor(random() * resources.horns.length)], start, 0.94 + random() * 0.12);
   } else if (kind === 'crash') {
     const severity = clamp(finite(options.severity, intensity));
     const variant = Math.floor(random() * resources.crashes.body.length);
     const rate = (1.16 - severity * 0.24) * (0.96 + random() * 0.08);
-    play(resources.crashes.body[variant], start, rate, 0.9 + severity * 0.1);
-    play(resources.crashes.metal[variant], start + 0.003, rate, 0.04 + severity ** 1.4 * 0.56);
-    if (severity > 0.6) {
+    // a light knock is mostly the thud; the harder the hit, the more of the recorded metal and glass
+    const real = severity > 0.12 && recorded('crash', resources.crashes.body[variant], start, rate, 0.45 + severity * 0.75);
+    play(resources.crashes.body[variant], start, rate, (0.9 + severity * 0.1) * (real ? 0.5 : 1));
+    if (!real) play(resources.crashes.metal[variant], start + 0.003, rate, 0.04 + severity ** 1.4 * 0.56);
+    if (severity > 0.6 && !real) {
       play(resources.crashes.debris[variant], start + 0.012, rate, (severity - 0.6) / 0.4 * 0.24);
     }
   } else {

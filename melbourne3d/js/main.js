@@ -22,6 +22,7 @@ import { createWeatherController } from './weather-presets.js';
 import { NYCMapSystem } from './nyc-map.js';
 import { setupSceneCulling, updateSceneCulling, cullStats } from './scene-culling.js';
 import { settings } from './settings.js';
+import { createStreetSounds } from './real-sounds.js';
 import { CityAudioSystem } from './audio-system.js';
 import { groundHooks, terrainHeight } from './terrain.js';
 import { freewayClearance } from './freeway-footprint.js';
@@ -278,6 +279,7 @@ async function initApp() {
   const audioSystem = new CityAudioSystem({ controllerManager, trafficSystem, highwayTraffic, streetDetails }, {
     onStateChange: updateSoundButton
   });
+  const streetSounds = createStreetSounds({ audioSystem, camera: cameraSystem.camera, trams: tramSystem ? (x, z, r) => tramSystem.footprints(x, z, r) : null }); // (js/real-sounds.js)
   function updateSoundButton() {
     if (!soundButton) return;
     soundButton.disabled = !audioSystem.supported;
@@ -1142,6 +1144,7 @@ async function initApp() {
     window.__city.solids = solids;
     window.__city.tramSystem = tramSystem;
     window.__city.trams = tramSystem;
+    window.__city.streetSounds = streetSounds;
     window.__city.trains = trainSystem;
   }
   // what the player can vault, climb or stand on besides the static colliders (js/parkour.js): stopped traffic cars and buses and the
@@ -1360,6 +1363,7 @@ async function initApp() {
       optBtn('ambience', 'Sound: City ambience', 'Wind, other traffic, crossing ticks, bikes', 'Off: no wind, traffic drone or ticks'),
       optBtn('voices', 'Sound: Voices/chatter', 'Overheard people and passers-by', 'Off: no overheard chatter (story lines still play)'),
       optBtn('sirens', 'Sound: Sirens', 'Police sirens when police are on', 'Off'),
+      optBtn('street', 'Sound: Street', 'Distant traffic and tram bells', 'Off: no street background'),
       optBtn('footsteps', 'Sound: Footsteps', 'On', 'Off'),
       optBtn('horns', 'Sound: Horns/crashes', 'On', 'Off')
     );
@@ -1736,7 +1740,7 @@ async function initApp() {
       if (gameplay?.sportsBoxes) boxes.push(...gameplay.sportsBoxes());
       if (!controllerManager.entities.person.ghost) pushOutOfBoxes(pp, 0.4, boxes); // (not while vaulting over a car or standing on it)
     }
-    if (castSystem && voices) castSystem.setVoiceLevel(voices.level || 0);
+    if (castSystem && voices) castSystem.setUtterance(voices.utterance, cameraSystem.camera?.position); // (js/lipsync.js)
     try { multiplayer?.update(dt); } catch (e) { if (!multiplayer.failed) { multiplayer.failed = true; console.warn('[multiplayer]', e); } }
     castSystem?.tick(dt);
     doorScene?.update(dt); // (a walk through a door: where the player is, before the cast poses them)
@@ -1783,6 +1787,7 @@ async function initApp() {
       if (tail) ext.push(tail);
       if (wanted) for (const bx of wanted.boxes()) if (bx.key) ext.push(bx);
       { const rb = rival?.box(); if (rb) ext.push(rb); }
+      if (streetRace?.racing) ext.push(...streetRace.boxes()); // (street racers: the traffic stops for them)
       trafficSystem.setExternals(ext);
     }
     if (!document.hidden && now >= nextPlayerSave) {
@@ -1839,6 +1844,7 @@ async function initApp() {
     streetRace?.update(dt);
     if (!interiors?.inside && !casino?.inside && !penthouse?.inside) solids?.update(dt);
     audioSystem.update(dt, elapsed, cameraSystem.camera, lightingSystem.activePresetId === 'midnight');
+    streetSounds.update(dt, controllerManager.activeMode === 'car');
     voices?.update(dt);
     if (warmedUp) updateSceneCulling(cameraSystem.camera.position); // the warm-up frame draws every chunk
     if (warmedUp && freeways) freeways.update(cameraSystem.camera.position, dt);
