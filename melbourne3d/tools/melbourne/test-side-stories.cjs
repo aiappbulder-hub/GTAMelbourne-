@@ -17,7 +17,7 @@ const FIRSTS = { nan_brayden: 'dob', market_buyer: 'refund', brayden_end: 'contr
   p.on('pageerror', (e) => errs.push(e.message.slice(0, 200)));
   p.on('console', (m) => { if (/no such place|could not load/.test(m.text())) noPlace.push(m.text().slice(0, 160)); });
   const ok = (c, w) => { log(c ? 'PASS' : 'FAIL', w); if (!c) process.exitCode = 1; };
-  const ready = () => p.waitForFunction(() => window.__city && __city.missions && __city.gameplay && __city.cast?.ready && document.elementFromPoint(320, 180)?.tagName === 'CANVAS', null, { timeout: 420000, polling: 500 });
+  const ready = () => p.waitForFunction(() => window.__city && __city.missions && __city.gameplay && __city.cast?.ready && document.getElementById('loading-overlay')?.classList.contains('hidden') !== false, null, { timeout: 420000, polling: 500 });
   const dbg = () => p.evaluate(() => ({ ...__city.missions.debug(), name: __city.missions.jobName, money: __city.missions.money }));
   const until = (f, a, ms = 90000) => p.waitForFunction(f, a, { timeout: ms, polling: 200 }).then(() => true, () => false);
   const shot = (n) => p.screenshot({ path: `${OUT}/${n}.jpg`, type: 'jpeg', quality: 70, timeout: 90000 }).catch((e) => log('no shot', n, e.message.slice(0, 80)));
@@ -168,7 +168,7 @@ const FIRSTS = { nan_brayden: 'dob', market_buyer: 'refund', brayden_end: 'contr
   const costs = { nan_brayden: { pay: 50 }, market_buyer: { refund: 80 }, brayden_end: { geelong: 40 } };
   const paid = (def, picks) => def.reward - def.flags.reduce((n, f) => n + (costs[f]?.[picks[f]] || 0), 0);
   for (const id of ORDER) {
-    if (ONLY && !ONLY.includes(id)) { await p.evaluate((i) => __city.missions.startNow(i), idx[id]); await p.evaluate(() => __city.missions.skipMission()); continue; }
+    if (ONLY && !ONLY.includes(id)) continue;
     const def = await p.evaluate((i) => { const m = __city.missions.missions[i]; return { reward: m.reward, name: m.name, flags: m.steps.filter((s) => s.choice).map((s) => Object.keys(s.choice.options[0].set)[0]) }; }, idx[id]);
     const before = (await dbg()).money;
     await start(id);
