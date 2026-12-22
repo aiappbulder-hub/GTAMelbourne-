@@ -1774,7 +1774,14 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
           cutExtras.add(key);
           cast.setActor(key, STORY_CAST[who], { ...q, heading: Math.atan2(p.x - q.x, p.z - q.z), ease: 7 }, acts?.extra === who ? acts.mood : 'listen');
         }
-      } else { cast.setGiver(null); if (!filming) cast.setConversation?.(null); }
+      } else {
+        cast.setGiver(null);
+        if (!filming) { // (at the café table: they look at whoever speaks; You speak to Kaz, the others to you)
+          const [who, text, given] = cut && inScene ? cut.lines[cut.k] : [];
+          cast.setConversation?.(who ? { k: cut.k, speaker: who, addressee: who === 'You' ? 'Kaz' : 'You', mood: moodOf(who, text, given), question: /\?\s*$/.test(text),
+            lineT: cut.lineT || 0, left: cut.ended ? 0 : Math.max(0, (cut.dur || 3) - (cut.lineT || 0)) } : null);
+        }
+      }
       if (held && !cut && (!mission || !mission.def.steps[mission.si]?.choice)) { held = null; cast.setPlayerAction(null); }
       if (!cut && !held && cutExtras.size) hideCutExtras();
       // Davo on the kerb outside the pub (the first job), waving the player down; picked up, he's in the car

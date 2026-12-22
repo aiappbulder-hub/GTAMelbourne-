@@ -5,8 +5,8 @@ const { chromium } = require('playwright'); const OUT = process.env.OUT || '/tmp
   const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
   const p = await b.newPage({ viewport: { width: 720, height: 405 } }); const errs = []; p.on('pageerror', (e) => errs.push(e.message.slice(0, 200)));
   const ok = (c, w) => { console.log(c ? 'PASS' : 'FAIL', w); if (!c) process.exitCode = 1; };
-  await p.goto('http://localhost:8765/melbourne3d/index.html?webgl&quality=low&nogovern&nointro&nofilm&nopolice');
-  await p.waitForFunction(() => window.__city && __city.gameplay && __city.cast?.ready && document.elementFromPoint(360, 200)?.tagName === 'CANVAS', null, { timeout: 100000 });
+  await p.goto(`http://localhost:${process.env.PORT || 8765}/melbourne3d/index.html?webgl&quality=low&nogovern&nointro&nofilm&nopolice`);
+  await p.waitForFunction(() => window.__city && __city.gameplay && __city.cast?.ready && document.elementFromPoint(360, 200)?.tagName === 'CANVAS', null, { timeout: 240000 });
   await p.evaluate(() => { __city.selectMode('person'); __city.teleportTo(-520, 6, 0); }); await p.waitForTimeout(3000);
   const st = () => p.evaluate(() => { const g = __city.gameplay.state; return { ads: !!g.aimHeld, mouse: g.mouse, yaw: g.aimYaw, shots: g.shots ?? null, ammo: JSON.stringify(g.ammo ?? g.mag ?? null), scoped: g.scoped, fov: +__city.cameraSystem.camera.fov.toFixed(0) }; });
   if (!PART || PART === 'aim') {

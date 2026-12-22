@@ -136,10 +136,10 @@ export function poseBikeRider(a, b, { pov = false } = {}) {
     aim(limb.foot, limb.toe, Z.clone().addScaledVector(Y, -0.5 - flex + 0.05 * flat).addScaledVector(X, s * 0.06));
   });
 
-  // hands: the wrist just behind the grip, palm down on it, fingers closed round
+  // hands: the wrist just behind the grip, palm down on it (js/people.js closes the fingers round it: js/hand-poses.js)
   for (const [limb, s] of [[rig.L, 1], [rig.R, -1]]) {
     solve(limb.arm, limb.fore, limb.hand, wrist(s), Y.clone().multiplyScalar(-1).addScaledVector(X, s * 0.55).addScaledVector(Z, -0.35));
-    const [index, , , pinky, thumb] = limb.fingers;
+    const [index, , , pinky] = limb.fingers;
     const middle = limb.fingers[1]?.[0];
     if (!middle) continue;
     const dir = Z.clone().addScaledVector(Y, -0.22).addScaledVector(X, -s * 0.12).normalize();
@@ -151,8 +151,6 @@ export function poseBikeRider(a, b, { pov = false } = {}) {
       const angle = Math.atan2(across.clone().cross(want).dot(dir), across.dot(want));
       turnAbout(limb.hand, dir, angle);
     }
-    for (const f of limb.fingers.slice(0, 4)) f.forEach((bone, k) => turnAbout(bone, X, [0.75, 1.05, 0.8][k]));
-    thumb?.forEach((bone, k) => turnAbout(bone, X, [0.45, 0.35, 0.3][k]));
   }
   rig.head.scale.setScalar(pov ? 0.05 : 1);
   a.group.updateMatrixWorld(true);

@@ -171,7 +171,8 @@ function resolveSkylineHit(a, b, contact) {
   if (closing <= 0) return 0;
   const sp = Math.hypot(a.vx, a.vz);
   const head = sp > 0.5 ? Math.abs((a.vx * nx + a.vz * nz) / sp) : 1; // 1: head-on, 0: glancing
-  const loss = (0.25 - 0.15 * head) * Math.min(1, Math.max(0.3, closing / 8));
+  // (by how hard it is: pushing a car along is a string of tiny hits, one a frame, and mustn't eat the player's speed)
+  const loss = (0.25 - 0.15 * head) * Math.min(1, closing / 8);
   const bvx = b.vx, bvz = b.vz;
   const pvx = a.vx, pvz = a.vz;
   a.vx = pvx * (1 - loss); a.vz = pvz * (1 - loss);
@@ -181,14 +182,22 @@ function resolveSkylineHit(a, b, contact) {
   b.vx = bvx + (pvx - bvx) * k - nx * push;
   b.vz = bvz + (pvz - bvz) * k - nz * push;
   // never thrown faster than the player now goes (shoved and spun aside, not launched ahead)
-  const cap = Math.hypot(a.vx, a.vz) * 0.85 + push * 0.5, bs = Math.hypot(b.vx, b.vz);
+  const cap = Math.hypot(a.vx, a.vz) + push * 0.5, bs = Math.hypot(b.vx, b.vz);
   if (bs > cap && bs > 0) { b.vx *= cap / bs; b.vz *= cap / bs; }
   // spin: from the lever arm of the contact point about the struck car's centre, never less than a lazy spin-out
   const rx = x - b.x, rz = z - b.z;
   const lever = Math.max(-1, Math.min(1, -(rz * nx - rx * nz) / Math.max(0.5, b.halfL)));
   const sgn = lever === 0 ? (Math.random() < 0.5 ? -1 : 1) : Math.sign(lever);
   const mag = Math.max(0.35, Math.abs(lever)) * (3 + 7 * Math.min(1, closing / 14));
-  b.angularVel = sgn * Math.min(9, mag);
+  const hard = Math.min(1, closing / 3); // (a gentle push turns it a little, it doesn't spin it like a top)
+  b.angularVel = (b.angularVel || 0) * (1 - hard) + sgn * Math.min(9, mag) * hard;
+  // ...and it slides off to one side of the player's bumper instead of riding along on it (contact.side: which, if one is blocked)
+  if (nx * a.sin + nz * a.cos < -0.5) {
+    const rx2 = -a.cos, rz2 = a.sin; // the player's right
+    const side = contact.side || ((b.x - a.x) * rx2 + (b.z - a.z) * rz2 >= 0 ? 1 : -1);
+    const slip = Math.min(4, 1 + sp * 0.3), now = (b.vx * rx2 + b.vz * rz2) * side;
+    if (now < slip) { b.vx += rx2 * side * (slip - now); b.vz += rz2 * side * (slip - now); }
+  }
   contact.impulse = closing * 0.3 * Math.min(a.mass, 1700);
   contact.loss = loss;
   return closing;

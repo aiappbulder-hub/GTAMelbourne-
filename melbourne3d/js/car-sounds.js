@@ -1,5 +1,6 @@
 import { settings } from './settings.js';
-// The car's horn, and the police siren, synthesised on the game's audio context (no sound files).
+import { playReal } from './real-sounds.js';
+// The car's horn (a recording, or synthesised until it has loaded), tyres, doors and the police siren, on the game's audio context.
 //  - Horn: two sawtooth tones a major third apart (about 400 and 500 Hz) through a low-pass, held for as long as the key
 //    or the button is down. Short taps give a short beep.
 //  - Nitrous: a hiss and whoosh (looped white noise through a band-pass whose pitch climbs with the speed), with a short
@@ -17,6 +18,12 @@ export function createCarSounds({ audioSystem }) {
     if (horn) return;
     const c = ready();
     if (!c) return;
+    const real = playReal(c, audioSystem.master, 'horn-hold', { gain: 0, loop: true });
+    if (real) {
+      real.gain.gain.setTargetAtTime(0.3, c.currentTime, 0.012);
+      horn = { real };
+      return;
+    }
     const out = c.createGain();
     out.gain.value = 0;
     const lp = c.createBiquadFilter();
@@ -39,6 +46,7 @@ export function createCarSounds({ audioSystem }) {
   }
   function hornOff() {
     if (!horn) return;
+    if (horn.real) { horn.real.stop(0.09); horn = null; return; }
     const { a, b, out, c } = horn;
     horn = null;
     const t = c.currentTime;
@@ -131,7 +139,29 @@ export function createCarSounds({ audioSystem }) {
     nitroFx.bp.frequency.setTargetAtTime(1500 + 2500 * Math.min(1, speed01), t, 0.2);
   }
 
+  // The tyres: a recorded squeal while the player's car slides or stands on its brakes. amount 0..1, every frame
+  let squeal = null, squealEnd = 0;
+  function tyres(amount) {
+    const c = ready();
+    if (!c || !settings.get('engine')) amount = 0;
+    if (amount < 0.15) { if (squeal) { squeal.stop(0.15); squeal = null; } return; }
+    const t = c.currentTime, g = 0.05 + 0.2 * Math.min(1, amount);
+    if (!squeal || t > squealEnd) {
+      squeal = playReal(c, audioSystem.master, 'skid', { gain: 0, rate: 0.92 + Math.random() * 0.14 });
+      if (!squeal) return;
+      const s = squeal.src.buffer.duration / squeal.src.playbackRate.value;
+      squealEnd = t + s * 0.7; // (the next one starts under the end of this one)
+    }
+    squeal.gain.gain.setTargetAtTime(g, t, 0.06);
+  }
+  function door(open, delay = 0) {
+    const c = ready();
+    if (c && settings.get('engine')) playReal(c, audioSystem.master, open ? 'door-open' : 'door-shut', { gain: open ? 0.22 : 0.3, at: delay, rate: 0.95 + Math.random() * 0.1 });
+  }
+
   return {
+    tyres, door,
+    get squealing() { return !!squeal; },
     nitro: nitroSound,
     get nitroOn() { return !!nitroFx; },
     horn(on) { if (on) hornOn(); else hornOff(); },

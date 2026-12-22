@@ -1339,7 +1339,6 @@ class ThirdPersonControllerManager {
         c.heaveVel += (Math.random() - 0.5) * Math.min(1.2, Math.abs(c.speed) * 0.05);
         c.rollVel += (Math.random() - 0.5) * Math.min(0.8, Math.abs(c.speed) * 0.03);
       }
-      const ground = (fl + fr + bl + br + tfl + tfr + tbl + tbr) / 4;
       const wheelsUp = (fl > 0) + (fr > 0) + (bl > 0) + (br > 0);
       if (c._wheelsUp !== undefined && wheelsUp !== c._wheelsUp && Math.abs(c.speed) > 1) {
         const hit = Math.min(1.8, Math.abs(c.speed) * 0.09);
@@ -1349,12 +1348,20 @@ class ThirdPersonControllerManager {
       }
       c._wheelsUp = wheelsUp;
       const k = Math.min(1, dt * 18);
-      c.rideY = (c.rideY ?? ground) + (ground - (c.rideY ?? ground)) * k;
+      // The road itself is followed exactly (it is smooth: js/terrain.js, js/freeway-smooth.js), so the wheels neither hang
+      // over it downhill nor sink into it; only a kerb, or a step no road's slope explains, is eased over (~0.1 s)
+      const kerbs = (fl + fr + bl + br) / 4, road = (tfl + tfr + tbl + tbr) / 4;
+      c.kerbY = (c.kerbY ?? kerbs) + (kerbs - (c.kerbY ?? kerbs)) * k;
+      const rise = road - (c._roadY ?? road);
+      if (Math.abs(rise) > 0.02 + 0.2 * Math.hypot(c.position.x - (c._roadX ?? prevX), c.position.z - (c._roadZ ?? prevZ))) c._roadStep = Math.max(-1, Math.min(1, (c._roadStep || 0) - rise));
+      c._roadStep = (c._roadStep || 0) * (1 - k);
+      c._roadY = road; c._roadX = c.position.x; c._roadZ = c.position.z;
+      c.rideY = road + c.kerbY + c._roadStep;
       // front up = nose up (negative x rotation); left (+x in the car's frame) up = positive z rotation
       c.kerbPitch = (c.kerbPitch || 0) + (-Math.atan2((fl + tfl + fr + tfr - bl - tbl - br - tbr) / 2, 2.6) - (c.kerbPitch || 0)) * k;
       c.kerbRoll = (c.kerbRoll || 0) + (Math.atan2((fl + tfl + bl + tbl - fr - tfr - br - tbr) / 2, 1.56) - (c.kerbRoll || 0)) * k;
     }
-    c.position.y = Math.max(this.getGroundHeight(c.position.x, c.position.z, 'car', c.position.y), c.rideY);
+    c.position.y = Math.max(this.getGroundHeight(c.position.x, c.position.z, 'car', c.position.y) + Math.min(0, c._roadStep), c.rideY);
     c.chassisPivot.position.y = c.heaveY;
 
     if (c.carState) {

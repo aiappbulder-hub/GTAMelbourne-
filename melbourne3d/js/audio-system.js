@@ -5,6 +5,7 @@ import { createEventResources, playEvent, createWindVoice } from './audio-events
 import { settings } from './settings.js';
 import { CityAudioSources } from './audio-sources.js';
 import { CityAcoustics } from './audio-acoustics.js';
+import { loadRealSounds } from './real-sounds.js';
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const smooth = (param, value, now, time = 0.035, immediate = false) => {
@@ -152,6 +153,7 @@ class CityAudioSystem {
       listener.upX, listener.upY, listener.upZ
     );
     this.resources = createEventResources(context, createSynthResources(context));
+    loadRealSounds(context); // (recorded horns, crashes, steps, shots ...: the synthesised ones play until they're in)
     this.mix = context.createGain();
     this.compressor = context.createDynamicsCompressor();
     this.compressor.threshold.value = -16;

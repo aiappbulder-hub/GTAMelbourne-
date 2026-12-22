@@ -223,7 +223,7 @@ function createSpeedDisplay(steer) {
   tex.colorSpace = THREE.SRGBColorSpace;
   const unit = new THREE.Group();
   unit.position.set(0, STEM_TOP.y + 0.035, STEM_TOP.z + 0.01).sub(HEAD_TOP);
-  unit.rotation.x = 0.85; // tipped up to the rider's eyes
+  unit.rotation.x = -0.75; // tipped back to the rider's eyes
   unit.add(new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.022, 0.085), materials().black));
   const face = new THREE.Mesh(new THREE.PlaneGeometry(0.096, 0.072), new THREE.MeshBasicNodeMaterial({ map: tex, toneMapped: false }));
   face.rotation.set(-Math.PI / 2, 0, Math.PI, 'XYZ'); // flat on top, the right way up from behind
