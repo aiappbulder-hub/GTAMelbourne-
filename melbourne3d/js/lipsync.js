@@ -316,7 +316,7 @@ export function sample(track, t, out = newMouth()) {
     tg = Math.max(tg, q[4] * k);
     // the lips meeting, and the lip under the teeth: always all the way, over the middle of the sound
     if (CLOSED.has(s.p) || TUCKED.has(s.p)) {
-      const hold = Math.max(0.018, s.d * 0.36), c = smooth(1 - (Math.abs(at - (mid - 0.004)) - hold) / 0.05);
+      const hold = Math.max(0.018, s.d * 0.36), c = smooth(1 - (Math.abs(t + 0.016 - mid) - hold) / 0.045);
       if (CLOSED.has(s.p)) close = Math.max(close, c); else tuck = Math.max(tuck, c);
     }
     if (q[7] === 'v') stress = Math.max(stress, s.stress * k);

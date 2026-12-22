@@ -42,11 +42,12 @@ const key = (text) => words(text).join(' ');
 /** A manager that does nothing: used when there is no Web Audio or no voice data, so callers need no checks */
 function silent() {
   const none = () => null;
-  return { ready: false, sayText: none, say: none, preload() {}, talkLine: none, localLine: none, bustLine: none, event: none, stopStory() {}, stopAll() {}, update() {},
+  return { ready: false, utterance: null, sayText: none, say: none, preload() {}, talkLine: none, localLine: none, bustLine: none, event: none, stopStory() {}, stopAll() {}, update() {},
     playSeconds: (l) => l?.duration || 3, volume: 0, setVolume() {}, subtitles: true, setSubtitles() {}, ambient: false, setAmbient() {}, lines: [] };
 }
 
 import { settings } from './settings.js';
+import { createUtterance, analyse } from './lipsync.js';
 export async function createVoiceManager({ audioSystem, cameraSystem, trafficSystem, controllerManager = null, isCinematic = () => false } = {}) {
   if (!audioSystem?.supported) return silent();
   let data;
@@ -148,6 +149,7 @@ export async function createVoiceManager({ audioSystem, cameraSystem, trafficSys
     const i = active.indexOf(v);
     if (i < 0) return;
     active.splice(i, 1);
+    if (v.utter) v.utter.end();
     if (v.sub) v.sub.remove();
     if (v.gain && ctx) {
       const now = ctx.currentTime;
@@ -157,6 +159,17 @@ export async function createVoiceManager({ audioSystem, cameraSystem, trafficSys
       try { v.src.stop(now + fade + 0.02); } catch { /* not started */ }
     }
     v.onEnd?.(false);
+  }
+
+  // The line being said, for the lips of whoever says it (js/lipsync.js, js/people.js setUtterance). A recording is measured once
+  // and the words laid over it; `who` is the story name the cast knows them by
+  let utter = null;
+  const measured = new WeakMap(); // AudioBuffer -> its loudness and hiss
+  const NAME_OF = { player: 'You', vince: 'Vince', kaz: 'Kaz', mick: 'Mick', davo: 'Davo', gus: 'Gus', ruby: 'Ruby', nico: 'Nico', marsh: 'Marsh', terry: 'Terry', sully: 'Sully', shooter: 'Shooter', bouncer: 'Bouncer' };
+  function measure(buffer) {
+    let A = measured.get(buffer);
+    if (!A) measured.set(buffer, A = analyse(buffer.getChannelData(0), buffer.sampleRate));
+    return A;
   }
 
   /**
@@ -184,6 +197,7 @@ export async function createVoiceManager({ audioSystem, cameraSystem, trafficSys
     const v = { line, ch, channel, prio, follow: opts.at || null, t: 0, dur: (line.duration || 3) / speedOf(line.character), sub: null, onEnd: opts.onEnd, src: null, gain: null,
       opts, tag: opts.tag || null, starting: false };
     active.push(v);
+    if (channel === 'dialogue') { v.utter = utter = createUtterance(line.text, opts.who || NAME_OF[line.character] || null, v.dur); if (!context()) utter.silent(); }
     if (subtitles && opts.subtitle !== false) {
       const near = !opts.at || !audioSystem.haveListener || Math.hypot(opts.at.x - listener.x, opts.at.z - listener.z) < ch.refDistance * 4;
       if (near) {
@@ -256,8 +270,12 @@ export async function createVoiceManager({ audioSystem, cameraSystem, trafficSys
       v.gain = gain;
       v.dur = buffer.duration / speedOf(line.character);
       const offset = Math.min(v.t * speedOf(line.character), Math.max(0, buffer.duration - 0.2));
+      if (v.utter) { // (what is heard now left the graph a moment ago: the lips wait for it)
+        const t1 = c.currentTime, sp = speedOf(line.character), late = Math.min(0.25, c.outputLatency || c.baseLatency || 0);
+        v.utter.recording(measure(buffer), () => (c.currentTime - t1 - late) * sp + offset);
+      }
       src.start(0, offset);
-    }).catch(() => { v.starting = false; /* a missing clip: the subtitle runs out on its own */ });
+    }).catch(() => { v.starting = false; v.utter?.silent(); /* a missing clip: the subtitle runs out on its own */ });
   }
 
   /** Fetch and decode the clips for these script lines ahead of their turn, so the next speaker starts the instant it is due */
@@ -306,9 +324,10 @@ export async function createVoiceManager({ audioSystem, cameraSystem, trafficSys
   }
   let lastUtterance = null;
   function speak(text, who, onEnd = null) {
-    if (typeof speechSynthesis === 'undefined' || typeof SpeechSynthesisUtterance === 'undefined' || volume <= 0) return null;
+    const cfg = SPEECH[who] || { pitch: 1, rate: 1, male: true }, len = 0.4 + text.split(/\s+/).length / (2.7 * cfg.rate);
+    const mouth = utter = createUtterance(text, who, len);
+    if (typeof speechSynthesis === 'undefined' || typeof SpeechSynthesisUtterance === 'undefined' || volume <= 0) { mouth.silent(); return null; }
     try {
-      const cfg = SPEECH[who] || { pitch: 1, rate: 1, male: true };
       lastUtterance = null;
       speechSynthesis.cancel(); // one story voice at a time
       const u = new SpeechSynthesisUtterance(text);
@@ -322,13 +341,17 @@ export async function createVoiceManager({ audioSystem, cameraSystem, trafficSys
       // the browser says when it has finished, but some never do (no voice installed, a paused engine): a timer calls the
       // end anyway, so the line after this one is never blocked
       let ended = false;
-      const finish = () => { if (ended) return; ended = true; clearTimeout(fallback); if (lastUtterance === u) { lastUtterance = null; onEnd?.(true); } };
+      const finish = () => { if (ended) return; ended = true; mouth.end(); clearTimeout(fallback); if (lastUtterance === u) { lastUtterance = null; onEnd?.(true); } };
       const fallback = setTimeout(finish, (0.4 + text.split(/\s+/).length / (2.7 * cfg.rate)) * 1400 + 2500);
+      // the lips: from the moment it starts, word by word where the browser says which one it is at
+      u.onstart = () => { if (!ended) mouth.began(); };
+      u.onboundary = (e) => { if (!ended && (!e.name || e.name === 'word')) mouth.boundary(e.charIndex); };
+      setTimeout(() => { if (!ended && mouth.mode === 'wait') mouth.began(); }, 700); // (some never say that they began)
       u.onend = finish;
       u.onerror = () => { if (lastUtterance === u) finish(); };
       speechSynthesis.speak(u);
-      return { line: null, duration: 0.4 + text.split(/\s+/).length / (2.7 * cfg.rate), speech: true };
-    } catch { return null; }
+      return { line: null, duration: len, speech: true };
+    } catch { mouth.silent(); return null; }
   }
   if (typeof speechSynthesis !== 'undefined') speechSynthesis.addEventListener?.('voiceschanged', () => { speechVoices = null; });
 
@@ -489,11 +512,13 @@ export async function createVoiceManager({ audioSystem, cameraSystem, trafficSys
     event,
     update,
     /** End the story line that's playing (a skipped cut scene) */
-    stopStory(tag = null) { active.filter((v) => v.prio >= PRIORITY.story && (!tag || v.tag === tag)).forEach((v) => stop(v)); if (!tag && typeof speechSynthesis !== "undefined") { lastUtterance = null; speechSynthesis.cancel(); } },
-    stopAll() { [...active].forEach((v) => stop(v)); if (typeof speechSynthesis !== "undefined") { lastUtterance = null; speechSynthesis.cancel(); } },
+    stopStory(tag = null) { active.filter((v) => v.prio >= PRIORITY.story && (!tag || v.tag === tag)).forEach((v) => stop(v)); if (!tag && typeof speechSynthesis !== "undefined") { lastUtterance = null; speechSynthesis.cancel(); if (utter && !active.some((v) => v.utter === utter)) utter.end(); } },
+    stopAll() { [...active].forEach((v) => stop(v)); if (typeof speechSynthesis !== "undefined") { lastUtterance = null; speechSynthesis.cancel(); if (utter && !active.some((v) => v.utter === utter)) utter.end(); } },
     /** Whether a story line (a cut scene's or the intro's) is being spoken */
     get speaking() { return active.some((v) => v.prio >= PRIORITY.story && v.src); },
-    /** The voices' loudness now, 0..1 (for lip movement) */
+    /** The line being said (js/lipsync.js createUtterance), or null: lips follow it */
+    get utterance() { if (utter && (utter.done || utter.mode === 'free' && utter.time() > utter.track.dur + 0.3)) utter = null; return utter; },
+    /** The voices' loudness now, 0..1 */
     get level() {
       if (!meter) return 0;
       meter.getFloatTimeDomainData(meterBuf);

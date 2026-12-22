@@ -1740,7 +1740,7 @@ async function initApp() {
       if (gameplay?.sportsBoxes) boxes.push(...gameplay.sportsBoxes());
       if (!controllerManager.entities.person.ghost) pushOutOfBoxes(pp, 0.4, boxes); // (not while vaulting over a car or standing on it)
     }
-    if (castSystem && voices) castSystem.setVoiceLevel(voices.level || 0);
+    if (castSystem && voices) castSystem.setUtterance(voices.utterance, cameraSystem.camera?.position); // (js/lipsync.js)
     try { multiplayer?.update(dt); } catch (e) { if (!multiplayer.failed) { multiplayer.failed = true; console.warn('[multiplayer]', e); } }
     castSystem?.tick(dt);
     doorScene?.update(dt); // (a walk through a door: where the player is, before the cast poses them)
