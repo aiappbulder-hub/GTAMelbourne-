@@ -4,7 +4,7 @@
 
 const T = 'Tess';
 const FITZ = { place: 'FITZROY_GREY', kerb: true };
-const CLOCKS = { place: 'FSS', kerb: true };
+const CLOCKS = { x: -20.5, z: 246.5 }; // (the footpath at the foot of the station's steps, under the clocks: js/flinders-concourse.js)
 const CAFE = { cafe: true, kerb: true };
 const PIER = { pier: true };
 const BEV = { x: -2022, z: 2342, kerb: true };
@@ -46,7 +46,7 @@ export const GIRLFRIEND_JOBS = [
     ]
   },
   {
-    id: 'G2', act: 'Side story', name: 'A Nice Night Out', open: true, needs: 'G1', giver: T, crew: 'Route 96', start: { place: 'FSS' }, reward: 600,
+    id: 'G2', act: 'Side story', name: 'A Nice Night Out', open: true, needs: 'G1', giver: T, crew: 'Route 96', start: CLOCKS, reward: 600,
     call: [T, 'It is Friday. I am under the clocks. You have until my patience runs out, which is soon.'],
     cut: [[T, 'You are on time. That is suspicious.'],
       ['You', 'I booked a table. Acland Street.'],
