@@ -130,6 +130,7 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
   drive to a named spot (GPS route on the map); pay is distance plus a speed bonus, hard crashes cost stars. Cash is saved.
   - Standing cars (blown up, stalled, abandoned) are seen by the traffic (`standing` in `js/traffic.js`): it stops well short, then
     pulls out round them when the way is clear. Burnt-out cars are matt char. Check: `tools/melbourne/test-wreck-traffic.cjs`
+  - A traffic car, parked car or wreck the player drives into comes loose and slides off to one side of the bumper (`comeLoose` / `slide` in `js/traffic.js`, `resolveSkylineHit` in `js/vehicle-physics.js`); a light tap only makes its driver pause. Check: `tools/melbourne/test-ram.cjs`.
   - Overlapping buildings whose walls face the same way in nearly one plane flickered; `separateWalls` (`js/city-buildings.js`) sets the
     smaller one's wall back. Check: `tools/melbourne/test-walls.cjs`
   - Friends in multiplayer are drawn with their gun, aim, sidesteps and tracers; a red arrow points to whoever is hitting you
