@@ -936,7 +936,7 @@ async function initApp() {
   window.__city.riverPath = riverPath;
   // The player's bicycle: the ones standing about the city, F to get on and off (js/bicycle.js)
   const bicycles = IS_MELBOURNE ? (await import('./bicycle.js')).createBicycles({ scene, controllerManager, selectMode, getGameplay: () => gameplay,
-    riverLine: (await import('./river-path-line.js')).buildPathLine, isRoadClear: (x, z, c) => trafficSystem.network?.isRoadClear?.(x, z, c) ?? true }) : null;
+    riverLine: (await import('./river-path-line.js')).buildPathLine }) : null;
   window.__city.bicycles = bicycles;
   markInit('riverPath');
   // Dogs: the off-leash park in Fawkner Park and dogs on leads beside pedestrians (js/dogs.js)

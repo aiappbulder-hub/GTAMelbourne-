@@ -16,7 +16,7 @@ export const BIKE = {
   downhillMax: 11, // coasting down a hill
   rolling: 0.12, drag: 0.004, // freewheeling: m/s^2, and per (m/s)^2
   brake: 6.5,
-  walkBack: 1.2, // pushed backwards with the feet (to get off a wall)
+  walkBack: 1.2, walkBackAfter: 0.6, // holding brake once stopped walks it backwards (to get off a wall)
   slopeGravity: 3.5, // how much a slope pulls (m/s^2 per unit gradient)
   yawRate: 1.9, latAccel: 6.5, steerEase: 7, // turning: quick when slow, steadier the faster you go
   maxLean: 0.55,
@@ -288,8 +288,8 @@ export function createBicycleEntity(cm, x, z) {
     type: 'cyclist', label: 'Bicycle', mesh: root, leanPivot, model, display, bikeFrame, riderCrowd, riderRig, helmet, headLight,
     frontWheel: model.frontWheel, rearWheel: model.rearWheel, crankPivot: model.crankPivot, pedals: model.pedals, grips: model.grips,
     position: new THREE.Vector3(x, 0, z), heading: 0, speed: 0, leanAngle: 0, pedalPhase: 0, steer: 0, footDown: 1, riderStanding: 0,
-    pitch: 0, crash: null, eye: new THREE.Vector3(), eyeFrame: -1,
-    cameraTargetOffset: new THREE.Vector3(0, 0.1, 0), chaseDistance: 4.3, chaseHeight: 1.95,
+    pitch: 0, crash: null,
+    cameraTargetOffset: new THREE.Vector3(0, -0.55, 0), chaseDistance: 4.1, chaseHeight: 2.0,
     povCamera: (cameraSystem, dt) => povCamera(entity, cameraSystem, dt)
   };
   return entity;
@@ -301,7 +301,7 @@ const _from = new THREE.Vector3();
 function povCamera(b, cs) {
   const yaw = b.heading + cs.orbitYawOffset;
   b.mesh.updateWorldMatrix(true, true);
-  b.leanPivot.localToWorld(_from.set(0, 1.52, -0.17));
+  b.leanPivot.localToWorld(_from.set(0, 1.56, -0.04));
   const pitch = -0.4 - (cs.orbitPitchOffset - 0.09);
   const cp = Math.cos(pitch);
   cs.currentPos.copy(_from);
@@ -313,7 +313,8 @@ function povCamera(b, cs) {
   cam.up.set(0, 1, 0);
   cam.lookAt(cs.currentLookAt);
   cam.rotateZ(b.leanAngle * -0.35); // (a little of the lean in the view)
-  if (cam.fov !== 78 || cam.near !== 0.06) { cam.fov = 78; cam.near = 0.06; cam.updateProjectionMatrix(); }
+  // (the near plane cuts away their own face and shoulders; the hands and bars are well beyond it)
+  if (cam.fov !== 78 || cam.near !== 0.3) { cam.fov = 78; cam.near = 0.3; cam.updateProjectionMatrix(); }
   cam.updateMatrixWorld();
 }
 
@@ -351,12 +352,14 @@ export function stepBicycle(cm, b, dt) {
     if (b.crash.t >= BIKE.crashTime) b.crash = null;
   }
   let v = b.speed;
+  if (back <= 0) b.held = 0;
   const sprint = !!keys.sprint && fwd > 0;
   if (b.crash) {
     v = Math.sign(v) * Math.max(0, Math.abs(v) - 4 * dt);
   } else if (back > 0) {
     if (v > 0.05) v = Math.max(0, v - BIKE.brake * back * dt);
-    else v = Math.max(-BIKE.walkBack * back, v - 2.5 * dt);
+    else if (v < -0.05 || (b.held = (b.held || 0) + dt) > BIKE.walkBackAfter) v = Math.max(-BIKE.walkBack * back, v - 2.5 * dt);
+    else v = 0;
   } else if (fwd > 0) {
     if (v < 0) v = Math.min(0, v + BIKE.brake * dt);
     else {
@@ -365,7 +368,7 @@ export function stepBicycle(cm, b, dt) {
       else v = Math.max(top, v - (BIKE.rolling + BIKE.drag * v * v) * dt);
     }
   } else {
-    v = Math.sign(v) * Math.max(0, Math.abs(v) - (BIKE.rolling + BIKE.drag * v * v + (Math.abs(v) < 0.8 ? 0.7 : 0)) * dt);
+    v = Math.sign(v) * Math.max(0, Math.abs(v) - (v < 0 ? 4 : BIKE.rolling + BIKE.drag * v * v + (v < 0.8 ? 0.7 : 0)) * dt); // (feet down going backwards)
   }
   // hills
   const slope = Math.tan(b.pitch);
@@ -431,7 +434,7 @@ export function stepBicycle(cm, b, dt) {
 
   // wheels and pedals: the cranks turn with the wheel through the gear while pedalling, and rest with the left foot up and
   // forward when stopped (ready to push off)
-  const roll = v / (R * 1) * dt;
+  const roll = v / R * dt;
   b.frontWheel.rotation.x += roll;
   b.rearWheel.rotation.x += roll;
   if (!b.crash) {
@@ -449,16 +452,16 @@ export function stepBicycle(cm, b, dt) {
  * { near(x, z, reach), mount(spot), dismount(instant), update(dt), spots }
  * selectMode: main.js' (it keeps the HUD, touch and pad in step).
  */
-export function createBicycles({ scene, controllerManager: cm, selectMode, getGameplay = () => null, riverLine = null, isRoadClear = null }) {
+export function createBicycles({ scene, controllerManager: cm, selectMode, getGameplay = () => null, riverLine = null }) {
   const bike = cm.entities.cyclist;
   const root = new THREE.Group();
   root.name = 'StandingBicycles';
   scene.add(root);
   const probe = new THREE.Vector3();
 
-  function clear(x, z) {
-    if (isRoadClear && !isRoadClear(x, z, 0.5)) return false;
+  function clear(x, z, raised) {
     const y = cm.getGroundHeight(x, z, 'person');
+    if (raised && y - cm.getGroundHeight(x, z, 'car') < 0.15) return false; // (up on a footpath or in a park)
     probe.set(x, y, z);
     cm.resolveHorizontalCollision(probe, 0.8);
     return Math.hypot(probe.x - x, probe.z - z) < 0.02;
@@ -467,11 +470,11 @@ export function createBicycles({ scene, controllerManager: cm, selectMode, getGa
     if (s.settled) return;
     s.settled = true;
     let found = null;
-    for (let r = 0; r <= 30 && !found; r += 1) {
+    for (const raised of s.anywhere ? [false] : [true, false]) for (let r = 0; r <= 30 && !found; r += 1) {
       const n = r ? Math.ceil(r * 4) : 1;
       for (let i = 0; i < n; i++) {
         const a = i / n * Math.PI * 2, x = s.x + Math.cos(a) * r, z = s.z + Math.sin(a) * r;
-        if (clear(x, z)) { found = [x, z]; break; }
+        if (clear(x, z, raised)) { found = [x, z]; break; }
       }
     }
     if (found) [s.x, s.z] = found;
