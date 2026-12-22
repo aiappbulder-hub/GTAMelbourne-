@@ -188,7 +188,7 @@ export const GIRLFRIEND_JOBS = [
           [T, 'Next time I get the whole story, first. Then I save you. In that order.'],
           [T, 'Come here.'],
           [T, 'Cheek. You earn the rest of your face.']] } },
-      { text: 'She is waiting.', choice: { who: T, text: 'So. Where does this leave us? Say something better than "do you come here often".',
+      { text: 'She is waiting.', choice: { who: T, text: 'So. Where does this leave us? Say something better than the first thing you ever said to me.',
         options: [
           { label: 'Dinner Fridays. No dishes left soaking.', set: { tess_end: 'slow' }, reply: 'Fridays. You know what is on Friday? Rent. Do not tell Little G I said that.' },
           { label: 'Take a key to the bar. You run things better than me.', set: { tess_end: 'key' }, reply: 'A key. Good. First thing I am doing is moving the jukebox. It is in the wrong spot.' }
