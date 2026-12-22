@@ -4,6 +4,8 @@ import { CROSSWALK } from './road-network.js';
 import { createRoadPaintMaterial } from './tsl-materials.js';
 import { IS_MELBOURNE } from './city.js';
 import { inFreewayCutting } from './freeway-footprint.js';
+import { GEO } from './geodata.js';
+import { AVENUES, STREETS } from './city-config.js';
 
 // Road markings generated from the drivable road network (js/road-network.js), so the paint matches where traffic
 // actually drives and stops: dashed lane lines, double yellow centre lines on two-way roads, stop bars at the stop
@@ -12,6 +14,7 @@ import { inFreewayCutting } from './freeway-footprint.js';
 const WHITE = new THREE.Color(0xe6e2d6);
 const YELLOW = new THREE.Color(0xe8ad22);
 const GREEN = new THREE.Color(0x2a8a4e);
+const BIKE_GREEN = new THREE.Color(0x2f7d4c);
 const HEIGHT = 0.012; // above the asphalt
 const PAINT_CELL_SIZE = 1200;
 const PAINT_CULL_DISTANCE = 1650;
@@ -20,7 +23,7 @@ const WIDEN_SPHERE_PAD = 16; // createRoadPaintMaterial widens thin distant stri
 
 // Spatial chunk builder shared by Manhattan street markings and perimeter highway markings (js/city-grid.js), so
 // off-screen and distant (> 1.65 km) road paint is culled instead of transforming all 12.5 km of vertices every frame.
-function createRoadPaintChunkBuilder(name, { cellSize = PAINT_CELL_SIZE, cullDistance = PAINT_CULL_DISTANCE } = {}) {
+function createRoadPaintChunkBuilder(name, { cellSize = PAINT_CELL_SIZE, cullDistance = PAINT_CULL_DISTANCE, renderOrder = -1 } = {}) {
   const cells = new Map();
 
   function pushQuad(ax, ay, az, bx, by, bz, sx, sz, col, period, duty, u0, u1) {
@@ -33,7 +36,7 @@ function createRoadPaintChunkBuilder(name, { cellSize = PAINT_CELL_SIZE, cullDis
     for (const [x, y, z, s, u] of [[ax, ay, az, -1, u0], [ax, ay, az, 1, u0], [bx, by, bz, 1, u1], [bx, by, bz, -1, u1]]) {
       cell.position.push(x + sx * s, y, z + sz * s);
       cell.side.push(sx * s, sz * s);
-      cell.paint.push(u, period, duty);
+      cell.paint.push(u, duty > 1.5 ? s : period, duty); // (wear, js below: u along, s across, duty its kind)
       cell.colors.push(col.r, col.g, col.b);
     }
     cell.index.push(i, i + 1, i + 2, i, i + 2, i + 3);
@@ -106,7 +109,7 @@ function createRoadPaintChunkBuilder(name, { cellSize = PAINT_CELL_SIZE, cullDis
       const mesh = new THREE.Mesh(geometry, material);
       mesh.name = `${name}Chunk`;
       mesh.receiveShadow = true;
-      mesh.renderOrder = -1; // under the other see-through ground effects (contact shadows, headlight beams)
+      mesh.renderOrder = renderOrder; // under the other see-through ground effects (contact shadows, headlight beams)
       mesh.userData.cullDistance = cullDistance;
       if (first) mesh.userData.sharesPipelineWith = first;
       else first = mesh;
@@ -116,6 +119,120 @@ function createRoadPaintChunkBuilder(name, { cellSize = PAINT_CELL_SIZE, cullDis
   }
 
   return { strip3D, build };
+}
+
+// --- Wear (the same material, drawn just under the paint): tyre tracks, oil at the stop lines, utility pit lids. The
+// asphalt itself already has its cracks, patches and round manholes (createRoadSurfaceMaterial). Nothing here reaches
+// over a tram rail: the rails are solid and stand above this.
+const TYRE = 2, OIL = 3, LID = 4;
+const RUBBER = new THREE.Color(0x0d0d0f);
+const GREASE = new THREE.Color(0x0b0806);
+const IRON = new THREE.Color(0x4f4b45);
+const WEAR_RANGE = 2600; // m round the city centre: further out the streets keep plain asphalt
+const BIKE_STREETS = ['La Trobe', 'William', 'Exhibition'];
+
+// Is (x, z) within d of a tram track? (tracks bucketed 32 m)
+function createTrackTest() {
+  const cells = new Map();
+  for (const flat of GEO.tramTracks || []) {
+    for (let i = 0; i + 3 < flat.length; i += 2) {
+      const s = flat.slice(i, i + 4);
+      for (let cx = Math.floor((Math.min(s[0], s[2]) - 4) / 32); cx <= Math.floor((Math.max(s[0], s[2]) + 4) / 32); cx++) {
+        for (let cz = Math.floor((Math.min(s[1], s[3]) - 4) / 32); cz <= Math.floor((Math.max(s[1], s[3]) + 4) / 32); cz++) {
+          const k = cx * 65536 + cz;
+          if (!cells.has(k)) cells.set(k, []);
+          cells.get(k).push(s);
+        }
+      }
+    }
+  }
+  return (x, z, d) => (cells.get(Math.floor(x / 32) * 65536 + Math.floor(z / 32)) || []).some(([ax, az, bx, bz]) => {
+    const dx = bx - ax, dz = bz - az;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+    return (x - ax - dx * t) ** 2 + (z - az - dz * t) ** 2 < d * d;
+  });
+}
+
+// The street of the Hoddle Grid an edge runs along, if it is one with green bike lanes
+function bikeStreet(e) {
+  const list = Math.abs(e.dx) < 0.02 ? AVENUES : Math.abs(e.dz) < 0.02 ? STREETS : null;
+  const road = list?.find((r) => (list === AVENUES ? Math.abs(r.x - e.x0) : Math.abs(r.z - e.z0)) < 2);
+  return !!road && BIKE_STREETS.some((n) => road.name.startsWith(n));
+}
+
+// A bicycle as it is painted: read by the rider coming up to it (x to their right, y ahead, drawn long)
+const BICYCLE = (() => {
+  const lines = [];
+  for (const hub of [-0.33, 0.33]) {
+    for (let k = 0; k < 14; k++) {
+      const a = (k / 14) * Math.PI * 2, b = ((k + 1) / 14) * Math.PI * 2;
+      lines.push([hub + Math.cos(a) * 0.23, Math.sin(a) * 0.46, hub + Math.cos(b) * 0.23, Math.sin(b) * 0.46]);
+    }
+  }
+  const path = (...p) => { for (let i = 0; i + 3 < p.length; i += 2) lines.push([p[i], p[i + 1], p[i + 2], p[i + 3]]); };
+  path(-0.33, 0, -0.03, 0, -0.14, 0.6, -0.33, 0); // rear triangle
+  path(-0.14, 0.6, 0.19, 0.6, -0.03, 0); // top and down tubes
+  path(0.33, 0, 0.19, 0.6, 0.15, 0.85, 0.29, 0.85); // fork and handlebar
+  path(-0.23, 0.72, -0.07, 0.72); // saddle
+  return lines;
+})();
+
+function buildRoadWear(network, paint) {
+  const wear = createRoadPaintChunkBuilder('RoadWear', { cellSize: 300, cullDistance: 300, renderOrder: -2 });
+  const onTrack = createTrackTest();
+  let seed = 7;
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const at = (e, s, o) => [e.sx + e.dx * s + e.rx * o, e.sz + e.dz * s + e.rz * o];
+  // a patch of length l and width w about (s, o): its `paint` runs -1 .. 1 both ways
+  const patch = (e, s, o, l, w, col, kind) => {
+    const [ax, az] = at(e, s - l / 2, o), [bx, bz] = at(e, s + l / 2, o);
+    wear.strip3D(ax, HEIGHT, az, bx, HEIGHT, bz, w, col, 1, kind, -1, 2 / Math.hypot(bx - ax, bz - az));
+  };
+  for (const e of network.paintEdges || network.edges) {
+    if (bikeStreet(e) && e.lanes.length) {
+      // Green lane against the left kerb, a white line beside it and a bicycle every 36 m; left off where a tram runs
+      const sign = Math.sign(e.lanes[0]) || -1;
+      const outer = Math.max(...e.lanes.map((o) => o * sign));
+      const c = Math.min(outer + 2.55, e.half - 0.8);
+      if (c - outer > 1.7) {
+        const run = (s0, s1, o, w, col) => paint.strip3D(...[at(e, s0, o * sign)].flatMap(([x, z]) => [x, HEIGHT, z]),
+          ...[at(e, s1, o * sign)].flatMap(([x, z]) => [x, HEIGHT, z]), w, col);
+        for (let s = 0.9; s < e.len - 1.9; s += 6) {
+          const s1 = Math.min(s + 6, e.len - 0.9);
+          if (onTrack(...at(e, (s + s1) / 2, c * sign), 1.4)) continue;
+          run(s, s1, c, 1.4, BIKE_GREEN);
+          run(s, s1, c - 0.78, 0.13, WHITE);
+        }
+        for (let s = 7; s < e.len - 5; s += 36) {
+          if (onTrack(...at(e, s, c * sign), 1.6)) continue;
+          // (x to the rider's right is e's right)
+          for (const [x0, y0, x1, y1] of BICYCLE) {
+            const [ax, az] = at(e, s + y0 * 1.5, c * sign + x0 * 1.05), [bx, bz] = at(e, s + y1 * 1.5, c * sign + x1 * 1.05);
+            paint.strip3D(ax, HEIGHT, az, bx, HEIGHT, bz, 0.085, WHITE);
+          }
+        }
+      }
+    }
+    if (Math.hypot(e.sx, e.sz) > WEAR_RANGE || e.len < 8) continue;
+    for (const o of e.lanes) {
+      for (const off of [-0.8, 0.8]) {
+        const [ax, az] = at(e, 0.9, o + off), [bx, bz] = at(e, e.len - 0.9, o + off);
+        wear.strip3D(ax, HEIGHT, az, bx, HEIGHT, bz, 0.7, RUBBER, 1, TYRE, random() * 100);
+      }
+      if (!e.to.shape && e.len > 16) {
+        const l = 2.4 + random() * 3;
+        patch(e, e.len - 1.6 - l / 2 - random() * 2.5, o + (random() - 0.5) * 0.4, l, 0.8 + random() * 0.7, GREASE, OIL);
+      }
+    }
+    // pit lids here and there, any size and either way round, never on a track
+    for (let s = 6 + random() * 40; s < e.len - 6; s += 22 + random() * 55) {
+      const o = (random() * 2 - 1) * (e.half - 1.1);
+      if (onTrack(...at(e, s, o), 1.3)) continue;
+      const long = 0.6 + random() * 0.7, wide = 0.45 + random() * 0.35, turned = random() < 0.35;
+      patch(e, s, o, turned ? wide : long, turned ? long : wide, IRON, LID);
+    }
+  }
+  return wear.build();
 }
 
 function buildRoadPaint(scene, network, sharedBuilder = null) {
@@ -279,7 +396,12 @@ function buildRoadPaint(scene, network, sharedBuilder = null) {
     }
   }
 
+  const t0 = performance.now();
+  const wear = buildRoadWear(network, builder); // (before the lines below are built, so its bike lanes lie with them)
   const group = builder.build();
+  const chunks = wear.children.length;
+  group.add(...wear.children);
+  console.info(`[road wear] ${chunks} chunks, built in ${(performance.now() - t0).toFixed(0)} ms (with the paint mesh)`);
   scene.add(group);
   return group;
 }
