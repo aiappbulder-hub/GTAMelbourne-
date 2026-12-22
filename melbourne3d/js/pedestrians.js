@@ -26,7 +26,8 @@ import {
   smoothstep
 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { gaitFrame, gaitFrequency } from './procedural-gait.js';
+import { gaitFrequency } from './procedural-gait.js';
+import { GAIT_N, GAIT_STYLES, STAND_LOOP, STAND_SECONDS } from './gait-data.js';
 import { bicycleAnkleFlexCurve } from './procedural-rider.js';
 
 // Skinned characters for pedestrian-system.js and the player controllers.
@@ -1048,14 +1049,9 @@ const GAIT = {
   walkTurnRate: 7, // ...and walking (the body faces where it goes within a step)
   spread: 0.074, // each foot's distance from the line of travel
   toeOut: 0.09,
-  heelStrike: -0.26, // foot pitch at heel strike (toes up) and toe-off (heel up)
-  toeOff: 1.0,
-  heelRoll: 0.14, // share of the stance spent rolling onto the sole, and when the heel comes up
-  heelOff: 0.55,
+  heelOff: 0.55, // share of the stance when the heel comes up (the weight starts over to the other foot)
   landLead: 0.4, // feet land this share of the stance's travel ahead of the hips
-  bob: 0.022, // walking pelvis dip after each heel strike at a 0.72 m step (m, for a 1.75 m person)
   maxDrop: 0.12, // planted feet never pull the pelvis lower than this below standing height (the foot slips instead)
-  armLag: 0.07, // s the arm swing trails the legs
   // Turning: quicker, shorter steps the sharper the turn; hurried steps when a planted foot is left out of reach;
   // feet stay on their own side of each other; a lean into the turn
   turnQuicken: 0.4,
@@ -1063,6 +1059,23 @@ const GAIT = {
   footGap: 0.1, // closest the ankles pass side by side (m)
   maxBank: 0.1
 };
+// The walk, run and standing curves come from recorded people (js/gait-data.js: the 100STYLE motion capture, CC BY 4.0).
+// Each person walks in one of these styles, picked from their seed: [style, share of the crowd below]
+const STYLE_SHARES = [['neutral', 0.45], ['brisk', 0.6], ['proud', 0.72], ['pockets', 0.84], ['old', 0.92], ['phone', 1]];
+const meanOf = (a) => a.reduce((n, v) => n + v, 0) / a.length / 10000;
+for (const st of Object.values(GAIT_STYLES)) for (const k of ['flexL', 'flexR', 'headPitch']) st[`${k}Mean`] = meanOf(st[k]);
+/** A looping curve at `phase` 0..1 (Catmull-Rom between the samples, so no kinks) */
+function cycle(a, phase) {
+  const n = a.length, x = (phase - Math.floor(phase)) * n, i = Math.floor(x) % n, t = x - Math.floor(x);
+  const p0 = a[(i + n - 1) % n], p1 = a[i], p2 = a[(i + 1) % n], p3 = a[(i + 2) % n];
+  return (p1 + 0.5 * t * (p2 - p0 + t * (2 * p0 - 5 * p1 + 4 * p2 - p3 + t * (3 * (p1 - p2) + p3 - p0)))) / 10000;
+}
+/** A curve over one stance or swing, u 0..1 (both ends included) */
+function span(a, u) {
+  const x = (u < 0 ? 0 : u > 1 ? 1 : u) * (a.length - 1), i = Math.min(a.length - 2, Math.floor(x));
+  return (a[i] + (a[i + 1] - a[i]) * (x - i)) / 10000;
+}
+
 // Standing: weight rests on one leg for a while (hips shifted over it and tilted up on its side, the other knee
 // loose), then moves to the other or settles on both
 const IDLE = { shift: 0.045, roll: 0.055, drop: 0.008, minHold: 3.5, maxHold: 11 };
@@ -1106,13 +1119,12 @@ const smooth = (e0, e1, x) => {
 const lerp = (a, b, t) => a + (b - a) * t;
 const ease = (dt, tau) => 1 - Math.exp(-dt / tau); // share of the way a first-order lag covers in dt
 let _easeDt = -1;
-let _e03 = 0, _e045 = 0, _e07 = 0, _e10 = 0, _e12 = 0, _e15 = 0, _e22 = 0, _e30 = 0, _e35 = 0;
+let _e03 = 0, _e045 = 0, _e10 = 0, _e12 = 0, _e15 = 0, _e22 = 0, _e30 = 0, _e35 = 0;
 function syncEase(dt) {
   if (dt === _easeDt) return;
   _easeDt = dt;
   _e03 = ease(dt, 0.03);
   _e045 = ease(dt, 0.045);
-  _e07 = ease(dt, GAIT.armLag);
   _e10 = ease(dt, 0.1);
   _e12 = ease(dt, 0.12);
   _e15 = ease(dt, 0.15);
@@ -1199,7 +1211,11 @@ class PersonRig {
    * @param {object} o - seed (dresses them), scale (height / 1.75 m), female, girth (build, ~0.9-1.15),
    *   hair (0 short .. 0.5 voluminous .. 1 long), armSwing & stride (gait personality, ~1)
    */
-  constructor({ seed = 0, scale = 1, female = false, girth = 1, hair = 0.2, armSwing = 1, stride = 1 } = {}) {
+  constructor({ seed = 0, scale = 1, female = false, girth = 1, hair = 0.2, armSwing = 1, stride = 1, style = null } = {}) {
+    const roll = hash01(seed * 7.31 + 0.4);
+    this.style = style || STYLE_SHARES.find(([, below]) => roll < below)?.[0] || 'neutral';
+    this.walkData = GAIT_STYLES[this.style] || GAIT_STYLES.neutral;
+    this.swayBase = 0;
     this.seed = seed;
     this.aim = 0; // 0..1: arms raised in a two-handed gun grip (the player aiming)
     this.s = scale;
@@ -1228,7 +1244,6 @@ class PersonRig {
     this.pelvisTilt = 0.035;
     this.sway = 0; // pelvis shift to the left of the line of travel
     this.spreadF = 0; // how far the left foot is ahead of the right (per metre of height)
-    this.arm = 0; // spreadF as the arms follow it
     this.headTurn = 0; // the head leads into turns
     this.bank = 0; // lean into the turn (rad, + to the right)
     this.lean = 0; // standing weight: +1 on the left leg .. -1 on the right
@@ -1264,7 +1279,7 @@ class PersonRig {
     this.yaw = yaw;
     this.vx = this.vz = this.tvx = this.tvz = this.speed = 0;
     this.gait = this.run = this.sway = 0;
-    this.pelvisYaw = this.shoulderYaw = this.pelvisRoll = this.spreadF = this.arm = this.headTurn = this.bank = this.lean = 0;
+    this.swayBase = this.pelvisYaw = this.shoulderYaw = this.pelvisRoll = this.spreadF = this.headTurn = this.bank = this.lean = 0;
     this.pelvisTilt = 0.035;
     this.diving = false;
     this.phase = 0.05;
@@ -1382,6 +1397,11 @@ class PersonRig {
     this.pelvisY = groundY + air + ANKLE_H * s + this.legLength * 0.97 + (PELVIS_Y - HIP_Y) * s;
   }
 
+  // Where this person is in the recorded standing loop
+  standPhase() {
+    return (this.time / STAND_SECONDS + hash01(this.seed + 0.9)) % 1;
+  }
+
   // Standing weight shifts from leg to leg every few seconds (deterministic per person)
   updateLean() {
     if (this.time >= this.leanAt) {
@@ -1461,21 +1481,18 @@ class PersonRig {
     const zl = (left.ax - x) * sinY + (left.az - z) * cosY;
     const zr = (right.ax - x) * sinY + (right.az - z) * cosY;
     const spreadF = (zl - zr) / s;
-    const latL = (left.ax - x) * cosY - (left.az - z) * sinY;
-    const latR = (right.ax - x) * cosY - (right.az - z) * sinY;
     const cSum = left.contact + right.contact;
-    const weightLat = cSum > 0.01 ? (left.contact * latL + right.contact * latR) / cSum : 0;
-    const swayTarget = weightLat * 0.42 * g * (1 - run * 0.6) - this.bank * 0.45 * s
-      + (IDLE.shift * this.lean + 0.004 * Math.sin(this.time * 0.7)) * s * idle;
-    this.sway += (swayTarget - this.sway) * _e12;
-    // Hips and shoulders counter-rotate with the stride (rezvivo gaitFrame: pelvis and shoulder yaw, ~3-7 degrees)
-    const gf = gaitFrame(this.phase, speed, this.legLength, run, this._gf || (this._gf = {}));
-    this.shoulderYaw = gf.shoulderYaw * g;
-    this.pelvisYaw = clampAbs(-0.13 * spreadF * g, 0.13) + gf.pelvisYaw * g;
-    this.pelvisRoll = 0.045 * g * (left.contact - right.contact) * (1 - run * 0.5) + IDLE.roll * this.lean * idle;
-    this.pelvisTilt = 0.035 + 0.035 * g + 0.12 * run;
+    const W = this.walkData, R = GAIT_STYLES.run, ph = this.phase;
+    const mix = (key) => lerp(cycle(W[key], ph), cycle(R[key], ph), run);
+    const swayTarget = -this.bank * 0.45 * s + (IDLE.shift * this.lean + cycle(STAND_LOOP.sway, this.standPhase())) * s * idle;
+    this.swayBase += (swayTarget - this.swayBase) * _e12;
+    // (the recorded sway, hip and shoulder turns follow the stride's phase directly: a lag would put them out of step)
+    this.sway = this.swayBase + mix('sway') * this.legLength * g;
+    this.shoulderYaw = mix('chestYaw') * g;
+    this.pelvisYaw = mix('pelvisYaw') * g;
+    this.pelvisRoll = mix('pelvisRoll') * g + IDLE.roll * this.lean * idle;
+    this.pelvisTilt = 0.035 + 0.02 * g + 0.1 * run;
     this.spreadF = spreadF;
-    this.arm += (spreadF - this.arm) * _e07;
     this.setPelvisRotation();
 
     // Height: walking, an even rise over each stance foot (the legs flex taking the weight and before toe-off);
@@ -1484,7 +1501,7 @@ class PersonRig {
     const groundAvg = cSum > 0.01 ? (left.contact * left.py + right.contact * right.py) / cSum : (left.py + right.py) * 0.5;
     this.standY += (this.standingHeight(groundAvg) - this.standY) * _e045;
     const stepRatio = f > 0 ? Math.min(1.3, speed / (2 * f * 0.72 * s)) : 0;
-    const walkDrop = s * g * GAIT.bob * stepRatio * (0.5 - 0.5 * Math.cos(4 * Math.PI * (this.phase - duty * 0.5)));
+    const walkDrop = -cycle(this.walkData.bob, this.phase) * this.legLength * g * stepRatio;
     const runDrop = this.legLength * 0.032 + s * (0.075 * Math.max(left.stance, right.stance) - 0.015);
     let y = this.standY - lerp(walkDrop, runDrop, run) - IDLE.drop * s * Math.abs(this.lean) * idle;
 
@@ -1534,16 +1551,10 @@ class PersonRig {
   stanceFoot(foot, u) {
     const g = this.gait;
     const run = this.run;
-    let pitch = 0;
-    let pivot = HEEL;
-    if (u < GAIT.heelRoll) {
-      const t = 1 - u / GAIT.heelRoll;
-      pitch = GAIT.heelStrike * g * (1 - run * 0.5) * t * t;
-    } else if (u > GAIT.heelOff) {
-      const t = (u - GAIT.heelOff) / (1 - GAIT.heelOff);
-      pitch = GAIT.toeOff * g * Math.pow(t, 1.6);
-      pivot = TOE_JOINT;
-    }
+    // the sole's recorded pitch: heel first, flat, then the heel lifting into toe-off (less of a heel strike running)
+    let pitch = span(this.walkData.stancePitch, u) * g;
+    if (pitch < 0) pitch *= 1 - run * 0.5;
+    const pivot = pitch > 0 ? TOE_JOINT : HEEL;
     this.plant(foot, pitch, pivot);
     foot.toe = pitch > 0 ? -pitch : 0;
     foot.swingYaw = foot.yaw;
@@ -1585,23 +1596,25 @@ class PersonRig {
     }
     foot.ty = ground(owner, foot.tx, foot.tz);
     foot.tyaw = yawPred + foot.side * GAIT.toeOut;
-    const strike = GAIT.heelStrike * g * (1 - run * 0.5);
+    const W = this.walkData;
+    const strike = span(W.stancePitch, 0) * g * (1 - run * 0.5);
     ankleAt(foot.tx, foot.ty, foot.tz, foot.tyaw, strike, HEEL, s, _v);
     foot.ex = _v.x;
     foot.ey = _v.y;
     foot.ez = _v.z;
 
-    // Walking, the ankle rises highest early in the swing (the knee folding up behind) and sinks back to its landing
-    // height well before the heel strike; running, the heel flicks up high behind the body
-    const e = lerp(w * w * (3 - 2 * w), smooth(0.06, 1, w), run);
+    // Walking, the ankle follows the recorded swing (how far along, and how high above the line from lift-off to
+    // landing: highest early, as the knee folds up behind); running, the heel flicks up high behind the body
+    const e = lerp(span(W.swingAlong, w), smooth(0.06, 1, w), run);
     const eY = lerp(smooth(0, 0.75, w), e, run);
     const sdx = foot.ex - foot.lx;
     const sdz = foot.ez - foot.lz;
     const stepLen = Math.sqrt(sdx * sdx + sdz * sdz);
-    const clearance = (0.022 + 0.042 * Math.min(1, stepLen / (1.2 * s))) * s * (1 - run) + run * 0.25 * s + Math.max(0, foot.ty - foot.lground) * 1.15;
-    const bump = lerp(Math.sin(Math.PI * Math.pow(Math.min(1, w / 0.85), 0.75)), Math.sin(Math.PI * Math.pow(w, 0.6)), run);
+    const curb = Math.max(0, foot.ty - foot.lground) * 1.15 * Math.sin(Math.PI * Math.min(1, w / 0.85));
+    const walkLift = span(W.swingLift, w) * this.legLength * (0.3 + 0.7 * Math.min(1, stepLen / (1.2 * s)));
+    const runLift = run * 0.25 * s * Math.sin(Math.PI * Math.pow(w, 0.6));
     foot.ax = lerp(foot.lx, foot.ex, e);
-    foot.ay = lerp(foot.ly, foot.ey, eY) + clearance * bump;
+    foot.ay = lerp(foot.ly, foot.ey, eY) + lerp(Math.max(0.012 * s * Math.sin(Math.PI * w), walkLift), runLift, run) + curb; // (never skimming the ground)
     foot.az = lerp(foot.lz, foot.ez, e);
     // swing round the planted foot rather than through it
     const pass = ((foot.ax - other.ax) * cs - (foot.az - other.az) * sn) * foot.side;
@@ -1612,7 +1625,8 @@ class PersonRig {
       foot.az -= sn * foot.side * out;
     }
     // the foot hangs from the shin after toe-off, comes level by mid-swing and lifts its toes for the heel strike
-    foot.pitch = foot.lpitch * (1 - smooth(0, 0.7, w)) + strike * smooth(0.45, 1, w) - 0.1 * g * Math.sin(Math.PI * w) * (1 - run);
+    const recorded = span(W.swingPitch, w) * g * (1 - run * 0.5 * smooth(0.45, 1, w));
+    foot.pitch = recorded + (foot.lpitch - span(W.swingPitch, 0) * g) * (1 - smooth(0, 0.4, w));
     foot.toe = foot.ltoe * (1 - smooth(0, 0.3, w));
     foot.swingYaw = foot.lyaw + wrap(foot.tyaw - foot.lyaw) * e;
     foot.contact = Math.max(0.25 * (1 - smooth(0, 0.2, w)), smooth(0.82, 1, w));
@@ -1770,41 +1784,49 @@ class PersonRig {
     const lp = (this.time * (0.085 + 0.02 * hash01(this.seed + 3.1)) + hash01(this.seed)) % 1;
     const laugh = talk * smooth(0, 0.02, lp) * (1 - smooth(0.08, 0.11, lp));
     const laughShake = laugh * Math.sin(this.time * 17) * 0.025;
+    // (the recorded trunk lean, shoulder dip and head of this person's way of walking; standing, the recorded small shifts)
+    const W = this.walkData, R = GAIT_STYLES.run, ph = this.phase, N = GAIT_STYLES.neutral, sp = this.standPhase();
+    const mix = (key) => lerp(cycle(W[key], ph), cycle(R[key], ph), run);
+    const stoop = (mix('chestPitch') - 0.035) * g + cycle(STAND_LOOP.chestPitch, sp) * idle;
     _qChest.copy(_qPelvis)
-      .multiply(qY(_q, this.shoulderYaw - this.pelvisYaw - 1.2 * this.pelvisYaw))
-      .multiply(qX(_q, 0.015 + 0.03 * g + 0.14 * run + breathe + 0.05 * talk + 0.12 * phone - 0.1 * lounge - 0.1 * laugh + laughShake))
-      .multiply(qZ(_q, -0.8 * this.pelvisRoll));
+      .multiply(qY(_q, this.shoulderYaw - this.pelvisYaw + cycle(STAND_LOOP.chestYaw, sp) * idle))
+      .multiply(qX(_q, 0.015 + stoop + 0.04 * run + breathe + 0.05 * talk + 0.12 * phone - 0.1 * lounge - 0.1 * laugh + laughShake))
+      .multiply(qZ(_q, -this.pelvisRoll + mix('chestRoll') * g));
     this.writeBone(BONE.CHEST, _qChest, this.jointFrom(BONE.PELVIS, BONE.CHEST, _qPelvis, _pelvis, _chest));
     const look = Math.sin(this.time * 0.37 + this.seed) * 0.25 * idle * idle * (1 - phone);
     // talking: the head turns between the others (a slow, uneven sweep), nodding as it goes; a glance at the player
     const sweepNow = Math.sin(this.time * 0.9 + this.seed * 2.1) + 0.5 * Math.sin(this.time * 2.3 + this.seed);
-    const headYaw = look + talk * this.sweep * sweepNow + this.lookAmt * this.lookYaw;
-    const headPitch = 0.05 - 0.1 * run + 0.08 * talk * Math.sin(this.time * 3.1 + this.seed) + 0.5 * phone
+    const headYaw = look + cycle(STAND_LOOP.headYaw, sp) * idle * (1 - phone) + talk * this.sweep * sweepNow + this.lookAmt * this.lookYaw;
+    const headPitch = 0.05 - 0.1 * run + ((W.headPitchMean - N.headPitchMean) * 0.3 + cycle(W.headPitch, ph) - W.headPitchMean) * g * (1 - run)
+      + cycle(STAND_LOOP.headPitch, sp) * idle + 0.08 * talk * Math.sin(this.time * 3.1 + this.seed) + 0.5 * phone
       + 0.1 * lounge * Math.sin(this.time * 0.5 + this.seed) - 0.45 * laugh;
     qY(_qa, yaw + this.headTurn + headYaw).multiply(qX(_q, headPitch));
     this.writeBone(BONE.HEAD, _qa, this.jointFrom(BONE.CHEST, BONE.HEAD, _qChest, _chest, _v));
 
-    // Arms swing against the legs, a little behind them (elbows bend more on the forward swing, ~90 degrees running).
-    // Aiming (this.aim 0..1, the player with a gun drawn) raises both arms forward into a two-handed grip.
-    // (a walk swings the arm ~15-20 degrees either way at the shoulder, more forward than back; running, the upper arm turns in
-    // so the bent forearms cross towards the chest instead of flaring out sideways)
-    const swingAmp = 0.72 * this.armSwing * g * (1 - run * 0.15) * (1 - this.aim);
+    // Arms: the recorded shoulder, elbow and twist of this walking style against the stride's phase (the run's when
+    // running), fading to the hanging arms as they stop. Aiming (this.aim 0..1, the player with a gun drawn) raises both
+    // arms forward into a two-handed grip.
+    const wide = (this.girth - 1) * 0.35;
     for (let i = 0; i < 2; i++) {
-      const side = SIDES[i];
-      const sw = -side * this.arm * swingAmp;
+      const side = SIDES[i], tag = i ? 'R' : 'L';
+      const swing = (D) => D[`flex${tag}Mean`] + (cycle(D[`flex${tag}`], ph) - D[`flex${tag}Mean`]) * this.armSwing
+        * Math.min(1.7, Math.max(0.8, this.speed / D.speed)); // (arms swing wider the faster than the recording they go)
+      const walkFlex = lerp(swing(W), swing(R), run);
       // talking: the hands gesture in bursts (each arm on its own beat); a phone in one hand held up, the other arm across
       // the body; leaning: arms folded
       const beat = Math.max(0, Math.sin(this.time * 1.3 + this.seed * 1.7 + i * 2.4));
       const gest = talk * (0.25 + 0.75 * beat * beat) * (0.5 + 0.5 * Math.sin(this.time * 4.4 + i + this.seed));
       const phoneArm = i === 0 ? phone : 0;
-      const flexBase = 0.06 + (sw > 0 ? sw : sw * 0.7) + idle * 0.02 + run * 0.1 + 0.75 * gest + 0.55 * phoneArm
-        + 0.5 * laugh * (1 - i) + 0.35 * phone * i + 0.45 * lounge;
+      const flexBase = lerp(0.08, walkFlex, g) + 0.75 * gest + 0.55 * phoneArm + 0.5 * laugh * (1 - i) + 0.35 * phone * i + 0.45 * lounge;
       const flex = lerp(lerp(flexBase, 2.3, this.handsAmt), 1.42, this.aim); // (hands up: both arms raised, elbows bent)
-      const abduction = lerp(lerp(0.1 + (this.girth - 1) * 0.35 + run * 0.02, 0.35, this.handsAmt), -0.22, this.aim);
+      const walkAbd = Math.max(0.09, lerp(cycle(W[`abd${tag}`], ph), cycle(R[`abd${tag}`], ph), run));
+      const abduction = lerp(lerp(lerp(0.1, walkAbd, g) + wide, 0.35, this.handsAmt), -0.22, this.aim);
+      const twist = lerp(cycle(W[`twist${tag}`], ph), cycle(R[`twist${tag}`], ph), run) * g * (1 - this.aim) * (1 - this.handsAmt);
       this.jointFrom(BONE.CHEST, LIMB.upperArm[i], _qChest, _chest, _shoulder);
-      _qUpper.copy(_qChest).multiply(qZ(_q, side * (abduction - ARM_BIND_ABDUCTION))).multiply(qX(_q, -flex)).multiply(qY(_q, -side * 0.45 * run * (1 - this.aim)));
+      _qUpper.copy(_qChest).multiply(qZ(_q, side * (abduction - ARM_BIND_ABDUCTION))).multiply(qX(_q, -flex)).multiply(qY(_q, twist));
       this.writeBone(LIMB.upperArm[i], _qUpper, _shoulder);
-      const elbow = lerp(lerp(0.2 + 0.55 * Math.max(0, flex) + 0.1 * g + run * 1.0 + 0.7 * gest + 1.1 * phoneArm + 0.5 * phone * i + 1.1 * lounge, 0.7, this.handsAmt), 0.12, this.aim);
+      const walkElbow = lerp(cycle(W[`elbow${tag}`], ph), cycle(R[`elbow${tag}`], ph), run);
+      const elbow = lerp(lerp(lerp(0.2, walkElbow, g) + 0.7 * gest + 1.1 * phoneArm + 0.5 * phone * i + 1.1 * lounge, 0.7, this.handsAmt), 0.12, this.aim);
       this.jointFrom(LIMB.upperArm[i], LIMB.forearm[i], _qUpper, _shoulder, _v);
       this.writeBone(LIMB.forearm[i], _q2.copy(_qUpper).multiply(qX(_q, -elbow)), _v);
     }
