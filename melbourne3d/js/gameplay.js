@@ -3,6 +3,7 @@ import { createCarFire } from './car-fire.js';
 import * as THREE from 'three/webgpu';
 import { ALBERT_PARK, OPEN_PARK_LAWN_Y } from './race-track.js';
 import { createCarSounds } from './car-sounds.js';
+import { playReal } from './real-sounds.js';
 import { SPORTS_DRIVE } from './controllers.js';
 import { travelDrive, DISPLAY_DIV } from './travel-scale.js';
 import { specDrive as carSpecDrive, SPECS, roadState } from './vehicle-specs.js';
@@ -183,6 +184,7 @@ body.touch-enabled .gp-fire.on { display: block; }
 .gp-speedo .num { font: 800 30px 'JetBrains Mono', monospace; fill: #fff; }
 .gp-speedo .unit { font: 700 11px Inter, sans-serif; fill: rgba(255,255,255,.7); letter-spacing: .1em; }
 .gp-speedo .tick { font: 600 9px Inter, sans-serif; fill: rgba(255,255,255,.75); }
+@media (max-height: 560px) { .gp-speedo.on { display: none; } } /* (no room for the dial over the panel, which shows the speed too) */
 @media (max-width: 700px) { .gp-speedo { width: 112px; height: 112px; top: auto; bottom: 150px; right: 10px; } }
 .gp-say { position: fixed; z-index: 30; max-width: 260px; padding: 8px 12px; border-radius: 12px; background: rgba(255,255,255,.95); color: #111;
   font: 600 14px/1.35 Inter, system-ui, sans-serif; transform: translate(-50%, -100%); pointer-events: none; box-shadow: 0 6px 20px rgba(0,0,0,.3); }
@@ -560,6 +562,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     // out of the seat and up beside the door, facing the way the car faces
     person.heading = h;
     stepOut = { t: 0, seat, door: { x: d.x, z: d.z }, h };
+    sounds.door(true); sounds.door(false, 0.75);
   }
   /** One of the player's cars, brought round to the kerb beside the player ('taxi' or a CUSTOM_CARS id) */
   async function summon(id = 'clubbie') {
@@ -592,6 +595,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
   }
   /** Out of the car at once, wherever it is (a mission taking over): it stops where it stands */
   function leaveCarNow() {
+    if (cm.activeMode === 'cyclist') api.bicycles?.dismount(true); // (off the bicycle just the same)
     if (cm.activeMode !== 'car') return;
     car.speed = 0;
     car.vx = car.vz = 0;
@@ -674,6 +678,8 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
       const d = doorOf(s.x, s.z, s.heading);
       consider({ kind: 'shown', s, door: d, dist: Math.hypot(d.x - p.x, d.z - p.z) });
     }
+    const bc = api.bicycles?.near(p.x, p.z); // (a bicycle standing by: js/bicycle.js)
+    if (bc) consider({ kind: 'bicycle', bc, door: { x: bc.x, z: bc.z }, dist: bc.dist });
     const bk = api.bikeSource?.near(p.x, p.z, WALK_REACH);
     if (bk) consider({ kind: 'bikie', bk, door: { x: bk.x, z: bk.z }, dist: Math.hypot(bk.x - p.x, bk.z - p.z) });
     for (const q of wanted?.allCars?.() || []) { // a police car standing still (its officers out, dead, or still in it)
@@ -754,6 +760,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     if (seq) { if (seq.jack && seq.t > JACK_STEPS.yank) seq.t = Math.max(seq.t, JACK_TIME); return; }
     const r = nearestRide();
     if (!r) return;
+    if (r.kind === 'bicycle') { api.bicycles.mount(r.bc.spot); return; }
     if (r.kind === 'bikie') { stealBike(r.bk); return; }
     if (r.kind === 'police') { if (!window.__city?.police?.isEmpty(r.p)) window.__city?.police?.dismount(r.p); r.p.park(); } // (whoever is in it gets out, and is not happy)
     if (r.kind === 'traffic') {
@@ -813,6 +820,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     const jack = r.kind === 'traffic' && !!r.occupied;
     seq = { r, t: 0, c: carPose(r), jack, total: jack ? JACK_TIME : BOARD_TIME, steps: jack ? JACK_STEPS : BOARD_STEPS, y0: person.position.y,
       x0: person.position.x, z0: person.position.z, h0: person.heading, px: person.position.x, pz: person.position.z, reported: false };
+    sounds.door(true, jack ? JACK_STEPS.door * 0.7 : BOARD_STEPS.turn); sounds.door(false, seq.total * 0.96);
   }
   function endSeq() {
     seq = null;
@@ -1020,8 +1028,9 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
   });
   let sparkNext = 0;
 
-  // gunshots synthesised with Web Audio (a filtered noise burst and a thump)
-  let audio = null;
+  // gunshots: recorded (sound: [recording, loudness, pitch]), or synthesised with Web Audio (a filtered noise burst and a thump)
+  const SHOTS = { pistol: ['pistol', 0.5, 1], uzi: ['pistol', 0.42, 1.18], m4: ['m4', 0.5, 1], shotgun: ['shotgun', 0.62, 1], sniper: ['sniper', 0.75, 1] };
+  let audio = null, burst = null;
   function bang(kind, dist = 0) {
     try {
       audio = sharedAudioContext(); // (the game's one context; null until the first gesture)
@@ -1057,6 +1066,20 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
         osc.stop(t + at + len + 0.05);
       };
       const far = 1 + dist / 60;
+      // recorded guns (js/real-sounds.js), duller and quieter with distance; the synthesised ones below play if they aren't loaded
+      const out = audio.destination, dull = dist > 12 ? Math.max(700, 14000 / (1 + dist / 18)) : 0, vary = 0.97 + Math.random() * 0.06;
+      if (kind === 'boom') { if (playReal(audio, out, 'boom', { gain: 0.85 * Math.max(0.25, Math.min(1, att * 1.4)), rate: 0.9 + Math.random() * 0.15, lowpass: dull })) { thump(70, 24, 0.7, 0.5 * Math.max(0.25, att * 1.4)); return; } }
+      else if (kind === 'draw') { if (playReal(audio, out, 'cock', { gain: 0.2 })) return; }
+      else if (kind === 'reload') { if (playReal(audio, out, 'reload', { gain: 0.28 })) { playReal(audio, out, 'reload', { gain: 0.3, at: dist * 0.5 }); playReal(audio, out, 'cock', { gain: 0.26, at: Math.max(0.3, dist * 0.8) }); return; } }
+      else if (SHOTS[kind] || kind === undefined || kind === 'pistol') {
+        const [name, gain, rate] = SHOTS[kind] || SHOTS.pistol;
+        const shot = playReal(audio, out, dist > 70 ? 'shot-far' : name, { gain: gain * att, rate: rate * vary, lowpass: dull });
+        if (shot) {
+          // (held fire: each shot cuts the tail of the one before, so they don't pile up into a roar)
+          if (!dist && (kind === 'm4' || kind === 'uzi')) { burst?.gain.gain.setTargetAtTime(0, t + 0.01, 0.05); burst = shot; }
+          return;
+        }
+      }
       switch (kind) {
         case 'draw': // a metal click-clack
           thump(1900, 900, 0.025, 0.12, 0, 'square');
@@ -1840,7 +1863,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
   cm.jumpGate = () => !!(seq || approach || halted || dying);
   function die() {
     const onJob = !!missionSystem?.onJob;
-    if (cm.activeMode === 'car') leaveCarNow();
+    if (cm.activeMode === 'car' || cm.activeMode === 'cyclist') leaveCarNow();
     triggerHeld = false;
     gun.dropAim();
     dying = { t: 0, x: person.position.x, y: person.position.y, z: person.position.z, h: person.heading, onJob };
@@ -1990,6 +2013,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
       case 'KeyF':
         if (cm.activeMode === 'car') exitCar();
         else if (cm.activeMode === 'person') tryEnter();
+        else if (cm.activeMode === 'cyclist') api.bicycles?.dismount();
         break;
       case 'KeyT':
         talk();
@@ -2089,7 +2113,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
   fireBtn.addEventListener('pointerleave', () => { triggerHeld = false; });
   elPrompt.addEventListener('click', () => {
     if (elPrompt.dataset.act === 'enter') tryEnter();
-    else if (elPrompt.dataset.act === 'exit') exitCar();
+    else if (elPrompt.dataset.act === 'exit') { if (cm.activeMode === 'cyclist') api.bicycles?.dismount(); else exitCar(); }
     else if (elPrompt.dataset.act === 'talk') talk();
   });
 
@@ -2322,9 +2346,10 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
       const r = nearestRide();
       if (r && r.kind === 'traffic' && r.dist < 5 && cast) cast.preload([driverModel(r.v)]); // (whoever's driving, ready to be dragged out)
       const q = nearestPed(TALK_REACH);
-      if (r && r.dist < 5) { act = 'enter'; label = r.kind === 'taxi' ? 'Get in your taxi' : r.kind === 'sports' ? `Drive the ${sports.def.name}` : r.kind === 'shown' ? `Drive the ${r.s.def.name}` : r.kind === 'bikie' ? 'Take the bike' : r.kind === 'police' ? 'Take the police car' : 'Take this car'; }
+      if (r && r.dist < 5) { act = 'enter'; label = r.kind === 'taxi' ? 'Get in your taxi' : r.kind === 'sports' ? `Drive the ${sports.def.name}` : r.kind === 'shown' ? `Drive the ${r.s.def.name}` : r.kind === 'bikie' ? 'Take the bike' : r.kind === 'bicycle' ? 'Get on the bicycle' : r.kind === 'police' ? 'Take the police car' : 'Take this car'; }
       else if (q && !chat && !streetTalk?.active) { act = 'talk'; label = armed && cm.ads ? 'Rob them' : 'Talk'; if (q.castId) cast?.preload([q.castId]); }
     } else if (cm.activeMode === 'car' && Math.abs(car.speed) < 3) { act = 'exit'; label = 'Get out'; }
+    else if (cm.activeMode === 'cyclist' && Math.abs(cm.entities.cyclist.speed) < 3 && !missionSystem?.busy) { act = 'exit'; label = 'Get off'; }
     if (elPrompt.dataset.act !== act) {
       elPrompt.dataset.act = act;
       elPrompt.innerHTML = '';
@@ -2342,6 +2367,12 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     hornBtn.classList.toggle('on', cm.activeMode === 'car');
     if (cm.activeMode === 'car' && !hornHinted && !document.body.classList.contains('cinematic')) { hornHinted = true; missionSystem?.sub?.('Hold B (or the HORN button) to sound the horn.', 3.5); }
     if (cm.activeMode !== 'car' && sounds.hornOn) sounds.horn(false);
+    // tyres: sliding sideways, the handbrake, or hard on the brakes (Skyline Run's cars have a squeal of their own)
+    if (cm.activeMode === 'car' && !skyCarOn()) {
+      const slip = Math.abs((car.vx || 0) * Math.cos(car.heading) - (car.vz || 0) * Math.sin(car.heading)), v = Math.abs(car.speed);
+      const lock = v > 7 && cm.keys.up ? 0.6 : car.speed > 11 && cm.keys.backward ? 0.45 : 0;
+      sounds.tyres(car.airborne ? 0 : Math.max((slip - 2.2) / 6, lock) * (1 - 0.6 * (roadState.wet || 0)));
+    } else if (sounds.squealing) sounds.tyres(0);
     if (car.nitroActive || sounds.nitroOn) sounds.nitro(car.nitroActive && cm.activeMode === 'car' ? 1 : 0, Math.abs(car.speed) / Math.max(1, (car.drive?.speed) || 50)); // N2O hiss (js/nitro.js)
     if (cm.activeMode === 'car') {
       const kk = cm.keys, hd = car.heading;
@@ -2391,6 +2422,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
 
   const api = {
     update, preUpdate, postCamera, gun, viewmodel, beforeMode,
+    sayHint: (t) => missionSystem?.sub?.(t, 1.5),
     hurtCar, // (kind, car, damage, at once): for scripted checks
     tracer: (...a) => fx.tracer(...a), // (a friend's shot, js/multiplayer.js)
     /** Over the shoulder or through the eyes, on foot (V); remembered */
@@ -2404,7 +2436,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     carDrives() { const o = { taxi: null }; for (const d of CUSTOM_CARS) o[d.id] = d.drive; return o; },
     get inSports() { return riding === 'sports' && cm.activeMode === 'car'; },
     /** The speedo's full scale for the car being driven (km/h) */
-    skyAudio, skids, skyFx,
+    skyAudio, skids, skyFx, bang,
     /** A collision event from the controller or traffic (js/main.js chains it): sparks if it involves the player's car */
     fxCollision(ev) { if (cm.activeMode === 'car' && (ev.a === car || ev.b === car)) skyFx.collision(ev, car); },
     get topSpeedKmh() { return cm.activeMode === 'car' ? Math.round(((car.drive && car.drive.speed) || 50) * 3.6 / DISPLAY_DIV / 10) * 10 + 20 : 0; },

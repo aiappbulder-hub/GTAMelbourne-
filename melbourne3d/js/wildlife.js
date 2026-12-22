@@ -21,6 +21,7 @@ import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GEO } from './melbourne-geodata.js';
 import { terrainHeight } from './terrain.js';
+import { playReal } from './real-sounds.js';
 import { groundIndexFor } from './ground-index.js';
 import { LITE, QUALITY } from './quality.js';
 import { TELEPORT_LOCATIONS } from './city-config.js';
@@ -302,6 +303,8 @@ export function createWildlife({ scene, controllerManager: cm, cameraSystem, lig
       gn.gain.setValueAtTime(0.0001, t0 + at); gn.gain.exponentialRampToValueAtTime(g, t0 + at + 0.02); gn.gain.exponentialRampToValueAtTime(0.0001, t0 + at + dur);
       s.connect(f); f.connect(gn); gn.connect(out); s.start(t0 + at, Math.random()); s.stop(t0 + at + dur + 0.05);
     };
+    if (kind === 'carol' && playReal(ctx, out, 'magpie', { gain: 0.8, rate: rnd(0.96, 1.05) })) return;
+    if (kind === 'squawk' && playReal(ctx, out, 'gulls', { gain: 0.7, rate: rnd(0.95, 1.06) })) return;
     if (kind === 'carol') { // the magpie's warble: a run of liquid notes
       const base = rnd(700, 950); let at = 0;
       for (let i = 0; i < rint(5, 8); i++) { const f = base * [1, 1.5, 1.26, 1.78, 1.12, 1.68][i % 6]; osc('triangle', f * 1.08, f, at, rnd(0.12, 0.2), 0.5); osc('sine', f * 2.02, f * 1.95, at, 0.12, 0.12); at += rnd(0.13, 0.22); }

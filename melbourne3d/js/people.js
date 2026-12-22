@@ -10,11 +10,15 @@
 import * as THREE from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import { poseBikeRider, releaseBikeRider } from './bicycle-rider.js';
 import { Q } from './quality.js';
 import { WEAPON_BY_ID, buildWeaponModel } from './weapons.js';
 import { terrainHeight } from './terrain.js';
 import { holdGun, relaxHands } from './arms.js';
 import { addCurls } from './curls.js';
+import { actFace, faceState, EXPRESSION } from './face-acting.js';
+import { setHand, applyHands, reachWith, placeProps } from './hand-poses.js';
+import { applyMocap, MOCAP_URL } from './mocap-clips.js';
 
 const BASE = new URL('../assets/people/', import.meta.url);
 
@@ -147,6 +151,56 @@ function calmSeat(clip) {
   }
 }
 
+// The captured 90 degree turns turn the hips themselves, on top of the game turning the person (twice as far round, then
+// a jump back as the clip loops). Keep the stepping and the hips' tilt; take their turning out, so the game alone turns them
+function stepOnSpot(clip) {
+  const q = new THREE.Quaternion(), twist = new THREE.Quaternion();
+  for (const t of clip.tracks) {
+    if (t.name === 'Hips.quaternion') {
+      let first = null;
+      for (let i = 0; i < t.times.length; i++) {
+        q.fromArray(t.values, i * 4);
+        twist.set(0, q.y, 0, q.w).normalize(); // (the turn about the upright)
+        first ||= twist.clone();
+        q.premultiply(twist.invert()).premultiply(first).toArray(t.values, i * 4);
+      }
+    } else if (t.name === 'Hips.position') {
+      for (let i = 1; i < t.times.length; i++) { t.values[i * 3] = t.values[0]; t.values[i * 3 + 2] = t.values[2]; }
+    }
+  }
+}
+
+// The captured landing drops the hips half a metre in a few frames, even off a small hop: hard to watch from behind.
+// Each bone goes 55% of the way from standing (the clip's last frame) into the crouch
+function softLanding(set, clip) {
+  const c = clip.clone(), q = new THREE.Quaternion(), end = new THREE.Quaternion();
+  for (const t of c.tracks) {
+    const size = t.getValueSize(), last = (t.times.length - 1) * size;
+    for (let i = 0; i < t.times.length; i++) {
+      if (size === 4) end.fromArray(t.values, last).slerp(q.fromArray(t.values, i * 4), 0.55).toArray(t.values, i * 4);
+      else for (let k = 0; k < size; k++) t.values[i * size + k] = t.values[last + k] + (t.values[i * size + k] - t.values[last + k]) * 0.55;
+    }
+  }
+  set.jump_land = c;
+}
+
+// The captured take-off and air loop throw the arms and knees wide, a star jump from behind. Each bone comes most of the way back
+// towards standing (the landing's last frame); the body layer then tucks the knees straight ahead (bodyLayer airK)
+function calmJump(set, ual) {
+  const stand = new Map(ual.jump_land.tracks.map((t) => [t.name, t.values.slice(-t.getValueSize())]));
+  const q = new THREE.Quaternion(), to = new THREE.Quaternion();
+  for (const name of ['jump_start', 'jump_air']) {
+    if (!ual[name]) continue;
+    const c = ual[name].clone();
+    for (const t of c.tracks) {
+      const s = stand.get(t.name);
+      if (!s || t.getValueSize() !== 4) continue;
+      for (let i = 0; i < t.times.length; i++) to.fromArray(s).slerp(q.fromArray(t.values, i * 4), 0.3).toArray(t.values, i * 4);
+    }
+    set[name] = c;
+  }
+}
+
 export function createCast({ scene, controllerManager }) {
   const loader = new GLTFLoader();
   const templates = new Map(); // id → glTF scene
@@ -192,6 +246,9 @@ export function createCast({ scene, controllerManager }) {
     c.resetDuration();
     return c;
   }
+  // the recorded walk and standing idle (js/mocap-clips.js), or null if the file isn't there
+  let mocapLoad = null;
+  const loadMocap = () => mocapLoad || (mocapLoad = fetch(MOCAP_URL).then((r) => r.json()).catch((e) => { console.warn('[people] no recorded walk', e); return null; }));
   const loading = new Map();
   function loadPerson(id) {
     if (!loading.has(id)) {
@@ -201,9 +258,12 @@ export function createCast({ scene, controllerManager }) {
         if (ara && g.animations.length) {
           const byName = Object.fromEntries(g.animations.map((c) => [c.name, c]));
           if (byName['Sit idle (chair)']) calmSeat(byName['Sit idle (chair)']);
+          for (const n of ['Turn left 90°', 'Turn right 90°']) if (byName[n]) stepOnSpot(byName[n]);
           ownClips.set(id, Object.fromEntries(Object.entries(ARA_CLIPS).filter(([, n]) => byName[n]).map(([k, n]) => [k, byName[n]])));
+          const walk = applyMocap(ownClips.get(id), await loadMocap()); // (the walk and idle the whole Ara cast shares)
+          if (walk) { ARA_GAIT.walk = walk.stride / walk.duration; ARA_PHASE.walk = 0; WALK_STRIDE = walk.stride; }
           const ual = await loadUal(); // (the others borrow the player's, so the player's set has them all before they're copied)
-          if (ual) Object.assign(ownClips.get(id), ual);
+          if (ual) { Object.assign(ownClips.get(id), ual); if (ual.jump_land) { calmJump(ownClips.get(id), ual); softLanding(ownClips.get(id), ual.jump_land); } }
           const talk = await loadTalk();
           if (talk) {
             const mine = ownClips.get(id);
@@ -370,20 +430,40 @@ export function createCast({ scene, controllerManager }) {
     const again = a.logical === name; // (a gesture still being asked for after it ended stays at its last frame, no restart)
     a.logical = name;
     if (!act) return;
-    if (a.cur !== act || ONCE.has(name) && clock >= a.onceUntil && !again) {
-      act.reset();
-      act.enabled = true;
-      act.setEffectiveWeight(1);
-      // idles and talk start somewhere in their first half, so a crowd doesn't move in step (and there's time before
-      // the next change)
-      if (!oneShot(name) && !['walk', 'run', 'sprint', 'jump_air'].includes(name)) act.time = Math.random() * act.getClip().duration * 0.5;
-      act.play();
-      if (a.cur && a.cur !== act) act.crossFadeFrom(a.cur, fade, false);
+    const replay = ONCE.has(name) && clock >= a.onceUntil && !again;
+    if (a.cur !== act || replay) {
+      // the change is a blend by weights (stepBlend): whatever still shows keeps playing from where it is and fades from the
+      // share it has now. (Resetting it, or fading "from full" one that was only half in, made the body jump)
+      const b = a.blend || (a.blend = new Map());
+      if (!b.has(act) || replay || oneShot(name)) {
+        act.reset();
+        // idles and talk start somewhere in their first half, so a crowd doesn't move in step (and there's time before
+        // the next change)
+        if (!oneShot(name) && !['walk', 'run', 'sprint', 'jump_air'].includes(name)) act.time = Math.random() * act.getClip().duration * 0.5;
+        act.enabled = true;
+        act.play();
+        if (!b.has(act)) b.set(act, b.size ? 0 : 1);
+        act.weight = b.size > 1 ? 0 : 1;
+      }
+      a.fadeRate = 1 / Math.max(fade, 0.14);
       a.cur = act;
       if (ONCE.has(name)) a.onceUntil = clock + act.getClip().duration / timeScale - fade;
     }
     // the playback rate eases towards the wanted one (a sudden change makes the feet skip)
     act.timeScale = a.cur === act && act.timeScale > 0 ? act.timeScale + (timeScale - act.timeScale) * 0.12 : timeScale;
+  }
+  /** Moves every clip's share towards the current one's (all of them together still make one whole pose) */
+  function stepBlend(a, dt) {
+    const b = a.blend;
+    if (!b) return;
+    let sum = 0;
+    for (const [act, was] of b) {
+      const w = act === a.cur ? Math.min(1, was + dt * a.fadeRate) : was - dt * a.fadeRate;
+      if (w <= 0 && act !== a.cur) { act.stop(); b.delete(act); continue; }
+      b.set(act, w);
+      sum += smoothK(w);
+    }
+    for (const [act, w] of b) { act.enabled = true; act.weight = sum > 1e-4 ? smoothK(w) / sum : 1; }
   }
   /** Is this gesture or clip there (the story set loads after the basics)? */
   const has = (a, name) => !!(a.acts[name] || a.set[name]);
@@ -405,7 +485,8 @@ export function createCast({ scene, controllerManager }) {
   // Locomotion for the Ara bodies: the walk and the run clips play together, in step (same foot forward at the same moment), blended by
   // the real ground speed s, and the cycle rate is the speed over the blended stride length, so the planted foot stays put on the
   // ground (no skating) from a stroll up to a sprint. Standing still, the idle takes over through the usual crossfade
-  const WALK_STRIDE = ARA_GAIT.walk * 1.0667, RUN_STRIDE = ARA_GAIT.run * 0.7333;
+  let WALK_STRIDE = ARA_GAIT.walk * 1.0667; // (the recorded walk brings its own, above)
+  const RUN_STRIDE = ARA_GAIT.run * 0.7333;
   // The gaits the speed is spread over (phase-locked, one cycle clock): walk, the CMU run, the UAL jog, the UAL sprint. Each has a
   // share of the blend by speed; the cycle rate is the speed over the blended stride length
   const EXTRA = ['run', 'jog', 'sprint_ual'];
@@ -427,28 +508,30 @@ export function createCast({ scene, controllerManager }) {
     if (!L) return;
     const walk = a.acts.walk;
     const on = L.want && a.cur === walk;
+    // the gait's share of the whole pose: it fades out (and in) with the walk, so stopping or jumping from a run doesn't cut
+    const share = a.blend?.has(walk) ? walk.weight : 0;
     let sum = 0;
     if (on) walk.timeScale = L.f * walk.getClip().duration;
     const wph = walk.time / walk.getClip().duration;
     for (const k of EXTRA) {
       const act = a.acts[k];
       if (!act) continue;
-      if (!on) { L[k] = 0; if (act.isRunning()) act.stop(); continue; } // (not walking any more: the idle or whatever took over, alone)
-      L[k] += (L.w[k] - L[k]) * Math.min(1, dt * 12);
+      if (!share) { L[k] = 0; if (act.isRunning()) act.stop(); continue; }
+      if (on) L[k] += (L.w[k] - L[k]) * Math.min(1, dt * 9);
       if (L[k] > 0.004) {
         const dur = act.getClip().duration;
         if (!act.isRunning()) { act.reset(); act.enabled = true; act.play(); }
         act.time = ((wph - ARA_PHASE.walk + ARA_PHASE[k] + 1) % 1) * dur; // (in step with the walk: the same foot forward at the same moment)
         act.timeScale = L.f * dur;
         act.enabled = true;
-        act.weight = L[k];
+        act.weight = L[k] * share;
         sum += L[k];
       } else if (act.isRunning()) act.stop();
     }
-    if (a.cur === walk) walk.weight = Math.max(0.001, 1 - sum * 0.999);
+    if (share) walk.weight = share * Math.max(0.001, 1 - sum * 0.999);
     L.want = 0;
   }
-  const tickActor = (a, dt) => { stepLoco(a, dt); a.mixer.update(dt); };
+  const tickActor = (a, dt) => { stepBlend(a, dt); stepLoco(a, dt); a.mixer.update(dt * gestureRate(a, dt)); };
   const wrapPi = (d) => Math.atan2(Math.sin(d), Math.cos(d));
   const TURN_RATE = 7; // rad/s, as the crowd's walkers (js/pedestrians.js GAIT.walkTurnRate)
   function place(a, x, y, z, heading, dt, ease = true) {
@@ -506,7 +589,7 @@ export function createCast({ scene, controllerManager }) {
     a.heading = p.castHeading ?? 0;
     a.fall = p.dead ? 1 : 0;
     a.fresh = true; // the first pose snaps to the person's heading (no spin round from wherever the actor last faced)
-    a.cur = null;
+    a.cur = null; a.blend = null; a.loco = null;
     a.mixer.stopAllAction();
     p.actor = a;
     holders.add(p);
@@ -693,60 +776,36 @@ export function createCast({ scene, controllerManager }) {
     if (k.headTwist) { swing(a, S.Neck, AX.up, k.headTwist * 0.45); swing(a, S.Head, AX.up, k.headTwist * 0.55); } // (the head turned back to the aim over a bladed torso)
   }
 
-  // A face that lives (Ara characters' blend shapes): a blink every 2-6 s, the lids closing and opening over 0.16 s, on top
-  // of whatever the clip does with the face
-  let voiceLevel = 0; // the story voices' loudness (main.js passes it each frame)
-  // A street conversation (js/street-talk.js) marks whoever is speaking (a.forceTalk): their voice may be the browser's, which
-  // gives no loudness, so the mouth follows a made-up level instead, syllables of 70-170 ms with short closes between them
-  function synthLevel(a, dt) {
-    a.synT = (a.synT || 0) - dt;
-    if (a.synT <= 0) { a.synT = 0.07 + Math.random() * 0.1; a.synV = Math.random() < 0.2 ? 0.04 : 0.3 + Math.random() * 0.45; }
-    return a.synV;
-  }
-  // The Rocketbox people have no face blend shapes but do have face bones: the jaw drops with the level, the lips part with it, and the
-  // lids close for a blink (each from the pose it holds at rest, so nothing builds up from frame to frame)
-  const _jq = new THREE.Quaternion(), _jx = new THREE.Vector3(0, 0, 1);
-  function boneFace(a, dt, level) {
-    const F = a.faceBones || (a.faceBones = { jaw: a.root.getObjectByName('Bip01_MJaw'), lip: a.root.getObjectByName('Bip01_MBottomLip'),
-      lids: ['Bip01_LEyeBlinkTop', 'Bip01_REyeBlinkTop'].map((n) => a.root.getObjectByName(n)).filter(Boolean) });
-    if (!F.jaw) return;
-    if (!F.rest) F.rest = new Map([F.jaw, F.lip, ...F.lids].filter(Boolean).map((b) => [b, b.quaternion.clone()]));
-    a.mouth = (a.mouth || 0) + (level - (a.mouth || 0)) * Math.min(1, dt * 18);
-    a.blinkAt -= dt;
-    if (a.blinkAt <= 0 && a.blinkT < 0) { a.blinkT = 0; a.blinkAt = 2 + Math.random() * 4; }
-    let v = 0;
-    if (a.blinkT >= 0) { v = a.blinkT === 0 ? 1 : Math.sin(Math.min(1, a.blinkT / 0.16) * Math.PI); a.blinkT += dt; if (a.blinkT >= 0.16) a.blinkT = -1; }
-    F.jaw.quaternion.copy(F.rest.get(F.jaw)).multiply(_jq.setFromAxisAngle(_jx, JAW_SIGN * a.mouth * 0.32));
-    if (F.lip) F.lip.quaternion.copy(F.rest.get(F.lip)).multiply(_jq.setFromAxisAngle(_jx, JAW_SIGN * a.mouth * 0.15));
-    for (const l of F.lids) l.quaternion.copy(F.rest.get(l)).multiply(_jq.setFromAxisAngle(_jx, LID_SIGN * v * 0.45));
-  }
-  let JAW_SIGN = 1, LID_SIGN = 1; // (the bones' local axes: set by eye from close-ups; tuneable from the console)
+  // Faces: the mouth says the words of the line being spoken, with the expression, brows, blinks and nods that go with it
+  // (js/face-acting.js, js/lipsync.js). `utter` is that line (js/voice-manager.js `utterance`), handed over by main.js each frame
+  let utter = null, eyeAt = null; // (eyeAt: where the camera is: a face too far off to see only blinks)
+  const _fp = new THREE.Vector3();
   function faceLife(a, dt, speaks = true) {
-    const forced = !!a.forceTalk && /^(sit_)?talk/.test(a.logical || '');
-    const level = forced ? synthLevel(a, dt) : voiceLevel;
-    if (!a.faces || !a.faces.length) { if (!a.ara && a.faceAlive) boneFace(a, dt, forced ? level : 0); return; } // (only those a street scene has spoken through)
-    // talking (their line playing): the jaw and lips follow the voice's loudness, the mouth shape changing every
-    // ~0.1 s between open vowels and closed consonants
-    const talking = (speaks || forced) && /^(sit_)?talk/.test(a.logical || '') && level > 0.02;
-    const want = talking ? Math.min(1, level * 1.6) : 0;
-    a.mouth = (a.mouth || 0) + (want - (a.mouth || 0)) * Math.min(1, dt * 18);
-    a.shapeT = (a.shapeT || 0) - dt;
-    if (a.shapeT <= 0) { a.shapeT = 0.08 + Math.random() * 0.07; a.shape = ['viseme_aa', 'viseme_O', 'viseme_E', 'viseme_I', 'viseme_U', 'viseme_PP', 'viseme_FF', 'viseme_DD'][Math.floor(Math.random() * 8)]; }
-    a.blinkAt -= dt;
-    if (a.blinkAt <= 0 && a.blinkT < 0) { a.blinkT = 0; a.blinkAt = 2 + Math.random() * 4; }
-    let v = 0;
-    // (the first frame of a blink always shuts the lids, so a slow frame rate never skips it)
-    if (a.blinkT >= 0) { v = a.blinkT === 0 ? 1 : Math.sin(Math.min(1, a.blinkT / 0.16) * Math.PI); a.blinkT += dt; if (a.blinkT >= 0.16) a.blinkT = -1; }
-    for (const o of a.faces) {
-      const d = o.morphTargetDictionary, w = o.morphTargetInfluences;
-      for (const k of ['eyeBlinkLeft', 'eyeBlinkRight']) if (d[k] !== undefined) w[d[k]] = Math.max(w[d[k]], v);
-      if (a.mouth > 0.01 || a.mouthWas) {
-        for (const k in d) if (k.startsWith('viseme_')) w[d[k]] = 0;
-        if (d.jawOpen !== undefined) w[d.jawOpen] = a.mouth * 0.45;
-        if (a.shape && d[a.shape] !== undefined) w[d[a.shape]] = a.mouth * 0.8;
-        a.mouthWas = a.mouth > 0.01;
-      }
-    }
+    const u = utter && !utter.done ? utter : null, near = a.near = !eyeAt || a.group.getWorldPosition(_fp).distanceToSquared(eyeAt) < 1600;
+    const talks = /^(sit_)?talk/.test(a.logical || '');
+    // whose line is it: a scene that marks its speaker (forceTalk) knows best; else the name the voice came with
+    const mine = !!u && (a.forceTalk ? (u.who === 'You') === (a.cname === 'You') : u.who ? u.who === a.cname : speaks && talks);
+    if (a.fx) a.fx.want = a.wantFace || null;
+    actFace(a, dt, { u, speaks: mine, hears: !!u && !mine && !!convo && !!a.cname && convoActors.has(a.cname), mood: convo && convo.speaker === a.cname ? convo.mood : null, near });
+  }
+  // Hands (js/hand-poses.js), last of all: the fingers' poses, the arms that reach for something, and what the fingers hold
+  const _talk = [0, 0];
+  function hands(a, dt, reach = null) {
+    if (a.near === false && !reach && !a.handPose?.R.prop && !a.handPose?.L.prop) return; // (nobody sees fingers from there)
+    const talks = /^(sit_)?talk/.test(a.logical || '');
+    a.handTalk = (a.handTalk || 0) + ((talks ? (utter ? a.fx?.gest || 0 : 0.6) : 0) - (a.handTalk || 0)) * Math.min(1, dt * 6);
+    _talk[0] = _talk[1] = Math.min(1, a.handTalk);
+    if ((a.phoneW || 0) > 0.3 && !a.handPose?.R.pose) { setHand(a, 'right', 'phone'); a.phoneHand = true; } else if (a.phoneHand && (a.phoneW || 0) <= 0.3) { a.phoneHand = false; setHand(a, 'right', null); }
+    applyHands(a, dt, { talk: _talk });
+    if (reach) { a.group.updateMatrixWorld(true); for (const r of [].concat(reach)) if (r.w > 0.01) reachWith(a, r, Math.min(1, r.w), (t, w) => reachArm(a, t, w)); }
+    placeProps(a);
+  }
+  // How fast the talking clip runs: the hands start on a stressed word and settle after it, so the capture never goes round and round
+  function gestureRate(a, dt) {
+    if (!/^(sit_)?talk/.test(a.logical || '')) { a.gestK = 1; return 1; }
+    const want = !utter ? 1 : a.ara ? 0.1 + 1.1 * (a.fx?.gest || 0) : 0.4 + 0.7 * (a.fx?.gest || 0);
+    a.gestK = (a.gestK ?? 1) + (want - (a.gestK ?? 1)) * (1 - Math.exp(-dt * (utter ? 8 : 1)));
+    return a.gestK;
   }
   // ---------------------------------------------------------------------------------------------------------------
   // Conversations (a cut scene's lines, set each frame by js/missions.js through setConversation): everyone in the scene looks at
@@ -765,11 +824,11 @@ export function createCast({ scene, controllerManager }) {
   const TALK_BONES = ['Spine1', 'Spine2', 'LeftShoulder', 'RightShoulder', 'LeftArm', 'RightArm', 'LeftForeArm', 'RightForeArm', 'LeftHand', 'RightHand'];
   const hash1 = (s) => { let h = 7; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 9973; return h / 9973; };
   // the Talk clip's average rotation of each upper-body bone (what its gestures swing about)
-  function talkMean(a) {
-    if (a.tm !== undefined) return a.tm;
-    a.tm = null;
-    const clip = a.ara && a.set.talk;
+  function talkMean(a, clip = a.ara && a.cur && a.cur.getClip()) {
     if (!clip) return null;
+    const all = a.tms || (a.tms = new Map());
+    if (all.has(clip)) return all.get(clip);
+    all.set(clip, null);
     const m = new Map();
     for (const t of clip.tracks) {
       const mm = /^(.+)\.quaternion$/.exec(t.name);
@@ -785,10 +844,10 @@ export function createCast({ scene, controllerManager }) {
       }
       m.set(bone, new THREE.Quaternion(x, y, z, w).normalize());
     }
-    a.tm = m.size ? m : null;
-    return a.tm;
+    if (m.size) all.set(clip, m);
+    return all.get(clip);
   }
-  const _cq = new THREE.Quaternion(), _cv = new THREE.Vector3(), _cL = new THREE.Vector3(), _cF = new THREE.Vector3();
+  const _cm = new THREE.Quaternion(), _cq = new THREE.Quaternion(), _cv = new THREE.Vector3(), _cL = new THREE.Vector3(), _cF = new THREE.Vector3();
   /** Run after the actor's mixer update. `own`: nothing else layers this actor's bones this frame (the story people, the extras) */
   function convoLayer(a, dt, own) {
     if (!a.cname || dt <= 0) return;
@@ -800,13 +859,19 @@ export function createCast({ scene, controllerManager }) {
     if (!live && g.w < 0.01 && Math.abs(g.amp - 1) < 0.015 && Math.abs(g.lean) < 0.004 && g.nod < 0 && Math.abs(g.roll) < 0.002 && g.shrug < 0.01) { g.w = 0; return; }
     if (own) unlayer(a);
     const speaker = live && convo.speaker === a.cname;
-    const style = speaker && /^talk/.test(a.logical || '') ? TALK_STYLE[convo.mood] || TALK_STYLE[a.logical] : null;
+    const style = speaker && /^(sit_)?talk/.test(a.logical || '') ? TALK_STYLE[convo.mood] || TALK_STYLE[a.logical] : null;
     // body: the talk clip's gestures scaled about their average (the arms and spine), and the lean
-    g.amp += ((style ? style.amp : 1) - g.amp) * Math.min(1, dt * 5);
+    const fx = a.fx, busy = fx && utter ? 0.3 + 0.7 * fx.gest : 1; // (between the beats of a line the hands settle: js/face-acting.js)
+    g.amp += ((style ? style.amp * busy : 1) - g.amp) * Math.min(1, dt * 5);
     g.lean += ((style ? style.lean : 0) - g.lean) * Math.min(1, dt * 4);
-    const tm = Math.abs(g.amp - 1) > 0.015 && /^talk/.test(a.logical || '') ? talkMean(a) : null;
+    const tm = Math.abs(g.amp - 1) > 0.015 && /^(sit_)?talk/.test(a.logical || '') ? talkMean(a) : null;
+    // and between the beats they sink most of the way to where they are when listening (lap, sides), to rise again on the next one
+    const down = tm && speaker && fx && utter ? 0.8 * (1 - fx.gest) : 0;
+    g.down = (g.down || 0) + (down - (g.down || 0)) * (1 - Math.exp(-dt * (down > (g.down || 0) ? 2.2 : 6)));
+    const low = tm && g.down > 0.01 ? talkMean(a, /^sit/.test(a.logical) ? a.set.sit_listen || a.set.sit : a.set.idle) : null;
     if (tm) {
-      for (const [bone, mean] of tm) {
+      for (const [bone, mean0] of tm) {
+        const lo = low && /Arm/.test(bone.name) ? low.get(bone) : null, mean = lo ? _cm.copy(mean0).slerp(lo, g.down) : mean0;
         const rec = layerRec(a, bone);
         _cq.copy(bone.quaternion);
         bone.quaternion.copy(mean).slerp(_cq, g.amp);
@@ -845,7 +910,9 @@ export function createCast({ scene, controllerManager }) {
     }
     g.sT -= dt;
     if (g.sT <= 0) { g.sT = 0.35 + Math.random() * 1.4; g.sx = (Math.random() - 0.5) * 0.1; g.sy = (Math.random() - 0.5) * 0.06; }
-    const tyaw = dy + g.gl * g.glS * 0.55, tpit = dp - g.gl * 0.2;
+    // (a speaker's eyes drift off while they find the next words, and come back as they say them)
+    g.away = (g.away || 0) + ((speaker && fx ? fx.look : 0) - (g.away || 0)) * (1 - Math.exp(-dt * 14));
+    const tyaw = dy + g.gl * g.glS * 0.55 + g.away * (g.seed > 0.5 ? 0.3 : -0.3), tpit = dp - g.gl * 0.2 - g.away * 0.13;
     const headYaw = THREE.MathUtils.clamp(tyaw * 0.7, -0.85, 0.85), headPit = THREE.MathUtils.clamp(tpit * 0.6, -0.3, 0.3);
     g.hy += (headYaw - g.hy) * (1 - Math.exp(-dt * 9)); // the head settles in ~0.25 s; the eyes lead it
     g.hp += (headPit - g.hp) * (1 - Math.exp(-dt * 9));
@@ -864,19 +931,25 @@ export function createCast({ scene, controllerManager }) {
       }
       if (convo.question) roll = (0.07 + g.seed * 0.05) * (g.seed > 0.5 ? 1 : -1) * Math.min(1, convo.lineT / 1.2);
     } else if (!live) g.nod = -1;
-    g.roll += (roll - g.roll) * Math.min(1, dt * 4);
+    if (fx) nod += fx.nod - (fx.lift || 0); // (a dip on the stressed words)
+    g.roll += (roll + (fx ? fx.roll : 0) - g.roll) * Math.min(1, dt * 4);
     // a shrug where there is no clip for it: the shoulders up, the head tilted, a beat after the line begins
     const shT = speaker && convo.mood === 'shrug' && !a.set.shrug ? Math.sin(Math.PI * THREE.MathUtils.clamp((convo.lineT - 0.25) / 0.9, 0, 1)) : 0;
     g.shrug += (shT - g.shrug) * Math.min(1, dt * 12);
     const w = g.w;
     swing(a, S.Neck, _cF, g.roll * 0.4 + g.shrug * 0.03); swing(a, S.Head, _cF, g.roll * 0.6 + g.shrug * 0.05);
-    swing(a, S.Neck, AX.up, g.hy * w * 0.4); swing(a, S.Head, AX.up, g.hy * w * 0.6);
+    const ft = fx ? fx.turn : 0;
+    swing(a, S.Neck, AX.up, g.hy * w * 0.4 + ft * 0.4); swing(a, S.Head, AX.up, g.hy * w * 0.6 + ft * 0.6);
     swing(a, S.Neck, _cL, -g.hp * w * 0.4 + nod * 0.4 + g.shrug * 0.05); swing(a, S.Head, _cL, -g.hp * w * 0.6 + nod * 0.6 + g.shrug * 0.08);
+    if (fx && fx.breath > 0.01 && own) { // (the chest and shoulders fill before a phrase)
+      swing(a, S.Spine2, _cL, -0.02 * fx.breath); swing(a, S.Neck, _cL, 0.015 * fx.breath);
+      swing(a, S.LeftShoulder, _cF, -0.03 * fx.breath); swing(a, S.RightShoulder, _cF, 0.03 * fx.breath);
+    }
     if (g.shrug > 0.01) {
       swing(a, S.LeftShoulder, _cF, -g.shrug * 0.22); swing(a, S.RightShoulder, _cF, g.shrug * 0.22);
       swing(a, S.LeftArm, _cF, g.shrug * 0.06); swing(a, S.RightArm, _cF, -g.shrug * 0.06);
     }
-    if (a.eyes === undefined) a.eyes = ['LeftEye', 'RightEye'].map((n) => a.root.getObjectByName(n)).filter(Boolean);
+    if (a.eyes === undefined) a.eyes = ['LeftEye', 'RightEye'].map((n) => a.root.getObjectByName(n) || a.root.getObjectByName(n === 'LeftEye' ? 'Bip01_LEye' : 'Bip01_REye')).filter(Boolean);
     for (const e of a.eyes) { swing(a, e, AX.up, g.ey * w + g.sx); swing(a, e, _cL, -g.ep * w - g.sy); }
     // where this head is now (the others look at it next frame)
     a.group.updateMatrixWorld(true);
@@ -959,6 +1032,28 @@ export function createCast({ scene, controllerManager }) {
   //  - the long guns: held at the shoulder (stock in, muzzle along the aim) when aimed, across the chest muzzle down when
   //    not; both hands are solved to it (the right to the grip, the left to the fore-end)
   //  - fists: a punch is the arm solved out in front over the swing; aimed, both fists up
+  const armBones = (a) => a.armBones || (a.armBones = ['Left', 'Right'].flatMap((S) => ['Shoulder', 'Arm', 'ForeArm', 'Hand'].map((n) => a.root.getObjectByName(S + n))).filter(Boolean));
+  /** After the arm work of a frame (a gun hold, a reach, a scratch): while there is some, remember where the arms are; when
+   * it stops all at once (the gun put away, a scratch cut short by moving off), they come from there over a quarter of a second */
+  function easeArms(a, busy, dt) {
+    const held = a.armHeld || (a.armHeld = new Map());
+    if (busy) {
+      for (const b of armBones(a)) (held.get(b) || held.set(b, b.quaternion.clone()).get(b)).copy(b.quaternion);
+      a.armLetGo = 1;
+      return;
+    }
+    if (!(a.armLetGo > 0)) return;
+    a.armLetGo -= dt / 0.25;
+    const k = smoothK(Math.max(0, a.armLetGo));
+    for (const b of armBones(a)) {
+      const q = held.get(b);
+      if (!q) continue;
+      const rec = layerRec(a, b);
+      b.quaternion.slerp(q, k);
+      rec.post = (rec.post || new THREE.Quaternion()).copy(b.quaternion);
+    }
+  }
+
   function poseGun(a, gs, dt) {
     hideGuns(gs);
     gs.t = (gs.t || 0) + dt;
@@ -1064,9 +1159,7 @@ export function createCast({ scene, controllerManager }) {
     act.enabled = true;
     act.weight = k / (1 - k);
   }
-  // The player on their bike (cyclist mode): their own character on the saddle, hands on the grips, feet on the
-  // pedals (two-bone legs solved onto them each frame), the bike's helmet on their head
-  const _bw = new THREE.Vector3(), _bq = new THREE.Quaternion(), _bh = new THREE.Vector3();
+  // A leg solved on to a point, knee forward (the foot IK below)
   function legTo(a, left, T, fwd) {
     const U = a.root.getObjectByName(left ? 'LeftUpLeg' : 'RightUpLeg'), K = a.root.getObjectByName(left ? 'LeftLeg' : 'RightLeg'), F = a.root.getObjectByName(left ? 'LeftFoot' : 'RightFoot');
     if (!U || !K || !F) return;
@@ -1123,46 +1216,16 @@ export function createCast({ scene, controllerManager }) {
       for (const [b, rec] of recs) rec.post = (rec.post || new THREE.Quaternion()).copy(b.quaternion);
     });
   }
+  // The player on their bike (cyclist mode): their own character, posed by js/bicycle-rider.js
   function rideBike(a, bike, dt) {
-    const piv = bike.leanPivot, fr = bike.bikeFrame;
-    play(a, has(a, 'sit') ? 'sit' : 'idle');
-    tickActor(a, dt);
-    // the hips' height above the feet in the seated clip, measured once standing at the origin
-    if (a.bikeHipH === undefined) {
-      a.group.position.set(0, 0, 0); a.group.rotation.set(0, 0, 0); a.group.updateMatrixWorld(true);
-      const hips = a.root.getObjectByName('Hips') || a.root.getObjectByName('Bip01_Pelvis');
-      const hp = hips ? hips.getWorldPosition(new THREE.Vector3()) : new THREE.Vector3(0, 0.5, 0);
-      a.bikeHipH = hp.y; a.bikeHipZ = hp.z;
-    }
-    piv.updateMatrixWorld(true);
-    piv.getWorldQuaternion(_bq);
-    a.group.quaternion.copy(_bq);
-    _bw.set(0, fr.seat.y + 0.1 - a.bikeHipH, fr.seat.z - a.bikeHipZ + 0.03);
-    a.group.position.copy(piv.localToWorld(_bw));
-    a.heading = bike.heading;
-    a.vh = bike.heading;
-    a.group.visible = true;
-    a.group.updateMatrixWorld(true);
-    // a lean towards the bars
-    const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(_bq);
-    for (const i of [0, 1]) {
-      const g = piv.localToWorld(new THREE.Vector3(i === 0 ? fr.gripHalf : -fr.gripHalf, fr.bars.y + 0.02, fr.bars.z - 0.02));
-      reachArm(a, { x: g.x, y: g.y, z: g.z, left: i === 0 }, 1);
-    }
-    for (const pd of bike.pedals || []) {
-      const w = pd.getWorldPosition(new THREE.Vector3());
-      const local = piv.worldToLocal(w.clone());
-      w.y += 0.06; // the sole on the pedal, not the ankle in it
-      legTo(a, local.x > 0, w, fwd);
-    }
-    // the helmet on their head
-    const head = a.root.getObjectByName('Head');
-    if (head && bike.helmet) {
-      head.getWorldPosition(_bh);
-      head.getWorldQuaternion(bike.helmet.quaternion);
-      bike.helmet.position.set(0, 0.075, 0.0).applyQuaternion(bike.helmet.quaternion).add(_bh);
-      bike.helmet.visible = true;
-    }
+    play(a, has(a, 'idle') ? 'idle' : 'sit', 1, 0);
+    tickActor(a, a.onBike ? dt : 1); // (the first frame: any fade finished, so the base pose is the standing one)
+    a.onBike = true;
+    a.heading = a.vh = bike.heading;
+    poseBikeRider(a, bike, { pov: window.__city?.cameraSystem?.activePresetId === 'pov' });
+    // the fingers closed round the grips (js/hand-poses.js; posePlayer lets go of them once off)
+    if (!a.handPose?.R.pose) { setHand(a, 'right', 'wheel'); setHand(a, 'left', 'wheel'); a.barHands = true; }
+    applyHands(a, dt);
     faceLife(a, dt, false);
     bike.castModel = true;
   }
@@ -1180,7 +1243,9 @@ export function createCast({ scene, controllerManager }) {
       play(a, has(a, playerSeatAnim) ? playerSeatAnim : has(a, 'sit') ? 'sit' : 'idle');
       place(a, s.x, s.y, s.z, s.heading, dt, false);
       tickActor(a, dt);
+      convoLayer(a, dt, true);
       faceLife(a, dt);
+      hands(a, dt);
       return;
     }
     if (playerPose && controllerManager.activeMode === 'person') {
@@ -1196,19 +1261,26 @@ export function createCast({ scene, controllerManager }) {
       if (a.dead) a.fall = 0;
       if (o.speed != null) gait(a, o.speed, 'idle'); // (walked by a sequence: the gait at that speed, feet planted)
       else play(a, has(a, o.anim) ? o.anim : 'idle', o.timeScale || 1, o.fade ?? 0.3);
-      a.vh = o.heading;
-      place(a, o.x, o.y, o.z, o.heading, dt, false);
+      // (the sequence may turn them at once; the body comes round over a few frames)
+      a.poseH ??= a.heading;
+      a.poseH += THREE.MathUtils.clamp(wrapPi(o.heading - a.poseH) * Math.min(1, dt * 20), -9 * dt, 9 * dt);
+      a.vh = a.poseH;
+      place(a, o.x, o.y, o.z, a.poseH, dt, false);
       tickActor(a, dt);
       if (o.mantle || a.poseMantle) bodyLayer(a, { mantle: o.mantle || null }); // (sliding over a bonnet; once more after it, to put the bones back)
       a.poseMantle = !!o.mantle;
       faceLife(a, dt);
       a.group.updateMatrixWorld(true);
-      for (const r of [].concat(o.reach || [])) if (r.w > 0.01) reachArm(a, r, Math.min(1, r.w)); // (one hand, or both)
+      hands(a, dt, o.reach || null); // (one hand, or both)
+      easeArms(a, [].concat(o.reach || []).some((r) => r.w > 0.5), dt);
       hideGuns(weapon); // (the gun is away while both hands are busy)
       return;
     }
+    if (playerActor.barHands && controllerManager.activeMode !== 'cyclist') { playerActor.barHands = false; setHand(playerActor, 'right', null); setHand(playerActor, 'left', null); }
+    playerActor.poseH = undefined;
     const bike = controllerManager.entities.cyclist;
     if (bike) bike.castModel = false;
+    if (playerActor.onBike && controllerManager.activeMode !== 'cyclist') { releaseBikeRider(playerActor); playerActor.onBike = false; }
     if (controllerManager.activeMode === 'cyclist' && bike?.leanPivot && bike.bikeFrame) {
       rideBike(playerActor, bike, dt);
       p.castModel = false;
@@ -1216,6 +1288,9 @@ export function createCast({ scene, controllerManager }) {
       return;
     }
     if (controllerManager.activeMode !== 'person') {
+      // (out of sight: they start afresh when they're back, not fading from whatever they were doing before)
+      const x = playerActor;
+      if (x.cur) { x.mixer.stopAllAction(); x.cur = null; x.blend = null; x.loco = null; x.vs = 0; x.vhV = 0; x.vh = undefined; }
       playerActor.group.visible = false;
       p.castModel = false;
       hideGuns(weapon);
@@ -1250,6 +1325,7 @@ export function createCast({ scene, controllerManager }) {
     }
     a.wasAir = airborne;
     a.land = Math.max(0, (a.land || 0) - dt * 3.4);
+    a.landS = (a.landS || 0) + (a.land - (a.landS || 0)) * Math.min(1, dt * 18); // (the knees give over a few frames, not in one)
     a.airK = (a.airK || 0) + ((airborne ? 1 : 0) - (a.airK || 0)) * Math.min(1, dt * (airborne ? 16 : 10));
     // the body's heading: the controller swings it round at once; standing still it follows at a walking turn's pace, stepping
     // round (the turn clips) with the shoulders leading, not sliding round on the idle
@@ -1270,7 +1346,14 @@ export function createCast({ scene, controllerManager }) {
       legWant = a.step === 'fwd' ? THREE.MathUtils.clamp(rel, -1.05, 1.05) : a.step === 'back' ? THREE.MathUtils.clamp(wrapPi(rel - Math.PI), -0.8, 0.8) : 0;
     } else a.step = null;
     a.legOff = (a.legOff || 0) + (legWant - (a.legOff || 0)) * (1 - Math.exp(-dt * 11));
-    a.vh += THREE.MathUtils.clamp(resid, -rate * dt, rate * dt);
+    if (gunUp) { a.vh += THREE.MathUtils.clamp(resid, -rate * dt, rate * dt); a.vhV = 0; } // (with the aim, no lag)
+    else {
+      // a turn gathers pace and settles, rather than starting and stopping dead like a turntable (only the body's look: the
+      // controller's heading, the way they go, is unchanged)
+      const want = THREE.MathUtils.clamp(resid * (loose ? 7 : 13), -(loose ? 5 : 10), loose ? 5 : 10);
+      a.vhV = (a.vhV || 0) + (want - (a.vhV || 0)) * Math.min(1, dt * (loose ? 12 : 18));
+      a.vh += a.vhV * dt;
+    }
     a.lastHeading = p.heading;
     const turning = loose && Math.abs(resid) > 0.1 && has(a, 'turn_left');
     a.turnT = turning ? 0.2 : Math.max(0, a.turnT - dt);
@@ -1330,7 +1413,7 @@ export function createCast({ scene, controllerManager }) {
       fwd: runLean * (1 - 0.6 * gs.raise) - pitchUp * 0.55 - (gun ? (gs.recoil || 0) * rec.torso : 0) - fl * 0.3 + punchW * 0.08 + (turning ? 0 : 0),
       head: -pitchUp * 0.5 - fl * 0.35,
       twist: (turning ? THREE.MathUtils.clamp(resid * 0.4, -0.5, 0.5) : 0) - blade + (punchW ? (gs.punchLeft ? -1 : 1) * punchW * (gs.punchLeft ? 0.25 : 0.55) : 0) + fl * (a.flinchSide || 1) * 0.28,
-      headTwist: (STANCE[gs.shownId] || 0) * gs.raise * 0.8 * (gun ? 1 : 0), bank, protract: a.acts.jog ? runW * 0.15 * (1 - gs.raise) : 0, airK: a.jumpClips || p.move ? 0 : a.airK, vy: p.verticalVel, mantle: p.move ? { kind: p.move.kind, t: p.move.t, over: p.move.over } : null, land: a.jumpClips && a.landT > 0 ? 0 : a.land, crouch: a.land * 0.1 + fl * 0.03 + (a.airK > 0.1 ? 0.03 * a.airK : 0)
+      headTwist: (STANCE[gs.shownId] || 0) * gs.raise * 0.8 * (gun ? 1 : 0) + (gs.raise > 0.1 ? 0 : THREE.MathUtils.clamp(resid * 0.45, -0.55, 0.55)), bank, protract: a.acts.jog ? runW * 0.15 * (1 - gs.raise) : 0, airK: p.move ? 0 : a.airK * (a.jumpClips ? 0.7 : 1), vy: p.verticalVel, mantle: p.move ? { kind: p.move.kind, t: p.move.t, over: p.move.over } : null, land: a.jumpClips && a.landT > 0 ? 0 : a.landS, crouch: a.landS * 0.1 + fl * 0.03 + (a.airK > 0.1 ? 0.03 * a.airK : 0)
     });
     groundFeet(a, dt, 1 - a.airK);
     convoLayer(a, dt, false);
@@ -1338,11 +1421,12 @@ export function createCast({ scene, controllerManager }) {
     poseGun(a, weapon, dt);
     if (!playerReach && standing && !playerAction && !p.move && !gs.aiming && !(gs.raise > 0.1) && !gs.reloading) scratch(a, dt); else a.itch = null;
     if (playerReach) { a.group.updateMatrixWorld(true); for (const r of playerReach) if (r.w > 0.01) reachArm(a, r, Math.min(1, r.w)); }
+    easeArms(a, !!(a.itch && a.itch.wait <= 0 && a.itch.t > 0) || !!playerReach?.some((r) => r.w > 0.5) || (gs.armed && !spec?.melee), dt);
     if (playerHidden) { a.group.visible = false; for (const g of Object.values(weapon.models)) g.visible = false; } // (seen from their own eyes)
   }
   // Standing about, they have a scratch: the backside, the back of the head, the belly, in turn. The first after a few seconds, then
-  // every eight or so. The left hand, as the right one may have a gun in it
-  const ITCH_FIRST = 4, ITCH_EVERY = 8, ITCH_TIME = 2.8;
+  // every six or so. The left hand, as the right one may have a gun in it
+  const ITCH_FIRST = 2.5, ITCH_EVERY = 6, ITCH_TIME = 3.4;
   let itchN = 0, itchHeld = null;
   const _i0 = new THREE.Vector3(), _i1 = new THREE.Vector3();
   function scratch(a, dt) {
@@ -1360,7 +1444,7 @@ export function createCast({ scene, controllerManager }) {
     const at = (spot === 1 ? head : hips).getWorldPosition(_i0);
     // [forwards, left, up] from the bone to the wrist, and the way the fingers go
     const o = spot === 0 ? [-0.17, 0.13, 0.0] : spot === 1 ? [-0.13, 0.13, 0.05] : [0.2, 0.1, 0.12];
-    const k = Math.min(1, it.t / 0.5, (ITCH_TIME - it.t) / 0.5), w = k * k * (3 - 2 * k), rub = Math.sin(it.t * 21) * 0.018 * w, rub2 = Math.cos(it.t * 21) * 0.01 * w;
+    const k = Math.min(1, it.t / 0.5, (ITCH_TIME - it.t) / 0.5), w = k * k * (3 - 2 * k), rub = Math.sin(it.t * 17) * 0.035 * w, rub2 = Math.cos(it.t * 17) * 0.018 * w;
     const from = H.getWorldPosition(_i1), tx = at.x + fx * o[0] + lx * (o[1] + rub2), ty = at.y + o[2] + rub, tz = at.z + fz * o[0] + lz * (o[1] + rub2);
     // (an arc out to the side on the way, so the hand goes round the body and not through it)
     const out = Math.sin(Math.PI * w) * 0.16;
@@ -1405,6 +1489,7 @@ export function createCast({ scene, controllerManager }) {
     groundFeet(a, dt); // (after the conversation layer, which first undoes last frame's layers)
     faceLife(a, dt);
     posePhone(a, dt || 0.016);
+    hands(a, dt || 0.016);
   }
 
   // Story characters sitting down (the café scene): at a seat { x, y, z, heading } playing a seated clip; null: gone
@@ -1418,12 +1503,13 @@ export function createCast({ scene, controllerManager }) {
     }
     const a = story[name];
     a.seat = seat;
+    a.cname = name;
     play(a, has(a, anim) ? anim : has(a, 'sit') ? 'sit' : 'idle');
     a.heading = seat.heading;
     place(a, seat.x, seat.y, seat.z, seat.heading, 0.016, false);
   }
   function animateSeated(dt) {
-    for (const a of Object.values(story)) if (a && a.seat && a.group.visible) { tickActor(a, dt); faceLife(a, dt); }
+    for (const a of Object.values(story)) if (a && a.seat && a.group.visible) { tickActor(a, dt); convoLayer(a, dt, true); faceLife(a, dt); hands(a, dt); }
   }
   // Actors for a scene (the intro's shots): key → one person (by model id) standing at a pose playing a clip; null pose:
   // gone. Called every frame while wanted (a model still loading just appears a moment later)
@@ -1726,7 +1812,7 @@ export function createCast({ scene, controllerManager }) {
     setStreetConversation(c) { streetConvo = c; convo = streetConvo || missionConvo; if (!convo) convoActors.clear(); },
     setPlayerReach(r) { playerReach = r && r.length ? r : null; },
     /** Who is speaking now ('player' or a setActor key): their mouth moves with the line (forceTalk) */
-    setSpeaking(who, on) { const a = who === 'player' ? playerActor : extras.get(who); if (a) { a.forceTalk = !!on; a.faceAlive = true; } },
+    setSpeaking(who, on) { const a = who === 'player' ? playerActor : extras.get(who); if (a) a.forceTalk = !!on; },
     /** Where a hand is: the palm's centre (a little past the wrist bone along the hand) and the hand's world rotation */
     handPos(who, left, outPos, outQuat = null) {
       const a = who === 'player' ? playerActor : extras.get(who);
@@ -1739,7 +1825,24 @@ export function createCast({ scene, controllerManager }) {
       if (outQuat) H.getWorldQuaternion(outQuat);
       return true;
     },
-    faceAxes(j, l) { JAW_SIGN = j; LID_SIGN = l; },
+    /** A face held on someone ('player', a story name or a setActor key): a name in EXPRESSION (js/face-acting.js: annoyed, angry, amused, warm,
+     *  worried, surprised, tired, cool, neutral), or null: their face follows the words again */
+    setExpression(who, name) { const a = this.actor(who); if (a) { a.wantFace = EXPRESSION[name] ? name : null; } },
+    /** Lips held some way over the words: { jaw, round, close (0..1), w } (closed on a vape, blowing out), or null */
+    setLips(who, o) { const a = this.actor(who); if (a) faceState(a).hold = o || null; },
+    /** A hand's pose: 'right' | 'left', a name in js/hand-poses.js (relaxed, open, flat, fist, point, pinch, vape, phone, wheel, cup), or null for
+     *  their own; opts: { blend (s), prop (an Object3D carried in the grip, its +y along it), lean (rad), grip (m up the prop) }. Kept until changed.
+     *  A setActor reach turns the hand too with { f, p, grip, along, up } (hand-poses.js reachWith) */
+    setHand(who, side, pose, opts) { const a = this.actor(who); if (a) setHand(a, side, pose, opts); return !!a; },
+    /** Where someone's lips are (world) */
+    mouthAt(who, out) {
+      const a = this.actor(who);
+      if (!a) return null;
+      const u = a.root.getObjectByName('Bip01_MUpperLip'), l = a.root.getObjectByName('Bip01_MBottomLip');
+      if (u && l) { u.getWorldPosition(out); return out.lerp(l.getWorldPosition(_fp), 0.5); }
+      const h = a.root.getObjectByName('Head');
+      return h ? h.localToWorld(out.set(0, -0.012, 0.105)) : null;
+    },
     flinch,
     /** Draw the player at a pose of the car sequence's (js/gameplay.js) while on foot: { x, y, z, heading, anim,
      *  timeScale, reach }, reach an arm's target { x, y, z, w (0..1), left }; null hands back to the controller */
@@ -1753,10 +1856,10 @@ export function createCast({ scene, controllerManager }) {
       const name = (a) => a?.cur?.getClip().name || '-';
       return { player: name(playerActor), ...Object.fromEntries(Object.entries(story).map(([n, a]) => [n, a.group.visible ? name(a) : 'hidden'])) };
     },
-    /** how loud the story voices are (0..1): the speaking character's lips follow it */
-    setVoiceLevel(x) { voiceLevel = x; },
+    /** The line being spoken now (js/voice-manager.js `utterance`) or null, and where it is seen from: the lips of whoever says it follow it */
+    setUtterance(u, from = null) { utter = u || null; eyeAt = from; },
     /** advance the cast's clock (gestures time out on it) */
-    tick(dt) { clock += dt; animateSeated(dt); for (const a of extras.values()) { if (a.group.visible) { tickActor(a, dt); convoLayer(a, dt, true); faceLife(a, dt, false); if (a.reach) { a.group.updateMatrixWorld(true); for (const r of a.reach) if (r.w > 0.01) reachArm(a, r, Math.min(1, r.w)); } } posePhone(a, dt); } } // (extras' lips stay still: the voice over them is the narrator's)
+    tick(dt) { clock += dt; animateSeated(dt); for (const a of extras.values()) { if (a.group.visible) { tickActor(a, dt); convoLayer(a, dt, true); faceLife(a, dt, false); hands(a, dt, a.reach); } posePhone(a, dt); } } // (extras' lips stay still: the voice over them is the narrator's)
   };
 }
 

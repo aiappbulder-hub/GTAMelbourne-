@@ -22,6 +22,7 @@ import { createWeatherController } from './weather-presets.js';
 import { NYCMapSystem } from './nyc-map.js';
 import { setupSceneCulling, updateSceneCulling, cullStats } from './scene-culling.js';
 import { settings } from './settings.js';
+import { createStreetSounds } from './real-sounds.js';
 import { CityAudioSystem } from './audio-system.js';
 import { groundHooks, terrainHeight } from './terrain.js';
 import { freewayClearance } from './freeway-footprint.js';
@@ -264,7 +265,7 @@ async function initApp() {
 
   function savePlayerState() {
     try {
-      const entities = Object.fromEntries(Object.entries(controllerManager.entities).map(([mode, entity]) => [mode, (interiors?.inside || casino?.inside || penthouse?.inside) && mode === 'person' ? (penthouse?.inside ? penthouse.exitSpot : casino?.inside ? casino.exitSpot : interiors.exitSpot) : {
+      const entities = Object.fromEntries(Object.entries(controllerManager.entities).map(([mode, entity]) => [mode, (shops?.inside || interiors?.inside || casino?.inside || penthouse?.inside) && mode === 'person' ? (shops?.inside ? shops.exitSpot : penthouse?.inside ? penthouse.exitSpot : casino?.inside ? casino.exitSpot : interiors.exitSpot) : {
         x: entity.position.x, y: entity.position.y, z: entity.position.z, heading: entity.heading
       }])); // (saved inside the Quiet Room: back at its street door)
       localStorage.setItem(PLAYER_STATE_KEY, JSON.stringify({ version: 1, activeMode: controllerManager.activeMode, entities }));
@@ -278,6 +279,7 @@ async function initApp() {
   const audioSystem = new CityAudioSystem({ controllerManager, trafficSystem, highwayTraffic, streetDetails }, {
     onStateChange: updateSoundButton
   });
+  const streetSounds = createStreetSounds({ audioSystem, camera: cameraSystem.camera, trams: tramSystem ? (x, z, r) => tramSystem.footprints(x, z, r) : null }); // (js/real-sounds.js)
   function updateSoundButton() {
     if (!soundButton) return;
     soundButton.disabled = !audioSystem.supported;
@@ -641,12 +643,12 @@ async function initApp() {
     car: IS_MELBOURNE
       ? [[['W', 'S'], 'Drive / Reverse'], [['A', 'D'], 'Steer'], [['Space'], 'Handbrake'], [['Shift'], 'Nitrous (N₂O)'], [['F'], 'Get out'], [['B'], 'Horn'], [['P'], 'Rideshare shift']]
       : [[['W', 'S'], 'Drive / Reverse'], [['A', 'D'], 'Steer'], [['B'], 'Horn'], [['Drag'], 'Orbit']],
-    cyclist: [[['W', 'S'], 'Pedal / Brake'], [['A', 'D'], 'Lean & Turn'], [['Drag'], 'Orbit']],
+    cyclist: [[['W', 'S'], 'Pedal / Brake'], [['A', 'D'], 'Lean & Turn'], [['Shift'], 'Sprint'], [['F'], 'Get off'], [['V'], 'First person'], [['Drag'], 'Orbit']],
     helicopter: [[['W', 'S'], 'Pitch'], [['A', 'D'], 'Yaw'], [['Space', 'E'], 'Ascend'], [['Q', 'C'], 'Descend']]
   };
   // Top speeds in mph (controllers.js caps them at 8.2, 36, 19 & 52 m/s): full scale of the speed meter
   // (km/h in Melbourne)
-  const topSpeedMph = { person: 30, car: 130, cyclist: 70, helicopter: 187 };
+  const topSpeedMph = { person: 30, car: 130, cyclist: 40, helicopter: 187 };
 
   function renderControlHints(mode) {
     if (!elControlsHint) return;
@@ -934,6 +936,10 @@ async function initApp() {
   // The Yarra's bike and foot path with cyclists on it (js/river-path.js)
   const riverPath = IS_MELBOURNE ? (await import('./river-path.js')).createRiverPath({ scene, controllerManager, cast: castSystem }) : null;
   window.__city.riverPath = riverPath;
+  // The player's bicycle: the ones standing about the city, F to get on and off (js/bicycle.js)
+  const bicycles = IS_MELBOURNE ? (await import('./bicycle.js')).createBicycles({ scene, controllerManager, selectMode, getGameplay: () => gameplay,
+    riverLine: (await import('./river-path-line.js')).buildPathLine }) : null;
+  window.__city.bicycles = bicycles;
   markInit('riverPath');
   // Dogs: the off-leash park in Fawkner Park and dogs on leads beside pedestrians (js/dogs.js)
   const dogs = IS_MELBOURNE ? (await import('./dogs.js')).createDogs({ scene, controllerManager, cast: castSystem, getAudio: () => window.__city.audio, getPeds: () => trafficSystem.peds, getCars: () => trafficSystem.cars, getMissions: () => missionSystem }) : null;
@@ -983,7 +989,7 @@ async function initApp() {
   penthouse?.attach({ missionSystem, wanted });
   // Robbable stores, the gun shop, the chop shop and the respray (js/shops.js). Made before gameplay.js so its panel's keys
   // (the digits) are heard before the weapon keys are
-  shops = wanted ? (await import('./shops.js')).createShops({ scene, controllerManager, cast: castSystem, mapSystem }) : null;
+  shops = wanted ? (await import('./shops.js')).createShops({ scene, controllerManager, cameraSystem, cast: castSystem, mapSystem, lightingSystem, voices }) : null;
   if (shops) window.__city.shops = shops;
   markInit('shops');
   // Taking cars, guns and talking to people (js/gameplay.js)
@@ -991,6 +997,7 @@ async function initApp() {
     scene, renderer, controllerManager, cameraSystem, trafficSystem, missionSystem, selectMode, voices, cast: castSystem, audioSystem, wanted, highwayTraffic, lightingSystem
   }) : null;
   window.__city.gameplay = gameplay;
+  if (gameplay) gameplay.bicycles = window.__city.bicycles;
   if (gameplay) { vehiclePicker = initVehiclePicker({ gameplay, selectMode, controllerManager, missionSystem }); window.__city.vehiclePicker = vehiclePicker; }
   window.__city.carjack = gameplay?.carjack; // (debugNpcJack(), victims, the NPC carjacker's state)
   shops?.attach({ missionSystem, wanted, gameplay });
@@ -1142,6 +1149,7 @@ async function initApp() {
     window.__city.solids = solids;
     window.__city.tramSystem = tramSystem;
     window.__city.trams = tramSystem;
+    window.__city.streetSounds = streetSounds;
     window.__city.trains = trainSystem;
   }
   // what the player can vault, climb or stand on besides the static colliders (js/parkour.js): stopped traffic cars and buses and the
@@ -1360,6 +1368,7 @@ async function initApp() {
       optBtn('ambience', 'Sound: City ambience', 'Wind, other traffic, crossing ticks, bikes', 'Off: no wind, traffic drone or ticks'),
       optBtn('voices', 'Sound: Voices/chatter', 'Overheard people and passers-by', 'Off: no overheard chatter (story lines still play)'),
       optBtn('sirens', 'Sound: Sirens', 'Police sirens when police are on', 'Off'),
+      optBtn('street', 'Sound: Street', 'Distant traffic and tram bells', 'Off: no street background'),
       optBtn('footsteps', 'Sound: Footsteps', 'On', 'Off'),
       optBtn('horns', 'Sound: Horns/crashes', 'On', 'Off')
     );
@@ -1487,6 +1496,10 @@ async function initApp() {
         if (gameplay && controllerManager.activeMode === 'person' && !e.shiftKey) {
           if (e.repeat) break;
           if (cameraSystem.activePresetId !== 'chase') selectCamera('chase', false); else { const on = gameplay.toggleFirstPerson(); if (elCamera) elCamera.textContent = on ? 'First Person' : cameraSystem.getActivePreset().name; }
+          break;
+        }
+        if (controllerManager.activeMode === 'cyclist' && !e.shiftKey) { // on the bicycle V is over the handlebars and back
+          if (!e.repeat) selectCamera(cameraSystem.activePresetId === 'pov' ? 'chase' : 'pov', true);
           break;
         }
         cycleCamera(e.shiftKey ? -1 : 1);
@@ -1736,7 +1749,7 @@ async function initApp() {
       if (gameplay?.sportsBoxes) boxes.push(...gameplay.sportsBoxes());
       if (!controllerManager.entities.person.ghost) pushOutOfBoxes(pp, 0.4, boxes); // (not while vaulting over a car or standing on it)
     }
-    if (castSystem && voices) castSystem.setVoiceLevel(voices.level || 0);
+    if (castSystem && voices) castSystem.setUtterance(voices.utterance, cameraSystem.camera?.position); // (js/lipsync.js)
     try { multiplayer?.update(dt); } catch (e) { if (!multiplayer.failed) { multiplayer.failed = true; console.warn('[multiplayer]', e); } }
     castSystem?.tick(dt);
     doorScene?.update(dt); // (a walk through a door: where the player is, before the cast poses them)
@@ -1756,6 +1769,7 @@ async function initApp() {
     gameplay?.streetTalkCamera?.(dt); // and so does a chat on the street (js/street-talk.js)
     doorScene?.applyCamera();
     bustScene?.applyCamera();
+    shops?.applyCamera(dt); // (a hold-up's shots, js/holdup.js)
     interiors?.postCamera(cameraSystem.camera); // (and in the bar, the camera stays inside it)
     casino?.postCamera(cameraSystem.camera);
     penthouse?.postCamera(cameraSystem.camera);
@@ -1783,6 +1797,7 @@ async function initApp() {
       if (tail) ext.push(tail);
       if (wanted) for (const bx of wanted.boxes()) if (bx.key) ext.push(bx);
       { const rb = rival?.box(); if (rb) ext.push(rb); }
+      if (streetRace?.racing) ext.push(...streetRace.boxes()); // (street racers: the traffic stops for them)
       trafficSystem.setExternals(ext);
     }
     if (!document.hidden && now >= nextPlayerSave) {
@@ -1805,6 +1820,7 @@ async function initApp() {
     balloons?.update(dt, cameraSystem.currentPos);
     window.__city.planes?.update(dt, cameraSystem.currentPos);
     riverPath?.update(dt);
+    bicycles?.update(dt);
     dogs?.update(dt);
     wildlife?.update(dt);
     deliveryScooters?.update(dt);
@@ -1839,6 +1855,7 @@ async function initApp() {
     streetRace?.update(dt);
     if (!interiors?.inside && !casino?.inside && !penthouse?.inside) solids?.update(dt);
     audioSystem.update(dt, elapsed, cameraSystem.camera, lightingSystem.activePresetId === 'midnight');
+    streetSounds.update(dt, controllerManager.activeMode === 'car');
     voices?.update(dt);
     if (warmedUp) updateSceneCulling(cameraSystem.camera.position); // the warm-up frame draws every chunk
     if (warmedUp && freeways) freeways.update(cameraSystem.camera.position, dt);

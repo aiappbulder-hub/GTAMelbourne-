@@ -45,7 +45,9 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
 - The road network keeps every strongly connected network of 12 edges or more. `?debugroads` leaves its inputs and edges on `globalThis.__roadInputs` / `__roadEdges` for checking.
 - **Terrain** (`js/terrain.js`): gentle real hills (up to ~35 m: Carlton and Parkville, Flagstaff, Parliament's rise, the
   Domain), flat at the river, the bay, every bridge and the helipad, at most about 8% steep. `terrainHeight(x, z)` reads a
-  25 m grid (`js/melbourne-terrain-data.js`, made by `tools/melbourne/build-terrain.mjs` from ~50 hand-set spot heights).
+  25 m grid (`js/melbourne-terrain-data.js`, made by `tools/melbourne/build-terrain.mjs` from ~50 hand-set spot heights),
+  as a smooth surface whose slope never jumps (a quadratic B-spline, `js/drape-core.js`), with the grid's 0.25 m steps taken out
+  (`js/melbourne-terrain-smooth.js`, made by `tools/melbourne/smooth-terrain.mjs`: run it after `build-terrain.mjs`).
   Ground, roads, markings and tram rails are draped at build time (`drapeGeometry`); buildings are lifted rigidly with a
   skirt down to the low side; trees, lamps and props lift per instance; `getGroundHeight`, the cars (pitch and roll on the
   wheels), traffic, bikies, people, cameras and missions follow it. `?flat` forces 0 everywhere (the old flat city).
@@ -130,16 +132,20 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
   drive to a named spot (GPS route on the map); pay is distance plus a speed bonus, hard crashes cost stars. Cash is saved.
   - Standing cars (blown up, stalled, abandoned) are seen by the traffic (`standing` in `js/traffic.js`): it stops well short, then
     pulls out round them when the way is clear. Burnt-out cars are matt char. Check: `tools/melbourne/test-wreck-traffic.cjs`
+  - A traffic car, parked car or wreck the player drives into comes loose and slides off to one side of the bumper (`comeLoose` / `slide` in `js/traffic.js`, `resolveSkylineHit` in `js/vehicle-physics.js`); a light tap only makes its driver pause. Check: `tools/melbourne/test-ram.cjs`.
   - Overlapping buildings whose walls face the same way in nearly one plane flickered; `separateWalls` (`js/city-buildings.js`) sets the
     smaller one's wall back. Check: `tools/melbourne/test-walls.cjs`
   - Friends in multiplayer are drawn with their gun, aim, sidesteps and tracers; a red arrow points to whoever is hitting you
   - Standing about, the player has a scratch now and then (`scratch` in `js/people.js`). Check: `tools/melbourne/test-scratch-aim.cjs`
+  - Recorded sounds (`js/real-sounds.js`, `assets/audio/real/`, cut by `tools/sounds/cut.py`): horns, crashes, footsteps, guns, doors, tyres,
+    dogs, magpies, gulls, tram bells and a quiet street bed (option **Sound: Street**). The synthesised sound plays while a file isn't
+    loaded. Engines and the siren are still synthesised. Check: `tools/melbourne/test-real-sounds.cjs`
   - Story staging (`js/staging.js`): people in a job walk round cars and buildings instead of through them; a talk puts everybody on
     clear, level ground; each line is filmed from the first place with a clear view (over either shoulder, side on, close up), and
     the shot stays on them while a choice is up. Check: `tools/melbourne/test-staging.cjs` (`PART=walk|scene|crowd`)
   - Side story "Little G" (`js/missions.js` job S1, `open: true`: playable any time from the Jobs list, never moves the main story on). It opens with a drive filmed in a West Gate Freeway jam (`js/westgate-scene.js`: its own set, cabin and camera shots, one shot per line). Little G's hair is `js/curls.js` (`'<model>#curls'` in `js/people.js`). Test: `tools/melbourne/test-littleg.cjs`
   - Police on the street: cars drive in by road from 130 m or more off and out of sight (`js/wanted.js` `roadIn`, `js/police-search.js` `driveRoute`), one at a time; within 90 m of the player they are solid against traffic, trams and each other (`js/pursuit.js` `solidStep`). Officers who die stay dead: their car is left behind (F takes it, `takePoliceCar` in `js/gameplay.js`) and others are sent in a car of their own. A car blowing up kills anyone within about 7 m. Test: `tools/melbourne/test-streets.cjs`
-  - Standing still for 15 s on foot cuts to the city from the air; doing anything swoops back down (`js/idle-view.js`; not on a job, wanted or with a menu open)
+  - Standing still for 22 s on foot cuts to the city from the air; doing anything swoops back down (`js/idle-view.js`; not on a job, wanted or with a menu open)
   - The rail yard beside Spencer St (`js/rail-yard-fill.js`): sidings, stabled trains, freight, a shed, light towers, container stacks
 - **The story: "The Ferryman"** (`js/missions.js`; the design is in `docs/story/SYNOPSIS.md`, `EMPIRE_DESIGN.md`, and the
   milestones with their tests in `MILESTONES.md`). Tonight Callum Reid (you) comes back to Melbourne by boat, twenty-two
@@ -227,10 +233,14 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
   walls and two islands, a few punters, and a cashier's cage under a neon sign. **F** at a table or machine opens its panel
   and you play for your own cash: blackjack (a 6-deck shoe reshuffled at 25% penetration; hit F, stand G, double D on the first two cards, split S once on a pair with split aces getting one card; 3 to 2, dealer stands on 17; both hands shown), roulette (single zero: 1-5 red, black, odd, even, zero at 35 to 1; 6-8 the dozens, 9 and 0 for 1-18 and 19-36, Q/W/E the columns at 2 to 1; N then type or pick a number for a straight-up bet at 35 to 1), baccarat (1-3: player, banker at 0.95, tie at 8 to 1) and the pokies (F spins). A Lucky Wheel stands by the cashier's cage: F spins it once a day (20 weighted segments, $250 to $10,000, and a rare car, the Centenario, parked outside Crown on the promenade; the last spin day is in the save). The rules are the engine-free `js/casino-rules.js` (`tools/melbourne/test-casino-rules.cjs`).
   Up/Down changes the bet ($10 to $5,000), Esc stands up. Test: `tools/melbourne/test-casino.cjs`.
-- **Robbable stores** (`js/shops.js`, table in `js/shops-data.js`): six fictional stores on real footpaths (Night Owl Convenience on Lygon St,
-  Smith St, Southbank Blvd and Errol St; Southbank Servo; Swan St Servo), each with a clerk in a green marker, a `$` blip on the radar and map.
-  Aim a gun at the clerk (on foot, in the marker): the bag fills over 4.5 s while you keep aiming (a bar), the silent alarm raises you to two
-  stars at once (`wanted.alarm`), then $300 to $1,200 drops. Lowering the gun drains the bag. Each till is empty for 5 minutes afterwards.
+- **Robbable stores** (`js/shops.js`, table in `js/shops-data.js`, the hold-up in `js/holdup.js`): six fictional stores (Night Owl Convenience on
+  Lygon St, Smith St, Southbank Blvd and Errol St; Southbank Servo; Swan St Servo), each a shopfront on a building's wall with a marker and a `$`
+  blip. **F** (controller: D-pad right; touch: tap the prompt) holds it up, inside one shared shop interior (`js/holdup-room.js`) placed high over
+  the store: a cut scene of about 12 s (Esc / Enter / A / Skip), with lines per kind of shop (`js/holdup-lines.js`), then the till. Hold the gun on
+  them (Space, Q, right mouse, LT or the button) to fill the bag; they may stall or plead (**E** / X shouts), trip the silent alarm or pull a bat
+  (shout, or wear it); **F** / B grabs what's there and goes. Riskier stores pay more ($300-700, $600-1,400, $1,100-2,600) and bring 2 or 3 stars
+  (one more with the alarm). Busted or shot before the heat is off: the takings are gone. The till then stays empty 4 to 7 minutes (grey marker
+  and tick on the map), and a tally counts shops robbed of six. Test: `tools/melbourne/test-robbery.cjs`.
 - **Southern Cross Firearms** (Spencer St x Roden St, `G` blip): F in the marker opens a panel (keys 1-5 or click) with the pistol, Uzi, shotgun, M4
   and rocket launcher at $150 to $4,000. A purchase deducts the cash and loads a full magazine (reserve ammo is unlimited, and every weapon is
   already unlocked, so this is the only thing a purchase does). Only weapons in `js/weapons.js` are stocked.
@@ -299,7 +309,7 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
   instead of a speech bubble: letterbox bars, a long-lens camera cutting over the listener's shoulder to whoever speaks
   (the side with nothing in the way is picked by a ray), subtitles under the picture and a Skip button. The passer-by is
   played by their Rocketbox model for the scene (the procedural figure stands down: `p.held` in `js/pedestrian-system.js`),
-  turns to you, and their jaw, lips and lids move while they speak (face bones: `boneFace` in `js/people.js`). About one in
+  turns to you, and their lips say the words (`js/lipsync.js`). About one in
   three hand you something (a flyer, a fiver, a coffee card) and a hold-up always ends with the wallet: it comes out of
   their pocket, is held out, you reach and take it (with your free hand if the gun is up) and pocket it; the money arrives
   then. Afterwards the model stays on them as they walk or run off, until they are 34 m away. Enter or a click: next line;
@@ -409,6 +419,20 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
 - **Story places** (`js/story/places.js`): missions use `{ place: 'ID' }`.
   `node tools/melbourne/check-places.mjs` fails on any place off the map, near its edge or on water, and prints each
   place's neighbourhood (`districtAt`, now along the real boundaries: the Yarra, Victoria Pde, Nicholson St, Punt Rd).
+- **Mouths and faces** (`js/lipsync.js`, `js/face-acting.js`): the words of a line are turned into sounds (letter-to-sound rules and a list
+  of odd words) and each sound into a lip, jaw and tongue shape, blended with its neighbours; b/p/m always shut the lips, f/v tuck the lower
+  one. A recording's sounds are fitted to its loudness, hiss and pauses; a browser voice is followed by its `boundary` events, or by an
+  estimated pace. `voices.utterance` is the line being said, `cast.setUtterance` hands it to whoever says it. Ara heads use blend shapes
+  (the `-low` files got theirs from `tools/ara/add_low_shapes.py`), Rocketbox heads their face bones. The same line drives brows and nods on
+  stressed words, blinks and breaths at its pauses, the look on the face (from cue words: `expressionFor`) and when the hands gesture.
+  `cast.setExpression(who, 'annoyed' | 'angry' | 'amused' | 'warm' | 'worried' | 'surprised' | 'tired' | 'cool' | null)` holds one;
+  `cast.setLips(who, { jaw, round, close, w } | null)` holds the lips. Beyond 40 m only blinks run.
+- **Hands** (`js/hand-poses.js`): `cast.setHand(who, 'right' | 'left', pose, { prop, blend, grip, lean })` with pose `relaxed`, `open`,
+  `flat`, `fist`, `point`, `pinch`, `vape`, `phone`, `wheel`, `cup` or null (relaxed, opening as they gesture); `prop` is an Object3D kept
+  in the grip. A `setActor` reach turns the hand as well with `{ f, p }` (the way the fingers point and the palm faces),
+  `grip: 'fist' | 'pinch'` and, for a held thing, `along` (the way it points) and `up` (metres up it to the point that must land on x, y, z:
+  how the vape's mouthpiece meets the lips). `cast.mouthAt(who, out)` is where the lips are.
+  Test: `tools/melbourne/test-lipsync.cjs` (`PART=text`: no browser needed).
 - **The start**: the title film, then the intro (Callum's voice-over over the city, Vince's call), ending with you on
   Harbour Esplanade by the first job's marker. Skipping the intro puts you there too. Walk or drive into the pink marker
   to start. Cutscene dialogue is advanced with Enter or a click. Timers, cash and progress are saved. The teleport
@@ -598,10 +622,19 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
   px (car, side and river views of 22 bridges): Swan St side 278 -> 2, Charles Grimes side 141 -> 0 (river 175 -> 17),
   Southgate side 229 -> 5 (river 231 -> 35), Sims St side 103 -> 116 and Princes river 52 -> 50 (water glints, not
   z-fighting). `tools/melbourne/probe-freeway-seams.cjs` takes freeway screenshots at car height.
+- **Smooth roads** (`js/freeway-smooth.js`, `js/terrain.js`): the freeways' data has a sample every ~8 m, rounded to 0.1 m. At
+  load `smoothFreeways()` eases the lines (at most 0.22 m sideways) and heights along whole chains of ways, straight through
+  the joins, ties a ramp's height to the road it overlaps, flares a way to the width of a wider one it meets, and resamples
+  (closer on bends). Deck, barriers, undersides, walls, colliders, traffic lanes and the height under a car all use those
+  samples. Barriers slope down where they just stop. Lane lines are painted by the material (`laneLines` in
+  `js/freeway-look.js`), filtered per pixel: as thin strips of geometry they broke into dots a little way off. Kerb islands
+  beside a freeway at grade have their shallow corners rounded (`roundKerb` in `js/city-grid.js`). The car follows the road
+  exactly and eases only kerbs and steps (`js/controllers.js`). Check: `tools/melbourne/test-road-smooth.cjs`
+  (`road-smooth-measure.mjs` holds the measurements; every street and freeway lane at 0.25 m).
 - **Freeway raised dead ends** (`js/freeways.js`): a raised deck that ends with no join and no other deck near gets a closed
   abutment face and a solid collider, so its open slab end no longer shows.
-- **Freeway joins** (`js/freeways.js`, `js/freeway-data.js`): where two ways meet with different widths, a deck wedge
-  widens the narrower one over its first 45 m (top, underside, side face, barrier), so the end edge no longer steps; the West
+- **Freeway joins** (`js/freeways.js`, `js/freeway-data.js`): where two ways meet with different widths, the narrower one flares
+  over its last 50 m to the wider one's width (deck, lines, barriers), so the end edge no longer steps; the West
   Gate Tunnel stub now starts at the height of the climb it meets (0.4 m step); an unjoined ramp foot or low-viaduct end has its
   two retaining walls closed across to the centreline. The Domain cutting's land-deck hole is now traced from the two carriageways' own retaining walls (`shapeDomainCutting` in
   `js/freeway-data.js`), leaving the median between them as land (the old single hole round both showed a dark void there, and
@@ -727,13 +760,22 @@ Use 8801 for tests whose URL starts at `index.html`, and 8765 for those whose UR
 ## Street racing (js/street-race.js)
 
 Night street races through real streets and live traffic, against four AI racers. Start from the Jobs list ("Street race: ..."),
-by driving into the pink meet-up marker on Flinders St in the CBD, or `__city.streetRace.start(i)`. Routes (CBD Sprint, Southbank
-Run, St Kilda Rd Sprint) are anchor points joined with the GPS router (js/gps.js), so the minimap shows the line to the next
-checkpoint; glowing gates stand at the next two checkpoints. 3-2-1, then a HUD of position, checkpoint and time. 1st/2nd/3rd
-pay $3,000/$1,500/$600, plus bonus cash for near misses ($300) and overtakes of traffic ($100); a hard hit on traffic adds a
-little heat. Leaving the car for 10 s or the route for 12 s ends it. Not done yet: a CityLink/West Gate race (the freeways are
-not in the GPS street graph, so it needs its own path from js/melbourne-freeways.js). Check: serve the repo root and run the
-steps in `tools/melbourne/test-street-race.cjs`.
+by driving into the pink meet-up marker on Flinders St in the CBD, or `__city.streetRace.start(i)`. 3-2-1, then a HUD of position,
+checkpoint and time. 1st/2nd/3rd pay $3,000/$1,500/$600, plus bonus cash for near misses ($300) and overtakes of traffic ($100,
+once per car); a hard hit on traffic adds a little heat. Leaving the car for 10 s or the route for 12 s ends it.
+
+- `js/race-line.js`: the racing line. A route's anchors are joined along the street graph (js/gps.js), or straight along the drawn
+  road for legs marked `'s'` (the CBD's graph is up to 35 m off its drawn grid); `'v'` anchors only steer the route and have no
+  gate. The line is then moved to our side of the carriageway, bends rounded, and every 2 m knows its kerbs, the room for a
+  car and where the oncoming side starts. Gates run from kerb to kerb, square to the road.
+- `js/race-racers.js`: the racers (no three.js, runs in node). Each steers a car: grip limits, braking for bends and slower cars,
+  picking a lane with room, mistakes by skill and nerve, reversing out when jammed, solid against kerbs, buildings, each other,
+  traffic, trams and the player. Rubber-banding is at most 9% of speed. One wedged for 12 s, more than 170 m from the player,
+  is put back a little further on.
+- Checks: `node tools/melbourne/check-race-lines.mjs` (seconds, no browser: run it after moving an anchor or a road) and
+  `tools/melbourne/test-street-race.cjs` (whole races in the game's traffic on every route; `SHOTS=dir` takes pictures).
+
+Not done yet: a CityLink/West Gate race (the freeways are not in the GPS street graph).
 
 ## Highvale handling (every player car)
 
@@ -834,3 +876,11 @@ No game server: players connect directly (WebRTC data channels) and find each ot
 - Friends on foot can be shot, punched and blown up: the shooter's game sends the hit, the victim's own game takes it off their shield and health, and they get up again as after any death. Friends in a vehicle can't be hurt.
 - Numbers (update rate, buffer, timeout) are in `MP_CONFIG` in `js/multiplayer.js`. If the relays are blocked, the panel says so and the game is unaffected.
 - Test: `tools/melbourne/test-multiplayer.cjs` (`MP=local`, the default, uses a test-only `?mpLocal` BroadcastChannel transport between two tabs; `MP=real` uses the public relays).
+
+## Bicycle
+
+Bikes stand at the start, the stations, Parliament, the State Library, Bourke Street, the Shrine, Albert Park and both Yarra
+paths (`js/bicycle.js`; also "Bike" in the Vehicles window). Walk up and press **F** (or tap the prompt) to get on or off.
+W pedals (30 km/h, Shift sprints), S brakes then walks it back, A/D lean and steer, V looks over the handlebars. Hitting a wall
+hard throws it over. The rider's pose is `js/bicycle-rider.js`; tuning is `BIKE` at the top of `js/bicycle.js`.
+Check: `node melbourne3d/tools/melbourne/test-bicycle.cjs` (repo root served on 8765, or `PORT`).

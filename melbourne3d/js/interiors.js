@@ -383,7 +383,7 @@ export function createInteriors({ scene, controllerManager, cameraSystem, lighti
   // ---- the UI: the prompt, the fade ----------------------------------------------------------------------------------------
   const style = document.createElement('style');
   style.textContent = `
-.in-prompt { position: fixed; left: 50%; bottom: 212px; transform: translateX(-50%); z-index: 31; padding: 7px 14px; border-radius: 999px; background: rgba(10,12,16,.78);
+.in-prompt { position: fixed; left: 50%; bottom: 154px; transform: translateX(-50%); z-index: 31; padding: 7px 14px; border-radius: 999px; background: rgba(10,12,16,.78);
   color: #fff; font: 600 14px/1 Inter, system-ui, sans-serif; cursor: pointer; white-space: nowrap; pointer-events: auto; border: 0; }
 .in-prompt[hidden] { display: none; }
 .in-prompt kbd { display: inline-block; min-width: 18px; margin-right: 6px; padding: 2px 5px; border-radius: 5px; background: #ffd23f; color: #111; font: 800 12px/1.2 Inter, sans-serif; text-align: center; }

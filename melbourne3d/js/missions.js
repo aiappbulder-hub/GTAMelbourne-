@@ -1250,7 +1250,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
       cut.giver = at;
       // driven into the marker: the car stops where it is and you get out to talk (not when they're only on the phone, far off)
       let carAt = null;
-      if (controllerManager.activeMode === 'car') {
+      if (controllerManager.activeMode === 'car' || controllerManager.activeMode === 'cyclist') {
         const p0 = playerPos();
         if (Math.hypot(p0.x - at.x, p0.z - at.z) < 40) { carAt = { x: p0.x, z: p0.z }; gameplay?.leaveCarNow?.(); }
       }
@@ -1774,7 +1774,14 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
           cutExtras.add(key);
           cast.setActor(key, STORY_CAST[who], { ...q, heading: Math.atan2(p.x - q.x, p.z - q.z), ease: 7 }, acts?.extra === who ? acts.mood : 'listen');
         }
-      } else { cast.setGiver(null); if (!filming) cast.setConversation?.(null); }
+      } else {
+        cast.setGiver(null);
+        if (!filming) { // (at the café table: they look at whoever speaks; You speak to Kaz, the others to you)
+          const [who, text, given] = cut && inScene ? cut.lines[cut.k] : [];
+          cast.setConversation?.(who ? { k: cut.k, speaker: who, addressee: who === 'You' ? 'Kaz' : 'You', mood: moodOf(who, text, given), question: /\?\s*$/.test(text),
+            lineT: cut.lineT || 0, left: cut.ended ? 0 : Math.max(0, (cut.dur || 3) - (cut.lineT || 0)) } : null);
+        }
+      }
       if (held && !cut && (!mission || !mission.def.steps[mission.si]?.choice)) { held = null; cast.setPlayerAction(null); }
       if (!cut && !held && cutExtras.size) hideCutExtras();
       // Davo on the kerb outside the pub (the first job), waving the player down; picked up, he's in the car
@@ -2080,7 +2087,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
      *  the page reloads into the intro */
     newGame() {
       try {
-        for (const k of [SAVE_KEY, SAVE_KEY_V1, 'gta-melbourne3d-till-v1', 'melbourne-player-state', 'gta-melbourne3d-intro-seen']) localStorage.removeItem(k);
+        for (const k of [SAVE_KEY, SAVE_KEY_V1, 'gta-melbourne3d-till-v1', 'gta-melbourne3d-robbed', 'melbourne-player-state', 'gta-melbourne3d-intro-seen']) localStorage.removeItem(k);
         sessionStorage.setItem(NEW_KEY, '1');
       } catch { /* storage unavailable */ }
       save = clean(null);

@@ -124,7 +124,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   await p.evaluate(() => { const q = __city.missions.jumpTo(0); __city.teleportTo(q.x + 40, q.z + 40, 0); });
   ok((await p.evaluate(() => __city.missions.progress)) === 1, 'replaying an old job from the list does not wind progress back');
   await p.evaluate(() => { __city.missions.jumpTo(1); const g = __city.missions.jumpTo(1); __city.teleportTo(g.x + 40, g.z + 40, 0); });
-  await p.waitForTimeout(1500);
+  await p.waitForFunction(() => /Next job/.test(document.querySelector('.gm-objective')?.textContent || ''), null, { timeout: 30000 }).catch(() => {});
   const markerLine = await p.evaluate(() => document.querySelector('.gm-objective')?.textContent);
   ok(/Next job: Laneway Hustle/.test(markerLine), `the objective points at the next job: "${markerLine}"`);
   await p.evaluate(() => { const g = __city.missions.jumpTo(1); __city.teleportTo(g.x + 2, g.z + 2, 0); });
