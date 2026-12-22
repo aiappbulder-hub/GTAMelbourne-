@@ -7,7 +7,7 @@ const PORT = process.env.PORT || 8791, OUT = process.env.OUT || '.', only = proc
 const VIEWS = [ // name, x, z, heading, mode, night too
   ['mcg', 1229, 1100, 3.14, 'person', 1], ['mcg_gate', 1229, 1068, 3.14, 'person'], ['mcg_in', 1229, 1022, 3.14, 'person', 1],
   ['fedsq', 60, 310, 1.57, 'person', 1], ['fedsq_street', 9, 300, 1.57, 'person', 1], ['fedsq_place', 125, 263, 0, 'person'],
-  ['marvel', -1592, -258, 3.0, 'person', 1], ['marvel_east', -1462, -450, -1.57, 'person'],
+  ['marvel', -1592, -258, 3.0, 'person', 1], ['marvel_west', -1775, -440, 1.57, 'person'], ['marvel_east', -1462, -450, -1.57, 'person'],
   ['townhall', -5, -43, 1.57, 'person', 1], ['townhall_porch', 14, -56, 0, 'person'],
   ['crown', -872, 494, 0.24, 'person', 1], ['crown_far', -878, 474, 0.24, 'person'], ['eureka', -381, 562, 0, 'person', 1], ['eureka_car', -381, 562, 3.14, 'car'],
   ['stpauls', -5, 160, 1.57, 'person', 1], ['stpauls_front', 20, 232, 2.6, 'person'], ['stkpier', -1802, 5192, -1.72, 'person', 1], ['stkpier_end', -1871, 5160, 3.14, 'person']
