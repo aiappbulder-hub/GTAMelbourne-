@@ -99,7 +99,7 @@ const FIRSTS = { nan_brayden: 'dob', market_buyer: 'refund', brayden_end: 'contr
         continue;
       }
       if (d.step < 0) { await p.waitForTimeout(500); continue; }
-      const s = await p.evaluate(() => { const s = __city.missions.step; return s && { text: s.text, car: !!s.car, foot: !!s.foot, at: !!s.at, choice: s.choice && s.choice.options.map((o) => ({ set: o.set, cost: o.cost || 0 })), talk: !!s.talk, lead: s.lead && !s.lead.hold, evade: !!s.evade, talkTo: s.talkTo, watch: !!s.watch, chatter: s.chatter, wait: s.wait, r: s.r }; });
+      const s = await p.evaluate(() => { const s = __city.missions.step; return s && { text: s.text, car: !!s.car, foot: !!s.foot, at: !!s.at, choice: s.choice && s.choice.options.map((o) => ({ set: o.set, cost: o.cost || 0 })), talk: !!s.talk, lead: s.lead && !s.lead.hold, evade: !!s.evade, talkTo: s.talkTo, watch: !!s.watch, chatter: s.chatter, wait: s.wait, r: s.r, catch: s.lead?.catch }; });
       if (!s) { await p.waitForTimeout(300); continue; }
       if (d.step !== last) { last = d.step; log(`  ${id} step ${d.step}: ${s.text.slice(0, 70)}`); }
       if (s.choice) {
@@ -123,7 +123,9 @@ const FIRSTS = { nan_brayden: 'dob', market_buyer: 'refund', brayden_end: 'contr
       if (s.talkTo) { await p.evaluate(() => __city.missions.onTalk(false)); await p.waitForTimeout(300); continue; }
       if (s.lead) {
         const q = d.lead; if (!q) { await p.waitForTimeout(500); continue; }
-        await go(q.x + 4, q.z + 3, 'car');
+        // (someone being followed, with no `catch`, is given room: a car put against theirs stops them dead)
+        const room = s.catch ? 4 : 24;
+        await go(q.x + room, q.z + 3, 'car');
         await p.waitForTimeout(700);
         continue;
       }
