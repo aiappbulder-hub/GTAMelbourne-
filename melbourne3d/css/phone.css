@@ -44,3 +44,57 @@
 @media (max-height: 500px) and (orientation: landscape) {
   body.touch-enabled .map-controls { top: calc(50% + 32px); } /* (clear of the header's Close button) */
 }
+
+/* ---- the game's own readouts and buttons, phones upright: toolbar, then radar and camera, then a right-hand column of
+   readouts; thumbs along the bottom; prompts and captions above the thumbs ---- */
+@media (max-width: 620px) and (orientation: portrait) {
+  html body.touch-enabled .gm-money { top: 186px; right: 12px; }
+  html body.touch-enabled .gm-wanted { top: 214px; right: 12px; }
+  html body.touch-enabled .gm-timer { top: 260px; right: 12px; font-size: 18px; }
+  html body.touch-enabled .gm-skipjob { top: 298px; right: 12px; min-height: 44px; padding: 9px 10px; font-size: 12px; }
+  html body.touch-enabled .gm-rival, html body.touch-enabled:has(.gp-speedo.on) .gm-rival { top: 348px; right: 12px; }
+  html body.touch-enabled .mu-touch { top: 398px; right: 12px; min-height: 44px; }
+  html body.touch-enabled .gm-objective { top: 240px; left: 12px; transform: none; max-width: 236px; padding: 8px 10px; font-size: 13px; text-align: left; }
+  html body.touch-enabled .gm-deliv, html body.touch-enabled .gm-ride { top: 350px; left: 12px; max-width: 236px; }
+  html body.touch-enabled .race-hud, html body.touch-enabled .sr-hud { top: 240px; }
+  html body.touch-enabled .gm-call, html body.touch-enabled .gm-event, html body.touch-enabled .mu-toast { top: 348px; }
+  html body.touch-enabled .gm-call { width: min(300px, 92vw); }
+
+  html body.touch-enabled .gp-horn { right: 12px; bottom: 180px; }
+  html body.touch-enabled .gp-speedo { top: auto; right: 94px; bottom: 178px; width: 100px; height: 100px; }
+  html body.touch-enabled .gp-fire { right: 12px; bottom: 180px; }
+  html body.touch-enabled .gp-aim { right: 96px; bottom: 180px; }
+  html body.touch-enabled .gp-gun { right: 12px; bottom: 264px; height: 56px; }
+  html body.touch-enabled .gp-prompt, html body.touch-enabled .in-prompt { bottom: 330px; padding: 13px 18px; }
+  html body.touch-enabled .gm-sub { bottom: 378px; width: max-content; max-width: 92vw; }
+  html body.touch-enabled .vo-subs { bottom: 430px; }
+  html body.touch-enabled.cinematic .vo-subs { bottom: calc(11vh + 70px); }
+  html body.touch-enabled .gm-area { right: 16px; bottom: 480px; }
+  html body.touch-enabled .gp-hp { bottom: 34px; }
+  html body.touch-enabled .gp-shield { bottom: 52px; }
+  html body.touch-enabled #dog-fetch-hud { bottom: 378px !important; }
+}
+
+/* ---- phones sideways: left column radar, camera, stick; right column cash, stars, skip, speed; the middle stays clear ---- */
+@media (max-height: 500px) and (orientation: landscape) {
+  html body.touch-enabled .gm-objective { top: 70px; width: max-content; max-width: min(440px, calc(100vw - 390px)); padding: 7px 12px; font-size: 13px; }
+  html body.touch-enabled .gm-skipjob { top: 146px; }
+  html body.touch-enabled .gm-timer { top: 188px; right: 12px; font-size: 18px; }
+  html body.touch-enabled .gm-rival, html body.touch-enabled:has(.gp-speedo.on) .gm-rival { top: 224px; right: 100px; }
+  html body.touch-enabled .mu-touch { left: 140px; right: auto; bottom: 12px; min-height: 44px; }
+  html body.touch-enabled:has(.gp-horn.on) .touch-actions { margin-bottom: 108px; } /* (in a car: N2O sits above the speed dial) */
+  html body.touch-enabled .race-hud, html body.touch-enabled .sr-hud { top: 70px; }
+  html body.touch-enabled .gm-event, html body.touch-enabled .mu-toast { top: 120px; }
+  html body.touch-enabled .gp-prompt, html body.touch-enabled .in-prompt { bottom: 82px; padding: 13px 18px; }
+  html body.touch-enabled .gm-sub { bottom: 134px; width: max-content; max-width: min(440px, 52vw); }
+  html body.touch-enabled .vo-subs { bottom: 186px; width: min(440px, 52vw); }
+  html body.touch-enabled.cinematic .vo-subs { bottom: calc(11vh + 70px); width: min(760px, calc(100vw - 32px)); }
+  html body.touch-enabled .gm-area { right: 130px; bottom: 120px; font-size: 24px; }
+  html body.touch-enabled .gp-hp { bottom: 8px; }
+  html body.touch-enabled .gp-shield { bottom: 26px; }
+}
+
+/* a choice with buttons, or a job's black card: the thumb controls step aside (they would sit under the answers) */
+@media (max-width: 620px), (max-height: 500px) {
+  body.touch-enabled:has(.gm-choice:not([hidden])) :is(#touch-controls, .gp-fire, .gp-gun, .gp-aim, .gp-horn, .gp-speedo, .gp-prompt, .gm-area, .gm-sub, .mu-touch) { visibility: hidden; }
+}
