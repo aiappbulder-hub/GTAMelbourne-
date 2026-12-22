@@ -1,0 +1,1472 @@
+[
+ {
+  "speaker": "Little G",
+  "text": "Bro. Emergency. Brayden has moved in with my nan. My NAN. Clarendon Street.",
+  "job": "S2",
+  "kind": "call"
+ },
+ {
+  "speaker": "Little G",
+  "text": "She rang me. \"Your friend is such a nice boy.\" Friend, bro. She said friend.",
+  "job": "S2",
+  "kind": "cut"
+ },
+ {
+  "speaker": "You",
+  "text": "How did he find your nan?",
+  "job": "S2",
+  "kind": "cut"
+ },
+ {
+  "speaker": "Little G",
+  "text": "I showed him a photo of her lamingtons. Once. Three years ago.",
+  "job": "S2",
+  "kind": "cut"
+ },
+ {
+  "speaker": "Little G",
+  "text": "And she keeps her bingo money in a biscuit tin by the letterbox. He knows about the tin.",
+  "job": "S2",
+  "kind": "cut"
+ },
+ {
+  "speaker": "You",
+  "text": "So we get the tin first.",
+  "job": "S2",
+  "kind": "cut"
+ },
+ {
+  "speaker": "Little G",
+  "text": "Quietly. If he sees you he will say you are me, and she will believe him. She is eighty-four.",
+  "job": "S2",
+  "kind": "cut"
+ },
+ {
+  "speaker": "Little G",
+  "text": "She says you are a lovely boy. You are in the will now. Behind Brayden.",
+  "job": "S2",
+  "kind": "outro"
+ },
+ {
+  "speaker": "Little G",
+  "text": "She still calls me Gerard. Nobody calls me Gerard.",
+  "job": "S2",
+  "kind": "driving"
+ },
+ {
+  "speaker": "Little G",
+  "text": "Got it. Go, go. Wait. He has stopped. He is looking at us.",
+  "job": "S2",
+  "kind": "say"
+ },
+ {
+  "speaker": "Brayden",
+  "text": "Is that the tin? I was just going to put it somewhere safe. In my pocket.",
+  "job": "S2",
+  "kind": "talk"
+ },
+ {
+  "speaker": "Little G",
+  "text": "You are not living with my nan.",
+  "job": "S2",
+  "kind": "talk"
+ },
+ {
+  "speaker": "Brayden",
+  "text": "She does my washing, bro. She folds it. I did not know it folded.",
+  "job": "S2",
+  "kind": "talk"
+ },
+ {
+  "speaker": "You",
+  "text": "How long were you planning on staying?",
+  "job": "S2",
+  "kind": "talk"
+ },
+ {
+  "speaker": "Brayden",
+  "text": "Till Friday.",
+  "job": "S2",
+  "kind": "talk"
+ },
+ {
+  "speaker": "Little G",
+  "text": "Right. You're the ideas guy. How do we get him out of Nan's?",
+  "job": "S2",
+  "kind": "question"
+ },
+ {
+  "speaker": "Little G",
+  "text": "Since Easter. She will not sleep. She will burn the sheets.",
+  "job": "S2",
+  "kind": "reply"
+ },
+ {
+  "speaker": "Little G",
+  "text": "You are paying him. You are paying him to leave. I need to sit down.",
+  "job": "S2",
+  "kind": "reply"
+ },
+ {
+  "speaker": "Little G",
+  "text": "Oh, that is dark. He will be gone by the ad break.",
+  "job": "S2",
+  "kind": "reply"
+ },
+ {
+  "speaker": "Little G",
+  "text": "If she misses the first game she does not talk to anyone till Sunday.",
+  "job": "S2",
+  "kind": "driving"
+ },
+ {
+  "speaker": "Little G",
+  "text": "He put my whole flat on Marketplace. Every chair. Come to Clarendon Street.",
+  "job": "S3",
+  "kind": "call"
+ },
+ {
+  "speaker": "Little G",
+  "text": "\"Moving overseas, everything must go.\" I am not moving overseas. I get nervous at Geelong.",
+  "job": "S3",
+  "kind": "cut"
+ },
+ {
+  "speaker": "You",
+  "text": "What has sold?",
+  "job": "S3",
+  "kind": "cut"
+ },
+ {
+  "speaker": "Little G",
+  "text": "Beanbag, gone to a bloke on Smith Street. My plant, to a lady in the Mall.",
+  "job": "S3",
+  "kind": "cut"
+ },
+ {
+  "speaker": "Little G",
+  "text": "PlayStation, to someone called Hamish at the market, who has a ute and no patience.",
+  "job": "S3",
+  "kind": "cut"
+ },
+ {
+  "speaker": "You",
+  "text": "How long have we got?",
+  "job": "S3",
+  "kind": "cut"
+ },
+ {
+  "speaker": "Little G",
+  "text": "Buyers pick up in the arvo. It is the arvo. It has been the arvo for ages.",
+  "job": "S3",
+  "kind": "cut"
+ },
+ {
+  "speaker": "Little G",
+  "text": "Home. All of it. Except one cushion. It belongs to the Mall now.",
+  "job": "S3",
+  "kind": "outro"
+ },
+ {
+  "speaker": "Little G",
+  "text": "It is not a good beanbag. It has a leak. It is MY leak.",
+  "job": "S3",
+  "kind": "driving"
+ },
+ {
+  "speaker": "Deb",
+  "text": "I paid fifteen dollars for this. It is mostly beans.",
+  "job": "S3",
+  "kind": "talk"
+ },
+ {
+  "speaker": "Little G",
+  "text": "Those are my beans.",
+  "job": "S3",
+  "kind": "talk"
+ },
+ {
+  "speaker": "Deb",
+  "text": "You can have them. They are leaving anyway.",
+  "job": "S3",
+  "kind": "talk"
+ },
+ {
+  "speaker": "Little G",
+  "text": "His name is Terry. The plant. He has had one leaf since May.",
+  "job": "S3",
+  "kind": "driving"
+ },
+ {
+  "speaker": "Little G",
+  "text": "Terry! Look at you. You've got two leaves.",
+  "job": "S3",
+  "kind": "say"
+ },
+ {
+  "speaker": "Little G",
+  "text": "If he sees me coming he will run. I have that effect on people with my stuff.",
+  "job": "S3",
+  "kind": "driving"
+ },
+ {
+  "speaker": "Little G",
+  "text": "He is doing the speed limit. He is a criminal with manners.",
+  "job": "S3",
+  "kind": "driving"
+ },
+ {
+  "speaker": "Little G",
+  "text": "My save game, bro. Seventy hours.",
+  "job": "S3",
+  "kind": "driving"
+ },
+ {
+  "speaker": "Little G",
+  "text": "Dudley Street. Nobody escapes on Dudley Street.",
+  "job": "S3",
+  "kind": "driving"
+ },
+ {
+  "speaker": "Little G",
+  "text": "He has pulled up. Get out. Be gentle. He is a Hamish.",
+  "job": "S3",
+  "kind": "say"
+ },
+ {
+  "speaker": "Hamish",
+  "text": "I have done nothing wrong. I paid eighty dollars. I have a receipt. It is a text.",
+  "job": "S3",
+  "kind": "talk"
+ },
+ {
+  "speaker": "Little G",
+  "text": "It was not his to sell.",
+  "job": "S3",
+  "kind": "talk"
+ },
+ {
+  "speaker": "Hamish",
+  "text": "He said you had moved to Portugal.",
+  "job": "S3",
+  "kind": "talk"
+ },
+ {
+  "speaker": "You",
+  "text": "Does he look like he has been anywhere sunny?",
+  "job": "S3",
+  "kind": "talk"
+ },
+ {
+  "speaker": "Hamish",
+  "text": "So do I get my money back or what? I've already paired my headset.",
+  "job": "S3",
+  "kind": "question"
+ },
+ {
+  "speaker": "Hamish",
+  "text": "Cheers. Five stars. Would get chased again.",
+  "job": "S3",
+  "kind": "reply"
+ },
+ {
+  "speaker": "Hamish",
+  "text": "Haunted? I thought the load times were a bit much. Take it. Take it!",
+  "job": "S3",
+  "kind": "reply"
+ },
+ {
+  "speaker": "Little G",
+  "text": "He listed the front door. Somebody has put a deposit on the front door.",
+  "job": "S3",
+  "kind": "driving"
+ },
+ {
+  "speaker": "Little G",
+  "text": "He is holding an inspection. Of my flat. With a lanyard. Clarendon Street, now.",
+  "job": "S4",
+  "kind": "call"
+ },
+ {
+  "speaker": "Little G",
+  "text": "Forty strangers in my lounge. One of them is opening my cupboards and going \"hmm\".",
+  "job": "S4",
+  "kind": "cut"
+ },
+ {
+  "speaker": "You",
+  "text": "Where did he get a lanyard?",
+  "job": "S4",
+  "kind": "cut"
+ },
+ {
+  "speaker": "Little G",
+  "text": "Off a conference about drainage. He is wearing it like it means something.",
+  "job": "S4",
+  "kind": "cut"
+ },
+ {
+  "speaker": "Little G",
+  "text": "And he is showing people the air fryer. As a feature. \"Comes with.\"",
+  "job": "S4",
+  "kind": "cut"
+ },
+ {
+  "speaker": "You",
+  "text": "Right. Sturt Street.",
+  "job": "S4",
+  "kind": "cut"
+ },
+ {
+  "speaker": "Little G",
+  "text": "Chips. Real ones. In my own fryer, in my own house. I might cry into them.",
+  "job": "S4",
+  "kind": "outro"
+ },
+ {
+  "speaker": "Little G",
+  "text": "If he says \"great natural light\", I will lose it. It faces a wall.",
+  "job": "S4",
+  "kind": "driving"
+ },
+ {
+  "speaker": "Brayden",
+  "text": "And through here we have a lovely open plan, with a feature pan.",
+  "job": "S4",
+  "kind": "talk"
+ },
+ {
+  "speaker": "Little G",
+  "text": "That is the Easter pan.",
+  "job": "S4",
+  "kind": "talk"
+ },
+ {
+  "speaker": "Brayden",
+  "text": "Heritage pan. Adds value.",
+  "job": "S4",
+  "kind": "talk"
+ },
+ {
+  "speaker": "Little G",
+  "text": "Where is my six hundred dollars?",
+  "job": "S4",
+  "kind": "talk"
+ },
+ {
+  "speaker": "Brayden",
+  "text": "Funny you should ask. The bond is six hundred.",
+  "job": "S4",
+  "kind": "talk"
+ },
+ {
+  "speaker": "You",
+  "text": "Brayden. Everyone out.",
+  "job": "S4",
+  "kind": "talk"
+ },
+ {
+  "speaker": "Little G",
+  "text": "Tell them it is black mould. Tell them it has a name.",
+  "job": "S4",
+  "kind": "driving"
+ },
+ {
+  "speaker": "Little G",
+  "text": "They are running. One has taken a photo of the pan.",
+  "job": "S4",
+  "kind": "say"
+ },
+ {
+  "speaker": "Little G",
+  "text": "He has put a seatbelt on it. The air fryer. Not himself.",
+  "job": "S4",
+  "kind": "driving"
+ },
+ {
+  "speaker": "Little G",
+  "text": "He is indicating. Bro indicated on the way to rob me.",
+  "job": "S4",
+  "kind": "driving"
+ },
+ {
+  "speaker": "Little G",
+  "text": "He has stalled it. Course he has. He never put petrol in anything.",
+  "job": "S4",
+  "kind": "say"
+ },
+ {
+  "speaker": "Brayden",
+  "text": "Okay. I borrowed it again. Technically I only returned it temporarily.",
+  "job": "S4",
+  "kind": "talk"
+ },
+ {
+  "speaker": "Little G",
+  "text": "You gave it back and then you took it back.",
+  "job": "S4",
+  "kind": "talk"
+ },
+ {
+  "speaker": "Brayden",
+  "text": "Some would call that a loan.",
+  "job": "S4",
+  "kind": "talk"
+ },
+ {
+  "speaker": "Little G",
+  "text": "Some would call the police.",
+  "job": "S4",
+  "kind": "talk"
+ },
+ {
+  "speaker": "Brayden",
+  "text": "Funny you say that. The neighbour has.",
+  "job": "S4",
+  "kind": "talk"
+ },
+ {
+  "speaker": "Brayden",
+  "text": "I spent your six hundred buying your air fryer back. Then I kept it. For safety.",
+  "job": "S4",
+  "kind": "talk"
+ },
+ {
+  "speaker": "Little G",
+  "text": "That is not how any of those words work.",
+  "job": "S4",
+  "kind": "talk"
+ },
+ {
+  "speaker": "Brayden",
+  "text": "Also the pan is in the boot. He missed you.",
+  "job": "S4",
+  "kind": "talk"
+ },
+ {
+  "speaker": "You",
+  "text": "What is that siren?",
+  "job": "S4",
+  "kind": "talk"
+ },
+ {
+  "speaker": "Brayden",
+  "text": "The neighbour. She did not care for the lanyard.",
+  "job": "S4",
+  "kind": "talk"
+ },
+ {
+  "speaker": "Little G",
+  "text": "I have got the fryer on my lap like a child. Drive!",
+  "job": "S4",
+  "kind": "driving"
+ },
+ {
+  "speaker": "Little G",
+  "text": "If they ask, it is a medical air fryer.",
+  "job": "S4",
+  "kind": "driving"
+ },
+ {
+  "speaker": "Little G",
+  "text": "Brayden is in the boot. By choice. He says it is the first room he has had to himself.",
+  "job": "S4",
+  "kind": "driving"
+ },
+ {
+  "speaker": "Little G",
+  "text": "Okay, final answer. What do we do with him? Don't say anything with a roster unless you mean it.",
+  "job": "S4",
+  "kind": "question"
+ },
+ {
+  "speaker": "Little G",
+  "text": "Clause one: the pan. Clause two: the pan. He is signing with the pan.",
+  "job": "S4",
+  "kind": "reply"
+ },
+ {
+  "speaker": "Little G",
+  "text": "He has to be home by nine. He is thirty-one. It is beautiful.",
+  "job": "S4",
+  "kind": "reply"
+ },
+ {
+  "speaker": "Little G",
+  "text": "He waved from the window. He owes the conductor money already.",
+  "job": "S4",
+  "kind": "reply"
+ },
+ {
+  "speaker": "Brayden",
+  "text": "I washed the pan. It took an hour. I found a fork I thought was dead.",
+  "job": "S4",
+  "kind": "talk"
+ },
+ {
+  "speaker": "Little G",
+  "text": "Say it.",
+  "job": "S4",
+  "kind": "talk"
+ },
+ {
+  "speaker": "Brayden",
+  "text": "Rent is Friday. This Friday. Today. Here.",
+  "job": "S4",
+  "kind": "talk"
+ },
+ {
+  "speaker": "Little G",
+  "text": "Oh my God. Money. From his hand. I need a chair.",
+  "job": "S4",
+  "kind": "talk"
+ },
+ {
+  "speaker": "Brayden",
+  "text": "Nan says I have to give you this. It is six hundred dollars in bingo vouchers.",
+  "job": "S4",
+  "kind": "talk"
+ },
+ {
+  "speaker": "Little G",
+  "text": "That is not money.",
+  "job": "S4",
+  "kind": "talk"
+ },
+ {
+  "speaker": "Brayden",
+  "text": "It is at bingo.",
+  "job": "S4",
+  "kind": "talk"
+ },
+ {
+  "speaker": "Little G",
+  "text": "You know what? Fine. Fine. I am going to bingo.",
+  "job": "S4",
+  "kind": "talk"
+ },
+ {
+  "speaker": "Brayden",
+  "text": "Before I go. I put something in your freezer. It is for you.",
+  "job": "S4",
+  "kind": "talk"
+ },
+ {
+  "speaker": "Little G",
+  "text": "If it is the pan I am ringing the police again.",
+  "job": "S4",
+  "kind": "talk"
+ },
+ {
+  "speaker": "Brayden",
+  "text": "It is a Cornetto. From the servo. I did not even eat the chocolate end.",
+  "job": "S4",
+  "kind": "talk"
+ },
+ {
+  "speaker": "Little G",
+  "text": "...Get on the train, Brayden. Get on it before I feel something.",
+  "job": "S4",
+  "kind": "talk"
+ },
+ {
+  "speaker": "Davo",
+  "text": "Mate, there's a tram stopped on Fitzroy Street and the driver is yelling about a Comodo. I think it's yours.",
+  "job": "G1",
+  "kind": "call"
+ },
+ {
+  "speaker": "Tess",
+  "text": "Is that your car? On my tracks?",
+  "job": "G1",
+  "kind": "cut"
+ },
+ {
+  "speaker": "You",
+  "text": "It is a very short park.",
+  "job": "G1",
+  "kind": "cut"
+ },
+ {
+  "speaker": "Tess",
+  "text": "It is a thirty tonne tram. I have forty people and a man with a cello.",
+  "job": "G1",
+  "kind": "cut"
+ },
+ {
+  "speaker": "Tess",
+  "text": "Move it. Somewhere with a painted line around it. You know what a painted line is?",
+  "job": "G1",
+  "kind": "cut"
+ },
+ {
+  "speaker": "You",
+  "text": "I have seen them.",
+  "job": "G1",
+  "kind": "cut"
+ },
+ {
+  "speaker": "Tess",
+  "text": "Text me. Not while you are driving. Especially not while you are driving.",
+  "job": "G1",
+  "kind": "outro"
+ },
+ {
+  "speaker": "Tess",
+  "text": "I am on your phone because your friend Davo gave me the number. He gives it to anyone.",
+  "job": "G1",
+  "kind": "driving"
+ },
+ {
+  "speaker": "Tess",
+  "text": "Flat white. If it has foam art, I am sending it back.",
+  "job": "G1",
+  "kind": "driving"
+ },
+ {
+  "speaker": "Tess",
+  "text": "You are holding it flat? Good. Most people drive like they are shaking it.",
+  "job": "G1",
+  "kind": "driving"
+ },
+ {
+  "speaker": "Tess",
+  "text": "It is hot. Huh. You are better at this than parking.",
+  "job": "G1",
+  "kind": "talk"
+ },
+ {
+  "speaker": "You",
+  "text": "I have range.",
+  "job": "G1",
+  "kind": "talk"
+ },
+ {
+  "speaker": "Tess",
+  "text": "You have a Comodo with a taped-on mirror. Tess. I drive the 96.",
+  "job": "G1",
+  "kind": "talk"
+ },
+ {
+  "speaker": "You",
+  "text": "Callum.",
+  "job": "G1",
+  "kind": "talk"
+ },
+ {
+  "speaker": "Tess",
+  "text": "Callum. I leave in two minutes. If you have something to say, I am the timetable.",
+  "job": "G1",
+  "kind": "talk"
+ },
+ {
+  "speaker": "Tess",
+  "text": "Well? Two minutes is a lot of minutes on a tram. Use one.",
+  "job": "G1",
+  "kind": "question"
+ },
+ {
+  "speaker": "Tess",
+  "text": "Huh. Just said it. All right. Friday. Under the clocks. Do not be late, I will know.",
+  "job": "G1",
+  "kind": "reply"
+ },
+ {
+  "speaker": "Tess",
+  "text": "Every eleven minutes. It is literally my job. Friday, under the clocks, and do better.",
+  "job": "G1",
+  "kind": "reply"
+ },
+ {
+  "speaker": "Tess",
+  "text": "It is Friday. I am under the clocks. You have until my patience runs out, which is soon.",
+  "job": "G2",
+  "kind": "call"
+ },
+ {
+  "speaker": "Tess",
+  "text": "You are on time. That is suspicious.",
+  "job": "G2",
+  "kind": "cut"
+ },
+ {
+  "speaker": "You",
+  "text": "I booked a table. Acland Street.",
+  "job": "G2",
+  "kind": "cut"
+ },
+ {
+  "speaker": "Tess",
+  "text": "Booked it. In St Kilda. On a Friday. You really have been away.",
+  "job": "G2",
+  "kind": "cut"
+ },
+ {
+  "speaker": "You",
+  "text": "How do you know I have been away?",
+  "job": "G2",
+  "kind": "cut"
+ },
+ {
+  "speaker": "Tess",
+  "text": "You looked surprised by a tram. In Melbourne. Drive.",
+  "job": "G2",
+  "kind": "cut"
+ },
+ {
+  "speaker": "Tess",
+  "text": "Worst night out I have had since my twenty-first. Do it again next week.",
+  "job": "G2",
+  "kind": "outro"
+ },
+ {
+  "speaker": "Tess",
+  "text": "Ground rules. You do not pick the music. You do not explain Melbourne to me.",
+  "job": "G2",
+  "kind": "driving"
+ },
+ {
+  "speaker": "Tess",
+  "text": "You can ask me about trams. Nobody asks me about trams.",
+  "job": "G2",
+  "kind": "driving"
+ },
+ {
+  "speaker": "Tess",
+  "text": "Chairs up. Lights off. A sign that says \"Back in five\".",
+  "job": "G2",
+  "kind": "talk"
+ },
+ {
+  "speaker": "You",
+  "text": "How long has it said that?",
+  "job": "G2",
+  "kind": "talk"
+ },
+ {
+  "speaker": "Tess",
+  "text": "It is written in chalk that has been rained on. Since August.",
+  "job": "G2",
+  "kind": "talk"
+ },
+ {
+  "speaker": "Tess",
+  "text": "Right. Pier. Penguins. You cannot book a penguin.",
+  "job": "G2",
+  "kind": "talk"
+ },
+ {
+  "speaker": "Tess",
+  "text": "My nonno used to fish out here. Caught nothing for thirty years. Very happy man.",
+  "job": "G2",
+  "kind": "driving"
+ },
+ {
+  "speaker": "Tess",
+  "text": "There. No. That is a chip packet.",
+  "job": "G2",
+  "kind": "driving"
+ },
+ {
+  "speaker": "Tess",
+  "text": "A chip packet with a beak? No.",
+  "job": "G2",
+  "kind": "driving"
+ },
+ {
+  "speaker": "Tess",
+  "text": "Is that man looking at us, or at you specifically?",
+  "job": "G2",
+  "kind": "driving"
+ },
+ {
+  "speaker": "You",
+  "text": "Specifically.",
+  "job": "G2",
+  "kind": "driving"
+ },
+ {
+  "speaker": "Tess",
+  "text": "Left at the lights. No, your other left. I have driven this road nine hundred times.",
+  "job": "G2",
+  "kind": "driving"
+ },
+ {
+  "speaker": "Tess",
+  "text": "You are doing great. You are doing terribly, but confidently.",
+  "job": "G2",
+  "kind": "driving"
+ },
+ {
+  "speaker": "Tess",
+  "text": "So. When we stop, you are going to tell me what that was.",
+  "job": "G2",
+  "kind": "driving"
+ },
+ {
+  "speaker": "Tess",
+  "text": "Grey car. Followed us. And you didn't even look surprised. So what do you actually do?",
+  "job": "G2",
+  "kind": "question"
+ },
+ {
+  "speaker": "Tess",
+  "text": "Roughly. Okay. Thank you for not saying \"consultant\". I will need a week.",
+  "job": "G2",
+  "kind": "reply"
+ },
+ {
+  "speaker": "Tess",
+  "text": "A bar. Right. Bars famously get tailed by grey Comodos. Goodnight, Callum.",
+  "job": "G2",
+  "kind": "reply"
+ },
+ {
+  "speaker": "Tess",
+  "text": "Nobody has been straight with me on a first date before. Weird. I liked it.",
+  "job": "G2",
+  "kind": "talk"
+ },
+ {
+  "speaker": "You",
+  "text": "It was the second date.",
+  "job": "G2",
+  "kind": "talk"
+ },
+ {
+  "speaker": "Tess",
+  "text": "The coffee does not count. Come to Sunday lunch. My mum makes it. Bring a cake.",
+  "job": "G2",
+  "kind": "talk"
+ },
+ {
+  "speaker": "Tess",
+  "text": "I check tickets for a living. I know what a lie looks like. It looks like your eyebrows.",
+  "job": "G2",
+  "kind": "talk"
+ },
+ {
+  "speaker": "You",
+  "text": "What is wrong with my eyebrows?",
+  "job": "G2",
+  "kind": "talk"
+ },
+ {
+  "speaker": "Tess",
+  "text": "They went to work. Sunday lunch at my mum's. Bring a cake. Bring the truth, if it travels.",
+  "job": "G2",
+  "kind": "talk"
+ },
+ {
+  "speaker": "Tess",
+  "text": "Sunday. Mum is cooking. Dad is waiting. Bridport Street, and do not come empty handed.",
+  "job": "G3",
+  "kind": "call"
+ },
+ {
+  "speaker": "Tess",
+  "text": "Quick briefing. Mum will feed you. Dad will interview you. He was a tow truck driver for thirty years.",
+  "job": "G3",
+  "kind": "cut"
+ },
+ {
+  "speaker": "You",
+  "text": "Is that bad?",
+  "job": "G3",
+  "kind": "cut"
+ },
+ {
+  "speaker": "Tess",
+  "text": "He can tell what a man does by his wheels. Cake. Clarendon Street. Go.",
+  "job": "G3",
+  "kind": "cut"
+ },
+ {
+  "speaker": "Tess",
+  "text": "Dad said \"he is all right\". Dad has said that about three things. One was a lawnmower.",
+  "job": "G3",
+  "kind": "outro"
+ },
+ {
+  "speaker": "Tess",
+  "text": "Not a mud cake. Mum has opinions about mud cake.",
+  "job": "G3",
+  "kind": "driving"
+ },
+ {
+  "speaker": "Tess",
+  "text": "If Dad asks how we met, you parked badly. That is the whole story. Do not improve it.",
+  "job": "G3",
+  "kind": "driving"
+ },
+ {
+  "speaker": "Bev",
+  "text": "You must be Callum. A sponge. Lovely. Frank, he brought a sponge.",
+  "job": "G3",
+  "kind": "talk"
+ },
+ {
+  "speaker": "Frank",
+  "text": "Tess says you do something you cannot say at the table.",
+  "job": "G3",
+  "kind": "talk"
+ },
+ {
+  "speaker": "Tess",
+  "text": "I said you would not like it at the table, Dad.",
+  "job": "G3",
+  "kind": "talk"
+ },
+ {
+  "speaker": "Frank",
+  "text": "I towed cars for thirty years. I have heard worse than you at this table.",
+  "job": "G3",
+  "kind": "talk"
+ },
+ {
+  "speaker": "Bev",
+  "text": "Sit. Eat. Confess after.",
+  "job": "G3",
+  "kind": "talk"
+ },
+ {
+  "speaker": "Bev",
+  "text": "You must be Callum. A sponge. Lovely. Tess says you have a bar.",
+  "job": "G3",
+  "kind": "talk"
+ },
+ {
+  "speaker": "Frank",
+  "text": "What sort of bar parks on tram tracks?",
+  "job": "G3",
+  "kind": "talk"
+ },
+ {
+  "speaker": "Tess",
+  "text": "He parks on tracks in a personal capacity, Dad.",
+  "job": "G3",
+  "kind": "talk"
+ },
+ {
+  "speaker": "Frank",
+  "text": "I will be watching you eat.",
+  "job": "G3",
+  "kind": "talk"
+ },
+ {
+  "speaker": "Bev",
+  "text": "Everyone eats. Then everyone lies less.",
+  "job": "G3",
+  "kind": "talk"
+ },
+ {
+  "speaker": "Frank",
+  "text": "No soaking. In this house, we do not soak. Wash it or it wins.",
+  "job": "G3",
+  "kind": "driving"
+ },
+ {
+  "speaker": "Tess",
+  "text": "He is testing you. Every bloke says he will soak it.",
+  "job": "G3",
+  "kind": "driving"
+ },
+ {
+  "speaker": "Frank",
+  "text": "Right. You washed the roasting tray. That is something. Now.",
+  "job": "G3",
+  "kind": "talk"
+ },
+ {
+  "speaker": "Frank",
+  "text": "What do you do for a crust, Callum? Say it to my face.",
+  "job": "G3",
+  "kind": "question"
+ },
+ {
+  "speaker": "Frank",
+  "text": "Flinders Lane. Bad parking. Figures. I will come in and have one.",
+  "job": "G3",
+  "kind": "reply"
+ },
+ {
+  "speaker": "Frank",
+  "text": "Logistics. That is what my cousin said. He is in Barwon. Lovely bloke.",
+  "job": "G3",
+  "kind": "reply"
+ },
+ {
+  "speaker": "Frank",
+  "text": "Ha. All right. There is a lasagne tray from Christmas with your name on it.",
+  "job": "G3",
+  "kind": "reply"
+ },
+ {
+  "speaker": "Tess",
+  "text": "You told him nothing and he likes you. That is a skill. A worrying one.",
+  "job": "G3",
+  "kind": "talk"
+ },
+ {
+  "speaker": "You",
+  "text": "Is he going to be a problem?",
+  "job": "G3",
+  "kind": "talk"
+ },
+ {
+  "speaker": "Tess",
+  "text": "He has already written down your rego. So, yes, lovingly.",
+  "job": "G3",
+  "kind": "talk"
+ },
+ {
+  "speaker": "Tess",
+  "text": "Davo rang while you were washing up. On my phone. Again.",
+  "job": "G3",
+  "kind": "talk"
+ },
+ {
+  "speaker": "You",
+  "text": "What did he say?",
+  "job": "G3",
+  "kind": "talk"
+ },
+ {
+  "speaker": "Tess",
+  "text": "Everything. Not a bar, then. Well, a bar, plus. You could have just said.",
+  "job": "G3",
+  "kind": "talk"
+ },
+ {
+  "speaker": "You",
+  "text": "I did not want you to run.",
+  "job": "G3",
+  "kind": "talk"
+ },
+ {
+  "speaker": "Tess",
+  "text": "I drive a tram. I cannot run. I can only stop very slowly. Next time, tell me.",
+  "job": "G3",
+  "kind": "talk"
+ },
+ {
+  "speaker": "Tess",
+  "text": "Davo says the grey Comodo boys want your bar takings. Bourke Street Mall. Now. I have a plan.",
+  "job": "G4",
+  "kind": "call"
+ },
+ {
+  "speaker": "Tess",
+  "text": "Two blokes, one grey Comodo, watching your car. Your car is clamped. I checked. It is very clamped.",
+  "job": "G4",
+  "kind": "cut"
+ },
+ {
+  "speaker": "You",
+  "text": "So what is the plan?",
+  "job": "G4",
+  "kind": "cut"
+ },
+ {
+  "speaker": "Tess",
+  "text": "I drive. You bring a second car and follow. They watch you, not the girl in the ute with the bag.",
+  "job": "G4",
+  "kind": "cut"
+ },
+ {
+  "speaker": "You",
+  "text": "You have done this before?",
+  "job": "G4",
+  "kind": "cut"
+ },
+ {
+  "speaker": "Tess",
+  "text": "I drive thirty tonnes through this mall at lunchtime on Saturdays. This is a holiday.",
+  "job": "G4",
+  "kind": "cut"
+ },
+ {
+  "speaker": "Tess",
+  "text": "Still the best thing I have ever done on a day off. Do not tell Mum. Tell Mum a bit.",
+  "job": "G4",
+  "kind": "outro"
+ },
+ {
+  "speaker": "Tess",
+  "text": "Not that one. That one smells like a kebab. Actually, that one is fine.",
+  "job": "G4",
+  "kind": "driving"
+ },
+ {
+  "speaker": "Tess",
+  "text": "Stay close. I signal. I am the only person in Victoria who signals.",
+  "job": "G4",
+  "kind": "driving"
+ },
+ {
+  "speaker": "Tess",
+  "text": "Yellow light. I am going. You are going. Nobody tell my depot.",
+  "job": "G4",
+  "kind": "driving"
+ },
+ {
+  "speaker": "Tess",
+  "text": "Down to the Wharf. If they follow me, you cut them off. If they follow you, well. Bless.",
+  "job": "G4",
+  "kind": "driving"
+ },
+ {
+  "speaker": "Tess",
+  "text": "Parked. Bag is in the boot. Now the fun bit. They are behind you.",
+  "job": "G4",
+  "kind": "say"
+ },
+ {
+  "speaker": "Tess",
+  "text": "Do not go past Flinders Street, it is all tram stops and tourists.",
+  "job": "G4",
+  "kind": "driving"
+ },
+ {
+  "speaker": "Tess",
+  "text": "Right at the next one. Now. Good. See, you listen.",
+  "job": "G4",
+  "kind": "driving"
+ },
+ {
+  "speaker": "Tess",
+  "text": "I counted it. Twice. You were short forty bucks. I am putting that down to you.",
+  "job": "G4",
+  "kind": "driving"
+ },
+ {
+  "speaker": "Tess",
+  "text": "You know what I liked? You told me first. So when it went pear shaped, I already had a plan.",
+  "job": "G4",
+  "kind": "talk"
+ },
+ {
+  "speaker": "You",
+  "text": "You had a plan?",
+  "job": "G4",
+  "kind": "talk"
+ },
+ {
+  "speaker": "Tess",
+  "text": "I have had three since the pier. This was number two.",
+  "job": "G4",
+  "kind": "talk"
+ },
+ {
+  "speaker": "Tess",
+  "text": "Come here.",
+  "job": "G4",
+  "kind": "talk"
+ },
+ {
+  "speaker": "Tess",
+  "text": "That is a cheek kiss. Do not make it weird.",
+  "job": "G4",
+  "kind": "talk"
+ },
+ {
+  "speaker": "Tess",
+  "text": "You fibbed, I found out, and I still came. Do you know how rare that is?",
+  "job": "G4",
+  "kind": "talk"
+ },
+ {
+  "speaker": "You",
+  "text": "I am beginning to.",
+  "job": "G4",
+  "kind": "talk"
+ },
+ {
+  "speaker": "Tess",
+  "text": "Next time I get the whole story, first. Then I save you. In that order.",
+  "job": "G4",
+  "kind": "talk"
+ },
+ {
+  "speaker": "Tess",
+  "text": "Cheek. You earn the rest of your face.",
+  "job": "G4",
+  "kind": "talk"
+ },
+ {
+  "speaker": "Tess",
+  "text": "So. Where does this leave us? Say something better than \"do you come here often\".",
+  "job": "G4",
+  "kind": "question"
+ },
+ {
+  "speaker": "Tess",
+  "text": "Fridays. You know what is on Friday? Rent. Do not tell Little G I said that.",
+  "job": "G4",
+  "kind": "reply"
+ },
+ {
+  "speaker": "Tess",
+  "text": "A key. Good. First thing I am doing is moving the jukebox. It is in the wrong spot.",
+  "job": "G4",
+  "kind": "reply"
+ },
+ {
+  "speaker": "Little G",
+  "text": "He ate my birthday cake. The night before my birthday. Then sang to me.",
+  "job": null,
+  "kind": "chatter"
+ },
+ {
+  "speaker": "Little G",
+  "text": "He used my towel as a bath mat. I found out because it had footprints.",
+  "job": null,
+  "kind": "chatter"
+ },
+ {
+  "speaker": "Little G",
+  "text": "One month he paid rent in scratchies. None of them won.",
+  "job": null,
+  "kind": "chatter"
+ },
+ {
+  "speaker": "Little G",
+  "text": "He had a \"system\" for the bins. The system was me.",
+  "job": null,
+  "kind": "chatter"
+ },
+ {
+  "speaker": "Little G",
+  "text": "He borrowed my charger in June. I saw it last week on his ankle monitor cable.",
+  "job": null,
+  "kind": "chatter"
+ },
+ {
+  "speaker": "Little G",
+  "text": "He got a parcel from China, addressed to me, that I paid for. It was slippers. For him.",
+  "job": null,
+  "kind": "chatter"
+ },
+ {
+  "speaker": "Little G",
+  "text": "He put a traffic cone in the lounge and called it a lamp.",
+  "job": null,
+  "kind": "chatter"
+ },
+ {
+  "speaker": "Little G",
+  "text": "Once he did the dishes. In the bath. With me waiting to get in it.",
+  "job": null,
+  "kind": "chatter"
+ },
+ {
+  "speaker": "Little G",
+  "text": "He kept a yabby in the sink for a week. Said it was self-cleaning.",
+  "job": null,
+  "kind": "chatter"
+ },
+ {
+  "speaker": "Little G",
+  "text": "He told the landlord I was subletting. To him. From him.",
+  "job": null,
+  "kind": "chatter"
+ },
+ {
+  "speaker": "Little G",
+  "text": "He microwaved a sock to dry it. The microwave still smells like a foot.",
+  "job": null,
+  "kind": "chatter"
+ },
+ {
+  "speaker": "Little G",
+  "text": "His girlfriend moved in for a weekend. That was eighteen months ago. She left. He kept her chair.",
+  "job": null,
+  "kind": "chatter"
+ },
+ {
+  "speaker": "Little G",
+  "text": "He drank the oat milk and filled it with water. Twice. He thinks I can't tell.",
+  "job": null,
+  "kind": "chatter"
+ },
+ {
+  "speaker": "Little G",
+  "text": "He did a podcast from the toilet. Eleven episodes. All long.",
+  "job": null,
+  "kind": "chatter"
+ },
+ {
+  "speaker": "Little G",
+  "text": "He had a sourdough starter. He named it. He let it starve. He cried at it.",
+  "job": null,
+  "kind": "chatter"
+ },
+ {
+  "speaker": "Little G",
+  "text": "He said he'd fix the fly screen. He removed the fly screen.",
+  "job": null,
+  "kind": "chatter"
+ },
+ {
+  "speaker": "Little G",
+  "text": "My Netflix is now in Portuguese and I am too proud to change it.",
+  "job": null,
+  "kind": "chatter"
+ },
+ {
+  "speaker": "Little G",
+  "text": "He used my good pan for a candle. For \"ambience\". There is no ambience. There is wax.",
+  "job": null,
+  "kind": "chatter"
+ },
+ {
+  "speaker": "Little G",
+  "text": "He does his own haircuts in my bathroom and leaves them there like a nest.",
+  "job": null,
+  "kind": "chatter"
+ },
+ {
+  "speaker": "Little G",
+  "text": "He borrowed forty bucks to pay me back thirty.",
+  "job": null,
+  "kind": "chatter"
+ },
+ {
+  "speaker": "Little G",
+  "text": "When the gas got cut off he said we were trying a raw diet.",
+  "job": null,
+  "kind": "chatter"
+ },
+ {
+  "speaker": "Little G",
+  "text": "He put a lock on the fridge. My fridge. And lost the key.",
+  "job": null,
+  "kind": "chatter"
+ },
+ {
+  "speaker": "Little G",
+  "text": "He once cooked fish in the kettle. I have not had tea since.",
+  "job": null,
+  "kind": "chatter"
+ },
+ {
+  "speaker": "Little G",
+  "text": "He asked if I could do him a favour, then moved a whole couch into my room.",
+  "job": null,
+  "kind": "chatter"
+ },
+ {
+  "speaker": "Tess",
+  "text": "My old housemate did her tax on the back of a pizza box. Then recycled it.",
+  "job": null,
+  "kind": "chatter"
+ },
+ {
+  "speaker": "Tess",
+  "text": "I lived with a bloke who rehearsed bagpipes. Practice chanter, he said. At two.",
+  "job": null,
+  "kind": "chatter"
+ },
+ {
+  "speaker": "Tess",
+  "text": "One housemate labelled her eggs individually. With names. Gary was the fourth.",
+  "job": null,
+  "kind": "chatter"
+ },
+ {
+  "speaker": "Tess",
+  "text": "I had a flatmate who only showered at other people's houses. Big fan of dinner parties.",
+  "job": null,
+  "kind": "chatter"
+ },
+ {
+  "speaker": "Tess",
+  "text": "My last one took my bike, sold it, and asked to borrow my other bike.",
+  "job": null,
+  "kind": "chatter"
+ },
+ {
+  "speaker": "Tess",
+  "text": "She kept a jar of toenail clippings. For science. She works in real estate.",
+  "job": null,
+  "kind": "chatter"
+ },
+ {
+  "speaker": "Tess",
+  "text": "Never again. Now I live alone and nobody touches my yoghurt. Bliss.",
+  "job": null,
+  "kind": "chatter"
+ },
+ {
+  "speaker": "Tess",
+  "text": "On the 96. A man is eating a whole rotisserie chicken in the first car. Thinking of you.",
+  "job": null,
+  "kind": "message"
+ },
+ {
+  "speaker": "Tess",
+  "text": "Did you move your car? Answer honestly. I have a camera on the front of my tram.",
+  "job": null,
+  "kind": "message"
+ },
+ {
+  "speaker": "Tess",
+  "text": "Mum wants to know if you eat lamb. I said you eat what you are given.",
+  "job": null,
+  "kind": "message"
+ },
+ {
+  "speaker": "Tess",
+  "text": "Finished at nine. There is a sausage sizzle at Bunnings and I am not too proud.",
+  "job": null,
+  "kind": "message"
+ },
+ {
+  "speaker": "Tess",
+  "text": "Somebody rang the bell for a stop we do not have. I blame you somehow.",
+  "job": null,
+  "kind": "message"
+ },
+ {
+  "speaker": "Tess",
+  "text": "The penguins were at the pier tonight. Thousands. You missed all of them.",
+  "job": null,
+  "kind": "message"
+ },
+ {
+  "speaker": "Tess",
+  "text": "Dad asked for your rego again. He says it is for a Christmas card.",
+  "job": null,
+  "kind": "message"
+ },
+ {
+  "speaker": "Tess",
+  "text": "Dad is coming to your bar. Hide whatever a tow truck driver should not see.",
+  "job": null,
+  "kind": "message"
+ },
+ {
+  "speaker": "Tess",
+  "text": "Lasagne tray. Christmas. Still waiting. He says you promised.",
+  "job": null,
+  "kind": "message"
+ },
+ {
+  "speaker": "Tess",
+  "text": "I moved the jukebox. Gus had feelings about it. He is fine now.",
+  "job": null,
+  "kind": "message"
+ },
+ {
+  "speaker": "Tess",
+  "text": "It is Friday. You are cooking. Do not say toast.",
+  "job": null,
+  "kind": "message"
+ },
+ {
+  "speaker": "Tess",
+  "text": "You told me the truth again today. Keep that up, it suits you.",
+  "job": null,
+  "kind": "message"
+ }
+]

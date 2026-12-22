@@ -9,14 +9,18 @@ import { createPursuer } from './pursuit.js';
 import { createLeader } from './story/leader.js';
 import { ROUTES } from './story/routes.js';
 import { terrainHeight } from './terrain.js';
-import { describeChoice } from './story/choices.js';
+import { describeChoice, CHOICE_INFO } from './story/choices.js';
+import { HOUSEMATE_JOBS, SIDE_PLACES, SIDE_ROUTES, SIDE_CHOICE_INFO, chatterPicker } from './side-stories.js';
+import { GIRLFRIEND_JOBS, TESS_MESSAGES } from './girlfriend.js';
+import { createMessages } from './messages.js';
 import { ARBORY_PLACES } from './arbory-afloat.js';
 import { RAVE_PLACES } from './citylink-rave.js';
 import { CASINO_PLACES } from './casino.js';
 
 // the places Act II's side jobs add: Arbory Afloat's deck (js/arbory-afloat.js), and Captain Dazza's spot on the Southbank
 // Promenade, on the river's south bank under Eureka
-Object.assign(PLACES, ARBORY_PLACES, RAVE_PLACES, CASINO_PLACES, { ARB_DAZZA: { x: -262, z: 450, label: 'Southbank Promenade, under Eureka', territory: 'SOUTHBANK' } });
+Object.assign(CHOICE_INFO, SIDE_CHOICE_INFO);
+Object.assign(PLACES, SIDE_PLACES, ARBORY_PLACES, RAVE_PLACES, CASINO_PLACES, { ARB_DAZZA: { x: -262, z: 450, label: 'Southbank Promenade, under Eureka', territory: 'SOUTHBANK' } });
 
 // GTA Melbourne's story: "The Ferryman". Tonight, Callum Reid (the player) comes back to Melbourne by boat, twenty-two years
 // after he left the same way with Vince Lombardo's black book (who paid whom: police, a developer, a minister's office).
@@ -653,6 +657,8 @@ const MISSIONS = [
     ]
   }
 ];
+// the other side stories, after S1 (their own files): the rest of the housemate saga, and Tess
+MISSIONS.push(...HOUSEMATE_JOBS, ...GIRLFRIEND_JOBS);
 
 
 const SAVE_KEY = 'gta-melbourne3d-save-v2';
@@ -869,7 +875,8 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     money: Number.isFinite(s?.money) ? s.money : 500,
     progress: s?.story === 2 && Number.isInteger(s?.progress) ? Math.max(0, Math.min(MISSIONS.length, s.progress)) : 0,
     flags: s && typeof s.flags === 'object' && s.flags && !Array.isArray(s.flags) ? s.flags : {},
-    stashes: Array.isArray(s?.stashes) ? s.stashes.filter((k) => typeof k === 'string') : [] // hidden cash stashes found (js/stashes.js)
+    stashes: Array.isArray(s?.stashes) ? s.stashes.filter((k) => typeof k === 'string') : [], // hidden cash stashes found (js/stashes.js)
+    done: Array.isArray(s?.done) ? s.done.filter((k) => typeof k === 'string') : [] // side stories passed (their ids)
   });
   const read = (key) => { try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch { return null; } };
   let save = clean(read(SAVE_KEY) || read(SAVE_KEY_V1));
@@ -886,6 +893,14 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     else if (q.has('freeroam')) { storyMode = false; localStorage.removeItem(STORY_KEY); }
     else storyMode = localStorage.getItem(STORY_KEY) === '1';
   } catch { /* storage unavailable */ }
+  // side stories: passed (S1 also by its flag, for saves from before `done`), and locked until the one before (`needs`) is
+  const isDone = (i) => { const m = MISSIONS[i]; return !!m && (save.done.includes(m.id) || save.progress > i || (m.id === 'S1' && !!save.flags.little_g)); };
+  const isLocked = (i) => { const n = MISSIONS[i]?.needs; return !!n && !isDone(MISSIONS.findIndex((m) => m.id === n)); };
+  const markDone = (def) => {
+    if (!def.open) return;
+    if (!save.done.includes(def.id)) save.done.push(def.id);
+    while (MISSIONS[save.progress]?.open && isDone(save.progress)) save.progress++; // (nothing already played is offered as next)
+  };
   const cur = () => (focus !== null && (focus < save.progress || MISSIONS[focus]?.open) ? focus : save.progress);
   let persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch { /* storage unavailable */ } };
   persist();
@@ -917,7 +932,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
   // the routes a job's lead can take: the ones found along the streets (js/story/routes.js) and the short ones written here
   const LEAD_ROUTES = { ...ROUTES,
     // Doors: Bianca's run, down King St's east footpath and along Collins St's north one to William St
-    DOORS_RUN: [[-923, -203], [-923, -4], [-722, -4]] };
+    DOORS_RUN: [[-923, -203], [-923, -4], [-722, -4]], ...SIDE_ROUTES };
   if (cast) cast.preload([STORY_CAST.Davo]);
   // everyone a job's scenes want is fetched while it is the next one, so nobody appears late (or not at all) in the cut scene
   const preloaded = new Set();
@@ -1530,6 +1545,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
         .sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z)).slice(0, s.targets);
     }
     voices?.preload?.((s.lines || []).map((l) => l[2]));
+    m.chatAt = null;
     m.stepT = 0;
     m.said = 0;
     m.clear = 0;
@@ -1657,6 +1673,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     if (def.after) chapterCard(def.after, outroSecs > 0 ? Math.max(outroSecs, 1.2) : 2.8);
     save.money += def.reward;
     if (!(def.open && mission.i > save.progress)) save.progress = Math.max(save.progress, mission.i + 1); // (a side story done early leaves the story where it was)
+    markDone(def);
     focus = null;
     persist();
     showMoney();
@@ -1708,6 +1725,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     const pay = Math.round(def.reward * (full ? 1 : 0.5));
     save.money += pay;
     save.progress = Math.max(save.progress, i + 1);
+    markDone(def);
     fails[i] = 0;
     focus = null;
     persist();
@@ -1726,7 +1744,14 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     return true;
   }
 
+  const tellStory = chatterPicker();
+  // Tess's calls and texts, after her last job: now and then, when nothing else is going on (js/messages.js)
+  const messages = createMessages({ el: elCall, voices, list: TESS_MESSAGES, from: 'Tess',
+    unlocked: () => isDone(MISSIONS.findIndex((m) => m.id === 'G4')), flagsMatch: (when) => flagsMatch(when),
+    idle: () => !mission && !cut && !choiceOpen && !cardUp && !chainJob && callUp <= 0 && bigT <= 0 && subT <= 0 && !document.body.classList.contains('cinematic') });
+
   function update(dt, elapsed) {
+    messages.update(dt);
     if (timers.length) { // the delays that have run out (callbacks may start new ones)
       const due = [];
       for (let i = 0; i < timers.length;) { timers[i].t -= dt; if (timers[i].t <= 0) due.push(...timers.splice(i, 1)); else i++; }
@@ -1936,6 +1961,15 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
       sub(`${who}: ${text}`, 4.5);
       chainSay(who, text);
     }
+    // housemate stories on the drive, once the step's own lines are said: a new one every so often
+    if (s.chatter && driving() && m.said >= (s.lines?.length || 0)) {
+      m.chatAt ??= m.stepT + 7;
+      if (m.stepT >= m.chatAt && chainOpen(s.chatter, 0)) {
+        const text = tellStory(s.chatter);
+        if (text) { sub(`${s.chatter}: ${text}`, Math.max(4.5, text.length / 14)); chainSay(s.chatter, text); }
+        m.chatAt = m.stepT + 15;
+      }
+    }
     pursuer.update(dt);
     if (pursuer.active && !pursuer.parked) {
       placeMarker(targetMarkers[0], pursuer.position, 1.2);
@@ -2102,6 +2136,9 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     collectStash(k) { if (!save.stashes.includes(k)) { save.stashes.push(k); persist(); } },
     resetStashes() { save.stashes = []; persist(); },
     missions: MISSIONS,
+    /** A side story's state for the Jobs list: 'done', 'locked' or 'open' (null for the story's own jobs) */
+    openState(i) { return !MISSIONS[i]?.open ? null : isLocked(i) ? 'locked' : isDone(i) ? 'done' : 'open'; },
+    messages,
     get progress() { return save.progress; },
     /** Story choices made so far (saved) */
     get flags() { return { ...save.flags }; },

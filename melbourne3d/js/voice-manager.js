@@ -286,7 +286,9 @@ export async function createVoiceManager({ audioSystem, cameraSystem, trafficSys
     Jules: { pitch: 1.12, rate: 1.12, male: false }, Dazza: { pitch: 0.68, rate: 0.88, male: true }, Inspector: { pitch: 0.95, rate: 1.2, male: true },
     Collector: { pitch: 0.9, rate: 0.98, male: true }, Shane: { pitch: 1.05, rate: 1.25, male: true },
     Kez: { pitch: 1.15, rate: 1.2, male: false }, LocalM: { pitch: 0.92, rate: 1.12, male: true }, LocalF: { pitch: 1.12, rate: 1.15, male: false }, Spud: { pitch: 0.85, rate: 1.1, male: true }, Rhys: { pitch: 1.1, rate: 1.3, male: true },
-    'Little G': { pitch: 1.08, rate: 1.2, male: true }, Brayden: { pitch: 0.95, rate: 1.1, male: true } };
+    'Little G': { pitch: 1.08, rate: 1.2, male: true }, Brayden: { pitch: 0.95, rate: 1.1, male: true },
+    Tess: { pitch: 1.05, rate: 1.18, male: false }, Bev: { pitch: 0.95, rate: 1.05, male: false }, Frank: { pitch: 0.7, rate: 0.95, male: true },
+    Deb: { pitch: 1.0, rate: 1.1, male: false }, Hamish: { pitch: 1.0, rate: 1.15, male: true } };
   let speechVoices = null;
   function pickVoice(male) {
     const all = (typeof speechSynthesis !== 'undefined' && speechSynthesis.getVoices()) || [];
