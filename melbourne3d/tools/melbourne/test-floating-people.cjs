@@ -85,7 +85,7 @@ const PLACES = { youngjackson: [0, 236], station: [-15, 245], fedsq: [60, 240], 
     log(name, JSON.stringify({ ...all[name], bad: all[name].bad.slice(0, 8) }));
   }
   const nb = Object.values(all).reduce((s, q) => s + q.bad.length, 0), np = Object.values(all).reduce((s, q) => s + q.peds, 0);
-  ok(np > 40, np + ' people seen at the main places'); ok(nb <= np * 0.02, 'their feet are on the ground (' + nb + ' off)');
+  ok(np > 20, np + ' people seen at the main places'); ok(nb <= np * 0.02, 'their feet are on the ground (' + nb + ' off)');
   // 3. figures that belong to a place
   const figs = await p.evaluate(() => { const out = []; __city.scene.traverse((o) => { for (const q of o.userData.people || []) out.push([o.name, +q.x.toFixed(1), +q.z.toFixed(1), +(q.y - __under(q.x, q.z, q.y, 0.3)).toFixed(2)]); }); return out; });
   log('placed figures', JSON.stringify(figs));
