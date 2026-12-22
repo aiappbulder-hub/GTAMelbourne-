@@ -326,7 +326,7 @@ export function sample(track, t, out = newMouth()) {
   out.jaw = wj > 0.02 ? (j / Math.max(wj, 0.35)) * (1 - 0.92 * close) * (1 - 0.6 * tuck) * edge : 0;
   out.round = wr > 0.02 ? (r / Math.max(wr, 0.3)) * edge : 0;
   out.lift = wl > 0.02 ? (l / Math.max(wl, 0.3)) * edge * (1 - close) : 0;
-  out.close = close * edge; out.tuck = tuck * edge * (1 - close); out.tongue = tg * edge; out.stress = stress * edge;
+  out.close = close * edge; out.tuck = tuck * edge * (1 - close * close); out.tongue = tg * edge; out.stress = stress * edge;
   const cur = S[lo];
   if (t <= cur.t + cur.d + 1e-6) { out.sound = cur.p; out.word = cur.word; }
   out.talking = out.sound === '_' ? 0 : 1;

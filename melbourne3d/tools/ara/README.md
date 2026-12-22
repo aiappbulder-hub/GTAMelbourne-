@@ -44,3 +44,5 @@ Pistol idle/aim/fire, Hit, Death, Get up); everyone else borrows them, scaled to
 3. **Cast it**: `ara:<name>` is a model id for `js/people.js` (`STORY_CAST`, or `cast.setActor` for a scene's extra).
 
 The `-low` copies (low settings) have half-size textures and only the blink and jaw shapes.
+
+After `optimize.py`, run `python3 tools/ara/add_low_shapes.py assets/ara`: it gives the `-low` files the mouth and brow shapes that `js/face-acting.js` speaks with (sparse, 0.1-0.7 MB each).

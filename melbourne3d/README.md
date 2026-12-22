@@ -302,7 +302,7 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
   instead of a speech bubble: letterbox bars, a long-lens camera cutting over the listener's shoulder to whoever speaks
   (the side with nothing in the way is picked by a ray), subtitles under the picture and a Skip button. The passer-by is
   played by their Rocketbox model for the scene (the procedural figure stands down: `p.held` in `js/pedestrian-system.js`),
-  turns to you, and their jaw, lips and lids move while they speak (face bones: `boneFace` in `js/people.js`). About one in
+  turns to you, and their lips say the words (`js/lipsync.js`). About one in
   three hand you something (a flyer, a fiver, a coffee card) and a hold-up always ends with the wallet: it comes out of
   their pocket, is held out, you reach and take it (with your free hand if the gun is up) and pocket it; the money arrives
   then. Afterwards the model stays on them as they walk or run off, until they are 34 m away. Enter or a click: next line;
@@ -412,6 +412,20 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
 - **Story places** (`js/story/places.js`): missions use `{ place: 'ID' }`.
   `node tools/melbourne/check-places.mjs` fails on any place off the map, near its edge or on water, and prints each
   place's neighbourhood (`districtAt`, now along the real boundaries: the Yarra, Victoria Pde, Nicholson St, Punt Rd).
+- **Mouths and faces** (`js/lipsync.js`, `js/face-acting.js`): the words of a line are turned into sounds (letter-to-sound rules and a list
+  of odd words) and each sound into a lip, jaw and tongue shape, blended with its neighbours; b/p/m always shut the lips, f/v tuck the lower
+  one. A recording's sounds are fitted to its loudness, hiss and pauses; a browser voice is followed by its `boundary` events, or by an
+  estimated pace. `voices.utterance` is the line being said, `cast.setUtterance` hands it to whoever says it. Ara heads use blend shapes
+  (the `-low` files got theirs from `tools/ara/add_low_shapes.py`), Rocketbox heads their face bones. The same line drives brows and nods on
+  stressed words, blinks and breaths at its pauses, the look on the face (from cue words: `expressionFor`) and when the hands gesture.
+  `cast.setExpression(who, 'annoyed' | 'angry' | 'amused' | 'warm' | 'worried' | 'surprised' | 'tired' | 'cool' | null)` holds one;
+  `cast.setLips(who, { jaw, round, close, w } | null)` holds the lips. Beyond 40 m only blinks run.
+- **Hands** (`js/hand-poses.js`): `cast.setHand(who, 'right' | 'left', pose, { prop, blend, grip, lean })` with pose `relaxed`, `open`,
+  `flat`, `fist`, `point`, `pinch`, `vape`, `phone`, `wheel`, `cup` or null (relaxed, opening as they gesture); `prop` is an Object3D kept
+  in the grip. A `setActor` reach turns the hand as well with `{ f, p }` (the way the fingers point and the palm faces),
+  `grip: 'fist' | 'pinch'` and, for a held thing, `along` (the way it points) and `up` (metres up it to the point that must land on x, y, z:
+  how the vape's mouthpiece meets the lips). `cast.mouthAt(who, out)` is where the lips are.
+  Test: `tools/melbourne/test-lipsync.cjs` (`PART=text`: no browser needed).
 - **The start**: the title film, then the intro (Callum's voice-over over the city, Vince's call), ending with you on
   Harbour Esplanade by the first job's marker. Skipping the intro puts you there too. Walk or drive into the pink marker
   to start. Cutscene dialogue is advanced with Enter or a click. Timers, cash and progress are saved. The teleport
