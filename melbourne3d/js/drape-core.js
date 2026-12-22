@@ -14,15 +14,33 @@
 
 const SAMPLES = [0.125, 0.3, 0.5, 0.7, 0.875];
 
-/** Bilinear height over the terrain grid ({ x0, z0, cell, nx, nz, grid }), and its slope normal (as js/terrain.js) */
+/**
+ * Height over the terrain grid ({ x0, z0, cell, nx, nz, grid }) and its slope normal (js/terrain.js uses this too, so the
+ * drawn ground, the cars and the people all read one surface). The grid's cells are the control points of a quadratic
+ * B-spline: a surface whose slope never jumps. (Read bilinearly, the road's grade kinked at every 25 m grid line, which a
+ * car felt as a bump.) A cell of zeros among zeros stays exactly 0.
+ */
 export function makeTerrainSampler({ x0: X0, z0: Z0, cell: CELL, nx: NX, nz: NZ, grid: GRID }) {
   const X1 = X0 + (NX - 1) * CELL, Z1 = Z0 + (NZ - 1) * CELL;
+  const R = CELL / 2; // (the surface runs out to 0 half a cell past the grid)
   const height = (x, z) => {
-    if (!(x > X0 && x < X1 && z > Z0 && z < Z1)) return 0;
+    if (!(x > X0 - R && x < X1 + R && z > Z0 - R && z < Z1 + R)) return 0;
     const fx = (x - X0) / CELL, fz = (z - Z0) / CELL;
-    const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j;
-    const k = j * NX + i;
-    return GRID[k] * (1 - u) * (1 - v) + GRID[k + 1] * u * (1 - v) + GRID[k + NX] * (1 - u) * v + GRID[k + NX + 1] * u * v;
+    const i = Math.round(fx), j = Math.round(fz); // the nearest cell, and the point's place in it (-0.5..0.5)
+    const u = fx - i, v = fz - j;
+    if (i < 1 || j < 1 || i > NX - 2 || j > NZ - 2) { // (the rim: level ground beyond it)
+      let h = 0;
+      for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) {
+        if (i + a < 0 || j + b < 0 || i + a >= NX || j + b >= NZ) continue;
+        h += GRID[(j + b) * NX + i + a] * (a ? 0.5 * (0.5 + a * u) ** 2 : 0.75 - u * u) * (b ? 0.5 * (0.5 + b * v) ** 2 : 0.75 - v * v);
+      }
+      return h;
+    }
+    const a0 = 0.5 * (0.5 - u) * (0.5 - u), a1 = 0.75 - u * u, a2 = 0.5 * (0.5 + u) * (0.5 + u);
+    const k = j * NX + i, p = k - NX, q = k + NX;
+    return (GRID[p - 1] * a0 + GRID[p] * a1 + GRID[p + 1] * a2) * 0.5 * (0.5 - v) * (0.5 - v)
+      + (GRID[k - 1] * a0 + GRID[k] * a1 + GRID[k + 1] * a2) * (0.75 - v * v)
+      + (GRID[q - 1] * a0 + GRID[q] * a1 + GRID[q + 1] * a2) * 0.5 * (0.5 + v) * (0.5 + v);
   };
   const normal = (x, z, out, d = 1.5) => {
     const dx = (height(x + d, z) - height(x - d, z)) / (2 * d);
