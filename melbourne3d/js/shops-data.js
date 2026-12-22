@@ -1,12 +1,14 @@
 // Shops and money: the tuning table for js/shops.js (every number here is a designer's knob).
 // Ported in idea from Leonida (MIT, BridgeMind): its 24/7 stores, Bullet Barn, chop shop and Pay 'n' Spray. All names are fictional.
-// Coordinates are world metres (x = east, z = south) at footpaths / kerbs the story's places table already checks (js/story/places.js).
+// Coordinates are world metres (x = east, z = south). A store stands on the footpath in front of its door (door: the foot of a
+// real building's wall; h: the way out from that wall).
 
 export const SHOP_TUNING = {
-  robSeconds: 4.5,            // aim at the clerk this long and the bag is full (lowering the gun drains it)
-  robCash: [300, 1200],       // what is in the bag (rounded to $10)
-  robStars: 2,                // the silent alarm: at least this many stars the moment the clerk starts bagging
-  robCooldown: 300,           // s before the same store has cash again
+  // hold-ups (js/holdup.js), by the store's risk 1..3
+  robSeconds: [9, 11, 13],    // gun on the shopkeeper this long to empty the till
+  robCash: [[300, 700], [600, 1400], [1100, 2600]], // a full bag (rounded to $10)
+  robStars: [2, 2, 3],        // on the way out (one more if the silent alarm went)
+  robCooldown: [240, 330, 420], // s before the same store has cash again
   chopStopSpeed: 3,           // m/s: slow enough to count as "driven in"
   chopHold: 1.2,              // s stopped in the marker before the crew takes the car
   chopShare: 0.4,             // of the car's value
@@ -17,14 +19,14 @@ export const SHOP_TUNING = {
   markerRange: 220            // markers are drawn only this close
 };
 
-// kind: 'store' | 'gun' | 'chop' | 'spray'; r: marker radius; model: the clerk (js/people.js id); h: the clerk's heading
+// kind: 'store' | 'gun' | 'chop' | 'spray'; r: marker radius; model: the clerk (js/people.js id); style: 'milkbar' | 'servo'
 export const SHOPS = [
-  { id: 'owl_lygon', kind: 'store', name: 'Night Owl Convenience, Lygon St', x: 356, z: -1128, r: 6, model: 'Male_Adult_07', h: 0.6 },
-  { id: 'servo_cityrd', kind: 'store', name: 'Southbank Servo, City Rd', x: -880, z: 896, r: 6, model: 'Female_Adult_06', h: 2.4 },
-  { id: 'owl_smith', kind: 'store', name: 'Night Owl Convenience, Smith St', x: 1701, z: -481, r: 6, model: 'Male_Adult_12', h: -1.2 },
-  { id: 'servo_swan', kind: 'store', name: 'Swan St Servo', x: 1514, z: 1591, r: 6, model: 'Female_Adult_09', h: 1.0 },
-  { id: 'owl_sturt', kind: 'store', name: 'Night Owl Convenience, Southbank Blvd', x: -226, z: 858, r: 6, model: 'Male_Adult_04', h: 0 },
-  { id: 'owl_errol', kind: 'store', name: 'Night Owl Convenience, Errol St', x: -960, z: -1805, r: 6, model: 'Male_Adult_17', h: 3.0 },
+  { id: 'owl_lygon', kind: 'store', name: 'Night Owl Convenience, Lygon St', x: 351.43, z: -1140.25, r: 3, door: { x: 352.04, z: -1141.73 }, h: 5.89, style: 'milkbar', risk: 1, model: 'Male_Adult_07' },
+  { id: 'servo_cityrd', kind: 'store', name: 'Southbank Servo, City Rd', x: -849.32, z: 906.55, r: 3, door: { x: -847.84, z: 905.94 }, h: 5.105, style: 'servo', risk: 2, model: 'Female_Adult_06' },
+  { id: 'owl_smith', kind: 'store', name: 'Night Owl Convenience, Smith St', x: 1702.48, z: -466.12, r: 3, door: { x: 1703.96, z: -465.51 }, h: 4.32, style: 'milkbar', risk: 3, model: 'Male_Adult_12' },
+  { id: 'servo_swan', kind: 'store', name: 'Swan St Servo', x: 1559.60, z: 1561.93, r: 3, door: { x: 1560.73, z: 1560.80 }, h: 5.498, style: 'servo', risk: 3, model: 'Female_Adult_09' },
+  { id: 'owl_sturt', kind: 'store', name: 'Night Owl Convenience, Southbank Blvd', x: -252.59, z: 878.67, r: 3, door: { x: -254.07, z: 879.28 }, h: 1.963, style: 'milkbar', risk: 2, model: 'Male_Adult_04' },
+  { id: 'owl_errol', kind: 'store', name: 'Night Owl Convenience, Errol St', x: -957.65, z: -1814.82, r: 3, door: { x: -959.13, z: -1815.43 }, h: 1.178, style: 'milkbar', risk: 1, model: 'Male_Adult_17' },
   { id: 'gunshop', kind: 'gun', name: 'Southern Cross Firearms', x: -1276, z: -1356, r: 5, model: 'Male_Adult_10', h: 1.5 },
   { id: 'chop', kind: 'chop', name: 'West Melbourne Wreckers (chop shop)', x: -1834, z: -955, r: 8 },
   { id: 'spray', kind: 'spray', name: 'Gipps St Panel & Paint', x: 2058, z: -585, r: 8 }

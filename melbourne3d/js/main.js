@@ -265,7 +265,7 @@ async function initApp() {
 
   function savePlayerState() {
     try {
-      const entities = Object.fromEntries(Object.entries(controllerManager.entities).map(([mode, entity]) => [mode, (interiors?.inside || casino?.inside || penthouse?.inside) && mode === 'person' ? (penthouse?.inside ? penthouse.exitSpot : casino?.inside ? casino.exitSpot : interiors.exitSpot) : {
+      const entities = Object.fromEntries(Object.entries(controllerManager.entities).map(([mode, entity]) => [mode, (shops?.inside || interiors?.inside || casino?.inside || penthouse?.inside) && mode === 'person' ? (shops?.inside ? shops.exitSpot : penthouse?.inside ? penthouse.exitSpot : casino?.inside ? casino.exitSpot : interiors.exitSpot) : {
         x: entity.position.x, y: entity.position.y, z: entity.position.z, heading: entity.heading
       }])); // (saved inside the Quiet Room: back at its street door)
       localStorage.setItem(PLAYER_STATE_KEY, JSON.stringify({ version: 1, activeMode: controllerManager.activeMode, entities }));
@@ -985,7 +985,7 @@ async function initApp() {
   penthouse?.attach({ missionSystem, wanted });
   // Robbable stores, the gun shop, the chop shop and the respray (js/shops.js). Made before gameplay.js so its panel's keys
   // (the digits) are heard before the weapon keys are
-  shops = wanted ? (await import('./shops.js')).createShops({ scene, controllerManager, cast: castSystem, mapSystem }) : null;
+  shops = wanted ? (await import('./shops.js')).createShops({ scene, controllerManager, cameraSystem, cast: castSystem, mapSystem, lightingSystem, voices }) : null;
   if (shops) window.__city.shops = shops;
   markInit('shops');
   // Taking cars, guns and talking to people (js/gameplay.js)
@@ -1760,6 +1760,7 @@ async function initApp() {
     gameplay?.streetTalkCamera?.(dt); // and so does a chat on the street (js/street-talk.js)
     doorScene?.applyCamera();
     bustScene?.applyCamera();
+    shops?.applyCamera(dt); // (a hold-up's shots, js/holdup.js)
     interiors?.postCamera(cameraSystem.camera); // (and in the bar, the camera stays inside it)
     casino?.postCamera(cameraSystem.camera);
     penthouse?.postCamera(cameraSystem.camera);

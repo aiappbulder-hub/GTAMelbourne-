@@ -2,17 +2,18 @@ import * as THREE from 'three/webgpu';
 import { WEAPON_BY_ID } from './weapons.js';
 import { SPECS } from './vehicle-specs.js';
 import { SHOP_TUNING as T, SHOPS, GUN_PRICES, TRAFFIC_VALUE, SPRAY_COLOURS, valueFromSpec } from './shops-data.js';
+import { createHoldup } from './holdup.js';
+import { makeFront } from './holdup-room.js';
 
 // Shops and money (docs/LEONIDA-REVIEW.md step 1; ideas from Leonida, MIT, see CREDITS.md). Four kinds of place, each a
 // marker on the street with a blip on the radar and the full map (js/shops-data.js is the table):
-//  - store   a clerk stands in the marker. Aim a gun at them (on foot) and they fill a bag while you keep aiming (a bar);
-//            the silent alarm raises the wanted level the moment they start. Cash drops, then the till is empty for a while.
+//  - store  a shopfront with a marker: F holds the place up: a cut scene, then the till (js/holdup.js)
 //  - gun     Southern Cross Firearms: F in the marker opens a panel; buying deducts cash and fills that weapon's magazine
 //  - chop    drive in and stop: the crew takes the car and pays by its value (spec-derived); a police car is scrap and heat
 //  - spray   drive in with stars, stop, pay: a short respray repaints the car and clears the wanted level. Refused while
 //            a police car is within sprayCopRange metres.
 // Money goes through missionSystem.addMoney (so it is saved with the game). Cooldowns live for the session.
-export function createShops({ scene, controllerManager: cm, cast, mapSystem }) {
+export function createShops({ scene, controllerManager: cm, cameraSystem, cast, mapSystem, lightingSystem = null, voices = null }) {
   const ref = { missionSystem: null, wanted: null, gameplay: null };
   const style = document.createElement('style');
   style.textContent = `
@@ -20,6 +21,7 @@ export function createShops({ scene, controllerManager: cm, cast, mapSystem }) {
 .sh-bar[hidden], .sh-panel[hidden] { display: none; }
 .sh-bar i { display: block; height: 8px; margin-top: 5px; border-radius: 4px; background: #333; overflow: hidden; }
 .sh-bar b { display: block; height: 100%; width: 0; background: #8ee07a; }
+body.sh-here .gp-prompt { display: none; }
 .sh-panel { position: fixed; left: 50%; bottom: 150px; transform: translateX(-50%); z-index: 62; width: min(92vw, 420px); padding: 14px 16px 12px; border-radius: 14px; background: rgba(12,14,18,.94); border: 1px solid #d9a441; color: #f2efe6; font: 500 14px/1.35 Inter, system-ui, sans-serif; box-shadow: 0 10px 40px rgba(0,0,0,.5); pointer-events: auto; }
 .sh-panel h3 { margin: 0 0 6px; font: 800 17px/1.2 Inter, sans-serif; color: #ffd27a; }
 .sh-panel .sh-cash { color: #8ee07a; font-weight: 700; margin-bottom: 6px; }
@@ -36,8 +38,8 @@ export function createShops({ scene, controllerManager: cm, cast, mapSystem }) {
 
   const KIND = { store: { color: 0x59d65c, icon: '$' }, gun: { color: 0xe0503a, icon: 'G' }, chop: { color: 0xff8f1f, icon: 'C' }, spray: { color: 0x3aa0ff, icon: 'R' } };
   const person = cm.entities.person, car = cm.entities.car;
-  const shops = SHOPS.map((d) => ({ ...d, cool: 0, prog: 0, bagging: false, hold: 0, ring: null, clerkOn: false, cy: 0, cyT: -9, cx: d.x + Math.sin(d.h || 0) * 1.3, cz: d.z + Math.cos(d.h || 0) * 1.3 }));
-  let clock = 0, panel = null, promptFor = '', barFor = null, forceAim = false;
+  const shops = SHOPS.map((d) => ({ ...d, cool: 0, prog: 0, hold: 0, ring: null, front: null, clerkOn: false, cy: 0, cyT: -9, cx: d.x + Math.sin(d.h || 0) * 1.3, cz: d.z + Math.cos(d.h || 0) * 1.3 }));
+  let clock = 0, panel = null, promptFor = '', barFor = null, padWas = false;
   const msg = (t, s = 3.5) => ref.missionSystem?.sub?.(t, s);
   const money = () => ref.missionSystem?.money ?? 0;
   const dollars = (n) => `$${n.toLocaleString('en-AU')}`;
@@ -58,14 +60,12 @@ export function createShops({ scene, controllerManager: cm, cast, mapSystem }) {
   const groundAt = (x, z, mode) => cm.getGroundHeight(x, z, mode) ?? 0;
 
   // blips on the radar and the full map
-  mapSystem?.addBlipSource?.(() => shops.map((s) => ({ x: s.x, z: s.z, kind: 'pickup', color: KIND[s.kind].color, icon: KIND[s.kind].icon, label: s.name, size: 5 })));
+  mapSystem?.addBlipSource?.(() => shops.map((s) => ({ x: s.x, z: s.z, kind: 'pickup', color: KIND[s.kind].color, icon: KIND[s.kind].icon, label: s.name, size: 5, ...(s.kind === 'store' && s.cool > 0 ? { color: 0x8a8a8a, icon: '✓', label: `${s.name} (just robbed)` } : null) })));
 
   // --- state helpers -------------------------------------------------------------------------------------------------------
   const onFoot = () => cm.activeMode === 'person';
   const inCar = () => cm.activeMode === 'car';
   const dist = (e, x, z) => Math.hypot(e.position.x - x, e.position.z - z);
-  const gp = () => ref.gameplay?.state;
-  const aimingGun = () => { if (forceAim) return true; const s = gp(); return !!(s && s.armed && s.aimHeld && !WEAPON_BY_ID[s.weapon]?.melee && !s.dying); };
   const copNear = (range) => {
     const w = ref.wanted; if (!w) return false;
     const e = inCar() ? car : person;
@@ -82,13 +82,6 @@ export function createShops({ scene, controllerManager: cm, cast, mapSystem }) {
   const chopPay = (info) => info.isPolice ? T.chopPoliceCash : Math.round(Math.min(T.chopRange[1], Math.max(T.chopRange[0], carValue(info) * T.chopShare)) / 10) * 10;
 
   // --- the four jobs --------------------------------------------------------------------------------------------------------
-  function robDone(s) {
-    const cash = Math.round((T.robCash[0] + Math.random() * (T.robCash[1] - T.robCash[0])) / 10) * 10;
-    ref.missionSystem?.addMoney?.(cash);
-    s.cool = T.robCooldown; s.prog = 0; s.bagging = false;
-    msg(`Bag full. ${dollars(cash)} from ${s.name}. Move.`, 4);
-    return cash;
-  }
   function chop(info = ref.gameplay?.carInfo?.(), real = true) {
     if (!info) return null;
     const pay = chopPay(info);
@@ -108,6 +101,15 @@ export function createShops({ scene, controllerManager: cm, cast, mapSystem }) {
     s.prog = 0;
     msg(`Respray done: ${dollars(price)}. The heat is off.`, 4);
     return { price, col };
+  }
+
+  // --- hold-ups -----------------------------------------------------------------------------------------------------------
+  const stores = shops.filter((s) => s.kind === 'store');
+  const holdup = createHoldup({ scene, cm, cameraSystem, cast, lightingSystem, voices, ref, stores, groundAt });
+  const robbable = () => onFoot() && !document.body.classList.contains('in-room') && !document.body.classList.contains('cinematic') && here(['store']);
+  function rob() {
+    const s = robbable();
+    return s ? holdup.start(s) : false;
   }
 
   // --- gun shop panel -------------------------------------------------------------------------------------------------------
@@ -147,6 +149,7 @@ export function createShops({ scene, controllerManager: cm, cast, mapSystem }) {
 
   const here = (kinds, e = person) => shops.find((s) => kinds.includes(s.kind) && dist(e, s.x, s.z) < s.r);
   window.addEventListener('keydown', (e) => {
+    if (holdup.active) return; // (js/holdup.js hears the keys)
     if (panel) {
       if (e.code === 'Escape') { e.stopImmediatePropagation(); closePanel(); return; }
       if (/^Digit[1-9]$/.test(e.code)) { buy(Number(e.code.slice(5)) - 1); }
@@ -156,9 +159,10 @@ export function createShops({ scene, controllerManager: cm, cast, mapSystem }) {
     if (e.code === 'KeyF' && !e.repeat && onFoot()) {
       const s = here(['gun']);
       if (s && !document.body.classList.contains('in-room')) { e.stopImmediatePropagation(); openPanel(s); }
+      else if (robbable()) { e.stopImmediatePropagation(); rob(); }
     }
   }, true);
-  elPrompt.addEventListener('click', (e) => { e.stopPropagation(); const s = here(['gun']); if (s && onFoot()) openPanel(s); });
+  elPrompt.addEventListener('click', (e) => { e.stopPropagation(); const s = here(['gun']); if (s && onFoot()) openPanel(s); else rob(); });
 
   // --- per frame ------------------------------------------------------------------------------------------------------------
   function setBar(label, frac) {
@@ -170,12 +174,14 @@ export function createShops({ scene, controllerManager: cm, cast, mapSystem }) {
   function update(dt) {
     clock += dt;
     if (!ref.missionSystem) return;
+    for (const s of shops) s.cool = Math.max(0, s.cool - dt);
+    holdup.update(dt);
+    if (holdup.active) { setBar(null); if (promptFor) { promptFor = ''; elPrompt.hidden = true; } document.body.classList.remove('sh-here'); return; }
     const e = inCar() ? car : person;
     let bar = null, label = '';
     for (const s of shops) {
       const d = dist(e, s.x, s.z);
-      s.cool = Math.max(0, s.cool - dt);
-      // the marker and the clerk exist only near the player
+      // the marker, the shopfront and the clerk exist only near the player
       const near = d < T.markerRange;
       if (near && !s.ring) s.ring = makeRing(s);
       if (s.ring) {
@@ -183,23 +189,22 @@ export function createShops({ scene, controllerManager: cm, cast, mapSystem }) {
         s.ring.visible = near;
         s.ring.userData.beam.visible = d > s.r + 2; // no beam in the player's face while inside the marker
         s.ring.userData.ring.material.opacity = 0.55 + Math.sin(clock * 3) * 0.2;
+        if (s.kind === 'store') { const c = s.cool > 0 ? 0x8a8a8a : KIND.store.color; s.ring.userData.ring.material.color.setHex(c); s.ring.userData.beam.material.color.setHex(c); }
       }
-      if (s.model && cast) {
+      if (s.door) {
+        if (near && !s.front) { s.front = makeFront(s); s.front.position.set(s.door.x + Math.sin(s.h) * 0.06, groundAt(s.x, s.z, 'person'), s.door.z + Math.cos(s.h) * 0.06); s.front.rotation.y = s.h; scene.add(s.front); }
+        if (s.front) s.front.visible = near;
+        if (d < 40) cast?.preload([s.model]);
+      }
+      if (s.model && cast && s.kind !== 'store') {
         const want = d < 130;
         if (want) cast.setActor(`shop_${s.id}`, s.model, { x: s.cx, y: groundAt(s.cx, s.cz, 'person'), z: s.cz, heading: s.h + Math.PI }, 'idle');
         else if (s.clerkOn) cast.setActor(`shop_${s.id}`, null, null);
         s.clerkOn = want;
       }
-      if (d >= s.r) { s.hold = 0; if (s.kind !== 'store') s.prog = 0; }
+      if (d >= s.r) { s.hold = 0; s.prog = 0; }
       if (s.kind === 'store') {
-        const inside = onFoot() && dist(person, s.cx, s.cz) < s.r;
-        if (inside && s.cool <= 0 && aimingGun()) {
-          if (!s.bagging) { s.bagging = true; ref.wanted?.alarm?.(T.robStars); msg('"Take it, take it!" The clerk starts filling the bag. Keep aiming.', 3); }
-          s.prog = Math.min(1, s.prog + dt / T.robSeconds);
-          if (s.prog >= 1) robDone(s);
-        } else if (s.prog > 0) { s.prog = Math.max(0, s.prog - dt * 0.8); if (s.prog === 0) s.bagging = false; }
-        if (s.prog > 0 && inside) bar = [`${s.name}: filling the bag`, s.prog];
-        else if (inside) label = s.cool > 0 ? '' : '';
+        if (onFoot() && d < s.r && !document.body.classList.contains('in-room')) label = s.cool > 0 ? `Till's empty (${Math.ceil(s.cool / 60)} min)` : `Hold up ${s.name.split(',')[0]}`;
       } else if (s.kind === 'chop' && inCar() && d < s.r) {
         const info = ref.gameplay?.carInfo?.();
         if (info && Math.abs(car.speed) < T.chopStopSpeed) { s.hold += dt; bar = [`${s.name}: stay put`, Math.min(1, s.hold / T.chopHold)]; if (s.hold >= T.chopHold) { s.hold = 0; chop(info); } }
@@ -223,23 +228,30 @@ export function createShops({ scene, controllerManager: cm, cast, mapSystem }) {
       if (s.kind === 'gun' && panel && panel.s === s && (d >= s.r + 3 || !onFoot())) closePanel();
       if (s.kind === 'spray' && s.hold !== 1 && s.prog > 0 && d >= s.r) s.prog = 0;
     }
+    document.body.classList.toggle('sh-here', !!here(['store']) && onFoot());
+    // a controller: D-pad right holds the place up
+    const pad = !!navigator.getGamepads?.().find((g) => g)?.buttons?.[15]?.pressed;
+    if (pad && !padWas) rob();
+    padWas = pad;
     setBar(bar ? bar[0] : null, bar ? bar[1] : 0);
     if (panel) label = '';
     if (label !== promptFor) {
       promptFor = label; elPrompt.hidden = !label; elPrompt.replaceChildren();
-      if (label) { const kb = document.createElement('kbd'); kb.textContent = 'F'; elPrompt.append(kb, document.createTextNode(label)); }
+      if (label) { const kb = document.createElement('kbd'); kb.textContent = navigator.getGamepads?.().some((g) => g) ? 'D-pad ▶' : 'F'; elPrompt.append(kb, document.createTextNode(label)); }
     }
     if (panel) { const c = elPanel.querySelector('.sh-cash'); if (c) c.textContent = `Cash ${dollars(money())}`; }
   }
 
   return {
     update,
-    attach(o) { Object.assign(ref, o); },
+    attach(o) { Object.assign(ref, o); o.wanted?.onBust?.(() => holdup.caught('busted')); },
+    rob, holdup,
+    applyCamera: (dt) => holdup.applyCamera(dt),
+    get inside() { return holdup.inside; },
+    get exitSpot() { return holdup.exitSpot; },
     get list() { return shops; },
     shop: (id) => shops.find((s) => s.id === id),
     chop, chopPay, carValue, sprayPrice, buy, openPanel, closePanel, stock,
-    /** For scripted checks: pretend a gun is being aimed (the real aim needs the mouse) */
-    set forceAim(v) { forceAim = !!v; },
     debug() { return { panel: panel ? panel.s.id : null, shops: shops.map((s) => ({ id: s.id, prog: +s.prog.toFixed(2), cool: Math.round(s.cool), hold: +s.hold.toFixed(2) })), prompt: promptFor, bar: barFor }; }
   };
 }
