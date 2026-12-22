@@ -743,8 +743,7 @@ export function createCast({ scene, controllerManager }) {
   const TALK_BONES = ['Spine1', 'Spine2', 'LeftShoulder', 'RightShoulder', 'LeftArm', 'RightArm', 'LeftForeArm', 'RightForeArm', 'LeftHand', 'RightHand'];
   const hash1 = (s) => { let h = 7; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 9973; return h / 9973; };
   // the Talk clip's average rotation of each upper-body bone (what its gestures swing about)
-  function talkMean(a) {
-    const clip = a.ara && a.cur && a.cur.getClip();
+  function talkMean(a, clip = a.ara && a.cur && a.cur.getClip()) {
     if (!clip) return null;
     const all = a.tms || (a.tms = new Map());
     if (all.has(clip)) return all.get(clip);
@@ -767,7 +766,7 @@ export function createCast({ scene, controllerManager }) {
     if (m.size) all.set(clip, m);
     return all.get(clip);
   }
-  const _cq = new THREE.Quaternion(), _cv = new THREE.Vector3(), _cL = new THREE.Vector3(), _cF = new THREE.Vector3();
+  const _cm = new THREE.Quaternion(), _cq = new THREE.Quaternion(), _cv = new THREE.Vector3(), _cL = new THREE.Vector3(), _cF = new THREE.Vector3();
   /** Run after the actor's mixer update. `own`: nothing else layers this actor's bones this frame (the story people, the extras) */
   function convoLayer(a, dt, own) {
     if (!a.cname || dt <= 0) return;
@@ -785,8 +784,13 @@ export function createCast({ scene, controllerManager }) {
     g.amp += ((style ? style.amp * busy : 1) - g.amp) * Math.min(1, dt * 5);
     g.lean += ((style ? style.lean : 0) - g.lean) * Math.min(1, dt * 4);
     const tm = Math.abs(g.amp - 1) > 0.015 && /^(sit_)?talk/.test(a.logical || '') ? talkMean(a) : null;
+    // and between the beats they sink most of the way to where they are when listening (lap, sides), to rise again on the next one
+    const down = tm && speaker && fx && utter ? 0.8 * (1 - fx.gest) : 0;
+    g.down = (g.down || 0) + (down - (g.down || 0)) * (1 - Math.exp(-dt * (down > (g.down || 0) ? 2.2 : 6)));
+    const low = tm && g.down > 0.01 ? talkMean(a, /^sit/.test(a.logical) ? a.set.sit_listen || a.set.sit : a.set.idle) : null;
     if (tm) {
-      for (const [bone, mean] of tm) {
+      for (const [bone, mean0] of tm) {
+        const lo = low && /Arm/.test(bone.name) ? low.get(bone) : null, mean = lo ? _cm.copy(mean0).slerp(lo, g.down) : mean0;
         const rec = layerRec(a, bone);
         _cq.copy(bone.quaternion);
         bone.quaternion.copy(mean).slerp(_cq, g.amp);
