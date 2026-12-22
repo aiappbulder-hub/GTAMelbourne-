@@ -2,7 +2,7 @@
 // Every job from start to finish (players' moves made by teleporting; "talk to three people" reported straight to the
 // missions), every option of every choice (and the talk that hangs on it), places and actors resolve, nobody in a talk
 // stands in a wall or a car, the reward is paid, the next one unlocks, a reload keeps it all, no page errors.
-// Serve the repo root: python3 -m http.server 8765. PORT=, OUT=/dir for screenshots, ONLY=S2,G1 to play some of them.
+// Serve the repo root: python3 -m http.server 8765. PORT=, OUT=/dir for screenshots, ONLY=S2,G1 to play some of them (SEEN: only the check that being seen at Nan's fails).
 const { chromium } = require('playwright');
 const OUT = process.env.OUT || '/tmp', ONLY = process.env.ONLY?.split(',');
 const URL_ = `http://localhost:${process.env.PORT || 8765}/melbourne3d/index.html?webgl&quality=low&nogovern&nointro&nofilm&nopolice`;
@@ -207,6 +207,24 @@ const FIRSTS = { nan_brayden: 'dob', market_buyer: 'refund', brayden_end: 'contr
   }
 
   ok(!seenBad.size, `nobody stands in a wall or a car ${JSON.stringify([...seenBad].slice(0, 8))}`);
+
+  // being seen at Nan's fails the job
+  if (!ONLY || ONLY.includes('SEEN')) {
+    await start('S2');
+    await until(() => __city.missions.debug().inCut, null, 60000);
+    await p.evaluate(() => __city.missions.skipCut());
+    await until(() => __city.missions.debug().step === 0, null, 60000);
+    await p.evaluate(() => __city.missions.debugGotoStep(1));
+    await until(() => __city.cast.actor('s2_brayden')?.group.visible, null, 60000);
+    let failed = false;
+    for (let k = 0; k < 40 && !failed; k++) {
+      const q = await p.evaluate(() => { const a = __city.cast.actor('s2_brayden'), w = a.group.position; return [w.x + Math.sin(a.heading) * 4, w.z + Math.cos(a.heading) * 4]; });
+      await go(q[0], q[1], 'person');
+      await p.waitForTimeout(900);
+      failed = (await dbg()).name === null;
+    }
+    ok(failed, 'Brayden sees you in front of him: the job fails');
+  }
 
   // Tess rings afterwards
   const msg = await p.evaluate(() => { const t = __city.missions.messages.send(); const e = document.querySelector('.gm-call'); return { t, on: e.classList.contains('on'), text: e.textContent }; });

@@ -25,17 +25,17 @@ export const SIDE_ROUTES = {
 export const SIDE_CHOICE_INFO = {
   nan_brayden: {
     who: 'Little G', ask: 'Brayden is living with Nan. How do you get him out?',
-    notes: { dob: 'Free. Nan hears about the pan. Little G will mention it again.', pay: 'Costs $50. The cheapest fifty you will ever regret.',
+    notes: { dob: 'Free. Nan hears about the pan. Little G will mention it again.', pay: 'The cheapest fifty you will ever regret.',
       wifi: 'Free. Cruel, effective, legal.' }
   },
   market_buyer: {
     who: 'Hamish', ask: 'Hamish paid eighty dollars for Little G\'s PlayStation. What do you tell him?',
-    notes: { refund: 'Costs $80. Hamish leaves a good review.', haunted: 'Free. Hamish believes it. Hamish believes a lot of things.' }
+    notes: { refund: 'Hamish leaves a good review.', haunted: 'Free. Hamish believes it. Hamish believes a lot of things.' }
   },
   brayden_end: {
     who: 'Little G', ask: 'Brayden has nowhere to go. What happens to him?',
     notes: { contract: 'Free. He moves back in, on paper, with a dish roster.', nan: 'Free. Nan takes him. Nan has rules.',
-      geelong: 'Costs $40 for the train. Nobody looks for anyone in Geelong.' }
+      geelong: 'Nobody looks for anyone in Geelong.' }
   },
   tess_opener: {
     who: 'Tess', ask: 'Tess has two minutes before her timetable eats her alive. What do you say?',

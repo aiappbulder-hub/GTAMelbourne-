@@ -2137,7 +2137,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     resetStashes() { save.stashes = []; persist(); },
     missions: MISSIONS,
     /** A side story's state for the Jobs list: 'done', 'locked' or 'open' (null for the story's own jobs) */
-    openState(i) { return !MISSIONS[i]?.open ? null : isLocked(i) ? 'locked' : isDone(i) ? 'done' : 'open'; },
+    openState(i) { return !MISSIONS[i]?.open ? null : isDone(i) ? 'done' : isLocked(i) ? 'locked' : 'open'; },
     messages,
     get progress() { return save.progress; },
     /** Story choices made so far (saved) */
