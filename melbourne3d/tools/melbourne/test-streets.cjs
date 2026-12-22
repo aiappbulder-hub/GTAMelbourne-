@@ -13,14 +13,14 @@ const { chromium } = require('playwright'); const OUT = process.env.OUT || '/tmp
   await p.evaluate(() => { const c = __city; c.selectMode('person'); c.teleportTo(-520, 6, 0); c.gameplay.health = 100; });
   await p.waitForTimeout(1500);
   // the police's own systems stepped by hand (the software renderer draws about two frames a second)
-  const step = (n, dt = 0.05) => p.evaluate(({ n, dt }) => { const c = __city; c.gameplay.health = 100; for (let i = 0; i < n; i++) { c.wanted.update(dt); c.police.update(dt); c.gameplay.combat.update(dt); window.__watch?.(); } }, { n, dt });
+  const step = (n, dt = 0.05) => p.evaluate(({ n, dt }) => { const c = __city; c.gameplay.health = 100; for (let i = 0; i < n; i++) { c.wanted.update(dt); c.police.update(dt); c.gameplay.combat.update(dt); window.__tt = (window.__tt || performance.now() / 1000) + dt; c.trafficSystem.update(dt, window.__tt, c.cameraSystem.currentPos, c.controllerManager.getActiveEntity(), c.controllerManager.activeMode, c.cameraSystem.camera); window.__watch?.(); } }, { n, dt });
   if (!PART || PART === 'police') {
     await p.evaluate(() => { const c = __city; c.wanted.tuning.arrest = false; c.police.tuning.arrest = false; window.__s = { first: [], over: 0, worst: 0, frames: 0 }; const seen = new Set();
       const box = (x, z, h, l, w) => ({ x, z, f: [Math.sin(h), Math.cos(h)], l, w });
       const hit = (a, q) => { let m = 9; for (const [ax, az] of [a.f, [a.f[1], -a.f[0]], q.f, [q.f[1], -q.f[0]]]) { const r = (o) => o.l * Math.abs(o.f[0] * ax + o.f[1] * az) + o.w * Math.abs(o.f[1] * ax - o.f[0] * az); m = Math.min(m, r(a) + r(q) - Math.abs((a.x - q.x) * ax + (a.z - q.z) * az)); } return m; };
       window.__watch = () => { const S = window.__s; S.frames++;
         for (const u of c.wanted.units) if (!seen.has(u)) { seen.add(u); S.first.push({ d: Math.round(u.p.distance()), seen: c.wanted.lastWay?.seen }); }
-        for (const q of c.wanted.allCars()) { const a = box(q.position.x, q.position.z, q.heading, 2.3, 0.95);
+        for (const q of c.wanted.allCars()) { if (q.distance() > 85) continue; const a = box(q.position.x, q.position.z, q.heading, 2.3, 0.95);
           for (const v of c.trafficSystem.cars) { if (v.driven || !(v.edge || v.parked) || Math.abs(v.x - q.position.x) > 8 || Math.abs(v.z - q.position.z) > 8) continue; const o = hit(a, box(v.x, v.z, v.yaw + (v.yawOffset || 0), v.halfL || 2.2, v.halfWidth || 0.92)); if (o > 0.25) S.over++; S.worst = Math.max(S.worst, o); } } }; });
     await p.evaluate(() => { __city.wanted.setStars(3); });
     let near = false;

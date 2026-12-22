@@ -1610,7 +1610,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     combat.blast(x, y, z, R, Math.max(b.dmg, 340));
     for (const f of api.friends?.() || []) { const d = Math.hypot(f.sx - x, f.sz - z, f.sy + 1 - y); if (d < R) api.hitFriend?.(f, Math.max(b.dmg * 1.4, 300) * (1 - d / R)); }
     const pd = Math.hypot(person.position.x - x, person.position.z - z);
-    if (cm.activeMode === 'person' && pd < R * 0.75) hurtPlayer((src ? 260 : b.dmg * 0.55) * (1 - pd / (R * 0.75)), x, z);
+    if (cm.activeMode === 'person' && pd < R * 0.75) hurtPlayer((src ? 340 : b.dmg * 0.55) * (1 - pd / (R * 0.75)), x, z);
     trafficSystem.scarePeds(x, z, 60, 10);
     if (kills) wanted?.crime('kill', x, z);
     wanted?.crime('shot', x, z);
@@ -2391,6 +2391,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
 
   const api = {
     update, preUpdate, postCamera, gun, viewmodel, beforeMode,
+    hurtCar, // (kind, car, damage, at once): for scripted checks
     /** Over the shoulder or through the eyes, on foot (V); remembered */
     toggleFirstPerson() { settings.set('firstPerson', !settings.get('firstPerson')); return settings.get('firstPerson'); },
     weapons: WEAPONS,

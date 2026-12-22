@@ -151,7 +151,7 @@ export function createPursuer({ scene, controllerManager, traffic = () => null, 
   function carAhead(off = lat) {
     const fx = Math.sin(heading), fz = Math.cos(heading), ox = pos.x - Math.cos(heading) * off, oz = pos.z + Math.sin(heading) * off;
     let best = Infinity;
-    for (const c of traffic()?.cars || []) {
+    if (!farOff()) for (const c of traffic()?.cars || []) {
       if (c.driven || !(c.edge || c.parked)) continue;
       const dx = c.x - ox, dz = c.z - oz;
       const along = dx * fx + dz * fz, side = Math.abs(dx * fz - dz * fx);
@@ -168,6 +168,8 @@ export function createPursuer({ scene, controllerManager, traffic = () => null, 
   // Solid against everything on wheels (police only: `solidCars`): after each move, overlap with a car of the traffic or
   // another police car is undone. The police car is pushed back and loses its speed; a car it runs into from behind or
   // side-on is shunted a little (a parked or stopped one), so a crash looks like a crash and nothing passes through.
+  // (Farther than 90 m from the player nobody can tell: there a police car isn't held up by the queue at a red light, so help comes)
+  const farOff = () => { if (!solidCars) return false; const p = player().position; return Math.hypot(p.x - pos.x, p.z - pos.z) > 90; };
   const others = [];
   function gatherCars() {
     others.length = 0;
@@ -194,7 +196,7 @@ export function createPursuer({ scene, controllerManager, traffic = () => null, 
   }
   let bumps = 0;
   function solidStep(dt) {
-    if (!solidCars) return;
+    if (!solidCars || farOff()) return;
     gatherCars();
     for (let pass = 0; pass < 2; pass++) for (const o of others) {
       const P = latPos(), k = overlap(P.x, P.z, o);
