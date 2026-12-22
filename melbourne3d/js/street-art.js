@@ -5,6 +5,7 @@
 // Collingwood back walls, rare on main-street facades. Geometry is merged per 128 m chunk and atlas (a few draw calls),
 // and chunks beyond a quality-dependent distance are hidden. Low quality loads only atlas 0 and draws near the player.
 import * as THREE from 'three/webgpu';
+import { texture, uv } from 'three/tsl';
 import { terrainHeight } from './terrain.js';
 import { QUALITY } from './quality.js';
 import { REAL_BUILDINGS } from './city-buildings.js';
@@ -14,7 +15,7 @@ const ART = [
   [0, 0, 1.982, 'h'], [0, 1, 1.726, 'h'], [0, 2, 1.735, 'h'], [0, 3, 1.163, ''],
   [0, 4, 1.137, 'h'], [0, 5, 1.393, 'h'], [0, 6, 1.140, 'h'], [0, 7, 1.546, 'h'],
   [0, 8, 1.751, 'h'], [0, 9, 1.546, 'h'], [0, 10, 1.045, 'a'], [0, 11, 1.045, 'a'],
-  [0, 12, 1.393, 'a'], [0, 13, 2.110, 'a'], [0, 14, 1.744, 'h'], [0, 15, 1.744, 'h'],
+  [0, 12, 1.393, 'a'], [0, 13, 2.110, 'a'], [0, 15, 1.744, 'h'], // (cell 14 is a photo of a whole street, not a mural)
   [1, 0, 1.672, ''], [1, 1, 1.320, ''], [1, 2, 1.546, 'a'], [1, 3, 1.873, 'h'],
   [1, 4, 1.748, ''], [1, 5, 1.546, ''], [1, 6, 0.783, ''], [1, 7, 1.744, '']
 ];
@@ -30,7 +31,7 @@ const LANES = [
 const CELL = 0.25, INSET = 0.004;
 const CHUNK = 128;
 const DIST = { low: 140, medium: 260, high: 420 }[QUALITY] ?? 260;
-const MAX_QUADS = { low: 700, medium: 1000, high: 1400 }[QUALITY] ?? 800;
+const MAX_QUADS = { low: 1100, medium: 1600, high: 2200 }[QUALITY] ?? 1100;
 
 function rng(seed) { let s = seed >>> 0 || 1; return () => ((s = Math.imul(s ^ (s >>> 15), 2246822519) + 0x9e3779b9 >>> 0) / 4294967296); }
 function inRing(ring, x, z) {
@@ -50,7 +51,7 @@ function fitzCollingwood(x, z) {
 }
 const inCBD = (x, z) => x > -420 && x < 460 && z > -120 && z < 290;
 
-export function createStreetArt({ scene }) {
+export function createStreetArt({ scene, night = null }) {
   const root = new THREE.Group();
   root.name = 'StreetArt';
   scene.add(root);
@@ -136,20 +137,27 @@ export function createStreetArt({ scene }) {
           return true;
         };
         if (lane) {
-          // one continuous strip of pieces, edge to edge, from 0.2 m to STRIP_H, in the wall plane
-          const h = Math.min(STRIP_H, wallH - 0.4);
-          let s = 0, last = -1;
-          while (s < len - 0.05 && total < MAX_QUADS) {
-            let it = pick(r, lane.tag);
-            if (items.length > 1 && it === last) it = pick(r, lane.tag);
-            last = it;
-            const wFull = h * it[2], w = Math.min(wFull, len - s), uf = w / wFull;
-            if (w > 0.3) {
-              const cx = p0.x + tx * (s + w / 2), cz = p0.z + tz * (s + w / 2);
-              const gy = terrainHeight(cx, cz);
-              if (free(cx, cz, w)) addQuad(it, cx + nx * 0.02, cz + nz * 0.02, gy + 0.2, nx, nz, w, h, uf);
+          // two courses of pieces, edge to edge, from 0.2 m up: each piece keeps the photo's own shape and is no bigger
+          // than about 4.5 x 2.4 m, so its 512 px stay sharp close up
+          const top = Math.min(STRIP_H, wallH - 0.4);
+          let y = 0.2, last = -1;
+          for (const course of [2.4, 1.9]) {
+            const h = Math.min(course, top - y);
+            if (h < 1) break;
+            let s = course < 2 ? r() * 1.2 : 0;
+            while (s < len - 0.05 && total < MAX_QUADS) {
+              let it = pick(r, lane.tag);
+              for (let again = 0; again < 3 && it === last; again++) it = pick(r, lane.tag);
+              last = it;
+              const wFull = h * it[2], w = Math.min(wFull, len - s), uf = w / wFull;
+              if (w > 0.3) {
+                const cx = p0.x + tx * (s + w / 2), cz = p0.z + tz * (s + w / 2);
+                const gy = terrainHeight(cx, cz);
+                if (free(cx, cz, w)) addQuad(it, cx + nx * 0.02, cz + nz * 0.02, gy + y, nx, nz, w, h, uf);
+              }
+              s += w;
             }
-            s += w;
+            y += h;
           }
           continue;
         }
@@ -178,11 +186,13 @@ export function createStreetArt({ scene }) {
     if (QUALITY === 'low' && i === 1) return null;
     const t = loader.load(new URL(`../assets/streetart/atlas${i}.webp`, import.meta.url).href);
     t.colorSpace = THREE.SRGBColorSpace;
-    t.anisotropy = QUALITY === 'low' ? 1 : 4;
-    return new THREE.MeshStandardNodeMaterial({
+    t.anisotropy = 4;
+    const mat = new THREE.MeshStandardNodeMaterial({
       map: t, color: 0xb8b8b8, roughness: 1, metalness: 0,
       polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2
     });
+    if (night) mat.emissiveNode = texture(t, uv()).rgb.mul(night).mul(0.13); // (lit a little by the lane at night)
+    return mat;
   });
   const list = [];
   for (const ch of chunks.values()) {

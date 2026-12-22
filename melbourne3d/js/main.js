@@ -334,7 +334,7 @@ async function initApp() {
   if (IS_MELBOURNE) {
     melbNight = (await import('./melb-night.js')).createMelbNight({ scene, lightingSystem });
     window.__melbNight = melbNight;
-    streetArt = (await import('./street-art.js')).createStreetArt({ scene }); // real Melbourne street art decals
+    streetArt = (await import('./street-art.js')).createStreetArt({ scene, night: lightingSystem.uNightFactor }); // real Melbourne street art decals
   }
   scene.updateMatrixWorld(true);
   scene.matrixWorldAutoUpdate = false;

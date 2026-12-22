@@ -68,6 +68,8 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
   checks both.
 - **Tram overhead** (`js/tram-wires.js`): the track ways are joined into runs and hung from span wires between poles
   (or walls, or street lights) about every 30 m, straight contact wire between them, nothing on stubs or doubled ways.
+- **Laneways** (`js/street-art.js`, `js/melb-night.js`): two courses of murals at their own shape, bulbs hung on a cable,
+  proper wheeled bins.
 - `window.__city` exposes the scene, controllers, cameras, traffic and `teleportTo` for scripted checks.
 
 ## Game
