@@ -1,0 +1,117 @@
+/* Phones only (touch): upright (narrow) and sideways (short). Desktop and tablets are untouched.
+   Several game modules add their own styles at run time, after this file, so the selectors here carry `html body.touch-enabled`
+   (and !important where a module writes inline styles or js/main.js positions a pop-up). */
+
+/* ---- pop-ups (teleport, weather, multiplayer, graphics, cameras): centred under the toolbar, scrolling inside the screen ---- */
+@media (max-width: 620px), (max-height: 500px) {
+  body.touch-enabled { --pop-top: calc(max(12px, env(safe-area-inset-top)) + 58px); }
+  html body.touch-enabled .popover.popover {
+    left: 8px !important; right: 8px !important; top: var(--pop-top) !important; bottom: auto !important;
+    width: min(420px, calc(100vw - 16px)); min-width: 0; margin: 0 auto;
+    max-height: calc(100vh - var(--pop-top) - 8px) !important; max-height: calc(100dvh - var(--pop-top) - 8px) !important;
+    overflow-y: auto; touch-action: pan-y;
+  }
+  html body.touch-enabled .popover .mp-join-row input,
+  html body.touch-enabled .popover input[type='text'] { min-height: 44px; font-size: 16px; }
+  html body.touch-enabled .popover .mp-small { min-height: 44px; min-width: 64px; }
+}
+
+/* ---- phones upright ---- */
+@media (max-width: 620px) and (orientation: portrait) {
+  body.touch-enabled { --pop-top: calc(max(18px, env(safe-area-inset-top)) + 106px); }
+  /* the toolbar takes the full width in two rows, so no button can run off the edge */
+  html body.touch-enabled .hud-top-right { top: max(18px, env(safe-area-inset-top)); left: 8px; right: 8px; display: flex; justify-content: flex-end; }
+  html body.touch-enabled .toolbar { flex: 1; width: auto; height: auto; flex-wrap: wrap; justify-content: center; gap: 2px; padding: 3px; }
+  html body.touch-enabled .tool-btn { flex: 1 0 auto; min-width: 44px; min-height: 44px; justify-content: center; padding: 0 6px; }
+  html body.touch-enabled.hud-minimized .toolbar { flex: 0 0 auto; }
+  body.touch-enabled .hud-top-left { display: none; }
+  /* under the toolbar: radar on the left, camera switch on the right */
+  html body.touch-enabled .hud-bottom-right { top: calc(max(18px, env(safe-area-inset-top)) + 108px); right: 12px; }
+  html body.touch-enabled .cluster { width: auto; }
+  html body.touch-enabled .camera-current { padding: 0; width: 44px; justify-content: center; }
+  html body.touch-enabled .camera-current > span, html body.touch-enabled .camera-current kbd, html body.touch-enabled .touch-look-hint { display: none; }
+  html body.touch-enabled .radar.radar { top: calc(max(18px, env(safe-area-inset-top)) + 108px); }
+}
+/* ---- the map on a phone: it starts below the title and search box instead of running under them ---- */
+@media (max-width: 620px), (max-height: 500px) {
+  body.touch-enabled .fullmap-canvas-wrap { top: calc(max(12px, env(safe-area-inset-top)) + 54px); }
+  body.touch-enabled .fullmap-title { padding: 0 8px; }
+  body.touch-enabled .fullmap-title > div { display: none; }
+  body.touch-enabled .fullmap-header { height: 46px; }
+  body.touch-enabled .fullmap-search-wrap { flex: 1 1 auto; min-width: 0; }
+  body.touch-enabled .fullmap-close { min-width: 46px; justify-content: center; }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  body.touch-enabled .map-controls { top: calc(50% + 32px); } /* (clear of the header's Close button) */
+}
+
+/* ---- the game's own readouts and buttons, phones upright: toolbar, then radar and camera, then a right-hand column of
+   readouts; thumbs along the bottom; prompts and captions above the thumbs ---- */
+@media (max-width: 620px) and (orientation: portrait) {
+  html body.touch-enabled .gm-money { top: 186px; right: 12px; }
+  html body.touch-enabled .gm-wanted { top: 214px; right: 12px; }
+  html body.touch-enabled .gm-timer { top: 260px; right: 12px; font-size: 18px; }
+  html body.touch-enabled .gm-skipjob { top: 184px; left: 156px; right: auto; max-width: 100px; min-height: 44px; padding: 9px 10px; font-size: 12px; }
+  html body.touch-enabled .gm-rival, html body.touch-enabled:has(.gp-speedo.on) .gm-rival { top: 348px; right: 12px; }
+  html body.touch-enabled .mu-touch { top: 398px; right: 12px; min-height: 44px; }
+  html body.touch-enabled .gm-objective { top: 240px; left: 12px; transform: none; max-width: 236px; padding: 8px 10px; font-size: 13px; text-align: left; }
+  html body.touch-enabled .gm-deliv, html body.touch-enabled .gm-ride { top: 350px; bottom: auto; left: 12px; max-width: 236px; }
+  html body.touch-enabled .race-hud, html body.touch-enabled .sr-hud { top: 240px; }
+  html body.touch-enabled .gm-call, html body.touch-enabled .gm-event, html body.touch-enabled .mu-toast { top: 348px; }
+  html body.touch-enabled .gm-call { width: min(300px, 92vw); }
+
+  html body.touch-enabled .gp-horn { right: 12px; bottom: 180px; }
+  html body.touch-enabled .gp-speedo { top: auto; right: 94px; bottom: 178px; width: 100px; height: 100px; }
+  html body.touch-enabled .gp-fire { right: 12px; bottom: 180px; }
+  html body.touch-enabled .gp-aim { right: 96px; bottom: 180px; }
+  html body.touch-enabled .gp-gun { right: 12px; bottom: 264px; height: 56px; }
+  html body.touch-enabled .gp-prompt, html body.touch-enabled .in-prompt { bottom: 330px; padding: 13px 18px; }
+  html body.touch-enabled .gm-sub { bottom: 378px; width: max-content; max-width: 92vw; }
+  html body.touch-enabled .vo-subs { bottom: 430px; }
+  html body.touch-enabled .gm-chosen { bottom: 500px; }
+  html body.touch-enabled .gm-big { top: 52%; }
+  html body.touch-enabled.cinematic .vo-subs { bottom: calc(11vh + 70px); }
+  html body.touch-enabled .gm-area { right: 16px; bottom: 480px; }
+  html body.touch-enabled .gp-hp { bottom: 34px; }
+  html body.touch-enabled .gp-shield { bottom: 52px; }
+  html body.touch-enabled #dog-fetch-hud { bottom: 378px !important; }
+}
+
+/* ---- phones sideways: left column radar, camera, stick; right column cash, stars, skip, speed; the middle stays clear ---- */
+@media (max-height: 500px) and (orientation: landscape) {
+  html body.touch-enabled .gm-objective { top: 70px; width: max-content; max-width: min(440px, calc(100vw - 390px)); padding: 7px 12px; font-size: 13px; }
+  html body.touch-enabled .gm-skipjob { top: 146px; }
+  html body.touch-enabled .gm-timer { top: 188px; right: 12px; font-size: 18px; }
+  html body.touch-enabled .gm-rival, html body.touch-enabled:has(.gp-speedo.on) .gm-rival { top: 224px; right: 100px; }
+  html body.touch-enabled .mu-touch { left: 140px; right: auto; bottom: 12px; min-height: 44px; }
+  html body.touch-enabled:has(.gp-horn.on) .touch-actions { margin-bottom: 108px; } /* (in a car: N2O sits above the speed dial) */
+  html body.touch-enabled .race-hud, html body.touch-enabled .sr-hud { top: 70px; }
+  html body.touch-enabled .gm-event, html body.touch-enabled .mu-toast { top: 120px; }
+  html body.touch-enabled .gp-prompt, html body.touch-enabled .in-prompt { bottom: 82px; padding: 13px 18px; }
+  html body.touch-enabled .gm-sub { bottom: 134px; width: max-content; max-width: min(440px, 52vw); }
+  html body.touch-enabled .vo-subs { bottom: 186px; width: min(440px, 52vw); }
+  html body.touch-enabled.cinematic .vo-subs { bottom: calc(11vh + 70px); width: min(760px, calc(100vw - 32px)); }
+  html body.touch-enabled .gm-area { right: 130px; bottom: 120px; font-size: 24px; }
+  html body.touch-enabled .gp-hp { bottom: 8px; }
+  html body.touch-enabled .gp-shield { bottom: 26px; }
+  html body.touch-enabled .gm-chosen { bottom: auto; top: 120px; width: min(440px, 52vw); }
+  html body.touch-enabled .gm-choice, html body.touch-enabled.choosing .gm-choice { left: 186px; right: auto; top: 70px; bottom: auto; transform: none; width: min(470px, calc(100vw - 290px)); max-height: calc(100vh - 78px); max-height: calc(100dvh - 78px); }
+  html body.touch-enabled .gm-big { top: 48%; }
+  html body.touch-enabled .gp-strip { left: 190px; bottom: 134px; }
+  html body.touch-enabled .gm-chosen span { display: none; } /* (one line: the captions are just below) */
+  html body.touch-enabled .gp-speedo.on { display: block; } /* (the car panel's speed is hidden on touch, so the dial is the only one) */
+  /* three answers fit without scrolling */
+  html body.touch-enabled .gm-choice { padding: 8px 12px; }
+  html body.touch-enabled .gm-choice .gm-ask { font-size: 14px; }
+  html body.touch-enabled .gm-choice .gm-said, html body.touch-enabled .gm-choice .gm-hint { display: none; }
+  html body.touch-enabled .gm-choice button { min-height: 44px; margin-top: 5px; padding: 5px 9px; font-size: 13px; }
+  html body.touch-enabled .gm-choice button small { margin-top: 1px; font-size: 11px; line-height: 1.25; }
+}
+
+/* a choice with buttons, or a job's black card: the thumb controls step aside (they would sit under the answers) */
+@media (max-width: 620px), (max-height: 500px) {
+  body.touch-enabled:has(.gm-choice:not([hidden])) :is(#touch-controls, .gp-fire, .gp-gun, .gp-aim, .gp-horn, .gp-speedo, .gp-prompt, .gm-area, .gm-sub, .mu-touch, .gm-objective, .gm-skipjob, .gm-big) { visibility: hidden; }
+  /* cut scenes and hold-ups: no gun, aim, fire or horn over the picture */
+  html body.touch-enabled.cinematic :is(.gp-fire, .gp-gun, .gp-aim, .gp-horn, .mu-touch, .gm-wanted) { visibility: hidden; }
+  body.touch-enabled .hu-btns button small { display: none; } /* (keyboard and pad names) */
+}

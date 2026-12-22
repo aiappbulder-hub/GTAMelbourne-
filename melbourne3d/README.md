@@ -25,6 +25,9 @@ fullscreen in landscape, loads much faster on repeat visits (a service worker ca
 start offline once it has been played online. Phones start on Low graphics, laptops with integrated graphics (Intel UHD / Iris Xe, AMD Vega) on Low-lite (Low with a shorter view; `?lite` forces it), and the frame-rate governor steps effects, shadows, view distance, traffic and then resolution down below 45 fps (back up above 57). `?backend=webgl` tries three's WebGL2 backend instead of WebGPU, F3 shows fps, draw calls and triangles; pick a tier in the GFX menu (a manual pick
 is never stepped down automatically). If the game runs slowly, Low is the best choice.
 
+Phone layout (`css/phone.css`, touch screens only, upright and sideways): where the toolbar, menus, readouts and thumb
+buttons sit. `tools/melbourne/test-phone-ui.cjs` checks that every toolbar button and menu is inside the screen.
+
 ## The city
 
 `index.html` builds Melbourne. Add `?webgl` to force three's WebGL2 backend (for browsers without stable WebGPU, and for
@@ -413,7 +416,7 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
   two or more cars bunched around it (or 30 s on its own) is moved on to an empty stretch. `node
   tools/melbourne/measure-traffic.cjs` measures it (cars per 100 lane-m, gaps, bumper to bumper share, stuck cars,
   roads empty or packed); serve `melbourne3d/` on port 8801 first.
-- **Horn** (`js/car-sounds.js`): hold **B** in a car, or the HORN button on touch screens. A two-tone horn for as long
+- **Horn** (`js/car-sounds.js`): hold **B** in a car, or the HORN button on touch screens (a one-off tip says so once you are really driving). A two-tone horn for as long
   as you hold it.
 - **Voices** (`js/voice-manager.js`, `data/character-voices.json`): recorded lines play where they exist; any line without
   a recording is spoken by the browser's own voice (an Australian one where the device has it). Tools:

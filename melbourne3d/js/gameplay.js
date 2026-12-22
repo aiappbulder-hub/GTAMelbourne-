@@ -322,7 +322,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
   const skids = createSkidMarks(scene);
   const skyFx = createSkylineFx(scene); // tyre smoke, rain spray, sparks, backfire and nitro flames (js/skyline-fx.js)
   const skyCarOn = () => cm.activeMode === 'car' && riding === 'sports' && (sports.def.audio ?? SPECS[sports.def.id]?.audio) === 'skyline';
-  let hornHinted = false;
+  let hornHinted = false, drivingFor = 0, hornHint = '';
 
   const cm = controllerManager;
   // mode changes made here skip beforeMode() (main.js routes the HUD's mode buttons through it)
@@ -2366,7 +2366,14 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     if (!onFoot) elSlots.classList.remove('show');
     fireBtn.classList.toggle('on', onFoot && armed);
     hornBtn.classList.toggle('on', cm.activeMode === 'car');
-    if (cm.activeMode === 'car' && !hornHinted && !document.body.classList.contains('cinematic')) { hornHinted = true; missionSystem?.sub?.('Hold B (or the HORN button) to sound the horn.', 3.5); }
+    // the horn tip: once, after a second of real driving (not while parked at the start or in a cut scene); gone on getting out
+    drivingFor = cm.activeMode === 'car' && Math.abs(car.speed) > 4 && !document.body.classList.contains('cinematic') ? drivingFor + skyDt : 0;
+    if (!hornHinted && drivingFor > 1) {
+      hornHinted = true;
+      hornHint = document.body.classList.contains('touch-enabled') ? 'Hold the HORN button to sound the horn.' : 'Hold B to sound the horn.';
+      missionSystem?.sub?.(hornHint, 3.5);
+    }
+    if (cm.activeMode !== 'car' && hornHint) { missionSystem?.clearSub?.(hornHint); hornHint = ''; }
     if (cm.activeMode !== 'car' && sounds.hornOn) sounds.horn(false);
     // tyres: sliding sideways, the handbrake, or hard on the brakes (Skyline Run's cars have a squeal of their own)
     if (cm.activeMode === 'car' && !skyCarOn()) {
