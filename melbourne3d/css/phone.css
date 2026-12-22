@@ -68,7 +68,7 @@
   html body.touch-enabled .gp-prompt, html body.touch-enabled .in-prompt { bottom: 330px; padding: 13px 18px; }
   html body.touch-enabled .gm-sub { bottom: 378px; width: max-content; max-width: 92vw; }
   html body.touch-enabled .vo-subs { bottom: 430px; }
-  html body.touch-enabled .gm-chosen { bottom: 378px; }
+  html body.touch-enabled .gm-chosen { bottom: 500px; }
   html body.touch-enabled .gm-big { top: 52%; }
   html body.touch-enabled.cinematic .vo-subs { bottom: calc(11vh + 70px); }
   html body.touch-enabled .gm-area { right: 16px; bottom: 480px; }
@@ -94,8 +94,10 @@
   html body.touch-enabled .gm-area { right: 130px; bottom: 120px; font-size: 24px; }
   html body.touch-enabled .gp-hp { bottom: 8px; }
   html body.touch-enabled .gp-shield { bottom: 26px; }
-  html body.touch-enabled .gm-chosen { bottom: 134px; width: min(440px, 52vw); }
+  html body.touch-enabled .gm-chosen { bottom: auto; top: 120px; width: min(440px, 52vw); }
+  html body.touch-enabled .gm-choice, html body.touch-enabled.choosing .gm-choice { left: 186px; right: auto; top: 70px; bottom: auto; transform: none; width: min(470px, calc(100vw - 290px)); max-height: calc(100vh - 78px); max-height: calc(100dvh - 78px); }
   html body.touch-enabled .gm-big { top: 48%; }
+  html body.touch-enabled .gp-strip { left: 190px; bottom: 134px; }
 }
 
 /* a choice with buttons, or a job's black card: the thumb controls step aside (they would sit under the answers) */
