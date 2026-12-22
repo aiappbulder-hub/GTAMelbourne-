@@ -1,0 +1,34 @@
+/* Phones only (touch): upright (narrow) and sideways (short). Desktop and tablets are untouched.
+   Several game modules add their own styles at run time, after this file, so the selectors here carry `html body.touch-enabled`
+   (and !important where a module writes inline styles or js/main.js positions a pop-up). */
+
+/* ---- pop-ups (teleport, weather, multiplayer, graphics, cameras): centred under the toolbar, scrolling inside the screen ---- */
+@media (max-width: 620px), (max-height: 500px) {
+  body.touch-enabled { --pop-top: calc(max(12px, env(safe-area-inset-top)) + 58px); }
+  html body.touch-enabled .popover.popover {
+    left: 8px !important; right: 8px !important; top: var(--pop-top) !important; bottom: auto !important;
+    width: min(420px, calc(100vw - 16px)); min-width: 0; margin: 0 auto;
+    max-height: calc(100vh - var(--pop-top) - 8px) !important; max-height: calc(100dvh - var(--pop-top) - 8px) !important;
+    overflow-y: auto; touch-action: pan-y;
+  }
+  html body.touch-enabled .popover .mp-join-row input,
+  html body.touch-enabled .popover input[type='text'] { min-height: 44px; font-size: 16px; }
+  html body.touch-enabled .popover .mp-small { min-height: 44px; min-width: 64px; }
+}
+
+/* ---- phones upright ---- */
+@media (max-width: 620px) and (orientation: portrait) {
+  body.touch-enabled { --pop-top: calc(max(18px, env(safe-area-inset-top)) + 106px); }
+  /* the toolbar takes the full width in two rows, so no button can run off the edge */
+  html body.touch-enabled .hud-top-right { top: max(18px, env(safe-area-inset-top)); left: 8px; right: 8px; display: flex; justify-content: flex-end; }
+  html body.touch-enabled .toolbar { flex: 1; width: auto; height: auto; flex-wrap: wrap; justify-content: center; gap: 2px; padding: 3px; }
+  html body.touch-enabled .tool-btn { flex: 1 0 auto; min-width: 44px; min-height: 44px; justify-content: center; padding: 0 6px; }
+  html body.touch-enabled.hud-minimized .toolbar { flex: 0 0 auto; }
+  body.touch-enabled .hud-top-left { display: none; }
+  /* under the toolbar: radar on the left, camera switch on the right */
+  html body.touch-enabled .hud-bottom-right { top: calc(max(18px, env(safe-area-inset-top)) + 108px); right: 12px; }
+  html body.touch-enabled .cluster { width: auto; }
+  html body.touch-enabled .camera-current { padding: 0; width: 44px; justify-content: center; }
+  html body.touch-enabled .camera-current > span, html body.touch-enabled .camera-current kbd, html body.touch-enabled .touch-look-hint { display: none; }
+  html body.touch-enabled .radar.radar { top: calc(max(18px, env(safe-area-inset-top)) + 108px); }
+}
