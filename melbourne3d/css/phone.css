@@ -98,6 +98,7 @@
   html body.touch-enabled .gm-choice, html body.touch-enabled.choosing .gm-choice { left: 186px; right: auto; top: 70px; bottom: auto; transform: none; width: min(470px, calc(100vw - 290px)); max-height: calc(100vh - 78px); max-height: calc(100dvh - 78px); }
   html body.touch-enabled .gm-big { top: 48%; }
   html body.touch-enabled .gp-strip { left: 190px; bottom: 134px; }
+  html body.touch-enabled .gm-chosen span { display: none; } /* (one line: the captions are just below) */
   html body.touch-enabled .gp-speedo.on { display: block; } /* (the car panel's speed is hidden on touch, so the dial is the only one) */
   /* three answers fit without scrolling */
   html body.touch-enabled .gm-choice { padding: 8px 12px; }
