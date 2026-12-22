@@ -1256,6 +1256,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
   // up to the giver (on foot), and the camera cuts over the shoulder of whoever is listening to whoever is speaking
   function showCut(lines, done, opts = null) {
     held = null;
+    hideCutExtras(); // (a talk that follows a choice: the last talk's people are still standing, and this one places its own)
     cut = { lines, k: 0, done, giver: null, scene: !opts && !!mission?.def?.scene, step: !!opts, who: opts?.who ?? mission?.def?.giver, spots: {} };
     cut.film = cut.scene && mission.def.scene === 'westgate';
     const def = mission?.def;
