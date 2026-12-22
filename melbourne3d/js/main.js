@@ -641,12 +641,12 @@ async function initApp() {
     car: IS_MELBOURNE
       ? [[['W', 'S'], 'Drive / Reverse'], [['A', 'D'], 'Steer'], [['Space'], 'Handbrake'], [['Shift'], 'Nitrous (N₂O)'], [['F'], 'Get out'], [['B'], 'Horn'], [['P'], 'Rideshare shift']]
       : [[['W', 'S'], 'Drive / Reverse'], [['A', 'D'], 'Steer'], [['B'], 'Horn'], [['Drag'], 'Orbit']],
-    cyclist: [[['W', 'S'], 'Pedal / Brake'], [['A', 'D'], 'Lean & Turn'], [['Drag'], 'Orbit']],
+    cyclist: [[['W', 'S'], 'Pedal / Brake'], [['A', 'D'], 'Lean & Turn'], [['Shift'], 'Sprint'], [['F'], 'Get off'], [['V'], 'First person'], [['Drag'], 'Orbit']],
     helicopter: [[['W', 'S'], 'Pitch'], [['A', 'D'], 'Yaw'], [['Space', 'E'], 'Ascend'], [['Q', 'C'], 'Descend']]
   };
   // Top speeds in mph (controllers.js caps them at 8.2, 36, 19 & 52 m/s): full scale of the speed meter
   // (km/h in Melbourne)
-  const topSpeedMph = { person: 30, car: 130, cyclist: 70, helicopter: 187 };
+  const topSpeedMph = { person: 30, car: 130, cyclist: 40, helicopter: 187 };
 
   function renderControlHints(mode) {
     if (!elControlsHint) return;
@@ -934,6 +934,10 @@ async function initApp() {
   // The Yarra's bike and foot path with cyclists on it (js/river-path.js)
   const riverPath = IS_MELBOURNE ? (await import('./river-path.js')).createRiverPath({ scene, controllerManager, cast: castSystem }) : null;
   window.__city.riverPath = riverPath;
+  // The player's bicycle: the ones standing about the city, F to get on and off (js/bicycle.js)
+  const bicycles = IS_MELBOURNE ? (await import('./bicycle.js')).createBicycles({ scene, controllerManager, selectMode, getGameplay: () => gameplay,
+    riverLine: (await import('./river-path-line.js')).buildPathLine, isRoadClear: (x, z, c) => trafficSystem.network?.isRoadClear?.(x, z, c) ?? true }) : null;
+  window.__city.bicycles = bicycles;
   markInit('riverPath');
   // Dogs: the off-leash park in Fawkner Park and dogs on leads beside pedestrians (js/dogs.js)
   const dogs = IS_MELBOURNE ? (await import('./dogs.js')).createDogs({ scene, controllerManager, cast: castSystem, getAudio: () => window.__city.audio, getPeds: () => trafficSystem.peds, getCars: () => trafficSystem.cars, getMissions: () => missionSystem }) : null;
@@ -991,6 +995,7 @@ async function initApp() {
     scene, renderer, controllerManager, cameraSystem, trafficSystem, missionSystem, selectMode, voices, cast: castSystem, audioSystem, wanted, highwayTraffic, lightingSystem
   }) : null;
   window.__city.gameplay = gameplay;
+  if (gameplay) gameplay.bicycles = window.__city.bicycles;
   if (gameplay) { vehiclePicker = initVehiclePicker({ gameplay, selectMode, controllerManager, missionSystem }); window.__city.vehiclePicker = vehiclePicker; }
   window.__city.carjack = gameplay?.carjack; // (debugNpcJack(), victims, the NPC carjacker's state)
   shops?.attach({ missionSystem, wanted, gameplay });
@@ -1489,6 +1494,10 @@ async function initApp() {
           if (cameraSystem.activePresetId !== 'chase') selectCamera('chase', false); else { const on = gameplay.toggleFirstPerson(); if (elCamera) elCamera.textContent = on ? 'First Person' : cameraSystem.getActivePreset().name; }
           break;
         }
+        if (controllerManager.activeMode === 'cyclist' && !e.shiftKey) { // on the bicycle V is over the handlebars and back
+          if (!e.repeat) selectCamera(cameraSystem.activePresetId === 'pov' ? 'chase' : 'pov', true);
+          break;
+        }
         cycleCamera(e.shiftKey ? -1 : 1);
         break;
       case 'KeyH':
@@ -1805,6 +1814,7 @@ async function initApp() {
     balloons?.update(dt, cameraSystem.currentPos);
     window.__city.planes?.update(dt, cameraSystem.currentPos);
     riverPath?.update(dt);
+    bicycles?.update(dt);
     dogs?.update(dt);
     wildlife?.update(dt);
     deliveryScooters?.update(dt);
