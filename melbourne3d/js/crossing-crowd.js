@@ -188,6 +188,7 @@ function createCrossingCrowd({ peds, routes, walkOn, visible, onSidewalk, walkab
   function update(now, nearSignals, fx, fz, jump, hasView) {
     const t0 = performance.now();
     clock = now;
+    if (!api.enabled) { for (const p of peds) leave(p); busy = []; return; }
     for (const list of over.values()) list.length = 0;
     for (const p of peds) {
       if (!p.placed || !p.node) continue;
@@ -240,7 +241,8 @@ function createCrossingCrowd({ peds, routes, walkOn, visible, onSidewalk, walkab
     return free;
   }
 
-  return { update, leave, room, crossLat, stats, get count() { return count; }, get busy() { return busy; }, ends: endsOf };
+  const api = { enabled: true, update, leave, room, crossLat, stats, get count() { return count; }, get busy() { return busy; }, ends: endsOf };
+  return api; // (enabled false: no bunches, for tests to compare with)
 }
 
 export { createCrossingCrowd };

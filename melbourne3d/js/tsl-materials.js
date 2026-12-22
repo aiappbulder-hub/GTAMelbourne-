@@ -2256,7 +2256,9 @@ function createRoadPaintMaterial() {
     });
     return clamp(f.add(faded.mul(0.28)), 0.0, 0.9);
   })();
-  const lineAlpha = dashes.mul(smoothstep(0.1, 0.6, wear).mul(0.3).add(0.66)).mul(float(1.0).sub(flaked));
+  // (far off, a lane line's 3 m dashes foreshorten to a row of dots: they settle into one faint line instead)
+  const far = smoothstep(45.0, 120.0, camDist).mul(step(5.0, paint.y));
+  const lineAlpha = mix(dashes, duty, far).mul(smoothstep(0.1, 0.6, wear).mul(0.3).add(0.66)).mul(float(1.0).sub(flaked));
 
   // Wear: blotchy in world space, so no two are alike
   const u = paint.x;

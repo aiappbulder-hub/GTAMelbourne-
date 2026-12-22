@@ -181,6 +181,7 @@ function buildRoadWear(network, paint) {
   const wear = createRoadPaintChunkBuilder('RoadWear', { cellSize: 300, cullDistance: 300, renderOrder: -2 });
   const onTrack = createTrackTest();
   let seed = 7;
+  const bikes = {};
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const at = (e, s, o) => [e.sx + e.dx * s + e.rx * o, e.sz + e.dz * s + e.rz * o];
   // a patch of length l and width w about (s, o): its `paint` runs -1 .. 1 both ways
@@ -190,6 +191,8 @@ function buildRoadWear(network, paint) {
   };
   for (const e of network.paintEdges || network.edges) {
     if (bikeStreet(e) && e.lanes.length) {
+      const key = `${e.x0.toFixed(0)},${e.dz ? (e.dz > 0 ? "S" : "N") : "EW" + e.z0.toFixed(0)}`;
+      bikes[key] = (bikes[key] || 0) + 1;
       // Green lane against the left kerb, a white line beside it and a bicycle every 36 m; left off where a tram runs
       const sign = Math.sign(e.lanes[0]) || -1;
       const outer = Math.max(...e.lanes.map((o) => o * sign));
@@ -232,6 +235,7 @@ function buildRoadWear(network, paint) {
       patch(e, s, o, turned ? wide : long, turned ? long : wide, IRON, LID);
     }
   }
+  console.info(`[road wear] bike lanes on ${JSON.stringify(bikes)}`);
   return wear.build();
 }
 
