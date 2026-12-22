@@ -557,12 +557,12 @@ export function createPenthouse({ scene, controllerManager, cameraSystem, lighti
     // a local frame: the facade at z = 0, Riverside Quay towards -z (js/grand-entrances.js)
     const sTex = signTexture('EUREKA', { fg: '#e7c06a', bg: '#101214', glow: 8, font: '600 110px "Playfair Display", Georgia, serif', w: 1024, h: 170 });
     const sign = new THREE.Mesh(new THREE.PlaneGeometry(7.6, 1.26), new THREE.MeshBasicNodeMaterial({ map: sTex, fog: false }));
-    sign.position.set(0, 7.35, -0.72); sign.rotation.y = Math.PI;
+    sign.position.set(0, 7.3, -4.2); sign.rotation.y = Math.PI;
     const subTex = signTexture('RESIDENCES  ·  PENTHOUSE LIFT', { fg: '#e9e4da', bg: '#101214', font: '600 54px Inter, Arial, sans-serif', w: 1024, h: 96 });
     const sub = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 0.49), new THREE.MeshBasicNodeMaterial({ map: subTex, fog: false }));
     sub.position.set(0, 6.31, -4.67); sub.rotation.y = Math.PI;
     const signBack = new THREE.Mesh(new THREE.BoxGeometry(7.9, 1.5, 0.1), new THREE.MeshBasicNodeMaterial({ color: 0x101214, fog: false }));
-    signBack.position.set(0, 7.35, -0.64);
+    signBack.position.set(0, 7.3, -4.12);
     outside.add(eurekaEntrance(), sign, sub, signBack);
   }
   const gc = document.createElement('canvas');

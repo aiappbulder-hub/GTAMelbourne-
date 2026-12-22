@@ -151,9 +151,9 @@ export function buildTownHall(group, colliders) {
   const y = base();
   buildLod(group, 'TownHall', [O[0], y, O[1]], 230, draw, signMaterial(sheet()));
   const lo = terrainHeight(X0, Z1) - 3, plan = [[X0, Z0], [X1, Z0], [X1, Z1], [X0, Z1]];
-  colliders.push(planCollider(plan, lo, y + 26, 'townhall'));
-  colliders.push(planCollider([[X0 - 0.3, Z1 - TW], [X0 + TW, Z1 - TW], [X0 + TW, Z1 + 0.3], [X0 - 0.3, Z1 + 0.3]], lo, y + 66, 'townhall'));
-  colliders.push(planCollider(PORCH, lo, y + 22, 'townhall-porch'));
+  colliders.push(planCollider(plan, lo, y + 26, 'townhall', { replaces: [{ x: 42.5, z: -43.5 }] }));
+  colliders.push(planCollider([[X0 - 0.3, Z1 - TW], [X0 + TW, Z1 - TW], [X0 + TW, Z1 + 0.3], [X0 - 0.3, Z1 + 0.3]], lo, y + 66, 'townhall', { replaces: [] }));
+  colliders.push(planCollider(PORCH, lo, y + 22, 'townhall-porch', { replaces: [] }));
 }
 /** After the streets are laid out: the porch's piers in place of its block, and its upper storey overhead */
 export function openTownHall(colliders) {

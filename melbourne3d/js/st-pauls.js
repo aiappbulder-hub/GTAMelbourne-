@@ -92,6 +92,6 @@ export function buildStPauls(group, colliders) {
   const y = base();
   buildLod(group, 'StPauls', [O[0], y, O[1]], 260, draw);
   const lo = terrainHeight(41, 208) - 3, plan = []; for (let i = 0; i < s.ring.length; i += 2) plan.push([s.ring[i], s.ring[i + 1]]);
-  colliders.push(planCollider(plan, lo, y + 26, 'stpauls'));
-  for (const [x, z, h, t] of [[31.4, 203, 4.2, 38], [51.2, 203, 4.2, 38], [41.35, 149.5, 5.7, 80]]) colliders.push({ minX: x - h, maxX: x + h, minZ: z - h, maxZ: z + h, minY: lo, groundY: lo, maxY: y + t, landmark: 'stpauls' });
+  colliders.push(planCollider(plan, lo, y + 26, 'stpauls', { replaces: [{ x: 24.25, z: 147.25 }, { x: 41.75, z: 168.75 }] })); // (the surveyed cathedral, and a cottage-sized block hard against its transept)
+  for (const [x, z, h, t] of [[31.4, 203, 4.2, 38], [51.2, 203, 4.2, 38], [41.35, 149.5, 5.7, 80]]) colliders.push({ minX: x - h, maxX: x + h, minZ: z - h, maxZ: z + h, minY: lo, groundY: lo, maxY: y + t, landmark: 'stpauls', replaces: [] });
 }
