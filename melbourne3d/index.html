@@ -14,6 +14,7 @@
   <meta name="apple-mobile-web-app-title" content="GTA Melb" />
   <meta name="description" content="GTA Melbourne: the Melbourne CBD, Southbank, Docklands and the inner suburbs at real scale, built from OpenStreetMap on Slop New York's three.js WebGPU engine. Walk, drive, ride or fly." />
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <link rel="preload" as="image" href="./assets/ui/loading.webp" type="image/webp" fetchpriority="high" />
   <!-- three.js r187 release (npm package, served by jsDelivr) -->
   <script type="importmap">
     {
@@ -68,7 +69,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..800&amp;family=Overpass:wght@600;700&amp;display=swap" />
-  <link rel="stylesheet" href="./css/style.css?v=20261022-repo-link" />
+  <link rel="stylesheet" href="./css/style.css?v=20261222-loading-art" />
   <link rel="stylesheet" href="./css/phone.css" />
 </head>
 <body>
@@ -104,6 +105,7 @@
 
   <!-- Loading Screen -->
   <div id="loading-overlay" role="status" aria-live="polite">
+    <img class="loader-art" src="./assets/ui/loading.webp" alt="" fetchpriority="high" draggable="false" />
     <div class="loader">
       <span class="mta-bullet loader-bullet" aria-hidden="true">M</span>
       <div class="loader-title">GTA Melbourne</div>
