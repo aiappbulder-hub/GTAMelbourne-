@@ -7,14 +7,15 @@ export const inPlan = (r, x, z) => { let c = false; for (let i = 0, j = r.length
 const bb = (r) => r.reduce((b, p) => [Math.min(b[0], p[0]), Math.min(b[1], p[1]), Math.max(b[2], p[0]), Math.max(b[3], p[1])], [1e9, 1e9, -1e9, -1e9]);
 const dist = (x, z, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1e-9))); return Math.hypot(a[0] + t * dx - x, a[1] + t * dz - z); };
 
-export const RING = pairs(ZOO_MAP.ring).filter(([, z]) => z > -3972.6 || true);
+export const RING = pairs(ZOO_MAP.ring);
 export const GATE = { a: [-31, -3527], b: [31, -3556.1], mid: 26.5, half: 6.5 }; // the main gate: along the south fence, its way in
 export const BREAK = { x: -329.5, z: -3776, half: 6 }; // where the fence is down
-export const RAIL_GATE = { x: -92, z: -3970, half: 9 };
+export const RAIL_GATE = { x: -60, z: -3970.9, half: 5 }; // beside its ticket office
 export const SERVICE_GATE = { x: 171, z: -3622, half: 5 };
 export const parts = ZOO_MAP.parts.map((p, i) => ({ i, k: p.k, n: p.n, p: pairs(p.p) })).map((p) => ({ ...p, box: bb(p.p) }));
 export const PATHS = parts.filter((p) => /footway|path|pedestrian|service/.test(p.k)).map((p) => ({ pts: p.p, w: p.n === 'Main Drive' ? 7 : p.k === 'service' ? 5 : 3.4, closed: false }));
 PATHS.push({ pts: [[-10.5, -3536], [2, -3509], [8, -3493]], w: 13 }); // the forecourt, out to the road
+PATHS.push({ pts: [[-60, -3960], [-60.5, -3971], [-62, -3990]], w: 6 });
 export const BUILDINGS = parts.filter((p) => p.k === 'building' && p.n !== 'Main Gate' && p.p.length > 2);
 const area = (r) => Math.abs(r.reduce((a, p, i) => { const q = r[(i + 1) % r.length]; return a + p[0] * q[1] - q[0] * p[1]; }, 0) / 2);
 // who lives where: by the map's names where it has them, else by the size of the yard
@@ -48,6 +49,17 @@ export function zooKeepsClear(x, z) {
   if (inZoo(x, z)) { if (!mask) build(); const i = Math.floor((x - X0) / 2), j = Math.floor((z - Z0) / 2); return i >= 0 && j >= 0 && i < NX && j < NZ && mask[j * NX + i] === 1; }
   if (Math.hypot(x - 2, z + 3509) < 17 || Math.hypot(x - BREAK.x, z - BREAK.z) < 14) return true;
   return RAIL.some((r) => { for (let i = 0; i + 1 < r.length; i++) if (Math.abs(r[i][0] - x) < 400 && dist(x, z, r[i], r[i + 1]) < 5.5) return true; return false; });
+}
+/** The gardens' own planting, between the paths and the yards: gums, elms, planes and thick shrubby corners */
+export function plantZoo(sites, quality = 1) {
+  const r = (x, z, k) => { const s = Math.sin(x * 12.9898 + z * 78.233 + k * 37.719) * 43758.5453; return s - Math.floor(s); }, step = 7.5 / Math.sqrt(quality);
+  let n = 0;
+  for (let gx = -358; gx < 192; gx += step) for (let gz = -3976; gz < -3405; gz += step) {
+    const x = gx + (r(gx, gz, 1) - 0.5) * step * 0.8, z = gz + (r(gx, gz, 2) - 0.5) * step * 0.8, grove = r(Math.floor(x / 40), Math.floor(z / 40), 3);
+    if (r(gx, gz, 6) > 0.35 + grove * 0.5 || !inZoo(x, z) || zooKeepsClear(x, z)) continue;
+    const q = r(x, z, 4); sites.push({ x, y: 0.41, z, scale: 0.7 + r(x, z, 5) * 0.55, species: q < 0.5 ? 3 : q < 0.75 ? 2 : 0, tier: 1 }); n++;
+  }
+  return n;
 }
 export const RAIL = ZOO_MAP.rail.map(pairs);
 

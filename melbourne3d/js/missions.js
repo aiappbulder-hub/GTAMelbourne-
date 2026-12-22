@@ -12,6 +12,8 @@ import { terrainHeight } from './terrain.js';
 import { describeChoice, CHOICE_INFO } from './story/choices.js';
 import { HOUSEMATE_JOBS, SIDE_PLACES, SIDE_ROUTES, SIDE_CHOICE_INFO, chatterPicker } from './side-stories.js';
 import { GIRLFRIEND_JOBS, TESS_MESSAGES } from './girlfriend.js';
+import { ROO_CHOICE_INFO, ROO_PLACES, ROO_ROUTES, ZOO_JOBS } from './zoo-escape.js';
+import { createRampage } from './kangaroo-rampage.js';
 import { createMessages } from './messages.js';
 import { ARBORY_PLACES } from './arbory-afloat.js';
 import { RAVE_PLACES } from './citylink-rave.js';
@@ -19,8 +21,8 @@ import { CASINO_PLACES } from './casino.js';
 
 // the places Act II's side jobs add: Arbory Afloat's deck (js/arbory-afloat.js), and Captain Dazza's spot on the Southbank
 // Promenade, on the river's south bank under Eureka
-Object.assign(CHOICE_INFO, SIDE_CHOICE_INFO);
-Object.assign(PLACES, SIDE_PLACES, ARBORY_PLACES, RAVE_PLACES, CASINO_PLACES, { ARB_DAZZA: { x: -262, z: 450, label: 'Southbank Promenade, under Eureka', territory: 'SOUTHBANK' } });
+Object.assign(CHOICE_INFO, SIDE_CHOICE_INFO, ROO_CHOICE_INFO);
+Object.assign(PLACES, SIDE_PLACES, ROO_PLACES, ARBORY_PLACES, RAVE_PLACES, CASINO_PLACES, { ARB_DAZZA: { x: -262, z: 450, label: 'Southbank Promenade, under Eureka', territory: 'SOUTHBANK' } });
 
 // GTA Melbourne's story: "The Ferryman". Tonight, Callum Reid (the player) comes back to Melbourne by boat, twenty-two years
 // after he left the same way with Vince Lombardo's black book (who paid whom: police, a developer, a minister's office).
@@ -658,7 +660,7 @@ const MISSIONS = [
   }
 ];
 // the other side stories, after S1 (their own files): the rest of the housemate saga, and Tess
-MISSIONS.push(...HOUSEMATE_JOBS, ...GIRLFRIEND_JOBS);
+MISSIONS.push(...HOUSEMATE_JOBS, ...GIRLFRIEND_JOBS, ...ZOO_JOBS);
 
 
 const SAVE_KEY = 'gta-melbourne3d-save-v2';
@@ -930,6 +932,31 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
   const pursuer = createPursuer({ scene, controllerManager, traffic: () => traffic });
   const leader = createLeader({ scene, controllerManager, cast });
   // the routes a job's lead can take: the ones found along the streets (js/story/routes.js) and the short ones written here
+  // The kangaroo loose in the city (js/kangaroo-rampage.js), for a step with `roo` (js/zoo-escape.js): made when first wanted
+  let roo = null, rooHits = 0, rooAt = -99, rooFlat = 0;
+  function rooStart(m, r) {
+    if (!roo) {
+      roo = createRampage({ scene, controllerManager, trafficSystem: traffic, getAudio: () => window.__city?.audio });
+      roo.on('hitPed', () => { rooFlat++; });
+      roo.on('hitCar', ({ car }) => gameplay?.carFire?.hurt('traffic', car, 95)); // (two landings and it smokes, a third and it burns)
+      roo.on('hitPlayer', ({ damage }) => {
+        gameplay?.hurtPlayer?.(damage, roo.position.x, roo.position.z);
+        window.__city?.cameraSystem?.shake?.(0.5);
+      });
+    }
+    if (m.rooId !== undefined && m.si <= m.rooId) rooFlat = 0;
+    m.rooId = m.si; rooHits = 0; rooAt = -99;
+    roo.start({ pts: ROO_ROUTES[r.route], speed: r.speed });
+  }
+  /** A dart (or whatever is in the gun) has hit it: it counts once every couple of seconds, while it is on its feet */
+  function rooHit() {
+    const r = mission?.def.steps[mission.si]?.roo;
+    if (!r || !roo?.active || mission.stepT - rooAt < 1.6 || rooHits >= r.hits) return false;
+    rooAt = mission.stepT; rooHits++;
+    // (it sleeps at the third of the step's darts, or bolts when the step has had its share: js/zoo-escape.js)
+    if (rooHits >= r.hits && !r.flee) { while (roo.health > 1) { if (!roo.damage(1)) roo.damage(1, true); } roo.damage(1, true); } else roo.damage(roo.health > 1 ? 1 : 0.01);
+    return true;
+  }
   const LEAD_ROUTES = { ...ROUTES,
     // Doors: Bianca's run, down King St's east footpath and along Collins St's north one to William St
     DOORS_RUN: [[-923, -203], [-923, -4], [-722, -4]], ...SIDE_ROUTES };
@@ -1103,6 +1130,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     gameplay?.combat?.clear();
     pursuer.stop();
     leader.stop();
+    roo?.stop();
     hideWatchers();
     showActors([]);
     hideCutExtras();
@@ -1188,7 +1216,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     return p;
   }
   // 'lead': beside whoever the job has you chasing, wherever they stopped
-  const spotOf = (at, off = [0, 0]) => (at === 'lead' ? { x: leader.position.x + off[0], z: leader.position.z + off[1] } : resolve(at));
+  const spotOf = (at, off = [0, 0]) => (at === 'roo' && roo ? { x: roo.position.x + off[0], z: roo.position.z + off[1] } : at === 'lead' ? { x: leader.position.x + off[0], z: leader.position.z + off[1] } : resolve(at));
   const playerPos = () => controllerManager.getActiveEntity().position;
   const driving = () => controllerManager.activeMode === 'car';
 
@@ -1570,6 +1598,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
       }
       if (!L.hold) { leader.tune({ speed: L.speed, ease: L.far }); leader.go(); }
     } else leader.stop();
+    if (s.roo) rooStart(m, s.roo);
     if (s.tail && !pursuer.active) {
       const t = resolve({ place: s.tail.place });
       pursuer.start({ x: t.x, z: t.z, heading: s.tail.heading || 0, wait: true, speed: 29 });
@@ -1761,6 +1790,11 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
 
   function update(dt, elapsed) {
     messages.update(dt);
+    if (roo?.active) {
+      if (cut || document.body.classList.contains('cinematic')) roo.pause(); else roo.resume();
+      roo.update(dt);
+      if (mission && !mission.def.steps[mission.si]?.roo && !mission.def.steps[mission.si]?.rooStay && roo.distance() > 170) roo.stop(); // (bolted, and out of sight)
+    }
     if (timers.length) { // the delays that have run out (callbacks may start new ones)
       const due = [];
       for (let i = 0; i < timers.length;) { timers[i].t -= dt; if (timers[i].t <= 0) due.push(...timers.splice(i, 1)); else i++; }
@@ -2020,6 +2054,17 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     if (m.replyT > 0) { m.replyT -= dt; if (m.replyT <= 0) nextStep(); return; }
     if (s.choice || s.talk) return;
     leader.update(dt);
+    if (s.roo && roo?.active) {
+      const q = roo.position, left = s.roo.hits - rooHits;
+      if (mapSystem) mapSystem.waypoint = { x: q.x, z: q.z, name: 'Big Kev' };
+      elObjective.textContent = `${s.text}  DARTS ${'\u25A0'.repeat(rooHits)}${'\u25A1'.repeat(Math.max(0, left))}${rooFlat ? `  \u00B7 ${rooFlat} ${rooFlat === 1 ? 'person' : 'people'} flattened` : ''}`;
+      if (left <= 0 && (s.roo.flee ? m.stepT - rooAt > 1.8 : roo.asleep)) {
+        if (s.roo.flee) roo.goTo(ROO_ROUTES[s.roo.flee], { speed: 17 });
+        if (s.say) { sub(s.say, 5); const sm = /^([\w ]+): "(.*)"$/.exec(s.say); if (sm) voices?.sayText(sm[2], { subtitle: false, who: sm[1] }); }
+        return nextStep();
+      }
+      return;
+    }
     if (s.lead && !s.lead.hold) {
       // following or chasing: a red beam over them, the distance in the objective, lost if they get too far ahead
       const L = s.lead, d = leader.distance(), q = leader.position;
@@ -2161,6 +2206,10 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     /** Story choices made so far (saved) */
     get flags() { return { ...save.flags }; },
     /** The tail's footprint (for the player on foot), or null */
+    /** The kangaroo on the loose, for the guns (js/gameplay.js trace) and for checks */
+    get beast() { return roo?.active && mission?.def.steps[mission.si]?.roo ? { rayHit: roo.rayHit, hit: rooHit } : null; },
+    get roo() { return roo; },
+    get rooState() { return { hits: rooHits, flat: rooFlat }; },
     pursuerBox() { return pursuer.box() || leader.box(); },
     /** For scripted checks: where the job is up to */
     debug() {

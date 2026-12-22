@@ -282,6 +282,7 @@ function districtAt(x, z) {
   const m = 12;
   if (x < -2200) { const w = westDistrict(x, z); if (w) return w; }
   if (x > EXT.minX - m && x < EXT.maxX + m && z > EXT.minZ - m && z < EXT.maxZ + m) return 'cbd';
+  if (z < -1720 && x > -1300 && x < 1050) return 'parkville';
   if (z < riverZ(x)) {
     // north of the river
     if (x > EXT.maxX) {
@@ -313,7 +314,7 @@ for (const b of BLOCKS) b.district = districtAt(b.cx, b.cz);
 const DISTRICT_NAMES = {
   cbd: 'Melbourne CBD', docklands: 'Docklands', southbank: 'Southbank', south_wharf: 'South Wharf', domain: 'Kings Domain',
   richmond: 'Richmond', fitzroy: 'Fitzroy', east_melbourne: 'East Melbourne', north_melbourne: 'North Melbourne', carlton: 'Carlton',
-  st_kilda: 'St Kilda', albert_park: 'Albert Park', middle_park: 'Middle Park', st_kilda_road: 'St Kilda Road', collingwood: 'Collingwood', fishermans_bend: 'Fishermans Bend', south_yarra: 'South Yarra',
+  parkville: 'Parkville', st_kilda: 'St Kilda', albert_park: 'Albert Park', middle_park: 'Middle Park', st_kilda_road: 'St Kilda Road', collingwood: 'Collingwood', fishermans_bend: 'Fishermans Bend', south_yarra: 'South Yarra',
   port_melbourne: 'Port Melbourne', south_melbourne: 'South Melbourne', footscray: 'Footscray', seddon: 'Seddon', yarraville: 'Yarraville',
   spotswood: 'Spotswood', coode_island: 'Coode Island', west_melbourne: 'West Melbourne'
 };

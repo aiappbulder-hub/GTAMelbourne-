@@ -10,7 +10,7 @@ import { PBR_ON, pbrTexture } from './pbr.js';
 // each (three or four draw calls per cell), no per-building objects.
 //   ?nopbr  disables roofs (before/after comparisons)
 
-const ROOF_DISTRICTS = new Set(['fitzroy', 'carlton', 'south_melbourne', 'albert_park', 'collingwood', 'richmond',
+const ROOF_DISTRICTS = new Set(['fitzroy', 'carlton', 'parkville', 'south_melbourne', 'albert_park', 'collingwood', 'richmond',
   'north_melbourne', 'middle_park', 'port_melbourne', 'st_kilda']);
 const MAX_HEIGHT = 13;        // under about four storeys
 const MAX_AREA = 380;         // m2, small footprints

@@ -72,7 +72,9 @@ const ACT1_CAST = { Gus: 'Male_Adult_07', Ruby: 'Business_Female_01', Nico: 'Mal
   // the side story: Little G (black curly hair) and his old housemate
   'Little G': 'Male_Adult_07#curls', Brayden: 'Male_Adult_17',
   // Little G's buyers (S3); Tess (the player's girlfriend, js/girlfriend.js) and her mum and dad
-  Deb: 'Female_Adult_06', Hamish: 'Business_Male_02', Tess: 'Female_Adult_04', Bev: 'Business_Female_02', Frank: 'Male_Adult_05' };
+  Deb: 'Female_Adult_06', Hamish: 'Business_Male_02', Tess: 'Female_Adult_04', Bev: 'Business_Female_02', Frank: 'Male_Adult_05',
+  // the zoo's kangaroo keeper (js/zoo-escape.js)
+  Kirra: 'Female_Adult_06' };
 // Resolves when js/main.js hides the loading screen (at once outside the game, e.g. tools)
 function loaderDone() {
   if (typeof window === 'undefined' || !document.getElementById('loading-overlay') || document.getElementById('loading-overlay').classList.contains('hidden')) return Promise.resolve();

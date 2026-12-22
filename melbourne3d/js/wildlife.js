@@ -51,7 +51,7 @@ function gy(x, z) {
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Habitat mask
-const MX0 = -3000, MZ0 = -1600, MC = 10, MNX = 620, MNZ = 600;
+const MX0 = -3000, MZ0 = -4600, MC = 10, MNX = 620, MNZ = 900;
 const mask = new Uint8Array(MNX * MNZ); // 0 land, 1 bay, 2 river, 3 pond or lake, 4 lawn, 5 oval
 const maskAt = (x, z) => {
   const i = Math.floor((x - MX0) / MC), j = Math.floor((z - MZ0) / MC);

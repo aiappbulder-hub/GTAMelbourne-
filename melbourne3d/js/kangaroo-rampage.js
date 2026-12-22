@@ -15,9 +15,9 @@ import { groundIndexFor } from './ground-index.js';
 export const CONFIG = {
   speed: 11, // m/s along the route
   ease: 90, // further behind than half of this it slows; beyond 1.3x it stops and waits, raging
-  corridor: 9, // never further from the route line than this
+  corridor: 16, // never further from the route line than this
   health: 3, // darts
-  victimRange: 14, victimEvery: 2.5, chaseSpeed: 8.5, chaseFor: 3.5, reach: 2.4,
+  victimRange: 22, victimEvery: 1.1, chaseSpeed: 12, chaseFor: 4, carRange: 16, carEvery: 4.5, reach: 2.4,
   playerRange: 7, playerDamage: 22, playerEvery: 3.2, windup: 0.5, playerReach: 2.7,
   stun: 1.5, sway: 2.2, scare: 22
 };
@@ -39,6 +39,8 @@ export function createRampage({ scene, controllerManager: cm, trafficSystem, get
   let active = false, mode = 'off', modeT = 0, clock = 0;
   let route = [], k = 0, v = 0, base = CONFIG.speed, ease = CONFIG.ease;
   let health = CONFIG.health, anger = 0.5, hits = 0, hurtAt = -99;
+  let began = 0;
+  let prey = null, preyAt = -99; // a car it has its eye on
   let victim = null, lastVictim = -99, lookT = 0, scareT = 0, playerAt = -99, soundT = 3, lift = 0, liftV = 0, arrivedSent = false, ragedFor = 0, lifted = 0;
   const passed = new Map(); // car -> when it was last landed on
 
@@ -231,6 +233,16 @@ export function createRampage({ scene, controllerManager: cm, trafficSystem, get
     anger = Math.min(1, anger + crowd * 0.01);
     return best;
   }
+  /** A car to jump on: the nearest that has not just been jumped on */
+  function findCar() {
+    let best = null, bd = CONFIG.carRange;
+    for (const c of trafficSystem?.cars || []) {
+      if (c.driven || !(c.edge || c.parked) || clock - (passed.get(c) ?? -99) < 9) continue;
+      const d = Math.hypot(c.x - pos.x, c.z - pos.z);
+      if (d < bd && (c.speed || 0) < 9 && onRoute(c.x, c.z).d < CONFIG.corridor && clearLine(pos.x, pos.z, c.x, c.z)) { best = c; bd = d; }
+    }
+    return best;
+  }
   function strike(kind) {
     if (mode === 'strikeP') {
       if (!onFoot()) return;
@@ -279,6 +291,7 @@ export function createRampage({ scene, controllerManager: cm, trafficSystem, get
         victim = findVictim();
         if (victim) { to('chase'); sound('cluck'); }
       }
+      if (!victim && clock - preyAt > CONFIG.carEvery && (prey = findCar())) { preyAt = clock; to('smash'); sound('grunt'); }
     }
     if (mode === 'run') {
       const d = distance();
@@ -298,6 +311,11 @@ export function createRampage({ scene, controllerManager: cm, trafficSystem, get
       stand(c < 1.6 ? 'stomp' : c < 3 ? 'alert' : c < 4.6 ? 'roar' : 'idle');
       if (c >= 3 && c < 3.1) sound('hiss');
       if (mode === 'wait' && distance() < ease) to('run');
+    } else if (mode === 'smash') { // up on to a car, and off the other side
+      const c = prey, d = c ? Math.hypot(c.x - pos.x, c.z - pos.z) : 0;
+      if (!c || modeT > 3.5 || (passed.get(c) ?? -99) > preyAt || c.driven) { prey = null; backToRun(); return; }
+      hopAt(Math.max(5, Math.min(12 * pace(), d * 4)));
+      if (d < 0.5) { if (lift < 0.6) lift = Math.max(lift, 0.9); } else if (!stepTo(c.x, c.z, v, dt)) { prey = null; backToRun(); }
     } else if (mode === 'chase') {
       const p = victim;
       if (!p || p.dead || !p.placed || modeT > CONFIG.chaseFor) { backToRun(); return; }
@@ -357,7 +375,7 @@ export function createRampage({ scene, controllerManager: cm, trafficSystem, get
       ragedFor += mode === 'run' ? h : 0;
       think(h);
       // up and over cars; kerbs and hills underfoot
-      const over = mode === 'run' || mode === 'chase' || mode === 'stalk';
+      const over = mode === 'run' || mode === 'chase' || mode === 'smash' || mode === 'stalk';
       const want = over ? carLift() : 0;
       if (want > lift) { liftV = 0; lift = Math.min(want, lift + 9 * h); } else { liftV += 14 * h; lift = Math.max(want, lift - liftV * h); }
       const g = ground(pos.x, pos.z), under = pos.y - lifted;
@@ -387,6 +405,7 @@ export function createRampage({ scene, controllerManager: cm, trafficSystem, get
     k = 1; base = speed; ease = e;
     health = CONFIG.health; anger = 0.5; hits = 0; v = 0; lift = 0; liftV = 0; arrivedSent = false; ragedFor = 0;
     victim = null; lastVictim = -99; playerAt = -99; hurtAt = -99; passed.clear();
+    began = clock; prey = null; preyAt = clock - CONFIG.carEvery + 1.5;
     active = true; mode = 'off'; to('run');
     pos.set(route[0].x, 0, route[0].z);
     pos.y = ground(pos.x, pos.z); lifted = 0;
@@ -410,8 +429,8 @@ export function createRampage({ scene, controllerManager: cm, trafficSystem, get
     kangaroo.setVisible(false);
     for (const m of dust) m.visible = false;
   }
-  function damage(n = 1) {
-    if (!active || mode === 'asleep' || mode === 'sway' || n <= 0 || clock - hurtAt < 0.25) return false;
+  function damage(n = 1, now = false) {
+    if (!active || mode === 'asleep' || mode === 'sway' || n <= 0 || (!now && clock - hurtAt < 0.25)) return false;
     hurtAt = clock;
     health = Math.max(0, health - n);
     anger = Math.min(1, anger + 0.2);
@@ -456,6 +475,8 @@ export function createRampage({ scene, controllerManager: cm, trafficSystem, get
     get active() { return active; },
     get position() { return pos; },
     get hits() { return hits; },
+    /** Seconds since it was let loose */
+    get clock() { return clock - began; },
     get health() { return health; },
     get anger() { return anger; },
     get mode() { return mode; },

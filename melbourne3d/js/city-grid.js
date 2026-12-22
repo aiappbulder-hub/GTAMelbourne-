@@ -431,6 +431,29 @@ function offsetPolygonInward(pts, d) {
   return a2 * area > 0 && Math.abs(a2) < Math.abs(area) ? out : null;
 }
 
+/** The same for a surveyed outline with many short sides, where the mitres can cross (and the fill then misses whole pieces):
+ *  sides that would turn over are folded into one corner, and the inset is made narrower until the fill is all there */
+function insetWhole(pts, d) {
+  const areaOf = (p) => Math.abs(polygonCentroidArea(p));
+  const filled = (p) => { const V = p.map((q) => new THREE.Vector2(q.x, q.z)); let a = 0; for (const [i, j, k] of THREE.ShapeUtils.triangulateShape(V, [])) a += Math.abs((V[j].x - V[i].x) * (V[k].y - V[i].y) - (V[j].y - V[i].y) * (V[k].x - V[i].x)) / 2; return a; };
+  const crosses = (p) => { for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length]; for (let j = i + 2; j < p.length; j++) { if (i === 0 && j === p.length - 1) continue; const c = p[j], e = p[(j + 1) % p.length], o = (u, v, w) => (v.x - u.x) * (w.z - u.z) - (v.z - u.z) * (w.x - u.x); if (o(a, b, c) * o(a, b, e) < 0 && o(c, e, a) * o(c, e, b) < 0) return true; } } return false; };
+  const good = (p) => p && !crosses(p) && Math.abs(filled(p) - areaOf(p)) < areaOf(p) * 0.01;
+  const plain = offsetPolygonInward(pts, d);
+  if (good(plain)) return plain;
+  for (const k of [d, d * 0.5, d * 0.25]) {
+    let src = pts.slice(), out = null;
+    for (let turn = 0; turn < 60 && src.length > 4; turn++) {
+      out = offsetPolygonInward(src, k); if (!out) break;
+      const n = src.length, bad = src.findIndex((q, i) => { const r = src[(i + 1) % n], a = out[i], b = out[(i + 1) % n]; return (r.x - q.x) * (b.x - a.x) + (r.z - q.z) * (b.z - a.z) <= 0; });
+      if (bad < 0) break;
+      const r = (bad + 1) % n, m = { x: (src[bad].x + src[r].x) / 2, z: (src[bad].z + src[r].z) / 2 };
+      src[bad] = m; src.splice(r, 1);
+    }
+    if (good(out)) return out;
+  }
+  return good(pts) ? pts : plain;
+}
+
 function polygonCentroidArea(pts) {
   let a = 0;
   for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) a += pts[j].x * pts[i].z - pts[i].x * pts[j].z;
@@ -3891,10 +3914,10 @@ function buildMelbourneGrid(scene) {
     pavedRects.push({ minX: b.minX, maxX: b.maxX, minZ: b.minZ, maxZ: b.maxZ });
     roadSidewalks.push({ minX: b.minX, maxX: b.maxX, minZ: b.minZ, maxZ: b.maxZ, polygon: { outer: b.poly, holes: [] } });
     const bed = openPark ? b.poly
-      : offsetPolygonInward(b.poly, Math.min(4, Math.min(b.maxX - b.minX, b.maxZ - b.minZ) * 0.15));
+      : insetWhole(b.poly, Math.min(4, Math.min(b.maxX - b.minX, b.maxZ - b.minZ) * 0.15));
     if (!bed) continue;
     if (!openPark) parkEdgeGeos.push(extrudeHoles(bed, holes, 0.2, BED_Y - 0.21, graniteMat).geometry);
-    const lawn = openPark ? bed : offsetPolygonInward(bed, 0.3) || bed;
+    const lawn = openPark ? bed : insetWhole(bed, 0.3) || bed;
     const lawnY = openPark ? OPEN_PARK_Y : BED_Y;
     parkLawnGeos.push((openPark ? extrudeHoles(lawn, holes, 0.0, OPEN_PARK_Y, lawnMat) : extrudeHoles(lawn, holes, 0.3, BED_Y - 0.3, lawnMat)).geometry);
     addStreetGround(lawn, lawnY);
@@ -3924,7 +3947,9 @@ function buildMelbourneGrid(scene) {
   }
   mergeInto(parkCurbGeos, curbMat);
   mergeInto(parkWalkGeos, pavingMat);
-  mergeInto(parkEdgeGeos, graniteMat);
+  // (the bed under the lawn is a centimetre below it: pushed back in depth, or from afar the two flicker through each other)
+  const bedMat = graniteMat.clone(); bedMat.polygonOffset = true; bedMat.polygonOffsetFactor = 2; bedMat.polygonOffsetUnits = 40;
+  mergeInto(parkEdgeGeos, bedMat);
   mergeInto(parkLawnGeos, lawnMat);
   if (lampMatrices.length) {
     const poleGeo = mergeGeometries([

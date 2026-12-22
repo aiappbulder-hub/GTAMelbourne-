@@ -5,7 +5,7 @@ import { districtAt } from './city-config.js';
 
 const NAMES = {
   cbd: 'CBD', docklands: 'Docklands', southbank: 'Southbank', south_wharf: 'South Wharf', domain: 'The Domain', richmond: 'Richmond',
-  fitzroy: 'Fitzroy', east_melbourne: 'East Melbourne', north_melbourne: 'North Melbourne', carlton: 'Carlton', st_kilda: 'St Kilda',
+  fitzroy: 'Fitzroy', east_melbourne: 'East Melbourne', north_melbourne: 'North Melbourne', carlton: 'Carlton', parkville: 'Parkville', st_kilda: 'St Kilda',
   albert_park: 'Albert Park', middle_park: 'Middle Park', st_kilda_road: 'St Kilda Road', collingwood: 'Collingwood',
   fishermans_bend: 'Fishermans Bend', south_yarra: 'South Yarra', port_melbourne: 'Port Melbourne', south_melbourne: 'South Melbourne',
   footscray: 'Footscray', seddon: 'Seddon', yarraville: 'Yarraville', spotswood: 'Spotswood', coode_island: 'Coode Island', west_melbourne: 'West Melbourne'

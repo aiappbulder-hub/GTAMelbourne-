@@ -6,6 +6,8 @@ import { ClusteredLighting } from 'three/addons/lighting/ClusteredLighting.js';
 import { getLocationLabel, isTypingInField, ROADS, NYC_LANDMARKS, TELEPORT_LOCATIONS } from './city-config.js';
 import { buildCityGrid, getStreetGroundHeight, parkTreeSites } from './city-grid.js';
 import { createParkLawns } from './park-lawns.js';
+import { plantZoo } from './zoo-plan.js';
+import { createZooAnimals } from './zoo-animals.js';
 import { createSurroundings, createOutskirts } from './outskirts.js';
 import { IS_MELBOURNE } from './city.js';
 import { initVehiclePicker } from './vehicle-picker.js';
@@ -174,6 +176,7 @@ async function initApp() {
 
   // Grass on the parks that are otherwise paved (js/park-lawns.js; its trees join the city's), and the suburbs past the
   // surveyed map's edge (js/outskirts.js; ?nooutskirts)
+  if (IS_MELBOURNE) plantZoo(parkTreeSites, QUALITY === 'low' ? 0.6 : 1);
   if (IS_MELBOURNE) createParkLawns({ scene, treeSites: parkTreeSites, quality: QUALITY === 'low' ? 0.6 : 1 });
   const surroundings = IS_MELBOURNE && !new URLSearchParams(location.search).has('nooutskirts') ? createSurroundings() : null;
   const outskirts = surroundings ? createOutskirts({ scene, surroundings, night: lightingSystem.uNightFactor, level: QUALITY }) : null;
@@ -958,6 +961,8 @@ async function initApp() {
   window.__city.bicycles = bicycles;
   markInit('riverPath');
   // Dogs: the off-leash park in Fawkner Park and dogs on leads beside pedestrians (js/dogs.js)
+  const zooAnimals = IS_MELBOURNE ? createZooAnimals({ scene }) : null; // js/zoo-animals.js
+  if (zooAnimals) window.__city.zooAnimals = zooAnimals;
   const dogs = IS_MELBOURNE ? (await import('./dogs.js')).createDogs({ scene, controllerManager, cast: castSystem, getAudio: () => window.__city.audio, getPeds: () => trafficSystem.peds, getCars: () => trafficSystem.cars, getMissions: () => missionSystem }) : null;
   window.__city.dogs = dogs;
   markInit('dogs');
@@ -1858,6 +1863,7 @@ async function initApp() {
     shops?.update(dt);
     penthouse?.update(dt);
     if (IS_MELBOURNE) updateFormaLandmarks(elapsed, lightingSystem.uNightFactor.value);
+    zooAnimals?.update(dt, cameraSystem.currentPos);
     updateLandmarkKit(lightingSystem.uNightFactor.value); // the MCG, Federation Square and the landmarks' fronts (js/landmark-kit.js)
     if (wanted) wanted.update(dt);
     if (police) police.update(dt);

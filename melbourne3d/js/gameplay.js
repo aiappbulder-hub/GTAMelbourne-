@@ -1185,6 +1185,9 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
         const b = rayBody(g.x, g.y, g.z, ox, oy, oz, dx, dy, dz, s0, best);
         if (b) { best = b.t; hit = { kind: 'gunman', g, part: b.part }; }
       }
+      // the kangaroo on the loose (js/zoo-escape.js)
+      const beast = missionSystem?.beast?.rayHit({ x: ox, y: oy, z: oz }, { x: dx, y: dy, z: dz }, best);
+      if (beast && beast.t > s0 && beast.t < best) { best = beast.t; hit = { kind: 'beast' }; }
       // friends in the same room (js/multiplayer.js), on foot
       for (const f of api.friends?.() || []) {
         if (!near(f.sx, f.sz, 0.6)) continue;
@@ -1484,6 +1487,8 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
         combat.hurt(hit.g, head && !hit.g.noHeadKill ? Math.max(w.dmg, hit.g.hp + 1) : w.dmg * (hit.part === 'legs' ? 0.75 : 1), pp.x, pp.z);
         if (hit.g.dead || hit.g.hp <= 0) killed = true;
         if (head) { headshot(); headHit = true; }
+      } else if (hit.kind === 'beast') {
+        if (missionSystem.beast?.hit()) hitKind = 'ped';
       } else if (hit.kind === 'player') {
         // (their own game takes the damage off them and says if it killed them)
         hitKind = 'ped';

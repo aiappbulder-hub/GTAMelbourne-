@@ -404,3 +404,8 @@ The MCG, Federation Square, Melbourne Town Hall, St Paul's Cathedral, Marvel Sta
 St Kilda Pier's pavilion (`js/mcg.js`, `js/fed-square.js`, `js/town-hall.js`, `js/st-pauls.js`, `js/marvel-fronts.js`,
 `js/grand-entrances.js`, `js/pier-pavilion.js`) are original geometry on OpenStreetMap / Overture outlines. Federation Square's cladding
 uses the pinwheel tiling described by John Conway and Charles Radin. The shops, bands and advertisers on their signs are made up.
+
+## Melbourne Zoo, Parkville and Royal Park
+
+- Streets, buildings, parks, tram tracks, trees and the zoo's enclosures, paths and buildings: © OpenStreetMap contributors (ODbL).
+- The zoo's models, its animals and the kangaroo are own code, with no third-party meshes, textures or sounds. Not made by or for Zoos Victoria.

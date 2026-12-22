@@ -146,7 +146,9 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
   screen), the **Town Hall** (`js/town-hall.js`: the porch over the Swanston St footpath is open; `openTownHall()` swaps its block for
   piers once the streets are laid), **St Paul's** (`js/st-pauls.js`), **Marvel Stadium**'s concourse and gates round the Forma bowl
   (`js/marvel-fronts.js`), the doors of **Crown** and **Eureka** and Crown's shopfronts (`js/grand-entrances.js`) and **St Kilda Pier's pavilion**
-  (`js/pier-pavilion.js`). Check: `tools/melbourne/test-landmarks.cjs` (pictures day and night, draw calls, ways in kept open).
+  (`js/pier-pavilion.js`). **Melbourne Zoo** (`js/zoo.js`, planned in `js/zoo-plan.js` from the mapped site in `js/zoo-data.js`): gates, fence,
+  paths, yards, aviary, carousel, buildings, ponds, and the Upfield railway beside it; its 25 kinds of animals are `js/zoo-animals.js` (one draw call
+  a kind). The land it stands on (Parkville, Royal Park) was added to the map by `tools/melbourne/extend-north.mjs`. Check: `tools/melbourne/test-landmarks.cjs` (pictures day and night, draw calls, ways in kept open).
 - **Young & Jackson** (`js/young-jackson.js`): modelled in code, relief and all; a plain block beyond 170 m. Everything outside stands on the footpath's own height.
 - **People who belong to a place** (`js/placed-people.js`): the crowd's own figures, standing, talking or walking a round, their feet always on a given ground function. `tools/melbourne/test-floating-people.cjs` measures every kind of person against the surface drawn under them; give new ones a `userData.people` list.
 - **Flinders Street Station and the rail yards**: the station (`tools/fss/`: `paint_textures.py`, then `build_fss.py`, which refuses to export any two faces in one plane, then `gltfpack -c -kn -km -vp 16 -vt 14`), its walkable platforms between the tracks (`js/station-platforms.js`), and the yards from Queensbridge St to Richmond (`js/rail-yards.js`; where they are and how high the rails stand: `js/rail-yard-area.js`): ballast, sleepers, rails, gantries, wires, signals, stabled trains and the covered ends the lines run out of. Nothing there relies on `polygonOffset`: layers are kept apart in height so they can't flicker.
@@ -168,6 +170,9 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
     clear, level ground; each line is filmed from the first place with a clear view (over either shoulder, side on, close up), and
     the shot stays on them while a choice is up. Check: `tools/melbourne/test-staging.cjs` (`PART=walk|scene|crowd`)
   - Side story "Little G" (`js/missions.js` job S1, `open: true`: playable any time from the Jobs list, never moves the main story on). It opens with a drive filmed in a West Gate Freeway jam (`js/westgate-scene.js`: its own set, cabin and camera shots, one shot per line). Little G's hair is `js/curls.js` (`'<model>#curls'` in `js/people.js`). Test: `tools/melbourne/test-littleg.cjs`
+  - Side story "Big Kev" (`js/zoo-escape.js` job Z1): the red kangaroo that kicked its way out of the zoo is hunted from the zoo gate to Flinders Street
+    Station. A step with `roo` sets it loose on a street route: `js/kangaroo-rampage.js` (route, people, cars, the player, darts) drives
+    `js/kangaroo.js` (the model and its moves). Check: `tools/melbourne/test-zoo-mission.cjs`.
   - More side stories (all `open: true`; a job with `needs: 'S1'` is locked in the Jobs list until that one is passed; passed ones are saved in `done`):
     - `js/side-stories.js`: the rest of the housemate saga, S2 "Nan's Place" (sneak past Brayden, then deliver), S3 "Everything Must Go" (Marketplace buyers against the clock, a ute chase), S4 "Open for Inspection" (talk people away, a car chase, the police, the end of Brayden), and the pool of housemate stories told while driving (never twice in a session).
     - `js/girlfriend.js`: Tess, a tram driver, G1 "On My Tracks", G2 "A Nice Night Out", G3 "Sunday at Bev's", G4 "Last Service". Choices change later talks. After G4 she sends the odd message (`js/messages.js`).
