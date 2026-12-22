@@ -302,7 +302,7 @@ export function sample(track, t, out = newMouth()) {
   if (!S.length || t < S[0].t - 0.12 || t > track.dur + 0.2) return out;
   let lo = 0, hi = S.length - 1;
   while (lo < hi) { const m = (lo + hi + 1) >> 1; if (S[m].t <= t) lo = m; else hi = m - 1; }
-  let wj = 0, j = 0, wr = 0, r = 0, wl = 0, l = 0, tg = 0, close = 0, tuck = 0, stress = 0;
+  let wj = 0, j = 0, wr = 0, r = 0, wl = 0, l = 0, tg = 0, close = 0, tuck = 0, stress = 0, shut = 0, part = 0;
   // (the lips and jaw are on their way ~40 ms before the sound is heard)
   const at = t + 0.03;
   for (let i = Math.max(0, lo - 4); i <= Math.min(S.length - 1, lo + 5); i++) {
@@ -316,14 +316,15 @@ export function sample(track, t, out = newMouth()) {
     tg = Math.max(tg, q[4] * k);
     // the lips meeting, and the lip under the teeth: always all the way, over the middle of the sound
     if (CLOSED.has(s.p) || TUCKED.has(s.p)) {
-      const hold = Math.max(0.018, s.d * 0.36), c = smooth(1 - (Math.abs(t + 0.016 - mid) - hold) / 0.045);
+      const hold = Math.max(0.018, s.d * 0.36), off = Math.abs(t + 0.016 - mid) - hold, c = smooth(1 - off / 0.045);
+      const slow = smooth(1 - off / 0.1); if (CLOSED.has(s.p)) shut = Math.max(shut, slow); else part = Math.max(part, slow); // (the jaw is heavier than the lips: it leaves sooner and comes back later)
       if (CLOSED.has(s.p)) close = Math.max(close, c); else tuck = Math.max(tuck, c);
     }
     if (q[7] === 'v') stress = Math.max(stress, s.stress * k);
   }
   // (at the ends, a pull back to shut)
   const first = S[0].t, last = track.dur, edge = Math.min(smooth((t - first + 0.12) / 0.12), 1 - smooth((t - last + 0.02) / 0.14));
-  out.jaw = wj > 0.02 ? (j / Math.max(wj, 0.35)) * (1 - 0.92 * close) * (1 - 0.6 * tuck) * edge : 0;
+  out.jaw = wj > 0.02 ? (j / Math.max(wj, 0.35)) * (1 - 0.92 * shut) * (1 - 0.6 * part) * edge : 0;
   out.round = wr > 0.02 ? (r / Math.max(wr, 0.3)) * edge : 0;
   out.lift = wl > 0.02 ? (l / Math.max(wl, 0.3)) * edge * (1 - close) : 0;
   out.close = close * edge; out.tuck = tuck * edge * (1 - close * close); out.tongue = tg * edge; out.stress = stress * edge;
