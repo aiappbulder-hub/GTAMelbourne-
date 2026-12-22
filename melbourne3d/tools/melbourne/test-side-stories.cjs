@@ -99,7 +99,7 @@ const FIRSTS = { nan_brayden: 'dob', market_buyer: 'refund', brayden_end: 'contr
         continue;
       }
       if (d.step < 0) { await p.waitForTimeout(500); continue; }
-      const s = await p.evaluate(() => { const s = __city.missions.step; return s && { text: s.text, car: !!s.car, foot: !!s.foot, at: !!s.at, choice: s.choice && s.choice.options.map((o) => ({ set: o.set, cost: o.cost || 0 })), talk: !!s.talk, lead: s.lead && !s.lead.hold, evade: !!s.evade, talkTo: s.talkTo, watch: !!s.watch, chatter: s.chatter, wait: s.wait }; });
+      const s = await p.evaluate(() => { const s = __city.missions.step; return s && { text: s.text, car: !!s.car, foot: !!s.foot, at: !!s.at, choice: s.choice && s.choice.options.map((o) => ({ set: o.set, cost: o.cost || 0 })), talk: !!s.talk, lead: s.lead && !s.lead.hold, evade: !!s.evade, talkTo: s.talkTo, watch: !!s.watch, chatter: s.chatter, wait: s.wait, r: s.r }; });
       if (!s) { await p.waitForTimeout(300); continue; }
       if (d.step !== last) { last = d.step; log(`  ${id} step ${d.step}: ${s.text.slice(0, 70)}`); }
       if (s.choice) {
@@ -155,7 +155,9 @@ const FIRSTS = { nan_brayden: 'dob', market_buyer: 'refund', brayden_end: 'contr
         if (g) {
           const me = await p.evaluate(() => ({ ...__city.controllerManager.getActiveEntity().position, mode: __city.controllerManager.activeMode }));
           const mode = s.car ? 'car' : s.foot ? 'person' : me.mode;
-          if (Math.hypot(me.x - g.x, me.z - g.z) > 2 || me.mode !== mode) await go(g.x, g.z, mode);
+          // (in a car, pulled up a few metres short of the middle, as a player would: the car is not left on the spot the next step stands on)
+          const off = s.car && s.r >= 14 ? 7 : 0;
+          if (Math.hypot(me.x - g.x - off, me.z - g.z) > 2 || me.mode !== mode) await go(g.x + off, g.z, mode);
           await p.waitForTimeout(1200);
           if (s.foot && !s.wait) for (const x of await crowded()) seenBad.add(`${id} step${d.step} ${x}`);
         } else await p.waitForTimeout(500);
