@@ -6,7 +6,8 @@
 //
 // Each player sends a small state packet about 10 times a second (position, heading, mode, speed, animation) and the
 // others draw them from an interpolation buffer. Position is not validated: this is a friends-only toy, there is nothing
-// to cheat for. Events (a horn, a gunshot) play locally at the sender's position; no hits or damage are synced.
+// to cheat for. Events (a horn, a gunshot) play locally at the sender's position; a hit on a friend is sent to them
+// alone and their own game takes it off their health ('hit'), then tells whoever did it if it killed them ('died').
 //
 // Test only: ?mpLocal swaps the transport for a BroadcastChannel between same-origin tabs, with the same messages.
 import * as THREE from 'three/webgpu';
@@ -164,7 +165,7 @@ export function createMultiplayer({ scene, controllerManager: cm, gameplay, cast
     const p = pool.pop() || { ring: new Float64Array(RING * STRIDE), tag: null, blip: { x: 0, z: 0, kind: 'friend', color: '#3f8cff', size: 4, edge: true } };
     p.id = id; p.key = 'mp_' + id; p.name = 'Player'; p.color = COLORS[hashStr(id) % COLORS.length];
     p.head = 0; p.count = 0; p.lastSeen = performance.now(); p.gone = false;
-    p.mode = 'foot'; p.car = 'comodo'; p.anim = 'idle'; p.speed = 0;
+    p.mode = 'foot'; p.car = 'comodo'; p.anim = 'idle'; p.speed = 0; p.fall = 0;
     p.sx = p.sy = p.sz = p.sh = 0; p.fresh = true; p.body = null; p.bodyKind = ''; p.shown = '';
     p.flash = 0; p.flashMesh = null; p.hasState = false;
     p.blip.color = p.color;
@@ -199,12 +200,33 @@ export function createMultiplayer({ scene, controllerManager: cm, gameplay, cast
     if (typeof d.n === 'string') { const n = cleanName(d.n) || 'Player'; if (n !== p.name) { p.name = n; if (p.tag) p.tag.textContent = n; renderList(); } }
     p.mode = d.m === 'car' || d.m === 'bike' || d.m === 'heli' ? d.m : 'foot';
     if (typeof d.c === 'string' && CAR_IDS.has(d.c)) p.car = d.c;
-    p.anim = d.a === 'run' || d.a === 'walk' ? d.a : 'idle';
+    p.anim = d.a === 'run' || d.a === 'walk' || d.a === 'dead' ? d.a : 'idle';
     const o = p.head * STRIDE, r = p.ring;
     r[o] = now; r[o + 1] = d.x; r[o + 2] = d.y; r[o + 3] = d.z; r[o + 4] = d.h; r[o + 5] = finite(d.s) ? d.s : 0;
     p.head = (p.head + 1) % RING;
     if (p.count < RING) p.count++;
     p.hasState = true;
+  }
+  // Friends shooting friends. The shooter's game decides what was hit (what they saw under the crosshair), the victim's what it costs
+  function onHit(d, p) {
+    if (d.to !== transport?.selfId || !finite(d.d) || d.d <= 0 || !gameplay || cm.activeMode !== 'person' || gameplay.state.dying) return;
+    gameplay.hurtPlayer(Math.min(200, d.d), p.sx, p.sz);
+    if (!gameplay.state.dying) return;
+    say(`${p.name} took you out`);
+    transport.send('ev', { v: MP_CONFIG.version, k: 'died', by: p.id });
+    sendState(true);
+  }
+  let elSay = null, sayT = 0;
+  function say(text) {
+    if (!elSay) { elSay = document.createElement('div'); elSay.style.cssText = 'position:fixed;left:50%;top:24%;transform:translateX(-50%);z-index:62;pointer-events:none;padding:8px 16px;border-radius:999px;background:rgba(10,12,16,.75);color:#fff;font:800 16px/1.2 Inter,system-ui,sans-serif;transition:opacity .3s'; document.body.append(elSay); }
+    elSay.textContent = text; elSay.style.opacity = '1';
+    clearTimeout(sayT); sayT = setTimeout(() => { elSay.style.opacity = '0'; }, 2800);
+  }
+  if (gameplay) {
+    const onFoot = [];
+    /** The friends a shot can hit: on foot and alive */
+    gameplay.friends = () => { onFoot.length = 0; if (transport) for (const p of peerList) if (p.hasState && p.mode === 'foot' && p.anim !== 'dead') onFoot.push(p); return onFoot; };
+    gameplay.hitFriend = (p, dmg) => { if (transport) transport.send('ev', { v: MP_CONFIG.version, k: 'hit', to: p.id, d: Math.round(dmg * 10) / 10 }); };
   }
   const flashGeo = new THREE.SphereGeometry(0.22, 8, 6);
   const flashMat = new THREE.MeshBasicMaterial({ color: 0xffd27a });
@@ -212,6 +234,8 @@ export function createMultiplayer({ scene, controllerManager: cm, gameplay, cast
     if (!d || d.v !== MP_CONFIG.version) return;
     const p = peers.get(id);
     if (!p || !p.hasState) return;
+    if (d.k === 'hit') { onHit(d, p); return; }
+    if (d.k === 'died') { say(d.by === transport?.selfId ? `You took out ${p.name}` : `${p.name} went down`); if (d.by === transport?.selfId) gameplay?.killMark?.(); return; }
     const ent = cm.getActiveEntity();
     const dist = Math.hypot(p.sx - ent.position.x, p.sz - ent.position.z);
     if (dist > MP_CONFIG.eventRange) return;
@@ -266,7 +290,7 @@ export function createMultiplayer({ scene, controllerManager: cm, gameplay, cast
     if (mode === 'car') { const id = gameplay?.carInfo?.()?.id; car = id && CAR_IDS.has(id) ? id : 'comodo'; }
     transport.send('st', {
       v: MP_CONFIG.version, x: r2(pos.x), y: r2(pos.y), z: r2(pos.z), h: r2(ent.heading || 0), s: r2(ownSpeed),
-      m: mode, c: car, a: ownSpeed > 4.2 ? 'run' : ownSpeed > 0.4 ? 'walk' : 'idle', n: name
+      m: mode, c: car, a: mode === 'foot' && gameplay?.state.dying ? 'dead' : ownSpeed > 4.2 ? 'run' : ownSpeed > 0.4 ? 'walk' : 'idle', n: name
     });
   }
   function sendEvent(kind) {
@@ -329,7 +353,7 @@ export function createMultiplayer({ scene, controllerManager: cm, gameplay, cast
       if (p.mode === 'foot') {
         if (p.body) p.body.visible = false;
         p.bodyKind = '';
-        if (cast) cast.setActor(p.key, cast.playerModel, { x: p.sx, y: p.sy, z: p.sz, heading: p.sh, speed: p.speed, ease: 6 }, 'idle');
+        if (cast) cast.setActor(p.key, cast.playerModel, { x: p.sx, y: p.sy, z: p.sz, heading: p.sh, speed: p.anim === 'dead' ? 0 : p.speed, ease: 6, fall: p.fall = Math.max(0, Math.min(1, (p.fall || 0) + (p.anim === 'dead' ? dt / 0.55 : -1))) }, 'idle');
         p.shown = 'foot';
       } else {
         cast?.setActor(p.key, cast.playerModel, null);
@@ -488,7 +512,7 @@ export function createMultiplayer({ scene, controllerManager: cm, gameplay, cast
     /** Debug / tests: the remote players and what is drawn for each */
     peers() {
       return peerList.map((p) => ({
-        id: p.id, name: p.name, x: p.sx, y: p.sy, z: p.sz, mode: p.mode, car: p.car, shown: p.shown,
+        id: p.id, name: p.name, anim: p.anim, x: p.sx, y: p.sy, z: p.sz, mode: p.mode, car: p.car, shown: p.shown,
         avatar: p.mode === 'foot' ? !!cast?.actor?.(p.key)?.group?.visible : !!p.body?.visible,
         label: !!p.tag && !p.tag.hidden
       }));

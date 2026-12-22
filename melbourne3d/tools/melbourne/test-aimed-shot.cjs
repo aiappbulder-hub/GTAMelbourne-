@@ -37,15 +37,24 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
     g.selectSlot(weapon);
     await new Promise((r) => setTimeout(r, 100));
     // level and along +z, the view settled; the lane is measured from the camera, which is over the right shoulder
-    g.gun.setHeading(0, 0);
-    await new Promise((r) => { let n = 6; const f = () => (--n ? requestAnimationFrame(f) : r()); f(); });
+    // (at long range a touch down, so the ray meets the chest: level it runs about 1.59 m above the feet and drifts past the head)
+    const pitch = dist >= 25 ? -0.01 : 0, frames = (n) => new Promise((r) => { const f = () => (--n ? requestAnimationFrame(f) : r()); f(); });
+    g.gun.setHeading(0, pitch);
+    await frames(6);
+    // the previous shot's recoil has to be gone before this one, or the ray passes over the head
+    for (let i = 0; i < 200 && Math.abs(g.state.aimPitch - pitch) > 0.0005; i++) await frames(2); // (frames(1) would not wait at all)
+    const settled = g.state.aimPitch;
     q.x = __city.cameraSystem.camera.position.x - lateral; q.z = e.position.z + dist;
     const px = q.x, pz = q.z;
     let tries = 0;
     while (g.state.cooldown > 0 || g.state.reloading > 0) { await new Promise((r) => setTimeout(r, 100)); if (++tries > 60) break; }
     q.x = px; q.z = pz;
+    // how high above the ped's feet the crosshair's ray passes it
+    // the pedestrian system moves people on between frames: the target must be standing there when the shot goes
+    const wasPlaced = q.placed; q.placed = true;
+    const cam = __city.cameraSystem.camera.position, over = cam.y + Math.tan(g.state.aimPitch) * (q.z - cam.z) - (cm.getGroundHeight(q.x, q.z, 'person') ?? 0);
     g.fire();
-    return { dead: !!q.dead, wi: g.state.wi, shot: g.state.lastShot, ped: [q.x, q.z], me: [e.position.x, e.position.y, e.position.z] };
+    return { over, settled, wasPlaced, dead: !!q.dead, wi: g.state.wi, shot: g.state.lastShot, ped: [q.x, q.z], me: [e.position.x, e.position.y, e.position.z] };
   }, { idx, dist, lateral, weapon });
   let r = await shoot(0, 5, 0); log('5 m ahead', JSON.stringify(r)); ok(r.dead, 'pistol: person 5 m dead ahead goes down');
   r = await shoot(1, 30, 0); log('30 m ahead', JSON.stringify(r)); ok(r.dead, 'pistol: person 30 m dead ahead goes down');

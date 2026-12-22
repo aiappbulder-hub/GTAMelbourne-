@@ -155,6 +155,9 @@ body.touch-enabled .gp-gun.on { display: block; }
 body.first-person .gp-cross.ads { background: #ff3b2a; } body.first-person .gp-cross.ads i { display: none; }
 body.first-person #hud-cluster { visibility: hidden; } /* (the gun is there) */
 body.scoped .hud, body.scoped .gm-objective, body.scoped #hud-cluster, body.scoped #minimap-card, body.scoped .gp-prompt { visibility: hidden; }
+/* how to get the mouse back for the menus, and how to go on playing */
+.gp-mouse { position: fixed; left: 50%; bottom: 10px; transform: translateX(-50%); z-index: 31; pointer-events: none; padding: 5px 11px; border-radius: 999px; background: rgba(10,12,16,.62); color: rgba(255,255,255,.88); font: 600 12px/1.2 Inter, system-ui, sans-serif; white-space: nowrap; }
+.gp-mouse b { color: #ffd23f; } .gp-mouse[hidden], body.cinematic .gp-mouse, body.touch-enabled .gp-mouse { display: none; }
 .gp-hit { position: fixed; left: 50%; top: 50%; width: 30px; height: 30px; margin: -15px 0 0 -15px; z-index: 32; pointer-events: none; opacity: 0; color: #fff; }
 .gp-hit.on { opacity: 1; } .gp-hit.head { color: #ffd23f; transform: scale(1.35); } .gp-hit.kill { color: #ff4a3d; }
 .gp-hit svg { width: 100%; height: 100%; filter: drop-shadow(0 0 1px #000); }
@@ -197,6 +200,8 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
   const elCross = div('gp-cross');
   elCross.hidden = true;
   elCross.innerHTML = '<i></i><i></i><i></i><i></i>';
+  const elMouse = div('gp-mouse');
+  elMouse.hidden = true;
   const elHit = div('gp-hit');
   elHit.innerHTML = '<svg viewBox="0 0 30 30"><path d="M4 4l7 7M26 4l-7 7M4 26l7-7M26 26l-7-7" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';
   const elScope = div('gp-scope');
@@ -1139,6 +1144,12 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
         const b = rayBody(g.x, g.y, g.z, ox, oy, oz, dx, dy, dz, s0, best);
         if (b) { best = b.t; hit = { kind: 'gunman', g, part: b.part }; }
       }
+      // friends in the same room (js/multiplayer.js), on foot
+      for (const f of api.friends?.() || []) {
+        if (!near(f.sx, f.sz, 0.6)) continue;
+        const b = rayBody(f.sx, f.sy, f.sz, ox, oy, oz, dx, dy, dz, s0, best);
+        if (b) { best = b.t; hit = { kind: 'player', f, part: b.part }; }
+      }
     }
     for (const v of trafficSystem.cars) {
       if (v.driven || !(v.edge || v.parked)) continue;
@@ -1375,7 +1386,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     let assist = null;
     if (assistCone > 0) {
       const h = trace(_so.x, _so.y, _so.z, _sd.x, _sd.y, _sd.z, w.range + from, from);
-      if (h.kind !== 'ped' && h.kind !== 'gunman' && (assist = assistTarget(_so, _sd, from, w.range + from))) _sd.subVectors(assist.point, _so).normalize();
+      if (h.kind !== 'ped' && h.kind !== 'gunman' && h.kind !== 'player' && (assist = assistTarget(_so, _sd, from, w.range + from))) _sd.subVectors(assist.point, _so).normalize();
     }
     const spread = w.id === 'rocket' ? 0 : spreadNow();
     if (w.bloom) bloom = Math.min(w.bloom.max, bloom + w.bloom.inc); // (this shot's bloom shows in the next one)
@@ -1412,7 +1423,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
       return;
     }
     let hitKind = null, killed = false, headHit = false;
-    const shotAt = new Set();
+    const shotAt = new Set(), friendHits = new Map();
     for (let k = 0; k < w.pellets; k++) {
       // (one bullet falls nearer the middle more often than not; a shotgun's pattern fills its circle)
       const hit = shot(spread * (w.pellets > 1 ? Math.sqrt((k + Math.random()) / w.pellets) : Math.random()), w.pellets > 1 ? k * 2.4 + Math.random() : Math.random() * Math.PI * 2);
@@ -1433,6 +1444,12 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
         combat.hurt(hit.g, head && !hit.g.noHeadKill ? Math.max(w.dmg, hit.g.hp + 1) : w.dmg * (hit.part === 'legs' ? 0.75 : 1), pp.x, pp.z);
         if (hit.g.dead || hit.g.hp <= 0) killed = true;
         if (head) { headshot(); headHit = true; }
+      } else if (hit.kind === 'player') {
+        // (their own game takes the damage off them and says if it killed them)
+        hitKind = 'ped';
+        const head = hit.part === 'head';
+        friendHits.set(hit.f, Math.max(friendHits.get(hit.f) || 0, 0) + (head ? 200 : w.dmg * (hit.part === 'legs' ? 0.75 : 1)));
+        if (head) { headshot(); headHit = true; }
       } else if (hit.kind === 'car') {
         hitKind = hitKind || 'car';
         if (w.pellets === 1 || !shotAt.has(hit.v)) trafficSystem.shootCar(hit.v);
@@ -1451,6 +1468,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
         if (root) api.carHit?.({ root, pos: { x: hit.sb.x, z: hit.sb.z }, heading: hit.sb.yaw, own: true, x: hit.x, y: hit.y, z: hit.z });
       }
     }
+    for (const [f, dmg] of friendHits) api.hitFriend?.(f, dmg);
     if (hitKind) hitMark(headHit ? 'head' : killed ? 'kill' : 'hit');
     trafficSystem.scarePeds(pp.x, pp.z, 40, 10);
     if (ammo[wi] <= 0) startReload();
@@ -1483,11 +1501,13 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     };
     for (const q of trafficSystem.peds) if (q.placed && !q.dead) consider(q, 'ped');
     for (const g of combat.list) if (!g.dead) consider(g, 'gunman');
+    for (const f of api.friends?.() || []) consider({ x: f.sx, z: f.sz, f }, 'player');
     wanted?.crime('hit', p.x, p.z);
     if (!best) return;
     hitMark('hit');
     lastShot = { kind: best.kind === 'gunman' ? 'gunman' : 'ped', x: best.o.x, y: p.y + 1.2, z: best.o.z, aim: null, from: [p.x, p.y + 1.2, p.z], weapon: 'fists' };
     if (best.kind === 'gunman') combat.hurt(best.o, w.dmg, p.x, p.z);
+    else if (best.kind === 'player') api.hitFriend?.(best.o.f, w.dmg);
     else {
       best.o.punches = (best.o.punches || 0) + 1;
       if (best.o.punches >= 2) { trafficSystem.killPed(best.o, p.x, p.z); wanted?.crime('kill', best.o.x, best.o.z); }
@@ -1571,6 +1591,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     }
     let cars = blastCars(x, z, R, src);
     combat.blast(x, y, z, R, b.dmg);
+    for (const f of api.friends?.() || []) { const d = Math.hypot(f.sx - x, f.sz - z, f.sy + 1 - y); if (d < R) api.hitFriend?.(f, b.dmg * 1.4 * (1 - d / R)); }
     const pd = Math.hypot(person.position.x - x, person.position.z - z);
     if (cm.activeMode === 'person' && pd < R * 0.75) hurtPlayer(b.dmg * 0.55 * (1 - pd / (R * 0.75)), x, z);
     trafficSystem.scarePeds(x, z, 60, 10);
@@ -2085,7 +2106,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     kickNow = false;
   }
   // After the camera is placed: the gun in first person, a blast's shake, the crosshair and the scope
-  let shakeT = 0;
+  let shakeT = 0, tipShown = null;
   function postCamera(dt) {
     const V = gun.view, w = WEAPONS[wi], cam = cameraSystem.camera;
     if (shakeAmt > 0.02 && !V.scoped) {
@@ -2098,6 +2119,8 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
       air: !!person.airborne, reload: reloading > 0 && w.reload > 0 ? 1 - reloading / w.reload : 0, fired: firedNow });
     firedNow = false;
     const cross = V.on && armed && looking() && !V.scoped;
+    const tip = !looking() ? '' : gun.locked ? 'Press <b>Esc</b> for the menus' : menuUp() ? '' : 'Click the game to play. The menus are at the top';
+    if (tip !== tipShown) { tipShown = tip; elMouse.innerHTML = tip; elMouse.hidden = !tip; }
     if (elCross.hidden === cross) elCross.hidden = !cross;
     if (elScope.hidden === V.scoped) elScope.hidden = !V.scoped;
     body.toggle('scoped', V.scoped); body.toggle('first-person', V.on && V.first);
@@ -2444,6 +2467,8 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     carjack,
     get aimSens() { return gun.sens; },
     carFire: { hurt: hurtCar, hurtPlayersCar, subs: carSubs, cfx, CAR_HP, BURN_TIME, stage: (o) => carSubs.get(o)?.stage ?? 0, hp: (o) => carSubs.get(o)?.hp ?? CAR_HP },
+    /** A friend shot in multiplayer went down (js/multiplayer.js) */
+    killMark() { hitMark('kill'); },
     trigger(on) { if (on) pull(); else triggerHeld = false; },
     reload: startReload,
     fire, switchWeapon, selectSlot, talk, tryEnter, exitCar, combat, hurtPlayer, explode, blastLog,

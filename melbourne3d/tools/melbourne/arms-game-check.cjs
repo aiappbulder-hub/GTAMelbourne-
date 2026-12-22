@@ -37,11 +37,15 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
     await p.keyboard.down('KeyQ');
     await frames(25);
     const up = await check();
+    const scoped = await p.evaluate(() => __city.gameplay.state.scoped);
     await p.screenshot({ path: `${OUT}/slot${slot}.png`, timeout: 120000 });
     await p.keyboard.up('KeyQ');
     log('slot', slot, JSON.stringify(low), JSON.stringify(up));
     ok(!low.bad.length && !up.bad.length && low.gp && up.gp, `slot ${slot}: bones and gun finite`);
-    ok(up.gun && up.handToGun < 0.2, `slot ${slot}: the gun is in the hand (${up.handToGun} m from the wrist)`);
+    // (through the sniper rifle's scope the player and the gun are not drawn: the hand is checked with it down)
+    const held = slot === 5 ? low : up;
+    if (slot === 5) ok(scoped && !up.gun, `slot ${slot}: aiming looks through the scope, the gun out of the way`);
+    ok(held.gun && held.handToGun < 0.2, `slot ${slot}: the gun is in the hand (${held.handToGun} m from the wrist)`);
   }
   if (errs.length) log('errors', JSON.stringify(errs.slice(0, 5)));
   ok(!errs.length, 'no page errors');

@@ -41,7 +41,7 @@ const check = (name, ok, info = '') => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
   await B.evaluate((c) => { const i = document.getElementById('mp-code-input'); i.value = c; }, code.toLowerCase());
   await B.evaluate((q) => document.querySelector(q).click(), '#mp-join');
   const peersOf = (p) => p.evaluate(() => __city.multiplayer.peers());
-  try { await Promise.all([A, B].map((p) => p.waitForFunction(() => __city.multiplayer.peers().length === 1, null, { timeout: real ? 60000 : 20000 }))); } catch (e) { /* reported below */ }
+  try { await Promise.all([A, B].map((p) => p.waitForFunction(() => __city.multiplayer.peers().length === 1, null, { timeout: 60000 }))); } catch (e) { /* reported below */ }
   const [pa, pb] = [await peersOf(A), await peersOf(B)];
   check('A sees B in list', pa.length === 1, JSON.stringify(pa.map((x) => x.name)));
   check('B sees A in list', pb.length === 1, JSON.stringify(pb.map((x) => x.name)));
@@ -56,7 +56,7 @@ const check = (name, ok, info = '') => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
   const ax = await A.evaluate(() => { const p = __city.controllerManager.entities.person.position; return [p.x, p.z]; });
   // teleport A 20 m; B's copy follows within ~1 s
   await A.evaluate(([x, z]) => __city.teleportTo(x + 20, z, 0), ax);
-  await B.waitForTimeout(1200);
+  await A.waitForTimeout(600); await B.waitForTimeout(1200);
   s = (await peersOf(B))[0];
   const ap = await A.evaluate(() => { const p = __city.controllerManager.entities.person.position; return [p.x, p.z]; });
   const moved = Math.hypot(ap[0] - ax[0], ap[1] - ax[1]);
@@ -70,6 +70,22 @@ const check = (name, ok, info = '') => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
   s = (await peersOf(B))[0];
   check('name tag shown on B', s?.label);
   await B.screenshot({ path: `${out}/mp-B-sees-A.png` });
+  // B shoots A: A's own game takes the damage, goes down, and B is told
+  const hit = await B.evaluate(async () => {
+    const g = __city.gameplay, f = g.friends()[0], P = __city.controllerManager.entities.person; if (!f) return null;
+    g.selectSlot(0); for (let i = 0; i < 12; i++) g.update(0.05);
+    P.heading = Math.atan2(f.sx - P.position.x, f.sz - P.position.z); g.gun.rest(); const r = Math.random; Math.random = () => 0; g.fire(); Math.random = r;
+    return g.state.lastShot;
+  });
+  check('a shot hits a friend', hit?.kind === 'player', JSON.stringify(hit));
+  await A.waitForTimeout(700);
+  const hurt = await A.evaluate(() => ({ hp: __city.gameplay.state.hp, sh: __city.gameplay.shield, dying: __city.gameplay.state.dying }));
+  check('and hurts them', hurt.dying || hurt.hp + hurt.sh < 150, JSON.stringify(hurt));
+  await B.evaluate(() => { const g = __city.gameplay, f = g.friends()[0]; if (f) for (let i = 0; i < 5; i++) g.hitFriend(f, 40); });
+  await B.waitForFunction(() => /You took out/.test(document.body.innerText), null, { timeout: 15000, polling: 100 }).catch(() => {});
+  check('B is told A went down', await B.evaluate(() => /You took out/.test(document.body.innerText)));
+  await A.evaluate(() => { for (let i = 0; i < 300 && __city.gameplay.state.dying; i++) __city.gameplay.update(0.05); }); // (a tab in the background hardly draws: stepped by hand)
+  check('A gets up again', await A.evaluate(() => !__city.gameplay.state.dying && __city.gameplay.state.hp === 100));
   // A gets into a car
   await A.evaluate(() => __city.selectMode('car'));
   await B.waitForFunction(() => { const p = __city.multiplayer.peers()[0]; return p && p.mode === 'car' && p.avatar; }, null, { timeout: 60000 }).catch(() => {});

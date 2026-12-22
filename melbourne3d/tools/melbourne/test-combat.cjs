@@ -165,12 +165,29 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   log('job', JSON.stringify(job));
   ok(job.d.step === 1 && job.hostiles.length === 4, 'the Nomads step spawns four armed bikies (' + job.hostiles.join(' ') + ')');
   ok(/4 left/.test(job.step), 'the objective counts them: ' + job.step);
-  await p.evaluate(() => { __city.gameplay.health = 100; __city.gameplay.shield = 0; });
-  let hpJob = 100;
-  for (let i = 0; i < 120 && hpJob >= 100; i++) { await simJob(0.5); hpJob = await p.evaluate(() => __city.gameplay.state.hp); if (i % 8 === 7) await p.waitForTimeout(500); }
+  // a hit is any step where shield + hp drops (the shield refills 4 s after the last hit, so the health alone can sit at 100)
+  const firedBefore = await p.evaluate(() => __city.gameplay.combat.debug().reduce((n, g) => n + g.shots, 0));
+  let hits = 0, taken = 0;
+  for (let i = 0; i < 120 && !hits; i++) {
+    const r = await p.evaluate(() => {
+      const gp = __city.gameplay; let hits = 0, taken = 0;
+      for (let t = 0; t < 0.5; t += 0.05) {
+        const had = gp.shield + gp.state.hp;
+        __city.missions.update(0.05, performance.now() / 1000 + t); gp.update(0.05); __city.bikies?.update(0.05); __city.cast.posePlayer(0.05);
+        const lost = had - (gp.shield + gp.state.hp);
+        if (lost > 0.01) { hits++; taken += lost; }
+      }
+      return { hits, taken };
+    });
+    hits += r.hits; taken += r.taken;
+    if (i % 8 === 7) await p.waitForTimeout(500);
+  }
+  const fired = (await p.evaluate(() => __city.gameplay.combat.debug().reduce((n, g) => n + g.shots, 0))) - firedBefore;
+  const after = await p.evaluate(() => ({ hp: __city.gameplay.state.hp, shield: __city.gameplay.shield, dist: __city.gameplay.combat.list.map((g) => Math.round(Math.hypot(g.x - __city.controllerManager.entities.person.position.x, g.z - __city.controllerManager.entities.person.position.z))) }));
+  log('hits', hits, 'damage', taken.toFixed(1), 'from', fired, 'shots', JSON.stringify(after));
   const shooters = await p.evaluate(() => __city.gameplay.combat.debug().map((g) => ({ v: g.visible, a: g.alert, s: g.shots })));
-  log('under fire', JSON.stringify(shooters), 'hp', hpJob);
-  ok(shooters.some((g) => g.s > 0) && hpJob < 100, 'the Nomads shoot at the player in the job (hp ' + hpJob.toFixed(1) + ')');
+  log('under fire', JSON.stringify(shooters));
+  ok(fired > 0 && hits > 0, 'the Nomads shoot at the player in the job (' + hits + ' hits, ' + taken.toFixed(1) + ' damage)');
   // dying fails the job and puts the player back at its start marker
   await p.evaluate(() => { __city.gameplay.hurtPlayer(500, 0, 0); });
   await simJob(5);
