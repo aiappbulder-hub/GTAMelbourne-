@@ -87,7 +87,8 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   let m0 = await money(); const part = await state();
   await p.keyboard.press('KeyF'); await step(12);
   const got = (await money()) - m0;
-  ok(got === part.loot && got > 0 && got < part.full, `grab and go early pays less ($${got} of $${part.full})`);
+  ok(got >= part.loot && got > 0 && got <= part.loot + part.full * 0.2 && got < part.full, // (frames run between the reading and the key: the bag fills a little more)
+     `grab and go early pays less ($${got} of $${part.full})`);
   // busted while it is hot
   const before = await money();
   await ev(() => __city.wanted.bust()); await step(1);

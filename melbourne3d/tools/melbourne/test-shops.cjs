@@ -28,6 +28,9 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   let m0;
   const step = (n, dt) => p.evaluate(([n, dt]) => { for (let i = 0; i < n; i++) __city.shops.update(dt); }, [n, dt]); // (software rendering runs few frames: step the shop logic by hand too)
 
+  // (a summoned car takes as long as its model does to arrive: try the door again until you are in)
+  const getIn = async () => { for (let i = 0; i < 12; i++) { await p.evaluate(() => { if (__city.controllerManager.activeMode === 'person') __city.gameplay.tryEnter(); }); if (await p.waitForFunction(() => __city.controllerManager.activeMode === 'car', null, { timeout: 8000, polling: 300 }).then(() => true, () => false)) return; } throw new Error('never got into the car'); };
+
   // --- gun shop ---
   const g = await shop('gunshop');
   await foot(g.x + 1, g.z, 0); await p.waitForTimeout(2000);
@@ -44,7 +47,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   ok((await money()) === 0, 'cannot buy without the cash (money unchanged)');
   await p.keyboard.press('Escape');
   ok((await p.evaluate(() => __city.shops.debug().panel)) === null, 'Esc closes the panel');
-  ok(await p.evaluate(() => __city.shops.stock.every((i) => !!__city.gameplay.state && ['pistol', 'uzi', 'shotgun', 'm4', 'rocket'].includes(i.id))), 'only existing weapons are stocked');
+  ok(await p.evaluate(() => __city.shops.stock.every((i) => !!__city.gameplay.state && ['pistol', 'uzi', 'shotgun', 'm4', 'sniper', 'rocket'].includes(i.id))), 'only existing weapons are stocked');
 
   // --- chop shop: a real car driven in ---
   await p.evaluate(() => __city.missions.addMoney(2000));
@@ -53,8 +56,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   await p.waitForTimeout(1500);
   await p.evaluate(() => __city.gameplay.summon('clubbie'));
   await p.waitForTimeout(2500);
-  await p.evaluate(() => __city.gameplay.tryEnter());
-  await p.waitForFunction(() => __city.controllerManager.activeMode === 'car', null, { timeout: 40000, polling: 300 });
+  await getIn();
   await p.evaluate(([x, z]) => { __city.controllerManager.teleportActiveTo(x, z, 0); }, [ch.x, ch.z]);
   m0 = await money();
   const expect = await p.evaluate(() => __city.shops.chopPay(__city.gameplay.carInfo()));
@@ -76,8 +78,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   await p.waitForTimeout(1500);
   await p.evaluate(() => __city.gameplay.summon('clubbie'));
   await p.waitForTimeout(2500);
-  await p.evaluate(() => __city.gameplay.tryEnter());
-  await p.waitForFunction(() => __city.controllerManager.activeMode === 'car', null, { timeout: 40000, polling: 300 });
+  await getIn();
   await p.evaluate(([x, z]) => { __city.controllerManager.teleportActiveTo(x, z, 0); __city.wanted.alarm(3); __city.wanted.units.length = 0; }, [sp.x, sp.z]);
   ok((await stars()) >= 3, 'three stars before the respray');
   m0 = await money();
