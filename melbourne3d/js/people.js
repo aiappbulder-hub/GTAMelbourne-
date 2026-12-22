@@ -167,6 +167,20 @@ function stepOnSpot(clip) {
   }
 }
 
+// The captured landing drops the hips half a metre in a few frames, even off a small hop: hard to watch from behind.
+// Each bone goes 55% of the way from standing (the clip's last frame) into the crouch
+function softLanding(set, clip) {
+  const c = clip.clone(), q = new THREE.Quaternion(), end = new THREE.Quaternion();
+  for (const t of c.tracks) {
+    const size = t.getValueSize(), last = (t.times.length - 1) * size;
+    for (let i = 0; i < t.times.length; i++) {
+      if (size === 4) end.fromArray(t.values, last).slerp(q.fromArray(t.values, i * 4), 0.55).toArray(t.values, i * 4);
+      else for (let k = 0; k < size; k++) t.values[i * size + k] = t.values[last + k] + (t.values[i * size + k] - t.values[last + k]) * 0.55;
+    }
+  }
+  set.jump_land = c;
+}
+
 export function createCast({ scene, controllerManager }) {
   const loader = new GLTFLoader();
   const templates = new Map(); // id → glTF scene
@@ -229,7 +243,7 @@ export function createCast({ scene, controllerManager }) {
           const walk = applyMocap(ownClips.get(id), await loadMocap()); // (the walk and idle the whole Ara cast shares)
           if (walk) { ARA_GAIT.walk = walk.stride / walk.duration; ARA_PHASE.walk = 0; WALK_STRIDE = walk.stride; }
           const ual = await loadUal(); // (the others borrow the player's, so the player's set has them all before they're copied)
-          if (ual) Object.assign(ownClips.get(id), ual);
+          if (ual) { Object.assign(ownClips.get(id), ual); if (ual.jump_land) softLanding(ownClips.get(id), ual.jump_land); }
           const talk = await loadTalk();
           if (talk) {
             const mine = ownClips.get(id);
@@ -1008,14 +1022,21 @@ export function createCast({ scene, controllerManager }) {
   //  - the long guns: held at the shoulder (stock in, muzzle along the aim) when aimed, across the chest muzzle down when
   //    not; both hands are solved to it (the right to the grip, the left to the fore-end)
   //  - fists: a punch is the arm solved out in front over the swing; aimed, both fists up
-  const gunArm = (a) => a.gunArm || (a.gunArm = ['Left', 'Right'].flatMap((S) => ['Shoulder', 'Arm', 'ForeArm', 'Hand'].map((n) => a.root.getObjectByName(S + n))).filter(Boolean));
-  /** Putting a gun away: the arms come down from the hold over a quarter of a second, not in one frame */
-  function letArmsGo(a, gs, dt) {
-    if (!gs.held || !(gs.letGo > 0)) return;
-    gs.letGo -= dt / 0.25;
-    const k = smoothK(Math.max(0, gs.letGo));
-    for (const b of gunArm(a)) {
-      const q = gs.held.get(b);
+  const armBones = (a) => a.armBones || (a.armBones = ['Left', 'Right'].flatMap((S) => ['Shoulder', 'Arm', 'ForeArm', 'Hand'].map((n) => a.root.getObjectByName(S + n))).filter(Boolean));
+  /** After the arm work of a frame (a gun hold, a reach, a scratch): while there is some, remember where the arms are; when
+   * it stops all at once (the gun put away, a scratch cut short by moving off), they come from there over a quarter of a second */
+  function easeArms(a, busy, dt) {
+    const held = a.armHeld || (a.armHeld = new Map());
+    if (busy) {
+      for (const b of armBones(a)) (held.get(b) || held.set(b, b.quaternion.clone()).get(b)).copy(b.quaternion);
+      a.armLetGo = 1;
+      return;
+    }
+    if (!(a.armLetGo > 0)) return;
+    a.armLetGo -= dt / 0.25;
+    const k = smoothK(Math.max(0, a.armLetGo));
+    for (const b of armBones(a)) {
+      const q = held.get(b);
       if (!q) continue;
       const rec = layerRec(a, b);
       b.quaternion.slerp(q, k);
@@ -1033,7 +1054,7 @@ export function createCast({ scene, controllerManager }) {
     const ek = 1 - Math.exp(-dt * 6), sp = a.vs ?? a.loco?.s ?? 0;
     gs.runK = (gs.runK || 0) + (smoothK((sp - 2.2) / 2.5) - (gs.runK || 0)) * ek;
     a.fistK = gs.runK;
-    if (!gs.armed || !WEAPON_BY_ID[gs.id]) { gs.raise = gs.raiseLin = 0; gs.shownId = null; gs.drawK = 0; relaxHands(a, a.fistK || 0); letArmsGo(a, gs, dt); return; }
+    if (!gs.armed || !WEAPON_BY_ID[gs.id]) { gs.raise = gs.raiseLin = 0; gs.shownId = null; gs.drawK = 0; relaxHands(a, a.fistK || 0); return; }
     // changing weapon: the gun in hand lowers (0.18 s), then the new one comes up (0.34 s): drawK is how far up the gun in hand is
     if (gs.shownId === null || !WEAPON_BY_ID[gs.shownId]) { gs.shownId = gs.id; gs.drawK = 0; }
     if (gs.shownId !== gs.id) { gs.drawK -= dt / 0.18; if (gs.drawK <= 0) { gs.drawK = 0; gs.shownId = gs.id; } }
@@ -1066,10 +1087,6 @@ export function createCast({ scene, controllerManager }) {
     }
     const g = gunModel(gs, gs.shownId);
     holdGun(a, gs, spec, g, dt, { draw, rl, rlE, fired, rec: RECOIL[gs.shownId] || { rise: 0.1, back: 0.04 }, moving: smoothK(((a.vs ?? a.loco?.s) || 0) / 1.2), run: gs.runK || 0 });
-    // (kept, so that putting the gun away starts from here)
-    gs.held ||= new Map();
-    for (const b of gunArm(a)) (gs.held.get(b) || gs.held.set(b, b.quaternion.clone()).get(b)).copy(b.quaternion);
-    gs.letGo = 1;
   }
 
   // One arm reaching for a point in the world (a car's door handle, a driver's collar): the rig has no reaching clip, so
@@ -1264,17 +1281,22 @@ export function createCast({ scene, controllerManager }) {
       if (a.dead) a.fall = 0;
       if (o.speed != null) gait(a, o.speed, 'idle'); // (walked by a sequence: the gait at that speed, feet planted)
       else play(a, has(a, o.anim) ? o.anim : 'idle', o.timeScale || 1, o.fade ?? 0.3);
-      a.vh = o.heading;
-      place(a, o.x, o.y, o.z, o.heading, dt, false);
+      // (the sequence may turn them at once; the body comes round over a few frames)
+      a.poseH ??= a.heading;
+      a.poseH += THREE.MathUtils.clamp(wrapPi(o.heading - a.poseH) * Math.min(1, dt * 20), -9 * dt, 9 * dt);
+      a.vh = a.poseH;
+      place(a, o.x, o.y, o.z, a.poseH, dt, false);
       tickActor(a, dt);
       if (o.mantle || a.poseMantle) bodyLayer(a, { mantle: o.mantle || null }); // (sliding over a bonnet; once more after it, to put the bones back)
       a.poseMantle = !!o.mantle;
       faceLife(a, dt);
       a.group.updateMatrixWorld(true);
       for (const r of [].concat(o.reach || [])) if (r.w > 0.01) reachArm(a, r, Math.min(1, r.w)); // (one hand, or both)
+      easeArms(a, [].concat(o.reach || []).some((r) => r.w > 0.5), dt);
       hideGuns(weapon); // (the gun is away while both hands are busy)
       return;
     }
+    playerActor.poseH = undefined;
     const bike = controllerManager.entities.cyclist;
     if (bike) bike.castModel = false;
     if (controllerManager.activeMode === 'cyclist' && bike?.leanPivot && bike.bikeFrame) {
@@ -1417,6 +1439,7 @@ export function createCast({ scene, controllerManager }) {
     poseGun(a, weapon, dt);
     if (!playerReach && standing && !playerAction && !p.move && !gs.aiming && !(gs.raise > 0.1) && !gs.reloading) scratch(a, dt); else a.itch = null;
     if (playerReach) { a.group.updateMatrixWorld(true); for (const r of playerReach) if (r.w > 0.01) reachArm(a, r, Math.min(1, r.w)); }
+    easeArms(a, !!(a.itch && a.itch.wait <= 0 && a.itch.t > 0) || !!playerReach?.some((r) => r.w > 0.5) || (gs.armed && !spec?.melee), dt);
     if (playerHidden) { a.group.visible = false; for (const g of Object.values(weapon.models)) g.visible = false; } // (seen from their own eyes)
   }
   // Standing about, they have a scratch: the backside, the back of the head, the belly, in turn. The first after a few seconds, then
