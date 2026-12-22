@@ -98,11 +98,19 @@
   html body.touch-enabled .gm-choice, html body.touch-enabled.choosing .gm-choice { left: 186px; right: auto; top: 70px; bottom: auto; transform: none; width: min(470px, calc(100vw - 290px)); max-height: calc(100vh - 78px); max-height: calc(100dvh - 78px); }
   html body.touch-enabled .gm-big { top: 48%; }
   html body.touch-enabled .gp-strip { left: 190px; bottom: 134px; }
+  html body.touch-enabled .gp-speedo.on { display: block; } /* (the car panel's speed is hidden on touch, so the dial is the only one) */
+  /* three answers fit without scrolling */
+  html body.touch-enabled .gm-choice { padding: 8px 12px; }
+  html body.touch-enabled .gm-choice .gm-ask { font-size: 14px; }
+  html body.touch-enabled .gm-choice .gm-said, html body.touch-enabled .gm-choice .gm-hint { display: none; }
+  html body.touch-enabled .gm-choice button { min-height: 44px; margin-top: 5px; padding: 5px 9px; font-size: 13px; }
+  html body.touch-enabled .gm-choice button small { margin-top: 1px; font-size: 11px; line-height: 1.25; }
 }
 
 /* a choice with buttons, or a job's black card: the thumb controls step aside (they would sit under the answers) */
 @media (max-width: 620px), (max-height: 500px) {
   body.touch-enabled:has(.gm-choice:not([hidden])) :is(#touch-controls, .gp-fire, .gp-gun, .gp-aim, .gp-horn, .gp-speedo, .gp-prompt, .gm-area, .gm-sub, .mu-touch, .gm-objective, .gm-skipjob, .gm-big) { visibility: hidden; }
   /* cut scenes and hold-ups: no gun, aim, fire or horn over the picture */
-  html body.touch-enabled.cinematic :is(.gp-fire, .gp-gun, .gp-aim, .gp-horn, .mu-touch) { visibility: hidden; }
+  html body.touch-enabled.cinematic :is(.gp-fire, .gp-gun, .gp-aim, .gp-horn, .mu-touch, .gm-wanted) { visibility: hidden; }
+  body.touch-enabled .hu-btns button small { display: none; } /* (keyboard and pad names) */
 }
