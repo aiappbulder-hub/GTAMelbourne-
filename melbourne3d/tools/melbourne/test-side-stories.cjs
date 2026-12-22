@@ -71,8 +71,8 @@ const FIRSTS = { nan_brayden: 'dob', market_buyer: 'refund', brayden_end: 'contr
     const q = await p.evaluate((i) => __city.missions.jumpTo(i), idx[id]);
     await go(q.x + 4, q.z + 4, 'person');
     await p.waitForTimeout(500);
-    // (the drive behind Tess is 1.8 km: at this frame rate it is sped up, or it takes ten minutes)
-    await p.evaluate((i) => { for (const st of __city.missions.missions[i].steps) if (st.lead?.id === 'TESS_RUN') st.lead.speed = 90; }, idx[id]);
+    // (the drive behind Tess is 1.8 km: ten minutes at this frame rate, so here she takes a short route, sped up)
+    await p.evaluate((i) => { for (const st of __city.missions.missions[i].steps) if (st.lead?.id === 'TESS_RUN') Object.assign(st.lead, { id: 'LUNCH_CHASE', speed: 60 }); }, idx[id]);
     await p.evaluate((i) => __city.missions.startNow(i), idx[id]);
   };
   const shots = new Set();
