@@ -148,6 +148,25 @@ function calmSeat(clip) {
   }
 }
 
+// The captured 90 degree turns turn the hips themselves, on top of the game turning the person (twice as far round, then
+// a jump back as the clip loops). Keep the stepping and the hips' tilt; take their turning out, so the game alone turns them
+function stepOnSpot(clip) {
+  const q = new THREE.Quaternion(), twist = new THREE.Quaternion();
+  for (const t of clip.tracks) {
+    if (t.name === 'Hips.quaternion') {
+      let first = null;
+      for (let i = 0; i < t.times.length; i++) {
+        q.fromArray(t.values, i * 4);
+        twist.set(0, q.y, 0, q.w).normalize(); // (the turn about the upright)
+        first ||= twist.clone();
+        q.premultiply(twist.invert()).premultiply(first).toArray(t.values, i * 4);
+      }
+    } else if (t.name === 'Hips.position') {
+      for (let i = 1; i < t.times.length; i++) { t.values[i * 3] = t.values[0]; t.values[i * 3 + 2] = t.values[2]; }
+    }
+  }
+}
+
 export function createCast({ scene, controllerManager }) {
   const loader = new GLTFLoader();
   const templates = new Map(); // id → glTF scene
@@ -205,6 +224,7 @@ export function createCast({ scene, controllerManager }) {
         if (ara && g.animations.length) {
           const byName = Object.fromEntries(g.animations.map((c) => [c.name, c]));
           if (byName['Sit idle (chair)']) calmSeat(byName['Sit idle (chair)']);
+          for (const n of ['Turn left 90°', 'Turn right 90°']) if (byName[n]) stepOnSpot(byName[n]);
           ownClips.set(id, Object.fromEntries(Object.entries(ARA_CLIPS).filter(([, n]) => byName[n]).map(([k, n]) => [k, byName[n]])));
           const walk = applyMocap(ownClips.get(id), await loadMocap()); // (the walk and idle the whole Ara cast shares)
           if (walk) { ARA_GAIT.walk = walk.stride / walk.duration; ARA_PHASE.walk = 0; WALK_STRIDE = walk.stride; }
@@ -376,20 +396,40 @@ export function createCast({ scene, controllerManager }) {
     const again = a.logical === name; // (a gesture still being asked for after it ended stays at its last frame, no restart)
     a.logical = name;
     if (!act) return;
-    if (a.cur !== act || ONCE.has(name) && clock >= a.onceUntil && !again) {
-      act.reset();
-      act.enabled = true;
-      act.setEffectiveWeight(1);
-      // idles and talk start somewhere in their first half, so a crowd doesn't move in step (and there's time before
-      // the next change)
-      if (!oneShot(name) && !['walk', 'run', 'sprint', 'jump_air'].includes(name)) act.time = Math.random() * act.getClip().duration * 0.5;
-      act.play();
-      if (a.cur && a.cur !== act) act.crossFadeFrom(a.cur, fade, false);
+    const replay = ONCE.has(name) && clock >= a.onceUntil && !again;
+    if (a.cur !== act || replay) {
+      // the change is a blend by weights (stepBlend): whatever still shows keeps playing from where it is and fades from the
+      // share it has now. (Resetting it, or fading "from full" one that was only half in, made the body jump)
+      const b = a.blend || (a.blend = new Map());
+      if (!b.has(act) || replay || oneShot(name)) {
+        act.reset();
+        // idles and talk start somewhere in their first half, so a crowd doesn't move in step (and there's time before
+        // the next change)
+        if (!oneShot(name) && !['walk', 'run', 'sprint', 'jump_air'].includes(name)) act.time = Math.random() * act.getClip().duration * 0.5;
+        act.enabled = true;
+        act.play();
+        if (!b.has(act)) b.set(act, b.size ? 0 : 1);
+        act.weight = b.size > 1 ? 0 : 1;
+      }
+      a.fadeRate = 1 / Math.max(fade, 0.14);
       a.cur = act;
       if (ONCE.has(name)) a.onceUntil = clock + act.getClip().duration / timeScale - fade;
     }
     // the playback rate eases towards the wanted one (a sudden change makes the feet skip)
     act.timeScale = a.cur === act && act.timeScale > 0 ? act.timeScale + (timeScale - act.timeScale) * 0.12 : timeScale;
+  }
+  /** Moves every clip's share towards the current one's (all of them together still make one whole pose) */
+  function stepBlend(a, dt) {
+    const b = a.blend;
+    if (!b) return;
+    let sum = 0;
+    for (const [act, was] of b) {
+      const w = act === a.cur ? Math.min(1, was + dt * a.fadeRate) : was - dt * a.fadeRate;
+      if (w <= 0 && act !== a.cur) { act.stop(); b.delete(act); continue; }
+      b.set(act, w);
+      sum += smoothK(w);
+    }
+    for (const [act, w] of b) { act.enabled = true; act.weight = sum > 1e-4 ? smoothK(w) / sum : 1; }
   }
   /** Is this gesture or clip there (the story set loads after the basics)? */
   const has = (a, name) => !!(a.acts[name] || a.set[name]);
@@ -434,28 +474,30 @@ export function createCast({ scene, controllerManager }) {
     if (!L) return;
     const walk = a.acts.walk;
     const on = L.want && a.cur === walk;
+    // the gait's share of the whole pose: it fades out (and in) with the walk, so stopping or jumping from a run doesn't cut
+    const share = a.blend?.has(walk) ? walk.weight : 0;
     let sum = 0;
     if (on) walk.timeScale = L.f * walk.getClip().duration;
     const wph = walk.time / walk.getClip().duration;
     for (const k of EXTRA) {
       const act = a.acts[k];
       if (!act) continue;
-      if (!on) { L[k] = 0; if (act.isRunning()) act.stop(); continue; } // (not walking any more: the idle or whatever took over, alone)
-      L[k] += (L.w[k] - L[k]) * Math.min(1, dt * 12);
+      if (!share) { L[k] = 0; if (act.isRunning()) act.stop(); continue; }
+      if (on) L[k] += (L.w[k] - L[k]) * Math.min(1, dt * 9);
       if (L[k] > 0.004) {
         const dur = act.getClip().duration;
         if (!act.isRunning()) { act.reset(); act.enabled = true; act.play(); }
         act.time = ((wph - ARA_PHASE.walk + ARA_PHASE[k] + 1) % 1) * dur; // (in step with the walk: the same foot forward at the same moment)
         act.timeScale = L.f * dur;
         act.enabled = true;
-        act.weight = L[k];
+        act.weight = L[k] * share;
         sum += L[k];
       } else if (act.isRunning()) act.stop();
     }
-    if (a.cur === walk) walk.weight = Math.max(0.001, 1 - sum * 0.999);
+    if (share) walk.weight = share * Math.max(0.001, 1 - sum * 0.999);
     L.want = 0;
   }
-  const tickActor = (a, dt) => { stepLoco(a, dt); a.mixer.update(dt); };
+  const tickActor = (a, dt) => { stepBlend(a, dt); stepLoco(a, dt); a.mixer.update(dt); };
   const wrapPi = (d) => Math.atan2(Math.sin(d), Math.cos(d));
   const TURN_RATE = 7; // rad/s, as the crowd's walkers (js/pedestrians.js GAIT.walkTurnRate)
   function place(a, x, y, z, heading, dt, ease = true) {
@@ -513,7 +555,7 @@ export function createCast({ scene, controllerManager }) {
     a.heading = p.castHeading ?? 0;
     a.fall = p.dead ? 1 : 0;
     a.fresh = true; // the first pose snaps to the person's heading (no spin round from wherever the actor last faced)
-    a.cur = null;
+    a.cur = null; a.blend = null; a.loco = null;
     a.mixer.stopAllAction();
     p.actor = a;
     holders.add(p);
@@ -1257,6 +1299,7 @@ export function createCast({ scene, controllerManager }) {
     }
     a.wasAir = airborne;
     a.land = Math.max(0, (a.land || 0) - dt * 3.4);
+    a.landS = (a.landS || 0) + (a.land - (a.landS || 0)) * Math.min(1, dt * 18); // (the knees give over a few frames, not in one)
     a.airK = (a.airK || 0) + ((airborne ? 1 : 0) - (a.airK || 0)) * Math.min(1, dt * (airborne ? 16 : 10));
     // the body's heading: the controller swings it round at once; standing still it follows at a walking turn's pace, stepping
     // round (the turn clips) with the shoulders leading, not sliding round on the idle
@@ -1277,7 +1320,14 @@ export function createCast({ scene, controllerManager }) {
       legWant = a.step === 'fwd' ? THREE.MathUtils.clamp(rel, -1.05, 1.05) : a.step === 'back' ? THREE.MathUtils.clamp(wrapPi(rel - Math.PI), -0.8, 0.8) : 0;
     } else a.step = null;
     a.legOff = (a.legOff || 0) + (legWant - (a.legOff || 0)) * (1 - Math.exp(-dt * 11));
-    a.vh += THREE.MathUtils.clamp(resid, -rate * dt, rate * dt);
+    if (gunUp) { a.vh += THREE.MathUtils.clamp(resid, -rate * dt, rate * dt); a.vhV = 0; } // (with the aim, no lag)
+    else {
+      // a turn gathers pace and settles, rather than starting and stopping dead like a turntable (only the body's look: the
+      // controller's heading, the way they go, is unchanged)
+      const want = THREE.MathUtils.clamp(resid * (loose ? 7 : 13), -(loose ? 5 : 10), loose ? 5 : 10);
+      a.vhV = (a.vhV || 0) + (want - (a.vhV || 0)) * Math.min(1, dt * (loose ? 12 : 18));
+      a.vh += a.vhV * dt;
+    }
     a.lastHeading = p.heading;
     const turning = loose && Math.abs(resid) > 0.1 && has(a, 'turn_left');
     a.turnT = turning ? 0.2 : Math.max(0, a.turnT - dt);
@@ -1337,7 +1387,7 @@ export function createCast({ scene, controllerManager }) {
       fwd: runLean * (1 - 0.6 * gs.raise) - pitchUp * 0.55 - (gun ? (gs.recoil || 0) * rec.torso : 0) - fl * 0.3 + punchW * 0.08 + (turning ? 0 : 0),
       head: -pitchUp * 0.5 - fl * 0.35,
       twist: (turning ? THREE.MathUtils.clamp(resid * 0.4, -0.5, 0.5) : 0) - blade + (punchW ? (gs.punchLeft ? -1 : 1) * punchW * (gs.punchLeft ? 0.25 : 0.55) : 0) + fl * (a.flinchSide || 1) * 0.28,
-      headTwist: (STANCE[gs.shownId] || 0) * gs.raise * 0.8 * (gun ? 1 : 0), bank, protract: a.acts.jog ? runW * 0.15 * (1 - gs.raise) : 0, airK: a.jumpClips || p.move ? 0 : a.airK, vy: p.verticalVel, mantle: p.move ? { kind: p.move.kind, t: p.move.t, over: p.move.over } : null, land: a.jumpClips && a.landT > 0 ? 0 : a.land, crouch: a.land * 0.1 + fl * 0.03 + (a.airK > 0.1 ? 0.03 * a.airK : 0)
+      headTwist: (STANCE[gs.shownId] || 0) * gs.raise * 0.8 * (gun ? 1 : 0) + (gs.raise > 0.1 ? 0 : THREE.MathUtils.clamp(resid * 0.45, -0.55, 0.55)), bank, protract: a.acts.jog ? runW * 0.15 * (1 - gs.raise) : 0, airK: a.jumpClips || p.move ? 0 : a.airK, vy: p.verticalVel, mantle: p.move ? { kind: p.move.kind, t: p.move.t, over: p.move.over } : null, land: a.jumpClips && a.landT > 0 ? 0 : a.landS, crouch: a.landS * 0.1 + fl * 0.03 + (a.airK > 0.1 ? 0.03 * a.airK : 0)
     });
     groundFeet(a, dt, 1 - a.airK);
     convoLayer(a, dt, false);
