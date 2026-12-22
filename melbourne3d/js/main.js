@@ -4,7 +4,9 @@ import { ssr } from 'three/addons/tsl/display/SSRNode.js';
 import { createPostProcessing, createScreenEffects, hvMix } from './post-processing.js';
 import { ClusteredLighting } from 'three/addons/lighting/ClusteredLighting.js';
 import { getLocationLabel, isTypingInField, ROADS, NYC_LANDMARKS, TELEPORT_LOCATIONS } from './city-config.js';
-import { buildCityGrid, getStreetGroundHeight } from './city-grid.js';
+import { buildCityGrid, getStreetGroundHeight, parkTreeSites } from './city-grid.js';
+import { createParkLawns } from './park-lawns.js';
+import { createSurroundings, createOutskirts } from './outskirts.js';
 import { IS_MELBOURNE } from './city.js';
 import { initVehiclePicker } from './vehicle-picker.js';
 import { Q, QUALITY, LITE, QUALITY_SOURCE, GPU_NAME, QUALITY_LEVELS, setQuality, MANUAL_QUALITY, LOW_FPS, DISTRESS_FPS, DISTRESS_SECS, reloadLowered, takeLoweredNotice, IS_SAFARI_IOS, IS_MOBILE, SHARPER, setSharper, lowerTier, reloadWithAutoQuality, applyTierLive, rememberAutoQuality } from './quality.js';
@@ -170,6 +172,11 @@ async function initApp() {
   markInit('blocks');
   const allColliders = [...landmarkColliders, ...cityBlocks.colliders, ...(cityGrid.colliders || [])];
 
+  // Grass on the parks that are otherwise paved (js/park-lawns.js; its trees join the city's), and the suburbs past the
+  // surveyed map's edge (js/outskirts.js; ?nooutskirts)
+  if (IS_MELBOURNE) createParkLawns({ scene, treeSites: parkTreeSites, quality: QUALITY === 'low' ? 0.6 : 1 });
+  const surroundings = IS_MELBOURNE && !new URLSearchParams(location.search).has('nooutskirts') ? createSurroundings() : null;
+  const outskirts = surroundings ? createOutskirts({ scene, surroundings, night: lightingSystem.uNightFactor, level: QUALITY }) : null;
   await showLoadingStage('Placing trees, streetlights and street furniture...', 'streetDetails');
   const streetDetails = buildStreetDetails(scene, allColliders);
   markInit('streetDetails');
@@ -210,6 +217,7 @@ async function initApp() {
   const crownComplex = IS_MELBOURNE ? (await import('./crown-complex.js')).createCrownComplex({ scene }) : null;
   if (crownComplex) allColliders.push(...crownComplex.colliders);
   if (freeways) allColliders.push(...freeways.colliders);
+  if (surroundings) allColliders.push(...surroundings.colliders);
   // the railway's bridges over the streets (js/rail-overpasses.js): kept clear of the buildings, solid for the player
   const railOverpasses = IS_MELBOURNE ? (await import('./rail-overpasses.js')).createRailOverpasses({ scene, colliders: allColliders }) : null;
   if (railOverpasses) allColliders.push(...railOverpasses.colliders);
@@ -331,7 +339,7 @@ async function initApp() {
   if (IS_MELBOURNE) {
     melbNight = (await import('./melb-night.js')).createMelbNight({ scene, lightingSystem });
     window.__melbNight = melbNight;
-    streetArt = (await import('./street-art.js')).createStreetArt({ scene }); // real Melbourne street art decals
+    streetArt = (await import('./street-art.js')).createStreetArt({ scene, night: lightingSystem.uNightFactor }); // real Melbourne street art decals
   }
   scene.updateMatrixWorld(true);
   scene.matrixWorldAutoUpdate = false;
@@ -883,7 +891,7 @@ async function initApp() {
   }
 
   // Hooks for scripted checks (tools and the browser console): teleport, switch modes and cameras
-  window.__city = { cityClutter, streetDetails, weather, scene, renderer, controllerManager, cameraSystem, trafficSystem, teleportTo, bridges, railOverpasses, stationPlatforms, concourse, freeways, highwayTraffic, get map() { return mapSystem; }, selectCamera: (id) => selectCamera(id, true), selectMode: (m) => selectMode(m) };
+  window.__city = { outskirts, cityClutter, streetDetails, weather, scene, renderer, controllerManager, cameraSystem, trafficSystem, teleportTo, bridges, railOverpasses, stationPlatforms, concourse, freeways, highwayTraffic, get map() { return mapSystem; }, selectCamera: (id) => selectCamera(id, true), selectMode: (m) => selectMode(m) };
 
   const mapSystem = new NYCMapSystem({
     controllerManager,
@@ -1819,6 +1827,7 @@ async function initApp() {
       nextPlayerSave = now + 5000;
     }
     cityBlocks.update(cameraSystem.currentPos.x, cameraSystem.currentPos.z);
+    outskirts?.update(cameraSystem.currentPos.x, cameraSystem.currentPos.z);
     if (cityBlocks.updateLights) cityBlocks.updateLights(cameraSystem.camera);
     if (streetDetails.update) streetDetails.update(cameraSystem.camera);
     lightingSystem.update(cameraSystem.currentPos);

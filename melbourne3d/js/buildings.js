@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import { IS_MELBOURNE } from './city.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { addBuildingDetails } from './building-details.js';
+import { spreadSignThemes } from './sign-themes.js';
 import {
   Fn,
   vec2,
@@ -361,6 +362,7 @@ function buildCityBlocks(scene, landmarkColliders = []) {
     for (const reserve of addBuildingDetails(b, detail, { masonry, rand, neighbours })) addReserve(reserve);
     quadtree.insert(detail);
   }
+  spreadSignThemes(allBlocks.flatMap((d) => d.awnings), 5); // (5: the signThemes below)
   surveyedBuckets.forEach((items, i) => {
     if (!items.length) return;
     group.add(createBuildingFootprints(materials[i], items, (i < 2 || i >= 5) ? b => nearbyReserves(b, 2) : undefined));
@@ -802,7 +804,7 @@ function buildCityBlocks(scene, landmarkColliders = []) {
         put(awningInst, k);
         awningInst.setColorAt(k, awningPalette[a.colorIdx % awningPalette.length]);
 
-        const themeIdx = a.colorIdx % signInsts.length;
+        const themeIdx = a.theme;
         const ks = signPools[themeIdx].place(a);
         if (ks >= 0) {
           dummy.position.set(a.x, a.y + 0.88, a.z);

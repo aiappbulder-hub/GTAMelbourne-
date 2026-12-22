@@ -2,6 +2,7 @@
 // lights, bins, cafe tables), Crown's gas fire pillars on the Yarra's south bank (the river boats are in js/river-boats.js).
 // Everything is distance-gated and instanced; fire/lanes are skipped entirely when far from the camera.
 import * as THREE from 'three/webgpu';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { uniform, vec3, color as tslColor } from 'three/tsl';
 import { terrainHeight, drapeGeometry } from './terrain.js';
 import { REAL_BUILDINGS } from './city-buildings.js';
@@ -117,6 +118,37 @@ export function laneGaps(L, buildings = REAL_BUILDINGS) {
 }
 
 
+// a 660 L laneway bin, front to +z: ribbed tapered body, overhanging domed lid with a handle bar, four castors. White parts
+// take the instance's colour
+function laneBinGeometry() {
+  const part = (g, hex) => {
+    const c = new THREE.Color(hex), n = g.attributes.position.count, col = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) col.set([c.r, c.g, c.b], i * 3);
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    g.deleteAttribute('uv');
+    return g;
+  };
+  const box = (w, h, d, x, y, z, hex = 0xffffff) => part(new THREE.BoxGeometry(w, h, d).translate(x, y, z), hex);
+  const body = new THREE.BoxGeometry(0.9, 0.86, 0.66);
+  const p = body.attributes.position;
+  for (let i = 0; i < p.count; i++) if (p.getY(i) < 0) { p.setX(i, p.getX(i) * 0.86); p.setZ(i, p.getZ(i) * 0.86); }
+  body.computeVertexNormals();
+  const parts = [
+    part(body.translate(0, 0.62, 0), 0xffffff),
+    box(0.98, 0.07, 0.74, 0, 1.08, 0.01, 0x9a9a9a), // lid and its rim
+    box(0.9, 0.06, 0.62, 0, 1.14, -0.01, 0x8c8c8c), box(0.7, 0.04, 0.42, 0, 1.18, -0.02, 0x999999),
+    box(0.78, 0.05, 0.05, 0, 1.0, 0.39, 0x222222), // the handle bar and its brackets
+    box(0.04, 0.1, 0.1, -0.37, 1.0, 0.35, 0x222222), box(0.04, 0.1, 0.1, 0.37, 1.0, 0.35, 0x222222),
+    box(0.3, 0.14, 0.01, 0, 0.72, 0.325, 0xf2f2f2), box(0.22, 0.025, 0.012, 0, 0.72, 0.327, 0x222222) // a label
+  ];
+  for (const x of [-0.26, 0, 0.26]) parts.push(box(0.05, 0.62, 0.02, x, 0.5, 0.31, 0xbbbbbb)); // ribs
+  for (const x of [-0.33, 0.33]) for (const z of [-0.22, 0.22]) {
+    parts.push(part(new THREE.CylinderGeometry(0.09, 0.09, 0.07, 10).rotateZ(Math.PI / 2).translate(x, 0.09, z), 0x151515));
+    parts.push(box(0.09, 0.08, 0.05, x, 0.17, z, 0x55595c));
+  }
+  return mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)), false);
+}
+
 function mergeTable() {
   const top = new THREE.CylinderGeometry(0.4, 0.4, 0.05, 10).translate(0, 0.75, 0);
   const leg = new THREE.CylinderGeometry(0.04, 0.04, 0.75, 5).translate(0, 0.375, 0);
@@ -167,7 +199,7 @@ export function createMelbNight({ scene, lightingSystem }) {
   lanes.name = 'Laneways';
   root.add(lanes);
   const stone = bluestoneTex();
-  const pave = [], bulbAt = [], binAt = [], tabAt = [];
+  const pave = [], bulbAt = [], cables = [], binAt = [], tabAt = [];
   let lx0 = Infinity, lx1 = -Infinity, lz0 = Infinity, lz1 = -Infinity;
   for (const L of LANES) {
     const rows = laneGaps(L);
@@ -187,9 +219,11 @@ export function createMelbNight({ scene, lightingSystem }) {
     for (const r of ok) {
       if (r.wa && r.wb && r.z - lastS >= 10 && r.z > L.z0 + 4 && r.z < L.z1 - 4) {
         lastS = r.z;
-        for (let k = 0; k < 9; k++) {
-          const u = k / 8;
-          bulbAt.push([r.a + 0.15 + u * (r.b - r.a - 0.3), 4.6 - Math.sin(Math.PI * u) * 0.55, r.z]);
+        // a sagging cable from wall to wall, a bulb hanging under it every half metre or so
+        const n = Math.max(8, Math.round((r.b - r.a) / 0.55)), at = (u) => [r.a + u * (r.b - r.a), 4.75 - Math.sin(Math.PI * u) * 0.6, r.z];
+        for (let k = 0; k < n; k++) {
+          cables.push([at(k / n), at((k + 1) / n)]);
+          if (k) bulbAt.push(at(k / n));
         }
       }
     }
@@ -239,15 +273,39 @@ export function createMelbNight({ scene, lightingSystem }) {
     lanes.add(im);
     return im;
   };
-  const bulbGeo = new THREE.SphereGeometry(0.1, 6, 4);
-  const binGeo = new THREE.BoxGeometry(0.7, 1.1, 0.7);
-  const binMat = new THREE.MeshStandardNodeMaterial({ color: 0x1f5a34, roughness: 0.8 });
+  const bulbGeo = new THREE.SphereGeometry(0.055, 8, 6).scale(1, 1.3, 1).translate(0, -0.13, 0);
+  const socketGeo = new THREE.CylinderGeometry(0.028, 0.034, 0.07, 6).translate(0, -0.045, 0);
+  const darkMat = new THREE.MeshStandardNodeMaterial({ color: 0x141414, roughness: 0.6 });
+  const binGeo = laneBinGeometry();
+  const binMat = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.1 });
   // a cafe table: top and leg in one geometry
   const tabGeo = mergeTable();
   const tabMat = new THREE.MeshStandardNodeMaterial({ color: 0x2c2c30, roughness: 0.5, metalness: 0.4 });
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(1, 1, 1), pv = new THREE.Vector3();
   inst(bulbGeo, glowMat(0xffc870), bulbAt, ([x, y, z]) => pv.set(x, ty(x, z) + y, z));
-  inst(binGeo, binMat, binAt, ([x, z]) => pv.set(x, ty(x, z) + 0.55, z));
+  inst(socketGeo, darkMat, bulbAt, ([x, y, z]) => pv.set(x, ty(x, z) + y, z));
+  if (cables.length) {
+    const parts = cables.map(([a, c]) => {
+      const A = new THREE.Vector3(a[0], ty(a[0], a[2]) + a[1], a[2]), C = new THREE.Vector3(c[0], ty(c[0], c[2]) + c[1], c[2]), d = C.clone().sub(A);
+      return new THREE.CylinderGeometry(0.014, 0.014, d.length(), 4, 1, true)
+        .applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()))
+        .translate((A.x + C.x) / 2, (A.y + C.y) / 2, (A.z + C.z) / 2);
+    });
+    lanes.add(new THREE.Mesh(mergeGeometries(parts, false), darkMat));
+  }
+  // the bins stand with their backs to the nearer wall, each turned a little and in one of the council's colours
+  const binCol = [0x2e5a3c, 0x33424e, 0x7a2f28, 0x2e5a3c, 0x4a4d50].map((c) => new THREE.Color(c));
+  const bins = inst(binGeo, binMat, binAt, ([x, z]) => pv.set(x, ty(x, z), z));
+  if (bins) {
+    binAt.forEach(([x, z], i) => {
+      const lane = LANES.reduce((a, L) => (Math.abs(L.x - x) < Math.abs(a.x - x) ? L : a));
+      q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), (x < lane.x ? Math.PI / 2 : -Math.PI / 2) + ((i * 0.37) % 0.3) - 0.15);
+      bins.setMatrixAt(i, m4.compose(pv.set(x, ty(x, z), z), q, sc));
+      bins.setColorAt(i, binCol[i % binCol.length]);
+    });
+    q.identity();
+    bins.computeBoundingSphere();
+  }
   if (PROPS_ON) {
     // Poly Haven cafe table + two chairs (and a chalkboard beside every second one), js/cafe-props.js
     const props = createCafeProps();
