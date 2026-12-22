@@ -182,6 +182,18 @@ def ara_fk(ara, W, hips):
         P[bone] = P[p] + qrot(W[p], np.broadcast_to(ara[bone]['local'], hips.shape))
     return P
 
+def sole(W, ara, S):
+    """Which way the foot points and how far its heel is up. The heading comes from the foot's side-to-side axis, which
+    stays level: the toe direction passes straight down at toe-off, where a heading read from it would flip round."""
+    delta = qmul(W[S + 'Foot'], np.broadcast_to(qinv(ara[S + 'Foot']['q']), W[S + 'Foot'].shape))
+    side = qrot(delta, np.broadcast_to([1.0, 0, 0], delta[:, :3].shape))
+    turn = np.arctan2(-side[:, 2], side[:, 0])
+    rest = ara[S + 'ToeBase']['p'] - ara[S + 'Foot']['p']
+    toe = qrot(W[S + 'Foot'], np.broadcast_to(ara[S + 'ToeBase']['local'], side.shape))
+    toe = qrot(axis(1, -turn), toe)
+    pitch = np.arctan2(-toe[:, 1], toe[:, 2]) - np.arctan2(-rest[1], np.hypot(rest[0], rest[2]))
+    return turn + np.arctan2(rest[0], rest[2]), pitch
+
 def cast_clip(m, c, ara, stride=None, duty=None, arm_gain=1.0):
     """Retarget, then plant the feet: in stance the sole goes back exactly `stride` per cycle (a treadmill), so matched to
     the ground speed it cannot slide. Without a stride (standing) the ankles are held still. Returns local rotations."""
@@ -210,9 +222,8 @@ def cast_clip(m, c, ara, stride=None, duty=None, arm_gain=1.0):
     targets, pitches = {}, {}
     for S, shift in (('Left', 0), ('Right', 0.5)):
         A = P[S + 'Foot'].copy()
-        toe_vec = qrot(W[S + 'Foot'], np.broadcast_to(ara[S + 'ToeBase']['local'], A.shape))
         rest = ara[S + 'ToeBase']['p'] - ara[S + 'Foot']['p']
-        pitch = np.arctan2(-toe_vec[:, 1], toe_vec[:, 2]) - np.arctan2(-rest[1], rest[2])
+        _, pitch = sole(W, ara, S)
         # heel contact and ball of the foot, from the ankle, foot flat
         heel = np.array([0, -ankle_y, -0.06]); ball = np.array([0, rest[1], rest[2]])
         def rolled(p):
@@ -265,8 +276,7 @@ def cast_clip(m, c, ara, stride=None, duty=None, arm_gain=1.0):
         W[S + 'UpLeg'] = qmul(between(P[S + 'Leg'] - H, knee - H), W[S + 'UpLeg'])
         W[S + 'Leg'] = qmul(between(qrot(W[S + 'Leg'], np.broadcast_to(ara[S + 'Foot']['local'], end.shape)), end - knee), W[S + 'Leg'])
         # the sole: flat, pitched as recorded, toed out as recorded; the toes stay on the ground when the heel lifts
-        fwd = qrot(W[S + 'Foot'], np.broadcast_to(ara[S + 'ToeBase']['local'], end.shape))
-        yaw = np.arctan2(fwd[:, 0], fwd[:, 2])
+        yaw, _ = sole(W, ara, S)
         yaw = np.full(n, yaw.mean()) if stride is None else yaw
         flat = np.broadcast_to(qmul(np.array([0, 0, 0, 1.0]), ara[S + 'Foot']['q']), end.shape[:1] + (4,))
         rest = ara[S + 'ToeBase']['p'] - ara[S + 'Foot']['p']

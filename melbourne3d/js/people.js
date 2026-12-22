@@ -1008,6 +1008,21 @@ export function createCast({ scene, controllerManager }) {
   //  - the long guns: held at the shoulder (stock in, muzzle along the aim) when aimed, across the chest muzzle down when
   //    not; both hands are solved to it (the right to the grip, the left to the fore-end)
   //  - fists: a punch is the arm solved out in front over the swing; aimed, both fists up
+  const gunArm = (a) => a.gunArm || (a.gunArm = ['Left', 'Right'].flatMap((S) => ['Shoulder', 'Arm', 'ForeArm', 'Hand'].map((n) => a.root.getObjectByName(S + n))).filter(Boolean));
+  /** Putting a gun away: the arms come down from the hold over a quarter of a second, not in one frame */
+  function letArmsGo(a, gs, dt) {
+    if (!gs.held || !(gs.letGo > 0)) return;
+    gs.letGo -= dt / 0.25;
+    const k = smoothK(Math.max(0, gs.letGo));
+    for (const b of gunArm(a)) {
+      const q = gs.held.get(b);
+      if (!q) continue;
+      const rec = layerRec(a, b);
+      b.quaternion.slerp(q, k);
+      rec.post = (rec.post || new THREE.Quaternion()).copy(b.quaternion);
+    }
+  }
+
   function poseGun(a, gs, dt) {
     hideGuns(gs);
     gs.t = (gs.t || 0) + dt;
@@ -1018,7 +1033,7 @@ export function createCast({ scene, controllerManager }) {
     const ek = 1 - Math.exp(-dt * 6), sp = a.vs ?? a.loco?.s ?? 0;
     gs.runK = (gs.runK || 0) + (smoothK((sp - 2.2) / 2.5) - (gs.runK || 0)) * ek;
     a.fistK = gs.runK;
-    if (!gs.armed || !WEAPON_BY_ID[gs.id]) { gs.raise = gs.raiseLin = 0; gs.shownId = null; gs.drawK = 0; relaxHands(a, a.fistK || 0); return; }
+    if (!gs.armed || !WEAPON_BY_ID[gs.id]) { gs.raise = gs.raiseLin = 0; gs.shownId = null; gs.drawK = 0; relaxHands(a, a.fistK || 0); letArmsGo(a, gs, dt); return; }
     // changing weapon: the gun in hand lowers (0.18 s), then the new one comes up (0.34 s): drawK is how far up the gun in hand is
     if (gs.shownId === null || !WEAPON_BY_ID[gs.shownId]) { gs.shownId = gs.id; gs.drawK = 0; }
     if (gs.shownId !== gs.id) { gs.drawK -= dt / 0.18; if (gs.drawK <= 0) { gs.drawK = 0; gs.shownId = gs.id; } }
@@ -1051,6 +1066,10 @@ export function createCast({ scene, controllerManager }) {
     }
     const g = gunModel(gs, gs.shownId);
     holdGun(a, gs, spec, g, dt, { draw, rl, rlE, fired, rec: RECOIL[gs.shownId] || { rise: 0.1, back: 0.04 }, moving: smoothK(((a.vs ?? a.loco?.s) || 0) / 1.2), run: gs.runK || 0 });
+    // (kept, so that putting the gun away starts from here)
+    gs.held ||= new Map();
+    for (const b of gunArm(a)) (gs.held.get(b) || gs.held.set(b, b.quaternion.clone()).get(b)).copy(b.quaternion);
+    gs.letGo = 1;
   }
 
   // One arm reaching for a point in the world (a car's door handle, a driver's collar): the rig has no reaching clip, so
@@ -1265,6 +1284,9 @@ export function createCast({ scene, controllerManager }) {
       return;
     }
     if (controllerManager.activeMode !== 'person') {
+      // (out of sight: they start afresh when they're back, not fading from whatever they were doing before)
+      const x = playerActor;
+      if (x.cur) { x.mixer.stopAllAction(); x.cur = null; x.blend = null; x.loco = null; x.vs = 0; x.vhV = 0; x.vh = undefined; }
       playerActor.group.visible = false;
       p.castModel = false;
       hideGuns(weapon);
