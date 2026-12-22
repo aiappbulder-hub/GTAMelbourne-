@@ -532,7 +532,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     riding = lastRide = v;
     placeCarEntity(v.x, v.z, v.yaw);
     car.drive = null;
-    car.label = v.spKind ? (v.sp ? v.spKind.replace(/^eo-/, '') : 'car') : `Stolen ${/pickup/.test(v.bodyType) ? 'ute' : v.bodyType.replace(/^rcc/, '')}`;
+    car.label = v.spKind ? (v.sp ? v.spKind.replace(/^eo-/, '').replace(/([A-Z])/g, ' $1').toLowerCase() : 'car') : `Stolen ${/pickup/.test(v.bodyType) ? 'ute' : v.bodyType.replace(/^rcc/, '')}`;
     go('car');
     // (setMode shows the active vehicle's own body: here the taken car is drawn by the traffic instead)
     carMesh.visible = false;
