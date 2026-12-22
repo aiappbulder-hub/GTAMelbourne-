@@ -129,6 +129,9 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
 - **Rideshare** (`js/rideshare.js`): **P** in a car goes on shift (P again ends it). Stop in the green marker for a fare, then
   drive to a named spot (GPS route on the map); pay is distance plus a speed bonus, hard crashes cost stars. Cash is saved.
   - Side story "Little G" (`js/missions.js` job S1, `open: true`: playable any time from the Jobs list, never moves the main story on). It opens with a drive filmed in a West Gate Freeway jam (`js/westgate-scene.js`: its own set, cabin and camera shots, one shot per line). Little G's hair is `js/curls.js` (`'<model>#curls'` in `js/people.js`). Test: `tools/melbourne/test-littleg.cjs`
+  - Police on the street: cars drive in by road from 130 m or more off and out of sight (`js/wanted.js` `roadIn`, `js/police-search.js` `driveRoute`), one at a time; within 90 m of the player they are solid against traffic, trams and each other (`js/pursuit.js` `solidStep`). Officers who die stay dead: their car is left behind (F takes it, `takePoliceCar` in `js/gameplay.js`) and others are sent in a car of their own. A car blowing up kills anyone within about 7 m. Test: `tools/melbourne/test-streets.cjs`
+  - Standing still for 15 s on foot cuts to the city from the air; doing anything swoops back down (`js/idle-view.js`; not on a job, wanted or with a menu open)
+  - The rail yard beside Spencer St (`js/rail-yard-fill.js`): sidings, stabled trains, freight, a shed, light towers, container stacks
 - **The story: "The Ferryman"** (`js/missions.js`; the design is in `docs/story/SYNOPSIS.md`, `EMPIRE_DESIGN.md`, and the
   milestones with their tests in `MILESTONES.md`). Tonight Callum Reid (you) comes back to Melbourne by boat, twenty-two
   years after he left the same way with Vince Lombardo's black book (who paid whom: police, a developer, a minister's

@@ -19,7 +19,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   });
   const p = await ctx.newPage();
   const errs = []; p.on('pageerror', (e) => errs.push(e.message.slice(0, 200)));
-  await p.goto(`http://localhost:${process.env.PORT || 8782}/melbourne3d/index.html?webgl&quality=low&nointro&nofilm&story&police=1`, { timeout: 120000 });
+  await p.goto(`http://localhost:${process.env.PORT || 8782}/melbourne3d/index.html?webgl&nogovern&quality=low&nointro&nofilm&story&police=1`, { timeout: 120000 });
   await p.waitForFunction(() => window.__city && __city.wanted && __city.gameplay && __city.police && __city.cast && __city.cast.ready && __city.bustScene, null, { timeout: 600000 });
   await p.waitForTimeout(3000);
   const ok = (c, w) => { log(c ? 'PASS' : 'FAIL', w); if (!c) process.exitCode = 1; };
