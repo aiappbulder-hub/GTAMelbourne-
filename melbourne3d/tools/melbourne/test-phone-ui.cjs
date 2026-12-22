@@ -3,7 +3,7 @@
 // map's pins never run under its header.
 // Serve the repo root, then: node melbourne3d/tools/melbourne/test-phone-ui.cjs [port] [port|land] [shots-dir]
 const { chromium } = require('playwright');
-const PORT = process.argv[2] || 8793, ONLY = process.argv[3] || '', SHOTS = process.argv[4] || '';
+const PORT = process.argv[2] || process.env.PORT || 8765, ONLY = process.argv[3] || '', SHOTS = process.argv[4] || '';
 const SIZES = { port: [390, 844], land: [844, 390] };
 const URL = `http://localhost:${PORT}/melbourne3d/index.html?webgl&quality=low&nogovern&nointro&nofilm&nopolice`;
 let failed = 0;
