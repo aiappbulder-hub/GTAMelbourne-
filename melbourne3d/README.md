@@ -66,6 +66,8 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
 - **Park lawns** (`js/park-lawns.js`): parks inside blocks that are under 60% park (Birrarung Marr and many reserves) were
   bare paving; their OSM outlines are now grassed, planted and given a gravel walk. `tools/melbourne/check-outskirts.cjs`
   checks both.
+- **Tram overhead** (`js/tram-wires.js`): the track ways are joined into runs and hung from span wires between poles
+  (or walls, or street lights) about every 30 m, straight contact wire between them, nothing on stubs or doubled ways.
 - `window.__city` exposes the scene, controllers, cameras, traffic and `teleportTo` for scripted checks.
 
 ## Game

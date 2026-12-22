@@ -4,7 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GEO } from './geodata.js';
 import { Q } from './quality.js';
-import { freewayClearance } from './freeway-footprint.js';
+import { buildTramWires } from './tram-wires.js';
 import { groundIndexFor } from './ground-index.js';
 import { TRAM_TIMETABLE } from './tram-timetable.js';
 
@@ -22,7 +22,6 @@ import { TRAM_TIMETABLE } from './tram-timetable.js';
 const GAUGE = 1.435;
 const RAIL_W = 0.075;
 const RAIL_Y = 0.022; // (1 cm over the road paint, js/road-paint.js, which is 0.012 up: level with it, the two fought where a line crosses the track)
-const WIRE_Y = 5.6;
 const CRUISE = 11; // m/s (40 km/h)
 const ACCEL = 1.1;
 const STOP_EVERY = 300; // (a line with no timetable stops)
@@ -45,7 +44,6 @@ const toPts = (flat) => {
 
 function buildTracks(group) {
   const rails = [];
-  const wires = [];
   for (const flat of GEO.tramTracks || []) {
     const P = toPts(flat);
     for (let i = 0; i + 1 < P.length; i++) {
@@ -67,16 +65,6 @@ function buildTracks(group) {
           rails.push(ax0, RAIL_Y, az0, bx1, RAIL_Y, bz1, bx0, RAIL_Y, bz0, ax0, RAIL_Y, az0, ax1, RAIL_Y, az1, bx1, RAIL_Y, bz1);
         }
       }
-      // the wire dips under a freeway's deck (js/freeway-footprint.js): 0.3 m under its underside, in pieces of 6 m or
-      // less where one is near, instead of running through the slab
-      const wy = (x, z) => Math.max(4.6, Math.min(WIRE_Y, freewayClearance(x, z, 1) - 0.3));
-      let near = false;
-      for (let t = 0; t <= L && !near; t += 4) near = freewayClearance(a.x + d.x * t, a.y + d.y * t, 4) < WIRE_Y + 0.5;
-      const n = near ? Math.ceil(L / 6) : 1;
-      for (let k = 0; k < n; k++) {
-        const x0 = a.x + d.x * (L * k) / n, z0 = a.y + d.y * (L * k) / n, x1 = a.x + d.x * (L * (k + 1)) / n, z1 = a.y + d.y * (L * (k + 1)) / n;
-        wires.push(x0, near ? wy(x0, z0) : WIRE_Y, z0, x1, near ? wy(x1, z1) : WIRE_Y, z1);
-      }
     }
   }
   const railGeo = new THREE.BufferGeometry();
@@ -90,13 +78,8 @@ function buildTracks(group) {
   railMesh.receiveShadow = true;
   railMesh.name = 'TramRails';
   group.add(railMesh);
-  const wireGeo = new THREE.BufferGeometry();
-  for (let i = 0; i < wires.length; i += 3) wires[i + 1] += terrainHeight(wires[i], wires[i + 2]);
-  wireGeo.setAttribute('position', new THREE.Float32BufferAttribute(wires, 3));
-  const wireMesh = new THREE.LineSegments(wireGeo, new THREE.LineBasicNodeMaterial({ color: 0x1d1f22 }));
-  wireMesh.name = 'TramWires';
-  group.add(wireMesh);
-  return { rails: rails.length / 18, wires: wires.length / 6 };
+  const wires = buildTramWires(group, GEO.tramTracks || []);
+  return { rails: rails.length / 18, wires: wires.segments };
 }
 
 // The rails are draped on the bare terrain, but the city's rendered ground is not always the terrain: OSM's tracks run a
