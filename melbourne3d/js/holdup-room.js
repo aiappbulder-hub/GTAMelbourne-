@@ -6,7 +6,7 @@ import { makeBuilder, signTexture } from './interiors.js';
 // the +z side, the counter runs along x with the clerk behind it (-z). The signs take the shop's name.
 export const ROOM = { x0: -4.6, x1: 4.6, z0: -3.6, z1: 3.6, y: 0, h: 3.1 };
 // where people and the till are, in the room's frame
-export const SPOTS = { clerk: { x: -0.2, z: -2.15 }, player: { x: -0.2, z: 0.05 }, door: { x: 2.7, z: 3.1 }, till: { x: 0.35, y: 1.12, z: -1.2 }, bag: { x: -0.75, y: 1.02, z: -1.1 } };
+export const SPOTS = { clerk: { x: -0.2, z: -2.15 }, player: { x: -0.2, z: 0.05 }, door: { x: 2.7, z: 3.1 }, till: { x: 0.78, y: 1.12, z: -1.2 }, bag: { x: -0.75, y: 1.02, z: -1.1 } };
 
 const C = (hex) => { const c = new THREE.Color(hex); return [c.r, c.g, c.b]; };
 const hash = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
@@ -47,12 +47,12 @@ export function makeRoom() {
   for (let i = 0; i < 4; i++) { const x = -2.55 + i * 0.27; B.cyl(x, -1.1, 1.02, 1.24, 0.1, 0.1, PACKS[i * 2 % 8], { seg: 10 }); B.cyl(x, -1.1, 1.24, 1.28, 0.11, 0.11, C(0xc0392b), { seg: 10 }); }
   for (let i = 0; i < 18; i++) { const x = -1.45 + (i % 6) * 0.075, y = 1.02 + Math.floor(i / 6) * 0.06; B.box([x, y, -1.02], [x + 0.065, y + 0.05, -0.9], PACKS[Math.floor(hash(i, 3) * 8)], { step: 1 }); }
   // the till: a drawer, a body, a screen facing the clerk, an eftpos on a stalk
-  B.box([0.1, 1.02, -1.45], [0.65, 1.12, -1.02], C(0x23262b), { step: 0.3 });
-  B.box([0.18, 1.12, -1.34], [0.57, 1.22, -1.12], C(0x34383f), { step: 0.3 });
-  B.box([0.22, 1.22, -1.22], [0.53, 1.45, -1.18], C(0x15171a), { step: 0.3 });
-  B.box([0.24, 1.25, -1.225], [0.51, 1.42, -1.22], [0.25, 0.9, 0.6], { faces: '-z', emit: true, step: 1 });
-  B.cyl(1.05, -1.08, 1.02, 1.16, 0.015, 0.015, C(0x222222), { seg: 6, cap: false });
-  B.box([0.98, 1.16, -1.12], [1.12, 1.19, -0.98], C(0x222222), { step: 1 });
+  B.box([0.6, 1.02, -1.45], [1.15, 1.12, -1.02], C(0x23262b), { step: 0.3 });
+  B.box([0.68, 1.12, -1.34], [1.07, 1.22, -1.12], C(0x34383f), { step: 0.3 });
+  B.box([0.72, 1.22, -1.22], [1.03, 1.45, -1.18], C(0x15171a), { step: 0.3 });
+  B.box([0.74, 1.25, -1.225], [1.01, 1.42, -1.22], [0.25, 0.9, 0.6], { faces: '-z', emit: true, step: 1 });
+  B.cyl(1.38, -1.08, 1.02, 1.16, 0.015, 0.015, C(0x222222), { seg: 6, cap: false });
+  B.box([1.31, 1.16, -1.12], [1.45, 1.19, -0.98], C(0x222222), { step: 1 });
   // behind the clerk: a wall of packets and bottles on four shelves
   B.box([-3.0, 0, z0], [1.9, 0.9, z0 + 0.4], C(0x3a3f46), { step: 0.4 });
   for (const [sy, tall] of [[0.9, 0.3], [1.35, 0.26], [1.8, 0.24], [2.22, 0.2]]) {

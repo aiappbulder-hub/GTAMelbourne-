@@ -19,11 +19,11 @@ const CSS = `
 .hu[hidden], .hu [hidden] { display: none !important; }
 .hu-bars::before, .hu-bars::after { content: ''; position: absolute; left: 0; right: 0; height: 9vh; background: #000; }
 .hu-bars::before { top: 0; } .hu-bars::after { bottom: 0; }
-.hu-say { position: absolute; left: 50%; transform: translateX(-50%); bottom: max(6px, 2vh); width: min(660px, 92vw); padding: 7px 14px; border-radius: 12px; background: rgba(0,0,0,.6); text-align: center; font-size: 16px; }
+.hu-say { z-index: 2; position: absolute; left: 50%; transform: translateX(-50%); bottom: max(6px, 2vh); width: min(660px, 92vw); padding: 7px 14px; border-radius: 12px; background: rgba(0,0,0,.6); text-align: center; font-size: 16px; }
 .hu-say b { display: block; color: #ff4fa3; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; }
 .hu-till .hu-say { bottom: auto; top: 66px; }
-.hu-skip { position: absolute; right: 16px; top: calc(9vh + 10px); pointer-events: auto; padding: 8px 14px; border-radius: 999px; border: 1px solid rgba(255,255,255,.5); background: rgba(0,0,0,.45); color: #fff; font: 700 13px Inter, sans-serif; cursor: pointer; }
-.hu-hud { position: absolute; left: 50%; transform: translateX(-50%); bottom: 10px; width: min(560px, 96vw); text-align: center; }
+.hu-skip { z-index: 2; position: absolute; right: 16px; top: calc(9vh + 10px); pointer-events: auto; padding: 8px 14px; border-radius: 999px; border: 1px solid rgba(255,255,255,.5); background: rgba(0,0,0,.45); color: #fff; font: 700 13px Inter, sans-serif; cursor: pointer; }
+.hu-hud { z-index: 2; position: absolute; left: 50%; transform: translateX(-50%); bottom: 10px; width: min(560px, 96vw); text-align: center; }
 .hu-money { font: 900 26px/1 Inter, sans-serif; color: #8ee07a; text-shadow: 0 2px 6px #000; }
 .hu-bar { height: 14px; margin: 6px 0 8px; border-radius: 7px; background: rgba(10,12,16,.8); border: 1px solid rgba(255,255,255,.35); overflow: hidden; }
 .hu-bar i { display: block; height: 100%; width: 0; background: linear-gradient(#a6f08f, #3f9c34); }
@@ -34,7 +34,7 @@ const CSS = `
 .hu-btns button.on { background: rgba(220,50,40,.85); border-color: #fff; }
 .hu-btns button.now { border-color: #ffd23f; box-shadow: 0 0 14px #ffd23f; }
 .hu-fade { position: fixed; inset: 0; z-index: 60; background: #000; opacity: 0; pointer-events: none; }
-body.holdup #hud-cluster, body.holdup #minimap-card, body.holdup .gp-weapon, body.holdup .gp-hp, body.holdup .gp-shield, body.holdup .gp-mouse, body.holdup .gp-prompt, body.holdup .in-prompt, body.holdup .hud { visibility: hidden !important; }
+body.holdup .gm-sub, body.holdup .gm-big, body.holdup .gm-objective, body.holdup .gm-wanted, body.holdup .gm-area, body.holdup .gm-money, body.holdup .gm-call, body.holdup .gm-skip, body.holdup .st-skip, body.holdup .intro-skip, body.holdup .mu-toast, body.holdup #hud-cluster, body.holdup #minimap-card, body.holdup .gp-weapon, body.holdup .gp-hp, body.holdup .gp-shield, body.holdup .gp-mouse, body.holdup .gp-prompt, body.holdup .in-prompt, body.holdup .hud { visibility: hidden !important; }
 `;
 
 export function createHoldup({ scene, cm, cameraSystem, cast, lightingSystem = null, voices = null, ref, stores, groundAt }) {
@@ -246,7 +246,7 @@ export function createHoldup({ scene, cm, cameraSystem, cast, lightingSystem = n
   window.addEventListener('contextmenu', (e) => { if (s) e.preventDefault(); }, true);
   window.addEventListener('blur', () => { if (s) s.held = {}; });
   elSkip.addEventListener('click', (e) => { e.stopPropagation(); if (s?.phase === 'scene') till(); });
-  btn.hold.addEventListener('pointerdown', (e) => { e.preventDefault(); btn.hold.setPointerCapture?.(e.pointerId); if (s) s.held.btn = true; });
+  btn.hold.addEventListener('pointerdown', (e) => { e.preventDefault(); try { btn.hold.setPointerCapture(e.pointerId); } catch { /* no such pointer */ } if (s) s.held.btn = true; });
   for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) btn.hold.addEventListener(ev, () => { if (s) delete s.held.btn; });
   btn.shout.addEventListener('click', (e) => { e.stopPropagation(); shout(); });
   btn.grab.addEventListener('click', (e) => { e.stopPropagation(); if (s?.phase === 'till') leave(); });
@@ -381,7 +381,7 @@ export function createHoldup({ scene, cm, cameraSystem, cast, lightingSystem = n
   // ---- the camera ----------------------------------------------------------------------------------------------------
   // [eye], [look at], in the room's frame; the walls are all well clear of these
   const SHOTS = {
-    wide: [[-3.3, 2.15, 2.1], [0.6, 1.1, -0.6]],
+    wide: [[-1.85, 2.35, 3.05], [0.6, 1.0, -0.8]],
     side: [[2.9, 1.65, -0.35], [-0.35, 1.3, -1.05]],
     overYou: [[0.6, 1.82, 1.35], [-0.3, 1.45, -2.15]],
     overClerk: [[-1.25, 1.85, -2.9], [-0.05, 1.4, 0.05]],

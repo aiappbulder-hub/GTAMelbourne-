@@ -1,6 +1,6 @@
 // tools/melbourne/test-shops.cjs: shops and money (js/shops.js). Serve the repo root (python3 -m http.server 8765), then:
 //   node melbourne3d/tools/melbourne/test-shops.cjs [screenshot.png]
-// Teleports to each shop and exercises rob / buy / chop / respray through window.__city.shops, checking cash and stars.
+// Teleports to each shop and exercises buy / chop / respray through window.__city.shops, checking cash and stars.
 const { chromium } = require('playwright');
 const SHOT = process.argv[2] || null;
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
@@ -24,31 +24,9 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   ok(await p.evaluate(() => __city.shops.list.length >= 6 && __city.shops.list.filter((s) => s.kind === 'store').length >= 4), 'shop table has 4+ stores and the other three shops');
   ok(await p.evaluate(() => __city.map.blipSources && [...__city.map.blipSources].some((f) => f().some((b) => b.label && /Night Owl/.test(b.label)))), 'the shops are blips on the map');
 
-  // --- a store: aim a gun at the clerk, the bag fills, cash drops, the alarm raises stars, then a cooldown ---
-  const st = await shop('owl_lygon');
-  await foot(st.cx - 1.5, st.cz, 0);
-  await p.waitForTimeout(2500);
-  await p.evaluate(() => { __city.wanted.reset(); });
-  let m0 = await money();
-  ok((await stars()) === 0, 'no stars before the robbery');
-  await p.evaluate(() => { __city.shops.forceAim = true; });
+  // (holding up the stores: tools/melbourne/test-robbery.cjs)
+  let m0;
   const step = (n, dt) => p.evaluate(([n, dt]) => { for (let i = 0; i < n; i++) __city.shops.update(dt); }, [n, dt]); // (software rendering runs few frames: step the shop logic by hand too)
-  await p.waitForFunction(() => __city.shops.shop('owl_lygon').prog > 0.05, null, { timeout: 60000, polling: 200 });
-  await step(2, 0.5);
-  ok((await stars()) >= 2, `the silent alarm raised the stars (${await stars()})`);
-  if (SHOT) { await p.waitForTimeout(500); await p.screenshot({ path: SHOT }); }
-  await step(12, 0.5);
-  ok(await p.evaluate(() => __city.shops.shop('owl_lygon').cool > 0), 'the bag filled');
-  const gain = (await money()) - m0;
-  ok(gain >= 300 && gain <= 1200, `the till paid $${gain}`);
-  const m1 = await money();
-  await p.waitForTimeout(1500);
-  ok((await money()) === m1, 'no second payout during the cooldown');
-  await p.evaluate(() => { __city.shops.forceAim = false; });
-  // not aiming: nothing
-  const other = await shop('servo_swan');
-  await foot(other.cx - 1.5, other.cz, 0); await p.waitForTimeout(2000);
-  ok((await p.evaluate(() => __city.shops.shop('servo_swan').prog)) === 0, 'standing in a store without aiming a gun robs nothing');
 
   // --- gun shop ---
   const g = await shop('gunshop');
