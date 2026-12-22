@@ -546,6 +546,8 @@ function createPedestrianSystem(network, { player, nearEdges, nearSignals, mayCr
         if (gap > 0) room = Math.min(room, Math.max(0, gap - QUEUE_GAP));
       }
       if (!bunch) room = Math.min(room, crossing.room(p)); // (stand behind a bunch, not in it)
+      // out on the road nobody stops for anyone ahead: better to brush past than to stand in the traffic's way
+      if (s > 2 && s < p.len - 2) room = Math.max(room, 0.35);
     }
     if (avoiding) room = Math.min(room, Math.max(0, (p.avoidT - p.t) * p.dir));
     vMax = Math.min(vMax, Math.sqrt(2 * brake * room));

@@ -191,7 +191,7 @@ function createCrossingCrowd({ peds, routes, walkOn, visible, onSidewalk, walkab
     if (!api.enabled) { for (const p of peds) leave(p); busy = []; return; }
     for (const list of over.values()) list.length = 0;
     for (const p of peds) {
-      if (!p.placed || !p.node) continue;
+      if (!p.placed || !p.node || p.dead) continue; // (nobody queues behind a body)
       let list = over.get(p.node);
       if (!list) over.set(p.node, (list = []));
       list.push(p);
