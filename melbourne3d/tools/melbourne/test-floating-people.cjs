@@ -12,11 +12,11 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 const PLACES = { youngjackson: [0, 236], station: [-15, 245], fedsq: [60, 240], mall: [-100, -221], library: [40, -640], collins: [120, 10], elizabeth: [-229, 205], southbank: [-120, 470], princesbridge: [14, 440], spencer: [-1230, -60], parliament: [760, -280], russell: [228, 60] };
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
-  const p = await (await b.newContext({ viewport: { width: 360, height: 230 } })).newPage();
+  const p = await (await b.newContext({ viewport: { width: 720, height: 405 } })).newPage();
   const errs = []; p.on('pageerror', (e) => errs.push(e.message.slice(0, 200)));
   p.on('pageerror', (e) => console.log('PAGE', e.message.slice(0, 200)));
   await p.goto('http://localhost:' + (process.env.PORT || 8765) + '/melbourne3d/index.html?webgl&quality=low&nogovern&nointro&nofilm&nopolice', { timeout: 120000 });
-  await p.waitForFunction(() => window.__city && __city.gameplay && document.elementFromPoint(180, 115)?.tagName === 'CANVAS', null, { timeout: 480000 });
+  await p.waitForFunction(() => window.__city && __city.gameplay && document.elementFromPoint(360, 200)?.tagName === 'CANVAS', null, { timeout: 480000 });
   const ok = (c, w) => { log(c ? 'PASS' : 'FAIL', w); if (!c) process.exitCode = 1; };
   await p.evaluate(async () => {
     const M = '/melbourne3d/js/';
@@ -51,6 +51,7 @@ const PLACES = { youngjackson: [0, 236], station: [-15, 245], fedsq: [60, 240], 
       for (const t of routes.along(e)) {
         if (seen.has(t)) continue; seen.add(t);
         for (let s = 0.5; s < t.len; s += 3) {
+          if (Math.abs(t.ax + t.ux * s + 200) > 1180) continue; // (past the surfaces indexed above)
           const x = t.ax + t.ux * s, z = t.az + t.uz * s, foot = sys ? sys(t, x, z) : T.terrainHeight(x, z) + 0.22, g = __under(x, z, foot, 1.2);
           n++;
           const d = +(foot - g).toFixed(2), k = Math.round(d * 20) / 20; hist[k] = (hist[k] || 0) + 1;
@@ -72,7 +73,7 @@ const PLACES = { youngjackson: [0, 236], station: [-15, 245], fedsq: [60, 240], 
     all[name] = await p.evaluate(({ x, z }) => {
       const out = { peds: 0, bad: [], cast: 0 };
       for (const q of __city.trafficSystem.peds) {
-        if (!q.placed || q.dead || Math.hypot(q.x - x, q.z - z) > 120 || !q.rig?.feet) continue;
+        if (!q.placed || !q.rig?.placed || q.dead || Math.hypot(q.x - x, q.z - z) > 120 || !q.rig?.feet) continue;
         const f = q.rig.feet.filter((f) => !f.swing); if (!f.length) continue;
         out.peds++;
         for (const k of f) { const g = __under(k.px, k.pz, k.py), d = k.py - g; if (!(Math.abs(d) < 0.12)) out.bad.push(['ped', +k.px.toFixed(1), +k.pz.toFixed(1), +d.toFixed(2), !!q.node]); }

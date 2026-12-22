@@ -226,7 +226,7 @@ export function createFlindersConcourse({ scene, colliders, platforms = null }) 
     slab(MID - HALF - 0.45, MID - HALF, 0, DOOR_H + 0.02, 0.12, CREAM); slab(MID + HALF, MID + HALF + 0.45, 0, DOOR_H + 0.02, 0.12, CREAM); slab(MID - HALF - 0.55, MID + HALF + 0.55, DOOR_H, DOOR_H + 0.5, 0.18, CREAM);
     slab(MID - 4.6, MID + 4.6, DOOR_H + 0.75, DOOR_H + 1.65, 0.16, 0x1a1512);
     const [cx, cy, cw, ch] = SHEET.clock;
-    for (let i = 0; i < 7; i++) { const s = MID + (i - 3) * 1.25; slab(s + 0.38, s - 0.38, DOOR_H + 0.82, DOOR_H + 1.58, 0.18, 0xffffff, 'sign', [cx / 1024, 1 - (cy + ch) / 1024, (cx + cw) / 1024, 1 - cy / 1024]); }
+    for (let i = 0; i < 7; i++) { const s = MID + (i - 3) * 1.25; slab(s + 0.38, s - 0.38, DOOR_H + 0.82, DOOR_H + 1.58, 0.26, 0xffffff, 'sign', [cx / 1024, 1 - (cy + ch) / 1024, (cx + cw) / 1024, 1 - cy / 1024]); }
   }
   // ---- the Flinders St door: a street-level sill and stairs up into the hall ------------------------------------------------
   const STONE = 0x9a9690;

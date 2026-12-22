@@ -304,22 +304,28 @@ export function buildYoungJackson(scene) {
   const quad = (P4, n, tone) => { const q = B.part('inside'), b = q.pos.length / 3; B.poly('inside', P4, n, 0xffffff); P4.forEach((p, i) => { const c = glow(p, n, tone); q.col.splice((b + i) * 3, 3, c.r, c.g, c.b); }); };
   const slab = (ax, bx_, az, bz_, y, n, tone, chk = null) => { const m = Math.max(1, Math.round((bx_ - ax) / 0.9)), v = Math.max(1, Math.round((bz_ - az) / 0.9)); for (let i = 0; i < m; i++) for (let j = 0; j < v; j++) { const X = (t) => ax + ((bx_ - ax) * t) / m, Z = (t) => az + ((bz_ - az) * t) / v; quad([[X(i), y, Z(j)], [X(i + 1), y, Z(j)], [X(i + 1), y, Z(j + 1)], [X(i), y, Z(j + 1)]], n, chk && (i + j) % 2 ? chk : tone); } };
   const boxIn = (a, b, y0, y1, c, d, tone, k = 1) => { const e = (n, P4) => quad(P4, n, tone); e([1, 0, 0], [[b, y0, c], [b, y0, d], [b, y1, d], [b, y1, c]]); e([-1, 0, 0], [[a, y0, c], [a, y0, d], [a, y1, d], [a, y1, c]]); e([0, 0, 1], [[a, y0, d], [b, y0, d], [b, y1, d], [a, y1, d]]); e([0, 0, -1], [[a, y0, c], [b, y0, c], [b, y1, c], [a, y1, c]]); e([0, 1, 0], [[a, y1, c], [b, y1, c], [b, y1, d], [a, y1, d]]); };
-  slab(x0 + 0.1, ix, bz, iz, fl, [0, 1, 0], 0x7a5232, 0x6a4528); slab(bx, ix, z0 + 0.1, bz, fl, [0, 1, 0], 0x7a5232, 0x6a4528); slab(x0 + 0.1, ix, bz, iz, H, [0, -1, 0], 0xf2e3bd); slab(bx, ix, z0 + 0.1, bz, H, [0, -1, 0], 0xf2e3bd);
+  // the street rises to the north and west, so the boards lie in steps, each clear of the paving under the building
+  const up = (z) => Math.max(g0(x0, z), g0(ix, z)) + 0.04, FB = up(bz), ZN = 4, zStep = (bz - z0 - 0.1) / ZN, zone = (z) => Math.min(ZN - 1, Math.max(0, Math.floor((bz - z) / zStep)));
+  const levels = Array.from({ length: ZN }, (_, i) => Math.max(FB, g0(bx, bz - (i + 1) * zStep) + 0.04)), barFloor = (x, z) => (z >= bz ? FB : levels[zone(z)]);
+  slab(x0 + 0.1, ix, bz, iz, FB, [0, 1, 0], 0x7a5232, 0x6a4528);
+  levels.forEach((y, i) => { slab(bx, ix, bz - (i + 1) * zStep, bz - i * zStep, y, [0, 1, 0], 0x7a5232, 0x6a4528); const y0 = i ? levels[i - 1] : FB; if (y > y0 + 0.01) quad([[bx, y0, bz - i * zStep], [ix, y0, bz - i * zStep], [ix, y, bz - i * zStep], [bx, y, bz - i * zStep]], [0, 0, 1], 0x4a2c18); });
+  const lift = (from, dy) => { const q = B.part('inside').pos; for (let i = from + 1; i < q.length; i += 3) q[i] += dy; }, mark = () => B.part('inside').pos.length; slab(x0 + 0.1, ix, bz, iz, H, [0, -1, 0], 0xf2e3bd); slab(bx, ix, z0 + 0.1, bz, H, [0, -1, 0], 0xf2e3bd);
   for (const [a, b, c, d, n] of [[x0 + 0.1, bz, bx, bz, [0, 0, 1]], [bx, bz, bx, z0 + 0.1, [1, 0, 0]], [x0 + 0.1, bz, x0 + 0.1, iz, [1, 0, 0]], [bx, z0 + 0.1, ix, z0 + 0.1, [0, 0, 1]]]) { inWall(a, b, c, d, fl, 1.35, n, 0x5a3420); inWall(a, b, c, d, 1.35, H, n, 0xc9a56a); inWall(a + n[0] * 0.03, b + n[2] * 0.03, c + n[0] * 0.03, d + n[2] * 0.03, 1.3, 1.4, n, 0x3a2012); }
   for (const F of [S, E]) { // (the street walls' inner faces, between the windows, so the room is closed)
     for (const q of F === S ? SB : EB) { const o = -DEEP - 0.02, n = F.dir(0, 0, -1); for (const [a, b, y0, y1] of [[q.a, q.c - q.gw / 2, 0, H], [q.c + q.gw / 2, q.b, 0, H], [q.c - q.gw / 2, q.c + q.gw / 2, 0, q.door ? 0.001 : q.low]]) if (b - a > 0.01 && y1 - y0 > 0.01) quad([F.P(a, y0, o), F.P(b, y0, o), F.P(b, y1, o), F.P(a, y1, o)], n, 0xb8935a); }
   }
   // the bar itself along the Flinders St side's back wall, bottles on lit shelves, stools; high tables on the Swanston St side
-  { const a = SB[1].c - 0.6, b = SB[5].c - 1.0, X = (q) => S.P(q, 0)[0], A = X(a), D = X(b);
+  { const m0 = mark(), a = SB[1].c - 0.6, b = SB[5].c - 1.0, X = (q) => S.P(q, 0)[0], A = X(a), D = X(b);
     boxIn(A, D, fl, 1.08, bz + 1.2, bz + 1.75, 0x4a2614); boxIn(A - 0.08, D + 0.08, 1.08, 1.15, bz + 1.1, bz + 1.88, 0xb5763a); boxIn(A, D, 0, 1.0, bz + 0.02, bz + 0.45, 0x3a2012);
     B.poly('inside', [[A, 1.1, bz + 0.05], [D, 1.1, bz + 0.05], [D, 3.4, bz + 0.05], [A, 3.4, bz + 0.05]], [0, 0, 1], new THREE.Color(0xffc877)); // the mirror, lit
     const G = [0x2f6b3a, 0xb8742a, 0x9a1f24, 0xd8c98a, 0x3b5a96, 0xe9e2c8]; let k = 0;
     for (const y of [1.55, 2.1, 2.65]) { boxIn(A, D, y - 0.05, y, bz + 0.05, bz + 0.34, 0x6a4020); for (let x = A + 0.2; x < D - 0.1; x += 0.23, k++) { const h = 0.22 + ((k * 7) % 5) * 0.025, c = new THREE.Color(G[(k * 5) % 6]).multiplyScalar(1.15); B.lathe('inside', x, bz + 0.2, [[0.045, y], [0.045, y + h], [0.016, y + h + 0.05], [0.016, y + h + 0.13]], c, 6); } }
     for (let x = A + 0.5; x < D; x += 1.15) { B.lathe('inside', x, bz + 2.35, [[0.2, 0.01], [0.04, 0.05], [0.04, 0.7], [0.19, 0.74], [0.2, 0.8], [0.01, 0.82]], glow([x, 0.7, bz + 2.3], [0, 1, 0], 0x7a2226), 8); }
     for (let x = A + 1; x < D; x += 2.2) for (const e of [-0.14, 0, 0.14]) B.lathe('inside', x + e, bz + 1.45, [[0.03, 1.15], [0.022, 1.5], [0.035, 1.52], [0.03, 1.66], [0.01, 1.68]], new THREE.Color([0xd9b45a, 0x9a1f24, 0x2f6b3a][Math.round(e * 7) + 1]), 6); // the taps
+    lift(m0, FB);
   }
   const barTables = [[ix - 1.2, z0 + 3], [ix - 1.2, z0 + 6.4], [ix - 1.3, z0 + 9.8]];
-  for (const [x, z] of barTables) { B.lathe('inside', x, z, [[0.24, 0.01], [0.04, 0.05], [0.04, 1.02], [0.36, 1.03], [0.36, 1.08], [0.005, 1.085]], glow([x, 1, z], [0, 1, 0], 0x8a5a30), 10); for (const [e, f] of [[0.12, 0.1], [-0.14, -0.05]]) { B.lathe('inside', x + e, z + f, [[0.03, 1.085], [0.036, 1.2]], new THREE.Color(0xe59a1f), 7); B.lathe('inside', x + e, z + f, [[0.037, 1.2], [0.037, 1.225], [0.002, 1.23]], new THREE.Color(0xfffbea), 7); } }
+  for (const [x, z] of barTables) { const m0 = mark(); B.lathe('inside', x, z, [[0.24, 0.01], [0.04, 0.05], [0.04, 1.02], [0.36, 1.03], [0.36, 1.08], [0.005, 1.085]], glow([x, 1, z], [0, 1, 0], 0x8a5a30), 10); for (const [e, f] of [[0.12, 0.1], [-0.14, -0.05]]) { B.lathe('inside', x + e, z + f, [[0.03, 1.085], [0.036, 1.2]], new THREE.Color(0xe59a1f), 7); B.lathe('inside', x + e, z + f, [[0.037, 1.2], [0.037, 1.225], [0.002, 1.23]], new THREE.Color(0xfffbea), 7); } lift(m0, barFloor(x, z)); }
   for (const [x, z] of lamps) { B.lathe('inside', x, z, [[0.012, 2.95], [0.012, H]], 0x2a1a10, 4); B.lathe('inside', x, z, [[0.24, 2.7], [0.22, 2.78], [0.05, 2.98]], new THREE.Color(0x1f5a3a), 10); B.lathe('inside', x, z, [[0.01, 2.62], [0.09, 2.66], [0.1, 2.74]], new THREE.Color(2.0, 1.7, 1.15), 8); }
   for (const [x, z, n] of [[x0 + 6, bz, 0], [x0 + 20.0, bz, 0]]) { boxIn(x - 0.6, x + 0.6, 1.9, 2.8, z + 0.01, z + 0.06, 0xd9b45a); boxIn(x - 0.5, x + 0.5, 2.0, 2.7, z + 0.03, z + 0.075, 0x3b5548); }
 
@@ -417,7 +423,7 @@ export function buildYoungJackson(scene) {
   const pls = [[x1 - 8, z1 + 1.6, 3.4], [x1 + 1.3, z1 + 1.3, 3.4], [x1 + 1.5, z1 - 9.5, 3.7], [x1 - 6, z1 - 5, ROOF + 2.6]].map(([x, z, y]) => { const l = new THREE.PointLight(0xffd49a, 0, 15, 1.4); l.position.set(x, y, z); near.add(l); return l; }); // under the verandah and over the roof deck
 
   // ---- the drinkers: on the footpath, in the bar, up on the roof --------------------------------------------------------------------------------------
-  const inBar = (x, z) => x < x1 && z < z1 && x > x0 && z > z0, floorOf = (up) => (x, z) => (up ? Y + D : inBar(x, z) ? Y + fl : path(x, z));
+  const inBar = (x, z) => x < x1 && z < z1 && x > x0 && z > z0, floorOf = (up) => (x, z) => (up ? Y + D : inBar(x, z) ? Y + barFloor(x, z) : path(x, z));
   const by = (t, a, d = 0.62, pose = 'talk') => ({ x: t[0] + Math.cos(a) * d, z: t[1] + Math.sin(a) * d, face: t, pose });
   const X = (i) => S.P(SB[i].c, 0)[0];
   const street = createPlacedPeople(root, [by(tables[0], 0.15), by(tables[0], 2.9), by(tables[1], 1.2, 0.66, null), by(tables[2], 0.3), by(tables[2], 1.6), by(tables[2], 2.8, 0.62, null), by(tables[3], 2.6, 0.62, 'phone'),
