@@ -1015,6 +1015,7 @@ async function initApp() {
     for (const b of wanted.boxes()) if (Math.abs(b.x - x) < r + 3 && Math.abs(b.z - z) < r + 3) boxes.push({ x: b.x, z: b.z, yaw: b.yaw, halfL: b.halfL, halfW: b.halfW });
     return boxes;
   });
+  wanted?.setExtraCars?.((x, z) => [...(tramSystem ? tramSystem.footprints(x, z, 16) : []), ...(gameplay?.sportsBoxes?.() || [])]);
   if (bustScene) { wanted.attachBustScene(bustScene); window.__city.bustScene = bustScene; }
   // Roadblocks with spike strips at three stars and up (js/roadblock.js)
   const roadblocks = police ? (await import('./roadblock.js')).createRoadblocks({ scene, controllerManager, trafficSystem, wanted, police, missionSystem }) : null;
@@ -1667,6 +1668,17 @@ async function initApp() {
   let fpsTimer = 0;
   // Live counts for the F3 overlay and tools/melbourne/profile-drive.cjs: vehicles in play (traffic + buses + pursuit +
   // the player's car) and people on the street
+  // Standing about: the city from the air, until you move (js/idle-view.js). Off for scripted browsers unless ?idle is given
+  const idleOff = navigator.webdriver && !new URLSearchParams(location.search).has('idle');
+  const idleView = (await import('./idle-view.js')).createIdleView({ cameraSystem, controllerManager, canvas: renderer.domElement, busy: () => {
+    const c = document.body.classList;
+    if (c.contains('cinematic') || c.contains('cutscene') || c.contains('in-room')) return 'now';
+    if (idleOff || !gameplay || intro?.active || missionSystem?.onJob || missionSystem?.busy || wanted?.stars > 0 || controllerManager.ads) return true;
+    if (!['chase', 'pov'].includes(cameraSystem.activePresetId) || gameplay.health <= 0) return true;
+    if (gameplay.combat?.list.some((g) => !g.dead)) return true;
+    return !!document.querySelector('.fullmap-modal:not(.hidden), [aria-expanded="true"], dialog[open], .gm-card.on');
+  } });
+  window.__city.idleView = idleView;
   function liveCounts() {
     let veh = 0, ppl = 0;
     for (const v of trafficSystem.cars) if (v.placed) veh++;
@@ -1732,6 +1744,7 @@ async function initApp() {
     castSystem?.posePlayer(dt);
     if (gameplay) gameplay.update(dt);
     cameraSystem.update(dt, elapsed);
+    idleView.update(dt);
     try { multiplayer?.updateLabels(); } catch (e) { /* tags are cosmetic */ }
     gameplay?.postCamera?.(dt);
     if (intro) intro.apply(dt);

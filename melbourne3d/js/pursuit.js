@@ -20,7 +20,7 @@ const LIVE = new Set();
 
 // crumbOk(x, z): whether a point the player has reached goes on the trail (the rival skips a player's footpath steps);
 // roadOk(x, z): whether a point is on the roadway (an overtake only swings out onto road)
-export function createPursuer({ scene, controllerManager, traffic = () => null, routeFrom = null, overtake = false, crumbOk = null, roadOk = null, customCars = null }) {
+export function createPursuer({ scene, controllerManager, traffic = () => null, routeFrom = null, overtake = false, crumbOk = null, roadOk = null, customCars = null, solidCars = false, extraCars = null }) {
   const models = new Map();
   async function loadModel(file, color) {
     if (customCars && customCars[file]) return customCars[file](); // (a model built elsewhere: { root, wheels[] }, root in 'YXZ' order; Snake's Aventador)
@@ -61,6 +61,7 @@ export function createPursuer({ scene, controllerManager, traffic = () => null, 
   // Searching (js/wanted.js, the wanted state machine): the player is out of sight, so the car stops following him. No more
   // crumbs are dropped; it drives the trail it has (wanted.js lays road waypoints around the search circle) at a patrol pace
   let searching = false;
+  const lat0 = () => lat, clearLat = () => { lat = 0; stuckT = 0; };
   const latPos = () => (lat ? { x: pos.x - Math.cos(heading) * lat, y: pos.y, z: pos.z + Math.sin(heading) * lat } : pos);
   // Role (set by wanted.js from how many cars are chasing): 'tail' follows the player's route and taps the bumper now and
   // then; 'side' (side = -1 left, 1 right) draws level and leans in; 'front' gets ahead and brake-checks. Side and front
@@ -164,6 +165,51 @@ export function createPursuer({ scene, controllerManager, traffic = () => null, 
     }
     return best;
   }
+  // Solid against everything on wheels (police only: `solidCars`): after each move, overlap with a car of the traffic or
+  // another police car is undone. The police car is pushed back and loses its speed; a car it runs into from behind or
+  // side-on is shunted a little (a parked or stopped one), so a crash looks like a crash and nothing passes through.
+  const others = [];
+  function gatherCars() {
+    others.length = 0;
+    const T = traffic();
+    for (const list of [T?.cars, T?.buses]) for (const c of list || []) {
+      if (c.driven || !(c.edge || c.parked)) continue;
+      if (Math.abs(c.x - pos.x) > 14 || Math.abs(c.z - pos.z) > 14) continue;
+      others.push({ c, x: c.x, z: c.z, h: c.yaw !== undefined ? c.yaw + (c.yawOffset || 0) : Math.atan2(c.tx, c.tz), l: c.halfL || c.half || 2.2, w: c.halfWidth || 0.92, v: c.speed || 0 });
+    }
+    for (const o of LIVE) if (o !== me && o.active && Math.hypot(o.pos.x - pos.x, o.pos.z - pos.z) < 12) others.push({ c: null, x: o.pos.x, z: o.pos.z, h: o.heading, l: 2.3, w: 0.95, v: o.v });
+    for (const q of extraCars?.(pos.x, pos.z) || []) others.push({ c: null, x: q.x, z: q.z, h: q.yaw, l: q.halfL, w: q.halfW, v: 0 });
+  }
+  // the least push { nx, nz, d } that takes this car (at x, z, heading) out of o, or null when they don't touch
+  function overlap(x, z, o) {
+    const fx = Math.sin(heading), fz = Math.cos(heading), gx = Math.sin(o.h), gz = Math.cos(o.h), dx = x - o.x, dz = z - o.z;
+    let best = null;
+    for (const [ax, az] of [[fx, fz], [fz, -fx], [gx, gz], [gz, -gx]]) {
+      const ra = 2.3 * Math.abs(fx * ax + fz * az) + 0.95 * Math.abs(fz * ax - fx * az), rb = o.l * Math.abs(gx * ax + gz * az) + o.w * Math.abs(gz * ax - gx * az);
+      const c = dx * ax + dz * az, d = ra + rb - Math.abs(c);
+      if (d <= 0) return null;
+      if (!best || d < best.d) best = { nx: c < 0 ? -ax : ax, nz: c < 0 ? -az : az, d };
+    }
+    return best;
+  }
+  let bumps = 0;
+  function solidStep(dt) {
+    if (!solidCars) return;
+    gatherCars();
+    for (let pass = 0; pass < 2; pass++) for (const o of others) {
+      const P = latPos(), k = overlap(P.x, P.z, o);
+      if (!k) continue;
+      const into = -(Math.sin(heading) * k.nx + Math.cos(heading) * k.nz); // (how squarely it drove into it)
+      let mine = 1;
+      if (o.c && o.c.parked && !o.c.burnt && into > 0.3 && v > 3) { // shunt a standing car along
+        const s = Math.min(k.d, v * dt * 0.6), nx = o.c.x - k.nx * s, nz = o.c.z - k.nz * s;
+        if (!blocked(nx, nz)) { o.c.x = o.x = nx; o.c.z = o.z = nz; mine = 1 - s / k.d; }
+      }
+      const px = pos.x + k.nx * (k.d * mine + 0.02), pz = pos.z + k.nz * (k.d * mine + 0.02);
+      if (!blocked(px, pz)) { pos = { x: px, y: pos.y, z: pz }; }
+      if (into > 0.3) { if (v > 6) bumps++; v = Math.min(v, Math.max(0, o.v * 0.9)); }
+    }
+  }
   /** A parked pursuer pulls out: it starts following from here (from `seed`, a route of points, when given) */
   function release(seed = null) { if (disabled) return; parked = false; leaving = 0; trail = seed ? seed.map((q) => ({ x: q.x, y: q.y ?? terrainHeight(q.x, q.z), z: q.z })) : []; v = 0; }
   /** Stop where it is and wait (its officers are out: js/police.js), solid */
@@ -171,7 +217,8 @@ export function createPursuer({ scene, controllerManager, traffic = () => null, 
   let disabled = false; // shot to bits: it stops where it is for good (js/car-damage.js)
   function disable() { disabled = true; parked = true; leaving = 0; v = 0; }
   /** Pull away along its heading and be gone: the unit has finished here (js/police.js) */
-  function driveOff() { if (disabled) return; parked = false; leaving = 0.001; trail = []; }
+  function driveOff(way = null) { if (disabled) return; parked = false; leaving = 0.001; lat = 0; trail = way ? way.map((q) => ({ x: q.x, y: q.y ?? terrainHeight(q.x, q.z), z: q.z })) : []; }
+  const away = () => { const p = player().position; return Math.hypot(p.x - pos.x, p.z - pos.z) > 130; };
   let leaving = 0; // seconds spent driving off (0: not leaving)
   // ghost: the car is out of play (its driver is out and the model was handed on as a car of the player's, js/rival.js): hidden, not solid
   let ghost = false;
@@ -195,6 +242,7 @@ export function createPursuer({ scene, controllerManager, traffic = () => null, 
     v = Math.hypot(slideX, slideZ);
     const nx = pos.x + slideX * dt, nz = pos.z + slideZ * dt;
     if (!blocked(nx, nz)) { pos = { x: nx, y: pos.y, z: nz }; pos.y = terrainHeight(nx, nz); } else { slideX = slideZ = 0; }
+    solidStep(dt);
     place(dt);
     if (spinT <= 0) { v = 0; slideX = slideZ = 0; }
   }
@@ -204,10 +252,19 @@ export function createPursuer({ scene, controllerManager, traffic = () => null, 
     if (leaving > 0) {
       leaving += dt;
       v = Math.min(16, v + 4.5 * dt);
-      pos = { x: pos.x + Math.sin(heading) * v * dt, y: pos.y, z: pos.z + Math.cos(heading) * v * dt };
+      if (solidCars) { const a = carAhead(0); if (a < Infinity) v = Math.min(v, Math.sqrt(2 * 8 * Math.max(0, a - 6))); }
+      while (trail.length && Math.hypot(trail[0].x - pos.x, trail[0].z - pos.z) < Math.max(3, v * 0.45)) trail.shift();
+      if (trail.length) { // along the road
+        const h = Math.atan2(trail[0].x - pos.x, trail[0].z - pos.z), d = Math.atan2(Math.sin(h - heading), Math.cos(h - heading));
+        v = Math.min(v, 14 - 9 * Math.min(1, Math.abs(d) / 1.2));
+        heading += Math.max(-2 * dt, Math.min(2 * dt, d));
+      }
+      const lx = pos.x + Math.sin(heading) * v * dt, lz = pos.z + Math.cos(heading) * v * dt;
+      if (!solidCars || !blocked(lx + Math.sin(heading) * 2.3, lz + Math.cos(heading) * 2.3)) pos = { x: lx, y: pos.y, z: lz }; else v = 0;
+      solidStep(dt);
       pos.y = terrainHeight(pos.x, pos.z);
       place(dt);
-      if (leaving > 7) stop();
+      if (leaving > 7 && (!solidCars || leaving > 60 || away())) stop(); // (the police drive on until they are out of sight)
       return;
     }
     if (parked) return; // waiting at the kerb: still solid (box(), js/vehicle-solids.js)
@@ -236,7 +293,7 @@ export function createPursuer({ scene, controllerManager, traffic = () => null, 
     // how fast: its top speed, less for a bend ahead, less again if it's caught up or there's a car in front
     const bend = bendAhead(Math.max(20, v * 1.6));
     let want = vMax * (searching ? 0.7 : 1) * (1 - Math.min(0.72, bend / (Math.PI * 0.6)));
-    if (searching && !trail.length) want = 0; // (waiting for waypoints)
+    if ((searching || solidCars) && !trail.length) want = 0; // (waiting for waypoints)
     const gap = searching ? 1e6 : trailLength();
     const mine = Math.abs(controllerManager.activeMode === 'car' ? player().speed || 0 : 0);
     // brake in time to stop STOP metres behind the player, and match their speed once in the gap
@@ -276,6 +333,7 @@ export function createPursuer({ scene, controllerManager, traffic = () => null, 
       const h = Math.atan2(t.x - pos.x, t.z - pos.z);
       heading += Math.atan2(Math.sin(h - heading), Math.cos(h - heading)) * Math.min(1, dt * 6);
     }
+    solidStep(dt);
     place(dt);
   }
   // Free steering for the side and front roles (and the tail's rhythm). Returns true when it drove this frame.
@@ -316,7 +374,7 @@ export function createPursuer({ scene, controllerManager, traffic = () => null, 
       if (R.free) { R.free = false; const seed = routeFrom?.(pos.x, pos.z); trail = seed ? seed.map((q) => ({ ...q })) : []; }
       return false;
     }
-    if (!R.free) { R.free = true; trail = []; }
+    if (!R.free) { R.free = true; trail = []; if (lat0()) { pos = { ...latPos() }; clearLat(); } }
     // steer at the target; speed from how far off it is, held down for a brake check
     const hd = Math.atan2(dx, dz);
     heading += Math.atan2(Math.sin(hd - heading), Math.cos(hd - heading)) * Math.min(1, dt * 4);
@@ -330,7 +388,8 @@ export function createPursuer({ scene, controllerManager, traffic = () => null, 
     const nx = pos.x + Math.sin(heading) * v * dt, nz = pos.z + Math.cos(heading) * v * dt;
     if (blocked(nx + Math.sin(heading) * 2.3, nz + Math.cos(heading) * 2.3)) { v = 0; R.blockT = 2.5; place(dt); return true; }
     pos = { x: nx, y: pos.y, z: nz };
-    pos.y = terrainHeight(nx, nz);
+    solidStep(dt);
+    pos.y = terrainHeight(pos.x, pos.z);
     info = { role: R.role, free: true, want: +want.toFixed(1), d: +D.toFixed(1) };
     place(dt);
     return true;
@@ -391,6 +450,7 @@ export function createPursuer({ scene, controllerManager, traffic = () => null, 
     get position() { return latPos(); },
     get speed() { return v; },
     get info() { return info; },
+    get bumps() { return bumps; },
     get heading() { return heading; },
     /** Straight-line distance to the player */
     distance() { const p = player().position, q = latPos(); return Math.hypot(p.x - q.x, p.z - q.z); },

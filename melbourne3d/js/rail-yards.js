@@ -13,6 +13,7 @@
 import * as THREE from 'three/webgpu';
 import { Fn, vec3, float, uv, mix, smoothstep, fract, abs, max, fwidth, floor, sin, dot, vec2, positionLocal, positionWorld, cameraPosition, attribute, length, color } from 'three/tsl';
 import { terrainHeight, drapeGeometry } from './terrain.js';
+import { spencerSidings, fillSpencer } from './rail-yard-fill.js';
 import { RINGS, RAIL_TOP, RAIL_LOW, inYard, streetGap, yardLift } from './rail-yard-area.js';
 import { cityUniforms } from './tsl-materials.js';
 
@@ -239,20 +240,23 @@ export function createRailYards({ scene, routes, bed, colliders = [], blocked = 
   group.name = 'RailYards';
   scene.add(group);
   group.add(buildGround());
-  const solid = colliders.filter((c) => c.maxX > -620 && c.minX < 1560 && c.maxZ > 200 && c.minZ < 1520 && !c.bridge && c.maxY - (c.minY || 0) > 1);
+  const within = (c, a, b, d, e) => c.maxX > a && c.minX < b && c.maxZ > d && c.minZ < e;
+  const solid = colliders.filter((c) => (within(c, -620, 1560, 200, 1520) || within(c, -2150, -1200, -2600, -200)) && !c.bridge && c.maxY - (c.minY || 0) > 1);
   const clear = (x, z, r) => !solid.some((c) => x > c.minX - r && x < c.maxX + r && z > c.minZ - r && z < c.maxZ + r);
   const tracks = uniqueTracks(routes, bed);
-  const sidings = buildSidings(tracks, clear);
+  const spencer = spencerSidings(tracks, clear, dress);
+  const sidings = [...buildSidings(tracks, clear), ...spencer];
   const mats = { bed: bedMaterial(), rail: railMaterial() };
-  const half = (t) => (t[Math.floor(t.length / 2)].x < 0 ? 'west' : 'east');
-  const steel = { west: kit(), east: kit() }, wires = { west: [], east: [] }, lamps = { west: kit(), east: kit() };
+  const HALVES = ['west', 'east', 'north'], halfX = (x) => (x < -900 ? 'north' : x < 0 ? 'west' : 'east');
+  const half = (t) => halfX(t[Math.floor(t.length / 2)].x);
+  const steel = { west: kit(), east: kit(), north: kit() }, wires = { west: [], east: [], north: [] }, lamps = { west: kit(), east: kit(), north: kit() };
   const mine = [];
   const all = [...tracks, ...sidings];
-  for (const h of ['west', 'east']) buildTrackMeshes(all.filter((t) => half(t) === h), h, mats, group);
+  for (const h of HALVES) buildTrackMeshes(all.filter((t) => half(t) === h), h, mats, group);
 
   // buffer stops at the sidings' ends
   for (const t of sidings) for (const [p, s] of [[t[0], 1], [t[t.length - 1], -1]]) {
-    const K = steel.east, P = (a, o, y) => [p.x + p.dx * s * a - p.dz * o, p.y + y, p.z + p.dz * s * a + p.dx * o];
+    const K = steel[half(t)], P = (a, o, y) => [p.x + p.dx * s * a - p.dz * o, p.y + y, p.z + p.dz * s * a + p.dx * o];
     for (const o of [-0.72, 0.72]) { K.bar(P(0.4, o, -0.1), P(0.4, o, 1.1), 0.16, 0.16, 0xb8342a); K.bar(P(1.9, o, 0), P(0.4, o, 0.95), 0.12, 0.12, 0xb8342a); }
     K.bar(P(0.4, -1.1, 0.95), P(0.4, 1.1, 0.95), 0.2, 0.34, 0xe8e4da);
   }
@@ -291,7 +295,7 @@ export function createRailYards({ scene, routes, bed, colliders = [], blocked = 
     legs.push(last);
     const ok = legs.filter((l) => streetGap(l.x, l.z) > 1.2 && clear(l.x, l.z, 0.4) && !blocked(l.x, l.z));
     if (ok.length < 2 || ok[ok.length - 1].b < cross[0].b) continue;
-    const h = c.x < 0 ? 'west' : 'east', K = steel[h];
+    const h = halfX(c.x), K = steel[h];
     const ground = (l) => terrainHeight(l.x, l.z);
     const topY = (l) => l.top;
     for (const l of ok) l.top = ground(l) + 7.6;
@@ -335,7 +339,7 @@ export function createRailYards({ scene, routes, bed, colliders = [], blocked = 
   }
   // ---- the wires: a contact wire level over the track, a catenary sagging to it between gantries, droppers joining them
   all.forEach((t, ti) => {
-    const H = hung[ti].sort((a, b) => a.i - b.i), W = wires[t[Math.floor(t.length / 2)].x < 0 ? 'west' : 'east'];
+    const H = hung[ti].sort((a, b) => a.i - b.i), W = wires[half(t)];
     for (let k = 0; k + 1 < H.length; k++) {
       const A = H[k], B = H[k + 1], len = t[B.i].s - t[A.i].s;
       if (len > 130 || len < 6) continue;
@@ -349,6 +353,8 @@ export function createRailYards({ scene, routes, bed, colliders = [], blocked = 
     }
   });
 
+  const filled = fillSpencer({ sidings: spencer, K: steel.north, L: lamps.north, solids: mine });
+
   const glass = kit(); // the concourse's windows, lit from inside after dark
   buildEnds({ steel, lamps, mine, glass });
 
@@ -357,7 +363,7 @@ export function createRailYards({ scene, routes, bed, colliders = [], blocked = 
   const wire = new THREE.LineBasicNodeMaterial({ transparent: true, depthWrite: false });
   wire.colorNode = color(0x1b1d1f);
   wire.opacityNode = smoothstep(260, 40, length(cameraPosition.sub(positionWorld))).mul(0.85); // (a line is always a pixel wide: it fades instead of crawling)
-  for (const h of ['west', 'east']) {
+  for (const h of HALVES) {
     if (steel[h].n) { const m = new THREE.Mesh(steel[h].geometry(), body); m.name = `RailYards-steel-${h}`; m.castShadow = m.receiveShadow = true; group.add(m); }
     if (lamps[h].n) { const m = new THREE.Mesh(lamps[h].geometry(), lit); m.name = `RailYards-lamps-${h}`; group.add(m); }
     if (wires[h].length) {
@@ -373,18 +379,19 @@ export function createRailYards({ scene, routes, bed, colliders = [], blocked = 
   // ---- the stabled trains: where each car stands (js/trains.js draws them with its own models)
   const stabled = [];
   for (const t of sidings) {
-    const L = t[t.length - 1].s, n = Math.min(6, Math.floor((L - 8) / 23.4));
+    if (t.spencer && t.use !== 'train') continue; // (freight, or an empty road)
+    const from = t.from || 5, L = t[t.length - 1].s, n = Math.min(6, Math.floor((L - from - 3) / 23.4));
     const pt = (s) => { let i = 0; while (i + 2 < t.length && t[i + 1].s < s) i++; const A = t[i], B = t[i + 1], u = (s - A.s) / (B.s - A.s || 1); return { x: A.x + (B.x - A.x) * u, y: A.y + (B.y - A.y) * u, z: A.z + (B.z - A.z) * u }; };
     if (n < 3) continue;
     for (let k = 0; k < n; k++) {
-      const s = 5 + 23.4 * (k + 0.5), a = pt(s + 8.7), b = pt(s - 8.7), yaw = Math.atan2(a.x - b.x, a.z - b.z), end = k === 0 || k === n - 1;
+      const s = from + 23.4 * (k + 0.5), a = pt(s + 8.7), b = pt(s - 8.7), yaw = Math.atan2(a.x - b.x, a.z - b.z), end = k === 0 || k === n - 1;
       const c = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, z: (a.z + b.z) / 2, yaw: yaw + (k === 0 ? Math.PI : 0), pitch: -Math.atan2(a.y - b.y, 17.4) * (k === 0 ? -1 : 1), cab: end };
       stabled.push(c);
       const cs = Math.abs(Math.cos(yaw)), sn = Math.abs(Math.sin(yaw)), ex = 1.55 * cs + 11.6 * sn, ez = 1.55 * sn + 11.6 * cs;
       mine.push({ minX: c.x - ex, maxX: c.x + ex, minZ: c.z - ez, maxZ: c.z + ez, minY: c.y - 1, maxY: c.y + 3.9, obb: { cx: c.x, cz: c.z, hx: 1.55, hz: 11.6, cs: Math.cos(yaw), sn: Math.sin(yaw) } });
     }
   }
-  return { group, colliders: mine, stabled, stats: { tracks: tracks.length, sidings: sidings.length, gantries: lead.length } };
+  return { group, colliders: mine, stabled, stats: { tracks: tracks.length, sidings: sidings.length, gantries: lead.length, spencer: { sidings: spencer.length, ...filled } } };
 }
 
 // ---- the covered ends -------------------------------------------------------------------------------------------------------

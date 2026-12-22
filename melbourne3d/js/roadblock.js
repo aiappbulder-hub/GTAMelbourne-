@@ -151,6 +151,7 @@ export function createRoadblocks({ scene, controllerManager, trafficSystem, want
     tuning: T,
     /** Cars and officers that can see (wanted.js sight lines) */
     observers() { const out = []; for (const b of blocks) { for (const p of b.cars) if (p.active) out.push({ x: p.position.x, z: p.position.z, range: 90 }); for (const g of b.officers) if (!g.dead) out.push({ x: g.x, z: g.z, range: 60 }); } return out; },
+    cars() { return blocks.flatMap((b) => b.cars); },
     boxes() { return blocks.flatMap((b) => b.cars.map((p) => p.box())).filter(Boolean); },
     get blocks() { return blocks; },
     /** For checks: place one now (needs a road ahead); returns where the strip is and the road's direction */

@@ -676,6 +676,11 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     }
     const bk = api.bikeSource?.near(p.x, p.z, WALK_REACH);
     if (bk) consider({ kind: 'bikie', bk, door: { x: bk.x, z: bk.z }, dist: Math.hypot(bk.x - p.x, bk.z - p.z) });
+    for (const q of wanted?.allCars?.() || []) { // a police car standing still (its officers out, dead, or still in it)
+      if (q.speed > 1.5 || q.leaving || missionSystem?.onJob) continue;
+      const d = doorOf(q.position.x, q.position.z, q.heading), dist = Math.hypot(d.x - p.x, d.z - p.z);
+      if (dist < WALK_REACH) consider({ kind: 'police', p: q, door: d, dist });
+    }
     const v = trafficSystem.nearestCar(p.x, p.z, WALK_REACH + 3);
     if (v && !v.burnt) {
       const d = doorOf(v.x, v.z, v.yaw);
@@ -691,6 +696,16 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     wanted?.crime('theft', bk.x, bk.z);
     await placeCar('motorbike', bk.x, bk.z, bk.heading);
     enterSports();
+  }
+  // A police car: its pursuit car goes and the player's own cruiser (the same model) stands in its place, driven off at once.
+  // The car he had out until then is left where it is (enterShown)
+  async function takePoliceCar(p) {
+    if (!p.active) return;
+    const s = { def: CUSTOM_CARS.find((d) => d.id === 'police'), root: new THREE.Group(), x: p.position.x, z: p.position.z, y: p.position.y, heading: p.heading };
+    await loadCarModel(s.def);
+    if (sports.ready && sports.def.id === 'police' && riding !== 'sports') { sports.x = s.x; sports.z = s.z; sports.heading = s.heading; sports.y = s.y; placeSports(); window.__city?.police?.take(p); enterSports(); }
+    else { shownCars.push(s); window.__city?.police?.take(p); await enterShown(s); }
+    wanted?.alarm?.(2);
   }
   let approach = null; // walking to a car's door: { ride, t, way: points on the way there, slide: sliding over the bonnet }
   // A car's size for getting round it: { halfL, halfW, top: its bonnet's height, or null when it's too tall to slide over }
@@ -740,6 +755,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     const r = nearestRide();
     if (!r) return;
     if (r.kind === 'bikie') { stealBike(r.bk); return; }
+    if (r.kind === 'police') { if (!window.__city?.police?.isEmpty(r.p)) window.__city?.police?.dismount(r.p); r.p.park(); } // (whoever is in it gets out, and is not happy)
     if (r.kind === 'traffic') {
       // someone at the wheel (a car in the traffic, or one stopped for the player before): they brake and stop where
       // they are, and get dragged out
@@ -763,6 +779,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     if (r.kind === 'taxi') enterOwnTaxi();
     else if (r.kind === 'sports') enterSports();
     else if (r.kind === 'shown') enterShown(r.s);
+    else if (r.kind === 'police') takePoliceCar(r.p);
     else enterTrafficCar(r.v, { dragged: s.jack });
   }
   /** A car in the traffic out of it, coming to a stop where it is (it stays there as a parked car until taken) */
@@ -788,6 +805,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     if (r.kind === 'taxi') return taxiClone ? { x: taxiClone.position.x, z: taxiClone.position.z, h: taxiClone.rotation.y } : { x: car.position.x, z: car.position.z, h: car.heading };
     if (r.kind === 'sports') return { x: sports.x, z: sports.z, h: sports.heading };
     if (r.kind === 'shown') return { x: r.s.x, z: r.s.z, h: r.s.heading };
+    if (r.kind === 'police') return { x: r.p.position.x, z: r.p.position.z, h: r.p.heading };
     return { x: r.v.x, z: r.v.z, h: r.v.yaw };
   }
   function startSeq(r) {
@@ -1160,8 +1178,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     }
     // the police pursuit cars and the player's parked car (the traffic's cars are above)
     const pseudo = { x: 0, z: 0, yaw: 0, bodyType: 'sedan' };
-    for (const u of wanted ? wanted.units : []) {
-      const q = u.p;
+    for (const q of wanted ? wanted.allCars() : []) {
       if (!q.active || !q.root || !q.root.visible || !near(q.position.x, q.position.z, 3.5)) continue;
       pseudo.x = q.position.x; pseudo.z = q.position.z; pseudo.yaw = q.heading;
       const t = rayCar(pseudo, q.position.y, 2.35, 1.0, ox, oy, oz, dx, dy, dz, s0, best);
@@ -1587,13 +1604,13 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     let kills = 0;
     for (const q of trafficSystem.peds) {
       if (!q.placed || q.dead) continue;
-      if (Math.hypot(q.x - x, q.z - z) < R * 0.8) { trafficSystem.killPed(q, x, z); kills++; }
+      if (Math.hypot(q.x - x, q.z - z) < R * 0.85) { trafficSystem.killPed(q, x, z); kills++; }
     }
     let cars = blastCars(x, z, R, src);
-    combat.blast(x, y, z, R, b.dmg);
-    for (const f of api.friends?.() || []) { const d = Math.hypot(f.sx - x, f.sz - z, f.sy + 1 - y); if (d < R) api.hitFriend?.(f, b.dmg * 1.4 * (1 - d / R)); }
+    combat.blast(x, y, z, R, Math.max(b.dmg, 340));
+    for (const f of api.friends?.() || []) { const d = Math.hypot(f.sx - x, f.sz - z, f.sy + 1 - y); if (d < R) api.hitFriend?.(f, Math.max(b.dmg * 1.4, 300) * (1 - d / R)); }
     const pd = Math.hypot(person.position.x - x, person.position.z - z);
-    if (cm.activeMode === 'person' && pd < R * 0.75) hurtPlayer(b.dmg * 0.55 * (1 - pd / (R * 0.75)), x, z);
+    if (cm.activeMode === 'person' && pd < R * 0.75) hurtPlayer((src ? 260 : b.dmg * 0.55) * (1 - pd / (R * 0.75)), x, z);
     trafficSystem.scarePeds(x, z, 60, 10);
     if (kills) wanted?.crime('kill', x, z);
     wanted?.crime('shot', x, z);
@@ -1613,7 +1630,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
   // ------------------------------------------------------------------------------------------------------------------
   const cfx = createCarFire({ scene });
   const CAR_HP = 220, SMOKE_AT = 0.5, FIRE_AT = 0.2, BURN_TIME = 4, HULK_LIFE = 60;
-  const CAR_BLAST = { r: 8, dmg: 70 };
+  const CAR_BLAST = { r: 10, dmg: 340 }; // (deadly to anyone within about 7 m, hurts out to 10)
   const carSubs = new Map(); // car object -> { kind, o, hp, stage (0 fine, 1 smoking, 2 burning, 3 wrecked), burnT, hulkT }
   const taxiKey = {};
   let taxiWreck = 0, bailN = 0, shakeAmt = 0;
@@ -1677,8 +1694,9 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
       if (!s.bailed && !inside) wanted?.crime('kill', s.x, s.z); // (someone died in it)
     } else if (s.kind === 'police') {
       if (o.root) cfx.hulk(o.root);
+      const empty = window.__city?.police?.isEmpty(o);
       o.stop?.();
-      wanted?.crime('cop', s.x, s.z);
+      if (!empty) wanted?.crime('cop', s.x, s.z); // (its officers were in it)
       carSubs.delete(o);
     } else if (s.kind === 'shown') {
       cfx.hulk(o.root);
@@ -1720,7 +1738,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
       else hurtCar(kind, o, (src ? 400 : 300) * (1 - d / R), false, 0, !src);
     };
     for (const v of trafficSystem.cars) if (!v.burnt && (v.driven || v.edge || v.parked)) one('traffic', v, v.x, v.z);
-    for (const u of wanted ? wanted.units : []) if (u.p.active && u.p.position) one('police', u.p, u.p.position.x, u.p.position.z);
+    for (const p of wanted ? wanted.allCars() : []) one('police', p, p.position.x, p.position.z);
     for (const sh of shownCars) one('shown', sh, sh.x, sh.z);
     if (sports.ready && sports.mesh?.parent) { const dr = ownDriven(sports); one('own', sports, dr ? car.position.x : sports.x, dr ? car.position.z : sports.z); }
     if (!taxiWreck && (taxiClone || riding === 'taxi' || lastRide === 'taxi')) one('own', taxiKey, taxiClone ? taxiClone.position.x : car.position.x, taxiClone ? taxiClone.position.z : car.position.z);
@@ -2304,7 +2322,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
       const r = nearestRide();
       if (r && r.kind === 'traffic' && r.dist < 5 && cast) cast.preload([driverModel(r.v)]); // (whoever's driving, ready to be dragged out)
       const q = nearestPed(TALK_REACH);
-      if (r && r.dist < 5) { act = 'enter'; label = r.kind === 'taxi' ? 'Get in your taxi' : r.kind === 'sports' ? `Drive the ${sports.def.name}` : r.kind === 'shown' ? `Drive the ${r.s.def.name}` : r.kind === 'bikie' ? 'Take the bike' : 'Take this car'; }
+      if (r && r.dist < 5) { act = 'enter'; label = r.kind === 'taxi' ? 'Get in your taxi' : r.kind === 'sports' ? `Drive the ${sports.def.name}` : r.kind === 'shown' ? `Drive the ${r.s.def.name}` : r.kind === 'bikie' ? 'Take the bike' : r.kind === 'police' ? 'Take the police car' : 'Take this car'; }
       else if (q && !chat && !streetTalk?.active) { act = 'talk'; label = armed && cm.ads ? 'Rob them' : 'Talk'; if (q.castId) cast?.preload([q.castId]); }
     } else if (cm.activeMode === 'car' && Math.abs(car.speed) < 3) { act = 'exit'; label = 'Get out'; }
     if (elPrompt.dataset.act !== act) {

@@ -1,4 +1,4 @@
-// Where Melbourne's city rail yards are: behind Flinders Street Station, west to Queensbridge St, and the Jolimont yard from
+// Where Melbourne's city rail yards are: the big yard beside Spencer Street (Southern Cross to North Melbourne), behind Flinders Street Station, west to Queensbridge St, and the Jolimont yard from
 // Federation Square round to Richmond (OSM's yard polygons, GEO.railYards, found by place). Pure data, shared by the yard
 // itself (js/rail-yards.js), the trains (js/trains.js: the rails stand higher here, on a ballast bed over the city's paving)
 // and the street furniture (nothing of it stands in a yard).
@@ -15,7 +15,11 @@ const BEHIND = [[-332, 268], [-229, 263.6], [-72, 261.8], [-64, 281.5], [-64, 35
 // OSM's yard west of it has a comb of slots cut in it for the platforms' ends, and stops a few metres short of the paving:
 // this is its outline made whole
 const WEST = [[-569, 258], [-540, 256], [-450, 259], [-332, 262], [-332, 337], [-400, 324], [-480, 317], [-574, 307]];
-export const RINGS = [BEHIND, WEST, ...(GEO.railYards || []).map((y) => flat(y.ring)).filter((r) => {
+// ...and the yard beside Spencer Street: from Southern Cross Station to Dudley Street, and on under it towards North Melbourne
+const box4 = (r) => { const xs = r.map((p) => p[0]), zs = r.map((p) => p[1]); return [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)]; };
+const NORTH = (GEO.railYards || []).map((y) => flat(y.ring)).filter((r) => { const [a, b, c, d] = box4(r); return a > -2150 && b < -1200 && c > -2600 && d < -200; });
+export const SPENCER = NORTH.find((r) => box4(r)[3] > -300) || [];
+export const RINGS = [BEHIND, WEST, ...NORTH, ...(GEO.railYards || []).map((y) => flat(y.ring)).filter((r) => {
   const xs = r.map((p) => p[0]), zs = r.map((p) => p[1]);
   return Math.min(...xs) > 0 && Math.max(...xs) < 1560 && Math.min(...zs) > 200 && Math.max(...zs) < 1520;
 })];
@@ -26,7 +30,7 @@ export const inRing = (r, x, z) => {
   return k;
 };
 export function inYard(x, z, except = -1) {
-  if (x < -620 || x > 1560 || z < 200 || z > 1520) return false;
+  if (!(x > -620 && x < 1560 && z > 200 && z < 1520) && !(x > -2150 && x < -1200 && z > -2600 && z < -200)) return false;
   for (let i = 0; i < RINGS.length; i++) { const b = BOX[i]; if (i !== except && x >= b[0] && x <= b[1] && z >= b[2] && z <= b[3] && inRing(RINGS[i], x, z)) return true; }
   return false;
 }
@@ -38,7 +42,8 @@ for (const r of GEO.roads || []) {
   const p = r[5], h = Math.max(3, (r[1] || 7) / 2);
   for (let i = 0; i + 3 < p.length; i += 2) {
     const [ax, az, bx, bz] = [p[i], p[i + 1], p[i + 2], p[i + 3]];
-    if (Math.max(ax, bx) < -660 || Math.min(ax, bx) > 1600 || Math.max(az, bz) < 160 || Math.min(az, bz) > 1560) continue;
+    const box = (x0, x1, z0, z1) => !(Math.max(ax, bx) < x0 || Math.min(ax, bx) > x1 || Math.max(az, bz) < z0 || Math.min(az, bz) > z1);
+    if (!box(-660, 1600, 160, 1560) && !box(-2190, -1160, -2640, -160)) continue;
     for (let cx = Math.floor((Math.min(ax, bx) - 20) / CELL); cx <= Math.floor((Math.max(ax, bx) + 20) / CELL); cx++) for (let cz = Math.floor((Math.min(az, bz) - 20) / CELL); cz <= Math.floor((Math.max(az, bz) + 20) / CELL); cz++) {
       const k = cx * 10007 + cz; (cells.get(k) || cells.set(k, []).get(k)).push([ax, az, bx, bz, h]);
     }

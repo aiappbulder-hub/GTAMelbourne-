@@ -18,7 +18,7 @@ import { createPursuer } from './pursuit.js';
 import { createCarSounds } from './car-sounds.js';
 import { settings } from './settings.js';
 import { WantedMachine } from './wanted-machine.js';
-import { createRoadIndex, patrolRoute } from './police-search.js';
+import { createRoadIndex, patrolRoute, driveRoute } from './police-search.js';
 import { polygonContains } from './building-collision.js';
 import { terrainHeight } from './terrain.js';
 import { dispatchFor } from './police-dispatch.js';
@@ -60,8 +60,10 @@ export function createWanted({ scene, controllerManager, trafficSystem, voices =
   // The state machine (js/wanted-machine.js, after Leonida): active / searching / responding, the search circle, evasion
   const machine = new WantedMachine({ searching: () => flash('SEARCHING', 2.5) });
   const roads = trafficSystem.network ? createRoadIndex(trafficSystem.network) : null;
+  let extraCars = null; // main.js: trams and the player's parked cars, solid to the police
+  let holdT = 0; // seconds until the next car is sent (they come one at a time, and later after one is lost)
   let seenT = 0, seenUntil = -1, sightClock = 0;
-  const tuning = { spawnBack: [170, 210] }; // how far back along your route a police car appears (metres; tests shorten it)
+  const tuning = { spawnBack: [170, 210], apart: 3.5, reinforce: 9 }; // how far back along your route a police car appears (metres; tests shorten it)
 
   const player = () => controllerManager.getActiveEntity();
   const cinematic = () => document.body.classList.contains('cinematic');
@@ -200,16 +202,53 @@ export function createWanted({ scene, controllerManager, trafficSystem, voices =
   const SURVIVE = () => (matchMedia?.('(pointer: coarse)').matches ? 45 : 60);
   let surviveT = 0;
 
+  // Reinforcements drive in by road from out of sight: a spot 130 to 260 m off that the player can't see (behind a building, or
+  // behind his back), and the way from there to him along the streets
+  function inView(x, z) {
+    const P = player().position, d = Math.hypot(x - P.x, z - P.z);
+    if (d > 230) return false;
+    const cam = window.__city?.cameraSystem?.camera;
+    if (cam && d > 90) { const e = cam.matrixWorld.elements, dx = x - e[12], dz = z - e[14], l = Math.hypot(dx, dz) || 1, fl = Math.hypot(e[8], e[10]) || 1; if ((-e[8] * dx - e[10] * dz) / (l * fl) < 0.45) return false; }
+    return lineClear(x, z, P.x, P.z);
+  }
+  let nextTry = 0, lastWay = null; // (for checks: where the last unit came from)
+  function roadIn() {
+    if (!roads) return null;
+    const P = player().position;
+    for (let i = 0; i < 3; i++) {
+      const a = Math.random() * Math.PI * 2, r = 140 + Math.random() * 110;
+      const hit = roads.nearest(P.x + Math.sin(a) * r, P.z + Math.cos(a) * r, null, 60, 16);
+      if (!hit) continue;
+      const q = roads.at(hit.e, hit.s), d = Math.hypot(q.x - P.x, q.z - P.z);
+      if (d < 130 || inView(q.x, q.z)) continue;
+      if (units.some((u) => u.p.active && Math.hypot(u.p.position.x - q.x, u.p.position.z - q.z) < 25)) continue;
+      const way = driveRoute(roads, q.x, q.z, P.x, P.z);
+      if (way && way.length > 2) return way;
+    }
+    return null;
+  }
+  const offRoad = (x, z) => controllerManager.activeMode !== 'car' && trafficSystem.network?.isRoadClear && !trafficSystem.network.isRoadClear(x, z, 0.3);
+
   function spawnUnit() {
+    const fast = Math.abs(player().speed || 0) > 12, near = tuning.spawnBack[0] < 100; // (near: a scripted check's short run)
+    let way = null;
+    if (!near && !(fast && routePoint(tuning.spawnBack[0]).along >= tuning.spawnBack[0])) {
+      if (clock < nextTry) return false;
+      nextTry = clock + 0.35;
+      way = roadIn();
+      if (!way) return false; // (tried again next frame)
+      lastWay = { x: way[0].x, z: way[0].z, seen: inView(way[0].x, way[0].z), d: Math.hypot(way[0].x - player().position.x, way[0].z - player().position.z) };
+    }
     const want = tuning.spawnBack[0] + Math.random() * (tuning.spawnBack[1] - tuning.spawnBack[0]);
-    const rp = routePoint(want);
+    const rp = way ? { index: 0, along: 999 } : routePoint(want);
     if (rp.along < 45 && spawnWait < 12) return false; // too close to be believable: wait for the player to move (up to 12 s)
-    const seed = history.slice(rp.index);
+    const seed = way || history.slice(rp.index);
     if (seed.length < 2) return false;
     // not on top of a unit already there (two spawning on the same stretch of route came out stacked)
     if (units.some((u) => u.p.active && Math.hypot(u.p.position.x - seed[0].x, u.p.position.z - seed[0].z) < 14)) return false;
     const n = units.length;
-    const p = createPursuer({ scene, controllerManager, traffic: () => trafficSystem, routeFrom: (x, z) => routeFrom(x, z) });
+    const p = createPursuer({ scene, controllerManager, traffic: () => trafficSystem, routeFrom: (x, z) => routeFrom(x, z) || (roads && driveRoute(roads, x, z, player().position.x, player().position.z)),
+      overtake: true, solidCars: true, extraCars: (x, z) => extraCars?.(x, z) || [], crumbOk: (x, z) => !offRoad(x, z), roadOk: (x, z) => !trafficSystem.network?.isRoadClear || trafficSystem.network.isRoadClear(x, z, 0.3) });
     p.start({ x: seed[0].x, z: seed[0].z, file: 'police', color: 0xf4f6f8, speed: 28 + stars * 3 + Math.random() * 3, stopGap: 9 + n * 4, seed: seed.slice(1) });
     units.push({ p, n });
     return true;
@@ -270,8 +309,11 @@ export function createWanted({ scene, controllerManager, trafficSystem, voices =
       raise(r.heat);
     }
     // the units the level calls for
+    // a car that is gone (blown up, or taken) or whose officers are dead is off the chase: another is sent, by road, in its own time
+    for (let i = units.length - 1; i >= 0; i--) if (!units[i].p.active) { const u = units[i]; units.splice(i, 1); police?.lostCar?.(u); holdT = Math.max(holdT, tuning.reinforce); }
     const want = dispatchFor(stars).cars;
-    if (units.length < want) { spawnWait += dt; if (spawnUnit()) spawnWait = 0; } else spawnWait = 0;
+    holdT = Math.max(0, holdT - dt);
+    if (units.length < want && holdT <= 0) { spawnWait += dt; if (spawnUnit()) { spawnWait = 0; holdT = tuning.spawnBack[0] < 100 ? 0 : tuning.apart; } } else spawnWait = 0;
     if (units.length > want) dismiss(units.pop());
     // sight: every quarter second; a sighting counts for a second
     sightClock += dt; seenT -= dt;
@@ -345,6 +387,14 @@ export function createWanted({ scene, controllerManager, trafficSystem, voices =
     /** The police cars after you: { p: pursuer, n } */
     get units() { return units; },
     /** A unit that has finished (police.js): out of the list, its car stopped by whoever drives it */
+    lost(u) { const i = units.indexOf(u); if (i >= 0) units.splice(i, 1); holdT = Math.max(holdT, tuning.reinforce); },
+    /** main.js: boxes the police cars must not drive through (trams, the player's parked cars) */
+    setExtraCars(fn) { extraCars = fn; },
+    /** Where a car that has finished goes: along the streets, away */
+    wayOff(x, z, h) { return roads ? patrolRoute(roads, x, z, h, x + Math.sin(h) * 900, z + Math.cos(h) * 900, 60, 9) : null; },
+    get lastWay() { return lastWay; },
+    /** Every police car there is: chasing, standing with its officers out, left behind, driving off, at a roadblock */
+    allCars() { return [...new Set([...units.map((u) => u.p), ...(police?.cars?.() || []), ...(roadblocks?.cars?.() || [])])].filter((p) => p.active && p.root); },
     drop(u) { const i = units.indexOf(u); if (i >= 0) units.splice(i, 1); },
     /** Arrest: the same BUSTED as standing still beside a police car (officers on foot call it) */
     bust: busted,

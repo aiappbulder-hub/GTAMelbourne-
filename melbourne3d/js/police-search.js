@@ -59,6 +59,45 @@ export function createRoadIndex(network) {
 }
 
 /**
+ * The way by road from (x, z) to (tx, tz): points { x, z } along the lanes, the first at the start and the last as near the
+ * goal as the road comes, or null. A* over the directed edges and their turns (at most `cap` edges looked at).
+ */
+export function driveRoute(index, x, z, tx, tz, cap = 900) {
+  const a = index.nearest(x, z, null, 60, 8), b = index.nearest(tx, tz, null, 90, 8);
+  if (!a || !b) return null;
+  const h = (e) => { const q = index.at(e, e.len); return Math.hypot(q.x - tx, q.z - tz); };
+  const open = [{ e: a.e, g: a.e.len - a.s, f: 0, from: null }], best = new Map([[a.e, 0]]);
+  const goal = (e) => { // the lane by the goal, or the one that runs the other way along the same street
+    const q = Math.max(0, Math.min(e.len, (tx - e.sx) * e.dx + (tz - e.sz) * e.dz)), p = index.at(e, q);
+    return Math.hypot(p.x - tx, p.z - tz) < b.d + 14 ? q : -1;
+  };
+  for (let n = 0; n < cap && open.length; n++) {
+    let k = 0;
+    for (let i = 1; i < open.length; i++) if (open[i].f < open[k].f) k = i;
+    const c = open.splice(k, 1)[0], q = goal(c.e);
+    if (q >= 0 && !(c.e === a.e && q < a.s)) {
+      const es = [];
+      for (let o = c; o; o = o.from) es.unshift(o.e);
+      const out = [];
+      es.forEach((e, i) => {
+        const s0 = i ? 0 : a.s, s1 = i === es.length - 1 ? q : e.len, m = Math.max(1, Math.ceil((s1 - s0) / 12));
+        for (let j = 0; j <= m; j++) { const p = index.at(e, s0 + ((s1 - s0) * j) / m); out.push({ x: p.x, z: p.z }); }
+      });
+      return out;
+    }
+    for (const m of c.e.moves || []) {
+      const f = m.to;
+      if (!f || !(f.len > 0) || f.sx === undefined) continue;
+      const g = c.g + f.len;
+      if (best.has(f) && best.get(f) <= g) continue;
+      best.set(f, g);
+      open.push({ e: f, g, f: g + h(f), from: c });
+    }
+  }
+  return null;
+}
+
+/**
  * A patrol route of `legs` road edges starting from (x, z) heading `h`, wandering toward and around the circle (cx, cz, radius):
  * outside the circle every junction takes the turn that closes on it; inside, a random turn that stays inside it.
  * Returns points { x, z } (the start and end of each edge), or [] when there is no road there.

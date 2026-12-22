@@ -146,6 +146,7 @@ export function createPolice({ scene, controllerManager, wanted, gameplay, missi
       g.px = x; g.pz = z;
       crew.officers.push(g);
     }
+    p.park();
     crews.set(u, crew);
     return crew;
   }
@@ -169,17 +170,22 @@ export function createPolice({ scene, controllerManager, wanted, gameplay, missi
     cast?.setGunman?.(g.key, g.model, null);
     g.boarded = true;
   }
+  const empties = []; // cars whose officers are dead: they stay where they were left (and can be taken) until you are well away
   const leavers = []; // pursuit cars driving off on their own (no longer in wanted.units): updated here
   function endCrew(crew, resume) {
     crews.delete(crew.u);
-    for (const g of crew.officers) if (!g.boarded && !g.dead) board(g);
     const p = crew.p;
+    if (!crew.officers.some((g) => g.boarded)) { // both are dead: nobody is left to drive it. Others are sent in a car of their own
+      if (!crew.detached) wanted.lost(crew.u);
+      if (p.active) { p.park(); empties.push(p); }
+      return;
+    }
     if (p.active) {
       if (resume && !crew.detached && wanted.stars > 0) {
         const seed = wanted.routeFrom(p.position.x, p.position.z);
         if (seed) { p.release(seed); return; } // back on the chase, on the route you drove
       }
-      p.driveOff();
+      p.driveOff(wanted.wayOff?.(p.position.x, p.position.z, p.heading));
       leavers.push(p);
     }
     if (!crew.detached) wanted.drop(crew.u);
@@ -188,8 +194,8 @@ export function createPolice({ scene, controllerManager, wanted, gameplay, missi
     const { p } = crew;
     crew.t += dt;
     const alive = crew.officers.filter((g) => !g.dead && !g.boarded);
-    if (!p.active) { for (const g of crew.officers) if (!g.boarded && !g.dead) board(g); crews.delete(crew.u); return; }
-    if (!alive.length) { if (crew.t > 4) endCrew(crew, true); return; }
+    if (!p.active) crew.carless = true; // (blown up, or you took it: they carry on on foot)
+    if (!alive.length) { if (crew.carless && !crew.officers.some((g) => g.boarded)) crews.delete(crew.u); else endCrew(crew, true); return; }
     const stars = wanted.stars;
     const pspeed = Math.abs(e.speed || 0);
     let nearest = Infinity;
@@ -223,6 +229,11 @@ export function createPolice({ scene, controllerManager, wanted, gameplay, missi
         if (crew.arrestT > 1.2) { crews.forEach((c) => { c.phase = 'back'; c.t = 0; }); wanted.bust(); return; }
       } else crew.arrestT = Math.max(0, crew.arrestT - dt);
     }
+    if (crew.phase === 'back' && crew.carless) { // no car to go back to: they stand down, and are gone once you are
+      for (const g of alive) { g.cop.fire = false; g.cop.move = 0; if (nearest > 90) board(g); }
+      if (nearest > 90) crews.delete(crew.u); else if (stars > 0 && nearest < 45 && crew.t > 3) { crew.phase = 'out'; crew.awayT = crew.stuckT = 0; }
+      return;
+    }
     if (crew.phase === 'back') {
       let home = true;
       for (const g of alive) {
@@ -231,7 +242,7 @@ export function createPolice({ scene, controllerManager, wanted, gameplay, missi
         g.cop.face = Math.atan2(dx, dz);
         g.cop.move = D > 2.8 ? RUN : 0;
         g.cop.goal = p.position;
-        if (D < 3.0 || crew.t > 25) board(g); else home = false;
+        if (D < 3.0 || (crew.t > 25 && Math.hypot(P.x - g.x, P.z - g.z) > 70)) board(g); else home = false;
       }
       if (home) endCrew(crew, true);
     }
@@ -244,6 +255,7 @@ export function createPolice({ scene, controllerManager, wanted, gameplay, missi
     for (const crew of crews.values()) if (crew.p.active && crew.detached) crew.p.stop();
     crews.clear();
     for (const p of leavers.splice(0)) p.stop();
+    for (const p of empties.splice(0)) p.stop();
   }
   function update(dt) {
     dt = Math.min(dt, 0.1);
@@ -267,6 +279,10 @@ export function createPolice({ scene, controllerManager, wanted, gameplay, missi
     for (const crew of [...crews.values()]) stepCrew(crew, dt, P, e, inCar);
     for (const crew of crews.values()) if (crew.detached) crew.p.update(dt); // (wanted.js updates the rest)
     for (let i = leavers.length - 1; i >= 0; i--) { leavers[i].update(dt); if (!leavers[i].active) leavers.splice(i, 1); }
+    for (let i = empties.length - 1; i >= 0; i--) { // left where they stand; tidied away when far off
+      const p = empties[i], d = p.active ? p.distance() : 0;
+      if (!p.active || d > 170 || (empties.length > 5 && d > 90)) { if (p.active) p.stop(); empties.splice(i, 1); }
+    }
     for (const crew of crews.values()) {
       dress(crew.p);
       for (const g of crew.officers) if (g.dead && !g.reported) { g.reported = true; wanted.crime('cop', g.x, g.z); }
@@ -286,7 +302,7 @@ export function createPolice({ scene, controllerManager, wanted, gameplay, missi
     // the nearest pursuit car lights the street
     let best = null, bd = 70;
     const cam = player().position;
-    const cars = [...wanted.units.map((u) => u.p), ...[...crews.values()].map((c) => c.p), ...leavers];
+    const cars = [...wanted.units.map((u) => u.p), ...[...crews.values()].map((c) => c.p), ...leavers, ...empties];
     for (const p of cars) {
       if (!p.active || !p.root || !p.root.visible) continue;
       const d = Math.hypot(p.position.x - cam.x, p.position.z - cam.z);
@@ -309,7 +325,8 @@ export function createPolice({ scene, controllerManager, wanted, gameplay, missi
       const crew = crews.get(u);
       if (!crew) return false;
       crew.detached = true; // (wanted.js has let it go: this module drives it from here)
-      if (onJob() || !crew.p.active) {
+      if (!crew.p.active && !onJob()) { crew.carless = true; return true; }
+      if (onJob()) {
         crews.delete(u);
         for (const g of crew.officers) if (!g.boarded && !g.dead) board(g);
         if (crew.p.active) crew.p.stop();
@@ -326,12 +343,22 @@ export function createPolice({ scene, controllerManager, wanted, gameplay, missi
       return g;
     },
     removeOfficer(g) { if (!g.boarded) board(g); },
-        /** wanted.js: this unit has officers out (it does not count as a police car standing beside you) */
+        /** wanted.js: a chasing car is gone (blown up or taken): its officers, if they are out, carry on without it */
+    lostCar(u) { const c = crews.get(u); if (c) { c.carless = true; c.detached = true; } },
+    /** Every car this module knows of */
+    cars() { return [...[...crews.values()].map((c) => c.p), ...leavers, ...empties]; },
+    /** Nobody at the wheel of this car */
+    isEmpty(p) { if (empties.includes(p)) return true; for (const c of crews.values()) if (c.p === p) return !c.officers.some((g) => g.boarded); return p.parked; },
+    /** Someone has a hand on the door of a police car with its officers in it: out they get */
+    dismount(p) { const u = wanted.units.find((q) => q.p === p); if (u && !crews.has(u)) spawnCrew(u); },
+    /** The player has taken this car */
+    take(p) { const i = empties.indexOf(p); if (i >= 0) empties.splice(i, 1); const j = leavers.indexOf(p); if (j >= 0) leavers.splice(j, 1); p.stop(); },
+    /** wanted.js: this unit has officers out (it does not count as a police car standing beside you) */
     hasCrew(u) { return crews.has(u); },
     /** The traffic's police cruisers (the patrol), for checks */
     patrolCars() { return (window.__city?.trafficSystem?.cars || []).filter((c) => c.isPolice); },
     /** The footprints of the cars this module drives (parked while officers are out, or driving off) */
-    boxes() { return [...[...crews.values()].filter((c) => c.detached).map((c) => c.p), ...leavers].map((p) => p.box()).filter(Boolean); },
+    boxes() { return [...[...crews.values()].filter((c) => c.detached).map((c) => c.p), ...leavers, ...empties].map((p) => p.box()).filter(Boolean); },
     get barsOn() { return barsOn; },
     debug() {
       return {
