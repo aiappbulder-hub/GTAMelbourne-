@@ -59,6 +59,13 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
   Moorabbin and loop over the bay. 2-5 aircraft at a time (3 on low quality); nothing is under 400 m inside the CBD box;
   nav lights and strobes at night. `?noplanes` turns it off; `__city.planes.debug()` lists them.
   `tools/melbourne/test-planes.cjs` checks it.
+- **Suburbs past the map's edge** (`js/outskirts.js`, `?nooutskirts`): the survey stops at `GEO.bounds`; beyond it, and in
+  the strip just inside with no kerb blocks, rows of made-up terraces, cottages and shops (verandahs, fences, yard trees,
+  lit windows at night) are made a tile at a time round the player, coarser rooftops further out and a painted suburb
+  ground to the fog. Never on a road, rail, freeway, building, block, park, water or mission place.
+- **Park lawns** (`js/park-lawns.js`): parks inside blocks that are under 60% park (Birrarung Marr and many reserves) were
+  bare paving; their OSM outlines are now grassed, planted and given a gravel walk. `tools/melbourne/check-outskirts.cjs`
+  checks both.
 - `window.__city` exposes the scene, controllers, cameras, traffic and `teleportTo` for scripted checks.
 
 ## Game
