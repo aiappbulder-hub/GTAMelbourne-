@@ -99,12 +99,16 @@ def cycles(m, N, lo=0.6, hi=1.9):
     found = sorted(found, key=lambda f: abs(f[2] - med))[:max(3, min(16, len(found) // 2))]
     locs, roots, Ts = [], [], []
     for a, b, v, h in found:
-        t = a + (b - a) * np.arange(N) / N
+        t = a + (b - a) * np.arange(N + 1) / N
         loc = sample(m['local'], t); loc /= np.linalg.norm(loc, axis=-1, keepdims=True)
-        turn = axis(1, np.full(N, -h))
-        loc[:, 0] = qmul(turn, loc[:, 0])
-        r = sample(hips, t); line = hips[a] + (hips[b] - hips[a]) * (np.arange(N) / N)[:, None]
-        rel = qrot(turn, r - line); rel[:, 1] = r[:, 1]
+        # close the loop: a stride never ends exactly as it began, so the difference is spread over the whole cycle
+        k = np.arange(N) / N - 0.5
+        end = np.where(np.sum(loc[N] * loc[0], -1, keepdims=True) < 0, -loc[N], loc[N])
+        loc = loc[:N] - (end - loc[0]) * k[:, None, None]; loc /= np.linalg.norm(loc, axis=-1, keepdims=True)
+        turn = axis(1, np.full(N + 1, -h))
+        loc[:, 0] = qmul(turn[:N], loc[:, 0])
+        r = sample(hips, t); line = hips[a] + (hips[b] - hips[a]) * (np.arange(N + 1) / N)[:, None]
+        rel = qrot(turn, r - line)[:N]; rel[:, 1] = r[:N, 1] - (r[N, 1] - r[0, 1]) * k
         locs.append(loc); roots.append(rel); Ts.append((b - a) * m['dt'])
     loc = qmean(np.stack(locs)); root = np.mean(roots, 0)
     root[:, [0, 2]] -= root[:, [0, 2]].mean(0)

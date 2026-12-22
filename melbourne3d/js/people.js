@@ -15,6 +15,7 @@ import { WEAPON_BY_ID, buildWeaponModel } from './weapons.js';
 import { terrainHeight } from './terrain.js';
 import { holdGun, relaxHands } from './arms.js';
 import { addCurls } from './curls.js';
+import { applyMocap, MOCAP_URL } from './mocap-clips.js';
 
 const BASE = new URL('../assets/people/', import.meta.url);
 
@@ -192,6 +193,9 @@ export function createCast({ scene, controllerManager }) {
     c.resetDuration();
     return c;
   }
+  // the recorded walk and standing idle (js/mocap-clips.js), or null if the file isn't there
+  let mocapLoad = null;
+  const loadMocap = () => mocapLoad || (mocapLoad = fetch(MOCAP_URL).then((r) => r.json()).catch((e) => { console.warn('[people] no recorded walk', e); return null; }));
   const loading = new Map();
   function loadPerson(id) {
     if (!loading.has(id)) {
@@ -202,6 +206,8 @@ export function createCast({ scene, controllerManager }) {
           const byName = Object.fromEntries(g.animations.map((c) => [c.name, c]));
           if (byName['Sit idle (chair)']) calmSeat(byName['Sit idle (chair)']);
           ownClips.set(id, Object.fromEntries(Object.entries(ARA_CLIPS).filter(([, n]) => byName[n]).map(([k, n]) => [k, byName[n]])));
+          const walk = applyMocap(ownClips.get(id), await loadMocap()); // (the walk and idle the whole Ara cast shares)
+          if (walk) { ARA_GAIT.walk = walk.stride / walk.duration; ARA_PHASE.walk = 0; WALK_STRIDE = walk.stride; }
           const ual = await loadUal(); // (the others borrow the player's, so the player's set has them all before they're copied)
           if (ual) Object.assign(ownClips.get(id), ual);
           const talk = await loadTalk();
@@ -405,7 +411,8 @@ export function createCast({ scene, controllerManager }) {
   // Locomotion for the Ara bodies: the walk and the run clips play together, in step (same foot forward at the same moment), blended by
   // the real ground speed s, and the cycle rate is the speed over the blended stride length, so the planted foot stays put on the
   // ground (no skating) from a stroll up to a sprint. Standing still, the idle takes over through the usual crossfade
-  const WALK_STRIDE = ARA_GAIT.walk * 1.0667, RUN_STRIDE = ARA_GAIT.run * 0.7333;
+  let WALK_STRIDE = ARA_GAIT.walk * 1.0667; // (the recorded walk brings its own, above)
+  const RUN_STRIDE = ARA_GAIT.run * 0.7333;
   // The gaits the speed is spread over (phase-locked, one cycle clock): walk, the CMU run, the UAL jog, the UAL sprint. Each has a
   // share of the blend by speed; the cycle rate is the speed over the blended stride length
   const EXTRA = ['run', 'jog', 'sprint_ual'];

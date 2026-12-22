@@ -1061,18 +1061,18 @@ const GAIT = {
 // The walk, run and standing curves come from recorded people (js/gait-data.js: the 100STYLE motion capture, CC BY 4.0).
 // Each person walks in one of these styles, picked from their seed: [style, share of the crowd below]
 const STYLE_SHARES = [['neutral', 0.45], ['brisk', 0.6], ['proud', 0.72], ['pockets', 0.84], ['old', 0.92], ['phone', 1]];
-const meanOf = (a) => a.reduce((n, v) => n + v, 0) / a.length / 1000;
+const meanOf = (a) => a.reduce((n, v) => n + v, 0) / a.length / 10000;
 for (const st of Object.values(GAIT_STYLES)) for (const k of ['flexL', 'flexR', 'headPitch']) st[`${k}Mean`] = meanOf(st[k]);
 /** A looping curve at `phase` 0..1 (Catmull-Rom between the samples, so no kinks) */
 function cycle(a, phase) {
   const n = a.length, x = (phase - Math.floor(phase)) * n, i = Math.floor(x) % n, t = x - Math.floor(x);
   const p0 = a[(i + n - 1) % n], p1 = a[i], p2 = a[(i + 1) % n], p3 = a[(i + 2) % n];
-  return (p1 + 0.5 * t * (p2 - p0 + t * (2 * p0 - 5 * p1 + 4 * p2 - p3 + t * (3 * (p1 - p2) + p3 - p0)))) / 1000;
+  return (p1 + 0.5 * t * (p2 - p0 + t * (2 * p0 - 5 * p1 + 4 * p2 - p3 + t * (3 * (p1 - p2) + p3 - p0)))) / 10000;
 }
 /** A curve over one stance or swing, u 0..1 (both ends included) */
 function span(a, u) {
   const x = (u < 0 ? 0 : u > 1 ? 1 : u) * (a.length - 1), i = Math.min(a.length - 2, Math.floor(x));
-  return (a[i] + (a[i + 1] - a[i]) * (x - i)) / 1000;
+  return (a[i] + (a[i + 1] - a[i]) * (x - i)) / 10000;
 }
 
 // Standing: weight rests on one leg for a while (hips shifted over it and tilted up on its side, the other knee
@@ -1613,7 +1613,7 @@ class PersonRig {
     const walkLift = span(W.swingLift, w) * this.legLength * (0.3 + 0.7 * Math.min(1, stepLen / (1.2 * s)));
     const runLift = run * 0.25 * s * Math.sin(Math.PI * Math.pow(w, 0.6));
     foot.ax = lerp(foot.lx, foot.ex, e);
-    foot.ay = lerp(foot.ly, foot.ey, eY) + lerp(walkLift, runLift, run) + curb;
+    foot.ay = lerp(foot.ly, foot.ey, eY) + lerp(Math.max(0.012 * s * Math.sin(Math.PI * w), walkLift), runLift, run) + curb; // (never skimming the ground)
     foot.az = lerp(foot.lz, foot.ez, e);
     // swing round the planted foot rather than through it
     const pass = ((foot.ax - other.ax) * cs - (foot.az - other.az) * sn) * foot.side;
@@ -1808,7 +1808,8 @@ class PersonRig {
     const wide = (this.girth - 1) * 0.35;
     for (let i = 0; i < 2; i++) {
       const side = SIDES[i], tag = i ? 'R' : 'L';
-      const swing = (D) => D[`flex${tag}Mean`] + (cycle(D[`flex${tag}`], ph) - D[`flex${tag}Mean`]) * this.armSwing;
+      const swing = (D) => D[`flex${tag}Mean`] + (cycle(D[`flex${tag}`], ph) - D[`flex${tag}Mean`]) * this.armSwing
+        * Math.min(1.7, Math.max(0.8, this.speed / D.speed)); // (arms swing wider the faster than the recording they go)
       const walkFlex = lerp(swing(W), swing(R), run);
       // talking: the hands gesture in bursts (each arm on its own beat); a phone in one hand held up, the other arm across
       // the body; leaning: arms folded
