@@ -459,9 +459,9 @@ SIDE = 1
 # the ways in (js/flinders-concourse.js has the same numbers): the great arch's opening under the clocks; the Flinders St
 # door, s0..s1 along the wall from (-40, 249) going west; and the passage out to the platforms in the west wall
 PORTAL_H, PORTAL_DEEP = 5.3, 0.9
-FLINDERS_DOOR = (9.65, 13.6, -1.2, 4.0)
+FLINDERS_DOOR = (9.65, 13.6, -1.6, 4.0)
 STEPS = (3.0, 15.17, 0.6, 0.33, 0.165)  # from..to along the wall, the landing's depth, a tread's depth, a riser's height
-PLATFORM_DOOR = (276.05, 279.6, -0.95, 2.7)  # (z0, z1, y0, y1)
+PLATFORM_DOOR = (276.05, 279.6, -1.62, 1.9)  # (z0, z1, y0, y1)
 
 
 def awning(mb, x0, x1, off):
@@ -817,10 +817,10 @@ def build(lod):
         q0, q1 = (-36.2, 250.4), (-23.3, 263.2)
         s0_, s1_, land, run, rise = STEPS
         for k in range(18):
-            mb.proud(q0, q1, inside, s0_ - 0.2 + 0.015 * k, s1_ + 0.2 - 0.015 * k, -SKIRT + 0.05 * k, -0.02 - rise * k, land + run * k, 'stone', bottom=False)
+            mb.proud(q0, q1, inside, s0_ - 0.3 + 0.012 * k, s1_ + 0.3 - 0.012 * k, -SKIRT + 0.05 * k, -0.02 - rise * k, land + run * k, 'stone', bottom=False)
             mb.proud(q0, q1, inside, s0_ + 0.02, s1_ - 0.02, -0.075 - rise * k, -0.055 - rise * k, land + run * k + 0.03, 'cream', top=False)
         for (a, b) in ((s0_ - 0.62, s0_), (s1_, s1_ + 0.62)):  # the low walls beside them, falling in three, with a coping
-            for (o, h) in ((2.2, 0.55), (4.3, -0.45), (6.5, -1.5)):
+            for (o, h) in ((2.42, 0.55), (4.4, -0.45), (6.38, -1.42)):
                 j = 0.01 * o
                 mb.proud(q0, q1, inside, a + j, b - j, -SKIRT + 0.3 + j, h, o, 'stone', bottom=False)
                 mb.proud(q0, q1, inside, a - 0.05 + j, b + 0.05 - j, h, h + 0.12, o + 0.05, 'cream')

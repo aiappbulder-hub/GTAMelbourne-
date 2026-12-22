@@ -134,4 +134,8 @@ async function buildFlindersStreetStation(group, colliders, plinthMat) {
     colliders.push({ minX: b.minX, maxX: b.maxX, minZ: b.minZ, maxZ: b.maxZ, minY: lo - 3, groundY: lo - 3, maxY: base + b.height, landmark: 'flinders',
       ...(b.outline ? { polygon: { outer: b.outline.map(([x, z]) => ({ x, z })), holes: [] } } : {}) });
   }
+  // the entrance steps, so the street's furniture and walkers keep off them (js/flinders-concourse.js takes this away and
+  // opens the pavilion up: the hall inside, its walls and ground)
+  const steps = [[-34.1, 252.5], [-29.9, 248.3], [-21.3, 256.9], [-25.4, 261.1]];
+  colliders.push({ minX: -34.1, maxX: -21.3, minZ: 248.3, maxZ: 261.1, minY: lo - 3, groundY: lo - 3, maxY: base, landmark: 'flinders-steps', polygon: { outer: steps.map(([x, z]) => ({ x, z })), holes: [] } });
 }

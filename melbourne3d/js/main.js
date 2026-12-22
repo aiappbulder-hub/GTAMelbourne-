@@ -213,6 +213,8 @@ async function initApp() {
   // Flinders Street Station's platforms between those trains' tracks (js/station-platforms.js)
   const stationPlatforms = IS_MELBOURNE ? (await import('./station-platforms.js')).createStationPlatforms({ scene }) : null;
   if (stationPlatforms) allColliders.push(...stationPlatforms.colliders);
+  // and its hall under the dome, open to the street (js/flinders-concourse.js)
+  const concourse = IS_MELBOURNE ? (await import('./flinders-concourse.js')).createFlindersConcourse({ scene, colliders: allColliders, platforms: stationPlatforms }) : null;
   // Melbourne's metro trains on the real rail lines (js/trains.js; ?notrains turns them off)
   const trainSystem = IS_MELBOURNE && !new URLSearchParams(location.search).has('notrains')
     ? await (await import('./trains.js')).createTrainSystem(scene, { railBedHeight: railOverpasses?.railBedHeight, colliders: allColliders,
@@ -231,6 +233,7 @@ async function initApp() {
   if (IS_MELBOURNE) controllerManager.parkGroundHeight = getStreetGroundHeight; // people stand on the parks' walks and lawns
   if (cityClutter) cityClutter.commit(scene, (x, z) => controllerManager.getGroundHeight(x, z, 'person')).catch((e) => console.warn('city-clutter', e));
   if (bridges) (controllerManager.extraGround ||= []).push(bridges.groundHeight); // walk and drive on the bridge decks
+  if (concourse) (controllerManager.extraGround ||= []).push(concourse.groundHeight);
   if (stationPlatforms) (controllerManager.extraGround ||= []).push(stationPlatforms.groundHeight);
   if (trainSystem?.yards) controllerManager.extraGround.push((await import('./rail-yard-area.js')).makeYardGround((await import('./terrain.js')).terrainHeight)); // the yards' ballast
   if (freeways) {
@@ -875,7 +878,7 @@ async function initApp() {
   }
 
   // Hooks for scripted checks (tools and the browser console): teleport, switch modes and cameras
-  window.__city = { cityClutter, streetDetails, weather, scene, renderer, controllerManager, cameraSystem, trafficSystem, teleportTo, bridges, railOverpasses, stationPlatforms, freeways, highwayTraffic, get map() { return mapSystem; }, selectCamera: (id) => selectCamera(id, true), selectMode: (m) => selectMode(m) };
+  window.__city = { cityClutter, streetDetails, weather, scene, renderer, controllerManager, cameraSystem, trafficSystem, teleportTo, bridges, railOverpasses, stationPlatforms, concourse, freeways, highwayTraffic, get map() { return mapSystem; }, selectCamera: (id) => selectCamera(id, true), selectMode: (m) => selectMode(m) };
 
   const mapSystem = new NYCMapSystem({
     controllerManager,
@@ -1763,6 +1766,7 @@ async function initApp() {
     interiors?.postCamera(cameraSystem.camera); // (and in the bar, the camera stays inside it)
     casino?.postCamera(cameraSystem.camera);
     penthouse?.postCamera(cameraSystem.camera);
+    if (cameraSystem.getActivePreset().category === 'follow' && controllerManager.activeMode === 'person') concourse?.postCamera(cameraSystem.camera, controllerManager.entities.person.position, cameraSystem.currentLookAt);
     streetDetails.signalClock.value = elapsed;
     trafficSystem.update(
       dt,
@@ -1802,7 +1806,8 @@ async function initApp() {
     artworks?.update(controllerManager.entities.person?.position, dt);
     stashes?.update(dt);
     musicBowl.update(dt, { night: lightingSystem.uNightFactor.value });
-    youngJackson.update(dt, { night: lightingSystem.uNightFactor.value, onFoot: controllerManager.activeMode === 'person', pos: controllerManager.entities.person?.position });
+    concourse?.update(dt, cameraSystem.camera.position);
+    youngJackson.update(dt, { cam: cameraSystem.camera.position, night: lightingSystem.uNightFactor.value, onFoot: controllerManager.activeMode === 'person', pos: controllerManager.entities.person?.position });
     mapSystem.update();
     helipad?.update(dt);
     if (missionSystem) missionSystem.update(dt, elapsed);
