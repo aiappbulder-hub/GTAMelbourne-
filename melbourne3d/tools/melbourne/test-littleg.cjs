@@ -10,9 +10,9 @@ const { chromium } = require('playwright'); const OUT = process.env.OUT || '/tmp
   const until = (f, a, ms = 60000) => p.waitForFunction(f, a, { timeout: ms, polling: 100 }).then(() => true, () => false);
   await p.goto(`http://localhost:${process.env.PORT || 8765}/melbourne3d/index.html?webgl&quality=low&nogovern&nointro&nofilm&story`);
   await p.waitForFunction(() => window.__city && __city.gameplay && __city.cast?.ready && document.elementFromPoint(360, 200)?.tagName === 'CANVAS', null, { timeout: 200000 });
-  const before = await p.evaluate(() => { __city.refreshJobs?.(); const r = [...document.querySelectorAll('.job-row')].pop(); return { pr: __city.missions.progress, text: r?.textContent, off: r?.disabled }; });
+  const before = await p.evaluate(() => { __city.refreshJobs?.(); const r = [...document.querySelectorAll('.job-row')].find((q) => /\d\. Little G/.test(q.textContent)); return { pr: __city.missions.progress, text: r?.textContent, off: r?.disabled }; });
   ok(/Little G/.test(before.text) && !before.off, `playable from the Jobs list on a new save: ${before.text}`);
-  await p.evaluate(() => [...document.querySelectorAll('.job-row')].pop().click());
+  await p.evaluate(() => [...document.querySelectorAll('.job-row')].find((q) => /\d\. Little G/.test(q.textContent)).click());
   ok(await until(() => __city.westgate.on, null, 60000), 'the drive starts');
   ok(await until(() => { const d = __city.westgate.debug(); return d.g && d.you; }), 'both of them are in the car');
   ok(await p.evaluate(() => { let c = 0; __city.cast.actor('cut_Little G').root.traverse((o) => { if (o.name === 'Curls') c++; }); return c === 1; }), 'Little G has his curls');
