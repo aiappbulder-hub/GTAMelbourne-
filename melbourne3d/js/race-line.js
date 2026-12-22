@@ -12,6 +12,8 @@
 //     middle may go (`mid`: beyond it is the oncoming side), and `gl`..`gr` the kerbs a gate stands between.
 //
 // Lateral offsets are metres to the RIGHT of the way the line runs, as in js/road-network.js (right = (-dz, dx)).
+import { polygonContains, polygonBoxOverlaps } from './building-collision.js';
+
 export const LINE_STEP = 2;
 export const CAR_HALF_W = 0.95, CAR_HALF_L = 2.3;
 const REACH = 17; // how far across a road is measured from its centreline
@@ -19,6 +21,61 @@ const RAY = 0.5;
 const ROOM = CAR_HALF_W + 0.55; // the line's middle to anything solid
 const EDGE = CAR_HALF_W + 0.25; // how close to the kerb a racing car may put its middle
 const OPENING = 13; // stations (26 m): a side street's mouth is no wider than this
+
+/**
+ * What is solid on the ground: the kerb islands (blocks: js/melbourne-config.js BLOCKS) and every collider a car would hit
+ * (colliders(x, z, r) -> list) at street level (ground(x, z)). Returns solids(x, z, r) -> hit(px, pz), with hit.box(x, z,
+ * heading, halfW, halfL): 0 clear, 1 a kerb island, 2 a building or the like.
+ */
+export function createSolids({ blocks, colliders, ground }) {
+  const CELL = 64, cells = new Map();
+  for (const b of blocks) {
+    const o = { minX: b.minX, maxX: b.maxX, minZ: b.minZ, maxZ: b.maxZ, poly: { outer: b.poly, holes: [] }, kerb: true };
+    for (let i = Math.floor(b.minX / CELL); i <= Math.floor(b.maxX / CELL); i++) for (let j = Math.floor(b.minZ / CELL); j <= Math.floor(b.maxZ / CELL); j++) {
+      const k = i * 100003 + j;
+      (cells.get(k) || cells.set(k, []).get(k)).push(o);
+    }
+  }
+  const made = new WeakMap();
+  const outline = (c) => { // a collider's footprint: its outline, its turned box or its bounds
+    let p = made.get(c);
+    if (p) return p;
+    const o = c.obb;
+    if (c.polygon) p = c.polygon;
+    else {
+      const at = o ? (u, v) => ({ x: o.cx + u * o.hx * o.cs + v * o.hz * o.sn, z: o.cz - u * o.hx * o.sn + v * o.hz * o.cs })
+        : (u, v) => ({ x: u < 0 ? c.minX : c.maxX, z: v < 0 ? c.minZ : c.maxZ });
+      p = { outer: [at(-1, -1), at(1, -1), at(1, 1), at(-1, 1)], holes: [] };
+    }
+    made.set(c, p);
+    return p;
+  };
+  return (x, z, r) => {
+    const list = [], reach = (o) => o.minX < x + r && o.maxX > x - r && o.minZ < z + r && o.maxZ > z - r;
+    for (let i = Math.floor((x - r) / CELL); i <= Math.floor((x + r) / CELL); i++) for (let j = Math.floor((z - r) / CELL); j <= Math.floor((z + r) / CELL); j++) {
+      for (const o of cells.get(i * 100003 + j) || []) if (reach(o) && !list.includes(o)) list.push(o);
+    }
+    for (const c of colliders(x, z, r)) {
+      if (!reach(c)) continue;
+      const g = ground(Math.max(c.minX, Math.min(c.maxX, x)), Math.max(c.minZ, Math.min(c.maxZ, z)));
+      if ((c.minY ?? 0) > g + 1.6 || c.maxY < g + 0.35) continue; // (a bridge or a freeway overhead, a tunnel below)
+      list.push({ minX: c.minX, maxX: c.maxX, minZ: c.minZ, maxZ: c.maxZ, poly: outline(c), kerb: false });
+    }
+    const hit = (px, pz) => {
+      for (const o of list) if (px > o.minX && px < o.maxX && pz > o.minZ && pz < o.maxZ && polygonContains(o.poly, px, pz)) return true;
+      return false;
+    };
+    hit.box = (px, pz, h, hw, hl) => {
+      let k = 0;
+      for (const o of list) {
+        if (px + 3 < o.minX || px - 3 > o.maxX || pz + 3 < o.minZ || pz - 3 > o.maxZ || (k && o.kerb)) continue;
+        if (polygonBoxOverlaps(o.poly, px, pz, hw, hl, Math.cos(h), Math.sin(h))) { if (!o.kerb) return 2; k = 1; }
+      }
+      return k;
+    };
+    return hit;
+  };
+}
 
 // Is there a street the other way on the same roadway? (x, z, unit way, left edge, right edge) -> boolean. The city's wide
 // roads are two one-way centrelines, side by side on one strip of asphalt or either side of a median.
@@ -189,7 +246,9 @@ export async function buildRaceLine(anchors, { gps, solids, rest = null }) {
         if (!check) continue;
         const hit = p.hit || (p.hit = solids(p.x, p.z, 8));
         let px = 0, pz = 0;
-        for (const r of [0.7, ROOM]) for (const [ux, uz] of DIRS) if (hit(p.x + ux * r, p.z + uz * r)) { px -= ux; pz -= uz; }
+        // (more room in a bend: the back of the car cuts in)
+        const bend = Math.hypot(a2.x + b2.x - 2 * p.x, a2.z + b2.z - 2 * p.z) / 16; // 1 / radius
+        for (const r of [0.7, ROOM + Math.min(0.7, bend * 8)]) for (const [ux, uz] of DIRS) if (hit(p.x + ux * r, p.z + uz * r)) { px -= ux; pz -= uz; }
         const l = Math.hypot(px, pz);
         if (l > 0.01) { p.x += (px / l) * 0.35; p.z += (pz / l) * 0.35; }
       }
@@ -221,7 +280,8 @@ export async function buildRaceLine(anchors, { gps, solids, rest = null }) {
     gl[i] = -l[i]; gr[i] = r[i];
     const c = Math.max(...[-6, -3, 0, 3, 6].map((k) => Math.abs(curv[qi(i + k)])));
     const most = c > 0.045 ? 2.4 : c > 0.02 ? 3.6 : 99;
-    lo[i] = Math.max(-most, Math.min(0, gl[i] + EDGE)); hi[i] = Math.min(most, Math.max(0, gr[i] - EDGE));
+    const more = Math.min(0.6, c * 7);
+    lo[i] = Math.max(-most, Math.min(0, gl[i] + EDGE + more)); hi[i] = Math.min(most, Math.max(0, gr[i] - EDGE - more));
     mid[i] = md[i];
   }
   // the bounds come in no faster than a car can follow them

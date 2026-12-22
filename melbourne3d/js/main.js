@@ -1787,6 +1787,7 @@ async function initApp() {
       if (tail) ext.push(tail);
       if (wanted) for (const bx of wanted.boxes()) if (bx.key) ext.push(bx);
       { const rb = rival?.box(); if (rb) ext.push(rb); }
+      if (streetRace?.racing) ext.push(...streetRace.boxes()); // (street racers: the traffic stops for them)
       trafficSystem.setExternals(ext);
     }
     if (!document.hidden && now >= nextPlayerSave) {
