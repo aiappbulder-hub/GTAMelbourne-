@@ -108,7 +108,7 @@ function draw(B, base, ground) {
   const plate = (tc, half, y0, y1, o, key) => { const F = front(...pt(tc + half, -o), ...pt(tc - half, -o)); B.block('metal', F, -0.25, F.L + 0.25, y0 - 0.25, y1 + 0.25, -0.5, -0.06, 0x12233f, 'flrtb'); B.poly('sign', [F.P(0, y0), F.P(F.L, y0), F.P(F.L, y1), F.P(0, y1)], F.n, 0xffffff, uvOf(SH[key])); };
   const S = Math.PI / 2, st = (Math.PI * 2) / N;
   for (const c of [S, -S]) plate(c, st * 1.35, L2 + 0.4, L3 - 0.5, 2.5, 'mcg');
-  for (const [c, k] of [[S + st * 4.2, 'full'], [S - st * 4.2, 'full'], [0, 'mcg'], [Math.PI, 'mcg'], [Math.PI * 0.75, 'blade'], [Math.PI * 0.25, 'blade']]) plate(c, k === 'full' ? st * 2.4 : st * 1.35, k === 'full' ? L2 + 1.6 : L2 + 0.4, k === 'full' ? L2 + 4 : L3 - 0.5, 2.5, k);
+  for (const [c, k] of [[S + st * 4.2, 'full'], [S - st * 4.2, 'full'], [0, 'mcg'], [Math.PI, 'mcg'], [Math.PI * 0.75, 'blade'], [Math.PI * 0.25, 'blade']]) plate(c, k === 'full' ? st * 2.4 : st * 1.35, k === 'full' ? L2 + 1.6 : L2 + 0.4, k === 'full' ? L2 + 4 : L3 - 0.5, k === 'full' ? 3.7 : 2.6, k);
   for (const c of [0.62, Math.PI + 0.62]) { // (backs to the stands, faces to the grass)
     const F = front(...pt(c - 0.13, 19), ...pt(c + 0.13, 19)); B.block('metal', F, -0.6, F.L + 0.6, 27.6, 38.6, -0.9, -0.05, DARK, 'flrtbk'); B.poly('sign', [F.P(0, 28.1), F.P(F.L, 28.1), F.P(F.L, 38.1), F.P(0, 38.1)], F.n, 0xffffff, uvOf(SH.board)); }
   // the light towers: a tapering mast from a plinth on the ground, a ladder of lamps on its head leaning to the grass

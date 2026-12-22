@@ -64,8 +64,10 @@ export function kitMaterials() {
   seats.emissiveNode = vertexColor().rgb.mul(uNight.mul(0.22)); // (under the lights)
   const stone = std({ map: ashlarTex(), roughness: 0.88 });
   stone.emissiveNode = vertexColor().rgb.mul(vec3(1.0, 0.78, 0.5)).mul(uNight.mul(0.075)); // (floodlit after dark)
+  const concrete = std({ map: concreteTex(), roughness: 0.9 });
+  concrete.emissiveNode = vertexColor().rgb.mul(vec3(1.0, 0.86, 0.68)).mul(uNight.mul(0.05));
   mats = {
-    stone, concrete: std({ map: concreteTex(), roughness: 0.9 }), seats,
+    stone, concrete, seats,
     paint: std({ roughness: 0.75 }), metal: std({ roughness: 0.42, metalness: 0.5 }), glass, lamp
   };
   for (const [k, m] of Object.entries(mats)) m.name = `kit_${k}`;

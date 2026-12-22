@@ -62,7 +62,7 @@ const overWall = (F, lo, hi, shift, fn) => { for (let X = -shift[0]; X < F.L; X 
 
 function cladWall(B, F, lo, ta, tb, mix, rnd, shift) {
   const hi = Math.max(ta, tb), sum = mix[0] + mix[1] + mix[2], lift = (q, o) => q.map((p) => F.P(p[0], p[1], o));
-  B.poly('paint', lift([[0, lo], [F.L, lo], [F.L, tb], [0, ta]], 0), F.n, 0x3a3733);
+  B.poly('paint', lift([[0, lo], [F.L, lo], [F.L, tb], [0, ta]], 0), F.n, 0x7d7465);
   overWall(F, lo, hi, shift, (t) => {
     const c = [(t[0][0] + t[1][0] + t[2][0]) / 3, (t[0][1] + t[1][1] + t[2][1]) / 3];
     // the stuffs drift across the wall in patches, as they do on the real one

@@ -7,13 +7,13 @@ const PORT = process.env.PORT || 8791, OUT = process.env.OUT || '.', only = proc
 const VIEWS = [ // name, x, z, heading, mode, night too
   ['mcg', 1229, 1100, 3.14, 'person', 1], ['mcg_gate', 1229, 1068, 3.14, 'person'], ['mcg_in', 1229, 1022, 3.14, 'person', 1],
   ['fedsq', 60, 310, 1.57, 'person', 1], ['fedsq_street', 9, 300, 1.57, 'person', 1], ['fedsq_place', 125, 263, 0, 'person'],
-  ['marvel', -1618, -370, 3.14, 'person', 1], ['marvel_east', -1462, -450, -1.57, 'person'],
+  ['marvel', -1592, -258, 3.0, 'person', 1], ['marvel_east', -1462, -450, -1.57, 'person'],
   ['townhall', -5, -43, 1.57, 'person', 1], ['townhall_porch', 14, -56, 0, 'person'],
   ['crown', -872, 494, 0.24, 'person', 1], ['crown_far', -878, 474, 0.24, 'person'], ['eureka', -381, 562, 0, 'person', 1], ['eureka_car', -381, 562, 3.14, 'car'],
   ['stpauls', -5, 160, 1.57, 'person', 1], ['stpauls_front', 20, 232, 2.6, 'person'], ['stkpier', -1802, 5192, -1.72, 'person', 1], ['stkpier_end', -1871, 5160, 3.14, 'person']
 ].filter((v) => !only || only.includes(v[0]));
 // straight lines a person (0.4 m) must be able to walk
-const PATHS = { 'MCG gate 1': [[1229, 1085], [1229, 1000]], 'Town Hall porch, along': [[14, -58], [14, -28]], 'Town Hall porch, in': [[8, -42.8], [17.2, -42.8]], 'Fed Square plaza': [[24, 325], [84, 300]], 'Fed Square place': [[125, 247], [125, 270]], 'Crown doors': [[-874, 488], [-871.4, 499]], 'Eureka doors': [[-381.2, 560], [-381.2, 573.5]], 'the pier': [[-1846, 5181], [-1870, 5164]] };
+const PATHS = { 'MCG gate 1': [[1229, 1085], [1229, 1000]], 'Town Hall porch, along': [[12.4, -58], [12.4, -28]], 'Town Hall porch, in': [[8, -42.8], [17.2, -42.8]], 'Fed Square plaza': [[24, 325], [84, 300]], 'Fed Square place': [[125, 247], [125, 270]], 'Crown doors': [[-874, 488], [-871.4, 499]], 'Eureka doors': [[-381.2, 560], [-381.2, 573.5]], 'the pier': [[-1846, 5181], [-1870, 5164]] };
 (async () => {
   const t0 = Date.now(), b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] }), p = await b.newPage({ viewport: { width: 720, height: 405 } }), errs = new Set();
   p.on('pageerror', (e) => errs.add(e.message.slice(0, 300))); p.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errs.add(m.text().slice(0, 300)); });

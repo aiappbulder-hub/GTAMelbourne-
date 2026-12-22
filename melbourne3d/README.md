@@ -126,6 +126,13 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
     `mapSystem.updateBlip('snake', { x: car.position.x, z: car.position.z })`, and `mapSystem.removeBlip('snake')`.
     The GPS route and its waypoint stay `map.waypoint = { x, z, name }` (js/gps.js).
 - **Flinders Street Station's hall** (`js/flinders-concourse.js`): up the steps, through the arch under the clocks into the hall (ticket gates, departure boards, coffee window, travellers), and out by the Flinders St door or down the passage to the platforms. The openings are cut in the model by `tools/fss/build_fss.py`; the numbers there and in the module must match. Check: `tools/melbourne/test-fss-arch.cjs`.
+- **Landmarks in code** (`js/landmark-kit.js`: walls with openings, mouldings, beams, lathes, merged to a mesh per material, near and
+  far levels; `uNight` lights the windows, lamps and signs): the **MCG** (`js/mcg.js`: 96 bays, three tiers, six light towers, eight
+  gates open right through to the grass), **Federation Square** (`js/fed-square.js`: pinwheel cladding in real pieces, atrium, shards, plaza, big
+  screen), the **Town Hall** (`js/town-hall.js`: the porch over the Swanston St footpath is open; `openTownHall()` swaps its block for
+  piers once the streets are laid), **St Paul's** (`js/st-pauls.js`), **Marvel Stadium**'s concourse and gates round the Forma bowl
+  (`js/marvel-fronts.js`), the doors of **Crown** and **Eureka** and Crown's shopfronts (`js/grand-entrances.js`) and **St Kilda Pier's pavilion**
+  (`js/pier-pavilion.js`). Check: `tools/melbourne/test-landmarks.cjs` (pictures day and night, draw calls, ways in kept open).
 - **Young & Jackson** (`js/young-jackson.js`): modelled in code, relief and all; a plain block beyond 170 m. Everything outside stands on the footpath's own height.
 - **People who belong to a place** (`js/placed-people.js`): the crowd's own figures, standing, talking or walking a round, their feet always on a given ground function. `tools/melbourne/test-floating-people.cjs` measures every kind of person against the surface drawn under them; give new ones a `userData.people` list.
 - **Flinders Street Station and the rail yards**: the station (`tools/fss/`: `paint_textures.py`, then `build_fss.py`, which refuses to export any two faces in one plane, then `gltfpack -c -kn -km -vp 16 -vt 14`), its walkable platforms between the tracks (`js/station-platforms.js`), and the yards from Queensbridge St to Richmond (`js/rail-yards.js`; where they are and how high the rails stand: `js/rail-yard-area.js`): ballast, sleepers, rails, gantries, wires, signals, stabled trains and the covered ends the lines run out of. Nothing there relies on `polygonOffset`: layers are kept apart in height so they can't flicker.
@@ -288,7 +295,7 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
   24 m podium on the same outline, with MELBOURNE CENTRAL on its Swanston and La Trobe St fronts, the glass cone over the
   atrium, 66 m to its apex, with its steel lattice and Coop's Shot Tower inside; the 211 m Melbourne Central tower in the
   north-west corner, dark glass between grey spandrels, a setback and a pyramid crown with lit edges and a mast; and the
-  station's entrance on Swanston St: a doorway under a glass canopy with MELBOURNE CENTRAL STATION and the blue sign); **Federation Square** (built but switched off for now, `off: true` in `js/forma-landmarks.js`, because its cladding still reads as noise from a distance; the old box model stands there meanwhile: its ten buildings on their OSM outlines: the leaning Western
+  station's entrance on Swanston St: a doorway under a glass canopy with MELBOURNE CENTRAL STATION and the blue sign); **Federation Square** (built but switched off for now, `off: true` in `js/forma-landmarks.js`, as is the Town Hall; `js/fed-square.js` and `js/town-hall.js` stand there instead: its ten buildings on their OSM outlines: the leaning Western
   Shard on the Flinders/Swanston corner, the second shard, ACMI, the glazed Atrium, the Ian Potter Centre, Deakin Edge
   and the south buildings, in the triangle-grid cladding of sandstone, zinc and glass, on an ochre-paved plaza draped over the
   ground, with the big screen on the plaza; the plaza is open to walk across and each building is its own collider).
@@ -647,8 +654,8 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
   `js/freeway-data.js`), leaving the median between them as land (the old single hole round both showed a dark void there, and
   a floor under it could not help); cutting wall ends that run out into the ground taper to the road, and the barrier at a
   ramp's loose foot at grade (CityLink near (-2650, -1650)) runs down to the deck instead of ending square.
-- **Landmarks** (`js/melbourne-landmarks.js`): the old game's models of Eureka, St Paul's,
-  the MCG, Parliament, the Exhibition Building, the Shrine, the Arts Centre spire, Rialto and Fed Square, sized to the
+- **Landmarks** (`js/melbourne-landmarks.js`): the old game's models of Eureka,
+  Parliament, the Exhibition Building, the Shrine, the Arts Centre spire and Rialto, sized to the
   real buildings. **Flinders Street Station** has its own model (`assets/landmarks/flinders-station.glb`, 0.7 MB) built on
   the real OSM footprint: the green dome over the corner entrance at Swanston St with the row of clocks under its arch,
   the clock tower, the Elizabeth St tower, the long arcaded Flinders St front with arched windows on three storeys, red

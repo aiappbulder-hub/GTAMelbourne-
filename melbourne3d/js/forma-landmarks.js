@@ -44,7 +44,7 @@ const DEFS = [
     { box: [-15.5, 15.5, -15.5, 15.5], top: 66 },
     { outer: [[-127.5, -8.3], [-98, 22.2], [-70.5, -4.3], [-70.5, -11.3], [-101.5, -40.8], [-127.5, -13.8]], top: 206 }] },
   { id: 'rla', site: 'Rod Laver Arena', file: 'rod-laver-arena', yaw: 0, ring: true, height: 30, replaces: [[777.9, 989.4]] },
-  // (off for now: the cladding still reads as noise at a distance; the old box model stands there instead, landmark-sizes.js)
+  // (off: js/fed-square.js stands there instead)
   { id: 'fedsq', off: true, site: 'Federation Square', file: 'federation-square', yaw: 0, ground: 'abs', deck: true, partsFile: 'federation-square.colliders.json',
     replaces: [[28, 261.5], [71.5, 264.25], [45.25, 358], [121.5, 366.75], [123, 280], [163.25, 298.25], [161.75, 337.5], [163, 365.75], [207, 314], [208.75, 395.5]] }
 ];
