@@ -233,10 +233,14 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
   walls and two islands, a few punters, and a cashier's cage under a neon sign. **F** at a table or machine opens its panel
   and you play for your own cash: blackjack (a 6-deck shoe reshuffled at 25% penetration; hit F, stand G, double D on the first two cards, split S once on a pair with split aces getting one card; 3 to 2, dealer stands on 17; both hands shown), roulette (single zero: 1-5 red, black, odd, even, zero at 35 to 1; 6-8 the dozens, 9 and 0 for 1-18 and 19-36, Q/W/E the columns at 2 to 1; N then type or pick a number for a straight-up bet at 35 to 1), baccarat (1-3: player, banker at 0.95, tie at 8 to 1) and the pokies (F spins). A Lucky Wheel stands by the cashier's cage: F spins it once a day (20 weighted segments, $250 to $10,000, and a rare car, the Centenario, parked outside Crown on the promenade; the last spin day is in the save). The rules are the engine-free `js/casino-rules.js` (`tools/melbourne/test-casino-rules.cjs`).
   Up/Down changes the bet ($10 to $5,000), Esc stands up. Test: `tools/melbourne/test-casino.cjs`.
-- **Robbable stores** (`js/shops.js`, table in `js/shops-data.js`): six fictional stores on real footpaths (Night Owl Convenience on Lygon St,
-  Smith St, Southbank Blvd and Errol St; Southbank Servo; Swan St Servo), each with a clerk in a green marker, a `$` blip on the radar and map.
-  Aim a gun at the clerk (on foot, in the marker): the bag fills over 4.5 s while you keep aiming (a bar), the silent alarm raises you to two
-  stars at once (`wanted.alarm`), then $300 to $1,200 drops. Lowering the gun drains the bag. Each till is empty for 5 minutes afterwards.
+- **Robbable stores** (`js/shops.js`, table in `js/shops-data.js`, the hold-up in `js/holdup.js`): six fictional stores (Night Owl Convenience on
+  Lygon St, Smith St, Southbank Blvd and Errol St; Southbank Servo; Swan St Servo), each a shopfront on a building's wall with a marker and a `$`
+  blip. **F** (controller: D-pad right; touch: tap the prompt) holds it up, inside one shared shop interior (`js/holdup-room.js`) placed high over
+  the store: a cut scene of about 12 s (Esc / Enter / A / Skip), with lines per kind of shop (`js/holdup-lines.js`), then the till. Hold the gun on
+  them (Space, Q, right mouse, LT or the button) to fill the bag; they may stall or plead (**E** / X shouts), trip the silent alarm or pull a bat
+  (shout, or wear it); **F** / B grabs what's there and goes. Riskier stores pay more ($300-700, $600-1,400, $1,100-2,600) and bring 2 or 3 stars
+  (one more with the alarm). Busted or shot before the heat is off: the takings are gone. The till then stays empty 4 to 7 minutes (grey marker
+  and tick on the map), and a tally counts shops robbed of six. Test: `tools/melbourne/test-robbery.cjs`.
 - **Southern Cross Firearms** (Spencer St x Roden St, `G` blip): F in the marker opens a panel (keys 1-5 or click) with the pistol, Uzi, shotgun, M4
   and rocket launcher at $150 to $4,000. A purchase deducts the cash and loads a full magazine (reserve ammo is unlimited, and every weapon is
   already unlocked, so this is the only thing a purchase does). Only weapons in `js/weapons.js` are stocked.

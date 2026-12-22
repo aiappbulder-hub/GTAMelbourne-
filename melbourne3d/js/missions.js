@@ -2087,7 +2087,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
      *  the page reloads into the intro */
     newGame() {
       try {
-        for (const k of [SAVE_KEY, SAVE_KEY_V1, 'gta-melbourne3d-till-v1', 'melbourne-player-state', 'gta-melbourne3d-intro-seen']) localStorage.removeItem(k);
+        for (const k of [SAVE_KEY, SAVE_KEY_V1, 'gta-melbourne3d-till-v1', 'gta-melbourne3d-robbed', 'melbourne-player-state', 'gta-melbourne3d-intro-seen']) localStorage.removeItem(k);
         sessionStorage.setItem(NEW_KEY, '1');
       } catch { /* storage unavailable */ }
       save = clean(null);

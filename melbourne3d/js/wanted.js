@@ -55,6 +55,7 @@ export function createWanted({ scene, controllerManager, trafficSystem, voices =
   let roadblocks = null; // js/roadblock.js
   let heli = null; // js/police-heli.js
   let bustScene = null; // js/bust-scene.js
+  const bustListeners = []; // (js/holdup.js: the takings are taken back)
   let police = null; // js/police.js: officers, siren, light bars
   let farT = 0, bustT = 0, label = '', labelT = 0, spawnWait = 0;
   // The state machine (js/wanted-machine.js, after Leonida): active / searching / responding, the search circle, evasion
@@ -278,6 +279,7 @@ export function createWanted({ scene, controllerManager, trafficSystem, voices =
     const fine = Math.min(3000, Math.max(money >= 100 ? 100 : 0, Math.round((money * 0.12) / 10) * 10));
     if (fine) missionSystem?.addMoney?.(-fine);
     reset();
+    for (const f of bustListeners) f();
     flash('BUSTED', 4);
     if (!bustScene) say(`BUSTED. The fine is $${fine.toLocaleString('en-AU')}. Behave yourself.`, 5);
     // the arrest cut scene (js/bust-scene.js): cuffs, the police car, the station. The fine is paid and the heat gone already.
@@ -398,6 +400,7 @@ export function createWanted({ scene, controllerManager, trafficSystem, voices =
     drop(u) { const i = units.indexOf(u); if (i >= 0) units.splice(i, 1); },
     /** Arrest: the same BUSTED as standing still beside a police car (officers on foot call it) */
     bust: busted,
+    onBust(f) { bustListeners.push(f); },
     /** Seconds since the player last fired a shot that counted as a crime */
     shotAge() { return clock - lastShot; },
     /** The route the player drove from the point nearest (x, z) on (within 30 m), or null: a unit that has left it can rejoin */
