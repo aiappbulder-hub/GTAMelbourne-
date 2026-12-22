@@ -71,8 +71,9 @@ const FIRSTS = { nan_brayden: 'dob', market_buyer: 'refund', brayden_end: 'contr
     const q = await p.evaluate((i) => __city.missions.jumpTo(i), idx[id]);
     await go(q.x + 4, q.z + 4, 'person');
     await p.waitForTimeout(500);
-    // (the drive behind Tess is 1.8 km: ten minutes at this frame rate, so here she takes a short route, sped up)
-    await p.evaluate((i) => { for (const st of __city.missions.missions[i].steps) if (st.lead?.id === 'TESS_RUN') Object.assign(st.lead, { id: 'LUNCH_CHASE', speed: 60 }); }, idx[id]);
+    // (the drive behind Tess is 1.8 km: ten minutes at this frame rate. Here she drives only its last stretch, the same array the
+    // game follows cut down in place, to the same kerb. The whole route was watched once by hand)
+    await p.evaluate(async () => { const { SIDE_ROUTES: R } = await import('./js/side-stories.js'); R.TESS_RUN.splice(0, R.TESS_RUN.length - 5); });
     await p.evaluate((i) => __city.missions.startNow(i), idx[id]);
   };
   const shots = new Set();
