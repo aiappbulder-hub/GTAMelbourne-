@@ -23,7 +23,7 @@ const { chromium } = require('playwright'); const PORT = process.env.PORT || 876
       const c = __city, C = c.controllerManager, { GEO } = await import('/melbourne3d/js/melbourne-geodata.js'); c.renderer.setAnimationLoop(null); c.selectMode('car');
       const line = (name) => { const q = GEO.roads.filter((r) => r[0] === name).map((r) => r[5]).sort((a, d) => len(d) - len(a))[0]; return Array.from({ length: q.length / 2 }, (_, i) => [q[i * 2], q[i * 2 + 1]]); };
       const len = (q) => { let s = 0; for (let i = 2; i < q.length; i += 2) s += Math.hypot(q[i] - q[i - 2], q[i + 1] - q[i - 1]); return s; };
-      const roads = ['LYGON STREET', 'COLLINS STREET', 'SPENCER STREET', 'VICTORIA STREET'].map((n) => [n, line(n), 17]);
+      const roads = ['LYGON STREET', 'COLLINS STREET', 'ALBERT STREET', 'VICTORIA STREET'].map((n) => [n, line(n), 17]);
       for (const wi of [5, 67, 91]) { const w = c.freeways.ways[wi]; roads.push([w.name + ' ' + wi, w.S.map((s) => [s.x + s.nx * 2, s.z + s.nz * 2, s.y]), 25]); }
       const car = C.entities.car, out = [];
       for (const [name, P, v] of roads) {

@@ -1537,9 +1537,9 @@ class ThirdPersonControllerManager {
       const kerbs = (fl + fr + bl + br) / 4, road = (tfl + tfr + tbl + tbr) / 4;
       c.kerbY = (c.kerbY ?? kerbs) + (kerbs - (c.kerbY ?? kerbs)) * k;
       const rise = road - (c._roadY ?? road);
-      if (Math.abs(rise) > 0.02 + 0.2 * Math.hypot(c.position.x - prevX, c.position.z - prevZ)) c._roadStep = Math.max(-1, Math.min(1, (c._roadStep || 0) - rise));
+      if (Math.abs(rise) > 0.02 + 0.2 * Math.hypot(c.position.x - (c._roadX ?? prevX), c.position.z - (c._roadZ ?? prevZ))) c._roadStep = Math.max(-1, Math.min(1, (c._roadStep || 0) - rise));
       c._roadStep = (c._roadStep || 0) * (1 - k);
-      c._roadY = road;
+      c._roadY = road; c._roadX = c.position.x; c._roadZ = c.position.z;
       c.rideY = road + c.kerbY + c._roadStep;
       // front up = nose up (negative x rotation); left (+x in the car's frame) up = positive z rotation
       c.kerbPitch = (c.kerbPitch || 0) + (-Math.atan2((fl + tfl + fr + tfr - bl - tbl - br - tbr) / 2, 2.6) - (c.kerbPitch || 0)) * k;
