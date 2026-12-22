@@ -3,7 +3,7 @@ import { WEAPON_BY_ID } from './weapons.js';
 import { SPECS } from './vehicle-specs.js';
 import { SHOP_TUNING as T, SHOPS, GUN_PRICES, TRAFFIC_VALUE, SPRAY_COLOURS, valueFromSpec } from './shops-data.js';
 import { createHoldup } from './holdup.js';
-import { makeFront } from './holdup-room.js';
+import { makeFront, FRONT_OUT } from './holdup-room.js';
 
 // Shops and money (docs/LEONIDA-REVIEW.md step 1; ideas from Leonida, MIT, see CREDITS.md). Four kinds of place, each a
 // marker on the street with a blip on the radar and the full map (js/shops-data.js is the table):
@@ -192,7 +192,7 @@ body.sh-here .gp-prompt { display: none; }
         if (s.kind === 'store') { const c = s.cool > 0 ? 0x8a8a8a : KIND.store.color; s.ring.userData.ring.material.color.setHex(c); s.ring.userData.beam.material.color.setHex(c); }
       }
       if (s.door) {
-        if (near && !s.front) { s.front = makeFront(s); s.front.position.set(s.door.x + Math.sin(s.h) * 0.06, groundAt(s.x, s.z, 'person'), s.door.z + Math.cos(s.h) * 0.06); s.front.rotation.y = s.h; scene.add(s.front); }
+        if (near && !s.front) { s.front = makeFront(s); s.front.position.set(s.door.x + Math.sin(s.h) * FRONT_OUT, groundAt(s.x, s.z, 'person'), s.door.z + Math.cos(s.h) * FRONT_OUT); s.front.rotation.y = s.h; scene.add(s.front); }
         if (s.front) s.front.visible = near;
         if (d < 40) cast?.preload([s.model]);
       }

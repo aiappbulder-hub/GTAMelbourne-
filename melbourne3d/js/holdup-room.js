@@ -124,12 +124,18 @@ export function makeRoom() {
 }
 
 /** The shop's front, to stand against a wall: built facing +z (out), its middle at the foot of the wall */
+export const FRONT_OUT = 0.45;
+
 export function makeFront(shop) {
   const g = new THREE.Group(); g.name = `Shopfront_${shop.id}`;
   const servo = shop.style === 'servo';
   const solid = (w, h, d, color, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardNodeMaterial({ color, roughness: 0.75 })); m.position.set(x, y, z); g.add(m); return m; };
   const glow = (w, h, color, x, y, z) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicNodeMaterial({ color })); m.position.set(x, y, z); g.add(m); return m; };
-  solid(3.9, 3.0, 0.12, servo ? 0x5a1c1c : 0x17463a, 0, 1.5, 0.04);
+  // the shop's own shallow bay, standing out from the wall far enough to clear its piers and downpipes (js/shops.js puts
+  // its face FRONT_OUT m off the wall): panelled face, returns back to the wall, a capped parapet, and a skirt into the slope
+  solid(3.9, 3.0, FRONT_OUT + 0.3, servo ? 0x5a1c1c : 0x17463a, 0, 1.5, 0.1 - (FRONT_OUT + 0.3) / 2);
+  solid(4.06, 0.14, FRONT_OUT + 0.44, 0xd9d2c3, 0, 3.07, 0.14 - (FRONT_OUT + 0.3) / 2);
+  solid(3.9, 0.7, FRONT_OUT + 0.3, 0x3a3833, 0, -0.34, 0.1 - (FRONT_OUT + 0.3) / 2);
   glow(2.2, 1.55, 0xffdf9a, -0.6, 1.45, 0.11); // the lit window
   for (const [x, y, c] of [[-1.3, 1.0, 0xc0392b], [-0.9, 1.0, 0x2f7fd0], [-0.5, 1.0, 0xf2b01e], [-0.1, 1.0, 0x3c9b55], [0.2, 1.0, 0xc0392b], [-1.1, 1.55, 0x3c9b55], [-0.65, 1.55, 0xef7d2d], [-0.15, 1.55, 0x8a3fa0]]) solid(0.26, 0.3, 0.03, c, x, y, 0.13);
   solid(2.3, 0.06, 0.06, 0x23262b, -0.6, 1.33, 0.13);
