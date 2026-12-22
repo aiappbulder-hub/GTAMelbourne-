@@ -385,7 +385,7 @@ export function createFlindersConcourse({ scene, colliders, platforms = null }) 
     if (!cam) return;
     group.visible = Math.hypot(cam.x - station.position.x, cam.y - station.position.y, cam.z - station.position.z) < 530; // (as long as the near model with its open doors is up)
     const near = Math.hypot(cam.x - cx, cam.z - cz) < 60;
-    for (const l of pls) l.intensity = near ? 9 : 0;
+    for (const l of pls) l.intensity = near ? 24 : 0;
     if (group.visible) people.update(dt, cam);
   }
   // where the camera may be: in the hall, in a way through, or outdoors

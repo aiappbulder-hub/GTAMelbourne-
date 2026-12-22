@@ -420,7 +420,7 @@ export function buildYoungJackson(scene) {
     w(S, S.L + CUT, 0, 0); w(E, E.L + CUT, -CUT, 512); const u = [[0.5, 0.004], [0.5, 0.004], [0.5, 0.004], [0.5, 0.004]]; q.poly('far', [[x0, ROOF, z0], [x1, ROOF, z0], [x1, ROOF, z1], [x0, ROOF, z1]], [0, 1, 0], 0x8a8478, u); q.poly('far', [[x0, -3, z0], [x0, -3, z1], [x0, TOP, z1], [x0, TOP, z0]], [-1, 0, 0], 0xb07a5c, u); q.poly('far', [[x0, -3, z0], [x1, -3, z0], [x1, TOP, z0], [x0, TOP, z0]], [0, 0, -1], 0xb07a5c, u); q.box('far', x0, x1 + 2.9, 4.0, 4.3, z1, z1 + 2.9, 0x5f8a74, '+x-x+z+y-y'); q.box('far', x1, x1 + 2.9, 4.0, 4.3, z0, z1, 0x5f8a74, '+x-z+y-y');
     mats.far = std({ map: draw(false), emissiveMap: draw(true), emissive: 0xffffff, emissiveIntensity: 0.05, roughness: 0.9 }); const o = new THREE.Mesh(q.geometry('far'), mats.far); o.name = 'YoungJackson-far'; o.castShadow = true; far.add(o); far.visible = false; o.userData.nodump = true;
   }
-  const pls = [[x1 - 8, z1 + 1.6, 3.4], [x1 + 1.3, z1 + 1.3, 3.4], [x1 + 1.5, z1 - 9.5, 3.7], [x1 - 6, z1 - 5, ROOF + 2.6]].map(([x, z, y]) => { const l = new THREE.PointLight(0xffd49a, 0, 15, 1.4); l.position.set(x, y, z); near.add(l); return l; }); // under the verandah and over the roof deck
+  const pls = [[x1 - 8, z1 + 1.6, 3.4], [x1 - 18.5, z1 + 1.6, 3.6], [x1 + 1.3, z1 + 1.3, 3.4], [x1 + 1.5, z1 - 9.5, 3.7], [x1 - 6, z1 - 5, ROOF + 2.6]].map(([x, z, y]) => { const l = new THREE.PointLight(0xffd49a, 0, 15, 1.4); l.position.set(x, y, z); near.add(l); return l; }); // under the verandah and over the roof deck
 
   // ---- the drinkers: on the footpath, in the bar, up on the roof --------------------------------------------------------------------------------------
   const inBar = (x, z) => x < x1 && z < z1 && x > x0 && z > z0, floorOf = (up) => (x, z) => (up ? Y + D : inBar(x, z) ? Y + barFloor(x, z) : path(x, z));
@@ -450,7 +450,7 @@ export function buildYoungJackson(scene) {
       const k = Math.min(1, night * 1.6), mix = (a, b) => a + (b - a) * k;
       mats.sign.emissiveIntensity = mix(0.06, 0.95); mats.far.emissiveIntensity = mix(0.03, 1);
       mats.inside.color.setScalar(mix(0.72, 1.12)); mats.lamp.color.setScalar(mix(0.85, 2.2));
-      for (const l of pls) l.intensity = k * 14;
+      for (const l of pls) l.intensity = k * 24;
     }
     if (cam) {
       const isNear = Math.hypot(cam.x - cx, cam.z - cz) < FAR;
