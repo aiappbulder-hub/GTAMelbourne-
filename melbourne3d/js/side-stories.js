@@ -146,8 +146,7 @@ export const HOUSEMATE_JOBS = [
           { label: 'Tell Nan about the pan.', set: { nan_brayden: 'dob' }, reply: 'Since Easter. She will not sleep. She will burn the sheets.' },
           { label: 'Give him fifty bucks to go.', cost: 50, set: { nan_brayden: 'pay' }, reply: 'You are paying him. You are paying him to leave. I need to sit down.' },
           { label: 'Change her wifi password.', set: { nan_brayden: 'wifi' }, reply: 'Oh, that is dark. He will be gone by the ad break.' }
-        ] },
-        actors: [{ key: 's2_b', who: 'Brayden', at: NANBOX, off: [1.6, 1.0], face: 'player', anim: 'listen' }] },
+        ] } },
       { text: 'Get the tin to Nan at bingo on Lygon St, by Argyle Square, before the first call.', at: { place: 'ARGYLE_SQ' }, r: 16, car: true, time: 120, chatter: G,
         lines: [[3, G, 'If she misses the first game she does not talk to anyone till Sunday.']] }
     ]
@@ -193,8 +192,7 @@ export const HOUSEMATE_JOBS = [
           options: [
             { label: 'Here is your eighty. Hand it over.', cost: 80, set: { market_buyer: 'refund' }, reply: 'Cheers. Five stars. Would get chased again.' },
             { label: 'It is haunted. Ask him.', set: { market_buyer: 'haunted' }, reply: 'Haunted? I thought the load times were a bit much. Take it. Take it!' }
-          ] },
-        actors: [{ key: 's3_h', who: 'Hamish', at: YARDS, off: [1.6, 1.0], face: 'player', anim: 'listen' }] },
+          ] } },
       { text: 'Take the lot home: Little G\'s, Clarendon St at Whiteman St.', at: { place: 'CLAR_WHITE' }, r: 16, car: true, time: 170, chatter: G,
         lines: [[3, G, 'He listed the front door. Somebody has put a deposit on the front door.']] }
     ]
@@ -255,7 +253,7 @@ export const HOUSEMATE_JOBS = [
           { label: 'Nan takes him. Nan has rules.', set: { brayden_end: 'nan' }, reply: 'He has to be home by nine. He is thirty-one. It is beautiful.' },
           { label: 'Put him on the Geelong train.', cost: 40, set: { brayden_end: 'geelong' }, reply: 'He waved from the window. He owes the conductor money already.' }
         ] },
-        actors: [{ key: 's4_b', who: 'Brayden', at: G_HOME, off: [1.8, 1.2], face: 'player', anim: 'listen' }] },
+        actors: [{ key: 's4_g', who: G, near: 'player', anim: 'listen' }, { key: 's4_b', who: 'Brayden', at: G_HOME, off: [1.8, 1.2], face: 'player', anim: 'listen' }] },
       { text: 'Brayden has one last thing.', when: { brayden_end: 'contract' },
         talk: { who: 'Brayden', with: [G], at: G_HOME, lines: [
           ['Brayden', 'I washed the pan. It took an hour. I found a fork I thought was dead.'],

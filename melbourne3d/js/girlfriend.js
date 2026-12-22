@@ -7,7 +7,7 @@ const FITZ = { place: 'FITZROY_GREY', kerb: true };
 const CLOCKS = { place: 'FSS', kerb: true };
 const CAFE = { cafe: true, kerb: true };
 const PIER = { pier: true };
-const BEV = { x: -2016, z: 2344, kerb: true };
+const BEV = { x: -2022, z: 2342, kerb: true };
 const MALL = { place: 'MALL', kerb: true };
 const SWHARF = { x: -1157, z: 739, kerb: true };
 
@@ -42,8 +42,7 @@ export const GIRLFRIEND_JOBS = [
         options: [
           { label: 'I would like to see you again.', set: { tess_opener: 'honest' }, reply: 'Huh. Just said it. All right. Friday. Under the clocks. Do not be late, I will know.' },
           { label: 'Do you come here often?', set: { tess_opener: 'smooth' }, reply: 'Every eleven minutes. It is literally my job. Friday, under the clocks, and do better.' }
-        ] },
-        actors: [{ key: 'g1_t', who: T, at: FITZ, off: [1.6, 1.0], face: 'player', anim: 'listen' }] }
+        ] } }
     ]
   },
   {
@@ -84,7 +83,7 @@ export const GIRLFRIEND_JOBS = [
           { label: 'Tell her the truth. All of it, roughly.', set: { tess_truth: 'truth' }, reply: 'Roughly. Okay. Thank you for not saying "consultant". I will need a week.' },
           { label: 'Hospitality. I own a bar.', set: { tess_truth: 'lie' }, reply: 'A bar. Right. Bars famously get tailed by grey Comodos. Goodnight, Callum.' }
         ] },
-        actors: [{ key: 'g2_t', who: T, at: BEV, off: [1.6, 1.0], face: 'player', anim: 'listen' }] },
+        actors: [{ key: 'g2_t', who: T, near: 'player', anim: 'listen' }] },
       { text: 'She has one more thing.', when: { tess_truth: 'truth' },
         talk: { who: T, at: BEV, lines: [
           [T, 'Nobody has been straight with me on a first date before. Weird. I liked it.'],
@@ -137,8 +136,7 @@ export const GIRLFRIEND_JOBS = [
           { label: 'I run a bar in Flinders Lane.', set: { tess_family: 'bar' }, reply: 'Flinders Lane. Bad parking. Figures. I will come in and have one.' },
           { label: 'Logistics.', set: { tess_family: 'logistics' }, reply: 'Logistics. That is what my cousin said. He is in Barwon. Lovely bloke.' },
           { label: 'Right now I do your dishes.', set: { tess_family: 'washing' }, reply: 'Ha. All right. There is a lasagne tray from Christmas with your name on it.' }
-        ] },
-        actors: [{ key: 'g3_f', who: 'Frank', at: BEV, off: [1.6, 1.0], face: 'player', anim: 'listen' }] },
+        ] } },
       { text: 'Tess walks you out.', when: { tess_truth: 'truth' },
         talk: { who: T, at: BEV, lines: [
           [T, 'You told him nothing and he likes you. That is a skill. A worrying one.'],
@@ -194,8 +192,7 @@ export const GIRLFRIEND_JOBS = [
         options: [
           { label: 'Dinner Fridays. No dishes left soaking.', set: { tess_end: 'slow' }, reply: 'Fridays. You know what is on Friday? Rent. Do not tell Little G I said that.' },
           { label: 'Take a key to the bar. You run things better than me.', set: { tess_end: 'key' }, reply: 'A key. Good. First thing I am doing is moving the jukebox. It is in the wrong spot.' }
-        ] },
-        actors: [{ key: 'g4_t', who: T, at: SWHARF, off: [1.6, 1.0], face: 'player', anim: 'listen' }] }
+        ] } }
     ]
   }
 ];
