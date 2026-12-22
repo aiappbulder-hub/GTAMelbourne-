@@ -120,7 +120,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   // the hand-over: the next job (Laneway Hustle) is the pink marker, the Jobs list says so, replaying Low Tide keeps the progress,
   // and walking into the marker starts it
   const nxt = await p.evaluate(() => ({ line: document.querySelector('.job-progress')?.textContent, rows: [...document.querySelectorAll('.job-row')].slice(0, 3).map((r) => r.className.replace(/.*(job-\w+)$/, '$1')) }));
-  ok(/1 of 19 jobs done. Next: Laneway Hustle/.test(nxt.line) && nxt.rows.join() === 'job-done,job-next,job-locked', `Jobs list: done / next / locked ${JSON.stringify(nxt)}`);
+  ok(/1 of 26 jobs done. Next: Laneway Hustle/.test(nxt.line) && nxt.rows.join() === 'job-done,job-next,job-locked', `Jobs list: done / next / locked ${JSON.stringify(nxt)}`);
   await p.evaluate(() => { const q = __city.missions.jumpTo(0); __city.teleportTo(q.x + 40, q.z + 40, 0); });
   ok((await p.evaluate(() => __city.missions.progress)) === 1, 'replaying an old job from the list does not wind progress back');
   await p.evaluate(() => { __city.missions.jumpTo(1); const g = __city.missions.jumpTo(1); __city.teleportTo(g.x + 40, g.z + 40, 0); });

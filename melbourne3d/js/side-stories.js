@@ -164,7 +164,7 @@ export const HOUSEMATE_JOBS = [
     steps: [
       { text: 'Get to Smith St at Gertrude St before the beanbag leaves.', at: { place: 'SMITH_GERT' }, r: 16, car: true, time: 170, chatter: G,
         lines: [[3, G, 'It is not a good beanbag. It has a leak. It is MY leak.']] },
-      { text: 'Get out and take the beanbag back.', at: SMITH, r: 4, wait: 3, foot: true },
+      { text: 'Get out and take the beanbag back.', at: SMITH, r: 5.5, wait: 3, foot: true },
       { text: 'Deb has the beanbag.',
         talk: { who: 'Deb', with: [G], at: SMITH, lines: [
           ['Deb', 'I paid fifteen dollars for this. It is mostly beans.'],
@@ -172,14 +172,14 @@ export const HOUSEMATE_JOBS = [
           ['Deb', 'You can have them. They are leaving anyway.']] } },
       { text: 'Next: the plant, on the Bourke St Mall. Get there before it goes on a tram.', at: { place: 'MALL' }, r: 16, car: true, time: 150, keepTime: false, chatter: G,
         lines: [[4, G, 'His name is Terry. The plant. He has had one leaf since May.']] },
-      { text: 'Out you get. Rescue Terry the plant.', at: MALL, r: 4, wait: 3, foot: true, say: 'Little G: "Terry! Look at you. You\'ve got two leaves."' },
+      { text: 'Out you get. Rescue Terry the plant.', at: MALL, r: 5.5, wait: 3, foot: true, say: 'Little G: "Terry! Look at you. You\'ve got two leaves."' },
       { text: 'Hamish is at Queen Victoria Market with the PlayStation. Get over there.', at: { place: 'VIC_QUEEN' }, r: 20, car: true, time: 150,
         lead: { id: 'MARKET_UTE', hold: true, file: 'strainger', color: 0x2f5d8a },
         lines: [[3, G, 'If he sees me coming he will run. I have that effect on people with my stuff.']] },
       { text: 'Hamish has seen your face. He is off. Chase the blue ute!', lead: { id: 'MARKET_UTE', speed: 17, file: 'strainger', color: 0x2f5d8a, far: 210, farHold: 7, end: 40, catch: 9, lostText: 'Hamish got away with the PlayStation.' },
         lines: [[3, G, 'He is doing the speed limit. He is a criminal with manners.'], [20, G, 'My save game, bro. Seventy hours.'], [45, G, 'Dudley Street. Nobody escapes on Dudley Street.']],
         say: 'Little G: "He has pulled up. Get out. Be gentle. He is a Hamish."' },
-      { text: 'Get out and walk up to Hamish.', at: YARDS, r: 4, foot: true, lead: { id: 'MARKET_UTE', hold: true },
+      { text: 'Get out and walk up to Hamish.', at: YARDS, r: 5.5, foot: true, lead: { id: 'MARKET_UTE', hold: true },
         actors: [{ key: 's3_h', who: 'Hamish', at: YARDS, off: [1.6, 1.0], face: 'player', anim: 'nervous_idle' }] },
       { text: 'Hamish.', lead: { id: 'MARKET_UTE', hold: true },
         talk: { who: 'Hamish', with: [G], at: YARDS, lines: [
@@ -209,7 +209,7 @@ export const HOUSEMATE_JOBS = [
     steps: [
       { text: 'Get to the inspection on Sturt St, by Southbank Boulevard.', at: { place: 'STURT_SBB' }, r: 16, car: true, chatter: G,
         lines: [[2, G, 'If he says "great natural light", I will lose it. It faces a wall.']] },
-      { text: 'Walk up to the door.', at: FLAT, r: 4, foot: true,
+      { text: 'Walk up to the door.', at: FLAT, r: 5.5, foot: true,
         actors: [{ key: 's4_b', who: 'Brayden', at: FLAT, off: [2.2, 1.4], face: 'player', anim: 'talk' }] },
       { text: 'Brayden is giving the tour.',
         talk: { who: 'Brayden', with: [G], at: FLAT, lines: [
@@ -225,7 +225,7 @@ export const HOUSEMATE_JOBS = [
       { text: 'Chase the red hatch. He has the air fryer.', lead: { id: 'FRYER_RUN', speed: 15, file: 'barrina', color: 0xc23b3b, far: 200, farHold: 7, end: 40, catch: 9, lostText: 'Brayden got away. With the air fryer. Again.' },
         lines: [[3, G, 'He has put a seatbelt on it. The air fryer. Not himself.'], [18, G, 'He is indicating. Bro indicated on the way to rob me.']],
         say: 'Little G: "He has stalled it. Course he has. He never put petrol in anything."' },
-      { text: 'Get out. Walk up to him.', at: SOUTH, r: 4, foot: true, lead: { id: 'FRYER_RUN', hold: true },
+      { text: 'Get out. Walk up to him.', at: SOUTH, r: 5.5, foot: true, lead: { id: 'FRYER_RUN', hold: true },
         actors: [{ key: 's4_b', who: 'Brayden', at: SOUTH, off: [1.6, 1.0], face: 'player', anim: 'nervous_idle' }] },
       { text: 'Brayden.', when: { little_g: 'fryer' }, lead: { id: 'FRYER_RUN', hold: true },
         talk: { who: 'Brayden', with: [G], at: SOUTH, lines: [
@@ -245,7 +245,7 @@ export const HOUSEMATE_JOBS = [
         lines: [[2, G, 'I have got the fryer on my lap like a child. Drive!'], [26, G, 'If they ask, it is a medical air fryer.']] },
       { text: 'Get home: Clarendon St at Whiteman St.', at: { place: 'CLAR_WHITE' }, r: 16, car: true, chatter: G,
         lines: [[3, G, 'Brayden is in the boot. By choice. He says it is the first room he has had to himself.']] },
-      { text: 'Get out and walk to the door.', at: G_HOME, r: 4, foot: true,
+      { text: 'Get out and walk to the door.', at: G_HOME, r: 5.5, foot: true,
         actors: [{ key: 's4_g', who: G, near: 'player', anim: 'idle' }] },
       { text: 'Little G has the air fryer, Brayden has nowhere to live.', choice: { who: G, text: "Okay, final answer. What do we do with him? Don't say anything with a roster unless you mean it.",
         options: [

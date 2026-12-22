@@ -1413,7 +1413,10 @@ async function initApp() {
     });
     const refreshJobs = () => {
       const pr = missionSystem.progress, total = rows.length;
-      const line = pr >= total ? `All ${total} jobs done` : `${pr} of ${total} jobs done. Next: ${rows[pr].m.name}`;
+      const isDone = (i) => i < pr || missionSystem.openState(i) === 'done'; // (side stories count too, whenever they are played)
+      const done = rows.filter((r) => isDone(r.i)).length;
+      const next = pr < total && !isDone(pr) ? rows[pr] : rows.find((r) => !isDone(r.i) && missionSystem.openState(r.i) !== 'locked');
+      const line = done >= total ? `All ${total} jobs done` : `${done} of ${total} jobs done.${next ? ` Next: ${next.m.name}` : ''}`;
       if (prog.textContent !== line) prog.textContent = line;
       for (const { b, n, sub, m, i } of rows) {
         const side = missionSystem.openState(i);

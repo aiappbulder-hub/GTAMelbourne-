@@ -29,7 +29,7 @@ export const GIRLFRIEND_JOBS = [
         lines: [[2, T, 'Flat white. If it has foam art, I am sending it back.']] },
       { text: 'Get the coffee back to the tram before it goes cold.', at: { place: 'FITZROY_GREY' }, r: 16, car: true, time: 110,
         lines: [[3, T, 'You are holding it flat? Good. Most people drive like they are shaking it.']] },
-      { text: 'Get out and hand it over.', at: FITZ, r: 4, foot: true,
+      { text: 'Get out and hand it over.', at: FITZ, r: 5.5, foot: true,
         actors: [{ key: 'g1_t', who: T, at: FITZ, off: [1.6, 1.0], face: 'player', anim: 'wait' }] },
       { text: 'Tess.',
         talk: { who: T, at: FITZ, lines: [
@@ -77,7 +77,7 @@ export const GIRLFRIEND_JOBS = [
         lines: [[2, T, 'Left at the lights. No, your other left. I have driven this road nine hundred times.'], [22, T, 'You are doing great. You are doing terribly, but confidently.']] },
       { text: 'Take her home: Bridport St at Victoria Ave, Albert Park.', at: { x: -2016, z: 2344 }, r: 18, car: true, chatter: T,
         lines: [[3, T, 'So. When we stop, you are going to tell me what that was.']] },
-      { text: 'Walk her to the gate.', at: BEV, r: 4, foot: true, actors: [{ key: 'g2_t', who: T, near: 'player', anim: 'idle' }] },
+      { text: 'Walk her to the gate.', at: BEV, r: 5.5, foot: true, actors: [{ key: 'g2_t', who: T, near: 'player', anim: 'idle' }] },
       { text: 'Tess wants an answer.', choice: { who: T, text: "Grey car. Followed us. And you didn't even look surprised. So what do you actually do?",
         options: [
           { label: 'Tell her the truth. All of it, roughly.', set: { tess_truth: 'truth' }, reply: 'Roughly. Okay. Thank you for not saying "consultant". I will need a week.' },
@@ -106,10 +106,10 @@ export const GIRLFRIEND_JOBS = [
     steps: [
       { text: 'Get a cake from the South Melbourne shops, Clarendon St at Coventry St.', at: { x: -1102, z: 1436 }, r: 16, car: true, time: 130,
         lines: [[3, T, 'Not a mud cake. Mum has opinions about mud cake.']] },
-      { text: 'Get out and buy it. Stay in the marker.', at: { x: -1102, z: 1436 }, r: 4, wait: 3, foot: true },
+      { text: 'Get out and buy it. Stay in the marker.', at: { x: -1102, z: 1436 }, r: 5.5, wait: 3, foot: true },
       { text: 'Back to Bridport St before the roast is carved.', at: { x: -2016, z: 2344 }, r: 16, car: true, time: 130, chatter: T,
         lines: [[3, T, 'If Dad asks how we met, you parked badly. That is the whole story. Do not improve it.']] },
-      { text: 'Knock on the door.', at: BEV, r: 4, foot: true,
+      { text: 'Knock on the door.', at: BEV, r: 5.5, foot: true,
         actors: [{ key: 'g3_b', who: 'Bev', at: BEV, off: [1.6, 1.0], face: 'player', anim: 'wave' }] },
       { text: 'Bev and Frank.', when: { tess_truth: 'truth' },
         talk: { who: 'Bev', with: ['Frank', T], at: BEV, lines: [
@@ -172,7 +172,7 @@ export const GIRLFRIEND_JOBS = [
         lines: [[2, T, 'Do not go past Flinders Street, it is all tram stops and tourists.'], [20, T, 'Right at the next one. Now. Good. See, you listen.']] },
       { text: 'Meet Tess back at her ute, by Clarendon St at Whiteman St.', at: { x: -1157, z: 739 }, r: 18, car: true,
         lines: [[3, T, 'I counted it. Twice. You were short forty bucks. I am putting that down to you.']] },
-      { text: 'Get out. She is leaning on the bonnet.', at: SWHARF, r: 4, foot: true,
+      { text: 'Get out. She is leaning on the bonnet.', at: SWHARF, r: 5.5, foot: true,
         actors: [{ key: 'g4_t', who: T, at: SWHARF, off: [1.6, 1.0], face: 'player', anim: 'wait' }] },
       { text: 'Tess.', when: { tess_truth: 'truth' },
         talk: { who: T, at: SWHARF, lines: [
