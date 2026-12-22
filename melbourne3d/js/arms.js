@@ -77,8 +77,12 @@ export function handRig(a) {
         const toParent = (v) => v.clone().applyQuaternion(HB.q).applyQuaternion(qPi).normalize();
         const bindQ = new THREE.Quaternion();
         _m1.copy(P.m).invert().multiply(B.m).decompose(new THREE.Vector3(), bindQ, _s);
-        return { b, bindQ, axis: toParent(flexH), opp: oppH ? toParent(oppH) : null };
+        return { b, bindQ, axis: toParent(flexH), opp: oppH ? toParent(oppH) : null, fan: name === 'thumb' ? null : toParent(p) };
       });
+      if (segs[0] && name !== 'thumb' && chain[1]) { // how far this finger is fanned in the bind pose (rad about the palm's normal)
+        const d = local(chain[1]).sub(local(chain[0])), s = new THREE.Vector3().crossVectors(p, f);
+        segs[0].fan0 = Math.atan2(d.dot(s), d.dot(f));
+      }
       if (segs.every(Boolean)) fingers.push({ name, segs });
     }
     rig[side] = { hand, fore: hand.parent, upper: hand.parent.parent, f, t, p, fingers, len: 0 };
@@ -96,7 +100,7 @@ export const HAND_POSE = {
   wrap: { thumb: [-0.1, 0.1, 0.1], opp: 0.05, index: [1.15, 1.0, 0.3], middle: [1.2, 1.05, 0.3], ring: [1.25, 1.05, 0.3], pinky: [1.3, 1.05, 0.3] },
   fore: { thumb: [0.0, 0.15, 0.1], opp: 0.1, index: [1.0, 0.9, 0.35], middle: [1.1, 0.95, 0.35], ring: [1.15, 1.0, 0.35], pinky: [1.2, 1.0, 0.35] }
 };
-const _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion();
+const _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion(), FAN = { index: 1, middle: 0.2, ring: -0.6, pinky: -1.4 }, FAN_R = -1;
 /** One hand's fingers to a pose (HAND_POSE key or object) by w (0..1), over the clip's (which the mixer wrote this frame) */
 export function poseFingers(a, side, pose, w = 1) {
   const h = handRig(a)?.[side];
@@ -107,7 +111,10 @@ export function poseFingers(a, side, pose, w = 1) {
     if (!ang) continue;
     for (let i = 0; i < fg.segs.length; i++) {
       const s = fg.segs[i];
-      _qa.setFromAxisAngle(s.axis, ang[i] ?? 0).multiply(s.bindQ);
+      _qa.setFromAxisAngle(s.axis, ang[i] ?? 0);
+      // (a pose with a `spread`, js/hand-poses.js, lays the fingers side by side whatever the bind pose's fan, then fans them that much)
+      if (i === 0 && s.fan && P.spread !== undefined) _qa.multiply(_qb.setFromAxisAngle(s.fan, (P.spread + 0.025) * FAN[fg.name] * (side === 'R' ? FAN_R : -FAN_R) - (s.fan0 || 0)));
+      _qa.multiply(s.bindQ);
       if (i === 0 && s.opp) _qa.premultiply(_qb.setFromAxisAngle(s.opp, P.opp || 0));
       if (w >= 0.999) s.b.quaternion.copy(_qa); else s.b.quaternion.slerp(_qa, w);
     }
@@ -153,7 +160,7 @@ export function solveArm(a, side, T, pole, w = 1) {
 const _mw = new THREE.Matrix4(), _ml = new THREE.Matrix4(), _Fw = new THREE.Vector3(), _Tw = new THREE.Vector3(), _Pw = new THREE.Vector3();
 const _qh = new THREE.Quaternion(), _qf = new THREE.Quaternion(), _qt = new THREE.Quaternion(), _ax = new THREE.Vector3(), _qi = new THREE.Quaternion();
 /** The world rotation that puts a hand's fingers along F with the palm facing P (world directions) */
-function handWorldQuat(h, side, F, P, out) {
+export function handWorldQuat(h, side, F, P, out) {
   _Fw.copy(F).normalize();
   _Pw.copy(P).addScaledVector(_Fw, -P.dot(_Fw)).normalize();
   if (side === 'R') _Tw.crossVectors(_Fw, _Pw); else _Tw.crossVectors(_Pw, _Fw);
@@ -187,7 +194,7 @@ export function orientHand(a, side, F, P, w = 1, roll = 0.5) {
 /** Where the hand's wrist must be for the centre of what it holds (a grip, a fore-end) to sit at C, the hand turned as
  *  orientHand(F, P) would: C less the hand's own offset to its fist (along the fingers, and off the palm) */
 const _off = new THREE.Vector3();
-function wristFor(a, side, C, F, P, out, along = 0.78, off = 0.026) {
+export function wristFor(a, side, C, F, P, out, along = 0.78, off = 0.026) {
   const h = handRig(a)[side];
   if (!h.len) {
     const m = h.fingers.find((f) => f.name === 'middle');
