@@ -977,7 +977,7 @@ class PersonCrowd {
     this.updates = 0;
     const levels = Number.isFinite(farDistance) ? [1, 0] : [1];
     this.lods = levels.map((detail) => {
-      const pose = attributeArray(maxCount * STRIDE, 'vec4').toReadOnly();
+      const pose = attributeArray(maxCount * STRIDE, 'vec4').setPBO(true).toReadOnly(); // (PBO: WebGL, which has no storage buffers, reads the poses from a texture)
       const mesh = new THREE.Mesh(buildPersonGeometry(detail), createPersonMaterial(pose, detail));
       mesh.name = detail ? 'PeopleNear' : 'PeopleFar';
       mesh.count = 1; // one (degenerate) person until warm-up finishes, so the pipelines compile up front
@@ -1029,6 +1029,7 @@ class PersonCrowd {
       attr.clearUpdateRanges();
       attr.addUpdateRange(0, l.count * STRIDE * 4);
       attr.needsUpdate = true;
+      if (attr.pbo) attr.pbo.needsUpdate = true; // (WebGL reads the poses from a texture, which three.js uploads only once by itself)
     }
   }
 }

@@ -72,8 +72,9 @@ class MeshB:
         (x0, z0), (x1, z1) = p0, p1
         self.face([(x0, y0, z0), (x1, y0, z1), (x1, y1, z1), (x0, y1, z0)], [(u0, r1), (u1, r1), (u1, r0), (u0, r0)])
 
-    def wall(self, p0, p1, y0, y1, strip, inside, m0=None, m1=None, variants=6, start=0, bay=BAYW, u_off=0):
-        """A wall split into whole bays of the strip. inside: a plan point inside the building (fixes the winding).
+    def wall(self, p0, p1, y0, y1, strip, inside, m0=None, m1=None, variants=6, start=0, bay=BAYW, u_off=0, holes=()):
+        """A wall split into whole bays of the strip, with openings left in it (holes: [(s0, s1, y0, y1)] in metres along
+        p0 -> p1 and up). inside: a plan point inside the building (fixes the winding).
         m0..m1: the strip's metres (from its bottom) shown between y0..y1 (default: 0..y1-y0)."""
         (x0, z0), (x1, z1) = p0, p1
         # outward normal of p0->p1 must point away from inside
@@ -86,7 +87,7 @@ class MeshB:
         if y0 == 0:
             # a stone skirt 6 m into the ground: the game lifts the model rigidly to the highest ground under it
             t0, t1 = SWATCH['stone']
-            self.oriented_quad(p0, p1, -SKIRT, 0.0, t0 + 2, t1 - 2, 1882, 2038, inside)
+            self.holed_quad(p0, p1, 0.0, L, L, -SKIRT, 0.0, t0 + 2, t1 - 2, 1882, 2038, inside, holes)
         n = max(1, round(L / bay))
         rt, rb = ROWS[strip]
         if m0 is None:
@@ -94,11 +95,27 @@ class MeshB:
         r_top, r_bot = rb - m1 * PX, rb - m0 * PX
         for k in range(n):
             a, b = k / n, (k + 1) / n
-            q0 = (lerp(x0, x1, a), lerp(z0, z1, a))
-            q1 = (lerp(x0, x1, b), lerp(z0, z1, b))
             v = (start + k) % variants
             u0, u1 = u_off + v * 256 + 0.5, u_off + (v + 1) * 256 - 0.5
-            self.oriented_quad(q0, q1, y0, y1, u0, u1, r_top, r_bot, inside)
+            self.holed_quad(p0, p1, a * L, b * L, L, y0, y1, u0, u1, r_top, r_bot, inside, holes)
+
+    def holed_quad(self, p0, p1, s0, s1, L, y0, y1, u0, u1, r_top, r_bot, inside, holes):
+        """the wall p0 -> p1 from s0 to s1 m along it and y0 to y1 up it, less the holes"""
+        S, Y = {s0, s1}, {y0, y1}
+        for (a, b, c, d) in holes:
+            if a < s1 and b > s0 and c < y1 and d > y0:
+                S |= {min(s1, max(s0, a)), min(s1, max(s0, b))}
+                Y |= {min(y1, max(y0, c)), min(y1, max(y0, d))}
+        S, Y = sorted(S), sorted(Y)
+        at = lambda s: (lerp(p0[0], p1[0], s / L), lerp(p0[1], p1[1], s / L))
+        for i in range(len(S) - 1):
+            for j in range(len(Y) - 1):
+                ms, my = (S[i] + S[i + 1]) / 2, (Y[j] + Y[j + 1]) / 2
+                if any(a < ms < b and c < my < d for (a, b, c, d) in holes):
+                    continue
+                f = lambda s: lerp(u0, u1, (s - s0) / (s1 - s0))
+                g = lambda y: lerp(r_bot, r_top, (y - y0) / (y1 - y0))
+                self.oriented_quad(at(S[i]), at(S[i + 1]), Y[j], Y[j + 1], f(S[i]), f(S[i + 1]), g(Y[j + 1]), g(Y[j]), inside)
 
     def oriented_quad(self, q0, q1, y0, y1, u0, u1, r_top, r_bot, inside):
         """vertical quad q0 -> q1 facing away from the plan point inside"""
@@ -403,6 +420,34 @@ def portal(mb, p0, p1, inside):
         mb.face(ring, uv)
         mb._fix(out)
     mb.proud(p0, p1, inside, c - 4.6 * k, c + 4.6 * k, 5.35, 5.6, 1.6, 'green')
+    # the wall itself, with the way in under the clocks left open and the great window set back 0.9 m inside its arch
+    # (the hall behind it, its floor, walls and doors' sides: js/flinders-concourse.js)
+    a0, a1, D = c - r * k, c + r * k, PORTAL_DEEP
+    U = lambda s: lerp(1536.5, 2047.5, s / L)
+    V = lambda y: lerp(714, 0, y / H_MAIN)
+    def pane(pts, o, toward=out):
+        mb.face([P(s, y, o) for (s, y) in pts], [(U(s), V(y)) for (s, y) in pts])
+        mb._fix(toward)
+    pane([(0, 0), (a0, 0), (a0, y0), (a0, H_MAIN), (0, H_MAIN)], 0)
+    pane([(a1, 0), (L, 0), (L, H_MAIN), (a1, H_MAIN), (a1, y0)], 0)
+    pane([(a0, PORTAL_H), (a1, PORTAL_H), (a1, 7.6), (a0, 7.6)], 0)
+    arc = [(c + r * k * math.cos(math.pi * i / n), y0 + r * math.sin(math.pi * i / n)) for i in range(n + 1)]
+    for i in range(n):
+        (sa, ya), (sb, yb) = arc[i], arc[i + 1]
+        pane([(sa, ya), (sb, yb), (sb, H_MAIN), (sa, H_MAIN)], 0)
+    pane([(a0, 7.6), (a1, 7.6)] + arc, -D)
+    for i in range(n):  # the arch's own soffit
+        (sa, ya), (sb, yb) = arc[i], arc[i + 1]
+        m = math.pi * (i + 0.5) / n
+        mb.face([P(sa, ya, 0), P(sb, yb, 0), P(sb, yb, -D), P(sa, ya, -D)], UV)
+        mb._fix(lambda q, d=(-ux * math.cos(m), uz * math.cos(m), -math.sin(m)): d)
+    for (s, sg) in ((a0, 1), (a1, -1)):  # its sides, over the clocks and beside the way in
+        for (ya, yb) in ((7.6, y0), (0.0, PORTAL_H)):
+            mb.face([P(s, ya, 0), P(s, yb, 0), P(s, yb, -D), P(s, ya, -D)], UV)
+            mb._fix(lambda q, g=sg: (g * ux, -g * uz, 0.0))
+    for (y, up) in ((7.6, 1.0), (PORTAL_H, -1.0)):
+        mb.face([P(a0, y, 0), P(a1, y, 0), P(a1, y, -D), P(a0, y, -D)], UV)
+        mb._fix(lambda q, g=up: (0.0, 0.0, g))
     # flagpoles on the parapet over the entrance
     for sgn in (-1, 1):
         q = P(c + sgn * 5.6, 0, -0.6)
@@ -411,6 +456,12 @@ def portal(mb, p0, p1, inside):
 
 
 SIDE = 1
+# the ways in (js/flinders-concourse.js has the same numbers): the great arch's opening under the clocks; the Flinders St
+# door, s0..s1 along the wall from (-40, 249) going west; and the passage out to the platforms in the west wall
+PORTAL_H, PORTAL_DEEP = 5.3, 0.9
+FLINDERS_DOOR = (9.65, 13.6, -1.6, 4.0)
+STEPS = (3.0, 15.17, 0.6, 0.33, 0.165)  # from..to along the wall, the landing's depth, a tread's depth, a riser's height
+PLATFORM_DOOR = (276.05, 279.6, -1.62, 1.9)  # (z0, z1, y0, y1)
 
 
 def awning(mb, x0, x1, off):
@@ -668,12 +719,13 @@ def build(lod):
         is_swan = abs(p0[0] + 22.5) < 0.01 and abs(p1[0] + 22.5) < 0.01  # Swanston St face
         if is_portal:
             # one portal panel, the full 21 m
-            mb.oriented_quad(p0, p1, 0, H_MAIN, 1536.5, 2047.5, 0, 714, inside)
             if lod == 0:
                 portal(mb, p0, p1, inside)
+            else:
+                mb.oriented_quad(p0, p1, 0, H_MAIN, 1536.5, 2047.5, 0, 714, inside)
             mb.oriented_quad(p0, p1, -SKIRT, 0.0, SWATCH['stone'][0] + 2, SWATCH['stone'][1] - 2, 1882, 2038, inside)
         elif is_front or is_swan:
-            mb.wall(p0, p1, 0, H_MAIN, 'A', inside, 0, 21, bay=BAYW if lod == 0 else L)
+            mb.wall(p0, p1, 0, H_MAIN, 'A', inside, 0, 21, bay=BAYW if lod == 0 else L, holes=[FLINDERS_DOOR] if lod == 0 and is_front and L > 20 else [])
             if lod == 0:
                 if L > 6:
                     mb.relief(p0, p1, inside)
@@ -681,7 +733,9 @@ def build(lod):
                     mb.proud(p0, p1, inside, 0.02, L - 0.02, y0, y1, o, 'cream')
         else:
             for (y0, y1) in ((0, 9), (9, 18)):
-                mb.wall(p0, p1, y0, y1, 'C', inside, 0, 9, variants=8, bay=BAYW if lod == 0 else L)
+                west = lod == 0 and p0[0] == p1[0] == -71.0
+                z0_, z1_, h0, h1 = PLATFORM_DOOR
+                mb.wall(p0, p1, y0, y1, 'C', inside, 0, 9, variants=8, bay=BAYW if lod == 0 else L, holes=[(z0_ - p0[1], z1_ - p0[1], h0, h1)] if west else [])
             mb.oriented_quad(p0, p1, 18, H_MAIN, s0 + 2, s1 - 2, 1882, 2038, inside)
     # flat roof of the pavilion (dark), the drum sits on it
     mb.flat(ring, H_MAIN, sw_uv('dark'), up=True)
@@ -757,10 +811,19 @@ def build(lod):
             tx, tz = dcx + (R + 3.4) * math.cos(a), dcz + (R + 3.4) * math.sin(a)
             mb.revolve(tx, tz, [(1.3, H_MAIN), (1.3, 26.0)], 8, (ROWS['B'][1] - 5 * PX, ROWS['B'][1]), (0, 256))
             mb.revolve(tx, tz, [(1.6, 26.0), (1.6, 26.5), (1.0, 27.8), (0.0, 29.6)], 8, ROWS['D'], (0, 256))
-        # entrance steps in front of the corner portal: a landing at the doors' sill (0.9 m) and eleven treads down to the
-        # footpath, which lies up to 1.2 m under the model's base there (js/station-platforms.js walks people up them)
-        for k in range(12):
-            mb.proud((-36.2, 250.4), (-23.3, 263.2), inside, 0.6 + 0.06 * k, 17.57 - 0.06 * k, -SKIRT + 0.1 * k, 0.9 - 0.19 * (11 - k), 0.9 + 0.36 * (11 - k), 'stone', bottom=False)
+        # entrance steps in front of the corner portal: a landing level with the hall's floor and 17 treads down to the
+        # footpath, which falls from 1.7 m under the model's base at the Flinders St end to 2.8 m at the Swanston St end
+        # (js/flinders-concourse.js walks people up them, by the same numbers)
+        q0, q1 = (-36.2, 250.4), (-23.3, 263.2)
+        s0_, s1_, land, run, rise = STEPS
+        for k in range(18):
+            mb.proud(q0, q1, inside, s0_ - 0.3 + 0.012 * k, s1_ + 0.3 - 0.012 * k, -SKIRT + 0.05 * k, -0.02 - rise * k, land + run * k, 'stone', bottom=False)
+            mb.proud(q0, q1, inside, s0_ + 0.02, s1_ - 0.02, -0.075 - rise * k, -0.055 - rise * k, land + run * k + 0.03, 'cream', top=False)
+        for (a, b) in ((s0_ - 0.62, s0_), (s1_, s1_ + 0.62)):  # the low walls beside them, falling in three, with a coping
+            for (o, h) in ((2.42, 0.55), (4.4, -0.45), (6.38, -1.42)):
+                j = 0.01 * o
+                mb.proud(q0, q1, inside, a + j, b - j, -SKIRT + 0.3 + j, h, o, 'stone', bottom=False)
+                mb.proud(q0, q1, inside, a - 0.05 + j, b + 0.05 - j, h, h + 0.12, o + 0.05, 'cream')
     return mb
 
 
