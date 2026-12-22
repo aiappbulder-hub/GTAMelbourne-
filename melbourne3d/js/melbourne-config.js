@@ -344,9 +344,10 @@ const NYC_LANDMARKS = [
   ['youngjackson', 'Young & Jackson', 'Young & Jackson', 'Young and Jackson'],
   ['musicbowl', 'Sidney Myer Music Bowl', 'Music Bowl', 'Sidney Myer Music Bowl'],
   ['star', 'Melbourne Star', 'Melbourne Star', 'Melbourne Star'],
-  ['policehq', 'Russell Street Police HQ', 'Police HQ', 'Russell Street Police HQ']
+  ['policehq', 'Russell Street Police HQ', 'Police HQ', 'Russell Street Police HQ'],
+  ['zoo', 'Melbourne Zoo', 'Zoo', 'Melbourne Zoo']
 ].map(([id, name, short, osm]) => {
-  const s = site(osm, id === 'musicbowl' ? { x: 390, z: 1006 } : id === 'policehq' ? { x: 261.5, z: -743 } : { x: 0, z: 0 }); // (the Bowl's lot is a park, js/music-bowl.js)
+  const s = site(osm, id === 'musicbowl' ? { x: 390, z: 1006 } : id === 'policehq' ? { x: 261.5, z: -743 } : id === 'zoo' ? { x: 0, z: -3522 } : { x: 0, z: 0 }); // (the Bowl's lot is a park, js/music-bowl.js)
   return { id, name, short, x: s.x, z: s.z, district: DISTRICT_NAMES[districtAt(s.x, s.z)] };
 });
 
@@ -354,6 +355,7 @@ const NYC_LANDMARKS = [
 const swan = avenueX('swanston'), eliz = avenueX('elizabeth'), spencer = avenueX('spencer'), spring = avenueX('spring');
 const zOf = (name) => (G.streets.find((s) => s.name === name) || G.little.find((s) => s.name === name) || { at: 0 }).at;
 const TELEPORT_LOCATIONS = {
+  zoo: { x: 10, z: -3502, heading: -2.703, name: 'Melbourne Zoo', sub: 'Parkville · drive straight in at the gate' }, // (square on to the gate, js/zoo-plan.js GATE)
   flinders: { x: swan + 3.6, z: zOf('Flinders Street') - 40, heading: 0, name: 'Flinders Street Station', sub: 'Swanston St · CBD' },
   bourke: { x: eliz + 3.6, z: zOf('Bourke Street') + 40, heading: Math.PI, name: 'Bourke Street', sub: 'Elizabeth St · CBD' },
   collins: { x: avenueX('william') + 40, z: zOf('Collins Street') + 3.6, heading: Math.PI * 0.5, name: 'Collins Street', sub: 'William St · CBD' },
@@ -364,7 +366,6 @@ const TELEPORT_LOCATIONS = {
   albertpark: { x: -1340.5, z: 2716.9, heading: Math.PI, name: 'Albert Park', sub: 'The Grand Prix pits · Aughtie Dr' },
   shrine: { x: -109.8, z: 1648.2, heading: 0, name: 'Shrine of Remembrance', sub: 'St Kilda Rd · Kings Domain' },
   crown: { x: -872.1, z: 494.2, heading: 0.24, name: 'Crown Casino', sub: 'The Southbank promenade · walk in at the doors' },
-  zoo: { x: 14, z: -3497, heading: Math.PI, name: 'Melbourne Zoo', sub: 'Royal Park · the main gate' },
   eureka: { x: -381.2, z: 562, heading: 0, name: 'Eureka Tower', sub: 'Riverside Quay · the lift to the penthouse' }
 };
 // Spawn on Swanston St between Collins and Bourke, facing south toward Flinders Street Station
