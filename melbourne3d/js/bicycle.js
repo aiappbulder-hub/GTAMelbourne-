@@ -302,7 +302,7 @@ function povCamera(b, cs) {
   const yaw = b.heading + cs.orbitYawOffset;
   b.mesh.updateWorldMatrix(true, true);
   b.leanPivot.localToWorld(_from.set(0, 1.56, -0.04));
-  const pitch = -0.4 - (cs.orbitPitchOffset - 0.09);
+  const pitch = -0.55 - (cs.orbitPitchOffset - 0.09);
   const cp = Math.cos(pitch);
   cs.currentPos.copy(_from);
   cs.currentLookAt.set(_from.x + Math.sin(yaw) * cp * 10, _from.y + Math.sin(pitch) * 10, _from.z + Math.cos(yaw) * cp * 10);
@@ -313,8 +313,8 @@ function povCamera(b, cs) {
   cam.up.set(0, 1, 0);
   cam.lookAt(cs.currentLookAt);
   cam.rotateZ(b.leanAngle * -0.35); // (a little of the lean in the view)
-  // (the near plane cuts away their own face and shoulders; the hands and bars are well beyond it)
-  if (cam.fov !== 78 || cam.near !== 0.3) { cam.fov = 78; cam.near = 0.3; cam.updateProjectionMatrix(); }
+  // (the near plane cuts away their own neck and shoulders, the head is shrunk out of the way; the arms are beyond it)
+  if (cam.fov !== 78 || cam.near !== 0.22) { cam.fov = 78; cam.near = 0.22; cam.updateProjectionMatrix(); }
   cam.updateMatrixWorld();
 }
 

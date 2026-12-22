@@ -28,6 +28,7 @@ function rigOf(a) {
 export function releaseBikeRider(a) {
   if (!a.bikeRig) return;
   for (const [b, q] of a.bikeRig.base) b.quaternion.copy(q);
+  a.bikeRig.head?.scale.setScalar(1);
   a.bikeRig = null;
   a.bikeLean = undefined;
 }
@@ -153,6 +154,7 @@ export function poseBikeRider(a, b, { pov = false } = {}) {
     for (const f of limb.fingers.slice(0, 4)) f.forEach((bone, k) => turnAbout(bone, X, [0.75, 1.05, 0.8][k]));
     thumb?.forEach((bone, k) => turnAbout(bone, X, [0.45, 0.35, 0.3][k]));
   }
+  rig.head.scale.setScalar(pov ? 0.05 : 1);
   a.group.updateMatrixWorld(true);
 
   // the helmet on their head
