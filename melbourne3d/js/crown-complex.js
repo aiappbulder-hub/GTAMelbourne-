@@ -9,6 +9,8 @@
 // { group, colliders } (the tower's collider, for helicopters).
 import * as THREE from 'three/webgpu';
 import { GEO } from './melbourne-geodata.js';
+import { terrainHeight } from './terrain.js';
+import { crownShopfronts } from './grand-entrances.js';
 
 const H = 26; // the podium's height
 
@@ -122,27 +124,9 @@ export function createCrownComplex({ scene }) {
     group.add(roof);
   }
 
-  // the shopfronts glow warm behind the glass (a lit strip inside the glass band, faces only towards the outside)
-  const glowPos = [], glowCol = [];
-  const warm = C(0xffcf8a);
-  for (const w of walls) {
-    if (w.L < 6) continue;
-    const ox = w.nx * (SKIN + 0.05), oz = w.nz * (SKIN + 0.05);
-    for (let s = 1.5; s + 4 < w.L; s += 6) {
-      const x0 = w.ax + w.ux * s + ox, z0 = w.az + w.uz * s + oz, x1 = x0 + w.ux * 4, z1 = z0 + w.uz * 4;
-      glowPos.push(x0, 2.2, z0, x1, 2.2, z1, x1, 7.2, z1, x0, 2.2, z0, x1, 7.2, z1, x0, 7.2, z0);
-      for (let i = 0; i < 6; i++) glowCol.push(warm.r * 0.75, warm.g * 0.6, warm.b * 0.4);
-    }
-  }
-  // (a basic material, one side: from inside the skin it can't be seen)
-  {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(glowPos, 3));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(glowCol, 3));
-    const m = new THREE.Mesh(g, new THREE.MeshBasicNodeMaterial({ vertexColors: true, side: THREE.DoubleSide }));
-    m.name = 'CrownShopfronts';
-    group.add(m);
-  }
+  // the shopfronts along the street and the river (js/grand-entrances.js), clear of the casino's own doors and the driveway's canopy
+  const shops = crownShopfronts(walls, SKIN, (x, z) => terrainHeight(x, z) + 0.22, (x, z) => Math.hypot(x + 870.5, z - 502) < 10.5);
+  group.add(shops.group);
 
   // ---- 2. the Whiteman St face: purple wash, a row of neon crowns, the red CROWN canopy -----------------------------
   const south = walls.filter((w) => w.nz > 0.55 && w.L > 25).sort((a, b) => b.L - a.L);

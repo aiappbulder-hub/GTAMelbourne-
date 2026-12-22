@@ -6,13 +6,13 @@
 //  - Before the job, Kaz and Mick sit at the front table chatting. In the cut scene the player sits with them; the
 //    camera opens wide on the street, then cuts between them over the listener's shoulder as each one talks (seated
 //    animations: talking with a shrug, listening, thinking, looking round).
-//  - The pier: a timber deck on piles with railings, walkable (controllerManager.extraGround), and the kiosk.
+//  - The pier: a timber deck on piles with railings, walkable (controllerManager.extraGround), to the pavilion (js/pier-pavilion.js).
 import * as THREE from 'three/webgpu';
+import { PIER_DECK_Y, onPavilion } from './pier-pavilion.js';
 import { ROADS, blockAt, ISLAND_BOUNDS } from './city-config.js';
 
 // St Kilda Pier's centreline, shore to the end, from OSM way 1032397305 (world metres)
-const PIER = [[-1458, 5246], [-1802, 5192], [-1828, 5187], [-1848, 5181], [-1866, 5170], [-1877, 5158]];
-const PIER_DECK_Y = 1.1;
+const PIER = [[-1458, 5246], [-1802, 5192], [-1828, 5187], [-1848, 5181], [-1866, 5170], [-1870.6, 5165]]; // (on to the pavilion's platform, js/pier-pavilion.js)
 const PIER_HALF = 3.2;
 export const PIER_END = { x: -1872, z: 5160 };
 // near the café strip of Acland Street, between Carlisle and Barkly Streets
@@ -56,25 +56,10 @@ export function createStKilda({ scene, cast, controllerManager }) {
       }
     }
   }
-  // the kiosk at the end: a little pavilion with a red roof
-  {
-    const [ex, ez] = PIER[PIER.length - 1];
-    const base = new THREE.Mesh(new THREE.BoxGeometry(12, 0.3, 12), timber);
-    base.position.set(ex - 3, PIER_DECK_Y - 0.15, ez - 2);
-    group.add(base);
-    const hut = new THREE.Mesh(new THREE.BoxGeometry(6, 3, 5), new THREE.MeshStandardNodeMaterial({ color: 0xf1ead8, roughness: 0.8 }));
-    hut.position.set(ex - 5, PIER_DECK_Y + 1.5, ez - 3);
-    hut.castShadow = true;
-    const roof = new THREE.Mesh(new THREE.ConeGeometry(4.8, 1.8, 4), new THREE.MeshStandardNodeMaterial({ color: 0xa8322a, roughness: 0.7 }));
-    roof.position.set(ex - 5, PIER_DECK_Y + 3.9, ez - 3);
-    roof.rotation.y = Math.PI / 4;
-    roof.castShadow = true;
-    group.add(hut, roof);
-  }
-  // walkable: the deck's height over the water (and over the kiosk's platform)
+  // walkable: the deck's height over the water (and the pavilion's platform)
   const onPier = (x, z) => {
-    const [ex, ez] = PIER[PIER.length - 1];
-    if (Math.abs(x - (ex - 3)) < 6 && Math.abs(z - (ez - 2)) < 6) return PIER_DECK_Y;
+    const at = onPavilion(x, z);
+    if (at !== null) return at;
     for (const s of segs) {
       const t = (x - s.ax) * s.ux + (z - s.az) * s.uz;
       if (t < -0.3 || t > s.L + 0.3) continue;

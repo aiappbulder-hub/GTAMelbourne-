@@ -16,6 +16,9 @@ import { LANDMARKS, IN_CODE, landmarkSite } from './landmark-sizes.js';
 import { buildMcg } from './mcg.js';
 import { buildFedSquare } from './fed-square.js';
 import { buildTownHall } from './town-hall.js';
+import { buildStPauls } from './st-pauls.js';
+import { buildPierPavilion } from './pier-pavilion.js';
+import { buildMarvelFronts } from './marvel-fronts.js';
 
 export async function buildMelbourneLandmarks(scene) {
   const group = new THREE.Group();
@@ -78,6 +81,9 @@ export async function buildMelbourneLandmarks(scene) {
   buildMcg(group, colliders); // js/mcg.js
   buildFedSquare(group, colliders); // js/fed-square.js
   buildTownHall(group, colliders); // js/town-hall.js
+  buildStPauls(group, colliders); // js/st-pauls.js
+  buildMarvelFronts(group, colliders); // js/marvel-fronts.js
+  buildPierPavilion(group, colliders); // js/pier-pavilion.js
   return { group, colliders };
 }
 

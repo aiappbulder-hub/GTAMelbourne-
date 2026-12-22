@@ -28,6 +28,7 @@ import { groundHooks, terrainHeight } from './terrain.js';
 import { freewayClearance } from './freeway-footprint.js';
 import { updateFormaLandmarks } from './forma-landmarks.js';
 import { updateLandmarkKit } from './landmark-kit.js';
+import { keepOutOfEureka } from './grand-entrances.js';
 import { openTownHall, townHallGround } from './town-hall.js';
 
 // Saved player positions, per city (the frames differ)
@@ -1784,6 +1785,7 @@ async function initApp() {
     interiors?.postCamera(cameraSystem.camera); // (and in the bar, the camera stays inside it)
     casino?.postCamera(cameraSystem.camera);
     penthouse?.postCamera(cameraSystem.camera);
+    if (IS_MELBOURNE && cameraSystem.getActivePreset().category === 'follow') keepOutOfEureka(cameraSystem.camera, cameraSystem.currentLookAt);
     if (cameraSystem.getActivePreset().category === 'follow' && controllerManager.activeMode === 'person') concourse?.postCamera(cameraSystem.camera, controllerManager.entities.person.position, cameraSystem.currentLookAt);
     streetDetails.signalClock.value = elapsed;
     trafficSystem.update(
