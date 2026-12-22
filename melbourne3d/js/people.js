@@ -15,7 +15,8 @@ import { WEAPON_BY_ID, buildWeaponModel } from './weapons.js';
 import { terrainHeight } from './terrain.js';
 import { holdGun, relaxHands } from './arms.js';
 import { addCurls } from './curls.js';
-import { actFace, EXPRESSION } from './face-acting.js';
+import { actFace, faceState, EXPRESSION } from './face-acting.js';
+import { setHand, applyHands, reachWith, placeProps } from './hand-poses.js';
 
 const BASE = new URL('../assets/people/', import.meta.url);
 
@@ -699,12 +700,24 @@ export function createCast({ scene, controllerManager }) {
   let utter = null, eyeAt = null; // (eyeAt: where the camera is: a face too far off to see only blinks)
   const _fp = new THREE.Vector3();
   function faceLife(a, dt, speaks = true) {
-    const u = utter && !utter.done ? utter : null, near = !eyeAt || a.group.getWorldPosition(_fp).distanceToSquared(eyeAt) < 1600;
+    const u = utter && !utter.done ? utter : null, near = a.near = !eyeAt || a.group.getWorldPosition(_fp).distanceToSquared(eyeAt) < 1600;
     const talks = /^(sit_)?talk/.test(a.logical || '');
     // whose line is it: a scene that marks its speaker (forceTalk) knows best; else the name the voice came with
     const mine = !!u && (a.forceTalk ? (u.who === 'You') === (a.cname === 'You') : u.who ? u.who === a.cname : speaks && talks);
     if (a.fx) a.fx.want = a.wantFace || null;
     actFace(a, dt, { u, speaks: mine, hears: !!u && !mine && !!convo && !!a.cname && convoActors.has(a.cname), mood: convo && convo.speaker === a.cname ? convo.mood : null, near });
+  }
+  // Hands (js/hand-poses.js), last of all: the fingers' poses, the arms that reach for something, and what the fingers hold
+  const _talk = [0, 0];
+  function hands(a, dt, reach = null) {
+    if (a.near === false && !reach && !a.handPose?.R.prop && !a.handPose?.L.prop) return; // (nobody sees fingers from there)
+    const talks = /^(sit_)?talk/.test(a.logical || '');
+    a.handTalk = (a.handTalk || 0) + ((talks ? (utter ? a.fx?.gest || 0 : 0.6) : 0) - (a.handTalk || 0)) * Math.min(1, dt * 6);
+    _talk[0] = _talk[1] = Math.min(1, a.handTalk);
+    if ((a.phoneW || 0) > 0.3 && !a.handPose?.R.pose) { setHand(a, 'right', 'phone'); a.phoneHand = true; } else if (a.phoneHand && (a.phoneW || 0) <= 0.3) { a.phoneHand = false; setHand(a, 'right', null); }
+    applyHands(a, dt, { talk: _talk });
+    if (reach) { a.group.updateMatrixWorld(true); for (const r of [].concat(reach)) if (r.w > 0.01) reachWith(a, r, Math.min(1, r.w), (t, w) => reachArm(a, t, w)); }
+    placeProps(a);
   }
   // How fast the talking clip runs: the hands start on a stressed word and settle after it, so the capture never goes round and round
   function gestureRate(a, dt) {
@@ -1124,6 +1137,8 @@ export function createCast({ scene, controllerManager }) {
       const g = piv.localToWorld(new THREE.Vector3(i === 0 ? fr.gripHalf : -fr.gripHalf, fr.bars.y + 0.02, fr.bars.z - 0.02));
       reachArm(a, { x: g.x, y: g.y, z: g.z, left: i === 0 }, 1);
     }
+    if (!a.handPose?.R.pose) { setHand(a, 'right', 'wheel'); setHand(a, 'left', 'wheel'); a.barHands = true; }
+    applyHands(a, dt);
     for (const pd of bike.pedals || []) {
       const w = pd.getWorldPosition(new THREE.Vector3());
       const local = piv.worldToLocal(w.clone());
@@ -1157,6 +1172,7 @@ export function createCast({ scene, controllerManager }) {
       tickActor(a, dt);
       convoLayer(a, dt, true);
       faceLife(a, dt);
+      hands(a, dt);
       return;
     }
     if (playerPose && controllerManager.activeMode === 'person') {
@@ -1178,11 +1194,11 @@ export function createCast({ scene, controllerManager }) {
       if (o.mantle || a.poseMantle) bodyLayer(a, { mantle: o.mantle || null }); // (sliding over a bonnet; once more after it, to put the bones back)
       a.poseMantle = !!o.mantle;
       faceLife(a, dt);
-      a.group.updateMatrixWorld(true);
-      for (const r of [].concat(o.reach || [])) if (r.w > 0.01) reachArm(a, r, Math.min(1, r.w)); // (one hand, or both)
+      hands(a, dt, o.reach || null); // (one hand, or both)
       hideGuns(weapon); // (the gun is away while both hands are busy)
       return;
     }
+    if (playerActor.barHands && controllerManager.activeMode !== 'cyclist') { playerActor.barHands = false; setHand(playerActor, 'right', null); setHand(playerActor, 'left', null); }
     const bike = controllerManager.entities.cyclist;
     if (bike) bike.castModel = false;
     if (controllerManager.activeMode === 'cyclist' && bike?.leanPivot && bike.bikeFrame) {
@@ -1381,6 +1397,7 @@ export function createCast({ scene, controllerManager }) {
     groundFeet(a, dt); // (after the conversation layer, which first undoes last frame's layers)
     faceLife(a, dt);
     posePhone(a, dt || 0.016);
+    hands(a, dt || 0.016);
   }
 
   // Story characters sitting down (the café scene): at a seat { x, y, z, heading } playing a seated clip; null: gone
@@ -1400,7 +1417,7 @@ export function createCast({ scene, controllerManager }) {
     place(a, seat.x, seat.y, seat.z, seat.heading, 0.016, false);
   }
   function animateSeated(dt) {
-    for (const a of Object.values(story)) if (a && a.seat && a.group.visible) { tickActor(a, dt); convoLayer(a, dt, true); faceLife(a, dt); }
+    for (const a of Object.values(story)) if (a && a.seat && a.group.visible) { tickActor(a, dt); convoLayer(a, dt, true); faceLife(a, dt); hands(a, dt); }
   }
   // Actors for a scene (the intro's shots): key → one person (by model id) standing at a pose playing a clip; null pose:
   // gone. Called every frame while wanted (a model still loading just appears a moment later)
@@ -1719,6 +1736,21 @@ export function createCast({ scene, controllerManager }) {
     /** A face held on someone ('player', a story name or a setActor key): a name in EXPRESSION (js/face-acting.js: annoyed, angry, amused, warm,
      *  worried, surprised, tired, cool, neutral), or null: their face follows the words again */
     setExpression(who, name) { const a = this.actor(who); if (a) { a.wantFace = EXPRESSION[name] ? name : null; } },
+    /** Lips held some way over the words: { jaw, round, close (0..1), w } (closed on a vape, blowing out), or null */
+    setLips(who, o) { const a = this.actor(who); if (a) faceState(a).hold = o || null; },
+    /** A hand's pose: 'right' | 'left', a name in js/hand-poses.js (relaxed, open, flat, fist, point, pinch, vape, phone, wheel, cup), or null for
+     *  their own; opts: { blend (s), prop (an Object3D carried in the grip, its +y along it), lean (rad), grip (m up the prop) }. Kept until changed.
+     *  A setActor reach turns the hand too with { f, p, grip, along, up } (hand-poses.js reachWith) */
+    setHand(who, side, pose, opts) { const a = this.actor(who); if (a) setHand(a, side, pose, opts); return !!a; },
+    /** Where someone's lips are (world) */
+    mouthAt(who, out) {
+      const a = this.actor(who);
+      if (!a) return null;
+      const u = a.root.getObjectByName('Bip01_MUpperLip'), l = a.root.getObjectByName('Bip01_MBottomLip');
+      if (u && l) { u.getWorldPosition(out); return out.lerp(l.getWorldPosition(_fp), 0.5); }
+      const h = a.root.getObjectByName('Head');
+      return h ? h.localToWorld(out.set(0, -0.012, 0.105)) : null;
+    },
     flinch,
     /** Draw the player at a pose of the car sequence's (js/gameplay.js) while on foot: { x, y, z, heading, anim,
      *  timeScale, reach }, reach an arm's target { x, y, z, w (0..1), left }; null hands back to the controller */
@@ -1735,7 +1767,7 @@ export function createCast({ scene, controllerManager }) {
     /** The line being spoken now (js/voice-manager.js `utterance`) or null, and where it is seen from: the lips of whoever says it follow it */
     setUtterance(u, from = null) { utter = u || null; eyeAt = from; },
     /** advance the cast's clock (gestures time out on it) */
-    tick(dt) { clock += dt; animateSeated(dt); for (const a of extras.values()) { if (a.group.visible) { tickActor(a, dt); convoLayer(a, dt, true); faceLife(a, dt, false); if (a.reach) { a.group.updateMatrixWorld(true); for (const r of a.reach) if (r.w > 0.01) reachArm(a, r, Math.min(1, r.w)); } } posePhone(a, dt); } } // (extras' lips stay still: the voice over them is the narrator's)
+    tick(dt) { clock += dt; animateSeated(dt); for (const a of extras.values()) { if (a.group.visible) { tickActor(a, dt); convoLayer(a, dt, true); faceLife(a, dt, false); hands(a, dt, a.reach); } posePhone(a, dt); } } // (extras' lips stay still: the voice over them is the narrator's)
   };
 }
 

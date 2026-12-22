@@ -315,7 +315,7 @@ export function createWestgateScene({ scene, cast, cameraSystem, freeways, highw
     if (!on) return;
     on = false;
     root.visible = false;
-    for (const k of [G, YOU]) { cast.setSpeaking(k, false); cast.setActor(k, null, null); }
+    for (const k of [G, YOU]) { cast.setHand?.(k, 'right', null); cast.setHand?.(k, 'left', null); cast.setLips?.(k, null); cast.setSpeaking(k, false); cast.setActor(k, null, null); }
     cast.setConversation?.(null);
     if (highwayTraffic?.group) highwayTraffic.group.visible = true;
     if (prevTime && prevTime !== 'golden') selectTime?.(prevTime);
@@ -323,7 +323,7 @@ export function createWestgateScene({ scene, cast, cameraSystem, freeways, highw
 
   // ---- one frame of line k -------------------------------------------------------------------------------------------------
   let lineK = -1, lineT = 0, thrown = 0;
-  const from = new THREE.Vector3(), handAt = new THREE.Vector3(), handQ = new THREE.Quaternion();
+  const from = new THREE.Vector3();
   const world = (x, y, z, o = new THREE.Vector3()) => hero.localToWorld(o.set(x, y, z));
   // each is moved until their hips are on the seat, wherever their sitting clip puts them
   const HIP = { y: 0.74, z: -0.16 }, seatOff = { [G]: new THREE.Vector3(-0.4, 0.24, -0.14), [YOU]: new THREE.Vector3(0.4, 0.24, -0.14) };
@@ -359,18 +359,47 @@ export function createWestgateScene({ scene, cast, cameraSystem, freeways, highw
     const gHead = headOf(G, -0.4), yHead = headOf(YOU, 0.4), mouth = tmp2.set(gHead.x - 0.02, gHead.y + 0.045, gHead.z + 0.135);
     // his vape hand (the right, by the window): on the sill, up to the mouth and back, held up to look at, or out of the window
     const rest = new THREE.Vector3(-0.72, 1.17 + Math.sin(clock * 1.3) * 0.008, 0.16), hand = rest.clone();
-    let drag = 0;
+    let drag = 0, show = 0, outside0 = 0, held = !thrown && k <= 11;
+    // his real lips, in the car's space (last frame's: they hardly move)
+    if (cast.mouthAt?.(G, tmp)) mouth.copy(hero.worldToLocal(tmp));
     if (thrown) hand.set(-0.7, 1.16, 0.12);
-    if (sh.drag) { drag = smooth((t - 0.15) / 0.6) * (1 - smooth((t - 1.75) / 0.6)); hand.lerp(mouth.clone().add(new THREE.Vector3(-0.045, -0.055, 0.085)), drag); if (t > 1.9 && t < 3.0 && (puffT -= dt) <= 0) { puffT = 0.055; puff(mouth.x, mouth.y, mouth.z, 0.1, -0.02, 0.62); } }
+    let blow = 0;
+    if (sh.drag) {
+      drag = smooth((t - 0.1) / 0.6) * (1 - smooth((t - 1.65) / 0.65));
+      blow = smooth((t - 1.95) / 0.2) * (1 - smooth((t - 3) / 0.3));
+      if (t > 2.05 && t < 3.0 && (puffT -= dt) <= 0) { puffT = 0.055; puff(mouth.x, mouth.y, mouth.z + 0.02, 0.1, -0.02, 0.62); }
+    }
     if (sh.cloud && t < 0.9 && (puffT -= dt) <= 0) { puffT = 0.09; puff(-0.05, 1.42, 0.25, 0.5, 0.02, 0.0, 1.25); } // (it reaches the passenger)
-    if (sh.show) { const u = smooth((t - 0.2) / 0.5) * (1 - smooth((t - 3) / 0.6)); hand.lerp(new THREE.Vector3(-0.5, 1.33, 0.34), u); }
+    if (sh.show) { show = smooth((t - 0.2) / 0.5) * (1 - smooth((t - 3) / 0.6)); hand.lerp(new THREE.Vector3(-0.5, 1.33, 0.34), show); }
     const R0 = 1.15; // the throw: s into the line he lets go
     if (sh.shot === 'throw') {
       const back = smooth(t / 0.45), out = smooth((t - 0.6) / 0.55), home = smooth((t - 2.2) / 0.8);
+      show = back * (1 - out); outside0 = out * (1 - home);
       hand.lerp(new THREE.Vector3(-0.5, 1.36, 0.22), back).lerp(new THREE.Vector3(-1.12, 1.42, 0.34), out).lerp(new THREE.Vector3(-0.7, 1.16, 0.12), home);
     }
-    const gw = hero.localToWorld(hand.clone()), lw = world(-0.27, 1.2 + Math.sin(clock * 0.7) * 0.01, 0.47);
-    cast.setActor(G, castIds.G, { x: gs.x, y: gs.y, z: gs.z, heading: h, reach: [{ x: gw.x, y: gw.y, z: gw.z, w: 1, left: false }, { x: lw.x, y: lw.y, z: lw.z, w: 1, left: true }] }, gTalks ? 'sit_talk' : 'sit_listen');
+    // the hand is turned as well as placed: the fingers' way, the palm's way, and which way the vape points (in the car's space: x to
+    // their left, z ahead), at rest, held up, out of the window, and at his lips, where the mouthpiece itself goes to the mouth
+    const F = new THREE.Vector3(0.3, 0.12, 0.95), P = new THREE.Vector3(0.95, -0.2, -0.25), A = new THREE.Vector3(0.25, 0.95, -0.15);
+    const turn = (f, p, a, w) => { if (w > 0) { F.lerp(f, w); P.lerp(p, w); A.lerp(a, w); } };
+    turn(new THREE.Vector3(0.45, 0.8, 0.35), new THREE.Vector3(0.75, -0.3, -0.5), new THREE.Vector3(-0.1, 0.9, -0.4), show);
+    turn(new THREE.Vector3(-0.95, 0.3, 0.1), new THREE.Vector3(0.05, -0.3, 0.9), new THREE.Vector3(0.1, 0.95, 0.1), outside0);
+    turn(new THREE.Vector3(0.5, 0.75, 0.3), new THREE.Vector3(0.8, -0.35, -0.3), new THREE.Vector3(0.12, 0.42, -0.9), drag);
+    const lip = smooth((drag - 0.35) / 0.65); // (from holding the bar to steering its tip)
+    if (drag > 0) hand.lerp(mouth.clone().add(new THREE.Vector3(-0.03, -0.035, 0.09)), Math.min(1, drag * 1.3)).lerp(mouth.clone().add(new THREE.Vector3(0, 0, 0.004)), lip);
+    const dir = (v) => v.clone().transformDirection(hero.matrixWorld);
+    const gw = hero.localToWorld(hand.clone());
+    // the other hand round the rim at ten to: the thumb up along it, the fingers over the far side
+    const ra = 0.42, tilt = 0.42, cr = Math.cos(ra), sr = Math.sin(ra), ct = Math.cos(tilt), st = Math.sin(tilt);
+    const lw = world(-0.4 + 0.185 * cr, 1.12 + 0.185 * sr * ct, 0.52 + 0.185 * sr * st);
+    const inw = new THREE.Vector3(-cr, -sr * ct, -sr * st), ahead = new THREE.Vector3(0, -st, ct);
+    const lF = ahead.clone().multiplyScalar(0.85).addScaledVector(inw, -0.4), lP = inw.clone().multiplyScalar(0.85).addScaledVector(ahead, 0.5);
+    const letGo = sh.shot === 'throw' && t > R0 - 0.03;
+    cast.setHand?.(G, 'right', held && !letGo ? 'vape' : letGo && t < R0 + 0.7 ? 'open' : null, held && !letGo ? { prop: vape, grip: -0.012, blend: 0.2 } : { blend: letGo ? 0.06 : 0.3 });
+    cast.setHand?.(G, 'left', 'wheel');
+    // his lips: parted for it, closed on it, then blowing the cloud out
+    const on1 = smooth((drag - 0.9) / 0.1), near1 = smooth((drag - 0.45) / 0.4) * (1 - on1);
+    cast.setLips?.(G, drag > 0.4 || blow > 0.01 ? { jaw: 0.3 * near1 + 0.12 * on1 + 0.22 * blow, round: 0.35 * near1 + 0.55 * on1 + 0.75 * blow, close: 0.15 * on1, w: Math.max(smooth((drag - 0.4) / 0.2), blow) } : null);
+    cast.setActor(G, castIds.G, { x: gs.x, y: gs.y, z: gs.z, heading: h, reach: [{ x: gw.x, y: gw.y, z: gw.z, w: 1, left: false, f: dir(F), p: dir(P), along: dir(A), grip: 'pinch', up: (0.071 + 0.012) * lip }, { x: lw.x, y: lw.y, z: lw.z, w: 1, left: true, f: dir(lF), p: dir(lP), grip: 'fist' }] }, gTalks ? 'sit_talk' : 'sit_listen');
     const wave = sh.cloud ? smooth(t / 0.3) * (1 - smooth((t - 2.2) / 0.5)) : 0; // (waving the cloud off)
     const yw = wave > 0 ? world(0.16 + Math.sin(t * 9) * 0.1, 1.38, 0.24) : null;
     cast.setActor(YOU, cast.playerModel, { x: ys.x, y: ys.y, z: ys.z, heading: h, reach: yw ? [{ x: yw.x, y: yw.y, z: yw.z, w: wave, left: false }] : [] }, !gTalks ? 'sit_talk' : 'sit_listen');
@@ -388,11 +417,8 @@ export function createWestgateScene({ scene, cast, cameraSystem, freeways, highw
     } else if (thrown || k > 11) {
       thrown = 1;
       vape.position.set(land.x, land.y, land.z); vape.rotation.set(Math.PI / 2, h + 0.9, 0);
-    } else if (cast.handPos(G, false, handAt, handQ)) {
-      vape.position.copy(handAt); // (held upright in the fist, tipped to the mouth on a drag)
-      vape.rotation.set(-0.25 - drag * 1.15, h, 0.12, 'YXZ');
-      vape.translateY(0.035);
-    }
+    } // (in his fingers until then: js/hand-poses.js puts it there each frame)
+    if (!held || letGo) vape.visible = true;
     // the camera, in the car's space
     const cam = cameraSystem.camera, push = Math.min(1, t / 9), sway = Math.sin(clock * 0.8) * 0.004;
     let fov = 40, outside = false;

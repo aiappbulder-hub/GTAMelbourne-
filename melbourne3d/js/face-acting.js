@@ -164,6 +164,9 @@ export function actFace(a, dt, o = {}) {
   const M = S.M, km = 1 - Math.exp(-dt * 55);
   for (const k of ['jaw', 'round', 'lift', 'tongue']) M[k] += (T[k] - M[k]) * km;
   M.close += (T.close - M.close) * Math.min(1, km * 1.3); M.tuck += (T.tuck - M.tuck) * Math.min(1, km * 1.3);
+  // (lips held some way by a scene, over the words: closed on a vape, blowing out. S.hold: { jaw, round, close, w })
+  const H = S.hold;
+  if (H) { const w = Math.min(1, H.w ?? 1) * Math.min(1, dt * 14 + 0.2); for (const k of ['jaw', 'round', 'close']) M[k] += ((H[k] || 0) - M[k]) * w; }
   M.sound = T.sound; M.talking = T.talking;
   // the expression: whole while they speak, a share of it (or their own answer to it) while they listen
   const want = EXPRESSION[S.want || (speaks || hears ? S.expr : 'neutral')] || NEUTRAL, share = S.want || speaks ? 1 : hears ? (S.expr === 'annoyed' || S.expr === 'angry' ? 0.35 : 0.6) : 0;
