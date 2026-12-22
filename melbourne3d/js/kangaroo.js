@@ -477,7 +477,7 @@ const STATES = {
     const br = wave(t, 0.28);
     set(p, { roll: Math.PI / 2, lieX: 0.9, lieY: 0.215, pelvis: 0.2, spine1: 0.15, spine2: 0.12, neck: 0.15, head: 0.05, headRoll: 0.18, jaw: 0.22, breath: br * 1.6, tail1: -0.6, tail2: -0.2, tail3: 0.02, tail4: 0.05 });
     ears(p, -0.8, 0.5);
-    set(p, { aLx: -0.2, aLz: -0.12, eLx: 0.1, wLx: 0.5, aRx: -0.75, aRz: -0.05, eRx: -0.2, wRx: 0.4 });
+    set(p, { aLx: -0.2, aLz: -0.12, eLx: 0.1, wLx: 0.5, aRx: -0.75, aRz: -0.34, eRx: -0.2, wRx: 0.4 });
     set(p, { fLz: 0.45, fLy: 0.09, fLp: 0.3, fRz: 0.22, fRy: 0.07, fRp: 0.55 });
   }
 };
@@ -588,7 +588,7 @@ export function createKangaroo({ scene, scale = 1 } = {}) {
       gait.v = gait.target || 6;
       gait.stance = true; gait.sweep = hopStance(gait.v); gait.travel = gait.sweep * 0.3;
     }
-    if (o.instant) { evaluate(0); pose.set(want); apply(); }
+    if (o.instant) { evaluate(0); pose.set(want); snap(); }
   }
   function hop(speed, o = {}) {
     gait.target = clamp(speed, 1.5, 16);
@@ -724,14 +724,25 @@ export function createKangaroo({ scene, scale = 1 } = {}) {
         const m = planted ? 1e9 : RATE[k] * h;
         pose[k] += clamp(want[k] - pose[k], -m, m);
       }
+      apply();
+      limit(h);
     }
     if (state === 'hop' && gait.move) {
       const d = gait.v * dt;
       pos.x += Math.sin(group.rotation.y) * d; pos.z += Math.cos(group.rotation.y) * d;
     }
-    apply();
   }
-  evaluate(0); pose.set(want); apply();
+  // ...and the same on the bones themselves (two-bone legs can whip near full stretch); planted legs are left exact
+  const last = bones.map((b) => b.quaternion.clone());
+  function limit(h) {
+    const max = 21 * D * 60 * h, planted = state === 'hop' && gait.stance && fade >= 1;
+    bones.forEach((b, i) => {
+      if (!(planted && /^(thigh|shin|foot)/.test(b.name)) && last[i].angleTo(b.quaternion) > max) b.quaternion.copy(last[i].rotateTowards(b.quaternion, max));
+      last[i].copy(b.quaternion);
+    });
+  }
+  function snap() { apply(); bones.forEach((b, i) => last[i].copy(b.quaternion)); }
+  evaluate(0); pose.set(want); snap();
 
   return {
     group, pos, mesh, bones: B, hooks, gait, pose: () => pose, keys: K,
