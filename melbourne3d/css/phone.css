@@ -51,11 +51,11 @@
   html body.touch-enabled .gm-money { top: 186px; right: 12px; }
   html body.touch-enabled .gm-wanted { top: 214px; right: 12px; }
   html body.touch-enabled .gm-timer { top: 260px; right: 12px; font-size: 18px; }
-  html body.touch-enabled .gm-skipjob { top: 298px; right: 12px; min-height: 44px; padding: 9px 10px; font-size: 12px; }
+  html body.touch-enabled .gm-skipjob { top: 184px; left: 156px; right: auto; max-width: 100px; min-height: 44px; padding: 9px 10px; font-size: 12px; }
   html body.touch-enabled .gm-rival, html body.touch-enabled:has(.gp-speedo.on) .gm-rival { top: 348px; right: 12px; }
   html body.touch-enabled .mu-touch { top: 398px; right: 12px; min-height: 44px; }
   html body.touch-enabled .gm-objective { top: 240px; left: 12px; transform: none; max-width: 236px; padding: 8px 10px; font-size: 13px; text-align: left; }
-  html body.touch-enabled .gm-deliv, html body.touch-enabled .gm-ride { top: 350px; left: 12px; max-width: 236px; }
+  html body.touch-enabled .gm-deliv, html body.touch-enabled .gm-ride { top: 350px; bottom: auto; left: 12px; max-width: 236px; }
   html body.touch-enabled .race-hud, html body.touch-enabled .sr-hud { top: 240px; }
   html body.touch-enabled .gm-call, html body.touch-enabled .gm-event, html body.touch-enabled .mu-toast { top: 348px; }
   html body.touch-enabled .gm-call { width: min(300px, 92vw); }
@@ -68,6 +68,8 @@
   html body.touch-enabled .gp-prompt, html body.touch-enabled .in-prompt { bottom: 330px; padding: 13px 18px; }
   html body.touch-enabled .gm-sub { bottom: 378px; width: max-content; max-width: 92vw; }
   html body.touch-enabled .vo-subs { bottom: 430px; }
+  html body.touch-enabled .gm-chosen { bottom: 378px; }
+  html body.touch-enabled .gm-big { top: 52%; }
   html body.touch-enabled.cinematic .vo-subs { bottom: calc(11vh + 70px); }
   html body.touch-enabled .gm-area { right: 16px; bottom: 480px; }
   html body.touch-enabled .gp-hp { bottom: 34px; }
@@ -92,9 +94,13 @@
   html body.touch-enabled .gm-area { right: 130px; bottom: 120px; font-size: 24px; }
   html body.touch-enabled .gp-hp { bottom: 8px; }
   html body.touch-enabled .gp-shield { bottom: 26px; }
+  html body.touch-enabled .gm-chosen { bottom: 134px; width: min(440px, 52vw); }
+  html body.touch-enabled .gm-big { top: 48%; }
 }
 
 /* a choice with buttons, or a job's black card: the thumb controls step aside (they would sit under the answers) */
 @media (max-width: 620px), (max-height: 500px) {
-  body.touch-enabled:has(.gm-choice:not([hidden])) :is(#touch-controls, .gp-fire, .gp-gun, .gp-aim, .gp-horn, .gp-speedo, .gp-prompt, .gm-area, .gm-sub, .mu-touch) { visibility: hidden; }
+  body.touch-enabled:has(.gm-choice:not([hidden])) :is(#touch-controls, .gp-fire, .gp-gun, .gp-aim, .gp-horn, .gp-speedo, .gp-prompt, .gm-area, .gm-sub, .mu-touch, .gm-objective, .gm-skipjob, .gm-big) { visibility: hidden; }
+  /* cut scenes and hold-ups: no gun, aim, fire or horn over the picture */
+  html body.touch-enabled.cinematic :is(.gp-fire, .gp-gun, .gp-aim, .gp-horn, .mu-touch) { visibility: hidden; }
 }
