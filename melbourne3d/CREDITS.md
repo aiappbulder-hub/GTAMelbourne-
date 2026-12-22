@@ -371,3 +371,12 @@ Animal models and calls are original and procedural (low-poly geometry built in 
 ## Trystero
 - Project: https://github.com/dmotz/trystero (Dan Motzenbecker), MIT licence, version 0.21.5 loaded from jsDelivr at run time.
 - Used for: peer-to-peer WebRTC rooms with public signalling in the multiplayer mode (`js/multiplayer.js`).
+
+## 100STYLE motion capture (walking, running and standing)
+
+- Project: 100STYLE, https://www.ianxmason.com/100style/ (files: https://zenodo.org/records/8127870). Authors: Ian Mason, Sebastian Starke, Taku Komura.
+  Licence: Creative Commons Attribution 4.0 (CC BY 4.0), https://creativecommons.org/licenses/by/4.0/.
+- Used: the Neutral (walk, run, idle), Rushed, Old, Proud, OnPhoneRight and HandsInPockets walking recordings.
+- Changed: strides averaged and closed into loops, resampled and made smaller; turned into the street crowd's curves (`js/gait-data.js`);
+  the walk (a blend of Neutral and Rushed, arm swing widened, feet re-planted) and idle retargeted to the Ara skeleton
+  (`assets/mocap/cast-clips.json`). Made by `tools/mocap/build_gait.py`; the raw recordings are not included.
