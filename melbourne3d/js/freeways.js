@@ -61,7 +61,19 @@ class Buf {
   // coordinate; `noLamp` keeps the lamp pools off what is built meanwhile (the piers, the poles);
   // `flat` keeps a box's own flat faces; `lines` ([lanes, lane width], or null) has the material paint the lane lines on
   // what is built meanwhile (js/freeway-look.js laneLines))
-  constructor() { this.p = []; this.c = []; this.f = []; this.n = []; this.l = []; this.ctx = null; this.noLamp = false; this.flat = false; this.lines = null; }
+  constructor() { this.count = 0; this.room(3000); this.ctx = null; this.noLamp = false; this.flat = false; this.lines = null; }
+  room(n) {
+    const grow = (a, k) => { const b = new Float32Array(n * k); if (a) b.set(a); return b; };
+    this.cap = n; this.p = grow(this.p, 3); this.c = grow(this.c, 3); this.n = grow(this.n, 3); this.f = grow(this.f, 4); this.l = grow(this.l, 2);
+  }
+  vert(v, col, N, l) {
+    const i = this.count++, i3 = i * 3, F = this.fwOf(v), n = this.nrm(v, N);
+    this.p[i3] = v[0]; this.p[i3 + 1] = v[1]; this.p[i3 + 2] = v[2];
+    this.c[i3] = col[0]; this.c[i3 + 1] = col[1]; this.c[i3 + 2] = col[2];
+    this.n[i3] = n[0]; this.n[i3 + 1] = n[1]; this.n[i3 + 2] = n[2];
+    this.f[i * 4] = F[0]; this.f[i * 4 + 1] = F[1]; this.f[i * 4 + 2] = F[2]; this.f[i * 4 + 3] = F[3];
+    this.l[i * 2] = l[0]; this.l[i * 2 + 1] = l[1];
+  }
   // The shading normal of a face at one of its corners: along the road the face's own cross-section angle is carried on the
   // road's heading and grade at that corner, so a barrier or a deck shades as one curved surface, not a facet per sample
   nrm(v, N) {
@@ -78,7 +90,8 @@ class Buf {
     const s = this.ctx;
     if (!s) return [0, 0, 999, 0];
     const dx = v[0] - s.a.x, dz = v[2] - s.a.z;
-    const t = Math.max(0, Math.min(1, (dx * s.ux + dz * s.uz) / s.L));
+    const da = dx * s.a.ux + dz * s.a.uz, db = (s.b.x - v[0]) * s.b.ux + (s.b.z - v[2]) * s.b.uz;
+    const t = da <= 0 ? 0 : db <= 0 ? 1 : da / (da + db);
     const nx = s.a.nx + (s.b.nx - s.a.nx) * t, nz = s.a.nz + (s.b.nz - s.a.nz) * t, nl = Math.hypot(nx, nz) || 1;
     const cx = s.a.x + (s.b.x - s.a.x) * t, cz = s.a.z + (s.b.z - s.a.z) * t;
     const across = ((v[0] - cx) * nx + (v[2] - cz) * nz) / nl;
@@ -89,15 +102,12 @@ class Buf {
   // (the world frame is x east, z south, y up: seen from the front, a quad's corners listed a-b-c-d run clockwise in x-z
   // terms, so the triangles are stored a-c-b to face the right way)
   tri(a, b, c, col) {
-    this.p.push(...a, ...c, ...b);
-    for (let i = 0; i < 3; i++) this.c.push(col[0], col[1], col[2]);
-    this.f.push(...this.fwOf(a), ...this.fwOf(c), ...this.fwOf(b));
     const e0 = c[0] - a[0], e1 = c[1] - a[1], e2 = c[2] - a[2], g0 = b[0] - a[0], g1 = b[1] - a[1], g2 = b[2] - a[2];
-    let nx = e1 * g2 - e2 * g1, ny = e2 * g0 - e0 * g2, nz = e0 * g1 - e1 * g0; const L = Math.hypot(nx, ny, nz) || 1;
+    const nx = e1 * g2 - e2 * g1, ny = e2 * g0 - e0 * g2, nz = e0 * g1 - e1 * g0, L = Math.hypot(nx, ny, nz) || 1;
     const N = [nx / L, ny / L, nz / L];
-    this.n.push(...this.nrm(a, N), ...this.nrm(c, N), ...this.nrm(b, N));
     const l = this.lines || NO_LINES;
-    this.l.push(l[0], l[1], l[0], l[1], l[0], l[1]);
+    if (this.count + 3 > this.cap) this.room(this.cap * 2);
+    this.vert(a, col, N, l); this.vert(c, col, N, l); this.vert(b, col, N, l);
   }
   // a quad a-b-c-d (counter-clockwise seen from the front)
   quad(a, b, c, d, col) { this.tri(a, b, c, col); this.tri(a, c, d, col); }
@@ -114,13 +124,14 @@ class Buf {
     this.flat = false;
   }
   geometry(lit) {
-    if (!this.p.length) return null;
+    if (!this.count) return null;
+    const cut = (a, k) => new THREE.BufferAttribute(a.slice(0, this.count * k), k);
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
-    g.setAttribute('fw', new THREE.Float32BufferAttribute(this.f, 4));
-    g.setAttribute('lines', new THREE.Float32BufferAttribute(this.l, 2));
-    if (lit) g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3));
+    g.setAttribute('position', cut(this.p, 3));
+    g.setAttribute('color', cut(this.c, 3));
+    g.setAttribute('fw', cut(this.f, 4));
+    g.setAttribute('lines', cut(this.l, 2));
+    if (lit) g.setAttribute('normal', cut(this.n, 3));
     g.computeBoundingSphere();
     return g;
   }
@@ -163,7 +174,7 @@ export function createFreeways({ scene }) {
       const a = w.S[i], b = w.S[i + 1];
       const dx = b.x - a.x, dz = b.z - a.z, L = Math.hypot(dx, dz);
       if (L < 0.01) continue;
-      const seg = { w: w.wi, ax: a.x, az: a.z, ux: dx / L, uz: dz / L, L, hw: Math.max(a.hw, b.hw), ha: a.hw, hb: b.hw, ya: a.y, yb: b.y, ta: a.t, tb: b.t,
+      const seg = { w: w.wi, ax: a.x, az: a.z, ux: dx / L, uz: dz / L, L, hw: Math.max(a.hw, b.hw), ha: a.hw, hb: b.hw, ya: a.y, yb: b.y, ga: a.g * L, gb: b.g * L, uax: a.ux, uaz: a.uz, ubx: b.ux, ubz: b.uz, bx: b.x, bz: b.z, ta: a.t, tb: b.t,
         cov: a.cov && b.cov, ceilA: ceilingAt(a), ceilB: ceilingAt(b), capA: i > 0 || j0, capB: i + 2 < w.S.length || j1 };
       segs.push(seg);
       const r = Math.max(a.hw, b.hw) + 1;
@@ -184,7 +195,10 @@ export function createFreeways({ scene }) {
     // no segment does, and carries its segment's slope on rather than holding its end's height: held flat, the next
     // segment's start cap lifted the road a step ahead of every sample on a ramp, and the car jolted up each one)
     let best = null, bestSeg = null, cap = null, capSeg = null;
-    const better = (cur, surf) => cur === null || (surf <= y + 1.0 && (surf > cur || cur > y + 1.0)) || (cur > y + 1.0 && surf < cur);
+    // (the highest within a kerb's height above y; failing that within 1 m, a step up; failing that the lowest: on a deck that
+    // another one crosses a little higher, the car stays on its own instead of being thrown up onto the other)
+    const rank = (v) => (v <= y + 0.45 ? 0 : v <= y + 1.0 ? 1 : 2);
+    const better = (cur, surf) => { if (cur === null) return true; const r = rank(surf), q = rank(cur); return r !== q ? r < q : r === 2 ? surf < cur : surf > cur; };
     for (const s of list) {
       if (s.w === skipWay) continue;
       const dx = x - s.ax, dz = z - s.az;
@@ -195,10 +209,16 @@ export function createFreeways({ scene }) {
       // way), so the deck has no wedge-shaped gaps where a car could drop through (to the street or the river below)
       if (along < -0.5 && !(s.capA && along * along + off * off < (s.hw + 0.25) ** 2)) continue;
       if (along > s.L + 0.5 && !(s.capB && (along - s.L) ** 2 + off * off < (s.hw + 0.25) ** 2)) continue;
-      const onSeg = along >= -0.5 && along <= s.L + 0.5;
-      const f = Math.max(0, Math.min(1, along / s.L));
+      // how far between the two samples, measured from the line across the road at each (which the next segment shares): on
+      // the inside of a bend two segments' squares overlap, and picking between them jolted a car on a slope
+      const da = dx * s.uax + dz * s.uaz, db = (s.bx - x) * s.ubx + (s.bz - z) * s.ubz;
+      const onSeg = da >= -0.02 && db >= -0.02;
+      const f = onSeg ? Math.max(0, Math.min(1, da / (da + db || 1))) : along < s.L / 2 ? 0 : 1;
       if (s.ha !== s.hb && Math.abs(off) > s.ha + (s.hb - s.ha) * f + 0.25) continue; // (a flaring stretch)
-      const surf = s.ya + ((s.yb - s.ya) * along) / s.L;
+      // (the height between two samples follows their grades, so the slope under a car never jumps; the drawn deck is the
+      // chord of it, a few mm off at most; past an end the slope carries on)
+      const surf = !onSeg ? (f ? s.yb - (s.gb * db) / s.L : s.ya + (s.ga * da) / s.L)
+        : s.ya + f * (s.ga + f * (3 * (s.yb - s.ya) - 2 * s.ga - s.gb + f * (s.ga + s.gb - 2 * (s.yb - s.ya))));
       if (s.cov) {
         const ceil = s.ceilA + (s.ceilB - s.ceilA) * f;
         if (!(y < ceil - 0.8)) continue; // on the ground above the tunnel

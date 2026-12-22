@@ -144,7 +144,7 @@ export function smoothFreeways(tuples, { terrain, level = () => false }) {
       if (!n.cov) {
         let sum = 0, k = 0, tight = false;
         for (const o of [0, -0.5, 0.5, -1, 1]) { const q = deckAt(n.x - u[1] * o * hw, n.z + u[0] * o * hw, n.raw); if (q !== null) { sum += q; k++; if (Math.abs(o) < 0.9) tight = true; } }
-        if (k) { const q = sum / k, m = tight ? 0.01 : 0.08; a = q - m; b = q + m; }
+        if (k) { const q = sum / k, m = (tight ? 0.01 : 0.03) + Math.max(0, Math.abs(q - n.raw) - 0.3) * 1.6; a = Math.max(a, q - m); b = Math.min(b, q + m); if (a > b) a = b = Math.min(Math.max(q, a), Math.max(a, b)); }
       }
       lo[i] = a; hi[i] = Math.max(a, b); y[i] = Math.min(hi[i], Math.max(lo[i], n.raw));
     });
