@@ -21,6 +21,9 @@ function rigOf(a) {
   const all = [rig.hips, ...rig.spine, rig.neck, rig.head];
   for (const l of [rig.L, rig.R]) all.push(l.arm, l.fore, l.hand, l.leg, l.shin, l.foot, l.toe, ...l.fingers.flat());
   rig.base = all.filter(Boolean).map((b) => [b, b.quaternion.clone()]);
+  // the meshes that are all head: left out in first person (shrunk with the head they would streak across the view)
+  rig.headMeshes = [];
+  a.root.traverse((o) => { if (o.isMesh && o.visible && /hair|eye|teeth|tongue/i.test(o.name)) rig.headMeshes.push(o); });
   return (a.bikeRig = rig);
 }
 
@@ -29,6 +32,7 @@ export function releaseBikeRider(a) {
   if (!a.bikeRig) return;
   for (const [b, q] of a.bikeRig.base) b.quaternion.copy(q);
   a.bikeRig.head?.scale.setScalar(1);
+  for (const m of a.bikeRig.headMeshes) m.visible = true;
   a.bikeRig = null;
   a.bikeLean = undefined;
 }
@@ -153,6 +157,7 @@ export function poseBikeRider(a, b, { pov = false } = {}) {
     }
   }
   rig.head.scale.setScalar(pov ? 0.05 : 1);
+  for (const m of rig.headMeshes) m.visible = !pov;
   a.group.updateMatrixWorld(true);
 
   // the helmet on their head
