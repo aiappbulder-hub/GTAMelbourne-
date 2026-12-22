@@ -17,7 +17,7 @@ export const CONFIG = {
   ease: 90, // further behind than half of this it slows; beyond 1.3x it stops and waits, raging
   corridor: 16, // never further from the route line than this
   health: 3, // darts
-  victimRange: 22, victimEvery: 1.1, chaseSpeed: 12, chaseFor: 4, carRange: 16, carEvery: 4.5, reach: 2.4,
+  victimRange: 22, victimEvery: 1.1, chaseSpeed: 12, chaseFor: 4, carRange: 26, carEvery: 4, reach: 2.4,
   playerRange: 7, playerDamage: 22, playerEvery: 3.2, windup: 0.5, playerReach: 2.7,
   stun: 1.5, sway: 2.2, scare: 22
 };
@@ -328,8 +328,8 @@ export function createRampage({ scene, controllerManager: cm, trafficSystem, get
     } else if (mode === 'smash') { // up on to a car, and off the other side
       const c = prey, d = c ? Math.hypot(c.x - pos.x, c.z - pos.z) : 0;
       if (!c || modeT > 3.5 || (passed.get(c) ?? -99) > preyAt || c.driven) { prey = null; backToRun(); return; }
-      hopAt(Math.max(5, Math.min(12 * pace(), d * 4)));
-      if (d < 0.5) { if (lift < 0.6) lift = Math.max(lift, 0.9); } else if (!stepTo(c.x, c.z, v, dt)) { prey = null; backToRun(); }
+      hopAt(Math.max(6, Math.min(16 * pace(), (c.speed || 0) + d * 3))); // (faster than the car it is after)
+      if (d < 0.5) { if (lift < 0.6) lift = Math.max(lift, 0.9); } else if (!stepTo(c.x + Math.sin(c.yaw) * (c.speed || 0) * 0.15, c.z + Math.cos(c.yaw) * (c.speed || 0) * 0.15, v, dt)) { prey = null; backToRun(); }
     } else if (mode === 'chase') {
       const p = victim;
       if (!p || p.dead || !p.placed || modeT > CONFIG.chaseFor) { backToRun(); return; }
