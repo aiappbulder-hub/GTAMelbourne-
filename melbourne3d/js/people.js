@@ -183,6 +183,23 @@ function softLanding(set, clip) {
   set.jump_land = c;
 }
 
+// The captured take-off and air loop throw the arms and knees wide, a star jump from behind. Each bone comes most of the way back
+// towards standing (the landing's last frame); the body layer then tucks the knees straight ahead (bodyLayer airK)
+function calmJump(set, ual) {
+  const stand = new Map(ual.jump_land.tracks.map((t) => [t.name, t.values.slice(-t.getValueSize())]));
+  const q = new THREE.Quaternion(), to = new THREE.Quaternion();
+  for (const name of ['jump_start', 'jump_air']) {
+    if (!ual[name]) continue;
+    const c = ual[name].clone();
+    for (const t of c.tracks) {
+      const s = stand.get(t.name);
+      if (!s || t.getValueSize() !== 4) continue;
+      for (let i = 0; i < t.times.length; i++) to.fromArray(s).slerp(q.fromArray(t.values, i * 4), 0.3).toArray(t.values, i * 4);
+    }
+    set[name] = c;
+  }
+}
+
 export function createCast({ scene, controllerManager }) {
   const loader = new GLTFLoader();
   const templates = new Map(); // id → glTF scene
@@ -245,7 +262,7 @@ export function createCast({ scene, controllerManager }) {
           const walk = applyMocap(ownClips.get(id), await loadMocap()); // (the walk and idle the whole Ara cast shares)
           if (walk) { ARA_GAIT.walk = walk.stride / walk.duration; ARA_PHASE.walk = 0; WALK_STRIDE = walk.stride; }
           const ual = await loadUal(); // (the others borrow the player's, so the player's set has them all before they're copied)
-          if (ual) { Object.assign(ownClips.get(id), ual); if (ual.jump_land) softLanding(ownClips.get(id), ual.jump_land); }
+          if (ual) { Object.assign(ownClips.get(id), ual); if (ual.jump_land) { calmJump(ownClips.get(id), ual); softLanding(ownClips.get(id), ual.jump_land); } }
           const talk = await loadTalk();
           if (talk) {
             const mine = ownClips.get(id);
@@ -1428,7 +1445,7 @@ export function createCast({ scene, controllerManager }) {
       fwd: runLean * (1 - 0.6 * gs.raise) - pitchUp * 0.55 - (gun ? (gs.recoil || 0) * rec.torso : 0) - fl * 0.3 + punchW * 0.08 + (turning ? 0 : 0),
       head: -pitchUp * 0.5 - fl * 0.35,
       twist: (turning ? THREE.MathUtils.clamp(resid * 0.4, -0.5, 0.5) : 0) - blade + (punchW ? (gs.punchLeft ? -1 : 1) * punchW * (gs.punchLeft ? 0.25 : 0.55) : 0) + fl * (a.flinchSide || 1) * 0.28,
-      headTwist: (STANCE[gs.shownId] || 0) * gs.raise * 0.8 * (gun ? 1 : 0) + (gs.raise > 0.1 ? 0 : THREE.MathUtils.clamp(resid * 0.45, -0.55, 0.55)), bank, protract: a.acts.jog ? runW * 0.15 * (1 - gs.raise) : 0, airK: a.jumpClips || p.move ? 0 : a.airK, vy: p.verticalVel, mantle: p.move ? { kind: p.move.kind, t: p.move.t, over: p.move.over } : null, land: a.jumpClips && a.landT > 0 ? 0 : a.landS, crouch: a.landS * 0.1 + fl * 0.03 + (a.airK > 0.1 ? 0.03 * a.airK : 0)
+      headTwist: (STANCE[gs.shownId] || 0) * gs.raise * 0.8 * (gun ? 1 : 0) + (gs.raise > 0.1 ? 0 : THREE.MathUtils.clamp(resid * 0.45, -0.55, 0.55)), bank, protract: a.acts.jog ? runW * 0.15 * (1 - gs.raise) : 0, airK: p.move ? 0 : a.airK * (a.jumpClips ? 0.7 : 1), vy: p.verticalVel, mantle: p.move ? { kind: p.move.kind, t: p.move.t, over: p.move.over } : null, land: a.jumpClips && a.landT > 0 ? 0 : a.landS, crouch: a.landS * 0.1 + fl * 0.03 + (a.airK > 0.1 ? 0.03 * a.airK : 0)
     });
     groundFeet(a, dt, 1 - a.airK);
     convoLayer(a, dt, false);
