@@ -3,7 +3,7 @@
 //  - Light bars: red and blue, flashing at night and whenever the police are after you, dark on a patrol in daylight. The
 //    traffic's cruisers' bars read one switch (cars.js `lightbarActive`); the pursuit cars (js/pursuit.js, the model
 //    models/custom/police.json) get a bar of their own here, and the nearest one lights the street with a point light.
-//  - The siren: a synthesised wail and then a yelp (Web Audio, on the game's own context), louder as the nearest unit
+//  - The siren: a soft synthesised wail in short bursts (Web Audio, on the game's own context), louder as the nearest unit
 //    closes (wanted.js passes the level), off the moment the chase ends.
 //  - Officers on foot: at two stars or more, when a pursuit car has closed up and stopped (or is held up in traffic), two
 //    officers get out. They run at you and call out (subtitle, and the browser's speech synthesis where there is one),
@@ -30,43 +30,45 @@ const ARREST_DIST = 3.2;
 const LINES_ARREST = ['Police! Get on the ground!', 'Stop right there! Police!', 'Hands where I can see them!', 'You are under arrest!'];
 const LINES_FIGHT = ['Drop the weapon!', 'Shots fired! Shots fired!', 'Stop or I will shoot!', 'Officer needs help!'];
 
-// ---- the siren: a wail (two slow sweeps) then a yelp (quick ones), looped ----------------------------------------------
-const SIREN_SECS = 8;
+// ---- the siren ------------------------------------------------------------------------------------------------------
+// A soft two-second rise and fall, rounded off so that nothing in it is shrill. It sounds for a few seconds when the police turn up or
+// close in, then rests: the lights carry on without it.
+const SIREN_SECS = 8, SIREN_ON = 5, SIREN_REST = 14, SIREN_GAIN = 0.05;
 function sirenCurve() {
   const rate = 60, a = new Float32Array(SIREN_SECS * rate);
-  for (let i = 0; i < a.length; i++) {
-    const t = i / rate;
-    if (t < 4) a[i] = 640 + 880 * (0.5 - 0.5 * Math.cos(((t % 2) / 2) * Math.PI * 2)); // wail
-    else { const ph = ((t - 4) % 0.32) / 0.32; a[i] = 720 + 900 * Math.sin(ph * Math.PI); } // yelp
-  }
+  for (let i = 0; i < a.length; i++) a[i] = 520 + 330 * (0.5 - 0.5 * Math.cos(((i / rate / 4) % 1) * Math.PI * 2));
   return a;
 }
 function createSiren(audioSystem) {
-  let node = null;
+  let node = null, onT = 0, last = 0, quiet = 0;
   const curve = sirenCurve();
   const context = () => { const c = audioSystem?.context; return c && c.state === 'running' && audioSystem.master ? c : null; };
-  return function siren(level) {
+  function siren(level) {
     if (!settings.get('sirens') || !settings.get('police')) level = 0;
+    const now = performance.now() / 1000, dt = Math.min(0.2, now - last);
+    last = now;
+    if (level <= 0.01) { quiet += dt; if (quiet > 3) onT = 0; } else { quiet = 0; onT += dt; if (onT > SIREN_ON + SIREN_REST) onT = 0; if (onT > SIREN_ON) level = 0; }
+    siren.level = level;
     if (level <= 0.01) {
       if (!node) return;
       const { o, out, c } = node;
       node = null;
       const t = c.currentTime;
-      try { out.gain.cancelScheduledValues(t); out.gain.setValueAtTime(out.gain.value, t); out.gain.linearRampToValueAtTime(0, t + 0.15); o.stop(t + 0.2); } catch (e) { /* already stopped */ }
+      try { out.gain.cancelScheduledValues(t); out.gain.setTargetAtTime(0, t, 0.35); o.stop(t + 1.8); } catch (e) { /* already stopped */ }
       return;
     }
     const c = context();
     if (!c) return;
     if (!node) {
-      const o = c.createOscillator(), out = c.createGain(), bp = c.createBiquadFilter();
-      o.type = 'sawtooth';
-      o.frequency.value = 900;
-      bp.type = 'bandpass';
-      bp.frequency.value = 1500;
-      bp.Q.value = 0.55;
+      const o = c.createOscillator(), out = c.createGain(), lp = c.createBiquadFilter();
+      o.type = 'triangle';
+      o.frequency.value = 520;
+      lp.type = 'lowpass';
+      lp.frequency.value = 1100;
+      lp.Q.value = 0.3;
       out.gain.value = 0;
-      o.connect(bp);
-      bp.connect(out);
+      o.connect(lp);
+      lp.connect(out);
       out.connect(audioSystem.master);
       o.start();
       node = { o, out, c, end: 0 };
@@ -76,8 +78,10 @@ function createSiren(audioSystem) {
       const start = Math.max(t, node.end + 0.001);
       try { node.o.frequency.setValueCurveAtTime(curve, start, SIREN_SECS); node.end = start + SIREN_SECS; } catch (e) { /* overlapping: next frame */ }
     }
-    node.out.gain.setTargetAtTime(0.03 + 0.2 * level * level, t, 0.12); // (level falls with distance: wanted.js)
-  };
+    node.out.gain.setTargetAtTime(SIREN_GAIN * level * level, t, 0.5); // (level falls with distance: wanted.js)
+  }
+  siren.level = 0;
+  return siren;
 }
 
 export function createPolice({ scene, controllerManager, wanted, gameplay, missionSystem = null, lightingSystem = null, audioSystem = null, cast = null }) {

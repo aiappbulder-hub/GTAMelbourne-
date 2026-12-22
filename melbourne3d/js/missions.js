@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import { getLocationLabel, ROADS, ALL_AVENUES, ALL_STREETS } from './city-config.js';
 import { circuitPoint } from './race-track.js';
 import { blockAt } from './city-config.js';
+import { createStaging } from './staging.js';
 import { STORY_CAST } from './people.js';
 import { PLACES } from './story/places.js';
 import { createPursuer } from './pursuit.js';
@@ -699,6 +700,7 @@ body.cutscene .gm-pointer, body.cutscene .intro-skip, body.cutscene .gm-big { di
 .gm-choice button:hover, .gm-choice button:focus-visible { background: rgba(255,79,163,.22); border-color: #ff4fa3; outline: none; }
 .gm-choice button i { font-style: normal; color: #ffd23f; margin-right: 8px; }
 .gm-choice { max-height: calc(100vh - 130px); max-height: calc(100dvh - 130px); overflow-y: auto; }
+@media (min-width: 700px) and (orientation: landscape) { body.choosing .intro-skip { display: none !important; } body.choosing .gm-choice { left: auto; right: 3vw; bottom: auto; top: 50%; transform: translateY(-50%); width: min(460px, 46vw); max-height: 86vh; z-index: 62; } }
 .gm-choice .gm-ask { font-weight: 700; font-size: 17px; line-height: 1.35; }
 .gm-choice .gm-said { margin-top: 4px; color: #b9c0cc; font-size: 14px; font-style: italic; }
 .gm-choice button { display: flex; align-items: flex-start; gap: 10px; min-height: 56px; }
@@ -1019,6 +1021,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
       if (c.options[i].cost > save.money && (c.options[i].cost || 0) !== Math.min(...c.options.map((o) => o.cost || 0))) return;
       choiceOpen = null;
       elChoice.hidden = true;
+      if (document.body.classList.contains('choosing')) document.body.classList.remove('cinematic', 'choosing');
       showChosen(c.options[i], d.notes[i], i);
       onPick(c.options[i]);
     };
@@ -1052,6 +1055,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     elChoice.append(hint);
     elChoice.hidden = false;
     choiceOpen = { def: c, pick };
+    if (held) document.body.classList.add('cinematic', 'choosing');
     voices?.sayText(c.text, { subtitle: false, who: c.who });
   }
   // a short confirmation of what was just chosen
@@ -1088,6 +1092,8 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     showActors([]);
     hideCutExtras();
     if (choiceOpen) { choiceOpen = null; elChoice.hidden = true; }
+    held = null;
+    if (document.body.classList.contains('choosing')) document.body.classList.remove('cinematic', 'choosing');
     elBlack.classList.remove('on');
   }
 
@@ -1171,6 +1177,8 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
   const playerPos = () => controllerManager.getActiveEntity().position;
   const driving = () => controllerManager.activeMode === 'car';
 
+  const staging = createStaging({ controllerManager, combat: () => gameplay?.combat });
+  let held = null; // the people of a talk that has just ended, kept in place (and in the picture) for the choice that follows it
   let mission = null; // { def, i, si, timer, data }
   // seconds from one line being said to the next one starting (a little longer after a question)
   const lineGap = (text) => (/\?["')]*\s*$/.test(text) ? 0.5 : 0.25);
@@ -1232,6 +1240,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
   // A job's cut scene is played out between the player and the giver (Vince or Kaz): letterbox bars, the player walks
   // up to the giver (on foot), and the camera cuts over the shoulder of whoever is listening to whoever is speaking
   function showCut(lines, done, opts = null) {
+    held = null;
     cut = { lines, k: 0, done, giver: null, scene: !opts && !!mission?.def?.scene, step: !!opts, who: opts?.who ?? mission?.def?.giver, spots: {} };
     cut.film = cut.scene && mission.def.scene === 'westgate';
     const def = mission?.def;
@@ -1249,20 +1258,25 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
       if (controllerManager.activeMode === 'person') {
         // stand 1.7 m in front of the giver, facing them (out of a car: off to its side, so it isn't in the shot)
         const p = playerPos();
-        let ux = p.x - at.x, uz = p.z - at.z;
-        if (carAt) { const cx = carAt.x - at.x, cz = carAt.z - at.z; ux = -cz; uz = cx; }
-        const d = Math.hypot(ux, uz) || 1;
-        person.position.set(at.x + (ux / d) * 1.7, at.y ?? person.position.y, at.z + (uz / d) * 1.7);
+        let from = { x: p.x, z: p.z };
+        if (carAt) from = { x: at.x - (carAt.z - at.z), z: at.z + (carAt.x - at.x) };
+        const who = opts ? opts.with || [] : def.with || [];
+        const S = staging.stand(at, from, who.length); // (nobody in a car or a wall, and room for the camera: js/staging.js)
+        const gy = (q) => (at.y !== undefined && at.y > 1000 ? at.y : controllerManager.getGroundHeight(q.x, q.z, 'person'));
+        at = cut.giver = { x: S.at.x, y: gy(S.at), z: S.at.z };
+        person.position.set(S.me.x, at.y > 1000 ? at.y : gy(S.me) ?? person.position.y, S.me.z);
         person.heading = Math.atan2(at.x - person.position.x, at.z - person.position.z);
         person.speed = 0;
+        who.forEach((w, n) => { const q = S.spots[n]; cut.spots[w] = { x: q.x, y: gy(q), z: q.z }; });
+      } else {
+        // (in a car still: only on the phone) the others in the scene stand either side of the giver, turned to the player
+        const p = playerPos(), d = Math.hypot(p.x - at.x, p.z - at.z) || 1, fx = (p.x - at.x) / d, fz = (p.z - at.z) / d;
+        (opts ? opts.with || [] : def.with || []).forEach((who, n) => {
+          const side = (n % 2 ? -1 : 1) * (1.15 + 0.5 * (n >> 1));
+          const x = at.x - fz * side - fx * 0.25, z = at.z + fx * side - fz * 0.25;
+          cut.spots[who] = { x, y: controllerManager.getGroundHeight(x, z, 'person'), z };
+        });
       }
-      // the others in the scene stand either side of the giver, turned to the player
-      const p = playerPos(), d = Math.hypot(p.x - at.x, p.z - at.z) || 1, fx = (p.x - at.x) / d, fz = (p.z - at.z) / d;
-      (opts ? opts.with || [] : def.with || []).forEach((who, n) => {
-        const side = (n % 2 ? -1 : 1) * (1.15 + 0.5 * (n >> 1));
-        const x = at.x - fz * side - fx * 0.25, z = at.z + fx * side - fz * 0.25;
-        cut.spots[who] = { x, y: controllerManager.getGroundHeight(x, z, 'person'), z };
-      });
     }
     document.body.classList.add('cinematic', 'cutscene');
     // nobody talks over the scene: whatever was being said (the call, the passenger, a line on the street) stops, and
@@ -1302,6 +1316,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
       cam.updateMatrixWorld();
       return true;
     }
+    if (!cut && held && choiceOpen && cameraSystem) return choiceCamera(dt);
     if (!cut || !cut.giver || !cameraSystem) return false;
     controllerManager.resetInput();
     const me = controllerManager.getActiveEntity().position;
@@ -1309,20 +1324,23 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     const [who] = cut.lines[cut.k];
     const g = cut.spots[who] || cut.giver; // whoever is speaking (the giver, or one of the others)
     const youSpeak = who === 'You';
-    // from the listener's side, a little to the right of their shoulder, looking at the speaker's face
+    // from the listener's side, past their shoulder, looking at the speaker's face; the other shoulder, side on or close up when a car
+    // or a wall is in the way (js/staging.js). The first line of a scene shows them both
     const from = youSpeak ? g : me, to = youSpeak ? me : g;
+    const headTo = (youSpeak ? (onFoot ? me.y : me.y + 0.2) : (g.y ?? 0)) + 1.62;
+    if (cut.cutTo !== cut.k) cut.at = Math.hypot(to.x - from.x, to.z - from.z) > 6 || (g.y ?? 0) > 1000 ? { plain: true } : staging.eye(from, to, cut.k === 0 ? 'side' : null);
+    const q = cut.at, wide = q.kind === 'side';
     const dx = to.x - from.x, dz = to.z - from.z, d = Math.hypot(dx, dz) || 1;
     const fx = dx / d, fz = dz / d, rx = -fz, rz = fx;
-    const headTo = (youSpeak ? (onFoot ? me.y : me.y + 0.2) : (g.y ?? 0)) + 1.62;
-    const headFrom = (youSpeak ? (g.y ?? 0) : me.y) + 1.66;
-    _eye.set(from.x - fx * 0.9 + rx * 0.55, headFrom + 0.08, from.z - fz * 0.9 + rz * 0.55);
-    _look.set(to.x, headTo - 0.05, to.z);
+    if (q.plain) _eye.set(from.x - fx * 0.9 + rx * 0.55, headTo + 0.12, from.z - fz * 0.9 + rz * 0.55); // (far apart, or in a room)
+    else _eye.set(q.x, headTo + q.h, q.z);
+    _look.set(wide ? to.x * 0.6 + from.x * 0.4 : to.x, headTo - (wide ? 0.2 : 0.05), wide ? to.z * 0.6 + from.z * 0.4 : to.z);
     const cam = cameraSystem.camera;
     // a straight cut on each new line, then a slow push in (the shot keeps its own state: the follow camera would
     // pull it back every frame)
     if (cut.cutTo !== cut.k) {
       cut.cutTo = cut.k;
-      cut.eye = _eye.clone().addScaledVector(new THREE.Vector3(fx, 0, fz), -0.35);
+      cut.eye = _eye.clone(); if (q.kind !== 'side' && q.kind !== 'close') cut.eye.addScaledVector(new THREE.Vector3(fx, 0, fz), -0.15);
       cut.look = _look.clone();
     }
     cut.eye.lerp(_eye, Math.min(1, dt * 0.6));
@@ -1332,6 +1350,24 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     cam.position.copy(cut.eye);
     cam.lookAt(cut.look);
     cam.updateMatrixWorld();
+    return true;
+  }
+  // While a choice is up after a talk: whoever is asking, and the player, held in the part of the picture over the panel
+  function choiceCamera(dt) {
+    controllerManager.resetInput();
+    const me = controllerManager.getActiveEntity().position, g = held.giver, cam = cameraSystem.camera;
+    held.shot ||= staging.eye(me, g);
+    const head = (g.y ?? 0) + 1.55, tan = Math.tan((cam.fov * Math.PI) / 360);
+    const box = elChoice.getBoundingClientRect(), sideOn = box.left > innerWidth * 0.4; // (a wide screen: the panel stands on the right, the people on the left)
+    const free = sideOn ? 1 : Math.max(0.16, Math.min(1, box.top / Math.max(1, innerHeight))); // how much of the picture is over the panel
+    const back = 0.5 + Math.max(0, 0.6 - free) * 1.6, ex = held.shot.x, ez = held.shot.z, dx = ex - g.x, dz = ez - g.z, l = Math.hypot(dx, dz) || 1;
+    const A = staging.around(ex, ez, 5), far = A.clear(ex + (dx / l) * back, ez + (dz / l) * back, 0.3) ? back : 0;
+    _eye.set(ex + (dx / l) * far, head + 0.15, ez + (dz / l) * far);
+    const dist = l + far, up = 1 - free; // (the head goes to the middle of what is free)
+    const over = sideOn ? (1 - box.left / innerWidth) * tan * cam.aspect * dist : 0; // (to the right of him, so that he stands in the middle of the free part)
+    _look.set(g.x + (dz / l) * over, head - 0.15 - up * tan * dist, g.z - (dx / l) * over);
+    cameraSystem.currentPos.copy(_eye); cameraSystem.currentLookAt.copy(_look);
+    cam.position.copy(_eye); cam.lookAt(_look); cam.updateMatrixWorld();
     return true;
   }
   function renderCut() {
@@ -1368,6 +1404,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     if (skip || cut.k >= cut.lines.length) {
       const done = cut.done, cut0 = cut;
       cut = null;
+      held = cut0.step && cut0.giver && mission?.def.steps[mission.si + 1]?.choice ? cut0 : null;
       elCut.hidden = true;
       document.body.classList.remove('cinematic', 'cutscene');
       cast?.setPlayerAction(null);
@@ -1718,13 +1755,13 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
         const returning = mission && inScene && mission.si === def.steps.length - 1;
         stkilda.update(dt, inScene && cut ? 'cut' : inScene && near && (!mission || returning) ? 'waiting' : 'off', cut ? cut.lines[cut.k] : null);
       }
-      const show = def && !inScene && !filming && (!mission || cut) && (cut || !document.body.classList.contains('cinematic'));
+      const show = def && !inScene && !filming && (!mission || cut || held) && (cut || held || !document.body.classList.contains('cinematic'));
       if (inScene) cast.setGiver(null);
       if (show) {
-        const at = cut?.giver || giverSpot(def);
-        const acts = cut ? cutActions() : null;
-        if (acts && acts.player !== cut.playerAct) { cut.playerAct = acts.player; cast.setPlayerAction(acts.player); }
-        cast.setGiver(cut?.who || def.giver, at, p, acts && acts.giver, dt);
+        const at = (cut || held)?.giver || giverSpot(def);
+        const acts = cut ? cutActions() : held ? { player: 'listen', giver: 'talk_nervous' } : null;
+        if (acts && acts.player !== (cut || held).playerAct) { (cut || held).playerAct = acts.player; cast.setPlayerAction(acts.player); }
+        cast.setGiver((cut || held)?.who || def.giver, at, p, acts && acts.giver, dt);
         // who is talking to whom (heads turn to the speaker, the listeners nod: js/people.js convoLayer)
         if (cut) {
           const [who, text, given] = cut.lines[cut.k], giverName = cut.who || def.giver;
@@ -1732,13 +1769,14 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
             lineT: cut.lineT || 0, left: cut.ended ? 0 : Math.max(0, (cut.dur || 3) - (cut.lineT || 0)) });
         } else cast.setConversation(null);
         // and whoever stands with them
-        for (const [who, q] of Object.entries(cut?.spots || {})) {
+        for (const [who, q] of Object.entries((cut || held)?.spots || {})) {
           const key = `cut_${who}`;
           cutExtras.add(key);
-          cast.setActor(key, STORY_CAST[who], { ...q, heading: Math.atan2(p.x - q.x, p.z - q.z), ease: 7 }, acts.extra === who ? acts.mood : 'listen');
+          cast.setActor(key, STORY_CAST[who], { ...q, heading: Math.atan2(p.x - q.x, p.z - q.z), ease: 7 }, acts?.extra === who ? acts.mood : 'listen');
         }
       } else { cast.setGiver(null); if (!filming) cast.setConversation?.(null); }
-      if (!cut && cutExtras.size) hideCutExtras();
+      if (held && !cut && (!mission || !mission.def.steps[mission.si]?.choice)) { held = null; cast.setPlayerAction(null); }
+      if (!cut && !held && cutExtras.size) hideCutExtras();
       // Davo on the kerb outside the pub (the first job), waving the player down; picked up, he's in the car
       const step = mission && !cut && mission.si >= 0 ? mission.def.steps[mission.si] : null;
       if (step && step.at && /Pick up Davo/.test(step.text)) {
@@ -1828,6 +1866,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     // story actors and watchers for this step
     const acts = [];
     for (const a of s.actors || []) {
+      if (held && held.spots[a.who]) continue; // (standing where the talk left him)
       if ((a.who === 'Davo' || a.near === 'player') && driving()) continue; // in the car with you
       let pose;
       if (a.near === 'player') {
@@ -1837,6 +1876,8 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
         if (ws.si !== m.si) {
           ws.si = m.si;
           if (ws.x === undefined && a.from) { const f = resolve(a.from); ws.x = f.x; ws.z = f.z; } // comes over from where they waited
+          const c = controllerManager.entities.car?.position, ch = controllerManager.entities.car?.heading || 0;
+          if (ws.x === undefined && c && Math.hypot(c.x - pp.x, c.z - pp.z) < 5) { ws.x = c.x + Math.cos(ch) * 1.5; ws.z = c.z - Math.sin(ch) * 1.5; } // out of the passenger's door
           if (ws.x === undefined) { ws.x = pp.x + Math.cos(ph) * 1.6 - Math.sin(ph) * 0.8; ws.z = pp.z - Math.sin(ph) * 1.6 - Math.cos(ph) * 0.8; } // out of the car beside you
           ws.tx = ws.x; ws.tz = ws.z;
           if (s.at) {
@@ -1849,14 +1890,9 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
             ws.tx = pp.x + (ax / L) * 2; ws.tz = pp.z + (az / L) * 2;
           }
         }
-        const dx = ws.tx - ws.x, dz = ws.tz - ws.z, d = Math.hypot(dx, dz);
-        let v = 0, heading = Math.atan2(pp.x - ws.x, pp.z - ws.z);
-        if (d > 0.15) {
-          v = d > 6 ? 2.4 : 1.7;
-          const st = Math.min(d, v * dt);
-          ws.x += (dx / d) * st; ws.z += (dz / d) * st;
-          heading = Math.atan2(dx, dz);
-        }
+        const d = Math.hypot(ws.tx - ws.x, ws.tz - ws.z);
+        const v = staging.walker(ws, ws.tx, ws.tz, d > 6 ? 2.4 : 1.6, dt); // (round cars and buildings: js/staging.js)
+        const heading = v > 0.2 && ws.dir ? Math.atan2(ws.dir.x, ws.dir.z) : Math.atan2(pp.x - ws.x, pp.z - ws.z);
         pose = { x: ws.x, y: controllerManager.getGroundHeight(ws.x, ws.z, 'person'), z: ws.z, heading, speed: v, ease: 7 };
       } else {
         const at = spotOf(a.at), x = at.x + (a.off ? a.off[0] : 0), z = at.z + (a.off ? a.off[1] : 0);
@@ -2093,6 +2129,9 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     start,
     applyCamera,
     get inCut() { return !!cut; },
+    staging,
+    /** For checks: where the people of the scene stand and which shot is on */
+    get stage() { const q = cut || held; return q?.giver ? { giver: q.giver, spots: q.spots, shot: (cut ? q.at : q.shot)?.kind, held: !cut } : null; },
     /** The step the job is on (or null) */
     /** For scripted checks: the open job's steps, and a way to jump to one */
     get steps() { return mission ? mission.def.steps : null; },
