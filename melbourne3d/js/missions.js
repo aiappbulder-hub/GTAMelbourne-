@@ -1250,7 +1250,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
       cut.giver = at;
       // driven into the marker: the car stops where it is and you get out to talk (not when they're only on the phone, far off)
       let carAt = null;
-      if (controllerManager.activeMode === 'car') {
+      if (controllerManager.activeMode === 'car' || controllerManager.activeMode === 'cyclist') {
         const p0 = playerPos();
         if (Math.hypot(p0.x - at.x, p0.z - at.z) < 40) { carAt = { x: p0.x, z: p0.z }; gameplay?.leaveCarNow?.(); }
       }

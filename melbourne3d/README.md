@@ -872,3 +872,11 @@ No game server: players connect directly (WebRTC data channels) and find each ot
 - Friends on foot can be shot, punched and blown up: the shooter's game sends the hit, the victim's own game takes it off their shield and health, and they get up again as after any death. Friends in a vehicle can't be hurt.
 - Numbers (update rate, buffer, timeout) are in `MP_CONFIG` in `js/multiplayer.js`. If the relays are blocked, the panel says so and the game is unaffected.
 - Test: `tools/melbourne/test-multiplayer.cjs` (`MP=local`, the default, uses a test-only `?mpLocal` BroadcastChannel transport between two tabs; `MP=real` uses the public relays).
+
+## Bicycle
+
+Bikes stand at the start, the stations, Parliament, the State Library, Bourke Street, the Shrine, Albert Park and both Yarra
+paths (`js/bicycle.js`; also "Bike" in the Vehicles window). Walk up and press **F** (or tap the prompt) to get on or off.
+W pedals (30 km/h, Shift sprints), S brakes then walks it back, A/D lean and steer, V looks over the handlebars. Hitting a wall
+hard throws it over. The rider's pose is `js/bicycle-rider.js`; tuning is `BIKE` at the top of `js/bicycle.js`.
+Check: `node melbourne3d/tools/melbourne/test-bicycle.cjs` (repo root served on 8765, or `PORT`).

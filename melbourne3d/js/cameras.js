@@ -232,6 +232,9 @@ class CameraSystem {
 
   update(dt, elapsed) {
     const entity = this.controllerManager.getActiveEntity();
+    // first person on the bicycle (js/bicycle.js): from the rider's eyes over the handlebars
+    if (entity.povCamera && this.activePresetId === 'pov') { this._bikePov = true; entity.povCamera(this, dt); return; }
+    if (this._bikePov) { this._bikePov = false; this.camera.near = 0.35; this.camera.fov = this.getActivePreset().fov; this.camera.updateProjectionMatrix(); }
     const L = this.controllerManager.look;
     if (L?.on && entity.type === 'person' && (this.activePresetId === 'chase' || this.activePresetId === 'pov')) { this.updateLook(entity, L, dt); return; }
     if (this._look) { // back to the follow camera, from where the view is

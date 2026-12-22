@@ -10,6 +10,7 @@
 import * as THREE from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import { poseBikeRider, releaseBikeRider } from './bicycle-rider.js';
 import { Q } from './quality.js';
 import { WEAPON_BY_ID, buildWeaponModel } from './weapons.js';
 import { terrainHeight } from './terrain.js';
@@ -1158,9 +1159,7 @@ export function createCast({ scene, controllerManager }) {
     act.enabled = true;
     act.weight = k / (1 - k);
   }
-  // The player on their bike (cyclist mode): their own character on the saddle, hands on the grips, feet on the
-  // pedals (two-bone legs solved onto them each frame), the bike's helmet on their head
-  const _bw = new THREE.Vector3(), _bq = new THREE.Quaternion(), _bh = new THREE.Vector3();
+  // A leg solved on to a point, knee forward (the foot IK below)
   function legTo(a, left, T, fwd) {
     const U = a.root.getObjectByName(left ? 'LeftUpLeg' : 'RightUpLeg'), K = a.root.getObjectByName(left ? 'LeftLeg' : 'RightLeg'), F = a.root.getObjectByName(left ? 'LeftFoot' : 'RightFoot');
     if (!U || !K || !F) return;
@@ -1217,48 +1216,16 @@ export function createCast({ scene, controllerManager }) {
       for (const [b, rec] of recs) rec.post = (rec.post || new THREE.Quaternion()).copy(b.quaternion);
     });
   }
+  // The player on their bike (cyclist mode): their own character, posed by js/bicycle-rider.js
   function rideBike(a, bike, dt) {
-    const piv = bike.leanPivot, fr = bike.bikeFrame;
-    play(a, has(a, 'sit') ? 'sit' : 'idle');
-    tickActor(a, dt);
-    // the hips' height above the feet in the seated clip, measured once standing at the origin
-    if (a.bikeHipH === undefined) {
-      a.group.position.set(0, 0, 0); a.group.rotation.set(0, 0, 0); a.group.updateMatrixWorld(true);
-      const hips = a.root.getObjectByName('Hips') || a.root.getObjectByName('Bip01_Pelvis');
-      const hp = hips ? hips.getWorldPosition(new THREE.Vector3()) : new THREE.Vector3(0, 0.5, 0);
-      a.bikeHipH = hp.y; a.bikeHipZ = hp.z;
-    }
-    piv.updateMatrixWorld(true);
-    piv.getWorldQuaternion(_bq);
-    a.group.quaternion.copy(_bq);
-    _bw.set(0, fr.seat.y + 0.1 - a.bikeHipH, fr.seat.z - a.bikeHipZ + 0.03);
-    a.group.position.copy(piv.localToWorld(_bw));
-    a.heading = bike.heading;
-    a.vh = bike.heading;
-    a.group.visible = true;
-    a.group.updateMatrixWorld(true);
-    // a lean towards the bars
-    const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(_bq);
-    for (const i of [0, 1]) {
-      const g = piv.localToWorld(new THREE.Vector3(i === 0 ? fr.gripHalf : -fr.gripHalf, fr.bars.y + 0.02, fr.bars.z - 0.02));
-      reachArm(a, { x: g.x, y: g.y, z: g.z, left: i === 0 }, 1);
-    }
+    play(a, has(a, 'idle') ? 'idle' : 'sit', 1, 0);
+    tickActor(a, a.onBike ? dt : 1); // (the first frame: any fade finished, so the base pose is the standing one)
+    a.onBike = true;
+    a.heading = a.vh = bike.heading;
+    poseBikeRider(a, bike, { pov: window.__city?.cameraSystem?.activePresetId === 'pov' });
+    // the fingers closed round the grips (js/hand-poses.js; posePlayer lets go of them once off)
     if (!a.handPose?.R.pose) { setHand(a, 'right', 'wheel'); setHand(a, 'left', 'wheel'); a.barHands = true; }
     applyHands(a, dt);
-    for (const pd of bike.pedals || []) {
-      const w = pd.getWorldPosition(new THREE.Vector3());
-      const local = piv.worldToLocal(w.clone());
-      w.y += 0.06; // the sole on the pedal, not the ankle in it
-      legTo(a, local.x > 0, w, fwd);
-    }
-    // the helmet on their head
-    const head = a.root.getObjectByName('Head');
-    if (head && bike.helmet) {
-      head.getWorldPosition(_bh);
-      head.getWorldQuaternion(bike.helmet.quaternion);
-      bike.helmet.position.set(0, 0.075, 0.0).applyQuaternion(bike.helmet.quaternion).add(_bh);
-      bike.helmet.visible = true;
-    }
     faceLife(a, dt, false);
     bike.castModel = true;
   }
@@ -1313,6 +1280,7 @@ export function createCast({ scene, controllerManager }) {
     playerActor.poseH = undefined;
     const bike = controllerManager.entities.cyclist;
     if (bike) bike.castModel = false;
+    if (playerActor.onBike && controllerManager.activeMode !== 'cyclist') { releaseBikeRider(playerActor); playerActor.onBike = false; }
     if (controllerManager.activeMode === 'cyclist' && bike?.leanPivot && bike.bikeFrame) {
       rideBike(playerActor, bike, dt);
       p.castModel = false;
