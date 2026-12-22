@@ -24,8 +24,8 @@ export const ROUTES = [
   { name: 'CBD Sprint', sub: 'Flinders St, Spring St, La Trobe St, Spencer St loop',
     anchors: [[-730, 237], [-300, 237, 's'], [300, 237, 's'], [692, 237, 'sv'], [692, -100, 's'], [692, -440, 's'], [692, -689, 'sv'], [350, -689, 's'], [-360, -689, 's'],
       [-820, -689, 's'], [-1168, -689, 'sv'], [-1168, -340, 's'], [-1168, 120, 's'], [-1168, 237, 'sv'], [-780, 237, 's']] },
-  { name: 'Southbank Run', sub: 'City Rd, Sturt St and up St Kilda Rd to the Arts Centre',
-    anchors: [[-1349.8, 800.6], [-999.1, 684], [-638.9, 736.2], [-548.5, 903.8], [-475.3, 1188.2, 'v'], [-581.5, 1419.9], [-672, 1556, 'sv'], [-636, 1652, 'sv'], [-450, 1653.2, 's'], [-180, 1648, 'v'], [-133, 1649, 'sv'], [-125, 1610, 'v'], [5.7, 1202.2], [10, 985]] },
+  { name: 'Southbank Run', sub: 'City Rd, St Kilda Rd, back along Dorcas St and up Sturt St',
+    anchors: [[-1349.8, 800.6], [-999.1, 684], [-700.7, 673], [-557.5, 704.3], [-400.8, 741.1, 'v'], [-233.1, 843.9], [-59.9, 917.3, 'v'], [23.2, 1100], [-47, 1455, 'v'], [-82, 1502, 'sv'], [-93.5, 1527, 'sv'], [-119, 1517.5, 'sv'], [-140, 1514, 'sv'], [-419.9, 1520.5], [-600, 1524, 'v'], [-640, 1519, 'sv'], [-585, 1415, 'sv'], [-510, 1300], [-294.9, 966.6]] },
   { name: 'St Kilda Rd Sprint', sub: 'Down St Kilda Rd, Fitzroy St and the Esplanade to the beach',
     anchors: [[-6, 2500], [-26, 2950], [-58, 3450], [-72, 4000.8], [-107, 4540], [-86, 4640, 'sv'], [-100, 4715, 'sv'], [-128, 4774, 'sv'], [-205, 4797, 'sv'], [-294.9, 4831], [-691.2, 4956.3], [-997.5, 5052.7], [-1270.2, 5253.4], [-1193.8, 5457.9]] }
 ];
@@ -317,13 +317,13 @@ export function createStreetRace({ scene, controllerManager, missionSystem, tele
     for (const o of trafficCars()) {
       if (o.driven) continue;
       const dx = o.x - c.position.x, dz = o.z - c.position.z;
-      if (Math.abs(dx) > 40 || Math.abs(dz) > 40) { seen.delete(o); continue; }
+      if (Math.abs(dx) > 40 || Math.abs(dz) > 40) { const r = seen.get(o); if (r) { r.ahead = false; if (!r.paid) seen.delete(o); } continue; }
       const along = dx * fx + dz * fz, side = dx * fz - dz * fx;
       let rec = seen.get(o);
       if (!rec) { rec = { ahead: along > 0, cool: 0 }; seen.set(o, rec); }
       if (along > 6 && Math.abs(side) < 6) rec.ahead = true;
-      else if (rec.ahead && along < -4 && Math.abs(side) < 8 && sp > 8) {
-        rec.ahead = false; bonus += OVERTAKE_PAY; say(`OVERTAKE +${OVERTAKE_PAY}`, 1.2);
+      else if (rec.ahead && !rec.paid && along < -4 && Math.abs(side) < 8 && sp > 8) {
+        rec.ahead = false; rec.paid = true; bonus += OVERTAKE_PAY; say(`OVERTAKE +${OVERTAKE_PAY}`, 1.2);
       }
       const dist = Math.hypot(dx, dz);
       if (sp > NEAR_MISS.speed && Math.abs(along) < 3 && Math.abs(side) > NEAR_MISS.min && Math.abs(side) < NEAR_MISS.max && now > rec.cool) {

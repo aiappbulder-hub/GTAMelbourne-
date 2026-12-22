@@ -30,14 +30,13 @@ const SHOTS = process.env.SHOTS || '';
     let el = 1000, me = null, X = null;
     const box = (x, z, h, hl, hw) => ({ x, z, sin: Math.sin(h), cos: Math.cos(h), halfL: hl, halfW: hw });
     window.__race = {
-      async start(i, ahead = 0) {
+      async start(i) {
         window.__hold = true; // (once the loop's next frame has asked for another)
         const r = await S.start(i);
         me = createRacers({ P: S.line, solids, defs: [{ skill: 0.85, nerve: 0.8 }], slots: [{ s: 60, lat: 0 }], vTop: 38 });
         const m = me.list[0], q = me.locate(car.position.x, car.position.z, 0, 200, {});
         Object.assign(m, { x: car.position.x, z: car.position.z, h: car.heading, s: q.s, lat: q.lat, lane: q.lat, aim: q.lat, i: q.i, react: 0.2 });
         X = { frames: 0, building: 0, kerb: 0, racers: 0, traffic: 0, player: 0, trams: 0, gap: 0, gapN: 0, stuck: 0, longest: 0, jumps: 0, places: new Set(), spots: [], jam: [] };
-        void ahead;
         return r;
       },
       /** until(debug, t) or `secs` of racing; returns the state */
@@ -49,13 +48,15 @@ const SHOTS = process.env.SHOTS || '';
           const list = S.racers.list, last = list.map((r) => [r.x, r.z]);
           if (racing) {
             const o = [];
-            for (const v of [...T.cars, ...(T.buses || [])]) if ((v.edge || v.parked) && Math.abs(v.x - m.x) < 110 && Math.abs(v.z - m.z) < 110) o.push({ x: v.x, z: v.z, h: v.yaw + (v.yawOffset || 0), v: v.speed || 0, hl: v.halfL ?? v.half, hw: v.halfWidth, mass: 1600 });
+            for (const v of [...T.cars, ...(T.buses || [])]) if ((v.edge || v.parked) && Math.abs(v.x - m.x) < 110 && Math.abs(v.z - m.z) < 110) o.push({ x: v.x, z: v.z, h: v.yaw + (v.yawOffset || 0), v: v.speed || 0, hl: v.halfL ?? v.half, hw: v.halfWidth, mass: v.mass ?? 1600, vx: Math.sin(v.yaw) * (v.speed || 0) + (v.vx || 0), vz: Math.cos(v.yaw) * (v.speed || 0) + (v.vz || 0), hit(q) { v.speed = Math.max(0, q.vx * q.sin + q.vz * q.cos); v.vx = q.vx - q.sin * v.speed; v.vz = q.vz - q.cos * v.speed; v.yawVel = q.angularVel - (v.yawRate || 0); v.impactTime = Math.max(v.impactTime || 0, 0.8); } }); // (shoved, as the player's own car shoves them)
             for (const f of C.trams.footprints(m.x, m.z, 90)) o.push({ x: f.x, z: f.z, h: f.yaw, v: f.speed || 0, hl: f.halfL, hw: f.halfW, mass: 0 });
             for (const r of list) o.push({ x: r.x, z: r.z, h: r.h, v: r.v, hl: 2.3, hw: 0.95, mass: 1500 });
             m.x = car.position.x; m.z = car.position.z; // (pushed by a racer)
             me.step(dt, o, null, true, () => true);
             car.position.x = m.x; car.position.z = m.z; car.position.y = cm.getGroundHeight(m.x, m.z, 'car'); car.heading = m.h; car.speed = m.v;
           }
+          if (m.stuckAll > 6 && !m.told) { m.told = 1; X.me = { s: Math.round(m.s), at: [Math.round(m.x), Math.round(m.z)], lat: m.lat, lane: m.lane, back: m.backT }; }
+          if (m.stuckAll < 1) m.told = 0;
           if (window.__cam) C.cameraSystem.update(dt, el);
           T.update(dt, el, car.position, car, 'car', C.cameraSystem.camera);
           C.trams.update(dt, () => ({ peds: [], cars: T.cars, player: car.position }), car.position);
@@ -87,7 +88,6 @@ const SHOTS = process.env.SHOTS || '';
         }
         return S.debug();
       },
-      /** the rivals drive on to the end without the player's clock mattering (the player parked past the finish) */
       stats() { return { ...X, places: [...X.places], gap: X.gapN ? X.gap / X.gapN : 0, fin: S.racers.list.map((r) => (r.done ? +r.finishT.toFixed(1) : null)), hits: S.racers.list.map((r) => r.hits), jams: S.racers.list.map((r) => r.jams), moved: S.racers.list.map((r) => r.moved || 0), sAll: S.racers.list.map((r) => Math.round(r.s)) }; },
       money: () => C.missions?.money ?? C.missionSystem?.money ?? null
     };
@@ -105,7 +105,7 @@ const SHOTS = process.env.SHOTS || '';
   for (const i of (process.env.ROUTES || '0,1,2').split(',').map(Number)) {
     const t0 = Date.now();
     await p.evaluate((k) => __race.start(k), i);
-    const g = await p.evaluate(() => ({ st: __city.streetRace.state, L: __city.streetRace.line.L, name: __city.streetRace.routes[__city.streetRace.debug() && __city.streetRace.routes.findIndex((r) => __city.map.waypoint?.name.startsWith(r.name))]?.name, grid: __city.streetRace.boxes().map((q) => [q.x, q.z]) }));
+    const g = await p.evaluate((k) => ({ name: __city.streetRace.routes[k].name, st: __city.streetRace.state, L: __city.streetRace.line.L,  grid: __city.streetRace.boxes().map((q) => [q.x, q.z]) }), i);
     ok(g.st === 'countdown', `${g.name}: on the grid, ${Math.round(g.L)} m`);
     const apart = Math.min(...g.grid.flatMap((a, k) => g.grid.slice(k + 1).map((c) => Math.hypot(a[0] - c[0], a[1] - c[1]))));
     ok(apart > 5.5, `staggered grid, cars at least ${apart.toFixed(1)} m apart`);
