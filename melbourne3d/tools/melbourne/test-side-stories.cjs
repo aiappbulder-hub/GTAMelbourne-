@@ -12,6 +12,8 @@ const FIRSTS = { nan_brayden: 'dob', market_buyer: 'refund', brayden_end: 'contr
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
   const ctx = await b.newContext({ viewport: { width: 640, height: 360 } });
+  // (headless Chromium has no voices and ends every spoken line at once, which races the talks past before a picture can be taken)
+  await ctx.addInitScript(() => Object.defineProperty(window, 'speechSynthesis', { value: undefined }));
   const p = await ctx.newPage();
   const errs = [], noPlace = [];
   p.on('pageerror', (e) => errs.push(e.message.slice(0, 200)));
@@ -212,6 +214,9 @@ const FIRSTS = { nan_brayden: 'dob', market_buyer: 'refund', brayden_end: 'contr
   if (!ONLY || ONLY.includes('SEEN')) {
     await start('S2');
     await until(() => __city.missions.debug().inCut, null, 60000);
+    await until(() => __city.cast.actor('Little G')?.group.visible, null, 60000);
+    await p.waitForTimeout(1500);
+    await shot('S2-giver');
     await p.evaluate(() => __city.missions.skipCut());
     await until(() => __city.missions.debug().step === 0, null, 60000);
     await p.evaluate(() => __city.missions.debugGotoStep(1));

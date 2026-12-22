@@ -58,7 +58,7 @@ export const GIRLFRIEND_JOBS = [
     steps: [
       { text: 'Drive Tess to the Short Black on Acland St. You have a booking.', at: { cafe: true }, r: 16, car: true, chatter: T,
         lines: [[2, T, 'Ground rules. You do not pick the music. You do not explain Melbourne to me.'], [18, T, 'You can ask me about trams. Nobody asks me about trams.']] },
-      { text: 'Get out and go to the door.', at: CAFE, r: 4, foot: true,
+      { text: 'Get out and go to the door.', at: CAFE, r: 7, foot: true,
         actors: [{ key: 'g2_t', who: T, near: 'player', anim: 'idle' }] },
       { text: 'The café.',
         talk: { who: T, at: CAFE, lines: [
@@ -66,7 +66,7 @@ export const GIRLFRIEND_JOBS = [
           ['You', 'How long has it said that?'],
           [T, 'It is written in chalk that has been rained on. Since August.'],
           [T, 'Right. Pier. Penguins. You cannot book a penguin.']] } },
-      { text: 'Walk her out to the end of St Kilda Pier.', at: PIER, r: 10, foot: true,
+      { text: 'Take her to the end of St Kilda Pier: drive to the foot of it, then walk.', at: PIER, r: 10, foot: true,
         actors: [{ key: 'g2_t', who: T, near: 'player', anim: 'idle' }],
         lines: [[3, T, 'My nonno used to fish out here. Caught nothing for thirty years. Very happy man.']] },
       { text: 'Watch for penguins. Stay in the marker.', at: PIER, r: 10, wait: 5, foot: true,
