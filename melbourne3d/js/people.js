@@ -1341,8 +1341,8 @@ export function createCast({ scene, controllerManager }) {
     if (playerHidden) { a.group.visible = false; for (const g of Object.values(weapon.models)) g.visible = false; } // (seen from their own eyes)
   }
   // Standing about, they have a scratch: the backside, the back of the head, the belly, in turn. The first after a few seconds, then
-  // every eight or so. The left hand, as the right one may have a gun in it
-  const ITCH_FIRST = 4, ITCH_EVERY = 8, ITCH_TIME = 2.8;
+  // every six or so. The left hand, as the right one may have a gun in it
+  const ITCH_FIRST = 2.5, ITCH_EVERY = 6, ITCH_TIME = 3.4;
   let itchN = 0, itchHeld = null;
   const _i0 = new THREE.Vector3(), _i1 = new THREE.Vector3();
   function scratch(a, dt) {
@@ -1360,7 +1360,7 @@ export function createCast({ scene, controllerManager }) {
     const at = (spot === 1 ? head : hips).getWorldPosition(_i0);
     // [forwards, left, up] from the bone to the wrist, and the way the fingers go
     const o = spot === 0 ? [-0.17, 0.13, 0.0] : spot === 1 ? [-0.13, 0.13, 0.05] : [0.2, 0.1, 0.12];
-    const k = Math.min(1, it.t / 0.5, (ITCH_TIME - it.t) / 0.5), w = k * k * (3 - 2 * k), rub = Math.sin(it.t * 21) * 0.018 * w, rub2 = Math.cos(it.t * 21) * 0.01 * w;
+    const k = Math.min(1, it.t / 0.5, (ITCH_TIME - it.t) / 0.5), w = k * k * (3 - 2 * k), rub = Math.sin(it.t * 17) * 0.035 * w, rub2 = Math.cos(it.t * 17) * 0.018 * w;
     const from = H.getWorldPosition(_i1), tx = at.x + fx * o[0] + lx * (o[1] + rub2), ty = at.y + o[2] + rub, tz = at.z + fz * o[0] + lz * (o[1] + rub2);
     // (an arc out to the side on the way, so the hand goes round the body and not through it)
     const out = Math.sin(Math.PI * w) * 0.16;
