@@ -1,3 +1,4 @@
+import { zooKeepsClear } from './zoo-plan.js';
 import * as THREE from 'three/webgpu';
 import {
   float,
@@ -3909,7 +3910,7 @@ function buildMelbourneGrid(scene) {
         name: b.parkName || '', area: b.area, bbox: b, lawn, lawnY, real, seed: b.id * 7919 + 13,
         scale: Q.treeDist < 0.5 ? 1.35 : Q.treeDist < 0.8 ? 1.15 : 1, cap: Q.treeDist < 0.5 ? 2200 : Q.treeDist < 0.8 ? 3500 : 6000,
         inLawn: (x, z) => pointInPolygonXZ(lawn, x, z) && !inAnyHole(holes, x, z),
-        blocked: (x, z) => { const k = blockAt(x, z); return !k || !(k.park > 0.6) || k.median || (openPark && trackHeight(x, z, 6) !== null) || freewayClearance(x, z, 3) < 14; }
+        blocked: (x, z) => { const k = blockAt(x, z); return !k || !(k.park > 0.6) || k.median || zooKeepsClear(x, z) || (openPark && trackHeight(x, z, 6) !== null) || freewayClearance(x, z, 3) < 14; }
       });
       for (const t of plan.trees) treeSites.push(t);
       for (const sh of plan.shrubs) parkShrubs.push(sh);

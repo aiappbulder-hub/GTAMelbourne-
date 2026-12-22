@@ -363,6 +363,7 @@ const TELEPORT_LOCATIONS = {
   albertpark: { x: -1340.5, z: 2716.9, heading: Math.PI, name: 'Albert Park', sub: 'The Grand Prix pits · Aughtie Dr' },
   shrine: { x: -109.8, z: 1648.2, heading: 0, name: 'Shrine of Remembrance', sub: 'St Kilda Rd · Kings Domain' },
   crown: { x: -872.1, z: 494.2, heading: 0.24, name: 'Crown Casino', sub: 'The Southbank promenade · walk in at the doors' },
+  zoo: { x: 14, z: -3497, heading: Math.PI, name: 'Melbourne Zoo', sub: 'Royal Park · the main gate' },
   eureka: { x: -381.2, z: 562, heading: 0, name: 'Eureka Tower', sub: 'Riverside Quay · the lift to the penthouse' }
 };
 // Spawn on Swanston St between Collins and Bourke, facing south toward Flinders Street Station

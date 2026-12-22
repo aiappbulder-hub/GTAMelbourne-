@@ -19,6 +19,7 @@ import { buildTownHall } from './town-hall.js';
 import { buildStPauls } from './st-pauls.js';
 import { buildPierPavilion } from './pier-pavilion.js';
 import { buildMarvelFronts } from './marvel-fronts.js';
+import { buildZoo } from './zoo.js';
 
 export async function buildMelbourneLandmarks(scene) {
   const group = new THREE.Group();
@@ -84,6 +85,7 @@ export async function buildMelbourneLandmarks(scene) {
   buildStPauls(group, colliders); // js/st-pauls.js
   buildMarvelFronts(group, colliders); // js/marvel-fronts.js
   buildPierPavilion(group, colliders); // js/pier-pavilion.js
+  buildZoo(group, colliders); // js/zoo.js
   return { group, colliders };
 }
 

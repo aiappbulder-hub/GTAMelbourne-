@@ -12,10 +12,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const DIR = fileURLToPath(new URL('../data/osm-tiles/', import.meta.url));
+const DIR = process.env.OSM_TILES || fileURLToPath(new URL('../data/osm-tiles/', import.meta.url));
 const BOX = process.argv.length >= 6 ? process.argv.slice(2, 6).map(Number) : [144.885, -37.867, 144.990, -37.800];
 const STEP = 0.005;
-const UA = 'GTAMelbourne-mapbuild/1.0 (github.com/aiappbulder-hub/GTAMelbourne-)';
+const UA = 'map-build-script/1.0';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 fs.mkdirSync(DIR, { recursive: true });
 
