@@ -1143,6 +1143,8 @@ class ThirdPersonControllerManager {
       p.verticalVel = 0;
       if (impact > 1) this.onPersonLanded(impact);
     }
+    // walking down a kerb or a stair the feet stay on it; only a real drop is a fall
+    if (!p.airborne && v0 <= 0 && p.position.y > floor && p.position.y - floor < 0.26) { p.position.y = floor; p.verticalVel = 0; }
     p.airborne = p.position.y > floor + 0.05;
   }
 

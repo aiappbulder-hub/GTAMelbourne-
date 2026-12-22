@@ -115,6 +115,11 @@ them; the rest of the game is GPL-3.0).
 | 23 | 3D Kardashians ...in graffiti, Melbourne Laneways | Angel Lite Photography | not named by photographer | [Public Domain Mark 1.0](https://creativecommons.org/publicdomain/mark/1.0/) | https://www.flickr.com/photos/136038519@N08/25773618252 | cropped, resized |
 | 24 | Be Free | Derek Midgley | not named by photographer | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) | https://www.flickr.com/photos/26258401@N03/12561362133 | cropped, resized |
 
+## Young & Jackson and Flinders Street Station's hall
+
+- `js/young-jackson.js` and `js/flinders-concourse.js` are modelled and painted in code for this game; the advertisers and
+  shops on their signs are invented. *Chloé* is a drawing after Jules Lefebvre's painting (1875, public domain).
+
 ## Flinders Street Station (assets/landmarks/flinders-station.glb)
 
 - Modelled for this game by `tools/fss/build_fss.py` (Blender 4.2, headless) on the station's OpenStreetMap footprint

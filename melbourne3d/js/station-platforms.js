@@ -221,22 +221,10 @@ export function createStationPlatforms({ scene }) {
   group.add(body, lights, signs);
   scene.add(group);
 
-  // the steps up to the corner entrance (tools/fss/build_fss.py): a landing 0.9 m deep at the doors, then 0.19 m down every
-  // 0.36 m. Measured from the doorway's line, (-36.2, 250.4) to (-23.3, 263.2)
-  const station = scene.getObjectByName('FlindersStreetStation');
-  function stepsHeight(x, z) {
-    if (!station || x < -38 || x > -17 || z < 245 || z > 265) return null;
-    const u = ((x + 36.2) * 12.9 + (z - 250.4) * 12.8) / 18.17, out = ((x + 36.2) * 12.8 - (z - 250.4) * 12.9) / 18.17;
-    if (u < 0.6 || u > 17.57 || out < 0 || out > 4.86) return null;
-    const h = station.position.y + 0.9 - (Math.max(0, out - 0.9) / 0.36) * 0.19;
-    return h > terrainHeight(x, z) + 0.22 ? h : null;
-  }
   // people walk on the decks and the ramps (vehicles are stopped by the platforms' sides)
   function groundHeight(x, z, mode, y) {
     if (mode !== 'person') return null;
-    const st = stepsHeight(x, z);
-    if (st !== null) return st;
-    if ( x < X0 - RAMP || x > X1 + RAMP || z < 262 || z > 356) return null;
+    if (x < X0 - RAMP || x > X1 + RAMP || z < 262 || z > 356) return null;
     for (const d of decks) {
       if (x >= d.x0 && x <= d.x1) {
         const q = d.lerpAt(x);
