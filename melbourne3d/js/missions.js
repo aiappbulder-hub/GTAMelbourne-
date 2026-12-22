@@ -2112,6 +2112,8 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     get skippable() { return skipTarget(); },
     get failCounts() { return { ...fails }; },
     sub,
+    /** Take a tip back down, if it is still the one showing */
+    clearSub(text) { if (elSub.textContent === text) { subT = 0; elSub.textContent = ''; } },
     /** gameplay.js and the traffic, once they exist; gameplay reports talks and hold-ups here */
     attach(g, t) {
       gameplay = g; traffic = t;
