@@ -24,8 +24,15 @@ const PLACES = { youngjackson: [0, 236], station: [-15, 245], fedsq: [60, 240], 
     // everything flat enough to stand on: the ground index only keeps faces that look up
     const S = __city.scene, roots = ['MelbourneCityGrid', 'Bridges', 'LandmarkBridges', 'StationPlatforms', 'FlindersConcourse', 'YoungJackson', 'FlindersStreetStation', 'RailYards', 'StKilda', 'ArboryAfloat', 'Freeways'].map((n) => S.getObjectByName(n)).filter(Boolean);
     if (__city.bridges?.group) roots.push(__city.bridges.group);
+    const THREE = await import('three/webgpu');
+    const plain = (o) => { // (the station's packed model, unpacked)
+      const a = o.geometry.attributes.position; if (!a.isInterleavedBufferAttribute && a.array instanceof Float32Array) return o;
+      const q = new Float32Array(a.count * 3); for (let i = 0; i < a.count; i++) q.set([a.getX(i), a.getY(i), a.getZ(i)], i * 3);
+      const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.BufferAttribute(q, 3)); G.setIndex(o.geometry.index); o.updateWorldMatrix(true, false);
+      const m = new THREE.Mesh(G, o.material); m.matrixWorld.copy(o.matrixWorld); return m;
+    };
     const meshes = [], skip = /people|crowd|sign|glass|lace/i;
-    for (const r of new Set(roots)) r.traverse((o) => { if (o.isMesh && !o.isInstancedMesh && !o.isSkinnedMesh && !skip.test(o.name) && !(o.material?.transparent) && o.geometry?.attributes?.position && !(o.userData.people)) meshes.push(o); });
+    for (const r of new Set(roots)) r.traverse((o) => { if (o.isMesh && !o.isInstancedMesh && !o.isSkinnedMesh && !skip.test(o.name) && !(o.material?.transparent) && o.geometry?.attributes?.position && o.parent?.name !== 'FSS_LOD1') meshes.push(plain(o)); });
     window.__surf = buildGroundIndex(S, { x0: -1400, x1: 1000, z0: -1000, z1: 700 }, meshes);
     window.__under = (x, z, y, up = 0.45) => window.__surf(x, z, -20, y + up); // the highest surface not over the knees
     window.__T = T;
