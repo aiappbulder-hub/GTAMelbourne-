@@ -595,6 +595,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
   }
   /** Out of the car at once, wherever it is (a mission taking over): it stops where it stands */
   function leaveCarNow() {
+    if (cm.activeMode === 'cyclist') api.bicycles?.dismount(true); // (off the bicycle just the same)
     if (cm.activeMode !== 'car') return;
     car.speed = 0;
     car.vx = car.vz = 0;
@@ -677,6 +678,8 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
       const d = doorOf(s.x, s.z, s.heading);
       consider({ kind: 'shown', s, door: d, dist: Math.hypot(d.x - p.x, d.z - p.z) });
     }
+    const bc = api.bicycles?.near(p.x, p.z); // (a bicycle standing by: js/bicycle.js)
+    if (bc) consider({ kind: 'bicycle', bc, door: { x: bc.x, z: bc.z }, dist: bc.dist });
     const bk = api.bikeSource?.near(p.x, p.z, WALK_REACH);
     if (bk) consider({ kind: 'bikie', bk, door: { x: bk.x, z: bk.z }, dist: Math.hypot(bk.x - p.x, bk.z - p.z) });
     for (const q of wanted?.allCars?.() || []) { // a police car standing still (its officers out, dead, or still in it)
@@ -757,6 +760,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     if (seq) { if (seq.jack && seq.t > JACK_STEPS.yank) seq.t = Math.max(seq.t, JACK_TIME); return; }
     const r = nearestRide();
     if (!r) return;
+    if (r.kind === 'bicycle') { api.bicycles.mount(r.bc.spot); return; }
     if (r.kind === 'bikie') { stealBike(r.bk); return; }
     if (r.kind === 'police') { if (!window.__city?.police?.isEmpty(r.p)) window.__city?.police?.dismount(r.p); r.p.park(); } // (whoever is in it gets out, and is not happy)
     if (r.kind === 'traffic') {
@@ -1859,7 +1863,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
   cm.jumpGate = () => !!(seq || approach || halted || dying);
   function die() {
     const onJob = !!missionSystem?.onJob;
-    if (cm.activeMode === 'car') leaveCarNow();
+    if (cm.activeMode === 'car' || cm.activeMode === 'cyclist') leaveCarNow();
     triggerHeld = false;
     gun.dropAim();
     dying = { t: 0, x: person.position.x, y: person.position.y, z: person.position.z, h: person.heading, onJob };
@@ -2009,6 +2013,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
       case 'KeyF':
         if (cm.activeMode === 'car') exitCar();
         else if (cm.activeMode === 'person') tryEnter();
+        else if (cm.activeMode === 'cyclist') api.bicycles?.dismount();
         break;
       case 'KeyT':
         talk();
@@ -2108,7 +2113,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
   fireBtn.addEventListener('pointerleave', () => { triggerHeld = false; });
   elPrompt.addEventListener('click', () => {
     if (elPrompt.dataset.act === 'enter') tryEnter();
-    else if (elPrompt.dataset.act === 'exit') exitCar();
+    else if (elPrompt.dataset.act === 'exit') { if (cm.activeMode === 'cyclist') api.bicycles?.dismount(); else exitCar(); }
     else if (elPrompt.dataset.act === 'talk') talk();
   });
 
@@ -2341,9 +2346,10 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
       const r = nearestRide();
       if (r && r.kind === 'traffic' && r.dist < 5 && cast) cast.preload([driverModel(r.v)]); // (whoever's driving, ready to be dragged out)
       const q = nearestPed(TALK_REACH);
-      if (r && r.dist < 5) { act = 'enter'; label = r.kind === 'taxi' ? 'Get in your taxi' : r.kind === 'sports' ? `Drive the ${sports.def.name}` : r.kind === 'shown' ? `Drive the ${r.s.def.name}` : r.kind === 'bikie' ? 'Take the bike' : r.kind === 'police' ? 'Take the police car' : 'Take this car'; }
+      if (r && r.dist < 5) { act = 'enter'; label = r.kind === 'taxi' ? 'Get in your taxi' : r.kind === 'sports' ? `Drive the ${sports.def.name}` : r.kind === 'shown' ? `Drive the ${r.s.def.name}` : r.kind === 'bikie' ? 'Take the bike' : r.kind === 'bicycle' ? 'Get on the bicycle' : r.kind === 'police' ? 'Take the police car' : 'Take this car'; }
       else if (q && !chat && !streetTalk?.active) { act = 'talk'; label = armed && cm.ads ? 'Rob them' : 'Talk'; if (q.castId) cast?.preload([q.castId]); }
     } else if (cm.activeMode === 'car' && Math.abs(car.speed) < 3) { act = 'exit'; label = 'Get out'; }
+    else if (cm.activeMode === 'cyclist' && Math.abs(cm.entities.cyclist.speed) < 3 && !missionSystem?.busy) { act = 'exit'; label = 'Get off'; }
     if (elPrompt.dataset.act !== act) {
       elPrompt.dataset.act = act;
       elPrompt.innerHTML = '';
@@ -2416,6 +2422,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
 
   const api = {
     update, preUpdate, postCamera, gun, viewmodel, beforeMode,
+    sayHint: (t) => missionSystem?.sub?.(t, 1.5),
     hurtCar, // (kind, car, damage, at once): for scripted checks
     tracer: (...a) => fx.tracer(...a), // (a friend's shot, js/multiplayer.js)
     /** Over the shoulder or through the eyes, on foot (V); remembered */

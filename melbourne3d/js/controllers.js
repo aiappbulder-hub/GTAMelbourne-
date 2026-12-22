@@ -25,7 +25,7 @@ import {
   createLoftedHelicopterMaterial
 } from './helicopter.js';
 import { PersonCrowd, PersonRig } from './pedestrians.js';
-import { RIDER_PROFILES, advanceBreathing, advanceTurnLean, blendProfile, createMotionFrame, evaluateRiderMotion } from './procedural-rider.js';
+import { createBicycleEntity, stepBicycle, resetBicycle } from './bicycle.js';
 import { HEADLIGHTS, createVehicleHeadlight, placeVehicleHeadlight } from './vehicle-lights.js';
 import { createHeadlampSpill } from './headlamp-spill.js';
 import { polygonContact } from './building-collision.js';
@@ -76,11 +76,6 @@ function highvaleInfo(D) {
   }
   return info;
 }
-const BICYCLE_DRIVE = {
-  speed: 19, reverseSpeed: 4.5, acceleration: 9,
-  rolling: 0.08, drag: 0.004, coast: 0.2, brake: 7.5 // Backward input is scaled to 0.6, giving 4.5 m/s² braking.
-};
-
 function driveSpeed(speed, throttle, dt, drive) {
   // Turning can project tiny sideways motion back into speed after braking to zero.
   // Treat a crawl as stopped when changing direction, so this cannot hold the brakes forever.
@@ -371,10 +366,13 @@ class ThirdPersonControllerManager {
 
   setMode(mode) {
     if (!this.entities[mode]) return;
+    const prev = this.activeMode;
     this.activeMode = mode;
+    if (mode !== prev && mode === 'cyclist') this.onBikeMount?.(prev); // (js/bicycle.js: from a standing bike, or it is brought)
+    if (mode !== prev && prev === 'cyclist') this.onBikeLeave?.(); // (left standing where it was)
     const active = this.entities[mode];
     if (active.mesh) active.mesh.visible = true;
-    if (active.helmet) active.helmet.visible = true;
+    if (active.helmet && mode !== 'cyclist') active.helmet.visible = true;
     if (mode === 'person') active._charHidden = false;
     else if (mode === 'cyclist') {
       active._riderHidden = false;
@@ -421,7 +419,7 @@ class ThirdPersonControllerManager {
       for (const wheel of ent.wheels) if (wheel.isFront) wheel.steerPivot.rotation.y = 0;
       if (ent.carState) ent.carState.value.x = ent.carState.value.w = 0;
     } else if (this.activeMode === 'cyclist') {
-      ent.leanAngle = ent.leanPivot.rotation.z = 0;
+      resetBicycle(this, ent);
       ent._riderHidden = false;
       ent._posedX = NaN;
       if (ent.helmet) ent.helmet.visible = true;
@@ -677,162 +675,10 @@ class ThirdPersonControllerManager {
   }
 
   // =========================================================================
-  // 3. CYCLIST (3D LOFTED RIDER + ROAD/CITI BICYCLE)
+  // 3. CYCLIST: the player's bicycle (js/bicycle.js)
   // =========================================================================
   createCyclistEntity() {
-    const root = new THREE.Group();
-    root.name = 'PlayerCyclist';
-
-    const leanPivot = new THREE.Group();
-    root.add(leanPivot);
-
-    const frameMat = createCarPaintMaterial(0x0078e8);
-    const tireMat = new THREE.MeshStandardNodeMaterial({
-      color: 0x181a1e,
-      roughness: 0.60
-    });
-    const chromeMat = new THREE.MeshStandardNodeMaterial({
-      color: 0xe0e8f0,
-      roughness: 0.16,
-      metalness: 0.78
-    });
-    const shortsMat = new THREE.MeshStandardNodeMaterial({
-      color: 0x1c2028,
-      roughness: 0.55
-    });
-    const helmetMat = new THREE.MeshStandardNodeMaterial({
-      color: 0xf4f7fb,
-      emissive: 0x181c22,
-      roughness: 0.22,
-      metalness: 0.25
-    });
-
-    const wheelTorusGeo = new THREE.TorusGeometry(0.35, 0.038, 12, 24);
-    wheelTorusGeo.rotateY(Math.PI * 0.5);
-    const rimTorusGeo = new THREE.TorusGeometry(0.31, 0.018, 8, 24);
-    rimTorusGeo.rotateY(Math.PI * 0.5);
-
-    const frontWheel = new THREE.Mesh(wheelTorusGeo, tireMat);
-    frontWheel.add(new THREE.Mesh(rimTorusGeo, chromeMat));
-    frontWheel.position.set(0, 0.38, 0.58);
-    leanPivot.add(frontWheel);
-
-    const rearWheel = new THREE.Mesh(wheelTorusGeo, tireMat);
-    rearWheel.add(new THREE.Mesh(rimTorusGeo, chromeMat));
-    rearWheel.position.set(0, 0.38, -0.58);
-    leanPivot.add(rearWheel);
-
-    // Rear red LED safety strobe on seatpost
-    const tailLed = new THREE.Mesh(
-      new THREE.SphereGeometry(0.032, 8, 8),
-      new THREE.MeshBasicNodeMaterial({ color: 0xff1e26 })
-    );
-    tailLed.position.set(0, 0.86, -0.32);
-    leanPivot.add(tailLed);
-
-    const topTube = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.72, 10), frameMat);
-    topTube.rotation.x = Math.PI * 0.46;
-    topTube.position.set(0, 0.78, 0.04);
-    leanPivot.add(topTube);
-
-    const downTube = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.78, 10), frameMat);
-    downTube.rotation.x = Math.PI * 0.28;
-    downTube.position.set(0, 0.58, 0.16);
-    leanPivot.add(downTube);
-
-    const seatTube = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.64, 10), frameMat);
-    seatTube.rotation.x = -0.22;
-    seatTube.position.set(0, 0.66, -0.22);
-    leanPivot.add(seatTube);
-
-    const saddle = new THREE.Mesh(new THREE.CapsuleGeometry(0.045, 0.16, 8, 10), shortsMat);
-    saddle.rotation.x = Math.PI * 0.5;
-    saddle.scale.set(1.15, 1.0, 0.55);
-    saddle.position.set(0, 0.96, -0.28);
-    leanPivot.add(saddle);
-
-    const fork = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.016, 0.68, 10), chromeMat);
-    fork.rotation.x = -0.24;
-    fork.position.set(0, 0.68, 0.48);
-    leanPivot.add(fork);
-
-    const handlebar = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.48, 10), chromeMat);
-    handlebar.rotation.z = Math.PI * 0.5;
-    handlebar.position.set(0, 0.98, 0.40);
-    leanPivot.add(handlebar);
-
-    // Pedal cranks at the bottom bracket (they turn with the pedal phase, the pedals stay level)
-    const bikeFrame = {
-      seat: new THREE.Vector3(0, 0.98, -0.28),
-      bars: new THREE.Vector3(0, 0.98, 0.4),
-      gripHalf: 0.22,
-      bracket: new THREE.Vector3(0, 0.34, -0.145),
-      crankLength: 0.17
-    };
-    const crankPivot = new THREE.Group();
-    crankPivot.position.copy(bikeFrame.bracket);
-    const crankGeo = new THREE.BoxGeometry(0.016, bikeFrame.crankLength, 0.03).translate(0, -bikeFrame.crankLength / 2, 0);
-    const pedalGeo = new THREE.BoxGeometry(0.09, 0.018, 0.07);
-    const pedals = [];
-    for (const side of [1, -1]) {
-      const arm = new THREE.Group();
-      arm.rotation.x = side > 0 ? 0 : Math.PI;
-      const crank = new THREE.Mesh(crankGeo, chromeMat);
-      crank.position.x = side * 0.065;
-      const pedal = new THREE.Mesh(pedalGeo, tireMat);
-      pedal.position.set(side * 0.1, -bikeFrame.crankLength, 0);
-      arm.add(crank, pedal);
-      crankPivot.add(arm);
-      pedals.push(pedal);
-    }
-    leanPivot.add(crankPivot);
-
-    // Skinned rider (see pedestrians.js), posed every frame with its hands on the grips and feet on the pedals; the
-    // helmet rides on its head
-    const riderCrowd = new PersonCrowd(1, { farDistance: Infinity });
-    riderCrowd.meshes.forEach((m) => this.scene.add(m));
-    const riderRig = new PersonRig({ seed: 12.8, scale: 1.0, girth: 0.97, hair: 0.1 });
-    const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.125, 14, 12), helmetMat);
-    helmet.scale.set(0.95, 0.68, 1.28);
-    this.scene.add(helmet);
-
-    const bikeShadowGeo = new THREE.PlaneGeometry(0.85, 2.25);
-    bikeShadowGeo.rotateX(-Math.PI * 0.5);
-    const bikeShadow = new THREE.Mesh(bikeShadowGeo, createContactShadowMaterial());
-    bikeShadow.position.set(0, 0.02, 0.0);
-    bikeShadow.renderOrder = 998;
-    root.add(bikeShadow);
-
-    const headLight = new THREE.SpotLight(0xf2f7ff, 0, 20, 0.34, 0.76, 1.25);
-    headLight.position.set(0, 1.32, 0.62);
-    headLight.target.position.set(0, 0.0, 7.6);
-    leanPivot.add(headLight, headLight.target);
-
-    this.scene.add(root);
-
-    return {
-      type: 'cyclist',
-      label: 'Cyclist',
-      mesh: root,
-      leanPivot,
-      frontWheel,
-      rearWheel,
-      crankPivot,
-      pedals,
-      bikeFrame,
-      riderCrowd,
-      riderRig,
-      helmet,
-      headLight,
-      position: new THREE.Vector3(SPAWN_X + 5.2, 0.0, SPAWN_Z - 8),
-      heading: 0,
-      speed: 0,
-      leanAngle: 0,
-      pedalPhase: 0,
-      cameraTargetOffset: new THREE.Vector3(0, 1.35, 0),
-      chaseDistance: 4.8,
-      chaseHeight: 2.05
-    };
+    return createBicycleEntity(this, SPAWN_X + 5.2, SPAWN_Z - 8);
   }
 
   // =========================================================================
@@ -1120,48 +966,18 @@ class ThirdPersonControllerManager {
 
     const b = this.entities.cyclist;
     if (b) {
-      const dx = focus ? b.position.x - focus.x : 0;
-      const dz = focus ? b.position.z - focus.z : 0;
-      if (this.activeMode === 'cyclist' && b.castModel) {
+      if (this.activeMode !== 'cyclist' || b.castModel) {
         // the player's own character rides (js/people.js poses it on the saddle and moves the helmet): no stand-in
         b.riderCrowd.begin();
         b.riderCrowd.end();
-        b._riderHidden = false;
-        b._posedX = NaN;
-      } else if (this.activeMode === 'cyclist' || dx * dx + dz * dz <= maxDistSq) {
-        if (b.helmet) b.helmet.visible = true;
-        const moved =
-          this.activeMode === 'cyclist' ||
-          b._riderHidden ||
-          b._posedX !== b.position.x ||
-          b._posedY !== b.position.y ||
-          b._posedZ !== b.position.z ||
-          b._posedH !== b.heading ||
-          b._posedLean !== b.leanAngle ||
-          b._posedPedal !== b.pedalPhase;
-        b._riderHidden = false;
-        if (moved) {
-          b.riderRig.ride(b.leanPivot, b.pedalPhase, b.bikeFrame, b.riderMotion || null, b.riderStanding || 0, b.footDown || 0);
-          b.riderCrowd.begin();
-          b.riderCrowd.add(b.riderRig, 0);
-          b.riderCrowd.end();
-          b.helmet.quaternion.copy(b.riderRig.headQuaternion);
-          b.helmet.position.set(0, 0.175, -0.012).applyQuaternion(b.helmet.quaternion).add(b.riderRig.headPosition);
-          b._posedX = b.position.x;
-          b._posedY = b.position.y;
-          b._posedZ = b.position.z;
-          b._posedH = b.heading;
-          b._posedLean = b.leanAngle;
-          b._posedPedal = b.pedalPhase;
-        }
-      } else if (!b._riderHidden) {
+      } else { // the stand-in rider, until the player's own character is in (js/people.js)
+        b.riderRig.ride(b.leanPivot, b.pedalPhase, b.bikeFrame, b.riderMotion || null, b.riderStanding || 0, b.footDown || 0);
         b.riderCrowd.begin();
+        b.riderCrowd.add(b.riderRig, 0);
         b.riderCrowd.end();
-        if (b.riderCrowd.updates > 2) {
-          if (b.helmet) b.helmet.visible = false;
-          b._riderHidden = true;
-          b._posedX = NaN;
-        }
+        b.helmet.visible = true;
+        b.helmet.quaternion.copy(b.riderRig.headQuaternion);
+        b.helmet.position.set(0, 0.175, -0.012).applyQuaternion(b.helmet.quaternion).add(b.riderRig.headPosition);
       }
     }
   }
@@ -1566,63 +1382,7 @@ class ThirdPersonControllerManager {
   }
 
   updateCyclist(dt) {
-    const b = this.entities.cyclist;
-
-    let throttle = 0;
-    if (this.keys.forward) throttle = this.keys.forward;
-    else if (this.keys.backward) throttle = -0.6 * this.keys.backward;
-
-    b.speed = driveSpeed(b.speed, throttle, dt, BICYCLE_DRIVE);
-
-    let turnInput = 0;
-    if (this.keys.left) turnInput = this.keys.left;
-    if (this.keys.right) turnInput = -this.keys.right;
-
-    if (Math.abs(b.speed) > 0.15) {
-      const dirSign = b.speed >= 0 ? 1 : -1;
-      b.heading += turnInput * 2.15 * dirSign * dt;
-    }
-
-    b.position.x += Math.sin(b.heading) * b.speed * dt;
-    b.position.z += Math.cos(b.heading) * b.speed * dt;
-    this.resolveHorizontalCollision(b.position, 0.65, null, b);
-    b.position.y = this.getGroundHeight(b.position.x, b.position.z, 'cyclist');
-
-    // Lean into the turn from the lateral acceleration (rezvivo RiderDynamics roll target, procedural-rider.js)
-    const lateralAccel = turnInput * 2.15 * b.speed * (b.speed >= 0 ? 1 : -1);
-    const turnLean = advanceTurnLean(b.turnLean || (b.turnLean = { lean: 0, vel: 0 }), dt, lateralAccel, 0, b.riderStanding || 0);
-    b._turnLean = -Math.max(-0.5, Math.min(0.5, turnLean * 0.8)); // roll ~ v^2 * curvature (lateral accel), clamped
-
-    const wheelDelta = (b.speed / 0.35) * dt;
-    b.frontWheel.rotation.x += wheelDelta;
-    b.rearWheel.rotation.x += wheelDelta;
-
-    // The cranks turn with the rear wheel through the gears while pedalling (~110 rpm at cruising speed) and
-    // freewheel otherwise; the rider's feet follow the pedals (see poseCharacters)
-    if (throttle > 0 && wheelDelta > 0) b.pedalPhase += wheelDelta / 3.2;
-
-    // Rider motion layer (rezvivo RiderMotion): out of the saddle on a climb or a hard sprint, seated otherwise,
-    // sway and spine twist with each pedal stroke, and breathing that follows the effort
-    const slope = b._lastGroundY === undefined || dt <= 0 ? 0 : (b.position.y - b._lastGroundY) / Math.max(0.05, Math.abs(b.speed) * dt);
-    b._lastGroundY = b.position.y;
-    b._slope = (b._slope || 0) + (slope - (b._slope || 0)) * Math.min(1, dt * 3);
-    const pedalling = throttle > 0 && b.speed > 0.5;
-    const climb = pedalling ? Math.max(0, Math.min(1, (b._slope - 0.05) / 0.05)) : 0;
-    const sprintAmt = pedalling ? Math.max(0, Math.min(1, (b.speed - 9) / 3)) : 0;
-    const standTarget = Math.max(climb, sprintAmt);
-    b.riderStanding = (b.riderStanding || 0) + (standTarget - (b.riderStanding || 0)) * Math.min(1, dt * 2.5);
-    const cadenceRpm = pedalling && dt > 0 ? (wheelDelta / 3.2 / dt) * 60 / (2 * Math.PI) : 0;
-    const effort = pedalling ? Math.min(2, 0.5 + climb + sprintAmt * 0.8 + (b.speed / 19) * 0.3) : 0.2;
-    advanceBreathing(b.breath || (b.breath = { load: 0.2, phase: 0 }), dt, effort);
-    const profile = blendProfile(RIDER_PROFILES.seated, sprintAmt > climb ? RIDER_PROFILES.sprint : RIDER_PROFILES.climb, b.riderStanding, b._profile || (b._profile = {}));
-    b.riderMotion = evaluateRiderMotion(profile, b.pedalPhase / (2 * Math.PI), b.breath.phase, cadenceRpm, effort, 0.07, 0.045, b.riderMotion || createMotionFrame());
-    // Standing hard on the pedals rocks the bike side to side (RiderMotion bikeLean); a stop puts a foot down
-    const footTarget = b.speed < 0.4 && throttle <= 0 ? 1 : 0;
-    b.footDown = (b.footDown || 0) + (footTarget - (b.footDown || 0)) * Math.min(1, dt * 4);
-    b.leanAngle = b._turnLean + b.riderMotion.bikeLean * (1 + 2.5 * b.riderStanding) - 0.07 * b.footDown;
-    b.leanPivot.rotation.z = b.leanAngle;
-    b.crankPivot.rotation.x = b.pedalPhase;
-    for (const pedal of b.pedals) pedal.rotation.x = -b.pedalPhase;
+    stepBicycle(this, this.entities.cyclist, dt);
   }
 
   updateHelicopter(dt, elapsed) {
