@@ -315,14 +315,14 @@ function bakedMaterial() {
 function bakeGeometry(list, frame) {
   const inv = frame.matrixWorld.clone().invert(), geos = [], e = new THREE.Color();
   for (const o of list) {
-    const m = o.material, src = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry, g = new THREE.BufferGeometry();
+    const m = o.material, k = /^Vehicle(Alloy|Chrome)/.test(m.name) && /_Spin$/.test(frame.name) ? 0.45 : 1, src = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry, g = new THREE.BufferGeometry();
     g.setAttribute('position', src.attributes.position.clone());
     if (!src.attributes.normal) src.computeVertexNormals();
     g.setAttribute('normal', src.attributes.normal.clone());
     g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
     e.copy(m.emissive).multiplyScalar(m.emissiveIntensity);
     const n = g.attributes.position.count, color = new Float32Array(n * 3), surf = new Float32Array(n * 2), emit = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) { color.set([m.color.r, m.color.g, m.color.b], i * 3); surf.set([m.roughness, m.metalness], i * 2); emit.set([e.r, e.g, e.b], i * 3); }
+    for (let i = 0; i < n; i++) { color.set([m.color.r * k, m.color.g * k, m.color.b * k], i * 3); surf.set([m.roughness, m.metalness], i * 2); emit.set([e.r, e.g, e.b], i * 3); }
     g.setAttribute('color', new THREE.BufferAttribute(color, 3));
     g.setAttribute('surf', new THREE.BufferAttribute(surf, 2));
     g.setAttribute('emit', new THREE.BufferAttribute(emit, 3));
