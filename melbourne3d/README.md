@@ -887,3 +887,6 @@ paths (`js/bicycle.js`; also "Bike" in the Vehicles window). Walk up and press *
 W pedals (30 km/h, Shift sprints), S brakes then walks it back, A/D lean and steer, V looks over the handlebars. Hitting a wall
 hard throws it over. The rider's pose is `js/bicycle-rider.js`; tuning is `BIKE` at the top of `js/bicycle.js`.
 Check: `node melbourne3d/tools/melbourne/test-bicycle.cjs` (repo root served on 8765, or `PORT`).
+
+- **Crossing crowds** (`js/crossing-crowd.js`): at the three signalised corners nearest the player, walkers nobody can see are moved to the kerbs (no extra people), stand a few rows deep facing the road, and cross together on the WALK. Test: `tools/melbourne/test-crossing-crowd.cjs`.
+- **Worn roads** (`buildRoadWear` in `js/road-paint.js`, drawn by the road paint material): tyre tracks, oil at stop lines, pit lids, flaked paint, and green bike lanes with bicycle symbols on La Trobe, William and Exhibition streets, left off along tram tracks.
