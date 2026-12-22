@@ -45,7 +45,9 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
 - The road network keeps every strongly connected network of 12 edges or more. `?debugroads` leaves its inputs and edges on `globalThis.__roadInputs` / `__roadEdges` for checking.
 - **Terrain** (`js/terrain.js`): gentle real hills (up to ~35 m: Carlton and Parkville, Flagstaff, Parliament's rise, the
   Domain), flat at the river, the bay, every bridge and the helipad, at most about 8% steep. `terrainHeight(x, z)` reads a
-  25 m grid (`js/melbourne-terrain-data.js`, made by `tools/melbourne/build-terrain.mjs` from ~50 hand-set spot heights).
+  25 m grid (`js/melbourne-terrain-data.js`, made by `tools/melbourne/build-terrain.mjs` from ~50 hand-set spot heights),
+  as a smooth surface whose slope never jumps (a quadratic B-spline, `js/drape-core.js`), with the grid's 0.25 m steps taken out
+  (`js/melbourne-terrain-smooth.js`, made by `tools/melbourne/smooth-terrain.mjs`: run it after `build-terrain.mjs`).
   Ground, roads, markings and tram rails are draped at build time (`drapeGeometry`); buildings are lifted rigidly with a
   skirt down to the low side; trees, lamps and props lift per instance; `getGroundHeight`, the cars (pitch and roll on the
   wheels), traffic, bikies, people, cameras and missions follow it. `?flat` forces 0 everywhere (the old flat city).
@@ -598,10 +600,19 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
   px (car, side and river views of 22 bridges): Swan St side 278 -> 2, Charles Grimes side 141 -> 0 (river 175 -> 17),
   Southgate side 229 -> 5 (river 231 -> 35), Sims St side 103 -> 116 and Princes river 52 -> 50 (water glints, not
   z-fighting). `tools/melbourne/probe-freeway-seams.cjs` takes freeway screenshots at car height.
+- **Smooth roads** (`js/freeway-smooth.js`, `js/terrain.js`): the freeways' data has a sample every ~8 m, rounded to 0.1 m. At
+  load `smoothFreeways()` eases the lines (at most 0.22 m sideways) and heights along whole chains of ways, straight through
+  the joins, ties a ramp's height to the road it overlaps, flares a way to the width of a wider one it meets, and resamples
+  (closer on bends). Deck, barriers, undersides, walls, colliders, traffic lanes and the height under a car all use those
+  samples. Barriers slope down where they just stop. Lane lines are painted by the material (`laneLines` in
+  `js/freeway-look.js`), filtered per pixel: as thin strips of geometry they broke into dots a little way off. Kerb islands
+  beside a freeway at grade have their shallow corners rounded (`roundKerb` in `js/city-grid.js`). The car follows the road
+  exactly and eases only kerbs and steps (`js/controllers.js`). Check: `tools/melbourne/test-road-smooth.cjs`
+  (`road-smooth-measure.mjs` holds the measurements; every street and freeway lane at 0.25 m).
 - **Freeway raised dead ends** (`js/freeways.js`): a raised deck that ends with no join and no other deck near gets a closed
   abutment face and a solid collider, so its open slab end no longer shows.
-- **Freeway joins** (`js/freeways.js`, `js/freeway-data.js`): where two ways meet with different widths, a deck wedge
-  widens the narrower one over its first 45 m (top, underside, side face, barrier), so the end edge no longer steps; the West
+- **Freeway joins** (`js/freeways.js`, `js/freeway-data.js`): where two ways meet with different widths, the narrower one flares
+  over its last 50 m to the wider one's width (deck, lines, barriers), so the end edge no longer steps; the West
   Gate Tunnel stub now starts at the height of the climb it meets (0.4 m step); an unjoined ramp foot or low-viaduct end has its
   two retaining walls closed across to the centreline. The Domain cutting's land-deck hole is now traced from the two carriageways' own retaining walls (`shapeDomainCutting` in
   `js/freeway-data.js`), leaving the median between them as land (the old single hole round both showed a dark void there, and
