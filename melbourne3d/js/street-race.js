@@ -14,17 +14,19 @@ import * as THREE from 'three/webgpu';
 import { terrainHeight } from './terrain.js';
 import { createGps } from './gps.js';
 
-// Anchors are world metres (x east, z south), tuned so every leg follows the street (tools: gps.route leg length vs straight line).
+// Anchors are world metres (x east, z south; flags in js/race-line.js), each on the carriageway that runs the right way, so
+// every leg follows its street with no detours (tools/melbourne/check-race-lines.mjs checks every metre).
 // (The CityLink / West Gate freeways are not in the GPS street graph, so no freeway race yet.)
 export const ROUTES = [
   { name: 'CBD Sprint', sub: 'Flinders St, Spring St, La Trobe St, Spencer St loop',
-    anchors: [[-699, 222], [-300, 229], [300, 218], [684, 210], [688, -300], [669, -678], [299, -694], [-299, -685], [-687, -676], [-1174, -673], [-1158, -299], [-1150, 199], [-699, 222]] },
-  { name: 'Southbank Run', sub: 'Kings Way and the Southbank streets',
-    anchors: [[-1027, 697], [-1130, 901], [-1290, 1270], [-1515, 1542], [-899, 1600], [-113, 1657], [-5, 1000]] },
+    anchors: [[-730, 237], [-300, 237, 's'], [300, 237, 's'], [692, 237, 'sv'], [692, -100, 's'], [692, -440, 's'], [692, -689, 'sv'], [350, -689, 's'], [-360, -689, 's'],
+      [-820, -689, 's'], [-1168, -689, 'sv'], [-1168, -340, 's'], [-1168, 120, 's'], [-1168, 237, 'sv'], [-780, 237, 's']] },
+  { name: 'Southbank Run', sub: 'City Rd, Sturt St and up St Kilda Rd to the Arts Centre',
+    anchors: [[-1349.8, 800.6], [-999.1, 684], [-638.9, 736.2], [-475.3, 1188.2], [-581.5, 1419.9], [-738.3, 1659.2, 'v'], [-450, 1653.2], [-148.5, 1647.1, 'v'], [-5.4, 1200], [-4.8, 1000.1]] },
   { name: 'St Kilda Rd Sprint', sub: 'The Shrine down St Kilda Rd to the beach',
-    anchors: [[-110, 1648], [-231, 2800], [-388, 4884], [-802, 5330], [-1212, 5688]] }
+    anchors: [[-112.8, 1656.6], [-103.5, 2054.6], [8.8, 2399.5], [-41.2, 3400.9], [-72, 4000.8], [-107, 4540], [-86, 4640, 'sv'], [-100, 4715, 'sv'], [-128, 4774, 'sv'], [-205, 4797, 'sv'], [-294.9, 4831], [-691.2, 4956.3], [-997.5, 5052.7], [-1270.2, 5253.4], [-1193.8, 5457.9]] }
 ];
-const MEET = { x: -690, z: 222 }; // the CBD meet-up (route 0's start)
+const MEET = { x: -690, z: 232 }; // the CBD meet-up, on Flinders St near route 0's start
 const PRIZES = [3000, 1500, 600];
 const RIVALS = [
   { file: 'comodo', name: 'Dazza', color: 0x1d4fd8, skill: 0.95 },
