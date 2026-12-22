@@ -27,6 +27,7 @@ import { CityAudioSystem } from './audio-system.js';
 import { groundHooks, terrainHeight } from './terrain.js';
 import { freewayClearance } from './freeway-footprint.js';
 import { updateFormaLandmarks } from './forma-landmarks.js';
+import { updateLandmarkKit } from './landmark-kit.js';
 
 // Saved player positions, per city (the frames differ)
 const PLAYER_STATE_KEY = IS_MELBOURNE ? 'melbourne-player-state' : 'nyc-player-state';
@@ -1843,6 +1844,7 @@ async function initApp() {
     shops?.update(dt);
     penthouse?.update(dt);
     if (IS_MELBOURNE) updateFormaLandmarks(elapsed, lightingSystem.uNightFactor.value);
+    updateLandmarkKit(lightingSystem.uNightFactor.value); // the MCG, Federation Square and the landmarks' fronts (js/landmark-kit.js)
     if (wanted) wanted.update(dt);
     if (police) police.update(dt);
     if (roadblocks) roadblocks.update(dt);

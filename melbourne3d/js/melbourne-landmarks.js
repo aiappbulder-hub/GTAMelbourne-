@@ -12,7 +12,8 @@ import { buildPoliceHQ } from './police-hq.js';
 // and which grid axis the long side runs along. The surveyed buildings standing where a landmark goes are left out
 // (buildings.js), through the colliders returned here.
 
-import { LANDMARKS, landmarkSite } from './landmark-sizes.js';
+import { LANDMARKS, IN_CODE, landmarkSite } from './landmark-sizes.js';
+import { buildMcg } from './mcg.js';
 
 export async function buildMelbourneLandmarks(scene) {
   const group = new THREE.Group();
@@ -22,7 +23,7 @@ export async function buildMelbourneLandmarks(scene) {
   const loader = new GLTFLoader();
   const plinthMat = new THREE.MeshStandardNodeMaterial({ color: 0x8b877e, roughness: 0.9 });
   const box = new THREE.Box3(), size = new THREE.Vector3();
-  await Promise.all([buildFlindersStreetStation(group, colliders, plinthMat), buildFormaLandmarks(group, colliders), ...LANDMARKS.map(async ([id, site, long, short, height, axis]) => {
+  await Promise.all([buildFlindersStreetStation(group, colliders, plinthMat), buildFormaLandmarks(group, colliders), ...LANDMARKS.filter((l) => !IN_CODE.has(l[0])).map(async ([id, site, long, short, height, axis]) => {
     const s0 = LANDMARK_SITES[site];
     if (!s0) return;
     const s = landmarkSite(id, s0);
@@ -72,6 +73,7 @@ export async function buildMelbourneLandmarks(scene) {
   })]);
   console.info(`[landmarks] ${group.children.length} Melbourne landmarks placed`);
   buildPoliceHQ(group, colliders); // Russell St: js/police-hq.js
+  buildMcg(group, colliders); // js/mcg.js
   return { group, colliders };
 }
 
