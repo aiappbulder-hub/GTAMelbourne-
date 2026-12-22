@@ -397,3 +397,10 @@ clear lamp covers left off; taxi signs, ladder racks, a toolbox and a roof box a
 - Changed: strides averaged and closed into loops, resampled and made smaller; turned into the street crowd's curves (`js/gait-data.js`);
   the walk (a blend of Neutral and Rushed, arm swing widened, feet re-planted) and idle retargeted to the Ara skeleton
   (`assets/mocap/cast-clips.json`). Made by `tools/mocap/build_gait.py`; the raw recordings are not included.
+
+## Landmarks made in code
+
+The MCG, Federation Square, Melbourne Town Hall, St Paul's Cathedral, Marvel Stadium's concourse, the Crown and Eureka entrances and
+St Kilda Pier's pavilion (`js/mcg.js`, `js/fed-square.js`, `js/town-hall.js`, `js/st-pauls.js`, `js/marvel-fronts.js`,
+`js/grand-entrances.js`, `js/pier-pavilion.js`) are original geometry on OpenStreetMap / Overture outlines. Federation Square's cladding
+uses the pinwheel tiling described by John Conway and Charles Radin. The shops, bands and advertisers on their signs are made up.

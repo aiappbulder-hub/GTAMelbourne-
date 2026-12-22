@@ -1,3 +1,4 @@
+import { crownEntrance } from './grand-entrances.js';
 import * as THREE from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -436,32 +437,14 @@ export function createCasino({ scene, controllerManager, cameraSystem, lightingS
   const outside = new THREE.Group();
   outside.name = 'CrownCasinoDoor';
   {
-    // built in a local frame: the facade is z = 0, the promenade towards -z; then turned onto the real facade
-    const oB = makeBuilder([], [1, 1, 1], [], false);
-    const G2 = C(0xc9a24a), DARK = C(0x18120c);
-    for (const s of [-1, 1]) {
-      oB.box([s * 2.6 - 0.3, 0, -0.6], [s * 2.6 + 0.3, 4.6, -0.05], G2, { step: 1 });
-      oB.box([s * 2.6 - 0.4, 0, -0.7], [s * 2.6 + 0.4, 0.4, -0.05], DARK, { step: 1 });
-    }
-    oB.box([-2.9, 4.6, -0.6], [2.9, 5.0, -0.05], G2, { step: 1 });
-    oB.box([-2.3, 0, -0.12], [2.3, 4.6, -0.08], [1.4, 1.05, 0.6], { faces: '-z', emit: true, step: 1 }); // lit glass
-    for (const x of [-1.15, 0, 1.15]) oB.box([x - 0.04, 0, -0.16], [x + 0.04, 4.6, -0.1], G2, { faces: '-z+x-x', step: 1 });
-    // the canopy, with lights under it
-    oB.box([-5, 5.0, -6], [5, 5.35, -0.05], DARK, { step: 1, faces: '-y+y-z+x-x' });
-    oB.box([-5.05, 4.9, -6.05], [5.05, 5.0, -0.05], G2, { step: 1, faces: '-y-z+x-x' });
-    for (let x = -4; x <= 4; x += 2) for (const z of [-1.5, -4.5]) oB.box([x - 0.12, 4.86, z - 0.12], [x + 0.12, 4.9, z + 0.12], [2, 1.7, 1.1], { emit: true, step: 1, faces: '-y' });
-    // a red carpet down to the promenade, and two gold posts with a rope
-    oB.box([-1.6, 0.02, -6], [1.6, 0.05, -0.1], C(0x8a0c18), { step: 1, faces: '+y' });
-    for (const x of [-2.1, 2.1]) for (const z of [-1.5, -3.5, -5.5]) oB.cyl(x, z, 0, 0.95, 0.05, 0.05, G2, { seg: 8 });
-    for (const x of [-2.1, 2.1]) oB.box([x - 0.02, 0.8, -5.5], [x + 0.02, 0.84, -1.5], C(0x7a0c14), { step: 1 });
-    const oMesh = new THREE.Mesh(oB.geometry(), new THREE.MeshBasicNodeMaterial({ vertexColors: true, fog: false }));
+    // built in a local frame: the facade is z = 0, the promenade towards -z; then turned onto the real facade (js/grand-entrances.js)
     const sTex = signTexture('CROWN CASINO', { fg: '#ffd27a', bg: '#120c06', glow: 10, font: '700 96px "Playfair Display", Georgia, serif', w: 1024, h: 170 });
     const sign = new THREE.Mesh(new THREE.PlaneGeometry(9.4, 1.56), new THREE.MeshBasicNodeMaterial({ map: sTex, fog: false }));
     sign.position.set(0, 6.45, -3.25); sign.rotation.y = Math.PI; // faces the promenade (-z)
     const signBack = new THREE.Mesh(new THREE.BoxGeometry(9.7, 1.8, 0.2), new THREE.MeshBasicNodeMaterial({ color: 0x120c06, fog: false }));
     signBack.position.set(0, 6.45, -3.12);
     for (const x of [-3.5, 3.5]) { const post = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.9, 0.15), new THREE.MeshBasicNodeMaterial({ color: 0xc9a24a, fog: false })); post.position.set(x, 5.7, -3.1); outside.add(post); }
-    outside.add(oMesh, sign, signBack);
+    outside.add(crownEntrance(), sign, signBack);
     // CROWN in gold on the roof's river edge (the building is 28 m tall), so the casino can be found from across the river
     const roofTex = signTexture('CROWN', { fg: '#ffd27a', bg: '#120c06', glow: 26, font: '700 150px "Playfair Display", Georgia, serif', w: 1024, h: 200 });
     const roofSign = new THREE.Mesh(new THREE.PlaneGeometry(34, 6.6), new THREE.MeshBasicNodeMaterial({ map: roofTex, fog: false }));

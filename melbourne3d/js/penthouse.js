@@ -1,3 +1,4 @@
+import { eurekaEntrance } from './grand-entrances.js';
 import * as THREE from 'three/webgpu';
 import { attribute, mix, uniform, texture, vec3, vec4, uv } from 'three/tsl';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -553,30 +554,16 @@ export function createPenthouse({ scene, controllerManager, cameraSystem, lighti
   const outside = new THREE.Group();
   outside.name = 'EurekaLobbyDoor';
   {
-    // a local frame: the facade at z = 0, Riverside Quay towards -z
-    const oB = makeBuilder([], [1, 1, 1], [], false);
-    const G2 = C(0xc9a24a), DARK = C(0x16181b);
-    oB.box([-4.6, 0, -0.5], [-3.9, 6.2, 0], DARK, { step: 2 });
-    oB.box([3.9, 0, -0.5], [4.6, 6.2, 0], DARK, { step: 2 });
-    oB.box([-4.6, 6.2, -0.5], [4.6, 7.0, 0], G2, { step: 2 });
-    oB.box([-3.9, 0, -0.1], [3.9, 6.2, -0.06], [1.35, 1.12, 0.78], { faces: '-z', emit: true, step: 1 }); // the lit lobby through the glass
-    for (const x of [-2.6, -1.3, 0, 1.3, 2.6]) oB.box([x - 0.04, 0, -0.16], [x + 0.04, 6.2, -0.08], G2, { faces: '-z+x-x', step: 2 });
-    oB.box([-3.9, 3.0, -0.16], [3.9, 3.08, -0.08], G2, { faces: '-z+y-y', step: 2 });
-    // a cantilevered canopy with downlights, a dark stone step
-    oB.box([-6, 7.0, -5], [6, 7.35, 0], DARK, { step: 2, faces: '-y+y-z+x-x' });
-    oB.box([-6.05, 6.92, -5.05], [6.05, 7.0, -0.1], G2, { step: 2, faces: '-y-z+x-x' });
-    for (let x = -4.5; x <= 4.5; x += 3) for (const z of [-1.5, -3.8]) oB.box([x - 0.12, 6.88, z - 0.12], [x + 0.12, 6.92, z + 0.12], [2, 1.75, 1.2], { emit: true, step: 1, faces: '-y' });
-    oB.box([-4.6, 0, -1.2], [4.6, 0.04, 0], C(0x202326), { step: 1, faces: '+y-z' });
-    const oMesh = new THREE.Mesh(oB.geometry(), new THREE.MeshBasicNodeMaterial({ vertexColors: true, fog: false }));
+    // a local frame: the facade at z = 0, Riverside Quay towards -z (js/grand-entrances.js)
     const sTex = signTexture('EUREKA', { fg: '#e7c06a', bg: '#101214', glow: 8, font: '600 110px "Playfair Display", Georgia, serif', w: 1024, h: 170 });
     const sign = new THREE.Mesh(new THREE.PlaneGeometry(7.6, 1.26), new THREE.MeshBasicNodeMaterial({ map: sTex, fog: false }));
-    sign.position.set(0, 8.2, -0.05); sign.rotation.y = Math.PI;
+    sign.position.set(0, 7.3, -4.2); sign.rotation.y = Math.PI;
     const subTex = signTexture('RESIDENCES  ·  PENTHOUSE LIFT', { fg: '#e9e4da', bg: '#101214', font: '600 54px Inter, Arial, sans-serif', w: 1024, h: 96 });
     const sub = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 0.49), new THREE.MeshBasicNodeMaterial({ map: subTex, fog: false }));
-    sub.position.set(0, 7.17, -5.07); sub.rotation.y = Math.PI;
+    sub.position.set(0, 6.31, -4.67); sub.rotation.y = Math.PI;
     const signBack = new THREE.Mesh(new THREE.BoxGeometry(7.9, 1.5, 0.1), new THREE.MeshBasicNodeMaterial({ color: 0x101214, fog: false }));
-    signBack.position.set(0, 8.2, 0.02);
-    outside.add(oMesh, sign, sub, signBack);
+    signBack.position.set(0, 7.3, -4.12);
+    outside.add(eurekaEntrance(), sign, sub, signBack);
   }
   const gc = document.createElement('canvas');
   gc.width = gc.height = 128;
