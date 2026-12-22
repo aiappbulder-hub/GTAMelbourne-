@@ -14,6 +14,7 @@ import { Q } from './quality.js';
 import { WEAPON_BY_ID, buildWeaponModel } from './weapons.js';
 import { terrainHeight } from './terrain.js';
 import { holdGun, relaxHands } from './arms.js';
+import { addCurls } from './curls.js';
 
 const BASE = new URL('../assets/people/', import.meta.url);
 
@@ -62,7 +63,9 @@ const ACT1_CAST = { Gus: 'Male_Adult_07', Ruby: 'Business_Female_01', Nico: 'Mal
   // Act II's side jobs: Arbory Afloat, Penguin Parade, Boundary Line
   Jules: 'Female_Adult_09', Dazza: 'Male_Adult_10', Inspector: 'Male_Adult_14', Collector: 'Male_Adult_05', Shane: 'Male_Adult_03',
   // the CityLink rave: Kez (the promoter), Spud (the DJ), Rhys (the roadie with the USB)
-  Kez: 'Female_Adult_06', Spud: 'Male_Adult_18', Rhys: 'Male_Adult_12' };
+  Kez: 'Female_Adult_06', Spud: 'Male_Adult_18', Rhys: 'Male_Adult_12',
+  // the side story: Little G (black curly hair) and his old housemate
+  'Little G': 'Male_Adult_07#curls', Brayden: 'Male_Adult_17' };
 // Resolves when js/main.js hides the loading screen (at once outside the game, e.g. tools)
 function loaderDone() {
   if (typeof window === 'undefined' || !document.getElementById('loading-overlay') || document.getElementById('loading-overlay').classList.contains('hidden')) return Promise.resolve();
@@ -193,7 +196,7 @@ export function createCast({ scene, controllerManager }) {
   function loadPerson(id) {
     if (!loading.has(id)) {
       const ara = id.startsWith('ara:');
-      const url = ara ? new URL(`${id.slice(4)}${Q.peds < 200 ? '-low' : ''}.glb`, ARA_BASE) : new URL(`${id}.glb`, BASE);
+      const url = ara ? new URL(`${id.slice(4)}${Q.peds < 200 ? '-low' : ''}.glb`, ARA_BASE) : new URL(`${id.split('#')[0]}.glb`, BASE); // (#curls: the same body, with a head of black curly hair: Little G)
       loading.set(id, loader.loadAsync(url.href).then(async (g) => {
         if (ara && g.animations.length) {
           const byName = Object.fromEntries(g.animations.map((c) => [c.name, c]));
@@ -234,6 +237,7 @@ export function createCast({ scene, controllerManager }) {
             return [k, scaled.get(c)];
           })));
         }
+        if (id.endsWith('#curls')) addCurls(g.scene);
         g.scene.traverse((o) => {
           if (!o.isMesh) return;
           for (const m of [].concat(o.material)) {

@@ -964,7 +964,10 @@ async function initApp() {
   // The Eureka penthouse (js/penthouse.js): the lift from the lobby on Riverside Quay to the top of the tower
   penthouse = IS_MELBOURNE ? (await import('./penthouse.js')).createPenthouse({ scene, controllerManager, cameraSystem, lightingSystem, doorScene }) : null;
   window.__city.penthouse = penthouse;
-  const missionSystem = IS_MELBOURNE ? (await import('./missions.js')).createMissionSystem({ scene, controllerManager, mapSystem, cameraSystem, voices, cast: castSystem, stkilda, interiors, casino }) : null;
+  // Little G's drive on the West Gate Freeway: the opening of a job, filmed in the car (js/westgate-scene.js)
+  const westgate = IS_MELBOURNE && freeways && castSystem ? (await import('./westgate-scene.js')).createWestgateScene({ scene, cast: castSystem, cameraSystem, freeways, highwayTraffic, lightingSystem, selectTime, castIds: { G: (await import('./people.js')).STORY_CAST['Little G'] } }) : null;
+  window.__city.westgate = westgate;
+  const missionSystem = IS_MELBOURNE ? (await import('./missions.js')).createMissionSystem({ scene, controllerManager, mapSystem, cameraSystem, voices, cast: castSystem, stkilda, interiors, casino, westgate }) : null;
   // The Book: territories, people and the daily take that Act I's choices bought (js/empire.js)
   const stashes = missionSystem && artworks ? (await import('./stashes.js')).createStashes({ scene, artworks, missionSystem, controllerManager, colliders: allColliders, trees: (await import('./city-trees.js')).REAL_TREES }) : null;
   window.__city.stashes = stashes;
@@ -1385,7 +1388,7 @@ async function initApp() {
       sub.className = 'pop-sub';
       b.append(n, sub);
       b.addEventListener('click', () => {
-        if (i > missionSystem.progress) return; // locked
+        if (i > missionSystem.progress && !m.open) return; // locked
         // go to the job and start it straight away
         const p = missionSystem.jumpTo(i);
         teleportTo(p.x + 3, p.z + 3, Math.atan2(-3, -3));
@@ -1400,10 +1403,11 @@ async function initApp() {
       const line = pr >= total ? `All ${total} jobs done` : `${pr} of ${total} jobs done. Next: ${rows[pr].m.name}`;
       if (prog.textContent !== line) prog.textContent = line;
       for (const { b, n, sub, m, i } of rows) {
-        const state = i < pr ? 'done' : i === pr ? 'next' : 'locked';
+        const state = i < pr ? 'done' : i === pr ? 'next' : m.open ? 'open' : 'locked';
         const nm = `${state === 'done' ? '\u2713 ' : state === 'locked' ? '\u{1F512} ' : '\u25B6 '}${i + 1}. ${m.name}`;
         const sb = state === 'done' ? `Done \u00B7 tap to play it again \u00B7 ${m.giver} \u00B7 ${m.crew}`
           : state === 'next' ? `NEXT \u00B7 ${m.giver} \u00B7 ${m.crew} \u00B7 $${m.reward.toLocaleString('en-AU')}`
+          : state === 'open' ? `Side story \u00B7 play it any time \u00B7 ${m.giver} \u00B7 $${m.reward.toLocaleString('en-AU')}`
           : `Locked \u00B7 finish ${i}. ${rows[i - 1].m.name} first`;
         if (n.textContent !== nm) n.textContent = nm;
         if (sub.textContent !== sb) sub.textContent = sb;

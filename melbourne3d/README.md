@@ -128,6 +128,7 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
 - **Food delivery** (`js/delivery-job.js`): **L** starts a delivery shift (L again ends it): collect an order at a CBD restaurant (orange marker), deliver it to the blue marker before the timer ends; pay is distance plus a speed bonus. Any vehicle or on foot. `js/delivery-scooters.js` puts 2-5 delivery scooters on the CBD roads, and `js/river-path.js` a bike/foot path with cyclists along the Yarra's north bank.
 - **Rideshare** (`js/rideshare.js`): **P** in a car goes on shift (P again ends it). Stop in the green marker for a fare, then
   drive to a named spot (GPS route on the map); pay is distance plus a speed bonus, hard crashes cost stars. Cash is saved.
+  - Side story "Little G" (`js/missions.js` job S1, `open: true`: playable any time from the Jobs list, never moves the main story on). It opens with a drive filmed in a West Gate Freeway jam (`js/westgate-scene.js`: its own set, cabin and camera shots, one shot per line). Little G's hair is `js/curls.js` (`'<model>#curls'` in `js/people.js`). Test: `tools/melbourne/test-littleg.cjs`
 - **The story: "The Ferryman"** (`js/missions.js`; the design is in `docs/story/SYNOPSIS.md`, `EMPIRE_DESIGN.md`, and the
   milestones with their tests in `MILESTONES.md`). Tonight Callum Reid (you) comes back to Melbourne by boat, twenty-two
   years after he left the same way with Vince Lombardo's black book (who paid whom: police, a developer, a minister's

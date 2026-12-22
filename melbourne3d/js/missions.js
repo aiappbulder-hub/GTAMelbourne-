@@ -603,6 +603,53 @@ const MISSIONS = [
       { text: 'Take the bag to the Quiet Room: Flinders Lane at Elizabeth St.', at: { place: 'HQ' }, r: 16, car: true,
         lines: [[3, 'Ruby', 'Two hundred and eleven thousand. He was having a good week.'], [16, 'Davo', 'Not any more.']] }
     ]
+  },
+  {
+    // a side story, playable at any time from the Jobs list (open): peak hour on the West Gate with Little G, who is vaping, sick of the
+    // traffic, and sicker of his old housemate. Its opening is filmed in the car (js/westgate-scene.js: a shot for each line of `cut`)
+    id: 'S1', act: 'Side story', name: 'Little G', open: true, call: ['Little G', "Bro, it's Little G. Clarendon Street, corner of Whiteman. I'm driving. Bring snacks."],
+    giver: 'Little G', crew: 'The West', start: { place: 'CLAR_WHITE' }, reward: 600, scene: 'westgate',
+    film: { card: ['WEST GATE FREEWAY', 'Inbound \u00B7 peak hour'], after: ['AN HOUR AND TEN MINUTES LATER', 'Southbank \u00B7 four kilometres up the road'], car: { id: 'territorial', place: 'LG_CAR', heading: 0 } },
+    cut: [['Little G', 'Forty minutes, bro. Forty. And we have gone, what, two hundred metres?'],
+      ['You', "It's the West Gate, G. It's not a road. It's a car park with a view."],
+      ['Little G', 'One truck sneezes in Altona and the whole west is cooked. Every single day.'],
+      ['You', "I can't see the traffic any more. I can't see my own knees."],
+      ['Little G', "It's mango. You should have smelt my old place. I ever tell you about my old housemate? Brayden?"],
+      ['You', 'I feel like you are about to.'],
+      ['Little G', "Never washed a dish in his life. He had a pan soaking since Easter. Since Easter, bro. It had a heartbeat."],
+      ['Little G', 'He eats my leftovers, then he puts the empty container back in the fridge. With the lid on. Like a present.'],
+      ['You', 'And the rent?'],
+      ['Little G', "Friday, bro. Always Friday. Then one Friday he's gone, he owes me six hundred bucks, and he took my air fryer."],
+      ['Little G', "Oh, what? Now this thing's flat. Unreal. What a day."],
+      ['Little G', 'See you later, mate.'],
+      ['You', "G. You can't just lob it out the window."],
+      ['Little G', "Look at it out there! It's a graveyard. Every dead vape in Melbourne ends up on that concrete."],
+      ['You', 'Where does this Brayden live now?'],
+      ['Little G', 'Fitzroy. Why?'],
+      ['You', "Because we are not getting there tonight on this road. But we are getting your air fryer."]],
+    outro: ['Little G', "Chips tonight, bro. Real crispy ones. You're a good man."],
+    steps: [
+      { text: "Get in Little G's Territorial (F). You're driving.", at: { place: 'LG_CAR' }, r: 7, car: true,
+        lines: [[1, 'Little G', "You drive. I'm emotionally exhausted."]] },
+      { text: "Drive Little G to Brayden's place: Gertrude St at Nicholson St, Fitzroy.", at: { cross: ['GERTRUDE STREET', 'NICHOLSON STREET'] }, r: 18, car: true,
+        lines: [[3, 'Little G', 'He used to label the milk. He never bought the milk, bro. He just labelled it.'],
+          [15, 'Little G', "Look at this traffic. Who are all these people? Don't they have homes?"],
+          [30, 'Little G', 'Sixteen minutes, his showers. I timed them. I paid for the gas.'],
+          [48, 'Little G', "If he says Friday, I'm going to lose it. I'm telling you now."]] },
+      { text: "Get out and knock on Brayden's door.", at: { cross: ['GERTRUDE STREET', 'NICHOLSON STREET'], kerb: true }, r: 4, foot: true,
+        actors: [{ key: 'm_lg', who: 'Little G', near: 'player', anim: 'idle' }] },
+      { text: 'Brayden.', talk: { who: 'Brayden', with: ['Little G'], at: { cross: ['GERTRUDE STREET', 'NICHOLSON STREET'], kerb: true }, lines: [
+        ['Brayden', 'G! Bro! I was literally about to call you.'],
+        ['Little G', 'Six hundred bucks, Brayden. And my air fryer.'],
+        ['Brayden', "Yeah, a hundred per cent. Friday, bro."],
+        ['You', "It is Friday."]] } },
+      { text: 'Brayden has gone very quiet.', choice: { who: 'Brayden', text: "Okay. Okay. I've got the cash or I've got the air fryer. I can't do both today.",
+        options: [
+          { label: 'The air fryer. Now.', set: { little_g: 'fryer' }, reply: "It's still warm. Take it. I'll never eat a nugget again." },
+          { label: 'The cash. And wash that pan.', set: { little_g: 'cash' }, reply: "Fine. Six hundred. The pan's kind of a pet now, though." }
+        ] },
+        actors: [{ key: 'm_lg', who: 'Little G', near: 'player', anim: 'listen' }] }
+    ]
   }
 ];
 
@@ -698,7 +745,7 @@ body.cutscene .gm-skip { display: block; }
   font: 600 16px/1.4 Inter, system-ui, sans-serif; text-shadow: 0 2px 6px rgba(0,0,0,.85); pointer-events: none; }
 `;
 
-export function createMissionSystem({ scene, controllerManager, mapSystem, cameraSystem = null, voices = null, cast = null, stkilda = null, interiors = null, casino = null }) {
+export function createMissionSystem({ scene, controllerManager, mapSystem, cameraSystem = null, voices = null, cast = null, stkilda = null, interiors = null, casino = null, westgate = null }) {
   // the room a step is played in: room: 'casino' is Crown Casino's floor (js/casino.js), otherwise the Quiet Room (js/interiors.js)
   const roomOf = (s) => (s && s.room === 'casino' ? casino : interiors);
   const doorOf = (s) => (s && s.room === 'casino' ? 'CZ_DOOR' : 'QR_DOOR');
@@ -837,7 +884,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     else if (q.has('freeroam')) { storyMode = false; localStorage.removeItem(STORY_KEY); }
     else storyMode = localStorage.getItem(STORY_KEY) === '1';
   } catch { /* storage unavailable */ }
-  const cur = () => (focus !== null && focus < save.progress ? focus : save.progress);
+  const cur = () => (focus !== null && (focus < save.progress || MISSIONS[focus]?.open) ? focus : save.progress);
   let persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch { /* storage unavailable */ } };
   persist();
   const showMoney = () => { elMoney.textContent = `$${save.money.toLocaleString('en-AU')}`; };
@@ -1186,6 +1233,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
   // up to the giver (on foot), and the camera cuts over the shoulder of whoever is listening to whoever is speaking
   function showCut(lines, done, opts = null) {
     cut = { lines, k: 0, done, giver: null, scene: !opts && !!mission?.def?.scene, step: !!opts, who: opts?.who ?? mission?.def?.giver, spots: {} };
+    cut.film = cut.scene && mission.def.scene === 'westgate';
     const def = mission?.def;
     if (def && cast && !cut.scene) {
       let at = giverSpot(def);
@@ -1236,6 +1284,12 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
   // The camera for the line being spoken (called after the follow camera each frame; see main.js)
   const _eye = new THREE.Vector3(), _look = new THREE.Vector3();
   function applyCamera(dt) {
+    if (cut && cut.scene && cut.film && cameraSystem) { // (Little G's drive)
+      controllerManager.resetInput();
+      const [who, text] = cut.lines[cut.k];
+      return westgate.camera(cut.k, cut.lines[cut.k], dt, { k: cut.k, speaker: who, addressee: who === 'You' ? 'Little G' : 'You', mood: moodOf(who, text), question: /\?\s*$/.test(text),
+        lineT: cut.lineT || 0, left: cut.ended ? 0 : Math.max(0, (cut.dur || 3) - (cut.lineT || 0)) });
+    }
     if (cut && cut.scene && stkilda && cameraSystem) {
       controllerManager.resetInput();
       const shot = stkilda.camera(cut.k, cut.lines[cut.k][0], dt);
@@ -1295,17 +1349,18 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     // the next line follows once this one has been said (Enter or a click still moves it on sooner)
     // The next line follows as soon as this one has really ended (the clip's `ended`, or the browser voice's `end`) plus a
     // short breath (GAP; longer after a question). `auto` is only the fallback if no end is ever reported.
-    const mine = cut, k = cut.k;
+    const mine = cut, k = cut.k, hold = cut.film ? westgate.hold(k) : 0; // (a filmed line stays up as long as what it shows takes)
     cut.lineT = 0; cut.dur = 0; cut.ended = false;
     voices?.preload?.(cut.lines.slice(k, k + 3).map((l) => l[1]));
     const said = voices?.sayText(line, { subtitle: false, who, onEnd: (ok) => {
       if (!ok || cut !== mine || cut.k !== k) return;
       cut.ended = true;
       cut.auto = 1e9; // (the timer below moves it on, not the frame count)
-      setTimeout(() => { if (cut === mine && cut.k === k) advanceCut(); }, lineGap(line) * 1000);
+      setTimeout(() => { if (cut === mine && cut.k === k) advanceCut(); }, Math.max(lineGap(line), hold - (mine.lineT || 0)) * 1000);
     } });
     cut.dur = said ? said.duration : 0.8 + line.length / 14 - 1;
     cut.auto = said ? said.duration * (said.speech ? 1.4 : 1) + 1.2 : 0.8 + line.length / 14; // (no voice at all: time to read it)
+    cut.auto = Math.max(cut.auto, hold);
   }
   function advanceCut(skip = false) {
     if (!cut) return;
@@ -1316,7 +1371,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
       elCut.hidden = true;
       document.body.classList.remove('cinematic', 'cutscene');
       cast?.setPlayerAction(null);
-      if (cut0.scene) stkilda?.standUp();
+      if (cut0.film) westgate.end(); else if (cut0.scene) stkilda?.standUp();
       voices?.stopStory();
       done();
     } else renderCut();
@@ -1327,6 +1382,38 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     if (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space') { e.preventDefault(); advanceCut(); }
     if (e.code === 'Escape') { e.preventDefault(); advanceCut(true); }
   });
+
+  // A job whose opening is filmed somewhere else (def.film, js/westgate-scene.js): a black card while it is built, the scene, a second card
+  // while the player is set down where the job goes on, its car waiting. If it can't be built, the lines are played at the marker instead.
+  function blackCard([title, small]) {
+    elBlack.innerHTML = '';
+    const b = document.createElement('b'), s = document.createElement('small');
+    b.textContent = title; s.textContent = small || '';
+    elBlack.append(b, s);
+    elBlack.classList.add('on');
+  }
+  function playFilm(m, go) {
+    const def = m.def, f = def.film, t0 = performance.now();
+    const roll = (ok) => {
+      if (mission !== m) return;
+      m.blackout = false;
+      elBlack.classList.remove('on');
+      if (!ok) { showCut(def.cut, go, { who: def.giver, at: def.start }); return; }
+      showCut(def.cut, () => {
+        if (mission !== m) return;
+        m.blackout = true;
+        blackCard(f.after);
+        gameplay?.leaveCarNow?.();
+        if (f.car && gameplay?.placeCar) { const c = resolve({ place: f.car.place }); gameplay.placeCar(f.car.id, c.x, c.z, f.car.heading || 0); }
+        later(3, () => { if (mission !== m) return; m.blackout = false; elBlack.classList.remove('on'); go(); });
+      });
+    };
+    m.blackout = true;
+    blackCard(f.card);
+    voices?.preload?.(def.cut.slice(0, 4).map((l) => l[1]));
+    const built = westgate ? Promise.race([westgate.prepare().then(() => true), new Promise((r) => setTimeout(() => r(false), 25000))]).catch((e) => { console.warn('[missions] the film could not be built', e); return false; }) : Promise.resolve(false);
+    built.then((ok) => setTimeout(() => roll(ok && westgate.ok), Math.max(0, 2600 - (performance.now() - t0))));
+  }
 
   function start(i, opts = null) {
     const def = MISSIONS[i];
@@ -1348,6 +1435,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
       if (mission !== m) return;
       big(def.name, '#ff4fa3', 2.5, `${def.act ? def.act + ' · ' : ''}${def.giver} · ${def.crew}`);
       const go = () => { if (mission === m) nextStep(); };
+      if (def.film) return playFilm(m, go);
       if (def.cut) showCut(def.cut, go);
       else go();
     };
@@ -1531,7 +1619,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     }
     if (def.after) chapterCard(def.after, outroSecs > 0 ? Math.max(outroSecs, 1.2) : 2.8);
     save.money += def.reward;
-    save.progress = Math.max(save.progress, mission.i + 1);
+    if (!(def.open && mission.i > save.progress)) save.progress = Math.max(save.progress, mission.i + 1); // (a side story done early leaves the story where it was)
     focus = null;
     persist();
     showMoney();
@@ -1621,7 +1709,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     // the job's giver (Vince or Kaz) waits at the next job's marker and talks through its cut scene
     if (cast) {
       const def = mission ? mission.def : storyMode ? MISSIONS[cur()] : null;
-      const inScene = !!(def && def.scene);
+      const inScene = !!(def && def.scene && def.scene !== 'westgate'), filming = !!cut?.film;
       if (def && !mission) preloadCast(def, cur());
       if (stkilda) {
         // the café: Kaz and Mick at their table before the job (and when you bring the watches back), all three in it
@@ -1630,7 +1718,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
         const returning = mission && inScene && mission.si === def.steps.length - 1;
         stkilda.update(dt, inScene && cut ? 'cut' : inScene && near && (!mission || returning) ? 'waiting' : 'off', cut ? cut.lines[cut.k] : null);
       }
-      const show = def && !inScene && (!mission || cut) && (cut || !document.body.classList.contains('cinematic'));
+      const show = def && !inScene && !filming && (!mission || cut) && (cut || !document.body.classList.contains('cinematic'));
       if (inScene) cast.setGiver(null);
       if (show) {
         const at = cut?.giver || giverSpot(def);
@@ -1649,7 +1737,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
           cutExtras.add(key);
           cast.setActor(key, STORY_CAST[who], { ...q, heading: Math.atan2(p.x - q.x, p.z - q.z), ease: 7 }, acts.extra === who ? acts.mood : 'listen');
         }
-      } else { cast.setGiver(null); cast.setConversation?.(null); }
+      } else { cast.setGiver(null); if (!filming) cast.setConversation?.(null); }
       if (!cut && cutExtras.size) hideCutExtras();
       // Davo on the kerb outside the pub (the first job), waving the player down; picked up, he's in the car
       const step = mission && !cut && mission.si >= 0 ? mission.def.steps[mission.si] : null;
@@ -1862,7 +1950,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
         targetMarkers[0].visible = false;
         if (s.say) {
           sub(s.say, 5);
-          const sm = /^(\w+): "(.*)"$/.exec(s.say);
+          const sm = /^([\w ]+): "(.*)"$/.exec(s.say);
           if (sm) voices?.sayText(sm[2], { subtitle: false, who: sm[1] });
         }
         return nextStep();
@@ -1923,7 +2011,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     if (done) {
       if (s.say) {
         sub(s.say, 5);
-        const sm = /^(\w+): "(.*)"$/.exec(s.say); // 'Davo: "..."': said aloud too (a recording, or the browser's voice)
+        const sm = /^([\w ]+): "(.*)"$/.exec(s.say); // 'Davo: "..."': said aloud too (a recording, or the browser's voice)
         if (sm) voices?.sayText(sm[2], { subtitle: false, who: sm[1] });
       }
       nextStep();
@@ -2023,16 +2111,16 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     /** Start a job now, wherever the player is (the Jobs list) */
     startNow(i) {
       if (mission) fail('You walked off the job.', false);
-      if (i > save.progress) { save.progress = i; persist(); } // (ahead of the story: for checks; the Jobs list keeps these locked)
-      focus = i < save.progress ? i : null;
+      if (i > save.progress && !MISSIONS[i].open) { save.progress = i; persist(); } // (ahead of the story: for checks; the Jobs list keeps these locked)
+      focus = i < save.progress || MISSIONS[i].open ? i : null;
       start(i);
       return resolve(MISSIONS[i].start);
     },
     /** Jump to a job: its start marker becomes the next one (the pause/jobs list) */
     jumpTo(i) {
       if (mission) fail('You walked off the job.', false);
-      if (i > save.progress) { save.progress = i; persist(); }
-      focus = i < save.progress ? i : null;
+      if (i > save.progress && !MISSIONS[i].open) { save.progress = i; persist(); }
+      focus = i < save.progress || MISSIONS[i].open ? i : null;
       return resolve(MISSIONS[i].start);
     }
   };
