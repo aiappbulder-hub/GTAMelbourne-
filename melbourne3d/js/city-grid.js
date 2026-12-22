@@ -3753,6 +3753,22 @@ function buildMelbourneGrid(scene) {
   // Kerb islands and parks that cover a freeway cutting are drawn as their pieces round it (js/melbourne-freeways.js
   // blockPatches, by tools/melbourne/build-freeways.mjs), with any cutting wholly inside a piece as a hole
   const FWY_PATCH = FREEWAYS.blockPatches || {};
+  // (beside a freeway at grade the kerb follows the road's curve in long straight pieces: each shallow corner there is
+  // rounded, at most KERB_CUT m inside the mapped line, so the kerb bends with the road instead of kinking along it)
+  const KERB_CUT = 0.2;
+  const roundKerb = (poly) => {
+    const out = [], n = poly.length;
+    for (let i = 0; i < n; i++) {
+      const p = poly[(i + n - 1) % n], q = poly[i], r = poly[(i + 1) % n];
+      const ax = q.x - p.x, az = q.z - p.z, bx = r.x - q.x, bz = r.z - q.z, la = Math.hypot(ax, az), lb = Math.hypot(bx, bz);
+      const turn = Math.abs(Math.atan2(ax * bz - az * bx, ax * bx + az * bz));
+      if (turn < 0.035 || turn > 0.9 || la < 1 || lb < 1 || freewayClearance(q.x, q.z, 6) > 0.5) { out.push(q); continue; }
+      const d = Math.min(la * 0.45, lb * 0.45, (2 * KERB_CUT) / Math.sin(turn / 2)), k = Math.min(6, Math.max(2, Math.ceil(turn / 0.07)));
+      const x0 = q.x - (ax / la) * d, z0 = q.z - (az / la) * d, x1 = q.x + (bx / lb) * d, z1 = q.z + (bz / lb) * d;
+      for (let j = 0; j <= k; j++) { const t = j / k, u = 1 - t; out.push({ x: u * u * x0 + 2 * u * t * q.x + t * t * x1, z: u * u * z0 + 2 * u * t * q.z + t * t * z1 }); }
+    }
+    return out;
+  };
   const visualBlocks = (list) => list.flatMap((b) => {
     const patch = !b.rect && FWY_PATCH[b.id];
     return patch ? patch.map(([outer, ...holes]) => ({ ...b, poly: toPts(outer), cutHoles: holes.map(toPts) })) : [b];
@@ -3765,7 +3781,7 @@ function buildMelbourneGrid(scene) {
     const drop = !(b.area > 20000);
     console.info(`[freeways] kerb island ${b.id} (${Math.round(b.area || 0)} m2) over a cutting ${drop ? 'left out' : 'kept (too big)'}`);
     return !drop;
-  });
+  }).map((b) => (b.poly ? { ...b, poly: roundKerb(b.poly) } : b));
   function extrudeHoles(pts, holes, bottomY, height, material) {
     if (!holes.length) return createExtrudedPolygonMesh(pts, bottomY, height, material);
     const shape = createWorldXZShape(pts);
@@ -3956,7 +3972,7 @@ function buildMelbourneGrid(scene) {
   batchStaticGroupMeshes(group, new Set([waterMat, roadMat, lawnMat]));
   // the hills (js/terrain.js): draped by background workers while the rest of the city is built (main.js awaits `draped`
   // before the visibility set-up, the first thing to read these meshes)
-  const draped = drapeGroupAsync(group, { skip: new Set([waterMesh]) });
+  const draped = drapeGroupAsync(group, { skip: new Set([waterMesh]), maxEdge: 14 }); // (an edge over 14 m is cut where the ground bends 1.5 cm from it)
   scene.add(group);
   console.info(`[melbourne] ground: ${waters.length} water bodies, ${BLOCKS.length} kerb islands (${rectSlabs.length} rectangular), ${pavedRects.length} parks, ${treeSites.length} park trees, ${lampMatrices.length} lamps`);
   return { group, sidewalks: roadSidewalks, footprints, highwayLanes: [], colliders: [], roadPaint, draped };

@@ -1538,9 +1538,12 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
 
   // Move v along and across its path by (dx, dz), as far as the road allows
   function shove(v, dx, dz) {
-    if (!v.edge && !v.conn) { // parked (left by the player, or stalled): it just slides
-      v.x += dx;
-      v.z += dz;
+    if (!v.edge && !v.conn) { // off the lanes (parked, or knocked out of the traffic): it just slides, up to a wall
+      const free = (x, z) => network.isOpen(x, z) || !network.isOpen(v.x, v.z);
+      const x0 = v.x, z0 = v.z;
+      if (free(v.x + dx, v.z)) v.x += dx; else v.vx = 0;
+      if (free(v.x, v.z + dz)) v.z += dz; else v.vz = 0;
+      if (v.y !== undefined) v.y += terrainHeight(v.x, v.z) - terrainHeight(x0, z0);
       return;
     }
     const along = dx * v.tx + dz * v.tz;
@@ -1575,6 +1578,38 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
     v.vx *= damp;
     v.vz *= damp;
     if (v.vx * v.vx + v.vz * v.vz < 1e-4) v.vx = v.vz = 0;
+  }
+
+  // The player's car knocked v out of the traffic: a loose body with no lane to hold it, free to slide out of the way. The
+  // traffic goes round it (gatherStanding), and once it is out of sight it is moved on.
+  function comeLoose(v) {
+    v.edge = v.move = v.conn = v.trail = v.commit = null;
+    v.claimed = v.yielding = false;
+    v.around = v.evade = v.panicUntil = v.alarm = 0;
+    v.parked = v.loose = true;
+    v.hasDriver = true;
+    v.looseT = 0;
+    v.y = undefined;
+  }
+
+  // A standing car that was hit slides to a stop, turning
+  function slide(v, dt) {
+    v.prevX = v.x; v.prevZ = v.z;
+    const h = v.yaw + v.yawOffset;
+    v.vx += Math.sin(h) * v.speed; v.vz += Math.cos(h) * v.speed;
+    v.speed = v.yawRate = v.acc = 0;
+    if (v.loose) v.looseT += dt;
+    v.impactTime = Math.max(0, v.impactTime - dt);
+    const sp = Math.hypot(v.vx, v.vz);
+    if (sp < 0.05 && Math.abs(v.yawVel) < 0.02) { v.vx = v.vz = v.yawVel = 0; } else {
+      shove(v, v.vx * dt, v.vz * dt);
+      const keep = Math.max(0, 1 - (5 * dt) / Math.max(sp, 1e-3));
+      v.vx *= keep; v.vz *= keep;
+      v.yaw += v.yawVel * dt;
+      v.yawVel *= Math.exp(-2 * dt);
+    }
+    v.pitchVel += (-v.pitch * 68 - v.pitchVel * 10.8) * dt; v.pitch = clamp(v.pitch + v.pitchVel * dt, -0.22, 0.22);
+    v.rollVel += (-v.roll * 68 - v.rollVel * 10.8) * dt; v.roll = clamp(v.roll + v.rollVel * dt, -0.26, 0.26);
   }
 
   const contactA = {}, contactB = {}, vehicleHit = {};
@@ -1637,7 +1672,13 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
     readTrafficBody(v, b);
     if (!sweptVehicleContact(a, b, hit) && !vehicleContact(a, b, hit)) return;
     // Skyline Run style (resolveSkylineHit): a car hit by the player's car spins out and the player loses only a little speed
-    const skyline = pe.type === 'car' && !!v.edge && !v.parked;
+    const skyline = pe.type === 'car';
+    if (skyline) {
+      // slide it to the side it is on, unless there's a wall there
+      const rx = -a.cos, rz = a.sin, on = (v.x - a.x) * rx + (v.z - a.z) * rz >= 0 ? 1 : -1;
+      const room = (s) => network.isOpen(v.x + rx * s * 2.5, v.z + rz * s * 2.5);
+      hit.side = room(on) || !room(-on) ? on : -on;
+    }
     const speed = skyline ? resolveSkylineHit(a, b, hit) : resolveVehicleContact(a, b, hit);
     const pShare = skyline ? 0.2 : b.mass / (a.mass + b.mass);
     pe.position.x = hit.ax + hit.nx * hit.depth * pShare;
@@ -1651,7 +1692,13 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
     if (speed <= 0) return;
 
     writeTrafficVelocity(v, b);
-    if (skyline) { v.wreck = 1; v.wreckT = 0; v.wreckClosing = speed; v.evade = v.panicUntil = 0; }
+    if (skyline && v.edge) {
+      // a tap: the driver gathers themselves and drives on. A real hit, or leaning on it: it comes loose
+      v.pushT = clock - (v.pushAt ?? -9) < 0.5 ? (v.pushT || 0) + clock - v.pushAt : 0;
+      v.pushAt = clock;
+      v.evade = v.panicUntil = 0;
+      if (v.bus) { v.wreck = 1; v.wreckT = 0; } else if (speed > 4 || v.pushT > 0.4) comeLoose(v);
+    }
     pe.speed = a.vx * a.sin + a.vz * a.cos;
     if (pe.type === 'car') {
       pe.vx = a.vx - a.sin * pe.speed;
@@ -1673,7 +1720,7 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
     collisionStep++;
     impacted.length = 0;
     for (const v of vehicles) {
-      if (v.edge && (v.impactTime > 0 || Math.abs(v.yawVel) > 0.05 || v.vx * v.vx + v.vz * v.vz > 0.04)) {
+      if ((v.edge || (v.parked && !v.driven)) && (v.impactTime > 0 || Math.abs(v.yawVel) > 0.05 || v.vx * v.vx + v.vz * v.vz > 0.04)) {
         v.contactStep = collisionStep;
         impacted.push(v);
       }
@@ -1788,6 +1835,7 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
     v.claimed = false;
     v.speed = 0;
     v.driven = true;
+    v.loose = false;
     v.parked = false;
     v.hits = 0;
   }
@@ -2318,8 +2366,10 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
       vehicleCursor = (vehicleCursor + 1) % vehicles.length;
       if (v.driven) continue;
       if (v.parked) {
-        if (Math.hypot(v.x - focusX, v.z - focusZ) < VEHICLE_RADIUS + 60) continue;
+        const far = Math.hypot(v.x - focusX, v.z - focusZ);
+        if (far < VEHICLE_RADIUS + 60 && !(v.loose && v.looseT > 15 && far > 45 && !visible(v.x, v.z, v.half + 4))) continue;
         v.parked = false; // far behind: back into the traffic
+        if (v.loose) v.loose = v.hasDriver = false;
       }
       const d = v.edge ? Math.hypot(v.x - focusX, v.z - focusZ) : Infinity;
       // (a car that has sat still for half a minute, out of the player's way, is moved on: no standing jams)
@@ -2366,7 +2416,7 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
       knock(v, dt);
       pose(v, dt);
     }
-    for (const v of cars) if (v.parked) { v.prevX = v.x; v.prevZ = v.z; v.vx = v.vz = v.yawVel = v.yawRate = v.speed = 0; }
+    for (const v of cars) if (v.parked && !v.driven) slide(v, dt);
     if (player.active) {
       for (const v of vehicles) if (v.edge || v.parked) collideWithPlayer(v);
     }
