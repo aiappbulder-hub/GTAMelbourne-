@@ -1489,8 +1489,16 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
       big(def.name, '#ff4fa3', 2.5, `${def.act ? def.act + ' · ' : ''}${def.giver} · ${def.crew}`);
       const go = () => { if (mission === m) nextStep(); };
       if (def.film) return playFilm(m, go);
-      if (def.cut) showCut(def.cut, go);
-      else go();
+      if (!def.cut) return go();
+      // the first line waits (4 s at most) for the people who say it: on a first play their models are still coming
+      const who = [def.giver, ...(def.with || [])].map((n) => STORY_CAST[n]).filter(Boolean), t0 = performance.now();
+      const talk = () => {
+        if (mission !== m) return;
+        if (cast?.loaded && who.some((id) => !cast.loaded.includes(id)) && performance.now() - t0 < 4000) { m.blackout = true; return later(0.2, talk); }
+        m.blackout = false;
+        showCut(def.cut, go);
+      };
+      talk();
     };
     const b = def.begin || (opts?.chain ? { quick: true } : null);
     if (!b) return open();

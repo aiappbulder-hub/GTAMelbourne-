@@ -2136,7 +2136,8 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     if ((triggerHeld && w.auto) || queued) fire();
     const up = V.on && armed && (ads || raisedT > 0 || V.first);
     // the gun in the player's hands (js/people.js): up while aiming or just after a shot, at their side otherwise
-    cast?.setPlayerWeapon({ id: w.id, armed: armed && cm.activeMode === 'person' && !seq && !stepOut && !dying, aiming: up || !!streetTalk?.aiming,
+    const talking = document_.contains('cinematic') && !document_.contains('holdup') && !streetTalk?.aiming; // (nobody holds a gun through a chat)
+    cast?.setPlayerWeapon({ id: w.id, armed: armed && !talking && cm.activeMode === 'person' && !seq && !stepOut && !dying, aiming: up || !!streetTalk?.aiming,
       yaw: up ? V.yaw : person.heading, pitch: up ? V.pitch : 0,
       punch: punchT > 0 ? 1 - punchT / 0.3 : 0, punchLeft, kick: kickNow, reload: reloading > 0 && w.reload > 0 ? 1 - reloading / w.reload : 0 });
     cast?.hidePlayer?.(V.on && (V.first || V.scoped));
