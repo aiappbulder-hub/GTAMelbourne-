@@ -15,6 +15,8 @@ import { WEAPON_BY_ID, buildWeaponModel } from './weapons.js';
 import { terrainHeight } from './terrain.js';
 import { holdGun, relaxHands } from './arms.js';
 import { addCurls } from './curls.js';
+import { actFace, faceState, EXPRESSION } from './face-acting.js';
+import { setHand, applyHands, reachWith, placeProps } from './hand-poses.js';
 
 const BASE = new URL('../assets/people/', import.meta.url);
 
@@ -448,7 +450,7 @@ export function createCast({ scene, controllerManager }) {
     if (a.cur === walk) walk.weight = Math.max(0.001, 1 - sum * 0.999);
     L.want = 0;
   }
-  const tickActor = (a, dt) => { stepLoco(a, dt); a.mixer.update(dt); };
+  const tickActor = (a, dt) => { stepLoco(a, dt); a.mixer.update(dt * gestureRate(a, dt)); };
   const wrapPi = (d) => Math.atan2(Math.sin(d), Math.cos(d));
   const TURN_RATE = 7; // rad/s, as the crowd's walkers (js/pedestrians.js GAIT.walkTurnRate)
   function place(a, x, y, z, heading, dt, ease = true) {
@@ -693,60 +695,36 @@ export function createCast({ scene, controllerManager }) {
     if (k.headTwist) { swing(a, S.Neck, AX.up, k.headTwist * 0.45); swing(a, S.Head, AX.up, k.headTwist * 0.55); } // (the head turned back to the aim over a bladed torso)
   }
 
-  // A face that lives (Ara characters' blend shapes): a blink every 2-6 s, the lids closing and opening over 0.16 s, on top
-  // of whatever the clip does with the face
-  let voiceLevel = 0; // the story voices' loudness (main.js passes it each frame)
-  // A street conversation (js/street-talk.js) marks whoever is speaking (a.forceTalk): their voice may be the browser's, which
-  // gives no loudness, so the mouth follows a made-up level instead, syllables of 70-170 ms with short closes between them
-  function synthLevel(a, dt) {
-    a.synT = (a.synT || 0) - dt;
-    if (a.synT <= 0) { a.synT = 0.07 + Math.random() * 0.1; a.synV = Math.random() < 0.2 ? 0.04 : 0.3 + Math.random() * 0.45; }
-    return a.synV;
-  }
-  // The Rocketbox people have no face blend shapes but do have face bones: the jaw drops with the level, the lips part with it, and the
-  // lids close for a blink (each from the pose it holds at rest, so nothing builds up from frame to frame)
-  const _jq = new THREE.Quaternion(), _jx = new THREE.Vector3(0, 0, 1);
-  function boneFace(a, dt, level) {
-    const F = a.faceBones || (a.faceBones = { jaw: a.root.getObjectByName('Bip01_MJaw'), lip: a.root.getObjectByName('Bip01_MBottomLip'),
-      lids: ['Bip01_LEyeBlinkTop', 'Bip01_REyeBlinkTop'].map((n) => a.root.getObjectByName(n)).filter(Boolean) });
-    if (!F.jaw) return;
-    if (!F.rest) F.rest = new Map([F.jaw, F.lip, ...F.lids].filter(Boolean).map((b) => [b, b.quaternion.clone()]));
-    a.mouth = (a.mouth || 0) + (level - (a.mouth || 0)) * Math.min(1, dt * 18);
-    a.blinkAt -= dt;
-    if (a.blinkAt <= 0 && a.blinkT < 0) { a.blinkT = 0; a.blinkAt = 2 + Math.random() * 4; }
-    let v = 0;
-    if (a.blinkT >= 0) { v = a.blinkT === 0 ? 1 : Math.sin(Math.min(1, a.blinkT / 0.16) * Math.PI); a.blinkT += dt; if (a.blinkT >= 0.16) a.blinkT = -1; }
-    F.jaw.quaternion.copy(F.rest.get(F.jaw)).multiply(_jq.setFromAxisAngle(_jx, JAW_SIGN * a.mouth * 0.32));
-    if (F.lip) F.lip.quaternion.copy(F.rest.get(F.lip)).multiply(_jq.setFromAxisAngle(_jx, JAW_SIGN * a.mouth * 0.15));
-    for (const l of F.lids) l.quaternion.copy(F.rest.get(l)).multiply(_jq.setFromAxisAngle(_jx, LID_SIGN * v * 0.45));
-  }
-  let JAW_SIGN = 1, LID_SIGN = 1; // (the bones' local axes: set by eye from close-ups; tuneable from the console)
+  // Faces: the mouth says the words of the line being spoken, with the expression, brows, blinks and nods that go with it
+  // (js/face-acting.js, js/lipsync.js). `utter` is that line (js/voice-manager.js `utterance`), handed over by main.js each frame
+  let utter = null, eyeAt = null; // (eyeAt: where the camera is: a face too far off to see only blinks)
+  const _fp = new THREE.Vector3();
   function faceLife(a, dt, speaks = true) {
-    const forced = !!a.forceTalk && /^(sit_)?talk/.test(a.logical || '');
-    const level = forced ? synthLevel(a, dt) : voiceLevel;
-    if (!a.faces || !a.faces.length) { if (!a.ara && a.faceAlive) boneFace(a, dt, forced ? level : 0); return; } // (only those a street scene has spoken through)
-    // talking (their line playing): the jaw and lips follow the voice's loudness, the mouth shape changing every
-    // ~0.1 s between open vowels and closed consonants
-    const talking = (speaks || forced) && /^(sit_)?talk/.test(a.logical || '') && level > 0.02;
-    const want = talking ? Math.min(1, level * 1.6) : 0;
-    a.mouth = (a.mouth || 0) + (want - (a.mouth || 0)) * Math.min(1, dt * 18);
-    a.shapeT = (a.shapeT || 0) - dt;
-    if (a.shapeT <= 0) { a.shapeT = 0.08 + Math.random() * 0.07; a.shape = ['viseme_aa', 'viseme_O', 'viseme_E', 'viseme_I', 'viseme_U', 'viseme_PP', 'viseme_FF', 'viseme_DD'][Math.floor(Math.random() * 8)]; }
-    a.blinkAt -= dt;
-    if (a.blinkAt <= 0 && a.blinkT < 0) { a.blinkT = 0; a.blinkAt = 2 + Math.random() * 4; }
-    let v = 0;
-    // (the first frame of a blink always shuts the lids, so a slow frame rate never skips it)
-    if (a.blinkT >= 0) { v = a.blinkT === 0 ? 1 : Math.sin(Math.min(1, a.blinkT / 0.16) * Math.PI); a.blinkT += dt; if (a.blinkT >= 0.16) a.blinkT = -1; }
-    for (const o of a.faces) {
-      const d = o.morphTargetDictionary, w = o.morphTargetInfluences;
-      for (const k of ['eyeBlinkLeft', 'eyeBlinkRight']) if (d[k] !== undefined) w[d[k]] = Math.max(w[d[k]], v);
-      if (a.mouth > 0.01 || a.mouthWas) {
-        for (const k in d) if (k.startsWith('viseme_')) w[d[k]] = 0;
-        if (d.jawOpen !== undefined) w[d.jawOpen] = a.mouth * 0.45;
-        if (a.shape && d[a.shape] !== undefined) w[d[a.shape]] = a.mouth * 0.8;
-        a.mouthWas = a.mouth > 0.01;
-      }
-    }
+    const u = utter && !utter.done ? utter : null, near = a.near = !eyeAt || a.group.getWorldPosition(_fp).distanceToSquared(eyeAt) < 1600;
+    const talks = /^(sit_)?talk/.test(a.logical || '');
+    // whose line is it: a scene that marks its speaker (forceTalk) knows best; else the name the voice came with
+    const mine = !!u && (a.forceTalk ? (u.who === 'You') === (a.cname === 'You') : u.who ? u.who === a.cname : speaks && talks);
+    if (a.fx) a.fx.want = a.wantFace || null;
+    actFace(a, dt, { u, speaks: mine, hears: !!u && !mine && !!convo && !!a.cname && convoActors.has(a.cname), mood: convo && convo.speaker === a.cname ? convo.mood : null, near });
+  }
+  // Hands (js/hand-poses.js), last of all: the fingers' poses, the arms that reach for something, and what the fingers hold
+  const _talk = [0, 0];
+  function hands(a, dt, reach = null) {
+    if (a.near === false && !reach && !a.handPose?.R.prop && !a.handPose?.L.prop) return; // (nobody sees fingers from there)
+    const talks = /^(sit_)?talk/.test(a.logical || '');
+    a.handTalk = (a.handTalk || 0) + ((talks ? (utter ? a.fx?.gest || 0 : 0.6) : 0) - (a.handTalk || 0)) * Math.min(1, dt * 6);
+    _talk[0] = _talk[1] = Math.min(1, a.handTalk);
+    if ((a.phoneW || 0) > 0.3 && !a.handPose?.R.pose) { setHand(a, 'right', 'phone'); a.phoneHand = true; } else if (a.phoneHand && (a.phoneW || 0) <= 0.3) { a.phoneHand = false; setHand(a, 'right', null); }
+    applyHands(a, dt, { talk: _talk });
+    if (reach) { a.group.updateMatrixWorld(true); for (const r of [].concat(reach)) if (r.w > 0.01) reachWith(a, r, Math.min(1, r.w), (t, w) => reachArm(a, t, w)); }
+    placeProps(a);
+  }
+  // How fast the talking clip runs: the hands start on a stressed word and settle after it, so the capture never goes round and round
+  function gestureRate(a, dt) {
+    if (!/^(sit_)?talk/.test(a.logical || '')) { a.gestK = 1; return 1; }
+    const want = !utter ? 1 : a.ara ? 0.1 + 1.1 * (a.fx?.gest || 0) : 0.4 + 0.7 * (a.fx?.gest || 0);
+    a.gestK = (a.gestK ?? 1) + (want - (a.gestK ?? 1)) * (1 - Math.exp(-dt * (utter ? 8 : 1)));
+    return a.gestK;
   }
   // ---------------------------------------------------------------------------------------------------------------
   // Conversations (a cut scene's lines, set each frame by js/missions.js through setConversation): everyone in the scene looks at
@@ -765,11 +743,11 @@ export function createCast({ scene, controllerManager }) {
   const TALK_BONES = ['Spine1', 'Spine2', 'LeftShoulder', 'RightShoulder', 'LeftArm', 'RightArm', 'LeftForeArm', 'RightForeArm', 'LeftHand', 'RightHand'];
   const hash1 = (s) => { let h = 7; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 9973; return h / 9973; };
   // the Talk clip's average rotation of each upper-body bone (what its gestures swing about)
-  function talkMean(a) {
-    if (a.tm !== undefined) return a.tm;
-    a.tm = null;
-    const clip = a.ara && a.set.talk;
+  function talkMean(a, clip = a.ara && a.cur && a.cur.getClip()) {
     if (!clip) return null;
+    const all = a.tms || (a.tms = new Map());
+    if (all.has(clip)) return all.get(clip);
+    all.set(clip, null);
     const m = new Map();
     for (const t of clip.tracks) {
       const mm = /^(.+)\.quaternion$/.exec(t.name);
@@ -785,10 +763,10 @@ export function createCast({ scene, controllerManager }) {
       }
       m.set(bone, new THREE.Quaternion(x, y, z, w).normalize());
     }
-    a.tm = m.size ? m : null;
-    return a.tm;
+    if (m.size) all.set(clip, m);
+    return all.get(clip);
   }
-  const _cq = new THREE.Quaternion(), _cv = new THREE.Vector3(), _cL = new THREE.Vector3(), _cF = new THREE.Vector3();
+  const _cm = new THREE.Quaternion(), _cq = new THREE.Quaternion(), _cv = new THREE.Vector3(), _cL = new THREE.Vector3(), _cF = new THREE.Vector3();
   /** Run after the actor's mixer update. `own`: nothing else layers this actor's bones this frame (the story people, the extras) */
   function convoLayer(a, dt, own) {
     if (!a.cname || dt <= 0) return;
@@ -800,13 +778,19 @@ export function createCast({ scene, controllerManager }) {
     if (!live && g.w < 0.01 && Math.abs(g.amp - 1) < 0.015 && Math.abs(g.lean) < 0.004 && g.nod < 0 && Math.abs(g.roll) < 0.002 && g.shrug < 0.01) { g.w = 0; return; }
     if (own) unlayer(a);
     const speaker = live && convo.speaker === a.cname;
-    const style = speaker && /^talk/.test(a.logical || '') ? TALK_STYLE[convo.mood] || TALK_STYLE[a.logical] : null;
+    const style = speaker && /^(sit_)?talk/.test(a.logical || '') ? TALK_STYLE[convo.mood] || TALK_STYLE[a.logical] : null;
     // body: the talk clip's gestures scaled about their average (the arms and spine), and the lean
-    g.amp += ((style ? style.amp : 1) - g.amp) * Math.min(1, dt * 5);
+    const fx = a.fx, busy = fx && utter ? 0.3 + 0.7 * fx.gest : 1; // (between the beats of a line the hands settle: js/face-acting.js)
+    g.amp += ((style ? style.amp * busy : 1) - g.amp) * Math.min(1, dt * 5);
     g.lean += ((style ? style.lean : 0) - g.lean) * Math.min(1, dt * 4);
-    const tm = Math.abs(g.amp - 1) > 0.015 && /^talk/.test(a.logical || '') ? talkMean(a) : null;
+    const tm = Math.abs(g.amp - 1) > 0.015 && /^(sit_)?talk/.test(a.logical || '') ? talkMean(a) : null;
+    // and between the beats they sink most of the way to where they are when listening (lap, sides), to rise again on the next one
+    const down = tm && speaker && fx && utter ? 0.8 * (1 - fx.gest) : 0;
+    g.down = (g.down || 0) + (down - (g.down || 0)) * (1 - Math.exp(-dt * (down > (g.down || 0) ? 2.2 : 6)));
+    const low = tm && g.down > 0.01 ? talkMean(a, /^sit/.test(a.logical) ? a.set.sit_listen || a.set.sit : a.set.idle) : null;
     if (tm) {
-      for (const [bone, mean] of tm) {
+      for (const [bone, mean0] of tm) {
+        const lo = low && /Arm/.test(bone.name) ? low.get(bone) : null, mean = lo ? _cm.copy(mean0).slerp(lo, g.down) : mean0;
         const rec = layerRec(a, bone);
         _cq.copy(bone.quaternion);
         bone.quaternion.copy(mean).slerp(_cq, g.amp);
@@ -845,7 +829,9 @@ export function createCast({ scene, controllerManager }) {
     }
     g.sT -= dt;
     if (g.sT <= 0) { g.sT = 0.35 + Math.random() * 1.4; g.sx = (Math.random() - 0.5) * 0.1; g.sy = (Math.random() - 0.5) * 0.06; }
-    const tyaw = dy + g.gl * g.glS * 0.55, tpit = dp - g.gl * 0.2;
+    // (a speaker's eyes drift off while they find the next words, and come back as they say them)
+    g.away = (g.away || 0) + ((speaker && fx ? fx.look : 0) - (g.away || 0)) * (1 - Math.exp(-dt * 14));
+    const tyaw = dy + g.gl * g.glS * 0.55 + g.away * (g.seed > 0.5 ? 0.3 : -0.3), tpit = dp - g.gl * 0.2 - g.away * 0.13;
     const headYaw = THREE.MathUtils.clamp(tyaw * 0.7, -0.85, 0.85), headPit = THREE.MathUtils.clamp(tpit * 0.6, -0.3, 0.3);
     g.hy += (headYaw - g.hy) * (1 - Math.exp(-dt * 9)); // the head settles in ~0.25 s; the eyes lead it
     g.hp += (headPit - g.hp) * (1 - Math.exp(-dt * 9));
@@ -864,19 +850,25 @@ export function createCast({ scene, controllerManager }) {
       }
       if (convo.question) roll = (0.07 + g.seed * 0.05) * (g.seed > 0.5 ? 1 : -1) * Math.min(1, convo.lineT / 1.2);
     } else if (!live) g.nod = -1;
-    g.roll += (roll - g.roll) * Math.min(1, dt * 4);
+    if (fx) nod += fx.nod - (fx.lift || 0); // (a dip on the stressed words)
+    g.roll += (roll + (fx ? fx.roll : 0) - g.roll) * Math.min(1, dt * 4);
     // a shrug where there is no clip for it: the shoulders up, the head tilted, a beat after the line begins
     const shT = speaker && convo.mood === 'shrug' && !a.set.shrug ? Math.sin(Math.PI * THREE.MathUtils.clamp((convo.lineT - 0.25) / 0.9, 0, 1)) : 0;
     g.shrug += (shT - g.shrug) * Math.min(1, dt * 12);
     const w = g.w;
     swing(a, S.Neck, _cF, g.roll * 0.4 + g.shrug * 0.03); swing(a, S.Head, _cF, g.roll * 0.6 + g.shrug * 0.05);
-    swing(a, S.Neck, AX.up, g.hy * w * 0.4); swing(a, S.Head, AX.up, g.hy * w * 0.6);
+    const ft = fx ? fx.turn : 0;
+    swing(a, S.Neck, AX.up, g.hy * w * 0.4 + ft * 0.4); swing(a, S.Head, AX.up, g.hy * w * 0.6 + ft * 0.6);
     swing(a, S.Neck, _cL, -g.hp * w * 0.4 + nod * 0.4 + g.shrug * 0.05); swing(a, S.Head, _cL, -g.hp * w * 0.6 + nod * 0.6 + g.shrug * 0.08);
+    if (fx && fx.breath > 0.01 && own) { // (the chest and shoulders fill before a phrase)
+      swing(a, S.Spine2, _cL, -0.02 * fx.breath); swing(a, S.Neck, _cL, 0.015 * fx.breath);
+      swing(a, S.LeftShoulder, _cF, -0.03 * fx.breath); swing(a, S.RightShoulder, _cF, 0.03 * fx.breath);
+    }
     if (g.shrug > 0.01) {
       swing(a, S.LeftShoulder, _cF, -g.shrug * 0.22); swing(a, S.RightShoulder, _cF, g.shrug * 0.22);
       swing(a, S.LeftArm, _cF, g.shrug * 0.06); swing(a, S.RightArm, _cF, -g.shrug * 0.06);
     }
-    if (a.eyes === undefined) a.eyes = ['LeftEye', 'RightEye'].map((n) => a.root.getObjectByName(n)).filter(Boolean);
+    if (a.eyes === undefined) a.eyes = ['LeftEye', 'RightEye'].map((n) => a.root.getObjectByName(n) || a.root.getObjectByName(n === 'LeftEye' ? 'Bip01_LEye' : 'Bip01_REye')).filter(Boolean);
     for (const e of a.eyes) { swing(a, e, AX.up, g.ey * w + g.sx); swing(a, e, _cL, -g.ep * w - g.sy); }
     // where this head is now (the others look at it next frame)
     a.group.updateMatrixWorld(true);
@@ -1149,6 +1141,8 @@ export function createCast({ scene, controllerManager }) {
       const g = piv.localToWorld(new THREE.Vector3(i === 0 ? fr.gripHalf : -fr.gripHalf, fr.bars.y + 0.02, fr.bars.z - 0.02));
       reachArm(a, { x: g.x, y: g.y, z: g.z, left: i === 0 }, 1);
     }
+    if (!a.handPose?.R.pose) { setHand(a, 'right', 'wheel'); setHand(a, 'left', 'wheel'); a.barHands = true; }
+    applyHands(a, dt);
     for (const pd of bike.pedals || []) {
       const w = pd.getWorldPosition(new THREE.Vector3());
       const local = piv.worldToLocal(w.clone());
@@ -1180,7 +1174,9 @@ export function createCast({ scene, controllerManager }) {
       play(a, has(a, playerSeatAnim) ? playerSeatAnim : has(a, 'sit') ? 'sit' : 'idle');
       place(a, s.x, s.y, s.z, s.heading, dt, false);
       tickActor(a, dt);
+      convoLayer(a, dt, true);
       faceLife(a, dt);
+      hands(a, dt);
       return;
     }
     if (playerPose && controllerManager.activeMode === 'person') {
@@ -1202,11 +1198,11 @@ export function createCast({ scene, controllerManager }) {
       if (o.mantle || a.poseMantle) bodyLayer(a, { mantle: o.mantle || null }); // (sliding over a bonnet; once more after it, to put the bones back)
       a.poseMantle = !!o.mantle;
       faceLife(a, dt);
-      a.group.updateMatrixWorld(true);
-      for (const r of [].concat(o.reach || [])) if (r.w > 0.01) reachArm(a, r, Math.min(1, r.w)); // (one hand, or both)
+      hands(a, dt, o.reach || null); // (one hand, or both)
       hideGuns(weapon); // (the gun is away while both hands are busy)
       return;
     }
+    if (playerActor.barHands && controllerManager.activeMode !== 'cyclist') { playerActor.barHands = false; setHand(playerActor, 'right', null); setHand(playerActor, 'left', null); }
     const bike = controllerManager.entities.cyclist;
     if (bike) bike.castModel = false;
     if (controllerManager.activeMode === 'cyclist' && bike?.leanPivot && bike.bikeFrame) {
@@ -1405,6 +1401,7 @@ export function createCast({ scene, controllerManager }) {
     groundFeet(a, dt); // (after the conversation layer, which first undoes last frame's layers)
     faceLife(a, dt);
     posePhone(a, dt || 0.016);
+    hands(a, dt || 0.016);
   }
 
   // Story characters sitting down (the café scene): at a seat { x, y, z, heading } playing a seated clip; null: gone
@@ -1418,12 +1415,13 @@ export function createCast({ scene, controllerManager }) {
     }
     const a = story[name];
     a.seat = seat;
+    a.cname = name;
     play(a, has(a, anim) ? anim : has(a, 'sit') ? 'sit' : 'idle');
     a.heading = seat.heading;
     place(a, seat.x, seat.y, seat.z, seat.heading, 0.016, false);
   }
   function animateSeated(dt) {
-    for (const a of Object.values(story)) if (a && a.seat && a.group.visible) { tickActor(a, dt); faceLife(a, dt); }
+    for (const a of Object.values(story)) if (a && a.seat && a.group.visible) { tickActor(a, dt); convoLayer(a, dt, true); faceLife(a, dt); hands(a, dt); }
   }
   // Actors for a scene (the intro's shots): key → one person (by model id) standing at a pose playing a clip; null pose:
   // gone. Called every frame while wanted (a model still loading just appears a moment later)
@@ -1726,7 +1724,7 @@ export function createCast({ scene, controllerManager }) {
     setStreetConversation(c) { streetConvo = c; convo = streetConvo || missionConvo; if (!convo) convoActors.clear(); },
     setPlayerReach(r) { playerReach = r && r.length ? r : null; },
     /** Who is speaking now ('player' or a setActor key): their mouth moves with the line (forceTalk) */
-    setSpeaking(who, on) { const a = who === 'player' ? playerActor : extras.get(who); if (a) { a.forceTalk = !!on; a.faceAlive = true; } },
+    setSpeaking(who, on) { const a = who === 'player' ? playerActor : extras.get(who); if (a) a.forceTalk = !!on; },
     /** Where a hand is: the palm's centre (a little past the wrist bone along the hand) and the hand's world rotation */
     handPos(who, left, outPos, outQuat = null) {
       const a = who === 'player' ? playerActor : extras.get(who);
@@ -1739,7 +1737,24 @@ export function createCast({ scene, controllerManager }) {
       if (outQuat) H.getWorldQuaternion(outQuat);
       return true;
     },
-    faceAxes(j, l) { JAW_SIGN = j; LID_SIGN = l; },
+    /** A face held on someone ('player', a story name or a setActor key): a name in EXPRESSION (js/face-acting.js: annoyed, angry, amused, warm,
+     *  worried, surprised, tired, cool, neutral), or null: their face follows the words again */
+    setExpression(who, name) { const a = this.actor(who); if (a) { a.wantFace = EXPRESSION[name] ? name : null; } },
+    /** Lips held some way over the words: { jaw, round, close (0..1), w } (closed on a vape, blowing out), or null */
+    setLips(who, o) { const a = this.actor(who); if (a) faceState(a).hold = o || null; },
+    /** A hand's pose: 'right' | 'left', a name in js/hand-poses.js (relaxed, open, flat, fist, point, pinch, vape, phone, wheel, cup), or null for
+     *  their own; opts: { blend (s), prop (an Object3D carried in the grip, its +y along it), lean (rad), grip (m up the prop) }. Kept until changed.
+     *  A setActor reach turns the hand too with { f, p, grip, along, up } (hand-poses.js reachWith) */
+    setHand(who, side, pose, opts) { const a = this.actor(who); if (a) setHand(a, side, pose, opts); return !!a; },
+    /** Where someone's lips are (world) */
+    mouthAt(who, out) {
+      const a = this.actor(who);
+      if (!a) return null;
+      const u = a.root.getObjectByName('Bip01_MUpperLip'), l = a.root.getObjectByName('Bip01_MBottomLip');
+      if (u && l) { u.getWorldPosition(out); return out.lerp(l.getWorldPosition(_fp), 0.5); }
+      const h = a.root.getObjectByName('Head');
+      return h ? h.localToWorld(out.set(0, -0.012, 0.105)) : null;
+    },
     flinch,
     /** Draw the player at a pose of the car sequence's (js/gameplay.js) while on foot: { x, y, z, heading, anim,
      *  timeScale, reach }, reach an arm's target { x, y, z, w (0..1), left }; null hands back to the controller */
@@ -1753,10 +1768,10 @@ export function createCast({ scene, controllerManager }) {
       const name = (a) => a?.cur?.getClip().name || '-';
       return { player: name(playerActor), ...Object.fromEntries(Object.entries(story).map(([n, a]) => [n, a.group.visible ? name(a) : 'hidden'])) };
     },
-    /** how loud the story voices are (0..1): the speaking character's lips follow it */
-    setVoiceLevel(x) { voiceLevel = x; },
+    /** The line being spoken now (js/voice-manager.js `utterance`) or null, and where it is seen from: the lips of whoever says it follow it */
+    setUtterance(u, from = null) { utter = u || null; eyeAt = from; },
     /** advance the cast's clock (gestures time out on it) */
-    tick(dt) { clock += dt; animateSeated(dt); for (const a of extras.values()) { if (a.group.visible) { tickActor(a, dt); convoLayer(a, dt, true); faceLife(a, dt, false); if (a.reach) { a.group.updateMatrixWorld(true); for (const r of a.reach) if (r.w > 0.01) reachArm(a, r, Math.min(1, r.w)); } } posePhone(a, dt); } } // (extras' lips stay still: the voice over them is the narrator's)
+    tick(dt) { clock += dt; animateSeated(dt); for (const a of extras.values()) { if (a.group.visible) { tickActor(a, dt); convoLayer(a, dt, true); faceLife(a, dt, false); hands(a, dt, a.reach); } posePhone(a, dt); } } // (extras' lips stay still: the voice over them is the narrator's)
   };
 }
 

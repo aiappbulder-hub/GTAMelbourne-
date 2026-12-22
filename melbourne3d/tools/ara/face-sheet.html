@@ -1,0 +1,59 @@
+<!doctype html>
+<meta charset="utf-8"><title>Faces and hands sheet</title>
+<style>body{margin:0;background:#444}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.webgpu.js","three/webgpu":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.webgpu.js","three/tsl":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.tsl.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
+<script type="module">
+// People of js/people.js on a plain ground, driven by hand, for close-ups of faces and hands with no city loaded
+// (tools/melbourne/face-sheet.cjs). window.S: put(key, id, pose, anim), step(dt), begin(cols, rows, title), cell(who, view, label), and
+// the modules under test (S.lip, S.hands)
+import * as THREE from 'three/webgpu';
+import { createCast } from '../../js/people.js';
+const Q = new URLSearchParams(location.search), W = +(Q.get('w') || 240), H = +(Q.get('h') || W);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x8f9aa5);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x6a6258, 1.7));
+const sun = new THREE.DirectionalLight(0xfff0dc, 2.6); sun.position.set(2.2, 3.4, 3); scene.add(sun);
+const renderer = new THREE.WebGPURenderer({ antialias: true, forceWebGL: true });
+renderer.setPixelRatio(1); renderer.setSize(W, H);
+await renderer.init();
+const cam = new THREE.PerspectiveCamera(24, W / H, 0.02, 80);
+const person = { position: new THREE.Vector3(0, 0, 0), heading: 0, speed: 0, verticalVel: 0 };
+const cm = { activeMode: 'car', entities: { person }, getGroundHeight: () => 0 };
+const cast = createCast({ scene, controllerManager: cm });
+const out = document.createElement('canvas'); document.body.appendChild(out);
+const g = out.getContext('2d'), wanted = new Map();
+let n = 0, cols = 1;
+const S = window.S = {
+  THREE, cast, scene, cam, cm, person, out, renderer,
+  put(key, id, pose, anim = 'idle') { if (id) wanted.set(key, [id, pose, anim]); else { wanted.delete(key); cast.setActor(key, null, null); } },
+  async load(ids) { cast.preload(ids); for (let i = 0; i < 900 && !(ids.every((x) => cast.isLoaded(x)) && cast.storyLoaded && cast.ready); i++) await new Promise((r) => setTimeout(r, 100)); return ids.map((x) => cast.isLoaded(x)); },
+  each: null, // (called before each step)
+  step(dt = 1 / 30, k = 1) { for (let i = 0; i < k; i++) { S.each?.(dt); for (const [key, a] of wanted) cast.setActor(key, ...a); cast.tick(dt); if (cm.activeMode === 'person') cast.posePlayer(dt); } },
+  begin(c, rows, title = '') { cols = c; n = 0; out.width = c * W; out.height = 22 + rows * H; g.fillStyle = '#333'; g.fillRect(0, 0, out.width, out.height); g.fillStyle = '#fff'; g.font = '13px sans-serif'; g.fillText(title, 6, 16); },
+  bone(who, re) { let b = null; cast.actor(who)?.root.traverse((o) => { if (!b && o.isBone && re.test(o.name)) b = o; }); return b; },
+  /** view: { at: 'head' | 'mouth' | 'R' | 'L' | [x,y,z], dir: [left, up, forward] (of the person), d (m), fov } */
+  async cell(who, view, label = '') {
+    const a = cast.actor(who), h = a ? a.heading : 0; scene.updateMatrixWorld(true);
+    const T = new THREE.Vector3();
+    if (Array.isArray(view.at)) T.fromArray(view.at);
+    else {
+      const b = S.bone(who, view.at === 'R' ? /^(RightHand|Bip01_R_Hand)$/ : view.at === 'L' ? /^(LeftHand|Bip01_L_Hand)$/ : /(^|_)Head$/);
+      b.getWorldPosition(T);
+      if (view.at === 'mouth') T.y += 0.035; else if (view.at === 'head' || !view.at) T.y += 0.075;
+      else { const f = S.bone(who, view.at === 'R' ? /^(RightHandMiddle1|Bip01_R_Finger2)$/ : /^(LeftHandMiddle1|Bip01_L_Finger2)$/); T.lerp(f.getWorldPosition(new THREE.Vector3()), 1.0); }
+    }
+    const [l, u, f] = view.dir || [0, 0, 1], D = new THREE.Vector3(Math.cos(h) * l + Math.sin(h) * f, u, -Math.sin(h) * l + Math.cos(h) * f).normalize();
+    cam.fov = view.fov || 24; cam.updateProjectionMatrix();
+    cam.position.copy(T).addScaledVector(D, view.d || 0.75); cam.lookAt(T);
+    await new Promise((r) => requestAnimationFrame(r));
+    renderer.render(scene, cam);
+    const x = (n % cols) * W, y = 22 + Math.floor(n / cols) * H; n++;
+    g.drawImage(renderer.domElement, x, y);
+    if (label) { g.fillStyle = '#000b'; g.fillRect(x, y + H - 19, W, 19); g.fillStyle = '#fff'; g.font = '12px sans-serif'; g.fillText(label, x + 4, y + H - 5); }
+    g.strokeStyle = '#222'; g.strokeRect(x + 0.5, y + 0.5, W - 1, H - 1);
+  },
+  png: () => out.toDataURL('image/jpeg', 0.9)
+};
+for (const [k, m] of [['lip', 'lipsync'], ['acting', 'face-acting'], ['hands', 'hand-poses'], ['arms', 'arms']]) S[k] = await import(`../../js/${m}.js`).catch(() => null);
+window.__ready = true;
+</script>
