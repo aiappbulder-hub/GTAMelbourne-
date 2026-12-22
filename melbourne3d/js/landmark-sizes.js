@@ -17,7 +17,7 @@ export const LANDMARKS = [
 ];
 
 // built in code instead of loaded (js/mcg.js, js/fed-square.js); their boxes above are for tools/melbourne/check-places.mjs
-export const IN_CODE = new Set(['mcg']);
+export const IN_CODE = new Set(['mcg', 'fedsq']);
 
 // where a landmark stands: its OSM site, except Parliament, whose site centre is pulled east by the gardens behind; its
 // front steps stand on Spring St (x 691.9) instead (Spring St's half-width + footpath + a 2 m forecourt + half its 80 m depth)

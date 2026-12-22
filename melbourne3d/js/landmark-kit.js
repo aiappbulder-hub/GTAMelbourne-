@@ -147,12 +147,12 @@ export class Kit {
     for (let j = 0; j + 1 < pts.length; j++) { const a = pts[j], b = pts[j + 1], c = out[j + 1], d = out[j]; this.poly(k, [F.P(...a, o), F.P(...b, o), F.P(...c, o), F.P(...d, o)], F.n, tone); this.poly(k, [F.P(...d, i), F.P(...c, i), F.P(...c, o), F.P(...d, o)], F.dir(N[j][0], N[j][1], 0), tone); }
   }
   /** a square bar from A to B, w wide */
-  beam(k, A, B, w, tone, h = w) {
+  beam(k, A, B, w, tone, h = w, open = false) { // (open: without its two sides, for thin glazing bars)
     const d = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], l = Math.hypot(...d) || 1, u = d.map((v) => v / l);
     let sx = u[2], sz = -u[0]; const m = Math.hypot(sx, sz); if (m < 1e-3) { sx = 1; sz = 0; } else { sx /= m; sz /= m; }
     const s = [sx, 0, sz], t = [u[1] * s[2] - u[2] * s[1], u[2] * s[0] - u[0] * s[2], u[0] * s[1] - u[1] * s[0]];
     const Q = (p, a, b) => [0, 1, 2].map((i) => p[i] + s[i] * a * w / 2 + t[i] * b * h / 2);
-    for (const [a, b, c, e, n] of [[1, -1, 1, 1, s], [-1, -1, -1, 1, s.map((v) => -v)], [-1, 1, 1, 1, t], [-1, -1, 1, -1, t.map((v) => -v)]]) this.poly(k, [Q(A, a, b), Q(B, a, b), Q(B, c, e), Q(A, c, e)], n, tone);
+    for (const [a, b, c, e, n] of [[1, -1, 1, 1, s], [-1, -1, -1, 1, s.map((v) => -v)], [-1, 1, 1, 1, t], [-1, -1, 1, -1, t.map((v) => -v)]].slice(0, open ? 2 : 4)) this.poly(k, [Q(A, a, b), Q(B, a, b), Q(B, c, e), Q(A, c, e)], n, tone);
   }
   /** rings [[radius, y], ...] bottom to top round (x, z) */
   lathe(k, x, z, prof, tone, seg = 12) {
