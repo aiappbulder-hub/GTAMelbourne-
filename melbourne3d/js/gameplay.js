@@ -184,6 +184,7 @@ body.touch-enabled .gp-fire.on { display: block; }
 .gp-speedo .num { font: 800 30px 'JetBrains Mono', monospace; fill: #fff; }
 .gp-speedo .unit { font: 700 11px Inter, sans-serif; fill: rgba(255,255,255,.7); letter-spacing: .1em; }
 .gp-speedo .tick { font: 600 9px Inter, sans-serif; fill: rgba(255,255,255,.75); }
+@media (max-height: 560px) { .gp-speedo.on { display: none; } } /* (no room for the dial over the panel, which shows the speed too) */
 @media (max-width: 700px) { .gp-speedo { width: 112px; height: 112px; top: auto; bottom: 150px; right: 10px; } }
 .gp-say { position: fixed; z-index: 30; max-width: 260px; padding: 8px 12px; border-radius: 12px; background: rgba(255,255,255,.95); color: #111;
   font: 600 14px/1.35 Inter, system-ui, sans-serif; transform: translate(-50%, -100%); pointer-events: none; box-shadow: 0 6px 20px rgba(0,0,0,.3); }

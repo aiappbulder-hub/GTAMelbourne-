@@ -1,32 +1,29 @@
 // Melbourne's terrain: gentle real hills over the old flat city. terrainHeight(x, z) is metres above the river level (the
-// old y = 0), bilinear over the baked grid in js/melbourne-terrain-data.js (tools/melbourne/build-terrain.mjs): 0 along the
+// old y = 0), a smooth surface over the baked grid in js/melbourne-terrain-data.js (tools/melbourne/build-terrain.mjs; its
+// 0.25 m steps are taken out by js/melbourne-terrain-smooth.js, tools/melbourne/smooth-terrain.mjs): 0 along the
 // river, the coast, the bridges and the helipad, at most about 8% steep. `?flat` in the URL forces 0 everywhere (the old
 // flat city), and so does a failed data load: every consumer reads the height through this module.
 import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { TERRAIN_DATA } from './melbourne-terrain-data.js';
+import { TERRAIN_FIX } from './melbourne-terrain-smooth.js';
 import { drapeArrays, makeTerrainSampler } from './drape-core.js';
 
 export const TERRAIN_FLAT = typeof location !== 'undefined' && new URLSearchParams(location.search).has('flat');
 
 const { x0: X0, z0: Z0, cell: CELL, nx: NX, nz: NZ, unit: UNIT } = TERRAIN_DATA;
 const GRID = (() => {
-  const bin = atob(TERRAIN_DATA.data);
+  const bin = atob(TERRAIN_DATA.data), fix = atob(TERRAIN_FIX);
   const g = new Float32Array(bin.length);
-  for (let i = 0; i < g.length; i++) g[i] = bin.charCodeAt(i) * UNIT;
+  for (let i = 0; i < g.length; i++) g[i] = bin.charCodeAt(i) * UNIT + (fix.charCodeAt(i) - 128) * 0.01;
   return g;
 })();
+const TERRAIN_GRID = { x0: X0, z0: Z0, cell: CELL, nx: NX, nz: NZ, grid: GRID };
+const SAMPLER = makeTerrainSampler(TERRAIN_GRID);
 const X1 = X0 + (NX - 1) * CELL, Z1 = Z0 + (NZ - 1) * CELL;
 
 /** Terrain height above the river level at (x, z), in metres. */
-export function terrainHeight(x, z) {
-  if (TERRAIN_FLAT) return 0;
-  if (!(x > X0 && x < X1 && z > Z0 && z < Z1)) return 0;
-  const fx = (x - X0) / CELL, fz = (z - Z0) / CELL;
-  const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j;
-  const k = j * NX + i;
-  return GRID[k] * (1 - u) * (1 - v) + GRID[k + 1] * u * (1 - v) + GRID[k + NX] * (1 - u) * v + GRID[k + NX + 1] * u * v;
-}
+export const terrainHeight = TERRAIN_FLAT ? () => 0 : SAMPLER.height;
 
 /**
  * Where the straight line from (ax, az) to (bx, bz) crosses the terrain grid's lines: sorted fractions along it, 0 and 1
@@ -81,8 +78,6 @@ const QS = typeof location !== 'undefined' ? new URLSearchParams(location.search
 const DRAPE_OPTS = { tol: +(QS.get('drapetol') || 0.015), cap: +(QS.get('drapecap') || 100), stats: QS.has('drapestats') };
 const FULL_DRAPE_Q = QS.has('fulldrape');
 export const drapeStats = { tris: 0, verts: 0, maxErr: 0, sumErr: 0, n: 0 };
-const TERRAIN_GRID = { x0: X0, z0: Z0, cell: CELL, nx: NX, nz: NZ, grid: GRID };
-const SAMPLER = makeTerrainSampler(TERRAIN_GRID);
 const addStats = (st) => { drapeStats.tris += st.tris; drapeStats.verts += st.verts; drapeStats.n += st.n; drapeStats.sumErr += st.sumErr; drapeStats.maxErr = Math.max(drapeStats.maxErr, st.maxErr); };
 const jobOf = (geometry) => ({
   attrs: Object.keys(geometry.attributes).map((n) => { const a = geometry.attributes[n]; return { name: n, size: a.itemSize, norm: a.normalized, array: a.array }; }),

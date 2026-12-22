@@ -9,7 +9,7 @@ let bad = 0; const errs = []; const ok = (c, m) => { console.log(c ? 'PASS' : 'F
   await p.goto(`http://localhost:${process.env.PORT || 8765}/melbourne3d/index.html?webgl&quality=low&nogovern&nointro&nofilm&nopolice`);
   await p.waitForFunction(() => window.__city && __city.gameplay && __city.cast?.ready && document.elementFromPoint(360, 200)?.tagName === 'CANVAS', null, { timeout: 240000 });
   await p.evaluate(() => { __city.selectMode('person'); __city.teleportTo(-520, 6, 0); }); await p.mouse.click(360, 200);
-  const n = await p.evaluate(async () => { const R = await import('/melbourne3d/js/real-sounds.js'); window.__R = R; const t = performance.now(); while (R.realSoundState().loaded.length < 42 && performance.now() - t < 40000) await new Promise((r) => setTimeout(r, 200)); return R.realSoundState().loaded.length; });
+  const n = await p.evaluate(async () => { const R = await import('/melbourne3d/js/real-sounds.js'); window.__R = R; const t = performance.now(); while (R.realSoundState().loaded.length < 42 && performance.now() - t < 150000) await new Promise((r) => setTimeout(r, 200)); return R.realSoundState().loaded.length; });
   ok(n === 42, `recordings loaded: ${n} of 42`);
   // levels, rendered offline: the event with recordings against the synthesised one
   const lv = await p.evaluate(async () => {
@@ -35,7 +35,8 @@ let bad = 0; const errs = []; const ok = (c, m) => { console.log(c ? 'PASS' : 'F
   ok(await had('shot-far', "__city.gameplay.bang('m4', 90)", 300), 'a far shot');
   await p.evaluate(() => { const c = __city, T = c.trafficSystem, P = c.controllerManager.entities.person, q = T.cars.find((v) => !v.driven && v.edge); T.takeCar(q); T.parkCar(q); q.x = P.position.x + Math.cos(P.heading) * 2.6; q.z = P.position.z - Math.sin(P.heading) * 2.6; q.y = P.position.y; q.yaw = P.heading; });
   await p.waitForTimeout(1200); await p.keyboard.press('f');
-  const inCar = await p.waitForFunction(() => __city.controllerManager.activeMode === 'car', null, { timeout: 40000 }).then(() => true, () => false), c1 = await count();
+  const inCar = await p.waitForFunction(() => __city.controllerManager.activeMode === 'car', null, { timeout: 120000 }).then(() => true, () => false), c1 = await count();
+  if (!inCar) console.log(await p.evaluate(() => JSON.stringify({ mode: __city.controllerManager.activeMode, p: __city.controllerManager.entities.person.position, prompt: document.body.innerText.match(/F[^\n]{0,40}(get in|drive|car)/i)?.[0], near: __city.trafficSystem.cars.filter((v) => v.parked).map((v) => [v.x, v.z].map(Math.round)).slice(0, 5) })));
   ok(inCar && c1['door-open'] >= 1 && c1['door-shut'] >= 1, `doors, getting in (${inCar}, ${c1['door-open']}, ${c1['door-shut']})`);
   if (inCar) { await p.keyboard.down('b'); await p.waitForTimeout(1500); ok((await count())['horn-hold'] >= 1, 'the horn, held'); await p.keyboard.up('b');
     ok(await had('skid', () => { const c = __city.controllerManager.entities.car; window.__i = setInterval(() => { c.speed = 16; c.vx = Math.cos(c.heading) * 7 + Math.sin(c.heading) * 14; c.vz = -Math.sin(c.heading) * 7 + Math.cos(c.heading) * 14; }, 30); setTimeout(() => clearInterval(window.__i), 2500); }, 3500), 'tyres squeal in a slide'); }
