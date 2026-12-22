@@ -28,6 +28,7 @@ import { groundHooks, terrainHeight } from './terrain.js';
 import { freewayClearance } from './freeway-footprint.js';
 import { updateFormaLandmarks } from './forma-landmarks.js';
 import { updateLandmarkKit } from './landmark-kit.js';
+import { openTownHall, townHallGround } from './town-hall.js';
 
 // Saved player positions, per city (the frames differ)
 const PLAYER_STATE_KEY = IS_MELBOURNE ? 'melbourne-player-state' : 'nyc-player-state';
@@ -216,6 +217,7 @@ async function initApp() {
   if (stationPlatforms) allColliders.push(...stationPlatforms.colliders);
   // and its hall under the dome, open to the street (js/flinders-concourse.js)
   const concourse = IS_MELBOURNE ? (await import('./flinders-concourse.js')).createFlindersConcourse({ scene, colliders: allColliders, platforms: stationPlatforms }) : null;
+  openTownHall(allColliders); // the Town Hall's porch over the footpath, open to walk through (js/town-hall.js)
   // Melbourne's metro trains on the real rail lines (js/trains.js; ?notrains turns them off)
   const trainSystem = IS_MELBOURNE && !new URLSearchParams(location.search).has('notrains')
     ? await (await import('./trains.js')).createTrainSystem(scene, { railBedHeight: railOverpasses?.railBedHeight, colliders: allColliders,
@@ -235,6 +237,7 @@ async function initApp() {
   if (cityClutter) cityClutter.commit(scene, (x, z) => controllerManager.getGroundHeight(x, z, 'person')).catch((e) => console.warn('city-clutter', e));
   if (bridges) (controllerManager.extraGround ||= []).push(bridges.groundHeight); // walk and drive on the bridge decks
   if (concourse) (controllerManager.extraGround ||= []).push(concourse.groundHeight);
+  if (IS_MELBOURNE) (controllerManager.extraGround ||= []).push(townHallGround);
   if (stationPlatforms) (controllerManager.extraGround ||= []).push(stationPlatforms.groundHeight);
   if (trainSystem?.yards) controllerManager.extraGround.push((await import('./rail-yard-area.js')).makeYardGround((await import('./terrain.js')).terrainHeight)); // the yards' ballast
   if (freeways) {

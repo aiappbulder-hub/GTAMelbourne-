@@ -79,7 +79,7 @@ function glassWall(B, F, lo, ta, tb, rnd, shift) {
     const q = clip(t, F.L, lo, ta, tb); if (!q) return;
     B.poly('glass', lift(q, 0), F.n, shade(TONE.glass[(rnd() * 3) | 0], 0.9 + rnd() * 0.5), [0.35 + rnd() * 0.45, rnd() * 0.35]);
     if (B.far) return;
-    for (let i = 0; i < q.length; i++) { const a = q[i], b = q[(i + 1) % q.length], m = mid(a, b), key = `${Math.round(m[0] * 20)},${Math.round(m[1] * 20)}`; if (done.has(key) || Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.25) continue; done.add(key); B.beam('metal', F.P(a[0], a[1], 0.1), F.P(b[0], b[1], 0.1), 0.13, steel, 0.2, true); }
+    for (let i = 0; i < q.length; i++) { const a = q[i], b = q[(i + 1) % q.length], m = mid(a, b), key = `${Math.round(m[0] * 20)},${Math.round(m[1] * 20)}`; if (done.has(key) || Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.25) continue; done.add(key); const l = Math.hypot(b[0] - a[0], b[1] - a[1]), u = (-(b[1] - a[1]) / l) * 0.1, v = ((b[0] - a[0]) / l) * 0.1; for (const [k, o] of [[1.35, 0.06], [0.8, 0.17]]) B.poly('metal', [F.P(a[0] - u * k, a[1] - v * k, o), F.P(b[0] - u * k, b[1] - v * k, o), F.P(b[0] + u * k, b[1] + v * k, o), F.P(a[0] + u * k, a[1] + v * k, o)], F.n, shade(steel, o < 0.1 ? 0.55 : 1)); }
   });
   // the outer frame, folded a little off the glass
   B.beam('metal', F.P(0, lo, 0.15), F.P(0, ta, 0.15), 0.35, 0x8d959b); B.beam('metal', F.P(0, ta, 0.15), F.P(F.L, tb, 0.15), 0.35, 0x8d959b);

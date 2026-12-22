@@ -15,6 +15,7 @@ import { buildPoliceHQ } from './police-hq.js';
 import { LANDMARKS, IN_CODE, landmarkSite } from './landmark-sizes.js';
 import { buildMcg } from './mcg.js';
 import { buildFedSquare } from './fed-square.js';
+import { buildTownHall } from './town-hall.js';
 
 export async function buildMelbourneLandmarks(scene) {
   const group = new THREE.Group();
@@ -76,6 +77,7 @@ export async function buildMelbourneLandmarks(scene) {
   buildPoliceHQ(group, colliders); // Russell St: js/police-hq.js
   buildMcg(group, colliders); // js/mcg.js
   buildFedSquare(group, colliders); // js/fed-square.js
+  buildTownHall(group, colliders); // js/town-hall.js
   return { group, colliders };
 }
 

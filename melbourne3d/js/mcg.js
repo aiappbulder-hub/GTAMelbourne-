@@ -128,7 +128,6 @@ function draw(B, base, ground) {
 // a gate: the way through under the seats, its portal, lamps, turnstiles pushed back to the sides (match day is over)
 function gatePassage(B, F, i, gi, t0, t1, into, g0) {
   const L = F.L, w0 = 0.45, w1 = L - 0.45, P = F.P, wall = 0xd9d4c7;
-  const E = front(...pt(t1, DEEP), ...pt(t0, DEEP)), s0 = (E.L - 6.4) / 2; void s0;
   for (const [t, dirn] of [[t1, 1], [t0, -1]]) { // side walls, stepping down under the raking seats
     const e = dirn > 0 ? w0 : w1, a = P(e, 0, 0), q = pt(t, DEEP), eb = [q[0] + F.u[0] * dirn * 0.45, 0, q[1] + F.u[2] * dirn * 0.45], m = [a[0] + (eb[0] - a[0]) * 0.69, 0, a[2] + (eb[2] - a[2]) * 0.69], n = F.dir(dirn, 0, 0);
     const Y = (p, y) => [p[0], y, p[2]];

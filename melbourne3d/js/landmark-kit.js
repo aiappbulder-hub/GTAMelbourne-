@@ -25,7 +25,7 @@ function grain(g, w, h, r, n, a) { for (let i = 0; i < n; i++) { const v = r() <
 function ashlarTex() { // coursed stone, 0.5 m courses
   const r = seeded(17);
   return canvasTex(512, 512, (g, w, h) => {
-    g.fillStyle = '#8f8a80'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#aaa59a'; g.fillRect(0, 0, w, h);
     for (let j = 0; j < 8; j++) for (let i = -1; i < 4; i++) {
       const x = i * 128 + (j % 2 ? 64 : 0), v = 214 + r() * 41;
       for (const q of i < 0 ? [x, x + 512] : [x]) { g.fillStyle = `rgb(${v},${v - 4},${v - 10})`; g.fillRect(q + 1.5, j * 64 + 1.5, 125, 61); }
@@ -62,12 +62,22 @@ export function kitMaterials() {
   lamp.emissiveNode = vertexColor().rgb.mul(uNight.mul(1.7).add(0.18));
   const seats = std({ map: seatTex(), roughness: 0.8 });
   seats.emissiveNode = vertexColor().rgb.mul(uNight.mul(0.22)); // (under the lights)
+  const stone = std({ map: ashlarTex(), roughness: 0.88 });
+  stone.emissiveNode = vertexColor().rgb.mul(vec3(1.0, 0.78, 0.5)).mul(uNight.mul(0.075)); // (floodlit after dark)
   mats = {
-    stone: std({ map: ashlarTex(), roughness: 0.88 }), concrete: std({ map: concreteTex(), roughness: 0.9 }), seats,
+    stone, concrete: std({ map: concreteTex(), roughness: 0.9 }), seats,
     paint: std({ roughness: 0.75 }), metal: std({ roughness: 0.42, metalness: 0.5 }), glass, lamp
   };
   for (const [k, m] of Object.entries(mats)) m.name = `kit_${k}`;
   return mats;
+}
+/** A pointed (Gothic) opening's outline, `w` wide, springing so that its head is an equilateral arch */
+export function pointed(c, w, y0, y1, seg = 5) {
+  const ys = y1 - w * 0.866, pts = [[c - w / 2, y0]];
+  for (let i = 0; i <= seg; i++) { const a = Math.PI - (i / seg) * (Math.PI / 3); pts.push([c + w / 2 + Math.cos(a) * w, ys + Math.sin(a) * w]); }
+  for (let i = 1; i <= seg; i++) { const a = Math.PI / 3 - (i / seg) * (Math.PI / 3); pts.push([c - w / 2 + Math.cos(a) * w, ys + Math.sin(a) * w]); }
+  pts.push([c + w / 2, y0]);
+  return pts;
 }
 /** A sheet of signs: its picture by day, glowing by itself at night */
 export function signMaterial(tex) {
@@ -147,12 +157,12 @@ export class Kit {
     for (let j = 0; j + 1 < pts.length; j++) { const a = pts[j], b = pts[j + 1], c = out[j + 1], d = out[j]; this.poly(k, [F.P(...a, o), F.P(...b, o), F.P(...c, o), F.P(...d, o)], F.n, tone); this.poly(k, [F.P(...d, i), F.P(...c, i), F.P(...c, o), F.P(...d, o)], F.dir(N[j][0], N[j][1], 0), tone); }
   }
   /** a square bar from A to B, w wide */
-  beam(k, A, B, w, tone, h = w, open = false) { // (open: without its two sides, for thin glazing bars)
+  beam(k, A, B, w, tone, h = w) {
     const d = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], l = Math.hypot(...d) || 1, u = d.map((v) => v / l);
     let sx = u[2], sz = -u[0]; const m = Math.hypot(sx, sz); if (m < 1e-3) { sx = 1; sz = 0; } else { sx /= m; sz /= m; }
     const s = [sx, 0, sz], t = [u[1] * s[2] - u[2] * s[1], u[2] * s[0] - u[0] * s[2], u[0] * s[1] - u[1] * s[0]];
     const Q = (p, a, b) => [0, 1, 2].map((i) => p[i] + s[i] * a * w / 2 + t[i] * b * h / 2);
-    for (const [a, b, c, e, n] of [[1, -1, 1, 1, s], [-1, -1, -1, 1, s.map((v) => -v)], [-1, 1, 1, 1, t], [-1, -1, 1, -1, t.map((v) => -v)]].slice(0, open ? 2 : 4)) this.poly(k, [Q(A, a, b), Q(B, a, b), Q(B, c, e), Q(A, c, e)], n, tone);
+    for (const [a, b, c, e, n] of [[1, -1, 1, 1, s], [-1, -1, -1, 1, s.map((v) => -v)], [-1, 1, 1, 1, t], [-1, -1, 1, -1, t.map((v) => -v)]]) this.poly(k, [Q(A, a, b), Q(B, a, b), Q(B, c, e), Q(A, c, e)], n, tone);
   }
   /** rings [[radius, y], ...] bottom to top round (x, z) */
   lathe(k, x, z, prof, tone, seg = 12) {

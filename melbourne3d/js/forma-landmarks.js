@@ -13,7 +13,7 @@ import { terrainRange, drapeGeometry } from './terrain.js';
 //  - Melbourne Star (Docklands): the stand, and the wheel on it, which turns (once round in about half an hour, as the real
 //    one does).
 //  - State Library Victoria: the sandstone block, the Swanston St portico and the reading room's dome.
-//  - Melbourne Town Hall: the hall, the portico over the Swanston St footpath and the clock tower on Collins St.
+//  - (Melbourne Town Hall: now js/town-hall.js)
 //  - Southern Cross Station: the dune roof on its columns.
 //  - St Patrick's Cathedral: nave, transepts, apse and the three spires.
 //  - Marvel Stadium: the bowl, the roof open over the field, its two arched trusses, the corner ramps, the signs.
@@ -31,7 +31,7 @@ const DEFS = [
   { id: 'star', site: 'Melbourne Star', file: 'melbourne-star-base', yaw: 0.6, box: [-27, 27, -13, 23], height: 122,
     spin: { file: 'melbourne-star-wheel', y: 63, period: 1800 } },
   { id: 'statelibrary', site: 'State Library Victoria', file: 'state-library', yaw: 0, ring: true, height: 50 },
-  { id: 'townhall', site: 'Melbourne Town Hall', file: 'town-hall', yaw: 0, ring: true, height: 70 },
+  { id: 'townhall', off: true, site: 'Melbourne Town Hall', file: 'town-hall', yaw: 0, ring: true, height: 70 },
   { id: 'southerncross', site: 'Southern Cross Station', file: 'southern-cross', yaw: 0, ring: true, height: 24 },
   { id: 'stpatricks', site: "St Patrick's Cathedral", file: 'st-patricks', yaw: 0.418, ring: true, height: 106 },
   // (the surveyed stadium, centred on the site: its concourse deck around it stays)
