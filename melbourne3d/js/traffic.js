@@ -23,7 +23,7 @@ import {
   buildLightbarGeometry,
   createLightbarMaterial
 } from './cars.js';
-import { EO_TRAFFIC, EO_CIVILIAN_MIX, EO_EMERGENCY_MIX } from './eo-cars.js';
+import { EO_TRAFFIC, EO_CIVILIAN_MIX, EO_EMERGENCY_MIX, eoSize } from './eo-cars.js';
 import {
   BUS_SPEC,
   buildLoftedBusBodyGeometry,
@@ -300,6 +300,7 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
   const cars = [];
   const counts = Object.fromEntries(Object.keys(CAR_KINDS).map((kind) => [kind, 0]));
   const policeCounts = { sedan: 0, suv: 0 };
+  let specials = 0;
 
   for (let i = 0; i < NUM_CARS; i++) {
     const isPolice = (i % 25) === 6 || (i % 100) === 56; // (twice the police on the street: a patrol is never far)
@@ -307,12 +308,12 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
     let bodyType = FLEET_MIX[i % FLEET_MIX.length];
     if (isPolice) bodyType = (i % 100) === 56 ? 'suv' : 'sedan';
     else if (isBoroTaxi) bodyType = i % 2 === 0 ? 'suv' : 'sedan';
-    // Earth Online's other cars (js/eo-cars.js): one car in six, drawn as its own model near the camera (setSpecialModels), on the footprint of the
+    // Earth Online's cars (js/eo-cars.js): one car in three, drawn as its own model near the camera (setSpecialModels), on the footprint of the
     // body kind it stands in for; every sixtieth is an ambulance, fire truck or police ute with its lights flashing
     let spKind = null;
     if (!isPolice && !isBoroTaxi && bodyType !== 'taxi') {
       if (i % 60 === 29) spKind = EO_EMERGENCY_MIX[Math.floor(i / 60) % EO_EMERGENCY_MIX.length];
-      else if (i % 6 === 2) spKind = EO_CIVILIAN_MIX[Math.floor(i / 6) % EO_CIVILIAN_MIX.length];
+      else if (i % 3 === 2) spKind = EO_CIVILIAN_MIX[specials++ % EO_CIVILIAN_MIX.length];
       if (spKind) bodyType = EO_TRAFFIC[spKind];
     }
 
@@ -335,10 +336,12 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
     const typeSlot = counts[bodyType]++; // (its own instance slot in its body type's meshes, for good)
 
     const kind = CAR_KINDS[bodyType];
-    const car = createVehicle(false, kind.half, kind.halfWidth, kind.axle, CAR_DRIVER, 10 + (i % 5) * 0.9);
+    // (an own model has its own length and width: a hatch queues closer than a box truck)
+    const size = spKind ? eoSize(spKind) : null;
+    const car = createVehicle(false, size ? size.len / 2 + 0.08 : kind.half, size ? size.halfWidth : kind.halfWidth, size ? size.axle : kind.axle, CAR_DRIVER, 10 + (i % 5) * 0.9);
     // paint as float32 values, so renderCar() can tell whether an instance slot's paint changes by comparing
     const paint = [Math.fround(col.r), Math.fround(col.g), Math.fround(col.b)];
-    Object.assign(car, { spKind, isPolice, bodyType, typeSlot, ci: cars.length, paint, style, halfL: kind.halfL, mass: kind.mass, engine: kind.engine });
+    Object.assign(car, { spKind, isPolice, bodyType, typeSlot, ci: cars.length, paint, style, halfL: size ? size.len / 2 : kind.halfL, mass: kind.mass, engine: kind.engine });
     cars.push(car);
   }
 
@@ -2113,7 +2116,8 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
     dummy.rotation.set(0, rotY, 0, 'YXZ');
     dummy.position.set(c.x + sinY * shadowZ, c.gy + 0.018, c.z + cosY * shadowZ);
     dummy.rotation.set(c.slope, rotY, 0, 'YXZ');
-    dummy.scale.set(shadowW, 1.0, shadowL);
+    const lenK = c.spKind ? (2 * c.halfL + 0.55) / shadowL : 1;
+    dummy.scale.set(shadowW, 1.0, shadowL * lenK);
     dummy.updateMatrix();
     carShadowInst.setMatrixAt(visIdx, dummy.matrix);
 

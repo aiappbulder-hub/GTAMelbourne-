@@ -29,7 +29,7 @@ function loadProp(kind) {
         }
         part.geos.push(geo);
       });
-      return parts.map((q) => ({ mat: q.mat, geo: mergeIndexed(q.geos) }));
+      return parts.map((q) => ({ name: q.src.name, mat: q.mat, geo: mergeIndexed(q.geos) }));
     });
     _cache.set(kind, p);
   }
@@ -71,6 +71,53 @@ function mergeIndexed(geos) {
   return out;
 }
 
+// Food and plates on the cafe tables (assets/props/food.glb, Poly Haven CC0). Loaded only once there are tables, instanced per
+// FOOD_CELL-metre cell and dropped altogether past FOOD_SEE metres, where a croissant is under a pixel.
+const FOOD_CELL = 40, FOOD_SEE = 55;
+// what a table has: [food, x, z, yaw] from the table's centre (metres); food names are the GLB's mesh names
+const SPREADS = [
+  [['croissant', -0.14, 0.02, 0.6], ['croissant', -0.1, 0.1, 2.2], ['food_apple_01', 0.16, -0.08, 0]],
+  [['carrot_cake', 0.0, 0.0, 0.3], ['food_apple_01', 0.19, 0.12, 1]],
+  [['strawberry_chocolate_cake', -0.05, 0.02, 1.4], ['croissant', 0.19, -0.05, 4]],
+  [['hamburger_buns', -0.15, -0.04, 0], ['hamburger_buns', 0.15, 0.06, 2], ['food_apple_01', 0.0, 0.14, 3]]
+];
+const PLATE_R = { croissant: 0.11, food_apple_01: 0, carrot_cake: 0.15, strawberry_chocolate_cake: 0.15, hamburger_buns: 0.09 };
+async function addFood(parent, tables) {
+  const [set, gltf] = await Promise.all([loadProp('cafe'), new GLTFLoader().loadAsync(BASE + 'food.glb')]);
+  // the table's top, measured from the cafe set itself
+  const table = set.find((q) => /table$/.test(q.name)) || set[set.length - 1];
+  table.geo.computeBoundingBox();
+  const top = table.geo.boundingBox.max.y, mid = table.geo.boundingBox.getCenter(new THREE.Vector3());
+  const kinds = { plate: { geo: new THREE.CylinderGeometry(1, 0.8, 0.012, 20).translate(0, 0.006, 0), mat: new THREE.MeshStandardNodeMaterial({ color: 0xf1efe9, roughness: 0.3 }) } };
+  gltf.scene.traverse((o) => { if (o.isMesh) kinds[o.name] = { geo: o.geometry, mat: new THREE.MeshStandardNodeMaterial({ map: o.material.map, roughness: 0.7 }) }; });
+  const cells = new Map(), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+  tables.forEach(([x, y, z, yaw, scale], i) => {
+    const key = Math.floor(x / FOOD_CELL) + ',' + Math.floor(z / FOOD_CELL);
+    const cell = cells.get(key) || cells.set(key, { at: new THREE.Vector3(x, y, z), lists: {} }).get(key);
+    const put = (kind, dx, dy, dz, turn, k) => {
+      p.set(mid.x + dx, top + dy, mid.z + dz).multiplyScalar(scale).applyAxisAngle(up, yaw).add(s.set(x, y, z)).sub(cell.at);
+      q.setFromAxisAngle(up, yaw + turn); s.set(k * scale, scale, k * scale);
+      (cell.lists[kind] ||= []).push(new THREE.Matrix4().copy(m4.compose(p, q, s)));
+    };
+    for (const [kind, dx, dz, turn] of SPREADS[i % SPREADS.length]) {
+      const r = PLATE_R[kind];
+      if (r) put('plate', dx, 0.001, dz, 0, r);
+      put(kind, dx, r ? 0.014 : 0.002, dz, turn, 1);
+    }
+  });
+  for (const cell of cells.values()) {
+    const near = new THREE.Group(), lod = new THREE.LOD();
+    for (const [kind, list] of Object.entries(cell.lists)) {
+      const im = new THREE.InstancedMesh(kinds[kind].geo, kinds[kind].mat, list.length);
+      list.forEach((mm, i) => im.setMatrixAt(i, mm));
+      im.receiveShadow = true; im.computeBoundingSphere();
+      near.add(im);
+    }
+    lod.position.copy(cell.at); lod.addLevel(near, 0); lod.addLevel(new THREE.Object3D(), FOOD_SEE);
+    parent.add(lod);
+  }
+}
+
 /**
  * Collect placements with add(kind, x, y, z, yaw, scale = 1) (kind 'cafe' | 'board' | 'box'), then commit(parent):
  * loads the models and adds the instanced meshes to `parent` once they arrive.
@@ -84,6 +131,7 @@ export function createCafeProps() {
       if (!PROPS_ON) return;
       const group = new THREE.Group();
       group.name = 'CafeProps';
+      if (list.cafe.length) addFood(group, list.cafe).catch((e) => console.warn('cafe-props: food failed to load', e));
       const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
       for (const kind of Object.keys(list)) {
         if (!list[kind].length) continue;

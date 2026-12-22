@@ -1,0 +1,7 @@
+Sources (all Poly Haven, CC0 1.0):
+  https://polyhaven.com/a/croissant                  Greg Zaal, Dario Barresi
+  https://polyhaven.com/a/food_apple_01              Oliver Harries
+  https://polyhaven.com/a/carrot_cake                Greg Zaal, James Ray Cock
+  https://polyhaven.com/a/strawberry_chocolate_cake  Kuutti Siitonen
+  https://polyhaven.com/a/hamburger_buns             Alexander Shulha (one bun used)
+Processing: 1k glTF, normal/ARM maps dropped, colour maps 256 px WebP, simplified (meshoptimizer), packed into food.glb.

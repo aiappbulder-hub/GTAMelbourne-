@@ -377,6 +377,18 @@ Animal models and calls are original and procedural (low-poly geometry built in 
 - Project: https://github.com/dmotz/trystero (Dan Motzenbecker), MIT licence, version 0.21.5 loaded from jsDelivr at run time.
 - Used for: peer-to-peer WebRTC rooms with public signalling in the multiplayer mode (`js/multiplayer.js`).
 
+## Food on the cafe tables (assets/props/food.glb, js/cafe-props.js)
+
+Poly Haven (https://polyhaven.com), CC0 1.0: Croissant (Greg Zaal, Dario Barresi), Food Apple 01 (Oliver Harries), Carrot Cake
+(Greg Zaal, James Ray Cock), Strawberry Chocolate Cake (Kuutti Siitonen), Hamburger Buns (Alexander Shulha). Changes: see
+assets/props/food.PROVENANCE.txt. The plates are made in code.
+
+## Traffic variety (js/eo-cars.js)
+
+The hatch, sedan, wagon, compact SUV, utes, vans and box truck in the street traffic are the Earth Online models credited
+above (MIT). Changes for traffic: meshes baked to a few draw calls, cabins mirrored to right-hand drive, brake calipers and
+clear lamp covers left off; taxi signs, ladder racks, a toolbox and a roof box are made in code.
+
 ## 100STYLE motion capture (walking, running and standing)
 
 - Project: 100STYLE, https://www.ianxmason.com/100style/ (files: https://zenodo.org/records/8127870). Authors: Ian Mason, Sebastian Starke, Taku Komura.

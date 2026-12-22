@@ -9,7 +9,8 @@
 // blue-and-white chequered (Sillitoe) band along both sides and "POLICE" on the doors, as in js/rcc-police.js.
 // The GLBs load the first time a car is wanted (gameplay's CUSTOM_CARS `load`), not at start-up.
 import * as THREE from 'three/webgpu';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { attribute } from 'three/tsl';
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { QUALITY } from './quality.js';
 
 const BASE = new URL('../assets/vehicles/eo/', import.meta.url).href;
@@ -43,14 +44,40 @@ export const EO_CARS = [
   { id: 'eo-fireTruck', file: 'boxTruck', name: 'Fire rescue truck', livery: 'fire', lights: 'rw', bar: { y: 2.33, z: 3.0, w: 1.7 }, paint: 0xc4151c, handling: [36, 3.4, 6.5], wheelbase: 4.32, line: 'A fire truck. The ladder is on the roof, mind the bridges.' }
 ];
 /** What goes in the street traffic (js/traffic.js): id -> [the traffic body kind it takes its footprint from, rare]. The bus is left out (the traffic has its own buses). */
+// Cars made for the street only (not on the player's car button): a base model with things bolted on (accessory() below)
+const EO_VARIANTS = [
+  { id: 'eo-taxiSedan', file: 'sedan', paint: 0xf2b705, fit: 'taxi', roof: { y: 1.43, z: -0.25 }, wheelbase: 2.82 },
+  { id: 'eo-taxiWagon', file: 'wagon', paint: 0xf2b705, fit: 'taxi', roof: { y: 1.47, z: -0.2 }, wheelbase: 2.79 },
+  { id: 'eo-tradieUte', file: 'pickup', paint: 0xf0f0ee, fit: 'tradie', wheelbase: 3.68 },
+  { id: 'eo-roofBoxWagon', file: 'wagon', fit: 'roofBox', roof: { y: 1.47, z: -0.45 }, wheelbase: 2.79 },
+  { id: 'eo-ladderVan', file: 'deliveryVan', paint: 0xf0f0ee, fit: 'ladders', roof: { y: 2.55, z: -0.5 }, wheelbase: 3.3 }
+];
+// [overall length, half width] in metres of each base model: the traffic's spacing and collision box
+const EO_SIZE = {
+  compactHatch: [4.08, 0.9], sedan: [4.96, 0.92], wagon: [4.77, 0.92], compactSuv: [4.7, 0.95], pickup: [5.9, 0.98], deliveryVan: [5.47, 1.05],
+  boxTruck: [7.68, 1.2], coupe: [4.51, 0.92], sedanSport: [4.96, 0.92], fullSizeSuv: [5.74, 1.0], minivan: [4.58, 0.98], exoticCoupe: [4.42, 0.96]
+};
+const defOf = (id) => EO_CARS.find((d) => d.id === id) || EO_VARIANTS.find((d) => d.id === id);
+/** { len, halfWidth, axle } of a traffic car, or null */
+export function eoSize(id) {
+  const d = defOf(id), s = d && EO_SIZE[d.file];
+  return s ? { len: s[0], halfWidth: s[1], axle: d.wheelbase / 2 } : null;
+}
+
+// the body kind (js/traffic.js CAR_KINDS / BODY_SPECS) each one stands in for on the street
 export const EO_TRAFFIC = {
+  'eo-compactHatch': 'sedan', 'eo-sedan': 'sedan', 'eo-wagon': 'sedan', 'eo-compactSuv': 'suv', 'eo-pickup': 'pickup', 'eo-deliveryVan': 'van',
+  'eo-boxTruck': 'van', 'eo-taxiSedan': 'sedan', 'eo-taxiWagon': 'sedan', 'eo-tradieUte': 'pickup', 'eo-roofBoxWagon': 'sedan', 'eo-ladderVan': 'van',
   'eo-coupe': 'sedan', 'eo-exoticCoupe': 'sedan', 'eo-sedanSport': 'sedan', 'eo-fullSizeSuv': 'suv', 'eo-minivan': 'minivan',
   'eo-policeUte': 'pickup', 'eo-ambulance': 'van', 'eo-fireTruck': 'van'
 };
-// civilians in the traffic: one traffic car in six is one of these, cycled (the exotic is one in 72); the emergency ones are about one in sixty
-export const EO_CIVILIAN_MIX = ['eo-coupe', 'eo-sedanSport', 'eo-fullSizeSuv', 'eo-minivan', 'eo-sedanSport', 'eo-coupe', 'eo-fullSizeSuv', 'eo-minivan', 'eo-exoticCoupe', 'eo-coupe', 'eo-sedanSport', 'eo-fullSizeSuv'];
+// civilians in the traffic, cycled (about one car in three; the everyday ones come up most). The emergency ones are about one in sixty
+export const EO_CIVILIAN_MIX = ['eo-compactHatch', 'eo-wagon', 'eo-tradieUte', 'eo-compactSuv', 'eo-taxiSedan', 'eo-deliveryVan', 'eo-sedan', 'eo-pickup',
+  'eo-compactHatch', 'eo-boxTruck', 'eo-sedanSport', 'eo-roofBoxWagon', 'eo-compactSuv', 'eo-ladderVan', 'eo-minivan', 'eo-wagon', 'eo-taxiWagon', 'eo-coupe',
+  'eo-compactHatch', 'eo-fullSizeSuv', 'eo-sedan', 'eo-exoticCoupe'];
 export const EO_EMERGENCY_MIX = ['eo-ambulance', 'eo-fireTruck', 'eo-policeUte'];
-const CIVILIAN_PAINT = [0xb9bdc3, 0x1f3354, 0xf4f5f6, 0x7a1c1c, 0x2d5a42, 0x3a3d42, 0x8b6a3c, 0x5b7d9a];
+// roughly Australian road colours: mostly white, silver and grey, then blue, red and a few others
+const CIVILIAN_PAINT = [0xf4f5f6, 0xb9bdc3, 0x1f3354, 0x3a3d42, 0xf4f5f6, 0x9b1c1f, 0x14171b, 0x2b5fa8, 0x8e959c, 0x2d5a42, 0xf4f5f6, 0x7a1c1c, 0xc9b99a, 0x5b7d9a, 0xc4561c];
 
 // the emergency vehicles' light bars: on by default, I toggles them for the car being driven (main.js)
 const lightsOn = new Map();
@@ -128,6 +155,40 @@ function addLightBar(root, bar, mode) {
     put(new THREE.BoxGeometry(w / 2 - 0.02, 0.11, d).translate(w / 4, bar.y + 0.115, bar.z), second, 'lightbar-second')];
   return meshes;
 }
+const flat1 = (name, color, roughness, metalness, extra) => new THREE.MeshStandardMaterial({ name, color, roughness, metalness, ...extra });
+let accMats = null;
+const accessoryMats = () => (accMats ||= {
+  steel: flat1('acc-steel', 0x8d9399, 0.4, 0.8), black: flat1('acc-black', 0x17191c, 0.55, 0.3), alloy: flat1('acc-alloy', 0xc9ced3, 0.35, 0.8),
+  sign: flat1('acc-sign', 0xffffff, 0.4, 0, { map: canvasTex(256, 96, (g, w, h) => { g.fillStyle = '#ffd21c'; g.fillRect(0, 0, w, h); g.fillStyle = '#141414'; g.font = '900 66px Arial, Helvetica, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('TAXI', w / 2, h / 2 + 4, w - 20); }), emissive: 0x6a5410 })
+});
+/** Roof signs, racks, ladders and a toolbox for the street-only variants */
+function accessory(root, def) {
+  const M = accessoryMats(), parts = new Map();
+  const add = (mat, w, h, d, x, y, z) => { const g = new THREE.BoxGeometry(w, h, d).translate(x, y, z); (parts.get(mat) || parts.set(mat, []).get(mat)).push(g); };
+  const ladder = (x, y, z, len) => { for (const s of [-0.17, 0.17]) add(M.alloy, 0.04, 0.07, len, x + s, y, z); for (let k = -len / 2 + 0.15; k < len / 2; k += 0.3) add(M.alloy, 0.32, 0.025, 0.04, x, y, z + k); };
+  if (def.fit === 'taxi') {
+    const { y, z } = def.roof;
+    add(M.black, 0.5, 0.04, 0.2, 0, y + 0.02, z);
+    add(M.black, 0.46, 0.17, 0.11, 0, y + 0.125, z);
+    for (const s of [1, -1]) { const g = new THREE.PlaneGeometry(0.44, 0.155); if (s < 0) g.rotateY(Math.PI); g.translate(0, y + 0.125, z + s * 0.057); (parts.get(M.sign) || parts.set(M.sign, []).get(M.sign)).push(g); }
+  } else if (def.fit === 'roofBox') {
+    const { y, z } = def.roof;
+    for (const x of [-0.56, 0.56]) add(M.black, 0.04, 0.09, 1.3, x, y + 0.02, z);
+    for (const dz of [-0.45, 0.45]) add(M.black, 1.3, 0.04, 0.07, 0, y + 0.08, z + dz);
+    add(M.black, 0.72, 0.26, 1.25, -0.14, y + 0.23, z); add(M.black, 0.62, 0.17, 0.25, -0.14, y + 0.2, z + 0.72);
+  } else if (def.fit === 'ladders') {
+    const { y, z } = def.roof;
+    for (const dz of [-1.2, 0.2, 1.4]) { add(M.steel, 1.7, 0.05, 0.07, 0, y + 0.13, z + dz); for (const x of [-0.8, 0.8]) add(M.steel, 0.06, 0.13, 0.07, x, y + 0.05, z + dz); }
+    ladder(-0.45, y + 0.2, z + 0.1, 3.4); ladder(0.35, y + 0.2, z - 0.15, 2.8);
+  } else if (def.fit === 'tradie') {
+    // a full-length ladder rack: posts from the tray sides, rails above the cab, a ladder on top and a toolbox behind the cab
+    for (const x of [-0.94, 0.94]) { for (const z of [-2.75, -1.15]) add(M.steel, 0.07, 1.0, 0.07, x, 1.6, z); add(M.steel, 0.07, 0.07, 3.6, x, 2.1, -1.0); add(M.steel, 0.06, 0.5, 0.06, x, 1.85, 0.6); }
+    for (const z of [-2.75, -1.15, 0.6]) add(M.steel, 1.95, 0.06, 0.07, 0, 2.13, z);
+    ladder(-0.4, 2.21, -0.9, 3.5); ladder(0.45, 2.21, -1.1, 2.8);
+    add(M.alloy, 1.6, 0.36, 0.46, 0, 1.36, -1.05); add(M.black, 1.62, 0.04, 0.48, 0, 1.56, -1.05);
+  }
+  for (const [mat, list] of parts) { const m = new THREE.Mesh(mergeGeometries(list), mat); m.name = mat.name; m.castShadow = true; root.add(m); }
+}
 // where the livery sits on the patrol sedan's flanks (metres; half-width of the doors, band z span, heights)
 const POLICE_FIT = { hw: 0.93, bandZ: [-0.95, 1.05], bandY: 0.62, textY: 0.42, textZ: -0.15 };
 
@@ -191,7 +252,7 @@ function addArchLiners(root) {
 /** The car's model, repainted and dressed: { root, wheels }. opts.always: the lights stay on (the traffic's) */
 async function build(def, opts = {}) {
   const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
-  const gltf = await new GLTFLoader().loadAsync(`${BASE}${def.file}-lod${def.police || def.livery === 'police' ? 1 : LOD}.glb`);
+  const gltf = await new GLTFLoader().loadAsync(`${BASE}${def.file}-lod${opts.traffic ? 2 : def.police || def.livery === 'police' ? 1 : LOD}.glb`);
   const root = gltf.scene;
   root.name = 'EoCar_' + def.id;
   const flat = new Map();
@@ -204,14 +265,15 @@ async function build(def, opts = {}) {
     o.material = flat.get(key);
     // (a police car's glass is solid and dark: blended glass over a bare cabin made the whole car look see-through)
     if ((def.police || def.livery === 'police') && /^VehicleGlass/.test(o.material.name)) { o.material.transparent = false; o.material.opacity = 1; o.material.depthWrite = true; o.material.color.setHex(0x0d1318); o.material.roughness = 0.12; o.castShadow = true; }
-    if (def.paint !== undefined && (o.material.name === 'VehiclePaint')) o.material.color.setHex(def.paint);
+    if (def.paint !== undefined && o.material.name === 'VehiclePaint') o.material.color.setHex(def.paint);
   });
   const merged = mergeByMaterial(root);
   addArchLiners(root);
-  const fit = def.fit || POLICE_FIT;
+  const fit = typeof def.fit === 'object' ? def.fit : POLICE_FIT;
   if (def.police || def.livery === 'police') policeLivery(merged, root, fit);
   else if (def.livery === 'ambulance') ambulanceLivery(merged, root);
   else if (def.livery === 'fire') fireLivery(merged, root);
+  if (def.fit && typeof def.fit === 'string') accessory(root, def);
   const bar = def.bar ? addLightBar(root, def.bar, def.lights) : [];
   if (def.lights) flashBar([...merged, ...bar], root, opts.always ? () => true : () => lightsAreOn(def.id));
   return { root, wheels: wheelsOf(root) };
@@ -237,19 +299,96 @@ export function loadEoCar(def) {
 }
 
 // ---- traffic (js/traffic.js): one built model per type, a clone for every car of it --------------------------------------
-const templates = new Map();
+// A street car is baked down to a few draw calls (paint, glass, everything else in one vertex-coloured mesh, one per wheel;
+// the player's version above keeps a mesh per material, about 40 draws): that is what pays for more of them on the road.
+let bakedMat = null;
+function bakedMaterial() {
+  if (!bakedMat) {
+    bakedMat = new THREE.MeshStandardNodeMaterial({ name: 'eo-baked', side: THREE.DoubleSide, vertexColors: true });
+    bakedMat.roughnessNode = attribute('surf', 'vec2').x;
+    bakedMat.metalnessNode = attribute('surf', 'vec2').y;
+    bakedMat.emissiveNode = attribute('emit', 'vec3');
+  }
+  return bakedMat;
+}
+/** The meshes (of any plain material) in `list`, as one geometry in the frame of `frame`, the material's look in attributes */
+function bakeGeometry(list, frame) {
+  const inv = frame.matrixWorld.clone().invert(), geos = [], e = new THREE.Color();
+  for (const o of list) {
+    const m = o.material, k = /^Vehicle(Alloy|Chrome)/.test(m.name) && /_Spin$/.test(frame.name) ? 0.45 : 1, src = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry, g = new THREE.BufferGeometry();
+    g.setAttribute('position', src.attributes.position.clone());
+    if (!src.attributes.normal) src.computeVertexNormals();
+    g.setAttribute('normal', src.attributes.normal.clone());
+    g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
+    e.copy(m.emissive).multiplyScalar(m.emissiveIntensity);
+    const n = g.attributes.position.count, color = new Float32Array(n * 3), surf = new Float32Array(n * 2), emit = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) { color.set([m.color.r * k, m.color.g * k, m.color.b * k], i * 3); surf.set([m.roughness, m.metalness], i * 2); emit.set([e.r, e.g, e.b], i * 3); }
+    g.setAttribute('color', new THREE.BufferAttribute(color, 3));
+    g.setAttribute('surf', new THREE.BufferAttribute(surf, 2));
+    g.setAttribute('emit', new THREE.BufferAttribute(emit, 3));
+    geos.push(g);
+  }
+  return mergeVertices(mergeGeometries(geos));
+}
+/** Mirrors a mesh left to right (baked geometry in the car's frame): the models' cabins are left-hand drive */
+function mirrorX(g) {
+  g.scale(-1, 1, 1);
+  for (const a of Object.values(g.attributes)) for (let i = 0; i + 2 < a.count; i += 3) for (let c = 0; c < a.itemSize; c++) { const t = a.getComponent(i + 1, c); a.setComponent(i + 1, c, a.getComponent(i + 2, c)); a.setComponent(i + 2, c, t); }
+}
+function bakeForTraffic(root) {
+  root.updateMatrixWorld(true);
+  const mat = bakedMaterial(), add = (parent, g, name, shadow) => { const m = new THREE.Mesh(g, mat); m.name = name; m.castShadow = shadow; m.receiveShadow = true; parent.add(m); };
+  // wheels: one mesh under each spin node (the brake calipers are left off)
+  for (const id of ['FL', 'FR', 'RL', 'RR']) {
+    const steer = root.getObjectByName('Wheel_' + id), spin = root.getObjectByName(`Wheel_${id}_Spin`);
+    if (!steer || !spin) continue;
+    const list = [], all = [];
+    spin.traverse((o) => { if (o.isMesh) list.push(o); });
+    steer.traverse((o) => { if (o.isMesh) all.push(o); });
+    if (!list.length) continue;
+    const g = bakeGeometry(list, spin);
+    for (const o of all) o.removeFromParent();
+    add(spin, g, 'eo-wheel', false);
+  }
+  const rest = [], glass = [];
+  let glassMat = null;
+  for (const o of [...root.children]) {
+    if (!o.isMesh) continue;
+    const m = o.material;
+    if (m.map || /^Vehicle(Paint|Emergency|Livery|BoxPanel|BoxRoof)/.test(m.name)) continue; // (repainted or flashing: kept)
+    if (m.transparent) {
+      if (/^VehicleGlass/.test(m.name)) { glass.push(o); glassMat ||= m; } else o.removeFromParent(); // (the clear lamp covers)
+      continue;
+    }
+    rest.push(o);
+  }
+  const interior = rest.filter((o) => o.material.name === 'VehicleInterior');
+  for (const o of interior) { const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); mirrorX(g); o.geometry = g; }
+  if (rest.length) { const g = bakeGeometry(rest, root); for (const o of rest) o.removeFromParent(); add(root, g, 'eo-rest', true); }
+  if (glass.length > 1) {
+    const g = mergeVertices(mergeGeometries(glass.map((o) => o.geometry)));
+    for (const o of glass) o.removeFromParent();
+    const m = new THREE.Mesh(g, glassMat); m.name = 'eo-glass'; m.renderOrder = 1; m.receiveShadow = true; root.add(m);
+  }
+}
+
+const templates = new Map(), paints = new Map();
 /** A car for the street traffic: { root, wheels } (its own paint if the type takes one, emergency lights always flashing) */
 export async function spawnEoTraffic(id, k = 0) {
-  const def = EO_CARS.find((d) => d.id === id);
+  const def = defOf(id);
   if (!def) return null;
-  if (!templates.has(id)) templates.set(id, build(def, { always: true }));
+  if (!templates.has(id)) templates.set(id, build(def, { always: true, traffic: true }).then((t) => { bakeForTraffic(t.root); return t; }));
   const tpl = await templates.get(id);
   const root = tpl.root.clone(true);
   if (tpl.root.userData.flash) { const f = tpl.root.userData.flash; const m = root.getObjectByName(f.redName); if (m) m.onBeforeRender = f.tick; }
-  if (!def.livery && !def.police) {
-    const paint = def.id === 'eo-exoticCoupe' ? 0xc41a1a : CIVILIAN_PAINT[k % CIVILIAN_PAINT.length];
-    const own = new Map();
-    root.traverse((o) => { if (o.isMesh && o.material.name === 'VehiclePaint') { if (!own.has(o.material)) own.set(o.material, o.material.clone()); o.material = own.get(o.material); o.material.color.setHex(paint); } });
+  if (!def.livery && !def.police && !def.fit) {
+    const paint = def.id === 'eo-exoticCoupe' ? 0xc41a1a : CIVILIAN_PAINT[(k * 7 + 3) % CIVILIAN_PAINT.length];
+    root.traverse((o) => {
+      if (!o.isMesh || o.material.name !== 'VehiclePaint') return;
+      const key = o.material.uuid + paint;
+      if (!paints.has(key)) { const m = o.material.clone(); m.color.setHex(paint); paints.set(key, m); }
+      o.material = paints.get(key);
+    });
   }
   return { root, wheels: wheelsOf(root) };
 }
