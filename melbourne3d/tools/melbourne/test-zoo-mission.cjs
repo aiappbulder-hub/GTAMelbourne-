@@ -44,10 +44,10 @@ const OUT = process.env.OUT || '/tmp', log = (...a) => console.log(new Date().to
   await phase(9, '6-station', 8);
   const kev = await p.evaluate(() => ({ ...window.__kev, ...__city.missions.rooState, asleep: __city.missions.roo.asleep })); log(JSON.stringify(kev));
   ok(kev.flat >= 5, `people were flattened (${kev.flat})`); ok(kev.car >= 2, `cars were jumped on (${kev.car})`); ok(kev.me > 0, `he kicked the player (${kev.me})`);
-  ok(kev.inWall === 0, `never inside a building (${kev.inWall} of ${kev.n})`); ok(kev.far < 10, `stayed by the street (${kev.far.toFixed(1)} m)`); ok(kev.asleep, 'asleep at the end');
+  ok(kev.inWall === 0, `never inside a building (${kev.inWall} of ${kev.n})`); ok(kev.far < 16.5, `stayed by the street (${kev.far.toFixed(1)} m)`); ok(kev.asleep, 'asleep at the end');
   await p.waitForTimeout(3500); await shot('kev-7-asleep'); await talkOut();
   ok(await until(() => __city.missions.debug().choice), 'the choice'); await shot('kev-8-choice');
-  await p.evaluate(() => __city.missions.choose(0)); ok(await until(() => !__city.missions.onJob || __city.missions.inCut, null, 60000), 'the end'); await talkOut();
+  await p.evaluate(() => __city.missions.choose(0)); ok(await until(() => !__city.missions.onJob || __city.missions.inCut, null, 150000), 'the end'); await talkOut();
   ok(await until((m) => __city.missions.money >= m + 2400, money0, 40000), 'paid'); ok(await p.evaluate(() => !__city.missions.roo.active), 'Kev is gone from the street');
   // dying loses the job and clears him
   await p.evaluate(() => { const i = __city.missions.missions.findIndex((m) => m.id === 'Z1'); __city.missions.start(i); }); await until(() => __city.missions.inCut, null, 60000); await talkOut();

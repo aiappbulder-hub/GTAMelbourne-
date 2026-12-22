@@ -2057,7 +2057,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     if (s.roo && roo?.active) {
       const q = roo.position, left = s.roo.hits - rooHits;
       if (mapSystem) mapSystem.waypoint = { x: q.x, z: q.z, name: 'Big Kev' };
-      elObjective.textContent = `${s.text}  DARTS ${'\u25A0'.repeat(rooHits)}${'\u25A1'.repeat(Math.max(0, left))}${rooFlat ? `  \u00B7 ${rooFlat} ${rooFlat === 1 ? 'person' : 'people'} flattened` : ''}`;
+      elObjective.textContent = `${s.text}  DARTS ${'\u25A0'.repeat(rooHits)}${'\u25A1'.repeat(Math.max(0, left))}${rooFlat ? `  FLATTENED ${rooFlat}` : ''}`;
       if (left <= 0 && (s.roo.flee ? m.stepT - rooAt > 1.8 : roo.asleep)) {
         if (s.roo.flee) roo.goTo(ROO_ROUTES[s.roo.flee], { speed: 17 });
         if (s.say) { sub(s.say, 5); const sm = /^([\w ]+): "(.*)"$/.exec(s.say); if (sm) voices?.sayText(sm[2], { subtitle: false, who: sm[1] }); }

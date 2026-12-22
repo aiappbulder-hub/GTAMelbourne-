@@ -257,12 +257,26 @@ export function createRampage({ scene, controllerManager: cm, trafficSystem, get
     const p = victim;
     if (p.dead || !p.placed || Math.hypot(p.x - pos.x, p.z - pos.z) > CONFIG.reach + 0.4 || clock - lastVictim < CONFIG.victimEvery) return;
     lastVictim = clock;
+    flatten(p, kind);
+    // and whoever stands beside or behind them, in front of it
+    for (const q of trafficSystem.peds) {
+      const dx = q.x - pos.x, dz = q.z - pos.z;
+      if (q !== p && Math.hypot(dx, dz) < CONFIG.reach + 0.9 && Math.abs(wrap(Math.atan2(dx, dz) - kangaroo.heading)) < 1.3) flatten(q, kind);
+    }
+    thud(1); sound('grunt');
+    victim = null;
+  }
+  function flatten(p, kind) {
+    if (!p.placed || p.dead || p.actor) return;
     trafficSystem.killPed(p, pos.x, pos.z); // (thrown away from it)
     trafficSystem.scarePeds?.(p.x, p.z, CONFIG.scare);
     hits++;
-    thud(1); sound('grunt');
     emit('hitPed', { ped: p, x: p.x, z: p.z, kind });
-    victim = null;
+  }
+  /** On the move: whoever is right under its feet goes down */
+  function bowlOver() {
+    if (v < 6 || lift > 0.6) return;
+    for (const p of trafficSystem?.peds || []) if (Math.abs(p.x - pos.x) < 1 && Math.abs(p.z - pos.z) < 1 && p.placed && !p.dead) { flatten(p, 'bowl'); sound('grunt'); }
   }
   function attack(kind) {
     kangaroo.setState(kind, { restart: true });
@@ -287,11 +301,11 @@ export function createRampage({ scene, controllerManager: cm, trafficSystem, get
     // people about: break off for the nearest
     if ((mode === 'run' || mode === 'wait' || mode === 'arrived') && (lookT -= dt) <= 0) {
       lookT = 0.25;
+      if (clock - preyAt > CONFIG.carEvery && (prey = findCar())) { preyAt = clock; to('smash'); sound('grunt'); return; }
       if (clock - lastVictim > CONFIG.victimEvery - 0.8) {
         victim = findVictim();
         if (victim) { to('chase'); sound('cluck'); }
       }
-      if (!victim && clock - preyAt > CONFIG.carEvery && (prey = findCar())) { preyAt = clock; to('smash'); sound('grunt'); }
     }
     if (mode === 'run') {
       const d = distance();
@@ -377,6 +391,7 @@ export function createRampage({ scene, controllerManager: cm, trafficSystem, get
       // up and over cars; kerbs and hills underfoot
       const over = mode === 'run' || mode === 'chase' || mode === 'smash' || mode === 'stalk';
       const want = over ? carLift() : 0;
+      if (over) bowlOver();
       if (want > lift) { liftV = 0; lift = Math.min(want, lift + 9 * h); } else { liftV += 14 * h; lift = Math.max(want, lift - liftV * h); }
       const g = ground(pos.x, pos.z), under = pos.y - lifted;
       const gy = Math.abs(g - under) > 1 || !Number.isFinite(under) ? g : under + clamp(g - under, -4 * h, 4 * h);

@@ -16,10 +16,10 @@ const LANDMARK_BOXES = LANDMARKS.filter((l) => GEO.landmarks[l[1]]).map((l) => (
 const landmarkAt = (x, z) => LANDMARK_BOXES.find((b) => x > b.minX && x < b.maxX && z > b.minZ && z < b.maxZ);
 
 const B = GEO.bounds;
-const poly = [[B[0], B[1]], [B[2], B[3]], [B[4], B[5]], [B[6], B[7]]];
+const poly = B.flatMap((v, i) => (i % 2 ? [] : [[v, B[i + 1]]]));
 function inside(x, z) {
   let c = false;
-  for (let i = 0, j = 3; i < 4; j = i++) {
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
     const [xi, zi] = poly[i], [xj, zj] = poly[j];
     if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) c = !c;
   }
@@ -27,7 +27,7 @@ function inside(x, z) {
 }
 function edgeDist(x, z) {
   let m = Infinity;
-  for (let i = 0, j = 3; i < 4; j = i++) {
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
     const [ax, az] = poly[j], [bx, bz] = poly[i], dx = bx - ax, dz = bz - az;
     const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
     m = Math.min(m, Math.hypot(ax + dx * t - x, az + dz * t - z));

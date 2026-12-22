@@ -47,7 +47,7 @@ async function load(b, extra, logs) {
   ok(r.pg && r.pg.hedges > 0 && r.pg.shrubs > 0 && r.pg.flowers > 0 && r.pg.aoPatches > 0, `hedges/shrubs/flowers/shade built ${JSON.stringify(r.pg)}`);
   ok(r.pg && r.pg.pathPieces > 0, `avenue walks built (${r.pg && r.pg.pathPieces} pieces)`);
   // buildings: the field drops trees that overlap a collider, so the planted count must be at most the offered count
-  ok(r.planted <= 20000, `tree instances ${r.planted}`);
+  ok(r.planted <= 21500, `tree instances ${r.planted}`); // (18,564 before Royal Park and the zoo joined the map)
   const season0 = await p.evaluate(() => window.__season);
   ok(!!season0 && season0.name, `season now: ${season0 && season0.name} (autumn ${season0 && season0.autumn.toFixed(2)}, loss ${season0 && season0.loss.toFixed(2)})`);
   ok(!p.errs.length, 'no page errors (default season) ' + p.errs.join('|'));
