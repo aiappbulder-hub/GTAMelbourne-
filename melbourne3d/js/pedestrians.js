@@ -1028,6 +1028,7 @@ class PersonCrowd {
       attr.clearUpdateRanges();
       attr.addUpdateRange(0, l.count * STRIDE * 4);
       attr.needsUpdate = true;
+      if (attr.pbo) attr.pbo.needsUpdate = true; // (WebGL reads the poses from a texture, which three.js uploads only once by itself: nobody was drawn)
     }
   }
 }

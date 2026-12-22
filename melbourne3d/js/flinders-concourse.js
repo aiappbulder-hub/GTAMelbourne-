@@ -330,14 +330,15 @@ export function createFlindersConcourse({ scene, colliders, platforms = null }) 
   scene.add(group);
 
   // ---- the ground --------------------------------------------------------------------------------------------------------------------------
-  // a stair as walked: flat treads, each rising to the next over the last bit before its edge. t: treads from the top (0 = on the top landing)
-  const tread = (t) => { const k = Math.floor(t), f = t - k; return k + (f > 0.72 ? ((f - 0.72) / 0.28) : 0); };
+  // a stair as walked: flat treads, each easing into the next over the drawn edge (so the feet are never far off the stone).
+  // t: treads from the top one
+  const tread = (t) => { const r = Math.round(t), d = t - r; return Math.max(0, Math.abs(d) < 0.3 ? r - 1 + (d + 0.3) / 0.6 : Math.floor(t)); };
   const terr = (x, z) => terrainHeight(x, z) + (blockAt(x, z) ? 0.22 : 0);
   function surface(x, z) {
     if (x < -71.2 || x > -14 || z < 246 || z > 281) return null;
     if (x > FD.x0 && x < FD.x1 && z > FD.out - 0.15 && z < zF) return z < FD.sill ? streetY : F - rF * Math.min(nF, tread((zF - z) / FD.run));
     if (inHall(x, z, -0.05)) return F;
-    if (z > PD.z0 - 0.05 && z < PD.z1 + 0.05 && x <= X0 + 0.1 && x >= -71.2) return x > PD.xStair ? F : Math.max(deckY, F - rP * Math.min(nP, tread((PD.xStair - x) / PD.run) + 1 > nP ? nP : tread((PD.xStair - x) / PD.run)));
+    if (z > PD.z0 - 0.05 && z < PD.z1 + 0.05 && x <= X0 + 0.1 && x >= -71.2) return Math.max(deckY, F - rP * Math.min(nP, tread((PD.xStair - x) / PD.run + 1)));
     const [s, o] = so(x, z);
     if (o <= 0.02 && o > -DEEP - 0.1 && s > MID - HALF - 0.05 && s < MID + HALF + 0.05) return F;
     if (s >= STEPS.s0 && s <= STEPS.s1 && o > -0.05 && o < STEPS.land + STEPS.run * STEPS.n) {

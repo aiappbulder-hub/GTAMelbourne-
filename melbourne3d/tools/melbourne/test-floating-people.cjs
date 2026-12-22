@@ -14,6 +14,7 @@ const PLACES = { youngjackson: [0, 236], station: [-15, 245], fedsq: [60, 240], 
   const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
   const p = await (await b.newContext({ viewport: { width: 360, height: 230 } })).newPage();
   const errs = []; p.on('pageerror', (e) => errs.push(e.message.slice(0, 200)));
+  p.on('pageerror', (e) => console.log('PAGE', e.message.slice(0, 200)));
   await p.goto('http://localhost:' + (process.env.PORT || 8765) + '/melbourne3d/index.html?webgl&quality=low&nogovern&nointro&nofilm&nopolice', { timeout: 120000 });
   await p.waitForFunction(() => window.__city && __city.gameplay && document.elementFromPoint(180, 115)?.tagName === 'CANVAS', null, { timeout: 480000 });
   const ok = (c, w) => { log(c ? 'PASS' : 'FAIL', w); if (!c) process.exitCode = 1; };

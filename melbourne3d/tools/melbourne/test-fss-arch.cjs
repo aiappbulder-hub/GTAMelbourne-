@@ -55,7 +55,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
     ok(!r.stuck, what + (r.stuck ? ': stuck short of ' + r.stuck + ' at ' + r.path[r.path.length - 1] : ''));
     ok(r.off.length <= 3 && r.jumps === 0, what + ': feet on the steps and the floor all the way');
     if (y !== null) ok(Math.abs(r.path[r.path.length - 1][1] - y) < 0.1, what + ': ends at the right height');
-    await shot(pic); if (pic) { await p.waitForTimeout(1500); ok(await cam(), what + ': the camera is not in a wall'); }
+    if (pic) await shot(pic); if (pic) { await p.waitForTimeout(1500); ok(await cam(), what + ': the camera is not in a wall'); }
   };
   await p.evaluate(() => __put(-20.5, 247.5, -2.4));
   await p.waitForTimeout(3000); await shot('1-street');
