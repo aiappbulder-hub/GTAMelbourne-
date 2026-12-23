@@ -392,7 +392,7 @@ export function createWestgateScene({ scene, cast, cameraSystem, freeways, highw
     // his lips: parted for it, closed on it, then blowing the cloud out
     const on1 = smooth((drag - 0.9) / 0.1), near1 = smooth((drag - 0.45) / 0.4) * (1 - on1);
     cast.setLips?.(G, drag > 0.4 || blow > 0.01 ? { jaw: 0.3 * near1 + 0.12 * on1 + 0.22 * blow, round: 0.35 * near1 + 0.55 * on1 + 0.75 * blow, close: 0.15 * on1, w: Math.max(smooth((drag - 0.4) / 0.2), blow) } : null);
-    cast.setActor(G, castIds.G, { x: gs.x, y: gs.y, z: gs.z, hips: true, heading: h, reach: [{ x: gw.x, y: gw.y, z: gw.z, w: 1, left: false, f: dir(F), p: dir(P), along: dir(A), grip: 'pinch', pole: dir(new THREE.Vector3(-0.75, -0.62, -0.3)), up: (0.071 + 0.012) * lip }, { x: lw.x, y: lw.y, z: lw.z, w: 1, left: true, f: dir(lF), p: dir(lP), grip: 'fist' }] }, gTalks ? 'sit_talk' : 'sit_listen');
+    cast.setActor(G, castIds.G, { x: gs.x, y: gs.y, z: gs.z, hips: true, heading: h, reach: [{ x: gw.x, y: gw.y, z: gw.z, w: 1, left: false, f: dir(F), p: dir(P), along: dir(A), grip: 'pinch', pole: dir(new THREE.Vector3(-0.3, -1, 0.2)), up: (0.071 + 0.012) * lip }, { x: lw.x, y: lw.y, z: lw.z, w: 1, left: true, f: dir(lF), p: dir(lP), grip: 'fist' }] }, gTalks ? 'sit_talk' : 'sit_listen');
     const wave = sh.cloud ? smooth(t / 0.3) * (1 - smooth((t - 2.2) / 0.5)) : 0; // (waving the cloud off)
     const yw = wave > 0 ? world(0.16 + Math.sin(t * 9) * 0.1, 1.38, 0.24) : null;
     cast.setActor(YOU, cast.playerModel, { x: ys.x, y: ys.y, z: ys.z, hips: true, heading: h, reach: yw ? [{ x: yw.x, y: yw.y, z: yw.z, w: wave, left: false }] : [] }, !gTalks ? 'sit_talk' : 'sit_listen');

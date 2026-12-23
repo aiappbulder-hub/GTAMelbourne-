@@ -25,7 +25,7 @@ export function addCurls(root, { color = 0x17100c, tip = 0x38241a, head = 'Bip01
     d.set(Math.cos(th) * r, y, Math.sin(th) * r);
     const in_ = y - line(d) + (rnd() - 0.5) * 0.06; // (how far inside the hairline: its edge is never a clean cut)
     if (in_ < 0) continue;
-    const full = Math.min(1, in_ / 0.4), len = (0.02 + 0.016 * full + 0.01 * Math.max(0, y)) * (0.75 + rnd() * 0.5), R = (0.0042 + 0.0036 * full) * (0.8 + rnd() * 0.5), turns = 1.5 + rnd() * 0.9, thick = 0.0017 + 0.0014 * full, ph = rnd() * 6.28, way = rnd() < 0.5 ? 1 : -1, shade = 0.75 + rnd() * 0.6;
+    const full = Math.min(1, in_ / 0.4), len = (0.02 + 0.016 * full + 0.01 * Math.max(0, y)) * (0.75 + rnd() * 0.5), R = (0.0042 + 0.0036 * full) * (0.8 + rnd() * 0.5), turns = 1.5 + rnd() * 0.9, thick = 0.0017 + 0.0014 * full, ph = rnd() * 6.28, way = rnd() < 0.5 ? 1 : -1, shade = 0.85 + rnd() * 0.3;
     g.set((rnd() - 0.5) * 1.5, (rnd() - 0.5) * 1.1, (rnd() - 0.5) * 1.5 + (d.z > 0.5 ? 0.3 : 0)).addScaledVector(d, 0.8).normalize(); // the way it sets out
     p.set(d.x * (skull[0] + 0.002), d.y * (skull[1] + 0.002), d.z * (skull[2] + 0.002));
     const base = pos.length / 3;
@@ -43,12 +43,12 @@ export function addCurls(root, { color = 0x17100c, tip = 0x38241a, head = 'Bip01
       u.crossVectors(t, d); if (u.lengthSq() < 1e-4) u.copy(a); u.normalize(); w.crossVectors(u, t);
       const th2 = thick * (1 - 0.65 * f * f);
       m.set(d.x, d.y, d.z);
-      c.copy(cA).lerp(cB, f * f * 0.75).multiplyScalar(shade * (0.55 + 0.45 * f));
+      c.copy(cA).lerp(cB, f * f * 0.75).multiplyScalar(shade * (0.7 + 0.3 * f));
       for (let q2 = 0; q2 < SIDES; q2++) {
         const v = q2 / SIDES * 6.283, cx = Math.cos(v), sx = Math.sin(v);
         const nx = u.x * cx + w.x * sx, ny = u.y * cx + w.y * sx, nz = u.z * cx + w.z * sx;
         pos.push(o.x + nx * th2 * 1.5, o.y + ny * th2 * 1.5, o.z + nz * th2 * 1.5);
-        nor.push(nx * 0.65 + m.x * 0.35, ny * 0.65 + m.y * 0.35, nz * 0.65 + m.z * 0.35); // (lit partly as the head it sits on: soft, not wiry)
+        nor.push(nx * 0.25 + m.x * 0.75, ny * 0.25 + m.y * 0.75, nz * 0.25 + m.z * 0.75); // (lit mostly as the head it sits on: strands lit each on its own are thinner than a pixel from the dash, and sparkle)
         col.push(c.r, c.g, c.b);
         if (k) { const A = base + (k - 1) * SIDES + q2, B = base + (k - 1) * SIDES + (q2 + 1) % SIDES; idx.push(A, A + SIDES, B, B, A + SIDES, B + SIDES); }
       }
@@ -64,7 +64,7 @@ export function addCurls(root, { color = 0x17100c, tip = 0x38241a, head = 'Bip01
   geo.applyMatrix4(new THREE.Matrix4().makeTranslation(at.x + center[0], at.y + center[1], at.z + center[2]));
   geo.applyMatrix4(new THREE.Matrix4().copy(bone.matrixWorld).invert());
   geo.computeBoundingSphere();
-  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide }));
+  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.FrontSide }));
   mesh.name = 'Curls';
   mesh.castShadow = true;
   bone.add(mesh);
