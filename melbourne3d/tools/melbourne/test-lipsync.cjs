@@ -41,7 +41,7 @@ const ok = (c, w) => { console.log(c ? 'PASS' : 'FAIL', w); if (!c) process.exit
   await p.goto(`http://localhost:${process.env.PORT || 8765}/melbourne3d/index.html?webgl&quality=low&nogovern&nointro&nofilm&nopolice`);
   await p.waitForFunction(() => window.__city && __city.gameplay && __city.cast?.ready && document.elementFromPoint(360, 200)?.tagName === 'CANVAS', null, { timeout: 300000 });
   const r = await p.evaluate(async () => {
-    const L = await import('./js/lipsync.js'), C = __city.cast, ids = { ara: 'ara:kaz', bones: 'Male_Adult_07#curls' }, out = {};
+    const L = await import('./js/lipsync.js'), C = __city.cast, ids = { ara: 'ara:kaz', bones: 'Little_G#curls' }, out = {};
     C.preload(Object.values(ids));
     for (let i = 0; i < 600 && !Object.values(ids).every((x) => C.isLoaded(x)); i++) await new Promise((q) => setTimeout(q, 100));
     const at = __city.controllerManager.entities.person.position;

@@ -71,7 +71,7 @@ const ACT1_CAST = { Gus: 'Male_Adult_07', Ruby: 'Business_Female_01', Nico: 'Mal
   // the CityLink rave: Kez (the promoter), Spud (the DJ), Rhys (the roadie with the USB)
   Kez: 'Female_Adult_06', Spud: 'Male_Adult_18', Rhys: 'Male_Adult_12',
   // the side story: Little G (black curly hair) and his old housemate
-  'Little G': 'Male_Adult_07#curls', Brayden: 'Male_Adult_17',
+  'Little G': 'Little_G#curls', Brayden: 'Brayden', // (their own files, made to be filmed close: tools/people/detail.py)
   // Little G's buyers (S3); Tess (the player's girlfriend, js/girlfriend.js) and her mum and dad
   Deb: 'Female_Adult_06', Hamish: 'Business_Male_02', Tess: 'Female_Adult_04', Bev: 'Business_Female_02', Frank: 'Male_Adult_05',
   // the zoo's kangaroo keeper (js/zoo-escape.js)
@@ -305,7 +305,7 @@ export function createCast({ scene, controllerManager, night = null }) {
             return [k, scaled.get(c)];
           })));
         }
-        if (id.endsWith('#curls')) addCurls(g.scene);
+        if (id.endsWith('#curls')) addCurls(g.scene, { n: Q.peds < 200 ? 900 : 1500 });
         if (id.endsWith('#ranger')) dressRanger(g.scene);
         g.scene.traverse((o) => {
           if (!o.isMesh) return;
@@ -541,7 +541,10 @@ export function createCast({ scene, controllerManager, night = null }) {
     if (share) walk.weight = share * Math.max(0.001, 1 - sum * 0.999);
     L.want = 0;
   }
-  const tickActor = (a, dt) => { stepBlend(a, dt); stepLoco(a, dt); a.mixer.update(dt * gestureRate(a, dt)); };
+  // (the mixer leaves a bone alone while its clip holds still, so an arm solved last frame is put back to the clip's own pose first: solved
+  // again on top of itself, the forearm's roll jumped back and forth)
+  const unsolve = (a) => { if (a.solved) for (const [b, r] of a.solved) if (r.on) { r.on = false; if (b.quaternion.equals(r.post)) b.quaternion.copy(r.pre); } };
+  const tickActor = (a, dt) => { unsolve(a); stepBlend(a, dt); stepLoco(a, dt); a.mixer.update(dt * gestureRate(a, dt)); };
   const wrapPi = (d) => Math.atan2(Math.sin(d), Math.cos(d));
   const TURN_RATE = 7; // rad/s, as the crowd's walkers (js/pedestrians.js GAIT.walkTurnRate)
   function place(a, x, y, z, heading, dt, ease = true) {
@@ -807,7 +810,14 @@ export function createCast({ scene, controllerManager, night = null }) {
     _talk[0] = _talk[1] = Math.min(1, a.handTalk);
     if ((a.phoneW || 0) > 0.3 && !a.handPose?.R.pose) { setHand(a, 'right', 'phone'); a.phoneHand = true; } else if (a.phoneHand && (a.phoneW || 0) <= 0.3) { a.phoneHand = false; setHand(a, 'right', null); }
     applyHands(a, dt, { talk: _talk });
-    if (reach) { a.group.updateMatrixWorld(true); for (const r of [].concat(reach)) if (r.w > 0.01) reachWith(a, r, Math.min(1, r.w), (t, w) => reachArm(a, t, w)); }
+    if (reach) {
+      const B = bonesOf(a), m = a.solved || (a.solved = new Map(Object.values(B).filter(Boolean).map((b) => [b, { pre: new THREE.Quaternion(), post: new THREE.Quaternion(), on: false }])));
+      unsolve(a);
+      for (const [b, q] of m) q.pre.copy(b.quaternion);
+      a.group.updateMatrixWorld(true);
+      for (const r of [].concat(reach)) if (r.w > 0.01) reachWith(a, r, Math.min(1, r.w), (t, w) => reachArm(a, t, w));
+      for (const [b, q] of m) { q.post.copy(b.quaternion); q.on = true; }
+    }
     placeProps(a);
   }
   // How fast the talking clip runs: the hands start on a stressed word and settle after it, so the capture never goes round and round
@@ -866,7 +876,7 @@ export function createCast({ scene, controllerManager, night = null }) {
     const g = a.gz || (a.gz = { w: 0, hy: 0, hp: 0, ey: 0, ep: 0, sx: 0, sy: 0, sT: 0, gl: 0, glS: 1, glT: 2, nod: -1, nodN: 1, nodK: -1, amp: 1, lean: 0, shrug: 0, roll: 0, seed: hash1(a.cname) });
     const live = !!convo && a.group.visible;
     if (live) convoActors.set(a.cname, a);
-    if (!live && g.w < 0.01 && Math.abs(g.amp - 1) < 0.015 && Math.abs(g.lean) < 0.004 && g.nod < 0 && Math.abs(g.roll) < 0.002 && g.shrug < 0.01) { g.w = 0; return; }
+    if (!live && g.w < 0.01 && !(g.down > 0.01) && Math.abs(g.amp - 1) < 0.015 && Math.abs(g.lean) < 0.004 && g.nod < 0 && Math.abs(g.roll) < 0.002 && g.shrug < 0.01) { g.w = 0; return; }
     if (own) unlayer(a);
     const speaker = live && convo.speaker === a.cname;
     const style = speaker && /^(sit_)?talk/.test(a.logical || '') ? TALK_STYLE[convo.mood] || TALK_STYLE[a.logical] : null;
@@ -874,7 +884,10 @@ export function createCast({ scene, controllerManager, night = null }) {
     const fx = a.fx, busy = fx && utter ? 0.3 + 0.7 * fx.gest : 1; // (between the beats of a line the hands settle: js/face-acting.js)
     g.amp += ((style ? style.amp * busy : 1) - g.amp) * Math.min(1, dt * 5);
     g.lean += ((style ? style.lean : 0) - g.lean) * Math.min(1, dt * 4);
-    const tm = Math.abs(g.amp - 1) > 0.015 && /^(sit_)?talk/.test(a.logical || '') ? talkMean(a) : null;
+    // (it eases out after they stop talking: dropped at once, the hands jumped to the lap)
+    const talking = /^(sit_)?talk/.test(a.logical || '');
+    if (talking) g.tm = talkMean(a);
+    const tm = Math.abs(g.amp - 1) > 0.015 || g.down > 0.01 ? g.tm : null;
     // and between the beats they sink most of the way to where they are when listening (lap, sides), to rise again on the next one
     const down = tm && speaker && fx && utter ? 0.8 * (1 - fx.gest) : 0;
     g.down = (g.down || 0) + (down - (g.down || 0)) * (1 - Math.exp(-dt * (down > (g.down || 0) ? 2.2 : 6)));
@@ -1123,7 +1136,7 @@ export function createCast({ scene, controllerManager, night = null }) {
     const T = new THREE.Vector3(target.x, target.y, target.z);
     const d = Math.max(1e-3, Math.min(S.distanceTo(T), L1 + L2 - 1e-3)), dir = new THREE.Vector3().subVectors(T, S).normalize();
     const along = (L1 * L1 - L2 * L2 + d * d) / (2 * d), up = Math.sqrt(Math.max(0, L1 * L1 - along * along));
-    const pole = new THREE.Vector3(0, -1, 0).addScaledVector(side, 0.6).addScaledVector(fwd, -0.2);
+    const pole = target.pole ? new THREE.Vector3().copy(target.pole) : new THREE.Vector3(0, -1, 0).addScaledVector(side, 0.6).addScaledVector(fwd, -0.2);
     pole.addScaledVector(dir, -pole.dot(dir)).normalize();
     const elbow = S.clone().addScaledVector(dir, along).addScaledVector(pole, up);
     pointBone(U, F, elbow.sub(S).normalize(), w);
@@ -1549,6 +1562,18 @@ export function createCast({ scene, controllerManager, night = null }) {
     } else a.heading = pose.heading;
     a.poseT = clock;
     place(a, pose.x, pose.y ?? 0, pose.z, a.heading, 0.016, false);
+    // pose.hips: x, y, z is where the hips go (a car's seat), not the feet: tick() puts them there once the clip has moved them
+    if (pose.hips) a.group.position.add(a.hipOff || (a.hipOff = new THREE.Vector3())); else a.hipOff = null;
+    a.hipsAt = pose.hips ? (a.hipsAt || new THREE.Vector3()).set(pose.x, pose.y, pose.z) : null;
+  }
+  /** Before the arms are solved: moved after them, the hands left the wheel and what they held for a frame */
+  function seatHips(a) {
+    const H = a.hipsAt && (a.hipBone ||= a.root.getObjectByName('Hips') || a.root.getObjectByName('Bip01_Pelvis'));
+    if (!H) return;
+    a.group.updateMatrixWorld(true);
+    H.getWorldPosition(_a).sub(a.hipsAt);
+    a.group.position.sub(_a); a.hipOff.sub(_a);
+    a.group.updateMatrixWorld(true);
   }
   // An armed hostile (js/combat.js), drawn each frame while wanted: key → one person (model id), o = { x, y, z, heading,
   // speed, weapon, armed, aiming, yaw, pitch, dead, fire, dt }; null: gone. Returns { muzzle } once the model is in (null
@@ -1869,7 +1894,7 @@ export function createCast({ scene, controllerManager, night = null }) {
     /** The line being spoken now (js/voice-manager.js `utterance`) or null, and where it is seen from: the lips of whoever says it follow it */
     setUtterance(u, from = null) { utter = u || null; eyeAt = from; },
     /** advance the cast's clock (gestures time out on it) */
-    tick(dt) { clock += dt; animateSeated(dt); for (const a of extras.values()) { if (a.group.visible) { tickActor(a, dt); convoLayer(a, dt, true); faceLife(a, dt, false); hands(a, dt, a.reach); } posePhone(a, dt); } } // (extras' lips stay still: the voice over them is the narrator's)
+    tick(dt) { clock += dt; animateSeated(dt); for (const a of extras.values()) { if (a.group.visible) { tickActor(a, dt); convoLayer(a, dt, true); seatHips(a); faceLife(a, dt, false); hands(a, dt, a.reach); } posePhone(a, dt); } } // (extras' lips stay still: the voice over them is the narrator's)
   };
 }
 

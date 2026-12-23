@@ -131,7 +131,7 @@ export const HOUSEMATE_JOBS = [
         lines: [[2, G, 'She still calls me Gerald. Nobody calls me Gerald.']] },
       { text: 'Get out. Brayden is pacing the footpath. Get the biscuit tin from the letterbox without being seen: stay in the marker.', at: NANBOX, r: 3, wait: 3, foot: true,
         seenText: 'Brayden saw you. "G\'s mate! Nan, hide the good biscuits!"',
-        watch: [{ key: 's2_brayden', model: 'Male_Adult_17', patrol: [{ place: 'NAN_PATROL_N', kerb: true }, { place: 'NAN_PATROL_S', kerb: true }], speed: 1.1, fov: 70, range: 15 }],
+        watch: [{ key: 's2_brayden', model: 'Brayden', patrol: [{ place: 'NAN_PATROL_N', kerb: true }, { place: 'NAN_PATROL_S', kerb: true }], speed: 1.1, fov: 70, range: 15 }],
         say: 'Little G: "Got it. Go, go, go. Wait. Has he stopped? He\'s looking at us."' },
       { text: 'Brayden.',
         talk: { who: 'Brayden', with: [G], at: NANBOX, lines: [

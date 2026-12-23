@@ -327,16 +327,8 @@ export function createWestgateScene({ scene, cast, cameraSystem, freeways, highw
   let lineK = -1, lineT = 0, thrown = 0;
   const from = new THREE.Vector3();
   const world = (x, y, z, o = new THREE.Vector3()) => hero.localToWorld(o.set(x, y, z));
-  // each is moved until their hips are on the seat, wherever their sitting clip puts them
-  const HIP = { y: 0.74, z: -0.16 }, seatOff = { [G]: new THREE.Vector3(-0.4, 0.24, -0.14), [YOU]: new THREE.Vector3(0.4, 0.24, -0.14) };
-  function settle(key, x) {
-    let b = null;
-    cast.actor(key)?.root.traverse((o) => { if (!b && o.isBone && /^(Hips|Bip01_Pelvis)$/.test(o.name)) b = o; });
-    if (!b) return;
-    const q = hero.worldToLocal(b.getWorldPosition(new THREE.Vector3())), o = seatOff[key];
-    const e = new THREE.Vector3(x - q.x, HIP.y - q.y, HIP.z - q.z);
-    if (e.length() > 0.03) o.add(e);
-  }
+  // where their hips go: on the seats (js/people.js pose.hips)
+  const HIPS = { [G]: [-0.4, 0.74, -0.16], [YOU]: [0.4, 0.74, -0.16] };
   /** Where a head is, in the car's space */
   function headOf(key, fallbackX) {
     let b = null;
@@ -355,9 +347,8 @@ export function createWestgateScene({ scene, cast, cameraSystem, freeways, highw
     if (highwayTraffic?.group) highwayTraffic.group.visible = false;
     placeJam(dt);
     // the two of them
-    const h = hero.userData.h, a0 = seatOff[G], b0 = seatOff[YOU];
-    settle(G, -0.4); settle(YOU, 0.4);
-    const gs = world(a0.x, a0.y, a0.z), ys = world(b0.x, b0.y, b0.z);
+    const h = hero.userData.h;
+    const gs = world(...HIPS[G]), ys = world(...HIPS[YOU]);
     const gHead = headOf(G, -0.4), yHead = headOf(YOU, 0.4), mouth = tmp2.set(gHead.x - 0.02, gHead.y + 0.045, gHead.z + 0.135);
     // his vape hand (the right, by the window): on the sill, up to the mouth and back, held up to look at, or out of the window
     const rest = new THREE.Vector3(-0.72, 1.17 + Math.sin(clock * 1.3) * 0.008, 0.16), hand = rest.clone();
@@ -401,10 +392,10 @@ export function createWestgateScene({ scene, cast, cameraSystem, freeways, highw
     // his lips: parted for it, closed on it, then blowing the cloud out
     const on1 = smooth((drag - 0.9) / 0.1), near1 = smooth((drag - 0.45) / 0.4) * (1 - on1);
     cast.setLips?.(G, drag > 0.4 || blow > 0.01 ? { jaw: 0.3 * near1 + 0.12 * on1 + 0.22 * blow, round: 0.35 * near1 + 0.55 * on1 + 0.75 * blow, close: 0.15 * on1, w: Math.max(smooth((drag - 0.4) / 0.2), blow) } : null);
-    cast.setActor(G, castIds.G, { x: gs.x, y: gs.y, z: gs.z, heading: h, reach: [{ x: gw.x, y: gw.y, z: gw.z, w: 1, left: false, f: dir(F), p: dir(P), along: dir(A), grip: 'pinch', up: (0.071 + 0.012) * lip }, { x: lw.x, y: lw.y, z: lw.z, w: 1, left: true, f: dir(lF), p: dir(lP), grip: 'fist' }] }, gTalks ? 'sit_talk' : 'sit_listen');
+    cast.setActor(G, castIds.G, { x: gs.x, y: gs.y, z: gs.z, hips: true, heading: h, reach: [{ x: gw.x, y: gw.y, z: gw.z, w: 1, left: false, f: dir(F), p: dir(P), along: dir(A), grip: 'pinch', pole: dir(new THREE.Vector3(-0.75, -0.62, -0.3)), up: (0.071 + 0.012) * lip }, { x: lw.x, y: lw.y, z: lw.z, w: 1, left: true, f: dir(lF), p: dir(lP), grip: 'fist' }] }, gTalks ? 'sit_talk' : 'sit_listen');
     const wave = sh.cloud ? smooth(t / 0.3) * (1 - smooth((t - 2.2) / 0.5)) : 0; // (waving the cloud off)
     const yw = wave > 0 ? world(0.16 + Math.sin(t * 9) * 0.1, 1.38, 0.24) : null;
-    cast.setActor(YOU, cast.playerModel, { x: ys.x, y: ys.y, z: ys.z, heading: h, reach: yw ? [{ x: yw.x, y: yw.y, z: yw.z, w: wave, left: false }] : [] }, !gTalks ? 'sit_talk' : 'sit_listen');
+    cast.setActor(YOU, cast.playerModel, { x: ys.x, y: ys.y, z: ys.z, hips: true, heading: h, reach: yw ? [{ x: yw.x, y: yw.y, z: yw.z, w: wave, left: false }] : [] }, !gTalks ? 'sit_talk' : 'sit_listen');
     cast.setSpeaking(G, gTalks); cast.setSpeaking(YOU, !gTalks);
     if (talk) cast.setConversation?.(talk);
     // the vape: in his hand, in the air, or on the verge with the others

@@ -373,6 +373,10 @@ Animal models and calls are original and procedural (low-poly geometry built in 
 - Orpheus Australian-English TTS (ablmontazer/orpheus-australian-en-tts, Apache-2.0), GGUF quantisation by mradermacher, run with llama.cpp (MIT): the bad cop Sgt. Dolan, the passers-by's talk, hold-up, defiant and run-off lines.
 - SNAC audio codec (hubertsiuzdak/snac_24khz, MIT) decodes the speech; faster-whisper small.en (MIT) checks each take against its script.
 
+## Little G and Brayden up close (assets/people/Little_G.glb, Brayden.glb)
+
+- Microsoft Rocketbox Avatar Library (https://github.com/microsoft/Microsoft-Rocketbox), MIT licence: Male_Adult_07 and Male_Adult_17 with their original 2048 px textures. Changes: roughness maps and stubble (`tools/people/detail.py`), curls made in code (`js/curls.js`).
+
 ## Little G's voice
 
 - Recorded for this game by a person and supplied by the game's owner (`assets/audio/dialogue/little-g/`), not generated.

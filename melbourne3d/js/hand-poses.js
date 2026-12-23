@@ -101,7 +101,7 @@ export function pinchOf(a, side, g) {
 }
 const _g = {}, _k = {}, _w = new THREE.Vector3(), _F = new THREE.Vector3(), _P = new THREE.Vector3(), _qw = new THREE.Quaternion(), _qa = new THREE.Quaternion();
 /** Reach for something with the hand turned to it. r: { x, y, z, w, left, f, p (world directions: the way the fingers go, and the way the
- *  palm faces), grip: 'fist' (the point is what the closed hand goes round) or 'pinch' (it is between the thumb and the first two fingers, or,
+ *  palm faces), pole (world: the way the elbow goes; down and out if not given), grip: 'fist' (the point is what the closed hand goes round) or 'pinch' (it is between the thumb and the first two fingers, or,
  *  with `up` metres, that far along what they hold), along (world: which way the held thing points) }. `arm(target, w)` solves the arm to a wrist */
 export function reachWith(a, r, w, arm) {
   const side = r.left ? 'L' : 'R', h = handRig(a)?.[side];
@@ -122,7 +122,7 @@ export function reachWith(a, r, w, arm) {
     }
     _w.sub(g.at.addScaledVector(g.along, r.up || 0).applyQuaternion(_qw));
   } else if (r.grip === 'fist') wristFor(a, side, _c.copy(_w), _F, _P, _w, 0.95, 0.03);
-  arm({ x: _w.x, y: _w.y, z: _w.z, left: r.left }, w);
+  arm({ x: _w.x, y: _w.y, z: _w.z, left: r.left, pole: r.pole }, w);
   orientHand(a, side, _F, _P, w, 0.6);
 }
 /** Put what each hand holds in its fingers: the last thing in a frame, when the arms are where they will be */

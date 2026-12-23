@@ -20,6 +20,9 @@ hold the clips by bone name (idle, walk, run, sprint, talk, phone, crouch), shar
 `js/people.js` puts them in the game.
 
 
+`Little_G.glb` (from Male_Adult_07) and `Brayden.glb` (from Male_Adult_17) are made to be filmed close: `tools/people/detail.py` gives them
+2048 px textures from the library's originals, a roughness map, and Little G his stubble. Only their own jobs load them.
+
 ## Trimmed
 
 Only the Rocketbox people the game can still fetch are kept (the story's Act I cast too: `Male_Adult_07` Gus, `Business_Female_01` Ruby, `Business_Female_02` Marsh, `Business_Male_02` Terry, `Male_Adult_12` Sully, `Female_Adult_06` Bianca, `Male_Adult_18` the driver, `Male_Adult_17` the bouncer; they had been deleted, so those scenes had nobody in them): the two intro police (`Police_Male_01`, `Police_Male_03`), the two
