@@ -69,7 +69,7 @@ def main():
 
     data = json.loads(DATA.read_text())
     only = set(filter(None, args.only.split(',')))
-    todo = [l for l in data['lines'] if (not only or l['id'] in only) and (args.force or not l.get('file') or not (AUDIO / l['file']).exists())]
+    todo = [l for l in data['lines'] if not l.get('take') and (not only or l['id'] in only) and (args.force or not l.get('file') or not (AUDIO / l['file']).exists())]
     print(f'[voices] {len(todo)} lines to generate')
     if not todo:
         return

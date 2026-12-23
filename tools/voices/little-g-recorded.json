@@ -1,0 +1,58 @@
+{
+ "character": {
+  "id": "little_g",
+  "folder": "dialogue/little-g",
+  "entry": {
+   "name": "Little G",
+   "role": "mission",
+   "crew": "The West",
+   "voice": {
+    "recorded": true
+   },
+   "gain": 1,
+   "refDistance": 6,
+   "maxDistance": 60
+  }
+ },
+ "takes": {
+  "001": {"from": 3.94, "to": 9.3, "said": "Bro, it's Little G. Clarendon Street, corner of Whiteman. I'm driving. Bring snacks."},
+  "002": {"from": 15.91, "to": 22.09, "said": "Forty minutes, bro. Forty fucking minutes. And we've gone, what, two hundred metres? Fuck."},
+  "003": {"from": 29.36, "to": 35.52, "said": "One fucking truck sneezes in Altona and the whole fucking west is cooked. Every single day."},
+  "004": {"from": 42.11, "to": 47.62, "said": "It's mango vape, bro. You should have smelt my old place. I ever tell you about my old housemate? Brayden?"},
+  "005": {"from": 54.31, "to": 62.41, "said": "Never washed a fucking dish in his life. He had a pan soaking since Easter. Since fucking Easter, bro. It had a heartbeat."},
+  "006": {"from": 70.22, "to": 76.33, "said": "He eats my leftovers, then puts the empty container back in the fridge. With the lid on. Like a fucking present."},
+  "007": {"from": 83.82, "to": 92.7, "said": "Friday, bro. Always Friday. Then one Friday he's gone. Poof. He owes me six hundred fucking bucks, and he took my air fryer."},
+  "008": {"from": 98.48, "to": 103.17, "said": "Oh, what? Now this thing's fucking done. Unreal. What a day."},
+  "009": {"from": 109.97, "to": 110.85, "said": "See you later, mate."},
+  "010": {"from": 116.6, "to": 122.91, "said": "Look at it out there. It's a graveyard. Every dead vape in Melbourne ends up on that fucking concrete."},
+  "011": {"from": 129.43, "to": 131.24, "said": "Fitzroy. Why?"},
+  "012": {"from": 138.93, "to": 141.96, "said": "You drive. I'm emotionally exhausted."},
+  "013": {"from": 148.35, "to": 152.49, "said": "He used to label the milk. He never bought the milk, bro. He just fucking labelled it."},
+  "014": {"from": 158.7, "to": 163.28, "said": "Look at this traffic. Who are all these people? Don't they have homes?"},
+  "015": {"from": 178.85, "to": 184.09, "said": "Sixteen minutes, his showers took. I fucking timed them, bro. I was paying the gas bill."},
+  "016": {"from": 190.08, "to": 193.1, "said": "If he says Friday, I'm going to lose it. I'm fucking telling you now."},
+  "017": {"from": 199.67, "to": 202.75, "said": "Six hundred bucks, Brayden. And my air fryer."},
+  "018": {"from": 209.55, "to": 212.89, "said": "Chips tonight, bro. Real crispy ones. You're a good man."},
+  "019": {"from": 220.33, "to": 225.29, "said": "Bro. Emergency. Brayden's moved in with my fucking nan. My nan! Clarendon Street."},
+  "020": {"from": 229.94, "to": 235.41, "said": "She rang me. \"Your friend is such a nice boy.\" Friend, bro. She said fucking friend."},
+  "021": {"from": 241.1, "to": 246.26, "said": "I showed him a photo of her lamingtons once. Three years ago."},
+  "022": {"from": 250.49, "to": 255.69, "said": "And she keeps her bingo money in a biscuit tin by the letterbox. He knows about the tin, man."},
+  "023": {"from": 261.61, "to": 267.66, "said": "Quietly. If he sees you, he will say you're me, and she'll believe him. She's fucking eighty-four, mate."},
+  "024": {"from": 273.47, "to": 277.59, "said": "She still calls me Gerald. Nobody calls me Gerald."},
+  "025": {"from": 283.99, "to": 288.89, "said": "Got it. Go, go, go. Wait. Has he stopped? He's looking at us."},
+  "026": {"from": 296.2, "to": 298.92, "said": "You are not living with my nan."},
+  "027": {"from": 304.94, "to": 308.04, "said": "Right. You're the ideas guy. How do we get him out of Nan's?"},
+  "028": {"from": 314.04, "to": 317.73, "said": "Since Easter. She will not sleep. She will burn the sheets."},
+  "029": {"from": 323.91, "to": 328.72, "said": "You are paying him. You are paying him to leave. I need to sit down."},
+  "030": {"from": 334.64, "to": 337.57, "said": "Oh, that is dark. He will be gone by the ad break."},
+  "031": {"from": 342.26, "to": 346.17, "said": "If she misses the first game, she does not talk to anyone until Sunday."},
+  "032": {"from": 352.43, "to": 356.66, "said": "She says you're a lovely boy. You're in the will now. Behind Brayden, fucking cunt."},
+  "033": {"from": 362.25, "to": 367.42, "said": "He put my whole flat on fucking Marketplace. Every chair. Come to Clarendon Street. Now."},
+  "034": {"from": 373.6, "to": 379.7, "said": "\"Moving overseas, everything must go,\" it says. I am not moving overseas. I get nervous at Geelong."},
+  "035": {"from": 385.8, "to": 391.17, "said": "Beanbag, gone to a bloke on Smith Street. My plant, a lady in the Mall. Fuck."},
+  "036": {"from": 395.81, "to": 399.82, "said": "My PlayStation's gone to someone called Hamish at the market, who has a ute and no patience."},
+  "037": {"from": 404.83, "to": 410.32, "said": "Buyers pick it up in the arvo. In the arvo. It has been the arvo for ages."},
+  "038": {"from": 414.76, "to": 416.66, "said": "It's not even a good beanbag. It's got a leak."},
+  "039": {"from": 421.6, "to": 423.36, "said": "Those are my beans."}
+ }
+}

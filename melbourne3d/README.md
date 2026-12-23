@@ -179,7 +179,7 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
   - More side stories (all `open: true`; a job with `needs: 'S1'` is locked in the Jobs list until that one is passed; passed ones are saved in `done`):
     - `js/side-stories.js`: the rest of the housemate saga, S2 "Nan's Place" (sneak past Brayden, then deliver), S3 "Everything Must Go" (Marketplace buyers against the clock, a ute chase), S4 "Open for Inspection" (talk people away, a car chase, the police, the end of Brayden), and the pool of housemate stories told while driving (never twice in a session).
     - `js/girlfriend.js`: Tess, a tram driver, G1 "On My Tracks", G2 "A Nice Night Out", G3 "Sunday at Bev's", G4 "Last Service". Choices change later talks. After G4 she sends the odd message (`js/messages.js`).
-    - The new lines have no recordings yet (the browser's voice says them): `tools/melbourne/list-side-lines.mjs` writes them all with their speakers to `docs/story/side-story-lines.json`. Test: `tools/melbourne/test-side-stories.cjs`
+    - Little G's lines up to the beanbag in S3 are a person's own recording (see Voices); the other new lines have none yet (the browser's voice says them): `tools/melbourne/list-side-lines.mjs` writes them all with their speakers to `docs/story/side-story-lines.json`. Test: `tools/melbourne/test-side-stories.cjs`
   - Police on the street: cars drive in by road from 130 m or more off and out of sight (`js/wanted.js` `roadIn`, `js/police-search.js` `driveRoute`), one at a time; within 90 m of the player they are solid against traffic, trams and each other (`js/pursuit.js` `solidStep`). Officers who die stay dead: their car is left behind (F takes it, `takePoliceCar` in `js/gameplay.js`) and others are sent in a car of their own. A car blowing up kills anyone within about 7 m. Test: `tools/melbourne/test-streets.cjs`
   - Standing still for 22 s on foot cuts to the city from the air; doing anything swoops back down (`js/idle-view.js`; not on a job, wanted or with a menu open)
   - The rail yard beside Spencer St (`js/rail-yard-fill.js`): sidings, stabled trains, freight, a shed, light towers, container stacks
@@ -450,6 +450,9 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
   data; `tools/voices/generate.py` records them offline. Pace is set per speaker (aim 2.6-3.0 words/s): `RATE` for
   recordings (0.95-1.2; the player's slow takes are re-timed offline by `tools/voices/retime.mjs` (atempo, pitch kept, about 3 words/s) and play at 1.0), `SPEECH`
   rates for the browser voice; subtitles and cut-scene timing follow the adjusted length (`voices.playSeconds`).
+  A person's recording: `tools/voices/actor-script.mjs` writes the script to read out, `tools/voices/import-takes.mjs` cuts the
+  recording into clips from a list of takes (`tools/voices/little-g-recorded.json`: Little G, takes 001 to 039 of 120). The game's
+  text is what was really said, so captions match.
 - **Save** (`gta-melbourne3d-save-v2`): cash, progress and story choices (`flags`). A save from the older ten-job story
   keeps its cash and choices and starts the new story from the top; an unreadable one starts a new game.
 - **Story places** (`js/story/places.js`): missions use `{ place: 'ID' }`.

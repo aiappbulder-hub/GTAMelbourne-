@@ -1,7 +1,7 @@
 // tools/voices/sync-lines.mjs: keeps data/character-voices.json in step with the story. It reads every spoken line from
 // js/missions.js (cut scenes, timed lines, choices, outros, chapter cards) and js/intro.js (narration, Vince's call), adds
 // the ones the voice data lacks (without a file: tools/voices/generate.py records them), and with --prune removes story
-// lines nothing says any more (and their MP3s). Run from the repo root: node tools/voices/sync-lines.mjs [--prune]
+// lines nothing says any more (and their MP3s; never a person's own recording, which has a `take`). Run from the repo root: node tools/voices/sync-lines.mjs [--prune]
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -70,7 +70,7 @@ for (const w of want) {
 let pruned = 0;
 if (process.argv.includes('--prune')) {
   data.lines = data.lines.filter((l) => {
-    if (l.category !== 'story' || used.has(key(l.text))) return true;
+    if (l.category !== 'story' || l.take || used.has(key(l.text))) return true;
     if (l.file) { try { fs.unlinkSync(path.join(root, 'assets/audio', l.file)); } catch { /* already gone */ } }
     pruned++;
     return false;

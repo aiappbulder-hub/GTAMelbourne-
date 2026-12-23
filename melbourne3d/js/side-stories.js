@@ -118,21 +118,21 @@ const G_HOME = { place: 'CLAR_WHITE', kerb: true };
 export const HOUSEMATE_JOBS = [
   {
     id: 'S2', act: 'Side story', name: 'Nan\'s Place', open: true, needs: 'S1', giver: G, crew: 'The West', start: { place: 'CLAR_WHITE' }, reward: 700,
-    call: [G, 'Bro. Emergency. Brayden has moved in with my nan. My NAN. Clarendon Street.'],
-    cut: [[G, 'She rang me. "Your friend is such a nice boy." Friend, bro. She said friend.', 'talk_angry'],
+    call: [G, "Bro. Emergency. Brayden's moved in with my fucking nan. My nan! Clarendon Street."],
+    cut: [[G, 'She rang me. "Your friend is such a nice boy." Friend, bro. She said fucking friend.', 'talk_angry'],
       ['You', 'How did he find your nan?'],
-      [G, 'I showed him a photo of her lamingtons. Once. Three years ago.'],
-      [G, 'And she keeps her bingo money in a biscuit tin by the letterbox. He knows about the tin.', 'talk_nervous'],
+      [G, 'I showed him a photo of her lamingtons once. Three years ago.'],
+      [G, 'And she keeps her bingo money in a biscuit tin by the letterbox. He knows about the tin, man.', 'talk_nervous'],
       ['You', 'So we get the tin first.'],
-      [G, 'Quietly. If he sees you he will say you are me, and she will believe him. She is eighty-four.']],
-    outro: [G, 'She says you are a lovely boy. You are in the will now. Behind Brayden.'],
+      [G, "Quietly. If he sees you, he will say you're me, and she'll believe him. She's fucking eighty-four, mate."]],
+    outro: [G, "She says you're a lovely boy. You're in the will now. Behind Brayden, fucking cunt."],
     steps: [
       { text: 'Drive Little G to his nan\'s in Carlton: Cardigan St at Grattan St.', at: { place: 'NAN_STREET' }, r: 16, car: true, chatter: G,
-        lines: [[2, G, 'She still calls me Gerard. Nobody calls me Gerard.']] },
+        lines: [[2, G, 'She still calls me Gerald. Nobody calls me Gerald.']] },
       { text: 'Get out. Brayden is pacing the footpath. Get the biscuit tin from the letterbox without being seen: stay in the marker.', at: NANBOX, r: 3, wait: 3, foot: true,
         seenText: 'Brayden saw you. "G\'s mate! Nan, hide the good biscuits!"',
         watch: [{ key: 's2_brayden', model: 'Male_Adult_17', patrol: [{ place: 'NAN_PATROL_N', kerb: true }, { place: 'NAN_PATROL_S', kerb: true }], speed: 1.1, fov: 70, range: 15 }],
-        say: 'Little G: "Got it. Go, go. Wait. He has stopped. He is looking at us."' },
+        say: 'Little G: "Got it. Go, go, go. Wait. Has he stopped? He\'s looking at us."' },
       { text: 'Brayden.',
         talk: { who: 'Brayden', with: [G], at: NANBOX, lines: [
           ['Brayden', 'Is that the tin? I was just going to put it somewhere safe. In my pocket.'],
@@ -148,22 +148,22 @@ export const HOUSEMATE_JOBS = [
           { label: 'Change her wifi password.', set: { nan_brayden: 'wifi' }, reply: 'Oh, that is dark. He will be gone by the ad break.' }
         ] } },
       { text: 'Get the tin to Nan at bingo on Lygon St, by Argyle Square, before the first call.', at: { place: 'ARGYLE_SQ' }, r: 16, car: true, time: 120, chatter: G,
-        lines: [[3, G, 'If she misses the first game she does not talk to anyone till Sunday.']] }
+        lines: [[3, G, 'If she misses the first game, she does not talk to anyone until Sunday.']] }
     ]
   },
   {
     id: 'S3', act: 'Side story', name: 'Everything Must Go', open: true, needs: 'S2', giver: G, crew: 'The West', start: { place: 'CLAR_WHITE' }, reward: 900,
-    call: [G, 'He put my whole flat on Marketplace. Every chair. Come to Clarendon Street.'],
-    cut: [[G, '"Moving overseas, everything must go." I am not moving overseas. I get nervous at Geelong.', 'talk_nervous'],
+    call: [G, 'He put my whole flat on fucking Marketplace. Every chair. Come to Clarendon Street. Now.'],
+    cut: [[G, '"Moving overseas, everything must go," it says. I am not moving overseas. I get nervous at Geelong.', 'talk_nervous'],
       ['You', 'What has sold?'],
-      [G, 'Beanbag, gone to a bloke on Smith Street. My plant, to a lady in the Mall.', 'talk_angry'],
-      [G, 'PlayStation, to someone called Hamish at the market, who has a ute and no patience.'],
+      [G, 'Beanbag, gone to a bloke on Smith Street. My plant, a lady in the Mall. Fuck.', 'talk_angry'],
+      [G, "My PlayStation's gone to someone called Hamish at the market, who has a ute and no patience."],
       ['You', 'How long have we got?'],
-      [G, 'Buyers pick up in the arvo. It is the arvo. It has been the arvo for ages.']],
+      [G, 'Buyers pick it up in the arvo. In the arvo. It has been the arvo for ages.']],
     outro: [G, 'Home. All of it. Except one cushion. It belongs to the Mall now.'],
     steps: [
       { text: 'Get to Smith St at Gertrude St before the beanbag leaves.', at: { place: 'SMITH_GERT' }, r: 16, car: true, time: 170, chatter: G,
-        lines: [[3, G, 'It is not a good beanbag. It has a leak. It is MY leak.']] },
+        lines: [[3, G, "It's not even a good beanbag. It's got a leak."]] },
       { text: 'Get out and take the beanbag back.', at: SMITH, r: 5.5, wait: 3, foot: true },
       { text: 'Deb has the beanbag.',
         talk: { who: 'Deb', with: [G], at: SMITH, lines: [
