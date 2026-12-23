@@ -295,7 +295,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
   const elName = document.createElement('span');
   elNameBox.append(elName, elAmmo);
   elWeapon.append(elIcon, elNameBox);
-  elWeapon.title = '1-7, Tab or the wheel: change weapon. Left click or J: fire (hold it to aim as well). Right click or Q: aim. R: reload. G: holster. V: first person';
+  elWeapon.title = '1-8, Tab or the wheel: change weapon. Left click or J: fire (hold it to aim as well). Right click or Q: aim. R: reload. G: holster. V: first person';
   let stripT = 0;
   function showStrip(hold = false) {
     elSlots.classList.add('show');
@@ -1101,6 +1101,11 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
           thump(2700, 2200, 0.16, 0.14, 0, 'triangle');
           thump(4100, 3600, 0.1, 0.05, 0, 'sine');
           return;
+        case 'dart': // gas, and the thwip of it leaving
+          noise(0.13, 1500, 0.5 * att, 2.2, 'bandpass');
+          thump(520, 150, 0.07, 0.3 * att, 0, 'triangle');
+          if (!dist) { thump(1200, 500, 0.04, 0.09, 0.42, 'square'); thump(1500, 700, 0.03, 0.09, 0.56, 'square'); }
+          return;
         case 'sniper':
           noise(0.06, 2600, 0.7 * att, 1.5, 'highpass');
           noise(1.1, 1500 / far, 0.95 * att, 3);
@@ -1354,6 +1359,41 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     return best;
   }
 
+  // The tranquilliser rifle's darts: a steel needle with a pink tail that flies to where the shot fell and sticks there a while
+  // (in the kangaroo it stays with him)
+  const darts = (() => {
+    const pool = [], flying = [], up = new THREE.Vector3(0, 0, 1), dir = new THREE.Vector3();
+    const make = () => {
+      const g = new THREE.Group(), steel = new THREE.MeshStandardNodeMaterial({ color: 0xc8ccd2, roughness: 0.3, metalness: 0.8 }), tail = new THREE.MeshStandardNodeMaterial({ color: 0xff3f8a, roughness: 0.7 });
+      const tube = (r0, r1, l, z, m) => g.add(new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, l, 8).rotateX(Math.PI / 2).translate(0, 0, z), m));
+      tube(0.003, 0.003, 0.06, 0, steel); tube(0.011, 0.011, 0.09, -0.07, steel); tube(0.013, 0.026, 0.07, -0.145, tail);
+      g.name = 'Dart'; g.visible = false;
+      return g;
+    };
+    return {
+      fly(x, y, z, hit) {
+        let d = pool.length < 6 ? make() : pool.shift();
+        const i = flying.findIndex((f) => f.g === d); if (i >= 0) flying.splice(i, 1);
+        pool.push(d); scene.add(d);
+        d.scale.setScalar(1.6); d.position.set(x, y, z); d.visible = true;
+        dir.set(hit.x - x, hit.y - y, hit.z - z);
+        const len = dir.length() || 1; dir.divideScalar(len);
+        d.quaternion.setFromUnitVectors(up, dir);
+        flying.push({ g: d, dir: dir.clone(), len, s: 0, life: hit.kind === 'none' || hit.kind === 'ped' || hit.kind === 'gunman' || hit.kind === 'player' ? 0 : 14, on: hit.kind === 'beast' ? missionSystem?.beastBody : null });
+      },
+      update(dt) {
+        for (let i = flying.length - 1; i >= 0; i--) {
+          const f = flying[i];
+          if (f.s < f.len) {
+            const m = Math.min(f.len - f.s, 95 * dt); f.s += m; f.g.position.addScaledVector(f.dir, m);
+            if (f.s >= f.len && f.on) f.on.attach(f.g);
+          } else if ((f.life -= dt) <= 0) { f.g.removeFromParent(); f.g.visible = false; flying.splice(i, 1); }
+        }
+      },
+      get count() { return flying.length; }
+    };
+  })();
+
   // Shots and blasts, drawn for anyone: the player's own and the hostiles' (js/combat.js)
   const fx = {
     tracer(ax, ay, az, bx, by, bz) {
@@ -1440,11 +1480,13 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     const mz0 = viewmodel.visible ? viewmodel.muzzle : cast?.muzzle();
     const hy = Math.atan2(_sd.x, _sd.z);
     const mx = mz0 ? mz0.x : pp.x + Math.sin(hy) * 0.55, my = mz0 ? mz0.y : pp.y + 1.38, mz = mz0 ? mz0.z : pp.z + Math.cos(hy) * 0.55;
-    if (!gun.view.scoped) fx.flash(mx, my, mz, viewmodel.visible ? 0.13 : w.id === 'shotgun' || w.id === 'sniper' ? 0.8 : 0.5);
+    if (!gun.view.scoped && !w.dart) fx.flash(mx, my, mz, viewmodel.visible ? 0.13 : w.id === 'shotgun' || w.id === 'sniper' ? 0.8 : 0.5);
     bang(w.sound);
-    if (!missionSystem?.onJob) voices?.event('gunfire', pp); // (no police chatter on a job)
-    missionSystem?.onGunfire?.();
-    wanted?.crime('shot', pp.x, pp.z);
+    if (!w.dart) { // (a dart is next to silent: nobody calls it in)
+      if (!missionSystem?.onJob) voices?.event('gunfire', pp); // (no police chatter on a job)
+      missionSystem?.onGunfire?.();
+      wanted?.crime('shot', pp.x, pp.z);
+    }
     // the shoulder the way is checked from
     const sx = pp.x - Math.cos(hy) * 0.18, sy = pp.y + 1.45, sz = pp.z + Math.sin(hy) * 0.18;
     _sr2.set(-_sd.z, 0, _sd.x).normalize(); _su.crossVectors(_sr2, _sd);
@@ -1472,12 +1514,13 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
       const hit = shot(spread * (w.pellets > 1 ? Math.sqrt((k + Math.random()) / w.pellets) : Math.random()), w.pellets > 1 ? k * 2.4 + Math.random() : Math.random() * Math.PI * 2);
       if (k === 0) lastShot = { kind: hit.kind, part: hit.part, x: hit.x, y: hit.y, z: hit.z, aim: [_so.x + _sd.x * hit.dist, _so.y + _sd.y * hit.dist, _so.z + _sd.z * hit.dist], from: [mx, my, mz], weapon: w.id, spread,
         cross: { kind: hit.kind, o: _so.toArray(), d: _sd.toArray(), assist } };
-      if (w.pellets === 1 || k % 2 === 0) fx.tracer(mx, my, mz, hit.x, hit.y, hit.z);
+      if (w.dart) darts.fly(mx, my, mz, hit);
+      else if (w.pellets === 1 || k % 2 === 0) fx.tracer(mx, my, mz, hit.x, hit.y, hit.z);
       if (hit.kind === 'wall' || hit.kind === 'ground') { const pf = puffs[puffNext++ % puffs.length]; pf.position.set(hit.x - _sd.x * 0.05, hit.y - _sd.y * 0.05, hit.z - _sd.z * 0.05); pf.visible = true; pf.scale.setScalar(0.5); pf.userData.t = 0.3; } // (dust)
-      if (hit.kind !== 'none') fx.spark(hit.x, hit.y, hit.z);
+      if (hit.kind !== 'none' && !w.dart) fx.spark(hit.x, hit.y, hit.z);
       if (hit.kind === 'ped') {
         hitKind = 'ped';
-        if (!hit.p.dead) { trafficSystem.killPed(hit.p, pp.x, pp.z); wanted?.crime('kill', hit.p.x, hit.p.z); }
+        if (!hit.p.dead) { trafficSystem.killPed(hit.p, pp.x, pp.z); wanted?.crime(w.dart ? 'hit' : 'kill', hit.p.x, hit.p.z); }
         killed = true;
         if (hit.part === 'head') { headshot(); headHit = true; }
       } else if (hit.kind === 'gunman') {
@@ -1488,13 +1531,14 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
         if (hit.g.dead || hit.g.hp <= 0) killed = true;
         if (head) { headshot(); headHit = true; }
       } else if (hit.kind === 'beast') {
-        if (missionSystem.beast?.hit()) hitKind = 'ped';
+        if (missionSystem.beast?.hit(w.id)) hitKind = 'ped';
       } else if (hit.kind === 'player') {
         // (their own game takes the damage off them and says if it killed them)
         hitKind = 'ped';
         const head = hit.part === 'head';
         friendHits.set(hit.f, Math.max(friendHits.get(hit.f) || 0, 0) + (head ? 200 : w.dmg * (hit.part === 'legs' ? 0.75 : 1)));
         if (head) { headshot(); headHit = true; }
+      } else if (w.dart) { // (a dart does nothing to a car)
       } else if (hit.kind === 'car') {
         hitKind = hitKind || 'car';
         if (w.pellets === 1 || !shotAt.has(hit.v)) trafficSystem.shootCar(hit.v);
@@ -1515,7 +1559,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     }
     for (const [f, dmg] of friendHits) api.hitFriend?.(f, dmg);
     if (hitKind) hitMark(headHit ? 'head' : killed ? 'kill' : 'hit');
-    trafficSystem.scarePeds(pp.x, pp.z, 40, 10);
+    if (!w.dart) trafficSystem.scarePeds(pp.x, pp.z, 40, 10);
     if (ammo[wi] <= 0) startReload();
   }
   function startReload() {
@@ -2042,10 +2086,10 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
         break;
     }
   });
-  // 1-7 pick a weapon on foot (Shift+1-6 stay the mode and camera keys; before main.js's mode and camera keys see them; with a choice up they pick the answer)
+  // 1-8 pick a weapon on foot (Shift+1-6 stay the mode and camera keys; before main.js's mode and camera keys see them; with a choice up they pick the answer)
   window.addEventListener('keydown', (e) => {
     if (e.repeat || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || typing(e) || cm.activeMode !== 'person' || document.body.classList.contains('vehicle-picker-open') || missionSystem?.busy || document.body.classList.contains('cinematic')) return;
-    const m = /^Digit([1-7])$/.exec(e.code);
+    const m = /^Digit([1-8])$/.exec(e.code);
     if (!m) return;
     e.stopImmediatePropagation();
     if (!dying) selectSlot(+m[1] - 1);
@@ -2204,6 +2248,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     if (hitMarkT > 0 && (hitMarkT -= dt) <= 0) elHit.className = 'gp-hit';
     if (headshotT > 0 && (headshotT -= dt) <= 0) elHeadshot.classList.remove('on');
     // the bloom fades once the trigger has been let go for 1.5 shots
+    darts.update(dt);
     if (bloom > 0 && clock - lastFireT > WEAPONS[wi].rate * 1.5) bloom = Math.max(0, bloom - (WEAPONS[wi].bloom?.max || bloom) / BLOOM_FADE * dt);
     gunBtn.classList.toggle('on', onFoot);
 
@@ -2491,6 +2536,13 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
       let n = 0;
       root?.traverse((o) => { for (const m of [].concat(o.material || [])) if (m && m.name === 'Body') { m.color.setHex(hex); n++; } });
       return n > 0 || !!root;
+    },
+    /** Put weapon id in the player's hands, loaded (a job hands one over) */
+    equip(id) {
+      const i = WEAPONS.findIndex((w) => w.id === id);
+      if (i < 0) return false;
+      ammo[i] = WEAPONS[i].mag; switchTo(i);
+      return true;
     },
     /** Gun shop: a full magazine of weapon id (reserve ammo is unlimited in this game) */
     giveAmmo(id) {

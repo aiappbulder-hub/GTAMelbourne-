@@ -70,7 +70,8 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
   bare paving; their OSM outlines are now grassed, planted and given a gravel walk. `tools/melbourne/check-outskirts.cjs`
   checks both.
 - **Tram overhead** (`js/tram-wires.js`): the track ways are joined into runs and hung from span wires between poles
-  (or walls, or street lights) about every 30 m, straight contact wire between them, nothing on stubs or doubled ways.
+  (or walls, or street lights) about every 60 m (half as many as really hang there: at 30 m every street was a cage of lines), straight contact wire
+  between them, nothing on stubs, turning curves or doubled ways. The wire is grey, and fades out by 120 m (`fineWire`).
 - **Laneways** (`js/street-art.js`, `js/melb-night.js`): two courses of murals at their own shape, bulbs hung on a cable,
   proper wheeled bins.
 - `window.__city` exposes the scene, controllers, cameras, traffic and `teleportTo` for scripted checks.
@@ -170,6 +171,8 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
     clear, level ground; each line is filmed from the first place with a clear view (over either shoulder, side on, close up), and
     the shot stays on them while a choice is up. Check: `tools/melbourne/test-staging.cjs` (`PART=walk|scene|crowd`)
   - Side story "Little G" (`js/missions.js` job S1, `open: true`: playable any time from the Jobs list, never moves the main story on). It opens with a drive filmed in a West Gate Freeway jam (`js/westgate-scene.js`: its own set, cabin and camera shots, one shot per line). Little G's hair is `js/curls.js` (`'<model>#curls'` in `js/people.js`). Test: `tools/melbourne/test-littleg.cjs`
+  - The tranquilliser rifle (`js/weapons.js` `dart`, key 8): Kirra hands it over at the gate (a step's `give`), and only its darts count
+    on Big Kev. A dart is quiet, does nothing to a car and stays in what it hits. `tools/melbourne/test-dart.cjs`.
   - Side story "Big Kev" (`js/zoo-escape.js` job Z1): the red kangaroo that kicked its way out of the zoo is hunted from the zoo gate to Flinders Street
     Station. A step with `roo` sets it loose on a street route: `js/kangaroo-rampage.js` (route, people, cars, the player, darts) drives
     `js/kangaroo.js` (the model and its moves). Check: `tools/melbourne/test-zoo-mission.cjs`.
@@ -705,6 +708,9 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
   street's over the traffic you are in, e.g. "Collins St" over "Swanston St"): one name atlas, one draw call for the
   grid. Kerbs are Melbourne bluestone (cool blue-grey basalt). Tram stop platforms and shelters exist but are off by the
   owner's choice (`?tramstops` shows them).
+- **The street look** (`js/film-look.js`): the last curve every setting's picture goes through (it takes ACES's place in the renderer):
+  muted colour, soft contrast with open shade, blacks that aren't quite black, warm lights over cool shade, light lens falloff and
+  grain. Low and Medium have 4x MSAA (not on phones), which also softens the leaf edges. `?rawlook` shows plain ACES.
 - **Graphics quality** (`js/quality.js`): Picked by device on first run (phones, touch devices and weak GPUs start on Low, discrete GPUs on High) and stepped down a tier automatically if the frame rate stays under 40 for 3 s; GTAO, TRAA, HDRI lighting, PBR facades and roofs, the new trees and water are High only; **F3** toggles an FPS / draw-call overlay; the GFX menu in the toolbar picks High, Medium or Low (saved), or `?quality=`;
   dynamic resolution keeps any level playable.
 - **Melbourne, not New York:** Victoria Police chequers, PTV bus colours, Victorian plates, a Melbourne taxi, white

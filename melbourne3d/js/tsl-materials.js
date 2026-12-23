@@ -220,7 +220,7 @@ const facadeAlongZ = varying(
 ).setInterpolation(THREE.InterpolationSamplingType.FLAT, THREE.InterpolationSamplingMode.EITHER);
 
 // Light building shading (low tier and mobile): no interior-mapping raycast, no per-pixel noise, no canyon AO. Each
-// window gets a hashed lit/dark room tint with a cheap depth gradient, so facades still read as windows and brick.
+// window gets curtains or a blind, a lamp when it is dark and the sky in the glass (lightApartment), from a few hashes.
 // (Also on when the frame-rate governor once had to reach its bottom notches on this device: it sets the flag, used from the next load)
 let govFlag = false;
 try { govFlag = localStorage.getItem('gta-melbourne-light-buildings') === '1'; } catch { /* storage unavailable */ }
@@ -412,12 +412,32 @@ const interiorDrapeFootprint = Fn(([winUV]) => {
  * frames, spandrels and roofs skip it: their outputs weight the interior by that coverage, or by a narrower mask.
  */
 function lightApartment(coverage, cellId, winUV, seed, warmth, litProb) {
-  const h = hash2D(cellId.add(vec2(seed, 7.3)));
-  const lit = step(h, litProb);
-  const warm = mix(vec3(1.0, 0.72, 0.42), vec3(0.85, 0.9, 1.0), clamp(hash2D(cellId.add(vec2(3.1, seed))).mul(1.4).sub(warmth.mul(0.8)), 0.0, 1.0));
-  const depth = mix(0.55, 1.0, winUV.y);
-  const room = mix(vec3(0.05, 0.06, 0.08), warm.mul(0.55), lit).mul(depth).mul(coverage.greaterThan(0.0).select(1.0, 0.0));
-  return vec4(room, lit.mul(0.5));
+  const r1 = hash2D(cellId.add(vec2(3.1, seed))), r2 = hash2D(cellId.add(vec2(seed, 19.7))), r3 = hash2D(cellId.add(vec2(41.3, seed)));
+  const lit = step(hash2D(cellId.add(vec2(seed, 7.3))), litProb);
+  const night = smoothstep(0.45, 1.15, cityUniforms.uInteriorGlow);
+  const x = winUV.x, y = winUV.y;
+  const warm = mix(vec3(1.0, 0.70, 0.40), vec3(0.88, 0.90, 0.95), clamp(r1.mul(1.4).sub(warmth.mul(0.8)), 0.0, 1.0));
+  // the room: dark by day, lamplight falling off from the ceiling when somebody is home after dark
+  const lx = x.sub(r2.mul(0.5).add(0.25)), ly = y.sub(0.86);
+  const lamp = float(1).div(float(1).add(lx.mul(lx).add(ly.mul(ly)).mul(5.0)));
+  const home = lit.mul(night);
+  const room = mix(vec3(0.030, 0.034, 0.040), warm.mul(lamp).mul(0.62), home);
+  // curtains drawn different amounts, or a blind let part of the way down: cloth, softly lit through from behind
+  const wide = r3.mul(r3).mul(0.46);
+  const near = min(x, float(1).sub(x));
+  const drape = float(1).sub(smoothstep(wide.sub(0.02), wide.add(0.05), near)).mul(step(0.06, wide));
+  const drop = float(1).sub(fract(r1.mul(7.7)).mul(0.75));
+  const blind = smoothstep(0.0, 0.03, y.sub(drop)).mul(step(0.62, r2)).mul(sin(y.mul(90.0)).mul(0.08).add(0.92));
+  const cloth = mix(vec3(0.42, 0.38, 0.32), vec3(0.30, 0.32, 0.34), step(0.5, fract(r2.mul(5.3)))).mul(mix(vec3(0.26), warm.mul(lamp.mul(0.5).add(0.55)), home));
+  const inside = mix(room, cloth, max(drape, blind.mul(0.9)));
+  // the glass over it: the street's sky in it, more the more it is seen from the side, each pane a little out of true
+  const view = normalize(positionWorld.sub(cameraPosition));
+  const facing = abs(dot(view, facadeWorldNormal));
+  const fres = pow(clamp(float(1).sub(facing), 0.0, 1.0), 2.0).mul(0.6).add(0.10);
+  const up = clamp(view.y.mul(1.3).add(0.32).add(y.sub(0.5).mul(0.34)).add(r3.sub(0.5).mul(0.22)), 0.0, 1.0);
+  const sky = mix(vec3(0.10), mix(cityUniforms.uSkyHorizonColor, cityUniforms.uSkyTopColor, up.mul(0.65)), smoothstep(0.05, 0.55, up)).mul(mix(0.85, 0.30, night));
+  const pane = mix(inside, sky, fres.mul(mix(1.0, 0.45, home)));
+  return vec4(pane.mul(coverage.greaterThan(0.0).select(1.0, 0.0)), home.mul(0.62));
 }
 function apartmentInteriorBehind(coverage, uCoord, vCoord, winUV, cellId, winW, floorH, seed, warmth, litProb, fw) {
   if (LIGHT_BUILDINGS) return lightApartment(coverage, cellId, winUV, seed, warmth, litProb);

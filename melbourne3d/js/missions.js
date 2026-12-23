@@ -947,10 +947,16 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     if (m.rooId !== undefined && m.si <= m.rooId) rooFlat = 0;
     m.rooId = m.si; rooHits = 0; rooAt = -99;
     roo.start({ pts: ROO_ROUTES[r.route], speed: r.speed });
+    gameplay?.equip?.('dart');
   }
-  /** A dart (or whatever is in the gun) has hit it: it counts once every couple of seconds, while it is on its feet */
-  function rooHit() {
+  /** A shot has hit it. Only the tranquilliser's darts count, one every couple of seconds, while it is on its feet */
+  let rooTold = -99;
+  function rooHit(weapon = 'dart') {
     const r = mission?.def.steps[mission.si]?.roo;
+    if (r && roo?.active && weapon !== 'dart') {
+      if (Math.abs(mission.stepT - rooTold) > 6) { rooTold = mission.stepT; sub('Kirra: Not with that! You will only make him angrier. Use the dart rifle: press 8.', 4); }
+      return false;
+    }
     if (!r || !roo?.active || mission.stepT - rooAt < 1.6 || rooHits >= r.hits) return false;
     rooAt = mission.stepT; rooHits++;
     // (it sleeps at the third of the step's darts, or bolts when the step has had its share: js/zoo-escape.js)
@@ -1599,6 +1605,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
       if (!L.hold) { leader.tune({ speed: L.speed, ease: L.far }); leader.go(); }
     } else leader.stop();
     if (s.roo) rooStart(m, s.roo);
+    if (s.give) gameplay?.equip?.(s.give);
     if (s.tail && !pursuer.active) {
       const t = resolve({ place: s.tail.place });
       pursuer.start({ x: t.x, z: t.z, heading: s.tail.heading || 0, wait: true, speed: 29 });
@@ -2209,6 +2216,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     /** The kangaroo on the loose, for the guns (js/gameplay.js trace) and for checks */
     get beast() { return roo?.active && mission?.def.steps[mission.si]?.roo ? { rayHit: roo.rayHit, hit: rooHit } : null; },
     get roo() { return roo; },
+    get beastBody() { return roo?.active ? roo.kangaroo.group : null; },
     get rooState() { return { hits: rooHits, flat: rooFlat }; },
     pursuerBox() { return pursuer.box() || leader.box(); },
     /** For scripted checks: where the job is up to */

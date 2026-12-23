@@ -26,13 +26,14 @@ import { traa } from 'three/addons/tsl/display/TRAANode.js';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { Q } from './quality.js';
 import { settings } from './settings.js';
+import { setFilmLook } from './film-look.js';
 
 // Scene-linear color grading and lens bloom, composed in the existing final render pass.
 
 // Exposure and white balance belong to the camera, independently of the physical lighting presets.
 // Keep exposure restrained for ACES; stronger bloom stays selective so midtones retain their contrast.
 const LOOKS = {
-  golden:   { exposure: 1.04, contrast: 1.12, saturation: 1.08, balance: [1.045, 1.00, 0.955], bloom: 0.24, threshold: 1.20 },
+  golden:   { exposure: 1.04, contrast: 1.12, saturation: 1.08, balance: [1.045, 1.00, 0.955], bloom: 0.26, threshold: 1.45 },
   midday:   { exposure: 1.00, contrast: 1.10, saturation: 1.06, balance: [1.015, 1.00, 0.985], bloom: 0.18, threshold: 1.35 },
   twilight: { exposure: 1.06, contrast: 1.10, saturation: 1.08, balance: [1.025, 0.995, 1.015], bloom: 0.28, threshold: 1.05 },
   midnight: { exposure: 1.04, contrast: 1.08, saturation: 1.06, balance: [0.985, 1.00, 1.035], bloom: 0.30, threshold: 1.00 }
@@ -45,10 +46,10 @@ const LOOKS = {
 // Rows: shadow tint, highlight tint, saturation, contrast, toe, lift, vignette, exposure (Highvale's skies:
 // midday = Alpine sun, golden = Golden hour, twilight = between Golden and Blue hour, midnight = Blue hour)
 const FILM = {
-  midday:   [[0.94, 0.98, 1.06], [1.08, 1.03, 0.94], 1.12, 1.22, 0.35, 0.001, 0.18, 0.97],
-  golden:   [[0.92, 0.97, 1.08], [1.10, 1.02, 0.88], 1.12, 1.30, 0.60, 0.0015, 0.34, 1.10],
-  twilight: [[0.91, 0.975, 1.11], [1.07, 1.01, 0.91], 1.06, 1.25, 0.72, 0.003, 0.37, 1.06],
-  midnight: [[0.90, 0.98, 1.14], [1.04, 1.00, 0.94], 1.00, 1.20, 0.85, 0.005, 0.40, 1.04]
+  midday:   [[0.94, 0.98, 1.06], [1.08, 1.03, 0.94], 1.04, 1.12, 0.60, 0.001, 0.10, 1.00],
+  golden:   [[0.92, 0.97, 1.08], [1.10, 1.02, 0.88], 1.04, 1.16, 0.80, 0.0015, 0.18, 1.12],
+  twilight: [[0.91, 0.975, 1.11], [1.07, 1.01, 0.91], 1.02, 1.14, 0.85, 0.003, 0.20, 1.08],
+  midnight: [[0.90, 0.98, 1.14], [1.04, 1.00, 0.94], 1.00, 1.12, 0.95, 0.005, 0.22, 1.06]
 };
 const hvOn = () => settings.get('highvaleLook');
 export const hvMix = uniform(hvOn() ? 1 : 0);
@@ -208,6 +209,7 @@ function createPostProcessing(renderer, sceneColor, reflections) {
   })();
 
   function applyPreset(id) {
+    setFilmLook(id); // (the last curve, shared with Low: js/film-look.js; what is here comes before it)
     const look = LOOKS[id] || LOOKS.golden;
     exposure.value = look.exposure;
     contrast.value = look.contrast;

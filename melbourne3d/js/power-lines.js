@@ -1,3 +1,4 @@
+import { fineWire } from './tram-wires.js';
 import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GEO } from './geodata.js';
@@ -310,7 +311,7 @@ export function createPowerLines(scene, cameraSystem) {
   const root = new THREE.Group();
   root.name = 'PowerLines';
   scene.add(root);
-  const wireMat = new THREE.LineBasicNodeMaterial({ color: 0x15171a, fog: true });
+  const wireMat = fineWire(0x2a2d31, 0.6, 30, 150);
   const poleMat = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.9, metalness: 0.0 });
   const cells = new Map();
   const stats = { poles: 0, wireSegs: 0, cells: 0, ms: 0 };

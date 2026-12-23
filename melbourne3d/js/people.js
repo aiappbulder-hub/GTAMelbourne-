@@ -14,6 +14,7 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { poseBikeRider, releaseBikeRider } from './bicycle-rider.js';
 import { Q } from './quality.js';
 import { WEAPON_BY_ID, buildWeaponModel } from './weapons.js';
+import { dressRanger } from './ranger.js';
 import { terrainHeight } from './terrain.js';
 import { holdGun, relaxHands } from './arms.js';
 import { addCurls } from './curls.js';
@@ -74,7 +75,7 @@ const ACT1_CAST = { Gus: 'Male_Adult_07', Ruby: 'Business_Female_01', Nico: 'Mal
   // Little G's buyers (S3); Tess (the player's girlfriend, js/girlfriend.js) and her mum and dad
   Deb: 'Female_Adult_06', Hamish: 'Business_Male_02', Tess: 'Female_Adult_04', Bev: 'Business_Female_02', Frank: 'Male_Adult_05',
   // the zoo's kangaroo keeper (js/zoo-escape.js)
-  Kirra: 'Female_Adult_06' };
+  Kirra: 'Female_Adult_04#ranger' };
 // Resolves when js/main.js hides the loading screen (at once outside the game, e.g. tools)
 function loaderDone() {
   if (typeof window === 'undefined' || !document.getElementById('loading-overlay') || document.getElementById('loading-overlay').classList.contains('hidden')) return Promise.resolve();
@@ -305,6 +306,7 @@ export function createCast({ scene, controllerManager, night = null }) {
           })));
         }
         if (id.endsWith('#curls')) addCurls(g.scene);
+        if (id.endsWith('#ranger')) dressRanger(g.scene);
         g.scene.traverse((o) => {
           if (!o.isMesh) return;
           for (const m of [].concat(o.material)) {

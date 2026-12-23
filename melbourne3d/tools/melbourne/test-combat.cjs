@@ -98,7 +98,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   // fire rates and magazines from the table
   const tbl = await p.evaluate(() => __city.gameplay.weapons.map((w) => [w.id, w.rate, w.mag, w.reload, w.range, w.slot]));
   log('table', JSON.stringify(tbl));
-  ok(tbl.length === 7 && new Set(tbl.map((t) => t[5])).size === 7, 'seven weapons, each with its own slot key');
+  ok(tbl.length === 8 && new Set(tbl.map((t) => t[5])).size === 8, 'eight weapons, each with its own slot key');
   // the rocket: a slow shot that explodes and hurts a person beside the impact
   const rocket = await p.evaluate(async (SPOT) => {
     const gp = __city.gameplay, gm = gp.combat, e = __city.controllerManager.entities.person;

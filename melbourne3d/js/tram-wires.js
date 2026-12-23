@@ -1,18 +1,27 @@
 // The trams' overhead wire and what holds it up. The wire used to copy every OSM track way point for point: nothing held
 // it, and at junctions the turning curves, crossovers and doubled ways piled into loops. Now the track ways are joined into
-// runs; each run is hung from supports about every 30 m (closer round a bend) with straight contact wire between them.
+// runs; each run is hung from supports about every 60 m (closer round a bend) with straight contact wire between them.
 // A support is a span wire across the street from a pole on each footpath (or the wall of a building standing there, or
 // a street light that is already there), shared by both tracks. Wire is only drawn between supports.
 import * as THREE from 'three/webgpu';
+import { positionWorld, cameraPosition, length, float, smoothstep } from 'three/tsl';
 import { terrainHeight } from './terrain.js';
 import { freewayClearance } from './freeway-footprint.js';
 import { ROADS, blockAt } from './city-config.js';
 import { REAL_BUILDINGS } from './city-buildings.js';
 import { STREET_POLE_CELLS } from './street-details.js';
 
-const WIRE_Y = 5.6, SPAN_Y = 6.15, POLE_H = 6.5;
-const SPACING = 30, REACH = 24, MAX_GAP = 46;
+const WIRE_Y = 5.6, SPAN_Y = 5.95, POLE_H = 6.5;
+// (Real spans are nearer 30 m; at that, every street was a cage of lines. Half as many still reads as a tram street.)
+const SPACING = 62, REACH = 24, MAX_GAP = 86, SHORTEST = 90;
 
+/** Wire as the eye sees it: a line is always a pixel wide, so it is drawn fainter with distance instead of thinner, and is gone by `far` metres */
+export function fineWire(color, near, from, far) {
+  const m = new THREE.LineBasicNodeMaterial({ color, transparent: true, depthWrite: false });
+  const d = length(positionWorld.sub(cameraPosition));
+  m.opacityNode = float(near).mul(float(1).sub(smoothstep(from, far, d)).pow(1.6));
+  return m;
+}
 function grid(cell) {
   const m = new Map();
   return {
@@ -142,7 +151,6 @@ export function buildTramWires(group, ways) {
     supports.add(Math.min(A.x, B.x) - 1, Math.min(A.z, B.z) - 1, Math.max(A.x, B.x) + 1, Math.max(A.z, B.z) + 1, s);
     line(A.x, SPAN_Y, A.z, x, SPAN_Y - 0.25, z);
     line(x, SPAN_Y - 0.25, z, B.x, SPAN_Y, B.z);
-    line(x, SPAN_Y - 0.25, z, x, WIRE_Y, z); // (the dropper)
     stats.supports++;
     return { x, z };
   }
@@ -158,7 +166,7 @@ export function buildTramWires(group, ways) {
     stats.spans++;
   }
   for (const run of [...runs].sort((a, b) => b.len - a.len)) {
-    if (run.len < 25) continue; // (crossover and depot stubs)
+    if (run.len < SHORTEST) continue; // (crossovers, turning curves at junctions, depot stubs: a knot of wire over every corner)
     const P = run.pts, cum = [0];
     for (let i = 1; i < P.length; i++) cum.push(cum[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
     const at = (s) => {
@@ -177,14 +185,14 @@ export function buildTramWires(group, ways) {
       if (s >= run.len - 0.01) break;
       // the next one: nearer where the track bends
       let step = SPACING;
-      for (let d = 6; d < step; d += 3) { const e = at(s + d); if (e.dx * p.dx + e.dz * p.dz < 0.95) { step = Math.max(11, d); break; } }
+      for (let d = 6; d < step; d += 3) { const e = at(s + d); if (e.dx * p.dx + e.dz * p.dz < 0.9) { step = Math.max(20, d); break; } }
       s = run.len - s - step < 10 ? run.len : s + step;
     }
   }
 
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(wires, 3));
-  const mesh = new THREE.LineSegments(geo, new THREE.LineBasicNodeMaterial({ color: 0x1d1f22 }));
+  const mesh = new THREE.LineSegments(geo, fineWire(0x33373c, 0.62, 25, 120));
   mesh.name = 'TramWires';
   group.add(mesh);
   if (poles.length) {

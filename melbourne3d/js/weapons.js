@@ -29,7 +29,9 @@ const olive = { color: 0x4a5a3a, roughness: 0.6, metalness: 0.3 };
 const wood = { color: 0x5a3820, roughness: 0.55, metalness: 0 };
 const brass = { color: 0xb08a3c, roughness: 0.35, metalness: 0.9 };
 const glass = { color: 0x2a4a7a, roughness: 0.05, metalness: 0.9 };
-const MATS = { metal, dark, grip, olive, wood, brass, glass };
+const steel = { color: 0x8d9298, roughness: 0.32, metalness: 0.9 };
+const pink = { color: 0xff3f8a, roughness: 0.6, metalness: 0 };
+const MATS = { metal, dark, grip, olive, wood, brass, glass, steel, pink };
 // a part: ['b', w, h, d, x, y, z, mat, tilt] (a box with bevelled edges; tilt about x, radians) or ['c', radius, length, x, y, z, mat] (a cylinder along z)
 const B = (w, h, d, x, y, z, m = 'metal', tilt = 0) => ['b', w, h, d, x, y, z, m, tilt];
 const C = (r, len, x, y, z, m = 'metal') => ['c', r, len, x, y, z, m];
@@ -70,7 +72,13 @@ export const WEAPONS = [
     parts: [C(0.052, 0.86, 0, 0.12, 0.08, 'olive'), C(0.066, 0.12, 0, 0.12, -0.42, 'dark'), C(0.058, 0.05, 0, 0.12, -0.33, 'olive'), C(0.058, 0.06, 0, 0.12, 0.5, 'dark'), C(0.045, 0.12, 0, 0.12, 0.58, 'olive'), C(0.022, 0.06, 0, 0.12, 0.66, 'brass'),
       B(0.03, 0.1, 0.04, 0, -0.03, 0, 'grip', 0.2), B(0.03, 0.1, 0.04, 0, -0.03, 0.28, 'grip'), B(0.04, 0.03, 0.12, 0, 0.055, 0.02, 'dark'), B(0.04, 0.03, 0.06, 0, 0.055, 0.28, 'dark'), B(0.024, 0.07, 0.14, 0.05, 0.19, 0.12, 'dark'), C(0.02, 0.15, 0.05, 0.215, 0.12)] },
   { id: 'fists', slot: 7, name: 'Fists', melee: true, mag: Infinity, rate: 0.38, reload: 0, range: 1.9, pellets: 1, spread: 0, dmg: 24, auto: false, sound: 'punch', bloom: { inc: 0, max: 0 }, aimMod: 1,
-    muzzle: 0, support: 0, hand: { fwd: 0, down: 0 }, twoHanded: false, npc: null, parts: [] }
+    muzzle: 0, support: 0, hand: { fwd: 0, down: 0 }, twoHanded: false, npc: null, parts: [] },
+  // the zoo's tranquilliser rifle (js/zoo-escape.js): a dart you can see fly, a puff of gas and no bang; whoever it hits goes to sleep
+  { id: 'dart', slot: 8, name: 'Tranquilliser Rifle', mag: 3, rate: 0.9, reload: 1.7, range: 110, pellets: 1, spread: 0.009, move: 0.015, dmg: 60, auto: false, dart: true, sound: 'dart', bloom: { inc: 0, max: 0 }, aimMod: 0.1, recoil: { up: 0.012, side: 0.002, hold: 99 }, zoom: 30, adsSpeed: 2.2,
+    muzzle: 0.67, support: 0.32, hand: { fwd: 0.06, down: 0.03 }, hold: { f: 0.36, s: -0.11, u: -0.1 }, twoHanded: true, npc: null,
+    parts: [B(0.042, 0.048, 0.5, 0, 0.03, 0.2, 'wood'), B(0.038, 0.06, 0.12, 0, 0.018, -0.1, 'wood', 0.22), B(0.036, 0.105, 0.2, 0, -0.008, -0.24, 'wood', 0.08), B(0.04, 0.112, 0.018, 0, -0.012, -0.35, 'grip'), C(0.018, 0.22, 0, 0.066, 0.06), C(0.0125, 0.44, 0, 0.068, 0.4, 'steel'), C(0.02, 0.06, 0, 0.068, 0.635, 'dark'),
+      C(0.02, 0.26, 0, 0.022, 0.42, 'steel'), C(0.0225, 0.02, 0, 0.022, 0.54, 'brass'), B(0.03, 0.09, 0.04, 0, -0.035, -0.03, 'wood', 0.32), B(0.008, 0.005, 0.055, 0, -0.012, 0.035), B(0.05, 0.012, 0.012, -0.03, 0.07, -0.02, 'steel'), C(0.007, 0.07, 0.026, 0.05, 0.16, 'pink'), C(0.007, 0.07, 0.026, 0.066, 0.16, 'pink'),
+      C(0.015, 0.2, 0, 0.118, 0.07, 'dark'), C(0.021, 0.06, 0, 0.118, 0.19, 'dark'), C(0.018, 0.004, 0, 0.118, 0.222, 'glass'), B(0.016, 0.03, 0.016, 0, 0.096, 0.02), B(0.016, 0.03, 0.016, 0, 0.096, 0.13)] }
 ];
 export const WEAPON_BY_ID = Object.fromEntries(WEAPONS.map((w) => [w.id, w]));
 

@@ -2,7 +2,7 @@
 // toolbar), else by the GPU (phones and integrated laptop GPUs: Low, see detectGpu). Changing it reloads the page. The frame-rate governor (main.js) keeps it playable
 // on weaker GPUs; Low and Medium are there to pick when it isn't enough.
 //
-//   low:    1 px per CSS px, no antialiasing, no screen-space reflections, bloom or grade pass (direct render with
+//   low:    1 px per CSS px, 4x edge smoothing (MSAA; not on phones), no screen-space reflections, bloom or grade pass (direct render with
 //           tone mapping), no sun shadows, short draw distance, simpler trees sooner, 100 cars and 190 people
 //   medium: up to 1.5x, bloom and grade but no reflections, 1024 px shadow cascades, 130 cars and 240 people
 //   high:   up to 2x device pixels, Slop New York's full pipeline
@@ -64,16 +64,16 @@ export const LITE = QUALITY === 'low' && (!!picked.lite || (typeof location !== 
 
 const SETTINGS = {
   low: {
-    pixelRatio: 1.0, minPixelRatio: 0.75, antialias: false, postFX: 'none', shadows: false, shadowTile: 0,
-    cameraFar: 3500, fogScale: 2.2, cars: 100, buses: 5, peds: 190, treeLod: 0.45, treeDist: 0.35, cullScale: 0.5, viewDist: 1500
+    pixelRatio: 1.0, minPixelRatio: 0.75, antialias: true, postFX: 'none', shadows: false, shadowTile: 0,
+    cameraFar: 3500, fogScale: 2.6, cars: 100, buses: 5, peds: 190, treeLod: 0.45, treeDist: 0.35, cullScale: 0.5, viewDist: 1500
   },
   medium: {
-    pixelRatio: 1.5, minPixelRatio: 0.75, antialias: false, postFX: 'bloom', shadows: true, shadowTile: 1024,
-    cameraFar: 12000, fogScale: 1.3, cars: 130, buses: 8, peds: 240, treeLod: 0.75, treeDist: 0.65, cullScale: 0.8, viewDist: 2500
+    pixelRatio: 1.5, minPixelRatio: 0.75, antialias: true, postFX: 'bloom', shadows: true, shadowTile: 1024,
+    cameraFar: 12000, fogScale: 1.7, cars: 130, buses: 8, peds: 240, treeLod: 0.75, treeDist: 0.65, cullScale: 0.8, viewDist: 2500
   },
   high: {
     pixelRatio: 2.0, minPixelRatio: 0.75, antialias: true, postFX: 'full', shadows: true, shadowTile: 2048,
-    cameraFar: 60000, fogScale: 1.0, cars: 200, buses: 12, peds: 340, treeLod: 1.0, treeDist: 1.0, cullScale: 1.0, viewDist: Infinity
+    cameraFar: 60000, fogScale: 1.4, cars: 200, buses: 12, peds: 340, treeLod: 1.0, treeDist: 1.0, cullScale: 1.0, viewDist: Infinity
   }
 };
 // Phone profile (IS_MOBILE with Medium or High picked by hand or remembered): High at desktop settings froze phones at
@@ -85,7 +85,7 @@ const PHONE = {
   high: { viewDist: 2500, cameraFar: 3000, cars: 120, buses: 7, peds: 204, shadowTile: 1024, antialias: false, postScale: 0.75 }
 };
 const LITE_OVERRIDES = { viewDist: 1200, cullScale: 0.4, treeDist: 0.3 };
-export const Q = { ...SETTINGS[QUALITY], postScale: 1, density: 1, shadowReach: 1, ...(IS_MOBILE ? PHONE[QUALITY] : {}), ...(LITE ? LITE_OVERRIDES : {}) }; // density: live traffic/pedestrian multiplier (frame-rate governor)
+export const Q = { ...SETTINGS[QUALITY], postScale: 1, density: 1, shadowReach: 1, ...(IS_MOBILE ? { antialias: false, ...PHONE[QUALITY] } : {}), ...(LITE ? LITE_OVERRIDES : {}) }; // density: live traffic/pedestrian multiplier (frame-rate governor)
 // Phones: bloom (a 5-level blur chain plus the grade pass) is opt-in with ?bloom; without it a phone on Medium renders
 // straight to the screen with tone mapping, like Low. (The post pass itself can't be timed under swiftshader.)
 const PHONE_BLOOM = typeof location !== 'undefined' && new URLSearchParams(location.search).has('bloom');

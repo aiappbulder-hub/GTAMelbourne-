@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { pass, mrt, output, velocity, normalView, positionView, metalness, roughness, vec2, vec4, smoothstep } from 'three/tsl';
 import { ssr } from 'three/addons/tsl/display/SSRNode.js';
+import { installFilmLook, setFilmLook } from './film-look.js';
 import { createPostProcessing, createScreenEffects, hvMix } from './post-processing.js';
 import { ClusteredLighting } from 'three/addons/lighting/ClusteredLighting.js';
 import { getLocationLabel, isTypingInField, ROADS, NYC_LANDMARKS, TELEPORT_LOCATIONS } from './city-config.js';
@@ -126,6 +127,7 @@ async function initApp() {
   renderer.setPixelRatio(pixelRatio);
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.shadowMap.enabled = Q.shadows;
+  installFilmLook(renderer);
   console.info(`[quality] ${QUALITY}${LITE ? '-lite' : ''} (${QUALITY_SOURCE}${GPU_NAME ? `: ${GPU_NAME}` : ''})`);
   renderer.lighting = new ClusteredLighting(256, 32, 28, 48);
   container.appendChild(renderer.domElement);
@@ -361,7 +363,7 @@ async function initApp() {
   if (Q.postFX === 'none') {
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.0;
-    colorGrade = { applyPreset() {} };
+    colorGrade = { applyPreset: setFilmLook };
     renderPipeline = { render: () => renderer.render(scene, cameraSystem.camera) };
   } else if (Q.postFX === 'bloom') {
     const scenePass = pass(scene, cameraSystem.camera);
@@ -504,7 +506,7 @@ async function initApp() {
     pixelRatio = Q.pixelRatio; renderer.setPixelRatio(pixelRatio);
     if (next === 'low') {
       renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
-      colorGrade = { applyPreset() {} };
+      colorGrade = { applyPreset: setFilmLook };
       renderPipeline = { render: () => renderer.render(scene, cameraSystem.camera) };
     }
     const lbl = document.getElementById('quality-label');
@@ -528,7 +530,7 @@ async function initApp() {
         if (Q.postFX === 'none') return;
         baseFx.pipeline = renderPipeline; baseFx.grade = colorGrade; baseFx.tm = renderer.toneMapping; baseFx.exposure = renderer.toneMappingExposure;
         renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
-        colorGrade = { applyPreset() {} };
+        colorGrade = { applyPreset: setFilmLook };
         renderPipeline = { render: () => renderer.render(scene, cameraSystem.camera) };
         if (Q.postFX === 'full') scene.traverse((o) => {
           const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];

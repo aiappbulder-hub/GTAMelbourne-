@@ -2,7 +2,7 @@
 // side story (the format is at the top of js/missions.js), with one kind of step of its own:
 //   step.roo: { route, speed, hits, flee, label }   the kangaroo is loose along ROO_ROUTES[route] (js/kangaroo-rampage.js): it
 //     boxes and kicks whoever it reaches, jumps on cars (they burn after a few) and goes for the player on foot. `hits` darts end
-//     the step: it bolts along ROO_ROUTES[flee], or, without a flee, goes to sleep. Any gun fires Kirra's darts at it.
+//     the step: it bolts along ROO_ROUTES[flee], or, without a flee, goes to sleep. Kirra hands over the zoo's tranquilliser rifle (js/weapons.js 'dart'); nothing else stops him.
 //   step.rooStay: true   it stays where it is (asleep) while people talk
 import { ZOO_PLACES } from './zoo-plan.js';
 
@@ -33,12 +33,12 @@ export const ZOO_JOBS = [{
     [K, 'Kev is a problem. A kid called him a big rabbit. He stared at that kid for an hour. Then he kicked a hole in the fence.', 'talk_angry'],
     ['You', 'Can he do that?'],
     [K, 'He can do that to a car. He is heading for the city and he is hitting everybody he meets.', 'talk_nervous'],
-    [K, 'I have put my darts in your guns. Do not ask how. It takes a few. The first one just makes him angrier.'],
+    [K, 'Take the dart rifle. It is loaded. It takes a few. The first one just makes him angrier.'],
     ['You', 'What do I do if he comes at me?'],
     [K, 'When he rears back, move. If he hugs you, that is not a hug.']],
   outro: [K, 'Free zoo for life. You, a guest, and nobody who says the word rabbit.'],
   steps: [
-    { text: 'See how he got out: the broken fence on the west side, by the kangaroo yard.', at: { place: 'ROO_BREAK' }, r: 12,
+    { give: 'dart', text: 'See how he got out: the broken fence on the west side, by the kangaroo yard.', at: { place: 'ROO_BREAK' }, r: 12,
       lines: [[2, K, 'Left along the fence. Follow the screaming. That is mostly the baboons.']],
       say: 'Kirra: "He did not go over it. He went through it. That is a choice."' },
     { text: 'Drive south and follow the damage: Flemington Rd at Elizabeth St.', at: { place: 'ROO_UTE' }, r: 18, car: true,
