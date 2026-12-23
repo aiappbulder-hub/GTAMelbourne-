@@ -364,7 +364,7 @@ export function createWestgateScene({ scene, cast, cameraSystem, freeways, highw
     }
     if (sh.cloud && t < 0.9 && (puffT -= dt) <= 0) { puffT = 0.09; puff(-0.05, 1.42, 0.25, 0.5, 0.02, 0.0, 1.25); } // (it reaches the passenger)
     if (sh.show) { show = smooth((t - 0.2) / 0.5) * (1 - smooth((t - 3) / 0.6)); hand.lerp(new THREE.Vector3(-0.5, 1.33, 0.34), show); }
-    const R0 = 1.15; // the throw: s into the line he lets go
+    const R0 = 1.3; // the throw: s into the line he lets go
     if (sh.shot === 'throw') {
       const back = smooth(t / 0.45), out = smooth((t - 0.6) / 0.55), home = smooth((t - 2.2) / 0.8);
       show = back * (1 - out); outside0 = out * (1 - home);
