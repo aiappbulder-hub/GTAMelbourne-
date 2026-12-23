@@ -327,9 +327,13 @@ export function createRampage({ scene, controllerManager: cm, trafficSystem, get
       if (mode === 'wait' && distance() < ease) to('run');
     } else if (mode === 'smash') { // up on to a car, and off the other side
       const c = prey, d = c ? Math.hypot(c.x - pos.x, c.z - pos.z) : 0;
-      if (!c || modeT > 3.5 || (passed.get(c) ?? -99) > preyAt || c.driven) { prey = null; backToRun(); return; }
+      if (!c || modeT > 5 || (passed.get(c) ?? -99) > preyAt || c.driven) { prey = null; backToRun(); return; }
       hopAt(Math.max(6, Math.min(16 * pace(), (c.speed || 0) + d * 3))); // (faster than the car it is after)
-      if (d < 0.5) { if (lift < 0.6) lift = Math.max(lift, 0.9); } else if (!stepTo(c.x + Math.sin(c.yaw) * (c.speed || 0) * 0.15, c.z + Math.cos(c.yaw) * (c.speed || 0) * 0.15, v, dt)) { prey = null; backToRun(); }
+      if (d < 4.5) { // the leap: once he is this close he comes down on it, whatever it does
+        const go = Math.min(d, ((c.speed || 0) + 9) * dt);
+        if (d > 0.05) { turnTo(c.x, c.z, dt, 14); pos.x += (c.x - pos.x) / d * go; pos.z += (c.z - pos.z) / d * go; }
+        if (d < 2.6) lift = Math.max(lift, 0.95);
+      } else if (!stepTo(c.x + Math.sin(c.yaw) * (c.speed || 0) * 0.15, c.z + Math.cos(c.yaw) * (c.speed || 0) * 0.15, v, dt)) { prey = null; backToRun(); }
     } else if (mode === 'chase') {
       const p = victim;
       if (!p || p.dead || !p.placed || modeT > CONFIG.chaseFor) { backToRun(); return; }
