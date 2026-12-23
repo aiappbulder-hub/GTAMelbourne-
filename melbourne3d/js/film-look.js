@@ -5,19 +5,19 @@
 import * as THREE from 'three/webgpu';
 import { Fn, uniform, vec2, vec3, float, dot, mix, smoothstep, screenUV, screenCoordinate, fract, sin, time, floor, clamp, pow, max, acesFilmicToneMapping } from 'three/tsl';
 
-//            saturation, shade opened, black lift, tint of the lights, tint of the shade
+//            saturation, shade opened, black lift, tint of the lights, tint of the shade, exposure
 const LOOK = {
-  golden:   [0.80, 0.86, 0.0060, [1.045, 1.000, 0.910], [0.985, 1.000, 1.030]],
-  midday:   [0.80, 0.88, 0.0055, [1.025, 1.005, 0.940], [0.985, 1.000, 1.025]],
-  twilight: [0.82, 0.86, 0.0050, [1.030, 0.995, 0.940], [0.970, 1.000, 1.050]],
-  midnight: [0.80, 0.82, 0.0042, [1.040, 1.000, 0.910], [0.960, 1.000, 1.060]]
+  golden:   [0.80, 0.86, 0.0060, [1.045, 1.000, 0.910], [0.985, 1.000, 1.030], 0.94],
+  midday:   [0.80, 0.88, 0.0055, [1.025, 1.005, 0.940], [0.985, 1.000, 1.025], 0.66],
+  twilight: [0.82, 0.86, 0.0050, [1.030, 0.995, 0.940], [0.970, 1.000, 1.050], 1.0],
+  midnight: [0.80, 0.78, 0.0042, [1.040, 1.000, 0.910], [0.960, 1.000, 1.060], 1.08]
 };
 const uSat = uniform(1), uOpen = uniform(1), uLift = uniform(0), uHi = uniform(new THREE.Vector3(1, 1, 1)), uLo = uniform(new THREE.Vector3(1, 1, 1));
-const uEdge = uniform(0.2), uGrain = uniform(0.028);
+const uExp = uniform(1), uEdge = uniform(0.2), uGrain = uniform(0.028);
 const RAW = typeof location !== 'undefined' && new URLSearchParams(location.search).has('rawlook');
 
 const streetToneMapping = Fn(([color, exposure]) => {
-  const c = clamp(acesFilmicToneMapping(color, exposure), 0, 1).toVar();
+  const c = clamp(acesFilmicToneMapping(color, exposure.mul(uExp)), 0, 1).toVar();
   const l = max(dot(c, vec3(0.2126, 0.7152, 0.0722)), 0.0001).toVar();
   // shade opens up (RGB scaled together, so no hue shift) and the top end stays where it was
   c.mulAssign(pow(l, uOpen.sub(1)).min(2.2));
@@ -35,8 +35,8 @@ const streetToneMapping = Fn(([color, exposure]) => {
 });
 
 export function setFilmLook(id) {
-  const [sat, open, lift, hi, lo] = LOOK[id] || LOOK.golden;
-  uSat.value = sat; uOpen.value = open; uLift.value = lift; uHi.value.set(...hi); uLo.value.set(...lo);
+  const [sat, open, lift, hi, lo, ev] = LOOK[id] || LOOK.golden;
+  uExp.value = ev; uSat.value = sat; uOpen.value = open; uLift.value = lift; uHi.value.set(...hi); uLo.value.set(...lo);
 }
 /** Put it in the renderer's tone-mapping slot: ACESFilmicToneMapping means this from now on */
 export function installFilmLook(renderer) {
