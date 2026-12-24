@@ -69,7 +69,7 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
   const bSkip = button(bar, 'Skip drive', () => skip());
   let fast = false;
 
-  let on = false, film = true, token = 0;
+  let on = false, film = true, token = 0, wedged = 0, backing = 0;
   let path = null; // [{ x, z, v, h }]
   let at = 0, key = '', off = 0, offWant = 0, stuck = 0, waitT = 0, passT = 0, held = 0, finalLeg = false, t = 0, gps = null, widths = null;
 
@@ -143,6 +143,19 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
       const s = i % 10 ? null : gps.snap(P[i].x, P[i].z);
       Q[i].cruise = s ? (s.link.w >= 13 ? 23 : s.link.w >= 9 ? 18 : 14) : Q[i - 1]?.cruise || 16;
       Q[i].v = clamp(Math.sqrt(LAT_G * (fast ? FAST.latG : 1) / Math.max(turn, 1e-4)), 5, Q[i].cruise * (fast ? FAST.cruise : 1));
+    }
+    // stepping on it, a corner taken wide must not end against a building: where the line runs into one (half a car and a
+    // bit to spare), it moves over, and the car comes to it slowly
+    if (fast) {
+      const walled = (x, z) => { const g = terrainHeight(x, z); return (cm.nearColliders?.(x, z, 4) || []).some((b) => !(b.minY > g + 2) && !(b.maxY < g + 0.5) && [[0, 0], [1.5, 0], [-1.5, 0], [0, 1.5], [0, -1.5]].some(([a, c]) => x + a > b.minX && x + a < b.maxX && z + c > b.minZ && z + c < b.maxZ && (!b.polygon || polygonContains(b.polygon, x + a, z + c)))); };
+      const move = Q.map((q) => {
+        if (!walled(q.x, q.z)) return 0;
+        for (let d = 0.7; d <= 4.2; d += 0.7) for (const e of [d, -d]) if (!walled(q.x + Math.cos(q.h) * e, q.z - Math.sin(q.h) * e)) return e;
+        return 0;
+      });
+      // (eased in and out over a dozen metres either side)
+      const eased = move.map((_, i) => { let m = 0; for (let k = -6; k <= 6; k++) { const v = (move[i + k] || 0) * (1 - Math.abs(k) / 7); if (Math.abs(v) > Math.abs(m)) m = v; } return m; });
+      Q.forEach((q, i) => { if (!eased[i]) return; q.x += Math.cos(q.h) * eased[i]; q.z -= Math.sin(q.h) * eased[i]; q.v = Math.min(q.v, 9); });
     }
     Q[Q.length - 1].v = 3;
     for (let i = Q.length - 2; i >= 0; i--) Q[i].v = Math.min(Q[i].v, Math.sqrt(Q[i + 1].v ** 2 + 2 * BRAKE * (fast ? FAST.brake : 1) * STEP));
@@ -342,6 +355,10 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
     K.up = K.nitro = K.sprint = false;
     // stepping on it: nitrous down a clear straight
     if (fast && !brake && want - v > 7 && Math.abs(a) < 0.1 && !off && here.gap > 55 && walkers === Infinity) K.nitro = true;
+    // stepping on it and nosed into a wall: back out and come at it again, instead of pushing until the film cuts
+    const nose = (d) => solidAt(c.position.x + Math.sin(c.heading) * d, c.position.z + Math.cos(c.heading) * d, 0.3);
+    if (backing > 0) { backing -= dt; K.forward = false; K.backward = 0.7; K.left = steer < -0.01 ? -steer : false; K.right = steer > 0.01 ? steer : false; off = offWant = 0; }
+    else { wedged = fast && v < 2 && want > 1.5 && nose(2.6) ? wedged + dt : 0; if (wedged > 0.6) { wedged = 0; backing = 1.3; } }
     K.auto = true; // (js/highvale-handling.js: the drive keeps the handling it was tuned on)
 
     // stuck (wedged, spun round, or a jam that never clears): on along the way in a cut of the film
