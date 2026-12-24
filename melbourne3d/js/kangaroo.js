@@ -511,7 +511,7 @@ function hopPose(p, g) {
     tp = lerp(offPitch, 0, smooth(u / 0.85)) + tuck * 0.25;
     y = lerp(-0.04, -0.1, u);
     lean = 0.62 + 0.14 * s - 0.1 * tuck;
-    arc = 4 * u * (1 - u) * (9.81 * g.air * g.air / 8) * lerp(0.75, 0.9, s);
+    arc = 4 * u * (1 - u) * (9.81 * g.air * g.air / 8) * lerp(0.75, 0.9, s) * g.bound;
     tail = lerp(0.1, 0.1, u) - 0.22 * Math.sin(u * Math.PI * 2);
   }
   set(p, {
@@ -526,7 +526,7 @@ function hopPose(p, g) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-export function createKangaroo({ scene, scale = 1 } = {}) {
+export function createKangaroo({ scene, scale = 1, bound = 1 } = {}) {
   const geometry = buildKangarooGeometry();
   const material = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.86, metalness: 0 });
   const bones = BONES.map(([name]) => { const b = new THREE.Bone(); b.name = name; return b; });
@@ -568,7 +568,7 @@ export function createKangaroo({ scene, scale = 1 } = {}) {
   let state = 'idle', t = 0, clock = Math.random() * 20, fade = 1, fadeTime = 0.2, opts = {}, mem = {};
   let blinkIn = 2, blink = 0;
   const hooks = { onLand: null, onStrike: null };
-  const gait = { v: 0, target: 0, stance: true, travel: 0, sweep: 0.55, airT: 0, air: 0.3, liftZ: 0, hops: 0, move: false };
+  const gait = { v: 0, target: 0, stance: true, travel: 0, sweep: 0.55, airT: 0, air: 0.3, liftZ: 0, hops: 0, move: false, bound };
   const pos = group.position;
 
   function setState(name, o = {}) {

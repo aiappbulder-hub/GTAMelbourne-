@@ -940,6 +940,11 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
   // the routes a job's lead can take: the ones found along the streets (js/story/routes.js) and the short ones written here
   // The kangaroo loose in the city (js/kangaroo-rampage.js), for a step with `roo` (js/zoo-escape.js): made when first wanted
   let roo = null, rooHits = 0, rooAt = -99, rooFlat = 0;
+  // over Big Kev's head in the chase, instead of a beam (which hid him): a small arrow, bobbing
+  const rooArrow = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.6, 4).rotateX(Math.PI), new THREE.MeshBasicNodeMaterial({ color: 0xff2a2a }));
+  rooArrow.visible = false;
+  scene.add(rooArrow);
+  const onScreen = (q) => { const c = cameraSystem?.camera; if (!c) return false; _pv.set(q.x, q.y + 2, q.z).project(c); return _pv.z < 1 && Math.abs(_pv.x) < 0.9 && Math.abs(_pv.y) < 0.9; };
   function rooStart(m, r) {
     if (!roo) {
       roo = createRampage({ scene, controllerManager, trafficSystem: traffic, getAudio: () => window.__city?.audio });
@@ -957,7 +962,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
       const q = roo.position, far = pts.findIndex(([x, z], i) => i && Math.hypot(x - q.x, z - q.z) < Math.hypot(x - pts[i - 1][0], z - pts[i - 1][1]));
       pts = [[q.x, q.z], ...pts.slice(Math.max(0, far))];
     }
-    roo.start({ pts, speed: r.speed, ...(r.chase ? { ease: 220 } : {}) });
+    roo.start({ pts, speed: r.speed, chase: !!r.chase });
     if (!r.chase) gameplay?.equip?.('dart');
   }
   /** The first leg of the chase: along the streets from the zoo to the top of Elizabeth Street, 30 m ahead of the ute */
@@ -1343,6 +1348,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     bigT = secs;
   }
   function sub(text, secs = 4) {
+    text = String(text).replace(/^([\w ]+): "(.*)"$/, '$1: $2'); // (no quote marks round a said line)
     if (cut) return; // (never over a cut scene's own lines)
     elSub.textContent = text;
     subT = secs;
@@ -1670,6 +1676,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     if (s.ride) m.rider = null;
     if (s.roo?.chase && gameplay?.setPassenger) gameplay.setPassenger(STORY_CAST.Kirra, 'strainger');
     for (const t of targetMarkers) t.visible = false;
+    rooArrow.visible = false;
     if (s.lead) {
       const L = s.lead;
       if (!leader.active || m.leadId !== L.id) {
@@ -1804,6 +1811,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     elTimer.hidden = true;
     goalMarker.visible = false;
     for (const t of targetMarkers) t.visible = false;
+    rooArrow.visible = false;
     if (mapSystem) mapSystem.waypoint = null;
     const n = MISSIONS.indexOf(def) + 1, rew = `+$${def.reward.toLocaleString('en-AU')}`;
     if (n === MISSIONS.length && save.progress >= MISSIONS.length) {
@@ -1828,6 +1836,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     elTimer.hidden = true;
     goalMarker.visible = false;
     for (const t of targetMarkers) t.visible = false;
+    rooArrow.visible = false;
     if (mapSystem) mapSystem.waypoint = null;
     big('MISSION FAILED', '#e5383b', 3, 'Nothing is lost: walk back into the pink marker to try again');
     sub(why, 5);
@@ -1857,6 +1866,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     elTimer.hidden = true;
     goalMarker.visible = false;
     for (const t of targetMarkers) t.visible = false;
+    rooArrow.visible = false;
     if (mapSystem) mapSystem.waypoint = null;
     big('MISSION SKIPPED', '#ffd23f', 3, `Job ${i + 1} of ${MISSIONS.length} \u00B7 +$${pay.toLocaleString('en-AU')}`);
     const nxt = MISSIONS[i + 1];
@@ -1974,6 +1984,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     else if (mission && targetMarkers.some((t) => t.visible)) {
       const t = targetMarkers.filter((q) => q.visible).sort((a, b) => Math.hypot(a.position.x - p.x, a.position.z - p.z) - Math.hypot(b.position.x - p.x, b.position.z - p.z))[0];
       point(t.position, '#ff2a2a');
+    } else if (mission && rooArrow.visible && !onScreen(roo.position)) point(roo.position, '#ff2a2a');
     } else if (!mission && startMarker.visible) point(startMarker.position, '#ff3d9a');
     else point(null);
 
@@ -2154,6 +2165,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
       elObjective.textContent = m.clear > 0 ? `${s.text} Clear: ${m.clear.toFixed(1)} / ${s.evade.hold} s` : `${s.text} (${Math.round(d)} m)`;
       if (m.clear >= s.evade.hold) {
         for (const t of targetMarkers) t.visible = false;
+    rooArrow.visible = false;
         pursuer.stop();
         if (s.say) sub(s.say, 5);
         return nextStep();
@@ -2166,7 +2178,9 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     if (s.ride) return stepRide(m, s, dt);
     if (s.roo?.chase && roo?.active) {
       const q = roo.position, d = roo.distance();
-      placeMarker(targetMarkers[0], q, 0.3); // (a thin beam: he has to be seen)
+      targetMarkers[0].visible = false;
+      rooArrow.visible = true;
+      rooArrow.position.set(q.x, q.y + 3.7 + Math.sin(m.stepT * 4) * 0.15, q.z);
       if (mapSystem) mapSystem.waypoint = { x: q.x, z: q.z, name: 'Big Kev' };
       if (d > CHASE.lose) m.lost += dt; else m.lost = Math.max(0, m.lost - dt);
       if (d > CHASE.warn && !m.warned) { m.warned = true; const t = 'You are losing him. Foot down, or we start again.'; sub(`Kirra: ${t}`, 4); chainSay('Kirra', t); }
