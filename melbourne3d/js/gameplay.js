@@ -894,8 +894,9 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
       // in: into the seat, turning to face the front, sitting down; the door let go of
       reportTheft(s);
       const t0 = s.jack ? T.back : T.pull, k = smooth((t - t0) / (T.sink - t0));
-      x = lerp(stand.x, seat.x, k);
-      z = lerp(stand.z, seat.z, k);
+      const km = smooth(((t - t0) / (T.sink - t0) - 0.35) / 0.65); // (down into the sitting pose beside the door first, then across: never standing in the body)
+      x = lerp(stand.x, seat.x, km);
+      z = lerp(stand.z, seat.z, km);
       heading = lerpAngle(face, c.h, k);
       anim = 'sit';
       inside = true;
@@ -2311,7 +2312,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
         cast?.setPlayerPose(null);
       } else {
         const k = smooth((so.t - 0.15) / (STEP_OUT_TIME - 0.15));
-        cast?.setPlayerPose({ x: lerp(so.seat.x, so.door.x, k), y: person.position.y, z: lerp(so.seat.z, so.door.z, k), heading: so.h, anim: k < 0.35 ? 'sit' : 'idle' });
+        cast?.setPlayerPose({ x: lerp(so.seat.x, so.door.x, k), y: person.position.y, z: lerp(so.seat.z, so.door.z, k), heading: so.h, anim: k < 0.7 ? 'sit' : 'idle' }); // (up only once clear of the body)
       }
     }
     carjack.step(dt);

@@ -1047,6 +1047,8 @@ async function initApp() {
     const own = controllerManager.entities.car;
     if (own && own.mesh && own.mesh.visible && Math.abs(own.position.x - x) < r && Math.abs(own.position.z - z) < r) boxes.push({ x: own.position.x, z: own.position.z, yaw: own.heading, halfL: 2.25, halfW: 0.92 });
     for (const b of wanted.boxes()) if (Math.abs(b.x - x) < r + 3 && Math.abs(b.z - z) < r + 3) boxes.push({ x: b.x, z: b.z, yaw: b.yaw, halfL: b.halfL, halfW: b.halfW });
+    // the cars left standing for the player (a job's car at the kerb) and the mission's own cars: story walkers and cut scene places keep out of them too (js/staging.js)
+    for (const b of [...(gameplay.sportsBoxes?.() || []), ...(missionSystem?.carBoxes?.() || [])]) if (Math.abs(b.x - x) < r + 3 && Math.abs(b.z - z) < r + 3) boxes.push(b);
     return boxes;
   });
   wanted?.setExtraCars?.((x, z) => [...(tramSystem ? tramSystem.footprints(x, z, 16) : []), ...(gameplay?.sportsBoxes?.() || [])]);
