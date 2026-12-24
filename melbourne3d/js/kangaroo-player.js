@@ -13,7 +13,7 @@ import { STORY_CAST } from './people.js';
 export const CONFIG = {
   scale: 2.3, bound: 2.2, speed: 18, accel: 14, gravity: 20, jump: 8, radius: 1.1,
   roll: { x: 13, z: 262 }, reach: 3.2, // where Kev dozed off
-  wake: { x: 120, z: 400, heading: 0 }, // Birrarung Marr's riverbank, east of Federation Square, facing the Yarra
+  wake: { x: 120, z: 424, heading: 0 }, // Birrarung Marr's riverbank, east of Federation Square, facing the Yarra
   darts: 5, dartSpeed: 20, dartEvery: 2.6, dartRange: 40, slow: 0.09, dartHit: 1.2,
   rangersAfter: 10, secondAfter: 14, rangers: 3, stopGap: 18, spawnBack: 90,
   kickReach: 6.5, kickEvery: 0.7, kickSpeed: 16, littleGAfter: 20
@@ -387,6 +387,7 @@ body.touch-enabled .roo-kick{display:block}
       localStorage.setItem(HINT_KEY, '1'); say('Kirra (text): Whatever you do, do not eat the roll.', 7);
     }
     if (ui && subT > 0 && (subT -= dt) <= 0) { ui.sub.hidden = true; }
+    if (ui) ui.sub.style.bottom = window.__city?.phone?.state === 'ringing' ? '130px' : ''; // (clear of the call card)
     if (hintT > 0 && (hintT -= dt) <= 0 && window.__city?.phone?.from === 'Little G') window.__city.phone.end();
     stepPuff(dt);
     stepCars(dt);
