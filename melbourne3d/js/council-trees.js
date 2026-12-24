@@ -1,6 +1,7 @@
 // The City of Melbourne's surveyed trees (js/council-trees.bin.gz, tools/melbourne/build-council-trees.py; CC BY 4.0),
 // filtered with the game's own geometry: nothing on a roadway or tram track, in the water or inside a building.
 import { blockAt } from './city-config.js';
+import { inWater } from './melbourne-config.js';
 
 export const SHAPES = ['plane', 'elm', 'redgum', 'lemongum', 'fig', 'sheoak', 'wattle', 'palm', 'broadleaf', 'conifer'];
 // the nearest of the detailed species (js/trees.js: 0 plane, 1 honey locust, 2 elm, 3 eucalypt, 4 palm, 5 oak)
@@ -30,9 +31,24 @@ async function load() {
 
 const SURVEY = await load();
 
+// The game's streets are wider than some real ones: a street tree just over the kerb steps back onto the footpath
+function toKerb(t) {
+  if (blockAt(t.x, t.z)) return true;
+  for (let r = 1; r <= 4; r++) {
+    for (let k = 0; k < 8; k++) {
+      const x = t.x + Math.cos(k * 0.7854) * r, z = t.z + Math.sin(k * 0.7854) * r;
+      if (blockAt(x, z) && blockAt(x + Math.cos(k * 0.7854) * 0.6, z + Math.sin(k * 0.7854) * 0.6)) {
+        t.x = x + Math.cos(k * 0.7854) * 0.6; t.z = z + Math.sin(k * 0.7854) * 0.6;
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 // Trees standing clear: `clear(box)` is trees.js' building test, applied to the trunk alone (crowns may overhang a facade)
 export function councilTrees(clear) {
-  return SURVEY.filter((t) => blockAt(t.x, t.z)
+  return SURVEY.filter((t) => !inWater(t.x, t.z) && toKerb(t)
     && clear({ min: { x: t.x - 0.5, y: 0.3, z: t.z - 0.5 }, max: { x: t.x + 0.5, y: 3, z: t.z + 0.5 } }));
 }
 
