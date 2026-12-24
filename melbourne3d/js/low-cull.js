@@ -3,11 +3,13 @@
 // out of the draw list once it is too far to see. ?notidy turns it off.
 import * as THREE from 'three/webgpu';
 
-const SPLIT = /^(TramPoles|ParkHedges|ParkLawnPatches|RailOverpasses-)/, CELL = 400, CAFE_SEE = 220;
+const SPLIT = /^(TramPoles|ParkHedges|ParkLawnPatches|RailOverpasses-|RailYards-|Bridges-)/, CELL = 700;
+// m past which each is left out: cafe furniture, and paint, rails and wear lying flat on a road far off
+const SEE = { CafeProps: 150, ParkHedges: 450, TramPoles: 650, RoadMarkingsChunk: 500, TramRails: 500, RoadWearChunk: 350 };
 
 export function createLowCull({ scene }) {
   if (new URLSearchParams(location.search).has('notidy')) return { update() {} };
-  const done = new WeakSet(), v = new THREE.Vector3(), m4 = new THREE.Matrix4();
+  const done = new WeakSet(), capped = new WeakSet(), v = new THREE.Vector3(), m4 = new THREE.Matrix4();
   const key = (x, z) => Math.floor(x / CELL) + ',' + Math.floor(z / CELL);
   const child = (src, mesh) => {
     for (const k of ['name', 'castShadow', 'receiveShadow', 'renderOrder', 'visible']) mesh[k] = src[k];
@@ -60,37 +62,37 @@ export function createLowCull({ scene }) {
     o.parent.remove(o);
   }
 
-  // each group of cafe furniture gets a distance at which it stops being drawn
-  function capCafe(group) {
-    for (const im of [...group.children]) {
-      if (!im.isInstancedMesh || done.has(im)) continue;
-      done.add(im);
-      im.computeBoundingSphere();
-      const lod = new THREE.LOD();
-      lod.position.copy(im.boundingSphere.center);
-      lod.updateMatrixWorld(true);
-      // (the instances are placed in world space, so the LOD's own offset is taken back out)
-      const hold = new THREE.Group();
-      hold.position.copy(im.boundingSphere.center).negate();
-      group.remove(im); hold.add(im);
-      lod.addLevel(hold, 0);
-      lod.addLevel(new THREE.Object3D(), CAFE_SEE + im.boundingSphere.radius);
-      group.add(lod);
-    }
+  // wrap a mesh so that it leaves the draw list beyond `see` metres
+  function cap(mesh, see) {
+    done.add(mesh);
+    if (mesh.isInstancedMesh) mesh.computeBoundingSphere();
+    else if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere();
+    const sphere = mesh.isInstancedMesh ? mesh.boundingSphere : mesh.geometry.boundingSphere, parent = mesh.parent;
+    mesh.updateMatrixWorld(true);
+    const lod = new THREE.LOD(), hold = new THREE.Group();
+    lod.position.copy(sphere.center).applyMatrix4(mesh.matrix);
+    hold.position.copy(lod.position).negate(); // (the mesh is placed in its parent's space: take the LOD's offset back out)
+    lod.addLevel(hold, 0);
+    lod.addLevel(new THREE.Object3D(), see + sphere.radius);
+    parent.remove(mesh); hold.add(mesh); parent.add(lod);
+    lod.updateMatrixWorld(true);
   }
 
   function tidy() {
-    const found = [], cafes = [];
-    scene.traverse((o) => {
-      if (o.name === 'CafeProps') cafes.push(o);
-      else if (o.isMesh && !done.has(o) && SPLIT.test(o.name)) found.push(o);
-    });
+    const found = [];
+    scene.traverse((o) => { if (o.isMesh && !done.has(o) && SPLIT.test(o.name)) found.push(o); });
     for (const o of found) {
       done.add(o);
       if (!o.parent || Object.values(o.geometry.attributes).some((a) => a.isInstancedBufferAttribute)) continue;
       if (o.isInstancedMesh) splitInstances(o); else splitTriangles(o);
     }
-    for (const g of cafes) capCafe(g);
+    const far = [];
+    scene.traverse((o) => {
+      if (!o.isMesh || capped.has(o)) return;
+      const see = SEE[o.name] ?? (o.parent?.name === 'CafeProps' ? SEE.CafeProps : 0);
+      if (see) far.push([o, see]);
+    });
+    for (const [o, see] of far) { capped.add(o); cap(o, see); }
   }
 
   // (some of these load after the city: look again every few seconds for the first couple of minutes)
