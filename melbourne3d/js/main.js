@@ -288,6 +288,7 @@ async function initApp() {
   } catch { /* Missing or unavailable storage does not prevent playing. */ }
 
   function savePlayerState() {
+    if (controllerManager.beast) return; // (a kangaroo is not a place to be saved at)
     try {
       const entities = Object.fromEntries(Object.entries(controllerManager.entities).map(([mode, entity]) => [mode, (shops?.inside || interiors?.inside || casino?.inside || penthouse?.inside) && mode === 'person' ? (shops?.inside ? shops.exitSpot : penthouse?.inside ? penthouse.exitSpot : casino?.inside ? casino.exitSpot : interiors.exitSpot) : {
         x: entity.position.x, y: entity.position.y, z: entity.position.z, heading: entity.heading
@@ -1034,6 +1035,9 @@ async function initApp() {
   const police = wanted && gameplay ? (await import('./police.js')).createPolice({ scene, controllerManager, wanted, gameplay, missionSystem, lightingSystem, audioSystem, cast: castSystem }) : null;
   if (police) { wanted.attachPolice(police); window.__city.police = police; }
   // The arrest cut scene (js/bust-scene.js): cuffs, the police car, the station
+  const rooPlayer = missionSystem ? (await import('./kangaroo-player.js')).createKangarooPlayer({ scene, controllerManager, cameraSystem, trafficSystem, missionSystem, wanted, knockdown: { kick: (...a) => window.__city.knockdown?.kick(...a) }, cast: castSystem, voices, mapSystem, teleportTo, getAudio: () => window.__city?.audio }) : null;
+  window.__city.rooPlayer = rooPlayer;
+  if (rooPlayer && gameplay) gameplay.beast = { get active() { return rooPlayer.active; }, offer: rooPlayer.offer, run: rooPlayer.eat };
   const bustScene = wanted && castSystem ? (await import('./bust-scene.js')).createBustScene({ scene, cm: controllerManager, cameraSystem, cast: castSystem, voices, selectMode: (m) => selectMode(m) }) : null;
   // Officers on foot keep out of cars (police cars, traffic, buses, trams, the player's own car): the footprints the player
   // is kept out of on foot (the frame loop below), near (x, z)
@@ -1819,6 +1823,7 @@ async function initApp() {
     interiors?.postCamera(cameraSystem.camera); // (and in the bar, the camera stays inside it)
     casino?.postCamera(cameraSystem.camera);
     penthouse?.postCamera(cameraSystem.camera);
+    rooPlayer?.applyCamera();
     if (IS_MELBOURNE && cameraSystem.getActivePreset().category === 'follow') keepOutOfEureka(cameraSystem.camera, cameraSystem.currentLookAt);
     if (cameraSystem.getActivePreset().category === 'follow' && controllerManager.activeMode === 'person') concourse?.postCamera(cameraSystem.camera, controllerManager.entities.person.position, cameraSystem.currentLookAt);
     streetDetails.signalClock.value = elapsed;
@@ -1870,6 +1875,7 @@ async function initApp() {
     mapSystem.update();
     helipad?.update(dt);
     if (missionSystem) missionSystem.update(dt, elapsed);
+    rooPlayer?.update(dt);
     balloons?.update(dt, cameraSystem.currentPos);
     window.__city.planes?.update(dt, cameraSystem.currentPos);
     riverPath?.update(dt);

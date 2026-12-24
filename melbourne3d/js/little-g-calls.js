@@ -77,7 +77,7 @@ export function createLittleGCalls({ phone, voices = null, subtitle = () => {}, 
         }
         return;
       }
-      if (phone.state === 'ringing' && phone.from === 'Little G' && (!drive || drive.key !== key || !drive.calm)) phone.end();
+      if (phone.state === 'ringing' && rang !== null && rang === key && phone.from === 'Little G' && (!drive || drive.key !== key || !drive.calm)) phone.end();
       if (!drive) return;
       if (drive.key !== key) { key = drive.key; t = 0; }
       if (rang === key || !drive.calm || !drive.quiet || phone.busy || since < APART) return;

@@ -2000,7 +2000,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     if (!mission && !storyMode) {
       // free roam: nothing pink, no phone, no objective line until a job is started from the Jobs list
       startMarker.visible = false;
-      if (phone.state === 'ringing' && phone.from !== 'Tess') phone.end();
+      if (phone.state === 'ringing' && phone.from !== 'Tess' && !controllerManager.beast) phone.end();
       if (elObjective.textContent) { elObjective.textContent = ''; delete elObjective.dataset.job; }
       if (mapSystem && mapSystem.waypoint && mapSystem.waypoint.job !== undefined) mapSystem.waypoint = null;
       return;

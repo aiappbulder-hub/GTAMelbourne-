@@ -1048,6 +1048,7 @@ class ThirdPersonControllerManager {
   // speed and slows into stops and sharp turns; with a gun drawn it faces the aim and moves at a walk.
   updatePerson(dt) {
     const p = this.entities.person;
+    if (this.beast) { this.beast(dt); return; } // (the kangaroo Easter egg moves the player: js/kangaroo-player.js)
     if (p.move) { stepMove(this, p, dt); return; } // a vault or a climb in progress (js/parkour.js): scripted
     if (p.stumble > 0) p.stumble = Math.max(0, p.stumble - dt);
     const WALK = 1.7, JOG = 5.4, SPRINT = 9.2; // (a quick jog and a real sprint: the city's blocks are long on foot)

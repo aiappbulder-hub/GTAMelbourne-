@@ -1446,6 +1446,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
   }
   /** The trigger goes down: a shot now, or as soon as the gun is ready for one if that's only a moment away */
   function pull() {
+    if (api.beast?.active) return;
     triggerHeld = true;
     if (cooldown > 0 && cooldown < 0.14 && reloading <= 0) queued = true; else fire();
   }
@@ -2060,10 +2061,12 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
   // ------------------------------------------------------------------------------------------------------------------
   const typing = (e) => e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT');
   window.addEventListener('keydown', (e) => {
-    if (typing(e) || e.repeat) return;
+    if (typing(e) || e.repeat || api.beast?.active) return;
     switch (e.code) {
       case 'KeyF':
         if (cm.activeMode === 'car') exitCar();
+        else if (api.beast?.active) return;
+        else if (api.beast?.offer()) api.beast.run();
         else if (cm.activeMode === 'person') tryEnter();
         else if (cm.activeMode === 'cyclist') api.bicycles?.dismount();
         break;
@@ -2164,7 +2167,8 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
   fireBtn.addEventListener('pointercancel', () => { triggerHeld = false; });
   fireBtn.addEventListener('pointerleave', () => { triggerHeld = false; });
   elPrompt.addEventListener('click', () => {
-    if (elPrompt.dataset.act === 'enter') tryEnter();
+    if (elPrompt.dataset.act === 'roll') api.beast?.run();
+    else if (elPrompt.dataset.act === 'enter') tryEnter();
     else if (elPrompt.dataset.act === 'exit') { if (cm.activeMode === 'cyclist') api.bicycles?.dismount(); else exitCar(); }
     else if (elPrompt.dataset.act === 'talk') talk();
   });
@@ -2245,7 +2249,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
       reloading -= dt;
       if (reloading <= 0) ammo[wi] = WEAPONS[wi].mag;
     }
-    const onFoot = cm.activeMode === 'person';
+    const onFoot = cm.activeMode === 'person' && !api.beast?.active;
     elAim.classList.toggle('on', onFoot && armed && document.body.classList.contains('touch-enabled'));
     elAim.classList.toggle('held', gun.held.button);
     if (hitMarkT > 0 && (hitMarkT -= dt) <= 0) elHit.className = 'gp-hit';
@@ -2402,7 +2406,9 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
 
     // context prompt
     let act = '', label = '';
-    if (onFoot && !approach && !seq && !document.body.classList.contains('in-room')) {
+    const roll = api.beast?.offer();
+    if (roll) { act = 'roll'; label = roll.label; }
+    else if (onFoot && !approach && !seq && !document.body.classList.contains('in-room')) {
       const r = nearestRide();
       if (r && r.kind === 'traffic' && r.dist < 5 && cast) cast.preload([driverModel(r.v)]); // (whoever's driving, ready to be dragged out)
       const q = nearestPed(TALK_REACH);
