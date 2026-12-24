@@ -8,7 +8,7 @@ import { attribute, cameraPosition, dot, float, fract, length, mix, normalLocal,
 import { terrainHeight } from './terrain.js';
 import { SHAPES } from './council-trees.js';
 
-const NEAR = 52, BAND = 20, FAR = 370, FAR_BAND = 70, CELL = 64;
+const NEAR = 52, BAND = 10, FAR = 370, FAR_BAND = 70, CELL = 64;
 
 function rngOf(seed) {
   let a = seed >>> 0;
@@ -103,7 +103,7 @@ const MODELS = {
   sheoak: { trunk: [3, 0.2, 0x4d4036], leaf: 0x66704a, tile: 1, cards: 26, card: 2.1, clumps: [[0, 5.2, 0, 2.3, 1.25], [1, 7.4, 0.4, 1.8, 1.2], [-1.3, 4.3, -0.8, 1.5, 1.2]] },
   // small, rounded, golden
   wattle: { trunk: [1.6, 0.14, 0x54463a], leaf: 0xf4d51a, tile: 3, cards: 28, card: 1.5, clumps: [[0, 3.6, 0, 2, 0.8], [1.3, 3, 0.6, 1.4, 0.8], [-1.2, 3.2, -0.7, 1.4, 0.8]] },
-  palm: { trunk: [9, 0.36, 0x7a6248], bark: true, leaf: 0x5b7d32, tile: 4, fronds: 15, clumps: [] },
+  palm: { trunk: [9, 0.36, 0x7a6248], bark: true, leaf: 0x3f6128, tile: 4, fronds: 15, clumps: [] },
   broadleaf: { trunk: [2.8, 0.22, 0x5e5042], leaf: 0x557e32, tile: 0, cards: 24, card: 2.1, clumps: [[0, 5.6, 0, 2.7, 0.95], [1.4, 4.4, 0.8, 1.9, 0.9], [-1.4, 4.8, -0.9, 1.9, 0.9], [0, 7.6, 0, 1.9, 0.9]] },
   // tiered cone
   conifer: { trunk: [4, 0.4, 0x54463a], leaf: 0x2c4a30, tile: 5, cards: 22, card: 2.1, clumps: [[0, 4.6, 0, 3.6, 0.5], [0, 7.6, 0, 3, 0.55], [0, 10.4, 0, 2.3, 0.6], [0, 12.6, 0, 1.6, 1], [0, 14.2, 0, 1, 1.4]] }
@@ -270,7 +270,8 @@ export function createLowTreeField(trees) {
   const totals = SHAPES.map(() => 0);
   trees.forEach((t, i) => {
     const h = Math.abs(Math.sin(t.x * 12.9898 + t.z * 78.233) * 43758.5453) % 1;
-    const s = 0.4 + (t.size / 15) * 0.75 * (0.9 + h * 0.2);
+    const kind = SHAPES[t.shape], park = t.pit === undefined && kind !== 'wattle' && kind !== 'palm'; // (the parks' old trees grow to 15-22 m)
+    const s = (0.4 + (t.size / 15) * 0.75 * (0.9 + h * 0.2)) * (park ? (kind === 'broadleaf' ? 1.8 : 1.45) : 1);
     py[i] = terrainHeight(t.x, t.z) + 0.2;
     dummy.position.set(t.x, py[i], t.z);
     dummy.rotation.y = t.pit ?? h * 6.2832;
