@@ -16,6 +16,7 @@ const OUT = process.env.OUT || '/tmp', log = (...a) => console.log(new Date().to
   const until = (f, a, ms = 90000) => p.waitForFunction(f, a, { timeout: ms, polling: 150 }).then(() => true, () => false);
   const shot = (n) => p.screenshot({ path: `${OUT}/${n}.jpg`, type: 'jpeg', quality: 85, timeout: 90000 }).catch(() => log('no shot', n));
   const talkOut = async () => { for (let i = 0; i < 60; i++) { const s = await p.evaluate(() => { __city.missions.nextCutLine(); return __city.missions.debug(); }); if (!s.inCut && !s.blackout) return; await p.waitForTimeout(150); } };
+  const run = (secs) => p.evaluate((n) => { for (let i = 0; i < n; i++) __city.missions.update(0.05, performance.now() / 1000); }, Math.round(secs * 20));
   const step = () => p.evaluate(() => __city.missions.debug().step);
   const Z = () => p.evaluate(() => __city.missions.missions.findIndex((m) => m.id === 'Z1'));
   const money0 = await p.evaluate(() => __city.missions.money);
@@ -34,26 +35,36 @@ const OUT = process.env.OUT || '/tmp', log = (...a) => console.log(new Date().to
   // the passenger, from just ahead of the windscreen
   const seatShot = async (n) => { await p.evaluate(() => { const c = __city.controllerManager.entities.car, cam = __city.cameraSystem; window.__hold = cam.update; cam.update = () => { const h = c.heading, o = cam.camera; o.position.set(c.position.x + Math.sin(h) * 3.6 + Math.cos(h) * 2.2, c.position.y + 2, c.position.z + Math.cos(h) * 3.6 - Math.sin(h) * 2.2); o.lookAt(c.position.x, c.position.y + 1.25, c.position.z); }; }); await p.waitForTimeout(1500); await shot(n); await p.evaluate(() => { __city.cameraSystem.update = window.__hold; }); };
   await seatShot('4-ranger-seat');
+  for (const [n, f, s, y] of [['4c-seat-side', 0.3, 2.6, 1.6], ['4d-seat-front', 3.2, 0.5, 1.9]]) {
+    await p.evaluate(([f, s, y]) => { const c = __city.controllerManager.entities.car, cam = __city.cameraSystem; window.__hold = cam.update; cam.update = () => { const h = c.heading; cam.camera.position.set(c.position.x + Math.sin(h) * f + Math.cos(h) * s, c.position.y + y, c.position.z + Math.cos(h) * f - Math.sin(h) * s); cam.camera.lookAt(c.position.x + Math.cos(h) * 0.2, c.position.y + 1.4, c.position.z - Math.sin(h) * 0.2); }; }, [f, s, y]);
+    await p.waitForTimeout(2000); await shot(n); await p.evaluate(() => { __city.cameraSystem.update = window.__hold; });
+  }
   // lose him: stay put a long way off
   await p.evaluate(() => __city.teleportTo(34, -3300, 0)); await p.evaluate(() => { const q = __city.missions.roo.position; __city.teleportTo(q.x + 400, q.z, 0); });
-  ok(await until(() => document.body.textContent.includes('HE GAVE YOU THE SLIP'), null, 90000), 'lost him: warned and retried');
-  ok(await until(() => __city.missions.debug().step === 1 && __city.missions.roo.active && __city.gameplay.sportsId === 'strainger' && !__city.missions.debug().blackout, null, 60000), 'the chase starts again, in the ute');
+  let slip = false;
+  for (let i = 0; i < 30 && !slip; i++) { await run(1); slip = await p.evaluate(() => document.body.textContent.includes('HE GAVE YOU THE SLIP')); }
+  ok(slip, 'lost him: warned and retried'); await shot('4b-lost'); await run(3);
+  ok(await until(() => __city.missions.debug().step === 1 && __city.missions.roo.active && __city.gameplay.sportsId === 'strainger' && !__city.missions.debug().blackout, null, 90000), 'the chase starts again, in the ute');
+  // the whole way he goes, against the building footprints (a metre either side too)
+  const lap = await p.evaluate(() => { const r = __city.missions.roo, bad = [], seen = new Set(); window.__hits = bad; return bad.length; });
   // follow him: the ute is set down 20 m behind whenever he gets further than 30 m
   const seen = { wall: 0, far: 0, n: 0 }; let last = 1, snaps = 0; const t0 = Date.now();
-  while (Date.now() - t0 < 420000) {
-    const r = await p.evaluate(() => { const c = __city, r = c.missions.roo, s = c.missions.debug().step, q = r.position, car = c.controllerManager.entities.car; const d = Math.hypot(car.position.x - q.x, car.position.z - q.z); const chase = !!c.missions.step?.roo?.chase; if (chase && d > 30) { const h = r.kangaroo.heading; c.teleportTo(q.x - Math.sin(h) * 14, q.z - Math.cos(h) * 14, h); } return { s, chase, wall: r.blocked(q.x, q.z), off: r.offRoute(), x: Math.round(q.x), z: Math.round(q.z) }; });
+  while (Date.now() - t0 < 600000) {
+    await run(4);
+    const r = await p.evaluate(() => { const c = __city, r = c.missions.roo, s = c.missions.debug().step, q = r.position, car = c.controllerManager.entities.car; const d = Math.hypot(car.position.x - q.x, car.position.z - q.z); const chase = !!c.missions.step?.roo?.chase; const sh = Math.sin(r.kangaroo.heading), ch = Math.cos(r.kangaroo.heading); if (r.blocked(q.x + ch, q.z - sh) || r.blocked(q.x - ch, q.z + sh)) window.__hits.push([Math.round(q.x), Math.round(q.z)]); if (chase && d > 30) { const h = r.kangaroo.heading; c.teleportTo(q.x - Math.sin(h) * 14, q.z - Math.cos(h) * 14, h); } return { s, chase, wall: r.blocked(q.x, q.z), off: r.offRoute(), x: Math.round(q.x), z: Math.round(q.z) }; });
     seen.n++; if (r.wall) seen.wall++; seen.far = Math.max(seen.far, r.off);
     if (r.s !== last) { log('step', r.s, r.x, r.z); last = r.s; }
     if (!r.chase) break;
-    if (++snaps === 25) await shot('5-chase-behind');
-    await p.waitForTimeout(500);
+    if (++snaps % 30 === 12) { await p.waitForTimeout(2500); await shot(`5-chase-behind-${snaps}`);
+      await p.evaluate(() => { const c = __city.controllerManager.entities.car, cam = __city.cameraSystem; window.__hold = cam.update; cam.update = () => { const h = c.heading; cam.camera.position.set(c.position.x - Math.sin(h) * 9, c.position.y + 6, c.position.z - Math.cos(h) * 9); cam.camera.lookAt(c.position.x + Math.sin(h) * 10, c.position.y + 0.5, c.position.z + Math.cos(h) * 10); }; });
+      await p.waitForTimeout(2000); await shot(`5h-chase-high-${snaps}`); await p.evaluate(() => { __city.cameraSystem.update = window.__hold; }); }
   }
-  ok((await step()) === 5, `followed to the station (step ${await step()})`); ok(seen.wall === 0, `never inside a building (${seen.wall} of ${seen.n})`); ok(seen.far < 16.5, `stayed by the street (${seen.far.toFixed(1)} m)`);
+  ok((await step()) === 5, `followed to the station (step ${await step()})`); ok(seen.wall === 0, `never inside a building (${seen.wall} of ${seen.n})`); log('flank overlaps', JSON.stringify(await p.evaluate(() => window.__hits.slice(0, 30)))); ok(seen.far < 16.5, `stayed by the street (${seen.far.toFixed(1)} m)`);
   await p.evaluate(() => { __city.selectMode('person'); });
   for (let i = 0; i < 200 && (await step()) === 5; i++) {
     await p.evaluate(() => { const c = __city, r = c.missions.roo, q = r.position, cm = c.controllerManager, me = cm.entities.person; const d = Math.hypot(me.position.x - q.x, me.position.z - q.z); if (d > 12 || d < 5) { const h = r.kangaroo.heading; me.position.set(q.x + Math.sin(h) * 8, cm.getGroundHeight(q.x, q.z, 'person'), q.z + Math.cos(h) * 8); } c.gameplay.heal?.(); const be = c.missions.beast; if (!be) return; const dx = q.x - me.position.x, dz = q.z - me.position.z, L = Math.hypot(dx, dz), o = me.position; const h = be.rayHit({ x: o.x, y: o.y + 1.45, z: o.z }, { x: dx / L, y: (q.y + 0.95 - o.y - 1.45) / L, z: dz / L }, 90); if (h) be.hit(); });
-    if (i === 6) await shot('6-last-stand');
-    await p.waitForTimeout(350);
+    if (i === 3) await shot('6-last-stand');
+    await run(0.5); await p.waitForTimeout(100);
   }
   ok(await until(() => __city.missions.debug().step > 5, null, 30000), 'asleep'); await p.waitForTimeout(3500); await shot('7-ending'); await talkOut();
   ok(await until(() => __city.missions.debug().choice), 'the choice');

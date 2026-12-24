@@ -50,7 +50,7 @@ export const ZOO_JOBS = [{
         [80, K, 'Straight on for the Haymarket. He likes a roundabout. He has no idea how they work.']],
       say: 'Kirra: "Haymarket. He has stopped to yell at a tradie\'s ute. Honestly, fair."' },
     { text: 'Follow him down Elizabeth Street.', roo: { chase: true, route: 'ELIZABETH', speed: 13 },
-      lines: [[1, 'Dazza', 'Dazza here, on the ute radio. He looked me in the eye, mate. Then he jumped on my ute. Twice. The second one was just for him.'],
+      lines: [[1, 'Dazza', 'On your ute radio, mate. He jumped on my ute. Twice. The second one was just for him.'],
         [9, 'Dazza', 'He has got a bread roll. It was my bread roll.'],
         [16, K, 'We will see what we can do about the roll, Dazza.'],
         [24, K, 'He is jumping on cars. If one starts smoking, go round it. I am not insured for fire.']],
