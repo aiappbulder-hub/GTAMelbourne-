@@ -4,7 +4,7 @@
 // and everything a job places are always drawn.
 const GONE = /wildlife|ParkGreenery|CafeProps|ParkLawnPatches|StabledTrains|TrainCabs|RoadWear|RiverBoats|balloon|aircraft|PowerLines|ParkLamp/i;
 // [group path, m from the camera past which a piece is left out]
-const NEAR = [[/^(ManhattanStreetDetails|RoadMarkings|Trams\/TramRails)/, 120], [/^(ParkLawns|StKilda|RailYards)/, 260],
+const NEAR = [[/^(ManhattanStreetDetails|RoadMarkings|Trams\/(TramRails|TramPoles)|Dogs\/FawknerPaths|BotanicGardens\/BotanicFencePosts)/, 120], [/^(ParkLawns|StKilda|RailYards)/, 260],
   [/^(MelbourneCityGrid|ManhattanCityBlocks|MelbourneLandmarks|RailOverpasses|Bridges)/, 300]];
 
 export function createPotato({ scene }) {
