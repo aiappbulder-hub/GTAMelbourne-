@@ -47,7 +47,7 @@ export function driveBar(def, s, metres, seconds = 0) {
 
 export function createLittleGCalls({ phone, voices = null, subtitle = () => {}, random = Math.random }) {
   const told = new Set();
-  let rang = null, key = null, t = 0, since = APART, story = null; // story: { id, k, wait, busy }
+  let rang = null, key = null, t = 0, since = APART, story = null; // story: { id, k, wait, busy, read, spent }
   const pick = () => {
     let fresh = Object.keys(STORIES).filter((s) => !told.has(s));
     if (!fresh.length) { told.clear(); fresh = Object.keys(STORIES); }
@@ -58,8 +58,9 @@ export function createLittleGCalls({ phone, voices = null, subtitle = () => {}, 
     const st = story, text = STORIES[st.id][st.k], k = ++st.k;
     st.busy = true;
     st.wait = 2.5 + text.length / 11; // (in case the voice never says it has finished)
-    const done = () => { if (story === st && st.k === k && st.busy) { st.busy = false; st.wait = GAP; } };
-    subtitle(`Little G: ${text}`, st.wait);
+    st.read = text.length / 16; st.spent = 0; // (on screen long enough to read, even with no voice on the device)
+    const done = () => { if (story === st && st.k === k && st.busy) { st.busy = false; st.wait = Math.max(GAP, st.read - st.spent); } };
+    subtitle(`Little G: ${text}`, st.wait + 1);
     const said = voices?.sayClip?.(`${CLIP_DIR}${st.id}_${k}`, text, { who: 'Little G', phone: true, tag: 'phone', subtitle: false, onEnd: done });
     if (said && st.busy) st.wait = said.duration * 1.4 + 2;
   }
@@ -69,6 +70,7 @@ export function createLittleGCalls({ phone, voices = null, subtitle = () => {}, 
       since += dt;
       if (story) {
         if (!drive || drive.key !== key || !drive.calm) { voices?.stopStory?.('phone'); voices?.stopSpeech?.(); return finish(); }
+        story.spent += dt;
         if ((story.wait -= dt) <= 0) {
           if (story.busy) { story.busy = false; story.wait = GAP; } else if (story.k < STORIES[story.id].length) nextLine(); else finish();
         }
