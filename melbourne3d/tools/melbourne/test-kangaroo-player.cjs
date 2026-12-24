@@ -34,6 +34,8 @@ const OUT = process.env.OUT || '/tmp', log = (...a) => console.log(new Date().to
   const before = await book();
   await p.keyboard.press('KeyF');
   ok(await until(() => __city.rooPlayer.active), 'F eats it: a kangaroo'); await frames(5); await shot('2-change');
+  ok(await p.evaluate(() => __city.phone.ring({ from: 'Test', keep: true }) && __city.phone.state === 'idle'), 'no phone rings on a kangaroo');
+  await frames(5); ok(await p.evaluate(() => __city.phone.state === 'idle' && !document.querySelector('.ph.on')), 'no call card');
   await frames(25);
   // somewhere with a long straight street: Swanston St, northwards
   await p.evaluate(() => { const c = __city, r = c.rooPlayer, me = c.controllerManager.entities.person; window.__go = (x, z, h) => { r.end('teleport'); c.teleportTo(x, z, h); }; });
@@ -85,6 +87,8 @@ const OUT = process.env.OUT || '/tmp', log = (...a) => console.log(new Date().to
   ok((await R()).active && (await book()).stars === before.stars, 'still no stars');
   await p.click('.roo-back');
   ok(await until(() => !__city.rooPlayer.active && __city.controllerManager.entities.person.mesh.visible && !__city.controllerManager.beast), 'Change back');
+  ok(await until(() => __city.phone.state === 'ringing', null, 60000), 'the held call rings once you are a person');
+  await p.evaluate(() => __city.phone.end());
   // a second go
   await frames(30); await at(13, 264.5, Math.PI);
   ok(await until(() => __city.rooPlayer.offer()), 'the roll is back');
@@ -95,6 +99,8 @@ const OUT = process.env.OUT || '/tmp', log = (...a) => console.log(new Date().to
     await p.setViewportSize({ width: w, height: h }); await frames(8); await shot(n);
     const hits = await p.evaluate(() => { const els = [...document.querySelectorAll('.roo-btn,.roo-darts,.touch-action,#touch-stick')].filter((e) => e.offsetParent !== null || getComputedStyle(e).position === 'fixed').filter((e) => e.getBoundingClientRect().width); const bad = []; for (let i = 0; i < els.length; i++) for (let j = i + 1; j < els.length; j++) { const a = els[i].getBoundingClientRect(), b = els[j].getBoundingClientRect(); if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) bad.push(`${els[i].className || els[i].id} x ${els[j].className || els[j].id}`); } return bad; });
     ok(!hits.length, `${w}x${h}: buttons clear of each other ${hits.join(', ')}`);
+    const over = await p.evaluate(() => { const d = document.querySelector('.roo-darts').getBoundingClientRect(); const hit = (e) => { const a = e.getBoundingClientRect(); return a.width && a.height && a.left < d.right && d.left < a.right && a.top < d.bottom && d.top < a.bottom; }; return [...document.querySelectorAll('button, #minimap-card, .roo-back')].filter((e) => !e.classList.contains('roo-darts') && hit(e) && getComputedStyle(e).visibility !== 'hidden').map((e) => e.id || e.className || e.textContent.trim().slice(0, 20)); });
+    ok(!over.length, `${w}x${h}: the darts counter is clear ${over.join(', ')}`);
   }
   await p.setViewportSize({ width: 640, height: 360 });
   await p.evaluate(() => { for (let i = 0; i < 5; i++) __city.rooPlayer.dartHit(); });

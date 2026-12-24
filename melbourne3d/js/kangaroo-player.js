@@ -118,7 +118,7 @@ export function createKangarooPlayer({ scene, controllerManager: cm, cameraSyste
 body.touch-enabled .roo-kick{display:block}
 .roo-btn[hidden]{display:none!important}
 .roo-fade{inset:0;background:#000;opacity:0;transition:opacity .9s;z-index:60}
-@media (orientation:portrait){body.touch-enabled .roo-kick{bottom:210px}.roo-sub{bottom:300px;max-width:86vw}}`;
+@media (orientation:portrait){.roo-darts{left:auto;right:14px;transform:none;top:228px}body.touch-enabled .roo-kick{bottom:210px}.roo-sub{bottom:300px;max-width:86vw}}`;
     document.head.append(css);
     const el = (cls, tag = 'div', text = '') => { const e = document.createElement(tag); e.className = `roo-ui ${cls}`; e.textContent = text; e.hidden = true; document.body.append(e); return e; };
     ui = { darts: el('roo-darts'), sub: el('roo-sub'), back: el('roo-btn roo-back', 'button', 'Change back (C)'), kick: el('roo-btn roo-kick', 'button', 'KICK'), fade: el('roo-fade') };
@@ -134,9 +134,14 @@ body.touch-enabled .roo-kick{display:block}
   function build() {
     if (built) return built;
     const roo = createKangaroo({ scene, scale: CONFIG.scale, bound: CONFIG.bound });
-    const puffMat = new THREE.MeshBasicNodeMaterial({ color: 0xe8ddc8, transparent: true, opacity: 0, depthWrite: false }), ball = new THREE.SphereGeometry(0.5, 10, 8);
+    const c = document.createElement('canvas'); c.width = c.height = 64;
+    const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+    g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.45, 'rgba(255,255,255,0.6)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+    const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace;
+    const puffMat = new THREE.SpriteMaterial({ map, color: 0xe8ddc8, transparent: true, opacity: 0, depthWrite: false });
     const puff = new THREE.Group();
-    for (let i = 0; i < 14; i++) { const m = new THREE.Mesh(ball, puffMat); m.userData.d = new THREE.Vector3(Math.cos(i * 2.4), (i % 5) * 0.45, Math.sin(i * 2.4)); puff.add(m); }
+    for (let i = 0; i < 14; i++) { const m = new THREE.Sprite(puffMat); m.userData.d = new THREE.Vector3(Math.cos(i * 2.4), (i % 5) * 0.45, Math.sin(i * 2.4)); puff.add(m); }
     puff.visible = false; scene.add(puff);
     // (lookAt points +z along the flight: steel needle in front, bright tuft behind, then the trail)
     const shaftGeo = new THREE.CylinderGeometry(0.07, 0.07, 0.9, 6).rotateX(Math.PI / 2), steel = new THREE.MeshBasicNodeMaterial({ color: 0xe8edf2 });
@@ -157,8 +162,8 @@ body.touch-enabled .roo-kick{display:block}
     if (!built?.puff.visible) return;
     puffT -= dt;
     const u = clamp(1 - puffT / 0.9, 0, 1);
-    for (const m of built.puff.children) { m.position.copy(m.userData.d).multiplyScalar(0.4 + u * 2.4); m.scale.setScalar(0.8 + u * 1.6); }
-    built.puffMat.opacity = 0.6 * (1 - u);
+    for (const m of built.puff.children) { m.position.copy(m.userData.d).multiplyScalar(0.4 + u * 2.4); m.scale.setScalar(1.4 + u * 2.4); }
+    built.puffMat.opacity = 0.75 * (1 - u);
     if (puffT <= 0) built.puff.visible = false;
   }
 
@@ -374,7 +379,7 @@ body.touch-enabled .roo-kick{display:block}
   function littleG() {
     const phone = window.__city?.phone;
     if (rang || t < CONFIG.littleGAfter || phase !== 'on' || !phone || phone.busy || subT > 0) return;
-    rang = phone.ring({ from: 'Little G', onAnswer: () => { say(LINES.littleG, 6); voices?.sayText?.(LINES.littleG.slice(10), { subtitle: false, who: 'Little G', phone: true, tag: 'phone', onEnd: () => phone.end() }); hintT = 6; }, onHangUp: () => {} });
+    rang = phone.ring({ keep: true, from: 'Little G', onAnswer: () => { say(LINES.littleG, 6); voices?.sayText?.(LINES.littleG.slice(10), { subtitle: false, who: 'Little G', phone: true, tag: 'phone', onEnd: () => phone.end() }); hintT = 6; }, onHangUp: () => {} });
   }
   function update(dt) {
     // the roll, and Kirra's one hint
