@@ -83,6 +83,7 @@ export function createKnockdown({ scene, lamps = [], cm, ground }) {
     if (d.light) Object.assign(d.light.site, d.light.was);
     scene.remove(d.g);
     d.prop.gone = false;
+    if (d.prop.lamp) d.prop.lamp.down = false;
     const m = moving.indexOf(d);
     if (m >= 0) moving.splice(m, 1);
     down.splice(down.indexOf(d), 1);
@@ -132,6 +133,7 @@ export function createKnockdown({ scene, lamps = [], cm, ground }) {
       pieces[0].mesh.getMatrixAt(pieces[0].i, m4);
       const y = ground(prop.x, prop.z);
       d = lift(pieces, prop.x, y, prop.z, true);
+      prop.lamp.down = true;
       const site = prop.lamp.site;
       d.light = { site, was: { y: site.y, intensity: site.intensity } };
       site.y = -1000; site.intensity = 0;
