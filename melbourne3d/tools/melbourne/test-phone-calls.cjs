@@ -100,7 +100,7 @@ const ok = (c, what) => { console.log(c ? 'PASS' : 'FAIL', what); if (!c) failed
         run(drive({ key: 'soon' }), 20); const soon = __city.phone.state;
         run(drive({ key: 'wait' }), 120); const later = __city.phone.state; __city.phone.end();
         const all = new Set();
-        for (let n = 0; n < Object.keys(STORIES).length - 1; n++) { run(drive({ key: `d${n}` }), 45); __city.phone.answer(); run(drive({ key: `d${n}` }), 90); all.add(calls.told.length); }
+        for (let n = 0; n < Object.keys(STORIES).length - 1; n++) { run(drive({ key: `d${n}` }), 130); __city.phone.answer(); run(drive({ key: `d${n}` }), 90); all.add(calls.told.length); }
         return { soon, later, chase, near, long, telling, ended, again, told: calls.told.length, total: Object.keys(STORIES).length, after: __city.phone.state };
       });
       ok(r.chase === 'idle', 'no call in a chase');
