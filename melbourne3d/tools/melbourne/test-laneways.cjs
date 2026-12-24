@@ -48,18 +48,23 @@ const PICS = process.env.PICS;
   await p.evaluate(() => { __city.wanted?.clear?.(); for (const v of __city.trafficSystem.cars) if (v.isPolice) v.isPolice = false; for (const q of __city.trafficSystem.peds) if (q.role === 'police') q.role = 'local'; __city.missions.addMoney(100); });
   const prompt = () => p.evaluate(() => document.querySelector('.gp-prompt')?.textContent || '');
   ok(await wait(() => /Buy weed \(\$20\)/.test(document.querySelector('.gp-prompt')?.textContent || ''), null, 60000), `prompt: ${await prompt()}`);
+  await p.evaluate((i) => { const lw = __city.laneway, c = () => __city.renderer && lw, d = lw.active.get(i).actors[0], l = lw.active.get(i), o = lw.applyCamera; window.__close = () => { lw.applyCamera = () => { const cam = __city.cameraSystem.camera; cam.position.set(d.x - l.s.side * 1.6, __city.controllerManager.getGroundHeight(d.x, d.z, 'person') + 1.5, d.z + 1.9); cam.lookAt(d.x, cam.position.y - 0.45, d.z); }; }; window.__open = () => { lw.applyCamera = o; }; window.__close(); }, L);
+  await p.waitForTimeout(3000);
   await shot('dealer');
+  await p.evaluate(() => window.__open());
   for (const [w, h] of [[844, 390], [390, 844]]) { await p.setViewportSize({ width: w, height: h }); await p.evaluate(() => document.body.classList.add('touch-enabled')); await p.waitForTimeout(3000); await shot(`prompt-${w}x${h}`); }
   await p.setViewportSize({ width: 640, height: 360 });
   const m0 = await p.evaluate(() => __city.missions.money);
   await p.keyboard.press('KeyT');
   await p.waitForTimeout(1200);
   const after = await p.evaluate(() => ({ money: __city.missions.money, high: __city.laneway.high }));
+  await p.evaluate(() => window.__close()); await p.waitForTimeout(400);
   await shot('handover');
+  await p.evaluate(() => window.__open());
   ok(after.money === m0 - 20 && after.high > 25, `bought: $${m0} -> $${after.money}, effect ${after.high.toFixed(1)} s`);
   await p.waitForTimeout(8000);
   await shot('effect');
-  await p.evaluate(() => { window.__fixedDt = 0.25; });
+  await p.evaluate(() => { window.__fixedDt = 0.5; });
   ok(await wait(() => __city.laneway.high === 0), 'the effect ends');
   await p.evaluate(() => { window.__fixedDt = 0.05; });
   // police close by
@@ -70,9 +75,10 @@ const PICS = process.env.PICS;
   await tp(1500, 1500); await wait(() => __city.laneway.active.size === 0);
   await toDealer();
   const before = await p.evaluate((i) => __city.laneway.active.get(i).actors.map((a) => [a.x, a.z]), L);
-  await p.evaluate(() => { const g = __city.gameplay, d = g.debug.bind(g), P = __city.controllerManager.entities.person.position, s = { weapon: 'pistol', from: [P.x, P.y, P.z] }; g.debug = () => ({ ...d(), lastShot: s }); });
+  await p.evaluate(() => { const g = __city.gameplay, st = g.state, P = __city.controllerManager.entities.person.position, s = { weapon: 'pistol', from: [P.x, P.y, P.z] }; Object.defineProperty(g, 'state', { get: () => ({ ...st, lastShot: s }), configurable: true }); });
   await p.waitForTimeout(6000);
   await shot('flee');
+  await p.evaluate(() => { __city.weather?.setPreset?.('night'); });
   const moved = await p.evaluate(([i, was]) => { const l = __city.laneway.active.get(i); return l ? l.actors.map((a, k) => (a.gone ? 99 : Math.hypot(a.x - was[k][0], a.z - was[k][1]))) : [99]; }, [L, before]);
   ok(moved.every((m) => m > 2), `they run from gunfire (${moved.map((m) => m.toFixed(0))} m)`);
   // cost near a lane

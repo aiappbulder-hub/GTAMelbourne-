@@ -10,7 +10,7 @@ import { fromLonLat } from './melbourne-config.js';
 const CFG = { near: 120, far: 135, lanes: 2, price: 20, high: 40, fade: 8, talk: 3.2, shotR: 70, copR: 40, away: 60, slow: 0.85 };
 const at = (name, lon, lat) => { const p = fromLonLat(lon, lat); return { name, x: p.x, z0: p.z - 35, z1: p.z + 35 }; };
 export const LANES = [
-  { name: 'Hosier Lane', x: 75.5, z0: 140, z1: 210 },
+  { name: 'Hosier Lane', oneWall: true, x: 75.5, z0: 140, z1: 210 },
   { name: 'AC/DC Lane', x: 97.8, z0: 140, z1: 210 },
   { name: 'Centre Place', x: -72.3, z0: 35, z1: 100 },
   { name: 'Degraves Street', x: -75, z0: 140, z1: 210 },
@@ -52,8 +52,10 @@ export function createLanewayLife({ scene, cm, cameraSystem, trafficSystem, miss
     for (let k = 0; k <= half; k += 3) for (const z of [mid + k, mid - k]) for (const dx of [0, 2, -2, 4, -4, 7, -7]) {
       const x = L.x + dx;
       if (![-5, -2.5, 0, 2.5, 5].every((e) => !solid(x, z + e, 0.45))) continue;
+      const wall = (side) => { let d = 0.5; while (d < 7 && !solid(x + side * d, z, 0.05)) d += 0.15; return d; };
+      if (!L.oneWall && (wall(-1) >= 7 || wall(1) >= 7)) continue; // (a lane has a wall each side: not a plaza or a footpath)
       for (const side of [-1, 1]) {
-        let d = 0.5; while (d < 7 && !solid(x + side * d, z, 0.05)) d += 0.15;
+        const d = wall(side);
         if (d < 7) { const wx = x + side * (d - 0.4); if (!solid(wx, z, 0.3)) return { x, z, side, wx }; }
       }
     }
@@ -192,7 +194,7 @@ export function createLanewayLife({ scene, cm, cameraSystem, trafficSystem, miss
 
   // ---- the haze --------------------------------------------------------------------------------------------------------
   const veil = document.createElement('div'), off = document.createElement('button');
-  veil.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:5;display:none;background:radial-gradient(ellipse at center,rgba(255,170,60,.35) 30%,rgba(150,60,110,.75) 100%);mix-blend-mode:soft-light';
+  veil.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:5;display:none;background:radial-gradient(ellipse at center,rgba(255,160,40,.6) 30%,rgba(150,50,120,.95) 100%);mix-blend-mode:soft-light';
   off.textContent = 'Shake it off'; off.type = 'button';
   off.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:64px;z-index:32;display:none;min-height:40px;padding:6px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.4);background:rgba(10,12,16,.7);color:#fff;font:600 13px Inter,system-ui,sans-serif';
   off.addEventListener('click', () => { high = Math.min(high, 1.5); off.blur(); });
@@ -221,7 +223,7 @@ export function createLanewayLife({ scene, cm, cameraSystem, trafficSystem, miss
       for (const k of [...active.keys()]) if (!want.some((o) => o.i === k)) drop(k);
       for (const o of want) if (!active.has(o.i)) { const l = build(LANES[o.i], o.i); if (l) active.set(o.i, l); }
     }
-    const shot = gameplay?.debug?.().lastShot;
+    const shot = gameplay?.state?.lastShot;
     if (shot && shot !== seenShot) { seenShot = shot; if (shot.weapon !== 'fists') for (const l of active.values()) if (Math.hypot(l.s.x - shot.from[0], l.s.z - shot.from[2]) < CFG.shotR) flee(l, shot.from[0], shot.from[2]); }
     for (const [k, l] of active) {
       if (l.fled > 0 && (l.fled -= dt) <= 0) { drop(k); continue; }
