@@ -1,0 +1,68 @@
+// The City of Melbourne's surveyed trees (js/council-trees.bin.gz, tools/melbourne/build-council-trees.py; CC BY 4.0),
+// filtered with the game's own geometry: nothing on a roadway or tram track, in the water or inside a building.
+import { blockAt } from './city-config.js';
+
+export const SHAPES = ['plane', 'elm', 'redgum', 'lemongum', 'fig', 'sheoak', 'wattle', 'palm', 'broadleaf', 'conifer'];
+// the nearest of the detailed species (js/trees.js: 0 plane, 1 honey locust, 2 elm, 3 eucalypt, 4 palm, 5 oak)
+const DETAILED = [0, 2, 3, 3, 5, 1, 1, 4, 5, 5];
+
+async function load() {
+  const response = await fetch(new URL('./council-trees.bin.gz', import.meta.url));
+  if (!response.ok) throw new Error(`Council tree data request failed: ${response.status}`);
+  const body = new Uint8Array(await response.arrayBuffer());
+  const data = body[0] === 0x1f && body[1] === 0x8b
+    ? new Uint8Array(await new Response(new Response(body).body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())
+    : body;
+  const head = new DataView(data.buffer);
+  if (head.getUint32(0, true) !== 0x3152544d) throw new Error('Invalid council tree data.');
+  const count = head.getUint32(4, true);
+  let c = 16;
+  const read = () => {
+    let v = 0, shift = 0, byte;
+    do { byte = data[c++]; v |= (byte & 127) << shift; shift += 7; } while (byte & 128);
+    return (v >>> 1) ^ -(v & 1);
+  };
+  const xs = new Float32Array(count), zs = new Float32Array(count);
+  for (let i = 0, v = 0; i < count; i++) xs[i] = (v += read()) * 0.5;
+  for (let i = 0, v = 0; i < count; i++) zs[i] = (v += read()) * 0.5;
+  return Array.from({ length: count }, (_, i) => ({ x: xs[i], z: zs[i], shape: data[c + i] >> 4, size: data[c + i] & 15 }));
+}
+
+const SURVEY = await load();
+
+// Trees standing clear: `clear(box)` is trees.js' building test, applied to the trunk alone (crowns may overhang a facade)
+export function councilTrees(clear) {
+  return SURVEY.filter((t) => blockAt(t.x, t.z)
+    && clear({ min: { x: t.x - 0.5, y: 0.3, z: t.z - 0.5 }, max: { x: t.x + 0.5, y: 3, z: t.z + 0.5 } }));
+}
+
+// The existing sites that the survey doesn't replace (none of its trees within 30 m), e.g. beyond the council boundary
+export function outsideSurvey(sites, surveyed) {
+  const cells = new Map();
+  for (const t of surveyed) {
+    const k = Math.floor(t.x / 30) * 100000 + Math.floor(t.z / 30);
+    (cells.get(k) || cells.set(k, []).get(k)).push(t);
+  }
+  return sites.filter((s) => {
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+      for (const t of cells.get((Math.floor(s.x / 30) + i) * 100000 + Math.floor(s.z / 30) + j) || []) {
+        if ((t.x - s.x) ** 2 + (t.z - s.z) ** 2 < 900) return false;
+      }
+    }
+    return true;
+  });
+}
+
+// Sites for the detailed field (Medium and High): the right species, thinned to 7 m so the fuller models stay affordable
+export function detailedSites(surveyed) {
+  const taken = new Set();
+  const out = [];
+  for (const t of surveyed) {
+    const k = Math.floor(t.x / 7) * 100000 + Math.floor(t.z / 7);
+    if (taken.has(k)) continue;
+    taken.add(k);
+    const scale = (t.shape === 6 ? 0.3 : 0.4) + (t.size / 15) * (t.shape === 6 ? 0.3 : 0.55);
+    out.push({ x: t.x, y: 0.22, z: t.z, scale, species: DETAILED[t.shape], fixed: true, tier: 1 });
+  }
+  return out;
+}

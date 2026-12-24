@@ -98,6 +98,7 @@ export function createLowShadows({ scene, sun, cm, traffic, trees = [], lamps = 
         for (const p of grid.get(cellKey(i, j)) || []) {
           if (Math.abs(p.x - px) > STATIC_R || Math.abs(p.z - pz) > STATIC_R || p.rec?.down) continue;
           if (p.kind === 'trees') {
+            if (n > MAX - 420) continue; // (room kept for cars and people)
             streak(p, 0, 3.6 * cot + 0.3, 0.45, 0.5 * strength, 0.6, 'a');
             streak(p, 5.2 * cot - 2.6, 5.2 + 1.4 * cot, 5.4, 0.66 * strength, 0.98, 'b'); // the crown
           } else streak(p, 0, 8 * cot + 0.3, 0.34, 0.5 * strength, 0.5, 'a');
