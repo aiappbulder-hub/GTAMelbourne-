@@ -81,7 +81,7 @@ function lineStreets(trees) {
   for (const [block, edges] of kerbs) {
     for (const e of edges.values()) {
       const sizes = e.list.map((q) => q.t.size).sort((p, q) => p - q);
-      const size = sizes[sizes.length >> 1];
+      const size = Math.min(10, sizes[sizes.length >> 1]); // (pruned: crowns stay clear of the road)
       let nx = -e.uz, nz = e.ux;
       const mid = e.len / 2;
       if (blockAt(e.a.x + e.ux * mid + nx * 1.1, e.a.z + e.uz * mid + nz * 1.1) !== block) { nx = -nx; nz = -nz; }

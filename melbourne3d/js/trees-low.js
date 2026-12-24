@@ -92,7 +92,7 @@ const MODELS = {
   // broad round crown on a pale mottled trunk
   plane: { trunk: [5.5, 0.38, 0xddd7b8], bark: true, leaf: 0x6f9440, tile: 0, cards: 20, card: 2.6, clumps: [...ring(5, 3.3, 8.6, 2.7, 0.85, 0.5), [0, 11.4, 0, 3, 0.85]] },
   // vase: limbs sweeping up and out, a flat-topped wide crown
-  elm: { trunk: [3.2, 0.4, 0x57493a], leaf: 0x477330, tile: 0, cards: 26, card: 2.3, clumps: [...ring(6, 3.8, 8.8, 2.7, 0.72, 0.4), ...ring(3, 1.6, 10.9, 2.8, 0.68), [0, 7.6, 0, 2.3, 0.8]] },
+  elm: { trunk: [5, 0.4, 0x57493a], leaf: 0x477330, tile: 0, cards: 26, card: 2.3, clumps: [...ring(6, 3.8, 10.8, 2.6, 0.68, 0.4), ...ring(3, 1.6, 12.8, 2.8, 0.68), [0, 9.8, 0, 2.2, 0.75]] },
   // pale twisted leaning trunk, open clumps of grey green
   redgum: { trunk: [6.5, 0.45, 0xc4b8a2], bark: true, lean: 1.2, leaf: 0x7d9179, tile: 2, cards: 28, card: 2.7, clumps: [[-2.1, 10.4, 0.4, 3, 0.75], [2.1, 10.9, -0.9, 3, 0.75], [0.2, 12.7, 0.5, 3.2, 0.75], [0.6, 10.1, 2.1, 2.6, 0.7], [-0.4, 10.8, -2.1, 2.6, 0.7]] },
   // very tall white trunk, small high crown
@@ -245,10 +245,13 @@ function createMaterial(atlas, far) {
   mat.normalNode = transformNormalToView(normalLocal).normalize(); // the crown's normal on both faces of a card
   const d = length(positionWorld.xz.sub(cameraPosition.xz));
   const noise = fract(fract(dot(screenCoordinate.xy, vec2(0.06711056, 0.00583715))).mul(52.9829189));
-  const gone = smoothstep(float(NEAR), float(NEAR + BAND), d);
+  // the far cards are all in before the near ones start to go, so a crown is never see-through between the two
+  const mid = NEAR + BAND / 2;
   const keep = far
-    ? step(noise, gone).mul(step(smoothstep(float(FAR - FAR_BAND), float(FAR), d), noise))
-    : step(gone, noise);
+    ? step(noise, smoothstep(float(NEAR), float(mid), d)).mul(step(smoothstep(float(FAR - FAR_BAND), float(FAR), d), noise))
+    // (leaves right up against the camera dissolve, so a low crown never fills the screen)
+    : step(smoothstep(float(mid), float(NEAR + BAND), d), noise)
+      .mul(step(noise, smoothstep(float(5), float(11), length(positionWorld.sub(cameraPosition)))));
   mat.opacityNode = far ? tex.a.mul(keep) : mix(tex.a.mul(keep), attribute('aPit', 'float'), attribute('isPit', 'float'));
   mat.alphaTest = 0.45;
   return mat;
