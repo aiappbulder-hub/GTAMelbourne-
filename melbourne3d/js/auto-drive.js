@@ -10,11 +10,12 @@ import { createGps } from './gps.js';
 import { floorAt, terrainHeight } from './terrain.js';
 import { polygonContains } from './building-collision.js';
 import { blockAt } from './city-config.js';
+import { buildingContact, collisionBody } from './controllers.js';
 
 const STEP = 2; // metres between path points
 // "Step on it" (mission drives): [normal, fast] for cornering, braking, the street's speed and the car's own pull
 // and, in traffic: how soon it pulls out (s), how quickly it moves across (m/s), how fast it goes by (m/s)
-const FAST = { latG: 2.6, brake: 2.2, cruise: 2.6, boost: 2.8, shot: 0.55, wait: 0.25, slew: 5.5, pass: 21, walk: 2, stuck: 9, yield: 40, kick: 6 };
+const FAST = { latG: 2.6, brake: 2.2, cruise: 2.6, boost: 2.8, shot: 0.55, wait: 0.25, slew: 5.5, pass: 21, walk: 2, stuck: 9, wedged: 2.5, yield: 40, kick: 6 };
 const LAT_G = 4.2, BRAKE = 4.5; // m/s2: how hard it corners and slows
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -69,7 +70,7 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
   const bSkip = button(bar, 'Skip drive', () => skip());
   let fast = false;
 
-  let on = false, film = true, token = 0;
+  let on = false, film = true, token = 0, wedged = 0;
   let path = null; // [{ x, z, v, h }]
   let at = 0, key = '', off = 0, offWant = 0, stuck = 0, waitT = 0, passT = 0, held = 0, finalLeg = false, t = 0, gps = null, widths = null;
 
@@ -342,6 +343,11 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
     K.up = K.nitro = K.sprint = false;
     // stepping on it: nitrous down a clear straight
     if (fast && !brake && want - v > 7 && Math.abs(a) < 0.1 && !off && here.gap > 55 && walkers === Infinity) K.nitro = true;
+    // stepping on it and crawling with the body against a building: pushing won't help, so on along the way sooner (as
+    // unhurried driving does) rather than sit out the long wait that is meant for queues
+    const pinned = fast && v < 2 && cm.nearColliders?.(c.position.x, c.position.z, 9).some((b) => buildingContact(b, c.position.x, c.position.y, c.position.z, collisionBody('car', 1.35, c.heading, 0.08), {}));
+    wedged = pinned && want > 1.5 ? wedged + dt : 0;
+    if (wedged > FAST.wedged) { wedged = 0; hop(10); return; }
     K.auto = true; // (js/highvale-handling.js: the drive keeps the handling it was tuned on)
 
     // stuck (wedged, spun round, or a jam that never clears): on along the way in a cut of the film
