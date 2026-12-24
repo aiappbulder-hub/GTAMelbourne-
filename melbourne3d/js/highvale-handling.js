@@ -343,7 +343,7 @@ function handling(c, h, u, hand, thrust) {
     const oversteer = c.assists ? smooth(0.06, 0.24, abs(c.slip)) * recovery : 0;
     const restore = clamp((path - c.yawRate) * 8 - 12 * c.slip, -6, 6) * oversteer;
     c.yawRate += h * mix((geometric - c.yawRate) * 12, c.yawAccel + torque * assist + restore, dynamic);
-    pathRate = mix(c.yawRate + c.slip * 9, path + align * assist + c.slip * (1 - recovery) / 0.35 + (c.calm ? c.slip * CALM.slipDamp * recovery : 0), dynamic);
+    pathRate = mix(c.yawRate + c.slip * 9, path + align * assist + c.slip * (1 - recovery) / 0.35 + (c.calm ? c.slip * CALM.slipDamp * recovery * smooth(4, 16, forward) : 0), dynamic);
   }
   c.slip = clamp(c.slip + h * (c.yawRate - pathRate), -1.2, 1.2);
   c.lateralG = drift(c.lateralG, pathRate * c.speed / G, 8, h);

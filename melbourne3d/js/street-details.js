@@ -170,6 +170,7 @@ function buildStreetDetails(scene, colliders = []) {
   const lampHeadMatrices = [];
   const pedPostMatrices = [];
   const cobraLampSites = [];
+  const lampRecords = []; // the posts a car can knock down (js/knockdown.js): where each piece stands
   const streetPointSites = [];
   // Only nearby poles can conflict, even with street furniture across the whole island.
   const POLE_CELL = 8;
@@ -399,6 +400,7 @@ function buildStreetDetails(scene, colliders = []) {
           lampHeadMatrices.push(dummy.matrix.clone());
           dummy.rotation.set(0, 0, 0);
 
+          lampRecords.push({ x: lx, z: lz, cobra: [[lx, lz], [lx + outX * 1.15, lz + outZ * 1.15], [headX, headZ]] });
           cobraLampSites.push({
             x: headX,
             y: 8.02,
@@ -406,6 +408,7 @@ function buildStreetDetails(scene, colliders = []) {
             tx: lx + outX * 3.4,
             tz: lz + outZ * 3.4
           });
+          lampRecords[lampRecords.length - 1].site = cobraLampSites[cobraLampSites.length - 1];
         }
 
         // Historic NYC cast-iron pedestrian post-top globe lightpoles along avenue sidewalks (with PointLights)
@@ -437,6 +440,7 @@ function buildStreetDetails(scene, colliders = []) {
             intensity: 30,
             dist: 14.5
           });
+          lampRecords.push({ x: px, z: pz, site: streetPointSites[streetPointSites.length - 1] });
         }
       } else if (len >= 36) {
         // Cross-street cast-iron pedestrian post-top globe lightpoles along north and south block curbs
@@ -468,6 +472,7 @@ function buildStreetDetails(scene, colliders = []) {
             intensity: 28,
             dist: 14.0
           });
+          lampRecords.push({ x: px, z: pz, site: streetPointSites[streetPointSites.length - 1] });
         }
       }
     }
@@ -505,6 +510,13 @@ function buildStreetDetails(scene, colliders = []) {
     ]);
   }
   lampParts.push(pedPosts, addMatrixArrayInstanced(pedGlobeGeo, pedGlobeGlow, pedPostMatrices, false));
+  // each record's pieces as { mesh, x, z, glow }: lampParts is [pole, arm, housing, lens, ped post, ped globe]
+  for (const r of lampRecords) {
+    const [pole, arm, housing, lens, post, globe] = lampParts;
+    r.parts = r.cobra
+      ? [[pole, 0], [arm, 1], [housing, 2], [lens, 2, true]].map(([mesh, k, glow]) => ({ mesh, x: r.cobra[k][0], z: r.cobra[k][1], glow }))
+      : [{ mesh: post, x: r.x, z: r.z }, { mesh: globe, x: r.x, z: r.z, glow: true }];
+  }
   /** The lights in a traffic lane or on a traffic island in the middle of the road (the lanes are only known once the road network is built from the kerbs) go */
   function clearLanes(mid, root = null) {
     const bad = [];
@@ -1103,7 +1115,7 @@ function buildStreetDetails(scene, colliders = []) {
 
   group.traverse((o) => { if (o.isInstancedMesh && !o.parent?.name?.startsWith('TreeCell_')) liftInstances(o); });
   scene.add(group);
-  return { group, footprints, signalClock, signalIntersections, audioSignals, treeField, update, clearLanes };
+  return { lampRecords, group, footprints, signalClock, signalIntersections, audioSignals, treeField, update, clearLanes };
 }
 
 export { buildStreetDetails };

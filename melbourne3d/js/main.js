@@ -1741,6 +1741,9 @@ async function initApp() {
   const pooledLights = []; let nextLightScan = 0; // unlit lamps leave the clustered lighting (see the loop)
 
   // Auto drive to the waypoint with film cameras, or skip the drive
+  // light poles, bins and small street things the player's car knocks over (js/knockdown.js)
+  const knockdown = (await import('./knockdown.js')).createKnockdown({ scene, lamps: streetDetails.lampRecords, cm: controllerManager, ground: (x, z) => controllerManager.getGroundHeight(x, z, 'person') });
+  window.__city.knockdown = knockdown;
   const autoDrive = (await import('./auto-drive.js')).createAutoDrive({ cm: controllerManager, cameraSystem, mapSystem, trafficSystem, gameplay: () => gameplay, missions: () => missionSystem, teleportTo, trees: streetDetails.treeField?.sites });
   window.__city.autoDrive = autoDrive; window.__city.mapSystem = mapSystem;
 
@@ -1849,6 +1852,7 @@ async function initApp() {
     outskirts?.update(cameraSystem.currentPos.x, cameraSystem.currentPos.z);
     if (cityBlocks.updateLights) cityBlocks.updateLights(cameraSystem.camera);
     if (streetDetails.update) streetDetails.update(cameraSystem.camera);
+    knockdown.update(dt);
     lightingSystem.update(cameraSystem.currentPos);
     melbNight?.update(dt, cameraSystem.currentPos);
     streetArt?.update(cameraSystem.currentPos);
