@@ -1,4 +1,4 @@
-import { sharedAudioContext } from './audio-context.js';
+import { sharedAudioContext, LIGHT_AUDIO, PANNING } from './audio-context.js';
 import { createSynthResources, createMotorVoice, setControlRate } from './audio-synthesis.js';
 import { IS_MELBOURNE } from './city.js';
 import { createEventResources, playEvent, createWindVoice } from './audio-events.js';
@@ -33,7 +33,7 @@ class SpatialEmitter {
       this.panner.positionX, this.panner.positionY, this.panner.positionZ,
       this.panner.orientationX, this.panner.orientationY, this.panner.orientationZ
     );
-    this.panner.panningModel = 'HRTF';
+    this.panner.panningModel = PANNING;
     this.panner.distanceModel = 'inverse';
     this.panner.refDistance = refDistance;
     this.panner.rolloffFactor = 1.15;
@@ -46,7 +46,7 @@ class SpatialEmitter {
     this.direct = context.createGain();
     this.input.connect(this.filter).connect(this.panner);
     this.panner.connect(this.direct).connect(dry);
-    this.panner.connect(reflections);
+    if (reflections) this.panner.connect(reflections);
   }
 
   update(source, listener, now, range = 160, snap = false, immediate = false) {
@@ -91,7 +91,7 @@ class CityAudioSystem {
     this.enabled = true;
     try { this.enabled = localStorage.getItem('nyc-sound') !== 'off'; } catch { /* Private browsing. */ }
     const smallDevice = navigator.hardwareConcurrency <= 4 || matchMedia('(pointer: coarse)').matches;
-    this.limits = smallDevice ? { motors: 6, sirens: 1, events: 5 } : { motors: 8, sirens: 2, events: 8 };
+    this.limits = LIGHT_AUDIO ? { motors: 3, sirens: 1, events: 4 } : smallDevice ? { motors: 6, sirens: 1, events: 5 } : { motors: 8, sirens: 2, events: 8 };
     if (IS_MELBOURNE) this.limits.sirens = 0; // (no police sirens wailing round Melbourne)
     this.motors = new Map();
     this.sirens = new Map();
@@ -164,6 +164,9 @@ class CityAudioSystem {
     this.master = context.createGain();
     this.master.gain.value = 0;
     this.mix.connect(this.compressor).connect(this.master).connect(context.destination);
+    this.wind = createWindVoice(context, this.resources, this.mix);
+    context.onstatechange = () => this.onStateChange();
+    if (LIGHT_AUDIO) return; // (no live echo on a phone)
     this.reflections = context.createGain();
     this.reflections.gain.value = 0.02;
     this.reverb = context.createConvolver();
@@ -175,8 +178,6 @@ class CityAudioSystem {
     this.reflectionFilter.frequency.value = 2400;
     this.reflectionFilter.Q.value = 0.5;
     this.reflections.connect(this.reverb).connect(this.reflectionFilter).connect(this.mix);
-    this.wind = createWindVoice(context, this.resources, this.mix);
-    context.onstatechange = () => this.onStateChange();
   }
 
   setEnabled(enabled) {
@@ -427,8 +428,10 @@ class CityAudioSystem {
     this.haveListener = true;
     this.acoustics.update(this.listener, now);
     const enclosure = this.acoustics.enclosure;
-    smooth(this.reflections.gain, 0.02 + enclosure * 0.22, now, 0.4);
-    smooth(this.reflectionFilter.frequency, 2400 + enclosure * 3400, now, 0.4);
+    if (this.reflections) {
+      smooth(this.reflections.gain, 0.02 + enclosure * 0.22, now, 0.4);
+      smooth(this.reflectionFilter.frequency, 2400 + enclosure * 3400, now, 0.4);
+    }
     smooth(this.master.gain, 0.65, now, 0.12);
     const snap = this.sources.collect(this.listener, elapsed);
     // the sound options (js/settings.js): your own engine, the city drone, sirens, footsteps, horns

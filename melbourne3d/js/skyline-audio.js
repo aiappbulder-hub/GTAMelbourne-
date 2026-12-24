@@ -8,6 +8,7 @@
 // simulated from the speed (rpm and gear are only for the sound); the output goes into the game's shared audio
 // context and master mix (js/audio-system.js) and follows the "Sound: Engine" option.
 
+import { LIGHT_AUDIO } from './audio-context.js';
 
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, Number.isFinite(v) ? v : 0));
 const zones = {
@@ -643,7 +644,8 @@ export function createSkylineAudio({ audioSystem, settings = null, getTraffic = 
   const pool = new Map(); // world car -> its stable road-frame object (SpatialFrame keeps voices by identity)
   const cars = [];
   const smooth = { throttle: 0, brake: 0, hand: 0, nitro: 0 };
-  let ctx = null, node = null, gain = null, send = null, mode = 'off', starting = false, failed = false, running = false;
+  // (failed from the start on a phone: the generator is the dearest sound in the game, so the ordinary engine voice plays there)
+  let ctx = null, node = null, gain = null, send = null, mode = 'off', starting = false, failed = LIGHT_AUDIO, running = false;
   let time = 0, idle = 0, connected = true;
   const api = { player, frame: driver.frame, gear };
 

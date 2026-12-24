@@ -46,6 +46,7 @@ function silent() {
     playSeconds: (l) => l?.duration || 3, volume: 0, setVolume() {}, subtitles: true, setSubtitles() {}, ambient: false, setAmbient() {}, lines: [] };
 }
 
+import { PANNING } from './audio-context.js';
 import { settings } from './settings.js';
 import { createUtterance, analyse } from './lipsync.js';
 export async function createVoiceManager({ audioSystem, cameraSystem, trafficSystem, controllerManager = null, isCinematic = () => false } = {}) {
@@ -255,7 +256,7 @@ export async function createVoiceManager({ audioSystem, cameraSystem, trafficSys
       node.connect(gain);
       if (v.follow) {
         const p = c.createPanner();
-        p.panningModel = 'HRTF';
+        p.panningModel = PANNING;
         p.distanceModel = 'inverse';
         p.refDistance = ch.refDistance ?? 5;
         p.maxDistance = ch.maxDistance ?? 50;

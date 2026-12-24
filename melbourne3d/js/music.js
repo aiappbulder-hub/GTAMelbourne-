@@ -1,4 +1,4 @@
-import { sharedAudioContext, audioGestured } from "./audio-context.js";
+import { sharedAudioContext, audioGestured, LIGHT_AUDIO } from "./audio-context.js";
 // GTA Melbourne's music: everything is synthesised in code with the Web Audio API (no audio files, no real tunes).
 //
 //  - Car radio: five invented stations, each its own procedural style (synthwave, lo-fi beat, driving rock, house,
@@ -70,7 +70,7 @@ function tone(ctx, kit, o) {
   lp.frequency.setValueAtTime(top, o.t);
   lp.frequency.setTargetAtTime(base, o.t + 0.005, o.lpDecay ?? 0.15);
   let node = lp;
-  if (o.drive) { const ws = ctx.createWaveShaper(); ws.curve = kit.driveCurve; ws.oversample = '4x'; lp.connect(ws); const tame = ctx.createBiquadFilter(); tame.type = 'lowpass'; tame.frequency.value = 4500; tame.Q.value = 0.5; ws.connect(tame); node = tame; } // (the lowpass takes the fizz off the clipped edges)
+  if (o.drive) { const ws = ctx.createWaveShaper(); ws.curve = kit.driveCurve; ws.oversample = LIGHT_AUDIO ? 'none' : '4x'; lp.connect(ws); const tame = ctx.createBiquadFilter(); tame.type = 'lowpass'; tame.frequency.value = 4500; tame.Q.value = 0.5; ws.connect(tame); node = tame; } // (the lowpass takes the fizz off the clipped edges)
   node.connect(amp);
   const end = env(amp.gain, o.t, o.vel ?? 0.2, a, o.d ?? 0.3, o.s ?? 0.7, Math.max(0.01, dur - a), rel);
   const dets = o.detune ?? [0];
@@ -433,14 +433,14 @@ export function createEngine(ctx, destination) {
   const mix = ctx.createGain();
   const comp = ctx.createDynamicsCompressor();
   comp.threshold.value = -17; comp.knee.value = 14; comp.ratio.value = 4; comp.attack.value = 0.008; comp.release.value = 0.2;
-  const soft = ctx.createWaveShaper(); soft.curve = kit.softCurve; soft.oversample = '4x'; // keeps peaks under full scale
+  const soft = ctx.createWaveShaper(); soft.curve = kit.softCurve; soft.oversample = LIGHT_AUDIO ? 'none' : '4x'; // keeps peaks under full scale
   const trim = ctx.createGain(); trim.gain.value = 0.78;
   const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 28; hp.Q.value = 0.5; // no DC or sub-bass rumble into the compressor
   mix.connect(hp).connect(comp).connect(soft).connect(trim).connect(destination);
   // shared reverb and a filtered feedback delay
   const revIn = ctx.createGain(), rev = ctx.createConvolver(); rev.buffer = kit.impulse;
   const revOut = ctx.createGain(); revOut.gain.value = 0.9;
-  revIn.connect(rev).connect(revOut).connect(mix);
+  if (!LIGHT_AUDIO) revIn.connect(rev).connect(revOut).connect(mix); // (no live echo on a phone)
   const dlyIn = ctx.createGain(), dly = ctx.createDelay(2), fb = ctx.createGain(), dlp = ctx.createBiquadFilter();
   dlp.type = 'lowpass'; dlp.frequency.value = 2400; fb.gain.value = 0.42; dly.delayTime.value = 0.45;
   dlyIn.connect(dly); dly.connect(dlp).connect(fb).connect(dly); dlp.connect(mix);

@@ -5,6 +5,18 @@
 //  - every gesture (pointer, touch, click, key) resumes it until it is running, and again if the browser interrupts it
 //  - nothing but the browser's own policy suspends it: muting music or sound is a gain, never a suspend
 const Ctor = globalThis.AudioContext || globalThis.webkitAudioContext;
+// Phones and tablets: their sound thread can't keep up with the full mix while the game draws, and every block it misses is a
+// crackle. LIGHT_AUDIO asks for a long buffer and drops the dearest parts: head-related panning, the live echo, the generated
+// engine and some of the voices (js/audio-system.js, js/voice-manager.js, js/skyline-audio.js). `?lightaudio` / `?fullaudio` force it.
+export const LIGHT_AUDIO = (() => {
+  try {
+    const q = new URLSearchParams(location.search);
+    if (q.has('lightaudio')) return true;
+    if (q.has('fullaudio')) return false;
+    return matchMedia('(pointer: coarse)').matches || /Android|iPhone|iPad|iPod/.test(navigator.userAgent);
+  } catch { return false; }
+})();
+export const PANNING = LIGHT_AUDIO ? 'equalpower' : 'HRTF';
 let shared = null;
 let gestured = false;
 
@@ -17,7 +29,7 @@ export function sharedAudioContext({ force = false } = {}) {
   if (!Ctor) return null;
   if (!shared || shared.state === 'closed') {
     if (!gestured && !force) return null;
-    try { shared = new Ctor({ latencyHint: 'interactive' }); } catch { shared = null; return null; }
+    try { shared = new Ctor({ latencyHint: LIGHT_AUDIO ? 0.1 : 'interactive' }); } catch { shared = null; return null; }
   }
   tryResume();
   return shared;
