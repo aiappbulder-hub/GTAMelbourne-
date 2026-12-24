@@ -14,14 +14,14 @@ import { groundIndexFor } from './ground-index.js';
 
 export const CONFIG = {
   speed: 11, // m/s along the route
-  scale: 1.5, bound: 3, // the star of the job: nearly 3 m tall, and hops high (times the natural arc)
+  scale: 2.3, bound: 2.2, // the star of the job: over 4 m tall, and hops high (times the natural arc)
   // followed by road: he holds near..far metres ahead of whoever is after him, `side` metres right of the route's line
-  chase: { near: 17, far: 28, fade: 25, slowest: 0.4, quickest: 1.5, side: 3.5 },
+  chase: { near: 10, far: 17, fade: 25, slowest: 0.4, quickest: 1.5, side: 3.5 },
   ease: 90, // further behind than half of this it slows; beyond 1.3x it stops and waits, raging
   corridor: 16, // never further from the route line than this
   health: 3, // darts
-  victimRange: 22, victimEvery: 1.1, chaseSpeed: 12, chaseFor: 4, carRange: 26, carEvery: 4, reach: 2.4,
-  playerRange: 7, playerDamage: 22, playerEvery: 3.2, windup: 0.5, playerReach: 2.7,
+  victimRange: 22, victimEvery: 1.1, chaseSpeed: 12, chaseFor: 4, carRange: 26, carEvery: 4, reach: 3.2,
+  playerRange: 8, playerDamage: 22, playerEvery: 3.2, windup: 0.5, playerReach: 3.4,
   stun: 1.5, sway: 2.2, scare: 22
 };
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);

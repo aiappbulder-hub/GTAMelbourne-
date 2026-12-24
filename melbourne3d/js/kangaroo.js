@@ -196,7 +196,7 @@ function surfaceNets(list, cell) {
 // ---------------------------------------------------------------------------------------------------------------------
 // Colours
 const col = (h) => new THREE.Color(h);
-const RED = col(0x87442a), RED_DARK = col(0x54281a), RED_LIGHT = col(0x9c5c3c), CREAM = col(0xcdb795), DARK = col(0x33231b), BLACK = col(0x120d0b), PALE = col(0xe6dccb), EARIN = col(0xb08a76), CLAW = col(0x17110d), STRAP = col(0x1d3f63), TAG = col(0xf2c218), LEATHER = col(0x16304c);
+const RED = col(0xa85630), RED_DARK = col(0x6e3622), RED_LIGHT = col(0xbf764c), CREAM = col(0xcdb795), DARK = col(0x33231b), BLACK = col(0x120d0b), PALE = col(0xe6dccb), EARIN = col(0xb08a76), CLAW = col(0x17110d), STRAP = col(0x1d3f63), TAG = col(0xf2c218), LEATHER = col(0x16304c);
 const hash = (x, y, z) => { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return s - Math.floor(s); };
 function noise3(x, y, z) {
   const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z), u = smooth(x - i), v = smooth(y - j), w = smooth(z - k);

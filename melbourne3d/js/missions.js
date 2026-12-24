@@ -2180,7 +2180,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
       const q = roo.position, d = roo.distance();
       targetMarkers[0].visible = false;
       rooArrow.visible = true;
-      rooArrow.position.set(q.x, q.y + 3.7 + Math.sin(m.stepT * 4) * 0.15, q.z);
+      rooArrow.position.set(q.x, q.y + 5.4 + Math.sin(m.stepT * 4) * 0.15, q.z);
       if (mapSystem) mapSystem.waypoint = { x: q.x, z: q.z, name: 'Big Kev' };
       if (d > CHASE.lose) m.lost += dt; else m.lost = Math.max(0, m.lost - dt);
       if (d > CHASE.warn && !m.warned) { m.warned = true; const t = 'You are losing him. Foot down, or we start again.'; sub(`Kirra: ${t}`, 4); chainSay('Kirra', t); }

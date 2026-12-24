@@ -33,7 +33,7 @@ export const ZOO_JOBS = [{
   id: 'Z1', act: 'Side story', name: 'Big Kev', open: true, giver: K, crew: 'Melbourne Zoo', start: { place: 'ZOO_GATE' }, reward: 2500,
   begin: { card: ['BIG KEV', 'Melbourne Zoo · Parkville'], quick: true, car: { id: 'strainger', place: 'ZOO_CAR', heading: 2.6 } },
   call: [K, "Hi, it's Kirra, ranger at Melbourne Zoo. Can you drive a ute, and are you scared of kangaroos? Main gate. Hurry."],
-  cut: [[K, 'Thank God. Big Kev is out. Ninety kilos, red, and he is in a mood.', 'talk_nervous'],
+  cut: [[K, 'Thank God. Big Kev is out. Four metres tall, red, and he is in a mood.', 'talk_nervous'],
     ['You', 'Kev is a kangaroo.'],
     [K, 'Kev is a problem. A kid called him a big rabbit. Then he went through the fence. Not over. Through.', 'talk_angry'],
     ['You', 'And what do I do?'],
@@ -66,7 +66,7 @@ export const ZOO_JOBS = [{
       lines: [[1, K, 'He has stopped running. That is not good. That means he has picked you.', 'talk_nervous'], [12, K, 'Wait for the kick, step aside, then shoot.']],
       say: 'Kirra: "He is wobbling. Give him room. Down he goes. Oh, Kev."' },
     { text: 'Kirra has caught up.', rooStay: true, talk: { who: K, at: 'roo', lines: [
-      [K, 'Look at him. Like a baby. A ninety kilo baby that broke eleven cars.'],
+      [K, 'Look at him. Like a baby. A four metre baby that broke eleven cars.'],
       ['You', 'He is still holding the bread roll.'],
       [K, 'He was never running away, you know. He just wanted a day out.'],
       ['You', 'He punched a mime.'],
