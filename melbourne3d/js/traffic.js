@@ -1427,6 +1427,11 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
   }
 
   function drive(v, dt) {
+    if (v.aside || v.yieldT > 0) {
+      v.yieldT = Math.max(0, (v.yieldT || 0) - dt);
+      const to = v.yieldT > 0 ? v.yieldTo : 0, a = v.aside || 0;
+      v.aside = a + Math.max(-3 * dt, Math.min(3 * dt, to - a));
+    }
     v.laneTimer -= dt;
     if (v.laneTimer <= 0) {
       v.laneTimer = 0.4 + Math.random() * 0.3;
@@ -1535,8 +1540,9 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
     pathPoint(v, v.conn ? v.cs : v.s, at);
     v.tx = at.dx;
     v.tz = at.dz;
-    v.x = at.x - at.dz * v.dl;
-    v.z = at.z + at.dx * v.dl;
+    const side = v.dl + (v.aside || 0); // (aside: pulled over to let a driver in a hurry by, js/auto-drive.js)
+    v.x = at.x - at.dz * side;
+    v.z = at.z + at.dx * side;
     const nose = Math.atan2(at.dx, at.dz) - v.yaw;
     v.nose = nose - Math.round(nose / (Math.PI * 2)) * Math.PI * 2;
   }

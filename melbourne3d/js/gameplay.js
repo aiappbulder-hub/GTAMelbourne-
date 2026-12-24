@@ -2015,6 +2015,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
   function talk() {
     if (missionSystem?.busy || document.body.classList.contains('in-room')) return; // not during a cut scene or with a choice up, nor indoors
     if (cm.activeMode !== 'person' || seq || streetTalk?.active) return;
+    if (api.laneway?.interact()) return; // (js/laneway-life.js)
     const q = nearestPed(TALK_REACH);
     if (!q) return;
     person.heading = Math.atan2(q.x - person.position.x, q.z - person.position.z);
@@ -2406,7 +2407,9 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
       const r = nearestRide();
       if (r && r.kind === 'traffic' && r.dist < 5 && cast) cast.preload([driverModel(r.v)]); // (whoever's driving, ready to be dragged out)
       const q = nearestPed(TALK_REACH);
-      if (r && r.dist < 5) { act = 'enter'; label = r.kind === 'taxi' ? 'Get in your taxi' : r.kind === 'sports' ? `Drive the ${sports.def.name}` : r.kind === 'shown' ? `Drive the ${r.s.def.name}` : r.kind === 'bikie' ? 'Take the bike' : r.kind === 'bicycle' ? 'Get on the bicycle' : r.kind === 'police' ? 'Take the police car' : 'Take this car'; }
+      const lane = api.laneway?.offer();
+      if (lane && !(r && r.dist < 2.5)) { act = 'talk'; label = lane; }
+      else if (r && r.dist < 5) { act = 'enter'; label = r.kind === 'taxi' ? 'Get in your taxi' : r.kind === 'sports' ? `Drive the ${sports.def.name}` : r.kind === 'shown' ? `Drive the ${r.s.def.name}` : r.kind === 'bikie' ? 'Take the bike' : r.kind === 'bicycle' ? 'Get on the bicycle' : r.kind === 'police' ? 'Take the police car' : 'Take this car'; }
       else if (q && !chat && !streetTalk?.active) { act = 'talk'; label = armed && cm.ads ? 'Rob them' : 'Talk'; if (q.castId) cast?.preload([q.castId]); }
     } else if (cm.activeMode === 'car' && Math.abs(car.speed) < 3) { act = 'exit'; label = 'Get out'; }
     else if (cm.activeMode === 'cyclist' && Math.abs(cm.entities.cyclist.speed) < 3 && !missionSystem?.busy) { act = 'exit'; label = 'Get off'; }
