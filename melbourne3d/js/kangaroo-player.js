@@ -118,7 +118,7 @@ export function createKangarooPlayer({ scene, controllerManager: cm, cameraSyste
 body.touch-enabled .roo-kick{display:block}
 .roo-btn[hidden]{display:none!important}
 .roo-fade{inset:0;background:#000;opacity:0;transition:opacity .9s;z-index:60}
-@media (orientation:portrait){.roo-darts{left:auto;right:14px;transform:none;top:228px}body.touch-enabled .roo-kick{bottom:210px}.roo-sub{bottom:300px;max-width:86vw}}`;
+@media (orientation:portrait){.roo-back{top:228px}.roo-darts{left:auto;right:14px;transform:none;top:276px}body.touch-enabled .roo-kick{bottom:210px}.roo-sub{bottom:300px;max-width:86vw}}`;
     document.head.append(css);
     const el = (cls, tag = 'div', text = '') => { const e = document.createElement(tag); e.className = `roo-ui ${cls}`; e.textContent = text; e.hidden = true; document.body.append(e); return e; };
     ui = { darts: el('roo-darts'), sub: el('roo-sub'), back: el('roo-btn roo-back', 'button', 'Change back (C)'), kick: el('roo-btn roo-kick', 'button', 'KICK'), fade: el('roo-fade') };
@@ -314,10 +314,13 @@ body.touch-enabled .roo-kick{display:block}
   // --- the rangers --------------------------------------------------------------------------------------------------------
   function sendRanger() {
     const P = person().position, h = person().heading, gps = mapSystem?.gps || createGps();
-    let pts = null;
+    // the shortest way in from any side: some starts are only reached the long way round (a kilometre from the roll, by the river)
+    let pts = null, best = CONFIG.spawnBack * 2.5;
     for (const a of [Math.PI, Math.PI / 2, -Math.PI / 2, 0]) {
       const r = gps.route(P.x + Math.sin(h + a) * CONFIG.spawnBack, P.z + Math.cos(h + a) * CONFIG.spawnBack, P.x, P.z)?.pts;
-      if (r?.length > 2) { pts = r; break; }
+      if (!(r?.length > 2)) continue;
+      const len = r.reduce((n, q, i) => (i ? n + Math.hypot(q.x - r[i - 1].x, q.z - r[i - 1].z) : 0), 0);
+      if (len < best) { best = len; pts = r; }
     }
     if (!pts) pts = [{ x: P.x - Math.sin(h) * 30, z: P.z - Math.cos(h) * 30 }, { x: P.x, z: P.z }];
     const car = createPursuer({ scene, controllerManager: cm, traffic: () => trafficSystem });
