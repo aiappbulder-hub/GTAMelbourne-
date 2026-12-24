@@ -251,5 +251,19 @@ export function createKnockdown({ scene, lamps = [], cm, ground }) {
       if (!down.length) { litter.visible = false; for (let i = 0; i < KNOCK.litter; i++) { bits[i].live = false; litter.setMatrixAt(i, zero); } litter.instanceMatrix.needsUpdate = true; }
     }
   }
-  return { update, moving, down, hash, scan };
+  /** Something other than the car hits whatever stands within r of (x, z): js/kangaroo-player.js */
+  function kick(x, z, r, vx, vz) {
+    let n = 0;
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const p of hash.get(key(x + i * CELL, z + j * CELL)) || []) {
+      if (!p.gone && Math.hypot(p.x - x, p.z - z) < r && knock(p, null, vx, vz)) n++;
+    }
+    return n;
+  }
+  /** What stands within r of (x, z) and is still up */
+  function near(x, z, r) {
+    const out = [];
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const p of hash.get(key(x + i * CELL, z + j * CELL)) || []) if (!p.gone && Math.hypot(p.x - x, p.z - z) < r) out.push(p);
+    return out;
+  }
+  return { update, moving, down, hash, scan, kick, near };
 }

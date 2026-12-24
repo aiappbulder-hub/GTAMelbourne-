@@ -468,6 +468,8 @@ export function createPursuer({ scene, controllerManager, traffic = () => null, 
     get leaving() { return leaving > 0; },
     /** The car's model group (null until it has loaded) */
     get root() { return car ? car.root : null; },
+    /** Who is seen sitting in it (null when its model has nobody) */
+    get people() { return car?.people || null; },
     get parked() { return parked; },
     update,
     get active() { return active; },

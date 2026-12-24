@@ -84,7 +84,8 @@ const OUT = process.env.OUT || '/tmp', log = (...a) => console.log(new Date().to
   await p.setViewportSize({ width: 1280, height: 720 });
   await fast.click(); await p.waitForTimeout(6000);
   const v = await p.evaluate(() => Math.abs(__city.controllerManager.entities.car.speed)); log('speed 6 s after Step on it', v.toFixed(1), 'm/s');
-  await p.keyboard.down('KeyS'); await p.waitForTimeout(800); await p.keyboard.up('KeyS');
+  await p.keyboard.down('KeyS'); // (held until the button is back: a short press can fall between two frames here)
+  await p.locator('.ad-bar .ad-btn', { hasText: 'Auto drive' }).waitFor({ state: 'visible', timeout: 20000 }).catch(() => {}); await p.keyboard.up('KeyS');
   ok(await p.locator('.ad-bar .ad-btn', { hasText: 'Auto drive' }).waitFor({ state: 'visible', timeout: 20000 }).then(() => true, () => false), 'braking takes the wheel back');
   // the helipad: from the air and from the quay
   await p.evaluate(() => { __city.missions.fail?.('test'); const cam = __city.cameraSystem, hp = __city.helipad; __city.selectMode('person'); __city.teleportTo(hp.pad?.x ?? -1112, (hp.pad?.z ?? 440) - 16, 0); });

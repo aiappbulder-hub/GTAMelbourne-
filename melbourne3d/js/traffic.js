@@ -2023,7 +2023,7 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
   // left carry the absolute height they had; every other vehicle rides the terrain.
   function seat(v, rotY, length) {
     const own = (v.driven || v.parked) && v.y !== undefined;
-    v.gy = own ? v.y : terrainHeight(v.x, v.z);
+    v.gy = (own ? v.y : terrainHeight(v.x, v.z)) + (v.air || 0); // (air, tumble: a kicked car, js/kangaroo-player.js)
     const sx = Math.sin(rotY) * length * 0.5, sz = Math.cos(rotY) * length * 0.5;
     v.slope = v.driven ? 0 : -Math.atan2(terrainHeight(v.x + sx, v.z + sz) - terrainHeight(v.x - sx, v.z - sz), length);
     if (!own && !v.driven) v.gy = (terrainHeight(v.x + sx, v.z + sz) + terrainHeight(v.x - sx, v.z - sz)) / 2;
@@ -2078,7 +2078,7 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
     if (bodyInst.count <= slot) bodyInst.count = slot + 1;
     if (glb) {
       glb.position.set(c.x, c.gy, c.z);
-      glb.rotation.set(c.pitch + c.slope, rotY, c.roll, 'YXZ');
+      glb.rotation.set(c.pitch + c.slope, rotY, c.roll + (c.tumble || 0), 'YXZ');
       const w = c.sp ? c.sp.wheels : {};
       for (const k of ['wheel-front-left', 'wheel-front-right']) if (w[k]) { w[k].rotation.x = c.wheelSpin; w[k].rotation.y = c.steer || 0; }
       for (const k of ['wheel-back-left', 'wheel-back-right']) if (w[k]) w[k].rotation.x = c.wheelSpin;
@@ -2086,7 +2086,7 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
 
     // (the player's car, or one it left, may stand up on a footpath)
     dummy.position.set(c.x, c.gy, c.z);
-    dummy.rotation.set(c.pitch + c.slope, rotY, c.roll, 'YXZ');
+    dummy.rotation.set(c.pitch + c.slope, rotY, c.roll + (c.tumble || 0), 'YXZ');
     dummy.scale.set(1, 1, 1);
     dummy.updateMatrix();
     bodyInst.setMatrixAt(slot, dummy.matrix);
@@ -2156,7 +2156,7 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
         ws[wi] = ws[wi + 1] = c.style;
         dirtyWheelStyles = true;
       }
-      placeWheels(c, wheelCars++, rotY, c.roll, spec.wheelRadius, spec.wheelX, spec.wheelZ, carWheelLeftInst, carWheelRightInst);
+      placeWheels(c, wheelCars++, rotY, c.roll + (c.tumble || 0), spec.wheelRadius, spec.wheelX, spec.wheelZ, carWheelLeftInst, carWheelRightInst);
     }
   }
 
@@ -2245,7 +2245,7 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
         const baseInt = (v.bus ? HEADLIGHTS.busIntensity : HEADLIGHTS.intensity) * beamScale * fade;
         // Match the body instance, including suspension and impact rotation.
         dummy.position.set(v.x, v.gy || 0, v.z);
-        dummy.rotation.set(v.pitch + (v.slope || 0), v.yaw + v.yawOffset, v.roll, 'YXZ');
+        dummy.rotation.set(v.pitch + (v.slope || 0), v.yaw + v.yawOffset, v.roll + (v.tumble || 0), 'YXZ');
         dummy.scale.set(1, 1, 1);
         dummy.updateMatrix();
         for (let side = -1; side <= 1; side += 2) {

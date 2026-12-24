@@ -42,7 +42,9 @@ export function createPhone({ audio = () => null, controllerManager = null, cast
     <button type="button" class="ph-yes" aria-label="Answer"><span>\u260E</span>Answer<kbd>,</kbd></button></div>`;
   document.body.append(el);
   const $ = (s) => el.querySelector(s);
-  let state = 'idle', call = null, t = 0, ringIn = 0;
+  let state = 'idle', call = null, t = 0, ringIn = 0, pending = null;
+  // nobody rings a kangaroo (js/kangaroo-player.js): the call waits, and rings once the player has changed back
+  const held = () => !!controllerManager?.beast;
 
   // Where it goes: ringing, the lowest free spot; in a call, the highest (kept for the whole call). Clear of buttons,
   // sticks, the radar, the other HUD panels and subtitles showing, and of the middle of the view, where the player stands
@@ -104,7 +106,8 @@ export function createPhone({ audio = () => null, controllerManager = null, cast
   }
   /** { from, onAnswer, onDecline, onMiss, onHangUp, ringFor }: false if the phone is already in use */
   function ring(c) {
-    if (state !== 'idle') return false;
+    if (state !== 'idle' || pending) return false;
+    if (held()) { pending = c; return true; }
     call = c; state = 'ringing'; t = 0; ringIn = 0;
     $('b').textContent = c.from;
     status('Incoming call');
@@ -142,10 +145,12 @@ export function createPhone({ audio = () => null, controllerManager = null, cast
   return {
     el, ring, answer, decline,
     /** The call (or the ringing) is over from the other end, without any of the callbacks */
-    end() { if (state !== 'idle') close(); },
+    end() { pending = null; if (state !== 'idle') close(); },
     /** A cut scene takes over: the same, and the voice stops too */
-    cancel() { if (state === 'idle') return; if (state === 'call') voices?.stopStory?.(); close(); },
+    cancel() { pending = null; if (state === 'idle') return; if (state === 'call') voices?.stopStory?.(); close(); },
     update(dt) {
+      if (held()) { if (state === 'ringing') { pending = call; close(); } else if (state === 'call') decline(); }
+      else if (pending && state === 'idle') { const c = pending; pending = null; ring(c); }
       if (state === 'idle') return;
       if (document.body.classList.contains('cinematic') || document.body.classList.contains('cutscene')) { this.cancel(); return; }
       t += dt;
@@ -158,7 +163,9 @@ export function createPhone({ audio = () => null, controllerManager = null, cast
       } else status(`${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}${mode === 'person' ? '' : ' \u00B7 on speaker'}`);
     },
     get state() { return state; },
-    get busy() { return state !== 'idle'; },
+    get busy() { return state !== 'idle' || !!pending; },
+    /** A call that free roam's tidying must leave ringing (the kangaroo's, js/missions.js) */
+    get keep() { return !!call?.keep; },
     get from() { return call?.from || null; }
   };
 }
