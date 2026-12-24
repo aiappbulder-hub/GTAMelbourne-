@@ -1373,7 +1373,12 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     const def = mission?.def;
     if (def && cast && !cut.scene) {
       let at = giverSpot(def);
-      if (opts?.at) { const q = spotOf(opts.at, [1.6, 1.0]); at = { x: q.x, y: q.y ?? controllerManager.getGroundHeight(q.x, q.z, 'person'), z: q.z }; }
+      if (opts?.at) { let off = [1.6, 1.0];
+        if (opts.at === 'roo' && roo) { // (well clear of him, on the player's side: he fills the picture)
+          const e = controllerManager.entities[controllerManager.activeMode].position, dx = e.x - roo.position.x, dz = e.z - roo.position.z, L = Math.hypot(dx, dz);
+          off = L > 0.5 ? [dx / L * 8, dz / L * 8] : [8, 0];
+        }
+        const q = spotOf(opts.at, off); at = { x: q.x, y: q.y ?? controllerManager.getGroundHeight(q.x, q.z, 'person'), z: q.z }; }
       cut.giver = at;
       // driven into the marker: the car stops where it is and you get out to talk (not when they're only on the phone, far off)
       let carAt = null;
@@ -2185,7 +2190,9 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
       if (d > CHASE.lose) m.lost += dt; else m.lost = Math.max(0, m.lost - dt);
       if (d > CHASE.warn && !m.warned) { m.warned = true; const t = 'You are losing him. Foot down, or we start again.'; sub(`Kirra: ${t}`, 4); chainSay('Kirra', t); }
       if (d < CHASE.warn * 0.6) m.warned = false;
-      elObjective.textContent = `${s.text} (${Math.round(d)} m)${m.lost > 0 ? `  LOSING HIM ${Math.ceil(CHASE.hold - m.lost)}` : d > CHASE.warn ? '  FALLING BEHIND' : ''}`;
+      const slim = m.stepT > 6; // (the card shrinks to one short line: he runs right under it)
+      if (slim) delete elObjective.dataset.job;
+      elObjective.textContent = `${slim ? 'Big Kev' : s.text} (${Math.round(d)} m)${m.lost > 0 ? `  LOSING HIM ${Math.ceil(CHASE.hold - m.lost)}` : d > CHASE.warn ? '  FALLING BEHIND' : ''}`;
       if (m.lost > CHASE.hold) return retryChase(m);
       if (roo.arrived && d < CHASE.catch) {
         targetMarkers[0].visible = false;
