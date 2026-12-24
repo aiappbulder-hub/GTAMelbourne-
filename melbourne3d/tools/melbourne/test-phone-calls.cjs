@@ -9,16 +9,26 @@ const ok = (c, what) => { console.log(c ? 'PASS' : 'FAIL', what); if (!c) failed
   const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--disable-dev-shm-usage'] });
   const errs = [];
   for (const [tag, w, h, touch] of [['land', 844, 390, true], ['port', 390, 844, true], ['desk', 1280, 720, false]]) {
+    if (process.env.SIZE && process.env.SIZE !== tag) continue;
     const c = await b.newContext({ viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch });
     const p = await c.newPage();
     p.on('pageerror', (e) => errs.push(e.message));
-    p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
-    const shot = async (n) => { if (SHOTS) await p.screenshot({ path: `${SHOTS}/${tag}_${n}.png`, timeout: 120000 }).catch((e) => console.log('no shot', n, e.message.slice(0, 80))); };
+    // (the live weather and map services turn a busy test machine away: only our own files count)
+    p.on('console', (m) => { if (m.type() === 'error' && !/^https?:\/\/(?!localhost)/.test(m.location().url || '')) errs.push(m.text()); });
+    const shot = async (n) => {
+      if (!SHOTS) return;
+      await draw(true); await p.waitForTimeout(2500);
+      await p.screenshot({ path: `${SHOTS}/${tag}_${n}.png`, timeout: 60000 }).catch((e) => console.log('no shot', n, e.message.slice(0, 80)));
+      await draw(false);
+    };
     const until = (fn) => p.waitForFunction(fn, null, { timeout: 120000, polling: 500 }).then(() => true, () => false);
     await p.goto(`http://localhost:${PORT}/melbourne3d/index.html?webgl&quality=low&nogovern&nointro&nofilm&nopolice&story`, { timeout: 300000 });
     await p.waitForFunction(() => window.__city?.phone && __city.missions && __city.gameplay, null, { timeout: 300000, polling: 1000 });
+    // (software rendering runs a frame or two a second and the game's clock with it: nothing is drawn while we wait)
+    const draw = (on) => p.evaluate((on) => { const r = __city.renderer; window.__render ||= r.render; r.render = on ? window.__render : () => {}; }, on);
+    await draw(false);
+    await p.evaluate(() => __city.selectMode('person'));
     // stand well away from the marker so the job's call comes
-    await p.evaluate(() => { __city.missions.newGame?.(); });
     await p.evaluate(() => { const e = __city.controllerManager.getActiveEntity(); e.position.x += 60; });
     ok(await until(() => __city.phone.state === 'ringing'), `${tag} the story call rings`);
     await p.waitForTimeout(1500);
@@ -39,7 +49,7 @@ const ok = (c, what) => { console.log(c ? 'PASS' : 'FAIL', what); if (!c) failed
     await shot('ringing');
     await p.evaluate(() => __city.phone.el.querySelector('.ph-yes').click());
     ok(await p.evaluate(() => __city.phone.state === 'call'), `${tag} answered`);
-    await p.waitForTimeout(3000);
+    await p.waitForTimeout(800);
     await shot('call');
     if (SHOTS) {
       // close up on the phone at the ear: the camera in front and to the phone's side
@@ -47,12 +57,11 @@ const ok = (c, what) => { console.log(c ? 'PASS' : 'FAIL', what); if (!c) failed
         await p.evaluate((side) => {
           const a = __city.cast.actor('player'), cam = __city.cameraSystem.camera, h = a.heading, g = a.group.position;
           window.__pin = () => { cam.position.set(g.x + Math.sin(h) * 1.0 - Math.cos(h) * side, g.y + 1.65, g.z + Math.cos(h) * 1.0 + Math.sin(h) * side); cam.lookAt(g.x, g.y + 1.45, g.z); cam.updateMatrixWorld(); };
-          window.__city.cameraSystem.pin = window.__pin;
+          const cs = __city.cameraSystem; if (!window.__orig) { window.__orig = cs.update; cs.update = function (...r) { window.__orig.apply(this, r); window.__pin?.(); }; }
         }, side);
-        await p.waitForTimeout(2500);
         await shot(n);
       }
-      await p.evaluate(() => { window.__city.cameraSystem.pin = null; });
+      await p.evaluate(() => { window.__pin = null; });
     }
     if (tag === 'desk') {
       await p.keyboard.press('Period');

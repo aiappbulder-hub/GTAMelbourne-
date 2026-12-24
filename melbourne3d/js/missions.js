@@ -1680,14 +1680,14 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     const near = Math.hypot(playerPos().x - st.x, playerPos().z - st.z) < 60;
     const hint = near ? `Next job: ${def.name}. Walk into the pink marker, just ahead.` : `Next job: ${def.name}. Follow the pink marker, ${whereTo(st)} (M opens the map).`;
     phone.ring({ from: def.call[0], onAnswer: () => answered(def.call[0], def.call[1], hint),
-      onDecline: () => sub(hint, 6), onMiss: () => sub(`Missed call from ${def.call[0]}. ${hint}`, 6), onHangUp: () => { talking = 0; sub(hint, 6); } });
+      onDecline: () => sub(hint, 6), onMiss: () => sub(`Missed call from ${def.call[0]}. ${hint}`, 6), onHangUp: () => { talking = 0; afterCall = ''; sub(hint, 6); } });
   }
-  let talking = 0; // seconds left on an answered call
+  let talking = 0, afterCall = ''; // seconds left on an answered call, and what to say once it's over
   function answered(who, line, hint = '') {
     phone.say(line);
     const said = voices?.sayText(line, { subtitle: false, who, phone: true, tag: 'phone' });
     talking = Math.max(said?.duration || 0, line.length / 14) + 2.5;
-    if (hint) sub(hint, talking + 3);
+    afterCall = hint;
   }
   function chapterCard(after, delay = 2.8) {
     cardUp = true;
@@ -1816,7 +1816,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
 
   function update(dt, elapsed) {
     phone.update(dt);
-    if (talking > 0 && (talking -= dt) <= 0) phone.end();
+    if (talking > 0 && (talking -= dt) <= 0) { phone.end(); if (afterCall) sub(afterCall, 6); afterCall = ''; }
     calls.update(dt, driveNow());
     messages.update(dt);
     if (roo?.active) {

@@ -1515,7 +1515,8 @@ export function createCast({ scene, controllerManager, night = null }) {
     poseGun(a, weapon, dt);
     if (playerReach) { a.group.updateMatrixWorld(true); for (const r of playerReach) if (r.w > 0.01) reachArm(a, r, Math.min(1, r.w)); }
     easeArms(a, !!playerReach?.some((r) => r.w > 0.5) || (gs.armed && !spec?.melee), dt);
-    posePhone(a, dt, playerPhone && !gs.armed && !playerHidden && !p.move);
+    posePhone(a, dt, playerPhone && !gs.aiming && !(gs.punch > 0) && !playerHidden && !p.move);
+    if (a.phoneW > 0.02) hideGuns(weapon); // (the gun is put away for the call)
     if (playerHidden) { a.group.visible = false; for (const g of Object.values(weapon.models)) g.visible = false; } // (seen from their own eyes)
   }
   // The player's arms kept out of their body (the captured clips are on a slimmer body): where an elbow, forearm or hand comes inside
