@@ -34,7 +34,7 @@
 }
 /* ---- the map on a phone: it starts below the title and search box instead of running under them ---- */
 @media (max-width: 620px), (max-height: 500px) {
-  body.touch-enabled .fullmap-canvas-wrap { top: calc(max(12px, env(safe-area-inset-top)) + 54px); }
+  body.touch-enabled .fullmap-canvas-wrap { top: calc(max(var(--edge), env(safe-area-inset-top)) + 54px); } /* (--edge: the same start as the header, 28px on phones over 820px sideways) */
   body.touch-enabled .fullmap-title { padding: 0 8px; }
   body.touch-enabled .fullmap-title > div { display: none; }
   body.touch-enabled .fullmap-header { height: 46px; }
