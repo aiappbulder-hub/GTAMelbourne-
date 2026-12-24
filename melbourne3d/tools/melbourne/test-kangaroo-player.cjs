@@ -103,7 +103,7 @@ const OUT = process.env.OUT || '/tmp', log = (...a) => console.log(new Date().to
   ok(await p.evaluate(() => [...document.querySelectorAll('.roo-btn,.roo-darts')].every((e) => !e.getClientRects().length)), 'its buttons are gone');
   await frames(20); await shot('9-wake');
   const end = await R(), after = await book();
-  ok(Math.hypot(end.x - 120, end.z - 424) < 8 && await p.evaluate(() => { const q = __city.controllerManager.entities.person; return q.mesh.visible && !__city.rooPlayer.blocked(q.position.x, q.position.z); }), `on the grass as yourself (${end.x.toFixed(0)}, ${end.z.toFixed(0)})`);
+  ok(Math.hypot(end.x - 120, end.z - 400) < 8 && await p.evaluate(() => { const q = __city.controllerManager.entities.person; return q.mesh.visible && !__city.rooPlayer.blocked(q.position.x, q.position.z); }), `on the grass as yourself (${end.x.toFixed(0)}, ${end.z.toFixed(0)})`);
   ok(after.money === before.money && after.progress === before.progress && after.stars === before.stars, `money, progress, stars as before ${JSON.stringify([before, after])}`);
   // a pole or a bin, and a person, go down to a kick; touch and mouse; and it ends cleanly when the game moves on
   const change = async (x = 13, z = 264.5) => { await at(x, z, Math.PI); await until(() => __city.rooPlayer.offer()); await p.keyboard.press('KeyF'); await until(() => __city.rooPlayer.active); await frames(25); };

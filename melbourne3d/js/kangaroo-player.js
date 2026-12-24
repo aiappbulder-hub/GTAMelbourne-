@@ -13,7 +13,7 @@ import { STORY_CAST } from './people.js';
 export const CONFIG = {
   scale: 2.3, bound: 2.2, speed: 18, accel: 14, gravity: 20, jump: 8, radius: 1.1,
   roll: { x: 13, z: 262 }, reach: 3.2, // where Kev dozed off
-  wake: { x: 120, z: 424, heading: 0 }, // Birrarung Marr's riverbank, east of Federation Square, facing the Yarra
+  wake: { x: 120, z: 400, heading: 0 }, // Birrarung Marr's riverbank, east of Federation Square, facing the Yarra
   darts: 5, dartSpeed: 20, dartEvery: 2.6, dartRange: 40, slow: 0.09, dartHit: 1.2,
   rangersAfter: 10, secondAfter: 14, rangers: 3, stopGap: 18, spawnBack: 90,
   kickReach: 6.5, kickEvery: 0.7, kickSpeed: 16, littleGAfter: 20
@@ -433,7 +433,9 @@ body.touch-enabled .roo-kick{display:block}
     if (_d.lengthSq() < 0.01) _d.set(-Math.sin(person().heading), 0, -Math.cos(person().heading));
     _d.normalize();
     // a pole or a bin across him: swing round it (the nearest clear angle, eased)
-    const across = (a) => { const s = Math.sin(a), co = Math.cos(a), x = _d.x * co + _d.z * s, z = _d.z * co - _d.x * s; return (knockdown?.near(P.x, P.z, 12) || []).some((q) => { const dx = q.x - P.x, dz = q.z - P.z, along = dx * x + dz * z; return along > 1.5 && along < 11.5 && Math.abs(dx * z - dz * x) < 0.9; }); };
+    // (knockable things, and any thin upright collider: signal poles, tree trunks)
+    const posts = [...(knockdown?.near(P.x, P.z, 12) || []), ...cm.nearColliders(P.x, P.z, 12).filter((c) => c.maxX - c.minX < 1.4 && c.maxZ - c.minZ < 1.4 && c.maxY > P.y + 2).map((c) => ({ x: (c.minX + c.maxX) / 2, z: (c.minZ + c.maxZ) / 2 }))];
+    const across = (a) => { const s = Math.sin(a), co = Math.cos(a), x = _d.x * co + _d.z * s, z = _d.z * co - _d.x * s; return posts.some((q) => { const dx = q.x - P.x, dz = q.z - P.z, along = dx * x + dz * z; return along > 1.5 && along < 11.5 && Math.abs(dx * z - dz * x) < 0.9; }); };
     const want = [0, 0.25, -0.25, 0.45, -0.45, 0.65, -0.65].find((a) => !across(a)) ?? 0;
     swing += (want - swing) * 0.2;
     _d.set(_d.x * Math.cos(swing) + _d.z * Math.sin(swing), 0, _d.z * Math.cos(swing) - _d.x * Math.sin(swing));
