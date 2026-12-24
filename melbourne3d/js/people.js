@@ -703,7 +703,7 @@ export function createCast({ scene, controllerManager, night = null }) {
     return g;
   };
   const hideGuns = (gs) => { for (const g of Object.values(gs.models)) g.visible = false; gs.muzzleValid = false; };
-  const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3();
+  const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _v0 = new THREE.Vector3(), _v1 = new THREE.Vector3();
   const _q = new THREE.Quaternion(), _qp = new THREE.Quaternion(), _qw = new THREE.Quaternion();
   // turn bone so the direction to child points along dir (world), by w (0..1)
   function pointBone(bone, child, dir, w) {
@@ -1434,7 +1434,7 @@ export function createCast({ scene, controllerManager, night = null }) {
       if (rising) play(a, 'jump_start', a.acts.jump_start ? a.acts.jump_start.getClip().duration / 0.5 : 1.8, 0.06);
       else play(a, 'jump_air', 1, 0.15);
     } else if (dJ && a.landT > 0) play(a, 'jump_land', a.acts.jump_land ? a.acts.jump_land.getClip().duration / 0.62 : 1.9, 0.08);
-    else if (playerAction && standing) { const m = has(a, playerAction) ? playerAction : 'idle'; play(a, m, talkRate(m)); }
+    else if (playerAction && standing) { const m = has(a, playerAction) ? playerAction : 'idle'; play(a, m, talkRate(m), 0.55); } // (a slow blend: a quick one takes the hands through the chest)
     else if (standing && weapon.armed && weapon.aiming && has(a, 'aim')) play(a, 'aim'); // the pistol stance (the arms then point it)
     else if (weapon.aiming && !standing && has(a, 'strafe_left') && p._strafeX !== undefined) {
       if (!a.step || a.step === 'fwd') gait(a, a.vs, 'idle');
@@ -1449,6 +1449,10 @@ export function createCast({ scene, controllerManager, night = null }) {
     place(a, p.position.x, p.position.y, p.position.z, a.vh + a.legOff, dt, false);
     // a punch plays its clip on the upper body, over whatever the legs are doing
     const fistsOut = weapon.armed && WEAPON_BY_ID[weapon.id]?.melee;
+    // standing a few seconds: they look about and shift a little (two slow waves that never quite repeat), eased in, gone as they move
+    const idling = standing && !playerAction && !p.move && !weapon.aiming && !(weapon.raise > 0.1) && a.still > 3;
+    a.lookK = (a.lookK || 0) + ((idling ? 1 : 0) - (a.lookK || 0)) * Math.min(1, dt * (idling ? 1.2 : 6));
+    const look = a.lookK * (0.3 * Math.sin(clock * 0.47) + 0.14 * Math.sin(clock * 0.19 + 2)), shift = a.lookK * 0.035 * Math.sin(clock * 0.31 + 1);
     if (fistsOut && weapon.punch > 0 && !a.prevPunch) startLayer(a, weapon.punchLeft ? 'punch_jab' : 'punch_cross', 0.55);
     a.prevPunch = weapon.punch > 0;
     stepLayer(a, dt);
@@ -1480,43 +1484,57 @@ export function createCast({ scene, controllerManager, night = null }) {
       yaw: gun && gs.raise > 0.5 ? gs.yaw : undefined,
       fwd: runLean * (1 - 0.6 * gs.raise) - pitchUp * 0.55 - (gun ? (gs.recoil || 0) * rec.torso : 0) - fl * 0.3 + punchW * 0.08 + (turning ? 0 : 0),
       head: -pitchUp * 0.5 - fl * 0.35,
-      twist: (turning ? THREE.MathUtils.clamp(resid * 0.4, -0.5, 0.5) : 0) - blade + (punchW ? (gs.punchLeft ? -1 : 1) * punchW * (gs.punchLeft ? 0.25 : 0.55) : 0) + fl * (a.flinchSide || 1) * 0.28,
-      headTwist: (STANCE[gs.shownId] || 0) * gs.raise * 0.8 * (gun ? 1 : 0) + (gs.raise > 0.1 ? 0 : THREE.MathUtils.clamp(resid * 0.45, -0.55, 0.55)), bank, protract: a.acts.jog ? runW * 0.15 * (1 - gs.raise) : 0, airK: p.move ? 0 : a.airK * (a.jumpClips ? 0.7 : 1), vy: p.verticalVel, mantle: p.move ? { kind: p.move.kind, t: p.move.t, over: p.move.over } : null, land: a.jumpClips && a.landT > 0 ? 0 : a.landS, crouch: a.landS * 0.1 + fl * 0.03 + (a.airK > 0.1 ? 0.03 * a.airK : 0)
+      twist: (turning ? THREE.MathUtils.clamp(resid * 0.4, -0.5, 0.5) : 0) - blade + (punchW ? (gs.punchLeft ? -1 : 1) * punchW * (gs.punchLeft ? 0.25 : 0.55) : 0) + fl * (a.flinchSide || 1) * 0.28 + shift,
+      headTwist: (STANCE[gs.shownId] || 0) * gs.raise * 0.8 * (gun ? 1 : 0) + (gs.raise > 0.1 ? 0 : THREE.MathUtils.clamp(resid * 0.45, -0.55, 0.55)) + look, bank, protract: a.acts.jog ? runW * 0.15 * (1 - gs.raise) : 0, airK: p.move ? 0 : a.airK * (a.jumpClips ? 0.7 : 1), vy: p.verticalVel, mantle: p.move ? { kind: p.move.kind, t: p.move.t, over: p.move.over } : null, land: a.jumpClips && a.landT > 0 ? 0 : a.landS, crouch: a.landS * 0.1 + fl * 0.03 + (a.airK > 0.1 ? 0.03 * a.airK : 0)
     });
     groundFeet(a, dt, 1 - a.airK);
     convoLayer(a, dt, false);
     a.group.updateMatrixWorld(true);
+    if (!p.move) clearArms(a, dt, playerPose?.anim === 'sit');
     poseGun(a, weapon, dt);
-    if (!playerReach && standing && !playerAction && !p.move && !gs.aiming && !(gs.raise > 0.1) && !gs.reloading) scratch(a, dt); else a.itch = null;
     if (playerReach) { a.group.updateMatrixWorld(true); for (const r of playerReach) if (r.w > 0.01) reachArm(a, r, Math.min(1, r.w)); }
-    easeArms(a, !!(a.itch && a.itch.wait <= 0 && a.itch.t > 0) || !!playerReach?.some((r) => r.w > 0.5) || (gs.armed && !spec?.melee), dt);
+    easeArms(a, !!playerReach?.some((r) => r.w > 0.5) || (gs.armed && !spec?.melee), dt);
     if (playerHidden) { a.group.visible = false; for (const g of Object.values(weapon.models)) g.visible = false; } // (seen from their own eyes)
   }
-  // Standing about, they have a scratch: the backside, the back of the head, the belly, in turn. The first after a few seconds, then
-  // every six or so. The left hand, as the right one may have a gun in it
-  const ITCH_FIRST = 2.5, ITCH_EVERY = 6, ITCH_TIME = 3.4;
-  let itchN = 0, itchHeld = null;
-  const _i0 = new THREE.Vector3(), _i1 = new THREE.Vector3();
-  function scratch(a, dt) {
-    if (a.still < ITCH_FIRST && itchHeld === null) { a.itch = null; return; }
-    if (!a.itch) { a.itch = { t: 0, wait: 0 }; }
-    const it = a.itch;
-    if (itchHeld !== null) it.wait = 0;
-    if (it.wait > 0) { it.wait -= dt; if (it.wait <= 0) { it.t = 0; itchN++; } return; }
-    it.t = itchHeld ?? it.t + dt;
-    if (it.t >= ITCH_TIME) { it.wait = ITCH_EVERY - ITCH_TIME; return; }
-    const B = bonesOf(a), S = skelOf(a), H = B.L_Hand, hips = S.Hips, head = S.Head;
-    if (!H || !hips || !head) return;
+  // The player's arms kept out of their body (the captured clips are on a slimmer body): where an elbow, forearm or hand comes inside
+  // an elliptical torso (half widths CLEAR.side and CLEAR.front) or a thigh, the upper arm is swung out by as much as it takes, eased
+  // in and out so nothing pops. It runs before the gun hold and the reaches, which put the hands exactly where they belong.
+  const CLEAR = { side: 0.215, front: 0.165, thigh: 0.12, rest: 0.045, max: 0.5 }; // m, m, m, rad (a touch of air under the arms), rad
+  const _arma = new THREE.Vector3(), _armb = new THREE.Vector3(), _armc = new THREE.Vector3(), _armh = new THREE.Vector3(), _armu = new THREE.Vector3(),
+    _arml = new THREE.Vector3(), _armf = new THREE.Vector3(), _armp = new THREE.Vector3(), _armq = new THREE.Vector3();
+  function clearArms(a, dt, sitting) {
+    const S = skelOf(a), B = bonesOf(a);
+    if (!S.Hips || !S.Neck || !S.LeftArm || !S.RightArm) return;
     a.group.updateMatrixWorld(true);
-    const spot = itchN % 3, h = a.vh ?? a.heading, fx = Math.sin(h), fz = Math.cos(h), lx = Math.cos(h), lz = -Math.sin(h); // forwards, and to their left
-    const at = (spot === 1 ? head : hips).getWorldPosition(_i0);
-    // [forwards, left, up] from the bone to the wrist, and the way the fingers go
-    const o = spot === 0 ? [-0.17, 0.13, 0.0] : spot === 1 ? [-0.13, 0.13, 0.05] : [0.2, 0.1, 0.12];
-    const k = Math.min(1, it.t / 0.5, (ITCH_TIME - it.t) / 0.5), w = k * k * (3 - 2 * k), rub = Math.sin(it.t * 17) * 0.035 * w, rub2 = Math.cos(it.t * 17) * 0.018 * w;
-    const from = H.getWorldPosition(_i1), tx = at.x + fx * o[0] + lx * (o[1] + rub2), ty = at.y + o[2] + rub, tz = at.z + fz * o[0] + lz * (o[1] + rub2);
-    // (an arc out to the side on the way, so the hand goes round the body and not through it)
-    const out = Math.sin(Math.PI * w) * 0.16;
-    reachArm(a, { x: from.x + (tx - from.x) * w + lx * out, y: from.y + (ty - from.y) * w, z: from.z + (tz - from.z) * w + lz * out, left: true }, Math.min(1, w * 4));
+    S.Hips.getWorldPosition(_armh); S.Neck.getWorldPosition(_armu).sub(_armh);
+    const len = _armu.length(); _armu.normalize();
+    S.LeftArm.getWorldPosition(_arml).sub(S.RightArm.getWorldPosition(_arma)).setY(0).normalize();
+    _armf.crossVectors(_arml, _armu).normalize();
+    const k = a.clear || (a.clear = { L: 0, R: 0 });
+    for (const [side, sign, U, F, H] of [['L', 1, S.LeftArm, B.L_Forearm, B.L_Hand], ['R', -1, S.RightArm, B.R_Forearm, B.R_Hand]]) {
+      if (!U || !F || !H) continue;
+      U.getWorldPosition(_arma); F.getWorldPosition(_armb); H.getWorldPosition(_armc);
+      let need = 0;
+      for (let i = 0; i < 4; i++) { // elbow, mid forearm, wrist, knuckles
+        if (i === 3) _armp.copy(_armc).sub(_armb).multiplyScalar(0.3).add(_armc); else _armp.copy(_armb).lerp(_armc, i / 2);
+        const reach = Math.max(0.2, _armp.distanceTo(_arma));
+        _armq.copy(_armp).sub(_armh);
+        const t = Math.max(-0.08, Math.min(len * 0.8, _armq.dot(_armu)));
+        _armq.addScaledVector(_armu, -t);
+        const x = _armq.dot(_arml) * sign, z = _armq.dot(_armf), y = _armq.dot(_armu), q = 1 - (z / CLEAR.front) ** 2 - (y / 0.12) ** 2;
+        if (q > 0) need = Math.max(need, (CLEAR.side * Math.sqrt(q) - x) / reach);
+        if (sitting) continue; // (hands rest on the knees)
+        for (const [hip, knee] of [[S.LeftUpLeg, S.LeftLeg], [S.RightUpLeg, S.RightLeg]]) {
+          if (!hip || !knee) continue;
+          hip.getWorldPosition(_armq); knee.getWorldPosition(_v0).sub(_armq);
+          const tt = THREE.MathUtils.clamp(_v1.copy(_armp).sub(_armq).dot(_v0) / _v0.lengthSq(), 0, 1);
+          if (tt > 0.15) need = Math.max(need, (CLEAR.thigh - _armp.distanceTo(_armq.addScaledVector(_v0, tt))) / reach);
+        }
+      }
+      const want = Math.min(CLEAR.max, (sitting ? 0 : CLEAR.rest) + Math.max(0, need));
+      k[side] += (want - k[side]) * (1 - Math.exp(-dt * (want > k[side] ? 16 : 6))); // (out quickly, back gently)
+      swing(a, U, _armf, sign * k[side]);
+    }
   }
   /** The player is hit: a flinch (the torso snaps back and round, the head jerks) over about 0.3 s */
   function flinch(side = 0) {
@@ -1883,9 +1901,6 @@ export function createCast({ scene, controllerManager, night = null }) {
     /** which clips a body (model id) has: `clipsFor('Male_Adult_09')` */
     clipNames(id) { return Object.keys(ownClips.get(id) || clips[isFemale(id) ? 'f' : 'm'] || {}); },
     setPlayerAction,
-    /** For checks: the scratch under way { spot, t }, and holding it at t seconds */
-    itch: () => (playerActor?.itch && playerActor.itch.wait <= 0 ? { spot: itchN % 3, t: playerActor.itch.t } : null),
-    itchHold(t, spot = itchN % 3) { itchHeld = t; itchN = spot; },
     /** The cut scene's current line (see convoLayer): { k, speaker, addressee, mood, question, lineT, left }, or null when none */
     setConversation(c) { missionConvo = c; convo = streetConvo || missionConvo; if (!convo) convoActors.clear(); },
     /** A street conversation (js/street-talk.js): as setConversation, and it wins over a job's while it plays */
