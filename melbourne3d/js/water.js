@@ -139,7 +139,10 @@ export function createMelbourneWaterMaterial(GEO) {
     const yarra = mix(color(0x444022), color(0x5a522e), smoothstep(0.3, 0.9, bank)); // muddy olive-brown
     const bayDeep = mix(color(0x0f4a66), color(0x2f9aa6), smoothstep(0.1, 0.6, bank.mul(0.6).add(m.y.mul(0.4))));
     const lakeC = mix(color(0x233a22), color(0x3a5330), bank);
-    const body = mix(mix(yarra, bayDeep, bay), lakeC, lake);
+    // Victoria Harbour (west of the city, north of the river) stays blue-grey, as in tsl-materials.js at medium and low
+    const harbour = float(1.0).sub(smoothstep(-1550.0, -1450.0, P.x)).mul(float(1.0).sub(smoothstep(200.0, 280.0, P.y)));
+    const harbourC = mix(color(0x162d2c), color(0x2e3f36), smoothstep(0.3, 0.9, bank));
+    const body = mix(mix(mix(yarra, harbourC, harbour), bayDeep, bay), lakeC, lake);
     return body;
   })();
   mat.colorNode = bodyColor;

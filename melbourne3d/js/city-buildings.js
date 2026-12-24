@@ -170,6 +170,17 @@ const SHELTERS = ALL.filter(isTramShelter);
 console.log('[kiosks]', SHELTERS.length, 'tram stop shelters left out:', SHELTERS.map((b) => `${b.cx},${b.cz}`).join(' '));
 const SHELTER = new Set(SHELTERS);
 
+// Lone tiny towers: a footprint of 15 m2 or less, under 12 m, with no other building within 3 m, is a booth, box or pylon
+// that stood as a windowed tower (the stone ones along the Southbank river path). Dropped, with its collider. The one at
+// St Vincent's Plaza (24 m2, 11 m) is named.
+const segDist = (q, a, c) => { const dx = c.x - a.x, dz = c.z - a.z, k = Math.max(0, Math.min(1, ((q.x - a.x) * dx + (q.z - a.z) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(q.x - a.x - dx * k, q.z - a.z - dz * k); };
+const within = (a, b, d) => [[a, b], [b, a]].some(([u, v]) => u.polygons.some((p) => p.outer.some((q) => insideAny(v, q.x, q.z) || v.polygons.some((o) => o.outer.some((s, i) => segDist(q, s, o.outer[(i + 1) % o.outer.length]) <= d)))));
+const isLoneTiny = (b) => b.height < 12 && b.maxX - b.minX < 12 && b.maxZ - b.minZ < 12 && footprint(b) <= 15
+  && !ALL.some((o) => o !== b && o.minX < b.maxX + 3 && o.maxX > b.minX - 3 && o.minZ < b.maxZ + 3 && o.maxZ > b.minZ - 3 && !SHELTER.has(o) && within(b, o, 3));
+const LONE = ALL.filter((b) => !SHELTER.has(b) && ((Math.abs(b.cx - 1073.25) < 1 && Math.abs(b.cz + 467.75) < 1) || isLoneTiny(b)));
+console.log('[kiosks]', LONE.length, 'lone tiny towers left out:', LONE.map((b) => `${b.cx},${b.cz}`).join(' '));
+for (const b of LONE) SHELTER.add(b);
+
 const CLEAR = ALL.filter((b) => !SHELTER.has(b) && !b.polygons.some((p) => polygonFreewayClearance(p.outer, 1.5) < b.height + 0.5));
 const T0 = performance.now();
 export const REAL_BUILDINGS = resolveOverlaps(CLEAR);
