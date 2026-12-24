@@ -1,0 +1,73 @@
+// Little G rings on the longer mission drives with another story about his housemate Brayden (side stories S1 to S4,
+// js/side-stories.js). Each story is told in short lines over the phone (js/phone.js). Recorded takes go in
+// assets/audio/dialogue/little-g-calls/<story>_<n>.mp3 and are named in that folder's index.json (["emu_1", ...]);
+// a line that isn't listed there is said in the browser's own voice.
+
+export const STORIES = {
+  emu: ["Bro! Don't come over! There is a fucking EMU in the shower!", "He swapped my couch for it! My fucking couch! He goes, it's an investment!",
+    "It's eaten my AirPods, bro! I can hear my own music coming out of a fucking emu!"],
+  ghost: ["Bro! Brayden reckons the house is haunted! He's hired a bloke! Two hundred bucks!",
+    "This dickhead's walking round with a TV aerial going, I'm sensing a presence!",
+    "Yeah, no shit! It's fucking Darren! Darren's been living in our roof since March!", "And Brayden's been charging the cunt rent!"],
+  funeral: ["I come home, there's forty people in black in my fucking lounge room! Sandwiches! Some lady's hugging me!", "I go, who died? She goes, you did!",
+    "That prick told his work I died, so he could get a week off!", "There was a slideshow, bro! I looked fucking good!"],
+  dating: ["He's been using my photos on the apps! I'm at Coles and a girl slaps the shit out of me! Never met her!",
+    "Turns out I've been with her four months! I've met her fucking parents!", "Her dad likes me, bro! I'm going there for Christmas!"],
+  rooster: ["Bro! Why is there a fucking rooster in the laundry?! Because Brayden wanted fresh eggs!",
+    "I said, mate, that's a rooster! He goes, give him time!", "Four in the fucking morning, every morning! He's given him three weeks!"],
+  wall: ["He's knocked a fucking wall down! Said he wanted open plan!", "It's the bathroom wall, bro! I'm open plan now!",
+    "I had a shower this morning and made eye contact with the fucking postie!"],
+  restaurant: ["I come home, there's a queue out the front! That dickhead's opened a restaurant!", "In my kitchen! It's two minute noodles! Twenty-two fucking bucks!",
+    "He's got four stars, bro! The only shit review is mine!"],
+  moon: ["He's bought a block of land on the fucking moon! With the bond money!", "OUR bond money! He showed me the certificate! It's got a kangaroo on it!",
+    "He reckons I can stay there if I don't make a mess! Me! A fucking mess!"],
+  twin: ["There's another Brayden in the kitchen, bro! Same mullet! Same fucking thongs!", "Mine goes, this is my stunt double! He does the chores!",
+    "He doesn't do any fucking chores either! Now there's two of the pricks!"],
+  plunger: ["He's entered my couch cushion in an art show! With a fucking plunger stuck in it!", "Called it Untitled! It won! It fucking WON!",
+    "Now I'm not allowed to sit on it, bro! It's worth more than me!"]
+};
+
+export const CLIP_DIR = 'dialogue/little-g-calls/';
+const FAR = 350, AFTER = 5, GAP = 0.45; // metres left to tell a story, seconds into the drive, between lines
+
+export function createLittleGCalls({ phone, voices = null, random = Math.random }) {
+  const told = new Set();
+  let rang = null, key = null, t = 0, story = null; // story: { id, k, wait, busy }
+  const pick = () => {
+    let fresh = Object.keys(STORIES).filter((s) => !told.has(s));
+    if (!fresh.length) { told.clear(); fresh = Object.keys(STORIES); }
+    return fresh[Math.floor(random() * fresh.length) % fresh.length];
+  };
+  const finish = () => { story = null; phone.end(); };
+  function nextLine() {
+    const st = story, text = STORIES[st.id][st.k], k = ++st.k;
+    st.busy = true;
+    st.wait = 2.5 + text.length / 11; // (in case the voice never says it has finished)
+    const done = () => { if (story === st && st.k === k && st.busy) { st.busy = false; st.wait = GAP; } };
+    phone.say(text);
+    const said = voices?.sayClip?.(`${CLIP_DIR}${st.id}_${k}`, text, { who: 'Little G', phone: true, tag: 'phone', onEnd: done });
+    if (said && st.busy) st.wait = said.duration * 1.4 + 2;
+  }
+  return {
+    /** `drive`: null when not on a mission drive, else { key, distance, calm (no chase, police or cut scene), quiet (nobody talking) } */
+    update(dt, drive) {
+      if (story) {
+        if (!drive || drive.key !== key || !drive.calm) { voices?.stopStory?.('phone'); voices?.stopSpeech?.(); return finish(); }
+        if ((story.wait -= dt) <= 0) {
+          if (story.busy) { story.busy = false; story.wait = GAP; } else if (story.k < STORIES[story.id].length) nextLine(); else finish();
+        }
+        return;
+      }
+      if (phone.state === 'ringing' && phone.from === 'Little G' && (!drive || drive.key !== key || !drive.calm)) phone.end();
+      if (!drive) return;
+      if (drive.key !== key) { key = drive.key; t = 0; }
+      if (rang === key || !drive.calm || !drive.quiet || phone.busy) return;
+      t += dt;
+      if (t < AFTER || drive.distance < FAR) return;
+      const id = pick();
+      if (phone.ring({ from: 'Little G', onAnswer: () => { told.add(id); story = { id, k: 0, wait: 0.6, busy: false }; }, onHangUp: () => { story = null; } })) rang = key;
+    },
+    get told() { return [...told]; },
+    get telling() { return story?.id || null; }
+  };
+}

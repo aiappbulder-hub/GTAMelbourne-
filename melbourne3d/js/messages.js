@@ -3,7 +3,7 @@
 
 const FIRST = 45, EVERY = 280; // seconds of free time before the first one, and between them
 
-export function createMessages({ el, voices, list, from, unlocked, flagsMatch = () => true, idle = () => true, random = Math.random }) {
+export function createMessages({ ring = null, el, voices, list, from, unlocked, flagsMatch = () => true, idle = () => true, random = Math.random }) {
   const sent = new Set();
   let wait = FIRST, up = 0;
   function send() {
@@ -13,6 +13,7 @@ export function createMessages({ el, voices, list, from, unlocked, flagsMatch = 
     if (!fresh.length) return null;
     const { text } = fresh[Math.floor(random() * fresh.length) % fresh.length];
     sent.add(text);
+    if (ring) { ring(from, text); return text; } // (the phone rings: js/phone.js)
     el.textContent = '';
     const b = document.createElement('b'), t = document.createElement('span'), s = document.createElement('small');
     b.textContent = from;

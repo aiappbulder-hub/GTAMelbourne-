@@ -1040,50 +1040,69 @@ export function createCast({ scene, controllerManager, night = null }) {
     return g;
   }
   const _e = new THREE.Vector3(), _f = new THREE.Vector3(), _r = new THREE.Vector3(), _u = new THREE.Vector3(0, 1, 0);
-  function posePhone(a, dt) {
-    const want = a.ara && (a.logical === 'phone' || a.logical === 'text') ? 1 : 0;
+  const _px = new THREE.Vector3(), _py = new THREE.Vector3(), _pz = new THREE.Vector3(), _pm = new THREE.Matrix4(), _pq = new THREE.Quaternion();
+  // turn the hand about the forearm so the thumb side faces back: the palm then faces the head
+  function twistHand(a, B, w, back) {
+    const i = a.indexRoot || (a.indexRoot = a.root.getObjectByName('RightHandIndex1') || a.root.getObjectByName('Bip01_R_Finger1'));
+    const k = a.pinkyRoot || (a.pinkyRoot = a.root.getObjectByName('RightHandPinky1') || a.root.getObjectByName('Bip01_R_Finger4'));
+    if (!i || !k) return;
+    B.R_Hand.updateWorldMatrix(true, true);
+    const axis = B.R_Hand.getWorldPosition(new THREE.Vector3()).sub(B.R_Forearm.getWorldPosition(new THREE.Vector3())).normalize();
+    const now = i.getWorldPosition(new THREE.Vector3()).sub(k.getWorldPosition(new THREE.Vector3()));
+    const want = back.clone().addScaledVector(axis, -back.dot(axis)).normalize();
+    now.addScaledVector(axis, -now.dot(axis)).normalize();
+    const angle = Math.atan2(new THREE.Vector3().crossVectors(now, want).dot(axis), now.dot(want)) * w;
+    for (const bone of [B.R_Forearm, B.R_Hand]) {
+      bone.getWorldQuaternion(_qw);
+      _qw.premultiply(_pq.setFromAxisAngle(axis, angle * 0.5));
+      bone.parent.getWorldQuaternion(_qp);
+      bone.quaternion.copy(_qp.invert().multiply(_qw));
+      bone.updateWorldMatrix(false, true);
+    }
+  }
+  // `on`: the player on a call. Story characters follow their own anim
+  function posePhone(a, dt, on = false) {
+    const texting = !on && a.logical === 'text';
+    const want = on || (a !== playerActor && (a.logical === 'phone' || a.logical === 'text')) ? 1 : 0;
     a.phoneW = (a.phoneW || 0) + (want - (a.phoneW || 0)) * Math.min(1, dt * 6);
     if (a.phone) a.phone.visible = false;
     if (a.phoneW < 0.02) return;
     const B = bonesOf(a);
     const head = a.head || (a.head = a.root.getObjectByName('Head'));
-    const chest = a.chest || (a.chest = a.root.getObjectByName('Spine2') || a.root.getObjectByName('Spine1'));
-    if (!B.R_UpperArm || !B.R_Forearm || !B.R_Hand || !head || !chest) return;
+    if (!B.R_UpperArm || !B.R_Forearm || !B.R_Hand || !head) return;
     a.group.updateMatrixWorld(true);
     const h = a.heading, fwd = _f.set(Math.sin(h), 0, Math.cos(h)), right = _r.set(-Math.cos(h), 0, Math.sin(h));
     const S = B.R_UpperArm.getWorldPosition(new THREE.Vector3()), E0 = B.R_Forearm.getWorldPosition(new THREE.Vector3()), H0 = B.R_Hand.getWorldPosition(new THREE.Vector3());
     const L1 = S.distanceTo(E0), L2 = E0.distanceTo(H0);
-    const texting = a.logical === 'text';
-    // where the wrist goes: beside the ear (the phone then sits on the cheek), or out in front of the chest
-    // (both from the head: on a call the wrist just under and beside the ear; texting, at the height of the lower chest a
-    // forearm's length in front, where the eyes look down at it)
-    const T = texting ? head.getWorldPosition(new THREE.Vector3()).addScaledVector(fwd, 0.3).addScaledVector(right, 0.04).add(_e.set(0, -0.3, 0))
-      : head.getWorldPosition(new THREE.Vector3()).addScaledVector(right, 0.08).addScaledVector(fwd, 0.04).add(_e.set(0, -0.13, 0));
-    // the elbow: down, out to the side and (texting) back, on the circle the two lengths allow
+    const H = head.getWorldPosition(new THREE.Vector3());
+    // the wrist: below and just in front of the ear (the hand lies up the cheek), or texting, a forearm's length in front of the chest
+    const T = texting ? H.clone().addScaledVector(fwd, 0.3).addScaledVector(right, 0.04).add(_e.set(0, -0.3, 0))
+      : H.clone().addScaledVector(right, 0.115).addScaledVector(fwd, 0.085).add(_e.set(0, -0.055, 0));
+    // the elbow: low by the ribs, a little forward and out, on the circle the two lengths allow
     const d = Math.min(S.distanceTo(T), L1 + L2 - 1e-3), dir = new THREE.Vector3().subVectors(T, S).normalize();
     const along = (L1 * L1 - L2 * L2 + d * d) / (2 * d), up = Math.sqrt(Math.max(0, L1 * L1 - along * along));
-    const pole = new THREE.Vector3(0, -1, 0).addScaledVector(right, texting ? 0.35 : 0.9).addScaledVector(fwd, texting ? -0.3 : 0.15);
+    const pole = new THREE.Vector3(0, -1, 0).addScaledVector(right, texting ? 0.35 : 0.3).addScaledVector(fwd, texting ? -0.3 : 0.45);
     pole.addScaledVector(dir, -pole.dot(dir)).normalize();
     const elbow = S.clone().addScaledVector(dir, along).addScaledVector(pole, up);
-    // (a call has the captured clip's own arm now: the arm is only solved for texting, or where that clip didn't load)
-    const solve = texting || !a.set.phone;
-    if (solve) pointBone(B.R_UpperArm, B.R_Forearm, elbow.sub(S).normalize(), a.phoneW);
+    pointBone(B.R_UpperArm, B.R_Forearm, elbow.sub(S).normalize(), a.phoneW);
     const E = B.R_Forearm.getWorldPosition(new THREE.Vector3());
-    if (solve) pointBone(B.R_Forearm, B.R_Hand, T.clone().sub(E).normalize(), a.phoneW);
-    // the fingers round the phone: up the side of the head on a call, forwards texting
-    const mid = a.midFinger || (a.midFinger = a.root.getObjectByName('RightHandMiddle1'));
-    if (mid && solve) pointBone(B.R_Hand, mid, (texting ? fwd.clone().add(_e.set(0, 0.35, 0)) : _e.set(0, 1, 0).addScaledVector(fwd, -0.25).addScaledVector(right, -0.15)).normalize(), a.phoneW);
+    pointBone(B.R_Forearm, B.R_Hand, T.clone().sub(E).normalize(), a.phoneW);
+    const mid = a.midFinger || (a.midFinger = a.root.getObjectByName('RightHandMiddle1') || a.root.getObjectByName('Bip01_R_Finger2'));
+    const lie = texting ? fwd.clone().add(_e.set(0, 0.35, 0)).normalize() : _u.clone().addScaledVector(fwd, -0.55).addScaledVector(right, -0.12).normalize();
+    if (mid) pointBone(B.R_Hand, mid, lie, a.phoneW);
+    if (!texting) twistHand(a, B, a.phoneW, fwd.clone().negate());
     B.R_Hand.updateWorldMatrix(true, false);
     if (a.phoneW < 0.6) return;
-    // the phone in the palm, screen to the face
+    // the phone in the palm, screen to the face, top at the ear
     const ph = a.phone || (a.phone = makePhone());
     const hand = B.R_Hand.getWorldPosition(new THREE.Vector3());
-    const handDir = mid ? mid.getWorldPosition(new THREE.Vector3()).sub(hand).normalize() : hand.clone().sub(E).normalize();
-    ph.position.copy(hand).addScaledVector(handDir, 0.07);
-    if (texting) ph.position.y += 0.025; else ph.position.addScaledVector(right, -0.02); // (on the palm side, against the cheek)
-    const face = head.getWorldPosition(new THREE.Vector3()).addScaledVector(fwd, texting ? 0.05 : 0.04);
-    ph.up.copy(texting ? fwd : _u);
-    ph.lookAt(face);
+    const handDir = mid ? mid.getWorldPosition(new THREE.Vector3()).sub(hand).normalize() : lie;
+    ph.position.copy(hand).addScaledVector(handDir, 0.075);
+    if (texting) ph.position.y += 0.025; else ph.position.addScaledVector(right, -0.028);
+    if (texting) _pz.copy(_u); else _pz.copy(right).negate(); // the screen's side
+    _py.copy(handDir).addScaledVector(_pz, -handDir.dot(_pz)).normalize();
+    _px.crossVectors(_py, _pz);
+    ph.quaternion.setFromRotationMatrix(_pm.makeBasis(_px, _py, _pz));
     ph.visible = a.group.visible;
     ph.updateMatrixWorld(true);
   }
@@ -1196,6 +1215,7 @@ export function createCast({ scene, controllerManager, night = null }) {
   let playerReach = null;
   // getting into or out of a car: { x, y, z, heading, anim, timeScale, reach: { x, y, z, w, left } } or null
   let playerPose = null;
+  let playerPhone = false; // on a call on foot (js/phone.js)
   /** What the player does while standing (a cut scene's listen, talk or nod; a cheer): null hands back to the gait */
   function setPlayerAction(name) {
     playerAction = name;
@@ -1300,6 +1320,7 @@ export function createCast({ scene, controllerManager, night = null }) {
   function posePlayer(dt) {
     const p = controllerManager?.entities?.person;
     if (!p) return;
+    if (playerActor?.phone) playerActor.phone.visible = false;
     if (!playerActor) {
       playerActor = makeActor(PLAYER, true);
       if (!playerActor) return;
@@ -1494,6 +1515,7 @@ export function createCast({ scene, controllerManager, night = null }) {
     poseGun(a, weapon, dt);
     if (playerReach) { a.group.updateMatrixWorld(true); for (const r of playerReach) if (r.w > 0.01) reachArm(a, r, Math.min(1, r.w)); }
     easeArms(a, !!playerReach?.some((r) => r.w > 0.5) || (gs.armed && !spec?.melee), dt);
+    posePhone(a, dt, playerPhone && !gs.armed && !playerHidden && !p.move);
     if (playerHidden) { a.group.visible = false; for (const g of Object.values(weapon.models)) g.visible = false; } // (seen from their own eyes)
   }
   // The player's arms kept out of their body (the captured clips are on a slimmer body): where an elbow, forearm or hand comes inside
@@ -1942,6 +1964,7 @@ export function createCast({ scene, controllerManager, night = null }) {
     /** Draw the player at a pose of the car sequence's (js/gameplay.js) while on foot: { x, y, z, heading, anim,
      *  timeScale, reach }, reach an arm's target { x, y, z, w (0..1), left }; null hands back to the controller */
     setPlayerPose(o) { playerPose = o; },
+    setPlayerPhone(on) { playerPhone = !!on; },
     /** for checks: a body's actor (the player's, a story character's, an extra's or a gunman's by key) */
     actor(who) { return who === 'player' ? playerActor : story[who] || extras.get(who) || gunmen.get(who) || null; },
     /** for checks: the player's gun state */

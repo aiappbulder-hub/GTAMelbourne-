@@ -42,7 +42,7 @@ const key = (text) => words(text).join(' ');
 /** A manager that does nothing: used when there is no Web Audio or no voice data, so callers need no checks */
 function silent() {
   const none = () => null;
-  return { ready: false, utterance: null, sayText: none, say: none, preload() {}, talkLine: none, localLine: none, bustLine: none, event: none, stopStory() {}, stopAll() {}, update() {},
+  return { ready: false, utterance: null, sayText: none, say: none, preload() {}, sayClip: none, stopSpeech() {}, talkLine: none, localLine: none, bustLine: none, event: none, stopStory() {}, stopAll() {}, update() {},
     playSeconds: (l) => l?.duration || 3, volume: 0, setVolume() {}, subtitles: true, setSubtitles() {}, ambient: false, setAmbient() {}, lines: [] };
 }
 
@@ -293,6 +293,21 @@ export async function createVoiceManager({ audioSystem, cameraSystem, trafficSys
     return opts.who ? speak(text, opts.who, opts.onEnd) : null; // no recording: the browser's own voice, if the caller says who speaks
   }
 
+  // A clip by its path under assets/audio/ (no .mp3) for a script line outside data/character-voices.json (Little G's
+  // calls, js/little-g-calls.js). Only the takes named in the folder's index.json are fetched, so none 404s
+  const indexes = new Map(); // folder → Set of names
+  const stopSpeech = () => { if (typeof speechSynthesis !== 'undefined') { lastUtterance = null; speechSynthesis.cancel(); } };
+  function sayClip(path, text, opts = {}) {
+    const cut = path.lastIndexOf('/') + 1, dir = path.slice(0, cut), name = path.slice(cut);
+    if (!indexes.has(dir)) {
+      indexes.set(dir, new Set());
+      fetch(new URL(`${dir}index.json`, AUDIO_URL)).then((r) => (r.ok ? r.json() : [])).then((list) => indexes.set(dir, new Set(list))).catch(() => {});
+    }
+    const character = characters.little_g ? 'little_g' : Object.keys(characters)[0];
+    if (!indexes.get(dir).has(name) || !context()) return speak(text, opts.who, opts.onEnd);
+    return say({ id: name, file: `${path}.mp3`, text, character, category: 'story', duration: 0.4 + text.split(' ').length / 2.7 }, opts);
+  }
+
   // A line with no recording (the new story's) is spoken by the browser's own speech voice: an Australian one if the
   // device has it. Recordings, made offline with the Orpheus TTS (tools/voices/generate.py), replace this line by line.
   // (rate 1 is about 2.7 words/s: the men near natural, You a little brisk, the women as they were)
@@ -507,6 +522,8 @@ export async function createVoiceManager({ audioSystem, cameraSystem, trafficSys
     characters,
     say,
     sayText,
+    sayClip,
+    stopSpeech,
     preload,
     talkLine,
     localLine,
