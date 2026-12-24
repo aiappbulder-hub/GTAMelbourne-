@@ -5,6 +5,8 @@ const { chromium } = require('playwright');
 const fs = require('fs');
 const PORT = process.env.PORT || 8765;
 const TARGET = { low: 200, potato: 110 }; // MB of textures and renderbuffers
+// MB of JavaScript heap plus typed arrays: settled, and the highest seen while loading (a phone dies at the peak)
+const PAGE = { low: 1500, potato: 1250 }, PEAK = { low: 2400, potato: 2100 };
 const WAIT = +(process.env.WAIT || 60);
 const ok = (c, what) => { console.log(c ? 'PASS' : 'FAIL', what); if (!c) process.exitCode = 1; };
 
@@ -135,6 +137,15 @@ function collect() {
     await ctx.addInitScript(meter);
     const p = await ctx.newPage();
     const errs = []; p.on('pageerror', (e) => errs.push(e.message));
+    const cdp = await ctx.newCDPSession(p);
+    let peak = 0, stage = '', loading = true;
+    const use = async () => { const h = await cdp.send('Runtime.getHeapUsage'); return Math.round((h.usedSize + h.backingStorageSize) / 1048576); };
+    const watch = (async () => {
+      while (loading) {
+        try { const t = await use(); if (t > peak) { peak = t; stage = await p.evaluate(() => document.querySelector('#loading-status')?.textContent || ''); } } catch { /* page not there yet */ }
+        await new Promise((f) => setTimeout(f, 300));
+      }
+    })();
     await p.goto(`http://localhost:${PORT}/melbourne3d/index.html?webgl&quality=${level}&nogovern&nointro&nofilm&freeroam`, { timeout: 300000 });
     await p.waitForFunction(() => window.__city && __city.gameplay && document.querySelector('.hidden#loading-overlay, #loading-overlay.hidden, .loading-overlay.hidden'), null, { timeout: 480000, polling: 1000 });
     const spots = await p.evaluate(async () => { const tl = (await import('./js/melbourne-config.js')).TELEPORT_LOCATIONS; return { swanston: [tl.flinders.x, tl.flinders.z, 0], bourke: [tl.bourke.x - 30, tl.bourke.z - 40, Math.PI / 2] }; });
@@ -142,11 +153,13 @@ function collect() {
     for (const [spot, s] of Object.entries(spots)) {
       await p.evaluate((s) => __city.teleportTo(...s), s);
       await p.waitForTimeout(wait * 1000); wait = 15;
-      const cdp = await ctx.newCDPSession(p);
       await cdp.send('HeapProfiler.collectGarbage');
       const heap = await cdp.send('Runtime.getHeapUsage');
       const r = await p.evaluate(collect);
       r.backingMB = Math.round(heap.backingStorageSize / 1048576);
+      const total = Math.round((heap.usedSize + heap.backingStorageSize) / 1048576);
+      if (loading) { loading = false; await watch; console.log(`${level}: peak ${peak} MB of heap and typed arrays (${stage})`); ok(peak <= PEAK[level], `${level} peak ${peak} MB <= ${PEAK[level]}`); }
+      ok(total <= PAGE[level], `${level} ${spot} heap and typed arrays ${total} MB <= ${PAGE[level]}`);
       console.log(`${level} ${spot}: typed arrays ${r.backingMB} MB, freed geometry ${await p.evaluate(() => __city.geometryFree?.freedMB.toFixed(0))} MB`);
       report[`${level}-${spot}`] = r;
       console.log(`${level} ${spot}: textures ${r.texMB} MB (${r.textures}), geometry ${r.geoMB} MB, JS heap ${r.heapMB} MB, images on the CPU ${r.imageMB} MB`);

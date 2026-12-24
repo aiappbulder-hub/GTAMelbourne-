@@ -332,6 +332,7 @@ async function initApp() {
   const cullingRoots = ['ManhattanCityGrid', 'MelbourneCityGrid', 'ManhattanCityBlocks', 'ManhattanStreetDetails', 'ManhattanLandmarks', 'Boroughs', 'RoadMarkings']
     .map((name) => scene.getObjectByName(name))
     .filter(Boolean);
+  if (QUALITY === 'low') console.info(`[compact] saved ${(await import('./compact.js')).compactGeometry(scene).toFixed(0)} MB of geometry`);
   setupSceneCulling(scene, cullingRoots, lightingSystem.sunLight.shadow, ['Trams', 'Trains'].map((n) => scene.getObjectByName(n)).filter(Boolean));
   if (tramSystem) { const raised = tramSystem.settleRails(); markInit(`railsSettled(${raised})`); } // the rails onto the rendered ground (js/trams.js)
 
@@ -964,7 +965,7 @@ async function initApp() {
   const arbory = IS_MELBOURNE ? (await import('./arbory-afloat.js')).createArboryAfloat({ scene, controllerManager, cast: castSystem, lightingSystem }) : null;
   window.__city.arbory = arbory;
   // The Yarra's boats: cruise ferries, a water taxi, launch, tinnies and rowing eights (js/river-boats.js)
-  const riverBoats = IS_MELBOURNE ? (await import('./river-boats.js')).createRiverBoats({ scene, lightingSystem }) : null;
+  const riverBoats = IS_MELBOURNE && !POTATO ? (await import('./river-boats.js')).createRiverBoats({ scene, lightingSystem }) : null;
   window.__city.riverBoats = riverBoats;
   markInit('arbory');
   // The CityLink rave under the viaduct at Punt Rd (js/citylink-rave.js)
@@ -972,11 +973,11 @@ async function initApp() {
   window.__city.rave = rave;
   markInit('rave');
   // Hot air balloons over the city by day (js/balloons.js)
-  const balloons = IS_MELBOURNE ? (await import('./balloons.js')).createBalloons({ scene, lightingSystem }) : null;
+  const balloons = IS_MELBOURNE && !POTATO ? (await import('./balloons.js')).createBalloons({ scene, lightingSystem }) : null;
   window.__city.balloons = balloons;
   markInit('balloons');
   // Simulated air traffic on the real YMML approach paths, high overflights with contrails, light planes (js/planes.js; ?noplanes skips)
-  if (IS_MELBOURNE && !new URLSearchParams(location.search).has('noplanes')) {
+  if (IS_MELBOURNE && !POTATO && !new URLSearchParams(location.search).has('noplanes')) {
     try { window.__city.planes = await (await import('./planes.js')).createPlanes({ scene, lightingSystem, lite: QUALITY === 'low' }); } catch (err) { console.warn('[planes]', err); }
   }
   // The Yarra's bike and foot path with cyclists on it (js/river-path.js)
@@ -995,7 +996,7 @@ async function initApp() {
   markInit('dogs');
   // Wildlife: gulls, pelicans, ducks, pigeons, magpies, lapwings, lorikeets, possums, flying foxes, butterflies (js/wildlife.js; ?nowildlife turns it off)
   let wildlife = null;
-  if (IS_MELBOURNE && !new URLSearchParams(location.search).has('nowildlife')) {
+  if (IS_MELBOURNE && !POTATO && !new URLSearchParams(location.search).has('nowildlife')) {
     try { wildlife = (await import('./wildlife.js')).createWildlife({ scene, controllerManager, cameraSystem, lightingSystem, getAudio: () => window.__city.audio, getCars: () => trafficSystem.cars }); } catch (err) { console.warn('[wildlife]', err); }
   }
   window.__city.wildlife = wildlife;

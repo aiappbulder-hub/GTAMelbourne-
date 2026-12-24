@@ -95,7 +95,7 @@ function lazyGroundIndex(root) {
     meshes.push({ o, box: g.boundingBox.clone().applyMatrix4(o.matrixWorld) });
   });
   const tiles = new Map();
-  return function maxHit(x, z, lo, hi) {
+  function maxHit(x, z, lo, hi) {
     const i = Math.floor(x / TILE), j = Math.floor(z / TILE), k = i * 65536 + j;
     let f = tiles.get(k);
     if (!f) {
@@ -104,5 +104,7 @@ function lazyGroundIndex(root) {
       tiles.set(k, f = buildGroundIndex(root, rect, here));
     }
     return f(x, z, lo, hi);
-  };
+  }
+  maxHit.clear = () => tiles.clear(); // (a tile is built again if anyone asks: they hold ~100 MB after the tram rails are settled)
+  return maxHit;
 }

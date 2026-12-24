@@ -1,3 +1,4 @@
+import { POTATO } from './quality.js';
 import * as THREE from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
@@ -128,6 +129,7 @@ export function createCafeProps() {
     counts: () => ({ cafe: list.cafe.length, board: list.board.length, box: list.box.length }),
     add(kind, x, y, z, yaw, scale = 1) { list[kind].push([x, y, z, yaw, scale]); },
     async commit(parent) {
+      if (POTATO) return; // (never drawn there, js/potato.js: not loaded either)
       if (!PROPS_ON) return;
       const group = new THREE.Group();
       group.name = 'CafeProps';

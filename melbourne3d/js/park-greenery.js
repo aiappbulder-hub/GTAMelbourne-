@@ -1,6 +1,7 @@
 // Park ground cover (Melbourne), built from the plan js/park-plan.js made: soft dark "ambient occlusion" patches on the grass
 // under every park tree, hedges, shrub clumps and colourful flower beds (instanced low blobs, one draw call per kind), and the
 // gravel walks of the formal gardens' avenues.
+import { POTATO } from './quality.js';
 import * as THREE from 'three/webgpu';
 import { float, vec3, vec4, uv, length, smoothstep, positionLocal } from 'three/tsl';
 import { Q } from './quality.js';
@@ -14,6 +15,7 @@ export function createParkGreenery({ trees, greenery }) {
   const group = new THREE.Group();
   group.name = 'ParkGreenery';
   const stats = { aoPatches: 0, hedges: 0, shrubs: 0, flowers: 0, pathPieces: 0 };
+  if (POTATO) return { group, stats }; // (never drawn there, js/potato.js: not built either)
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), pos = new THREE.Vector3(), sc = new THREE.Vector3(), col = new THREE.Color();
   const Y = new THREE.Vector3(0, 1, 0);
 

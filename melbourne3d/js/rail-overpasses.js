@@ -73,6 +73,7 @@ function collector() {
       }
       const geo = list.length === 1 ? list[0] : mergeGeometries(list, false);
       if (geo) out.set(key, geo);
+      parts.delete(key); // (the plain lists are large and this scope lives on: let them go)
     }
     return out;
   }

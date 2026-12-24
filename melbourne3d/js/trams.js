@@ -111,6 +111,7 @@ function settleRails(scene) {
     }
     if (changed) { P.needsUpdate = true; o.geometry.computeBoundingBox(); o.geometry.computeBoundingSphere(); }
   });
+  maxHit.clear?.();
   return raised;
 }
 
