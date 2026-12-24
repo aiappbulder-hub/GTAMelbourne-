@@ -11,11 +11,9 @@ const groundMesh = (o) => o.isMesh && !(o.material && o.material.transparent) &&
 /** The index over every mesh under root; or, with rect { x0, x1, z0, z1 }, over the triangles reaching into it only */
 export function buildGroundIndex(root, rect = null, meshes = null) {
   if (!meshes) { root.updateWorldMatrix(true, true); meshes = []; root.traverse((o) => { if (groundMesh(o)) meshes.push(o); }); }
-  // (one typed array sized for every triangle up front: pushing millions of floats into a plain array cost ~1 s)
-  let total = 0;
-  for (const o of meshes) total += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3;
-  const T = new Float32Array(Math.ceil(total) * 9);
-  let nt = 0;
+  // (typed arrays that double as they fill and are cut to size at the end. Sized for every triangle of every mesh up front, the
+  // tiles held 720 MB, nearly all of it empty: a phone's browser closed the page a minute into a drive)
+  let T = new Float32Array(4096 * 9), nt = 0;
   const cells = new Map();
   const big = [];
   for (const o of meshes) {
@@ -37,10 +35,15 @@ export function buildGroundIndex(root, rect = null, meshes = null) {
       const ny = (bz - az) * (cx - ax) - (bx - ax) * (cz - az);
       if (side === THREE.FrontSide ? !(ny > 0) : side === THREE.BackSide ? !(ny < 0) : ny === 0) continue;
       const id = nt++, o9 = id * 9;
+      if (o9 + 9 > T.length) { const grown = new Float32Array(T.length * 2); grown.set(T); T = grown; }
       T[o9] = ax; T[o9 + 1] = w[a + 1]; T[o9 + 2] = az; T[o9 + 3] = bx; T[o9 + 4] = w[b + 1]; T[o9 + 5] = bz; T[o9 + 6] = cx; T[o9 + 7] = w[c + 1]; T[o9 + 8] = cz;
-      const x0 = Math.floor(Math.min(ax, bx, cx) / CELL), x1 = Math.floor(Math.max(ax, bx, cx) / CELL);
-      const z0 = Math.floor(Math.min(az, bz, cz) / CELL), z1 = Math.floor(Math.max(az, bz, cz) / CELL);
+      let x0 = Math.floor(Math.min(ax, bx, cx) / CELL), x1 = Math.floor(Math.max(ax, bx, cx) / CELL);
+      let z0 = Math.floor(Math.min(az, bz, cz) / CELL), z1 = Math.floor(Math.max(az, bz, cz) / CELL);
       if ((x1 - x0 + 1) * (z1 - z0 + 1) > 400) { big.push(id); continue; } // huge sheets (the sea, the lawns) are tested for every query
+      if (rect) { // (nobody asks this tile about a point outside it)
+        x0 = Math.max(x0, Math.floor(rect.x0 / CELL)); x1 = Math.min(x1, Math.floor(rect.x1 / CELL));
+        z0 = Math.max(z0, Math.floor(rect.z0 / CELL)); z1 = Math.min(z1, Math.floor(rect.z1 / CELL));
+      }
       for (let i = x0; i <= x1; i++) for (let j = z0; j <= z1; j++) {
         const k = i * 262144 + j;
         let l = cells.get(k);
@@ -49,6 +52,8 @@ export function buildGroundIndex(root, rect = null, meshes = null) {
       }
     }
   }
+  T = T.slice(0, nt * 9);
+  for (const [k, l] of cells) cells.set(k, Uint32Array.from(l));
   /** Highest surface y under (x, z) with lo < y < hi, or -Infinity */
   return function maxHit(x, z, lo, hi) {
     const l = cells.get(Math.floor(x / CELL) * 262144 + Math.floor(z / CELL));
