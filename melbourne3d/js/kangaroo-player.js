@@ -214,6 +214,8 @@ body.touch-enabled .roo-kick{display:block}
   // --- moving (controllers.js calls this in place of updatePerson) --------------------------------------------------------
   function drive(dt) {
     const p = person(), P = p.position, roo = built.roo, k = cm.keys;
+    // (seen here, before `last` is moved on: this runs ahead of update() in the frame)
+    if (Math.hypot(P.x - last.x, P.z - last.z) > 15) return end('teleport');
     let fwd = (k.forward || 0) - (k.backward || 0), side = (k.right || 0) - (k.left || 0);
     if (phase !== 'on') fwd = side = 0;
     const mag = Math.min(1, Math.hypot(fwd, side)), yaw = cm.cameraYaw ?? p.heading;
