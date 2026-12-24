@@ -6,6 +6,24 @@ const { REAL_BUILDINGS: ALL } = await import('./melbourne-building-geodata.js');
 // Crown Melbourne: OSM gives the whole casino block the hotel tower's height (162 m); the podium is about 26 m, and
 // js/crown-complex.js builds the tower and the facades on it
 for (const b of ALL) if (b.height > 100 && Math.abs(b.cx + 925.3) < 4 && Math.abs(b.cz - 598.1) < 4) b.height = 26;
+// The railway viaduct west of Flinders Street Station (js/flinders-viaduct.js) runs over the aquarium's low halls, which are given the
+// height of its tower, and just past the corners of two towers at Spencer St: those lose the sliver that stands in the tracks
+const nearB = (x, z) => ALL.filter((b) => Math.abs((b.minX + b.maxX) / 2 - x) < 3 && Math.abs((b.minZ + b.maxZ) / 2 - z) < 3);
+for (const b of nearB(-863, 314)) b.height = Math.min(b.height, 5.4);
+for (const [x, z, ax, az, bx, bz] of [[-1106, 281, -1105.4, 293, -1150.9, 269.1], [-1216, 297, -1204.8, 261.2, -1180.7, 282.5]]) for (const b of nearB(x, z)) {
+  const side = (q) => (bx - ax) * (q.z - az) - (bz - az) * (q.x - ax); // (>= 0: the side that stays)
+  for (const p of b.polygons) {
+    const out = [];
+    p.outer.forEach((a, i) => {
+      const c = p.outer[(i + 1) % p.outer.length], sa = side(a), sc = side(c);
+      if (sa >= 0) out.push(a);
+      if ((sa >= 0) !== (sc >= 0)) out.push({ ...a, x: a.x + ((c.x - a.x) * sa) / (sa - sc), z: a.z + ((c.z - a.z) * sa) / (sa - sc) });
+    });
+    if (out.length > 2) p.outer = out;
+  }
+  const xs = b.polygons.flatMap((p) => p.outer.map((q) => q.x)), zs = b.polygons.flatMap((p) => p.outer.map((q) => q.z));
+  b.minX = Math.min(...xs); b.maxX = Math.max(...xs); b.minZ = Math.min(...zs); b.maxZ = Math.max(...zs);
+}
 
 // Overlapping outlines. OSM maps some buildings twice (two outlines of the same block, ~100 pairs, several Docklands and
 // CBD towers among them), and others overlap their neighbours by a sliver. Two buildings of the same height there have

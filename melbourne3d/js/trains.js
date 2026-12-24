@@ -300,7 +300,7 @@ export async function createTrainSystem(scene, { railBedHeight = null, colliders
           if (Math.abs(a) < HALF_L + 1 && Math.abs(sd) < HALF_W + 0.7) return d;
         }
       }
-      if (!obs) continue;
+      if (!obs || r.yAt(t.s + d) - terrainHeight(P.x, P.y) > 3) continue; // (up on a bridge: what is on the street below isn't in its way)
       const test = (x, z) => (x - P.x) ** 2 + (z - P.y) ** 2 < CLEAR * CLEAR;
       for (const q of obs.peds) if (q.placed && !q.dead && Math.abs(q.x - P.x) < 3 && Math.abs(q.z - P.y) < 3 && test(q.x, q.z)) return d;
       for (const c of obs.cars) if ((c.edge || c.parked) && Math.abs(c.x - P.x) < 4 && Math.abs(c.z - P.y) < 4 && test(c.x, c.z)) return d;
@@ -418,6 +418,7 @@ export async function createTrainSystem(scene, { railBedHeight = null, colliders
       if (!t.active) continue;
       for (const c of t.cars) {
         if (!c.on || Math.abs(c.x - x) > r || Math.abs(c.z - z) > r) continue;
+        if (c.y - terrainHeight(c.x, c.z) > 3) continue; // up on a bridge: the street runs on under it
         out.push({ key: c, kind: 'tram', x: c.x, z: c.z, yaw: c.yaw, halfL: HALF_L, halfW: HALF_W, speed: t.v, mass: 0 });
       }
     }

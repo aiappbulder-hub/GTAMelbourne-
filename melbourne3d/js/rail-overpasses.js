@@ -18,6 +18,7 @@ import { Fn, vec2, vec3, float, uv, mix, smoothstep, fract, abs, max, fwidth, fl
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RAIL_OVERPASSES, RAIL_STEP } from './rail-overpass-data.js';
 import { terrainHeight } from './terrain.js';
+import { buildFlindersViaduct } from './flinders-viaduct.js';
 import { polygonContains } from './building-collision.js';
 import { createFreewayMaterial, createParkLampGlobeMaterial } from './tsl-materials.js';
 
@@ -87,11 +88,11 @@ function ballastMaterial(tracks) {
     const p = uv();
     const aa = max(fwidth(p.y), 0.02), fade = smoothstep(0.35, 1.0, aa);
     const grain = hash(floor(p.mul(5.0)));
-    const gravel = vec3(0.42, 0.40, 0.37).mul(grain.mul(0.5).add(0.72));
+    const gravel = vec3(0.165, 0.147, 0.128).mul(grain.mul(0.5).add(0.72));
     if (!tracks) return gravel;
     const sleeperPhase = abs(fract(p.x.div(0.66)).sub(0.5)).mul(0.66);
     const sleeper = float(1).sub(smoothstep(0.12, aa.mul(0.8).add(0.12), sleeperPhase)).mul(float(1).sub(smoothstep(1.25, aa.add(1.25), abs(p.y))));
-    const conc = vec3(0.55, 0.53, 0.5).mul(grain.mul(0.15).add(0.85)); // concrete sleepers
+    const conc = vec3(0.27, 0.255, 0.23).mul(grain.mul(0.15).add(0.85)); // concrete sleepers
     return mix(gravel, mix(conc, gravel.mul(0.9), fade.mul(0.7)), sleeper);
   })();
   return mat;
@@ -348,7 +349,10 @@ export function createRailOverpasses({ scene, colliders: worldColliders = [] }) 
   group.name = 'RailOverpasses';
   const C = collector();
   const colliders = [];
-  const built = RAIL_OVERPASSES.map((spec) => buildBundle(spec, C, colliders, worldColliders));
+  // (the viaduct west of Flinders Street Station is laid out from the trains' own lines: js/flinders-viaduct.js)
+  const built = RAIL_OVERPASSES.filter((s) => !s.name.startsWith('Flinders Street /')).map((spec) => buildBundle(spec, C, colliders, worldColliders));
+  const viaduct = buildFlindersViaduct(C, colliders);
+  if (viaduct) built.push(viaduct);
   const concrete = createFreewayMaterial();
   const materials = {
     concrete,
@@ -378,6 +382,8 @@ export function createRailOverpasses({ scene, colliders: worldColliders = [] }) 
   const hash = new Map();
   for (const b of built) for (const q of b.prof) { const k = Math.floor(q[0] / 6) * 100003 + Math.floor(q[1] / 6); (hash.get(k) || hash.set(k, []).get(k)).push(q); }
   function railBedHeight(x, z) {
+    const v = viaduct?.top(x, z) ?? null;
+    if (v !== null) return v;
     let best = 6.25, y = null;
     const cx = Math.floor(x / 6), cz = Math.floor(z / 6);
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const q of hash.get((cx + i) * 100003 + cz + j) || []) {
@@ -386,5 +392,5 @@ export function createRailOverpasses({ scene, colliders: worldColliders = [] }) 
     }
     return y;
   }
-  return { group, bridges: built, colliders, railBedHeight, stats: { meshes: group.children.length, triangles } };
+  return { group, bridges: built, colliders, viaduct, railBedHeight, stats: { meshes: group.children.length, triangles } };
 }

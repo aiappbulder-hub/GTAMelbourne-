@@ -255,6 +255,7 @@ async function initApp() {
   if (concourse) (controllerManager.extraGround ||= []).push(concourse.groundHeight);
   if (IS_MELBOURNE) (controllerManager.extraGround ||= []).push(townHallGround);
   if (stationPlatforms) (controllerManager.extraGround ||= []).push(stationPlatforms.groundHeight);
+  if (railOverpasses?.viaduct) controllerManager.extraGround.push(railOverpasses.viaduct.groundHeight);
   if (trainSystem?.yards) controllerManager.extraGround.push((await import('./rail-yard-area.js')).makeYardGround((await import('./terrain.js')).terrainHeight)); // the yards' ballast
   if (freeways) {
     // the freeways first: a tunnel under a bridge is still a tunnel (js/freeways.js)
