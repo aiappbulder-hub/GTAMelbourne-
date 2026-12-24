@@ -87,7 +87,7 @@ export function createKangarooPlayer({ scene, controllerManager: cm, cameraSyste
 .roo-kick{right:22px;bottom:108px;width:74px;height:74px;border-radius:50%;display:none}
 body.touch-enabled .roo-kick{display:block}
 .roo-fade{inset:0;background:#000;opacity:0;transition:opacity .9s;z-index:60}
-@media (orientation:portrait){.roo-sub{bottom:300px;max-width:86vw}}`;
+@media (orientation:portrait){body.touch-enabled .roo-kick{bottom:210px}.roo-sub{bottom:300px;max-width:86vw}}`;
     document.head.append(css);
     const el = (cls, tag = 'div', text = '') => { const e = document.createElement(tag); e.className = `roo-ui ${cls}`; e.textContent = text; e.hidden = true; document.body.append(e); return e; };
     ui = { darts: el('roo-darts'), sub: el('roo-sub'), back: el('roo-btn roo-back', 'button', 'Change back (C)'), kick: el('roo-btn roo-kick', 'button', 'KICK'), fade: el('roo-fade') };
