@@ -1251,7 +1251,7 @@ class PersonRig {
     this.leanCount = 0;
     // social poses (set by the owner each frame: wantTalk/wantPhone/wantLean 0..1, lookAt a yaw offset to glance at, in
     // radians from the body's heading, with wantLook 0..1) and the eased amounts that show
-    this.reach = 0; this.reachAmt = 0; this.wantHands = 0; this.handsAmt = 0; this.wantTalk = 0; this.wantPhone = 0; this.wantLean = 0; this.wantLook = 0; this.lookAt = 0; this.sweep = 0.3;
+    this.wantHands = 0; this.handsAmt = 0; this.wantTalk = 0; this.wantPhone = 0; this.wantLean = 0; this.wantLook = 0; this.lookAt = 0; this.sweep = 0.3;
     this.talkAmt = 0; this.phoneAmt = 0; this.leanAmt = 0; this.lookAmt = 0; this.lookYaw = 0;
     this.time = seed * 7.3;
     this.leanAt = this.time + IDLE.minHold * hash01(seed + 0.5);
@@ -1369,7 +1369,6 @@ class PersonRig {
     this.updateLean();
     this.talkAmt += (this.wantTalk - this.talkAmt) * _e10;
     this.phoneAmt += (this.wantPhone - this.phoneAmt) * _e10;
-    this.reachAmt += (this.reach - this.reachAmt) * _e10;
     this.handsAmt += (this.wantHands - this.handsAmt) * _e10;
     this.leanAmt += (this.wantLean - this.leanAmt) * _e10;
     this.lookAmt += (this.wantLook - this.lookAmt) * _e15;
@@ -1819,8 +1818,7 @@ class PersonRig {
       const gest = talk * (0.25 + 0.75 * beat * beat) * (0.5 + 0.5 * Math.sin(this.time * 4.4 + i + this.seed));
       const phoneArm = i === 0 ? phone : 0;
       const flexBase = lerp(0.08, walkFlex, g) + 0.75 * gest + 0.55 * phoneArm + 0.5 * laugh * (1 - i) + 0.35 * phone * i + 0.45 * lounge;
-      const reach = i === 1 ? this.reachAmt : 0; // (a handshake: the right hand out)
-      const flex = lerp(lerp(lerp(flexBase, 2.3, this.handsAmt), 1.42, this.aim), 0.7, reach); // (hands up: both arms raised, elbows bent)
+      const flex = lerp(lerp(flexBase, 2.3, this.handsAmt), 1.42, this.aim); // (hands up: both arms raised, elbows bent)
       const walkAbd = Math.max(0.09, lerp(cycle(W[`abd${tag}`], ph), cycle(R[`abd${tag}`], ph), run));
       const abduction = lerp(lerp(lerp(0.1, walkAbd, g) + wide, 0.35, this.handsAmt), -0.22, this.aim);
       const twist = lerp(cycle(W[`twist${tag}`], ph), cycle(R[`twist${tag}`], ph), run) * g * (1 - this.aim) * (1 - this.handsAmt);
@@ -1829,9 +1827,8 @@ class PersonRig {
       this.writeBone(LIMB.upperArm[i], _qUpper, _shoulder);
       const walkElbow = lerp(cycle(W[`elbow${tag}`], ph), cycle(R[`elbow${tag}`], ph), run);
       const elbow = lerp(lerp(lerp(0.2, walkElbow, g) + 0.7 * gest + 1.1 * phoneArm + 0.5 * phone * i + 1.1 * lounge, 0.7, this.handsAmt), 0.12, this.aim);
-      const elbowOut = lerp(elbow, 0.55, reach);
       this.jointFrom(LIMB.upperArm[i], LIMB.forearm[i], _qUpper, _shoulder, _v);
-      this.writeBone(LIMB.forearm[i], _q2.copy(_qUpper).multiply(qX(_q, -elbowOut)), _v);
+      this.writeBone(LIMB.forearm[i], _q2.copy(_qUpper).multiply(qX(_q, -elbow)), _v);
     }
 
     // Legs: IK to the ankles, then the feet & toes
@@ -1842,15 +1839,6 @@ class PersonRig {
       const ankle = this.solveLeg(i, _hip, _target.set(foot.ax, foot.ay, foot.az), footYaw);
       this.writeFoot(i, ankle, qY(_qa, footYaw).multiply(qX(_q, foot.pitch)), foot.toe);
     }
-  }
-
-  /** Where the head is (for a hat: js/laneway-life.js) */
-  headAt(out) {
-    const a = this.pose, o = BONE.HEAD * 8;
-    _q2.fromArray(a, o);
-    out.copy(this.bind[BONE.HEAD]).multiplyScalar(this.s).applyQuaternion(_q2);
-    out.x += a[o + 4]; out.y += a[o + 5]; out.z += a[o + 6];
-    return out;
   }
 
   /**

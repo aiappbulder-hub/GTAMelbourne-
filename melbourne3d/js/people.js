@@ -1873,6 +1873,8 @@ export function createCast({ scene, controllerManager, night = null }) {
 
   return {
     setActor,
+    /** A setActor person (js/laneway-life.js dresses them) */
+    actor: (key) => extras.get(key) || null,
     /** Start fetching people a scene will want soon (the intro's extras) */
     preload(ids) { for (const id of ids) if (id) loadPerson(id); },
     /** Whether a person's model is in (a scene can use them this frame) */

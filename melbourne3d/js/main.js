@@ -1217,7 +1217,7 @@ async function initApp() {
   window.__city.events = cityEvents;
   const pedBrains = IS_MELBOURNE ? (await import('./ped-brains.js')).createPedBrains({ trafficSystem, controllerManager, gameplay, wanted, lightingSystem }) : null;
   window.__city.pedBrains = pedBrains;
-  const laneway = IS_MELBOURNE && gameplay ? (await import('./laneway-life.js')).createLanewayLife({ scene, cm: controllerManager, cameraSystem, trafficSystem, missions: missionSystem, gameplay, wanted }) : null;
+  const laneway = IS_MELBOURNE && gameplay ? (await import('./laneway-life.js')).createLanewayLife({ scene, cm: controllerManager, cameraSystem, trafficSystem, missions: missionSystem, gameplay, wanted, cast: castSystem, clutter: window.__city.cityClutter, night: lightingSystem.uNightFactor }) : null;
   if (laneway) { gameplay.laneway = laneway; window.__city.laneway = laneway; }
   // a chat the player stands close to: its line shows as an overheard toast (only with the Voices/chatter option on)
   if (cityEvents) trafficSystem.setOverheardListener((line) => { if (settings.get('voices')) cityEvents.overhear(line); });

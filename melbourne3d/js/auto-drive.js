@@ -14,7 +14,7 @@ import { blockAt } from './city-config.js';
 const STEP = 2; // metres between path points
 // "Step on it" (mission drives): [normal, fast] for cornering, braking, the street's speed and the car's own pull
 // and, in traffic: how soon it pulls out (s), how quickly it moves across (m/s), how fast it goes by (m/s)
-const FAST = { latG: 2.6, brake: 2.2, cruise: 2.6, boost: 2.8, shot: 0.55, wait: 0.25, slew: 5.5, pass: 21, walk: 2, stuck: 5.5 };
+const FAST = { latG: 2.6, brake: 2.2, cruise: 2.6, boost: 2.8, shot: 0.55, wait: 0.25, slew: 5.5, pass: 21, walk: 2, stuck: 9, yield: 40, kick: 6 };
 const LAT_G = 4.2, BRAKE = 4.5; // m/s2: how hard it corners and slows
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -258,6 +258,20 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
     }
     return { gap, v };
   }
+  // "Step on it": cars going our way, coming up within 40 m, pull over to make way (towards the kerb first)
+  function makeWay(c) {
+    for (const list of [trafficSystem.cars, trafficSystem.buses || []]) for (const q of list) {
+      if (q.driven || q.parked || !q.edge || q.wreck || Math.abs(q.x - c.position.x) > 45 || Math.abs(q.z - c.position.z) > 45) continue;
+      let bi = -1, bd = 9;
+      for (let i = at; i < Math.min(path.length, at + FAST.yield / STEP); i++) { const d = Math.hypot(path[i].x - q.x, path[i].z - q.z); if (d < bd) { bd = d; bi = i; } }
+      if (bi < 0 || Math.cos(q.yaw - path[bi].h) < 0.7) continue;
+      const p = path[bi], now = -(q.x - p.x) * Math.cos(p.h) + (q.z - p.z) * Math.sin(p.h) - off, was = now - (q.aside || 0);
+      if ((bi - at) * STEP < 3 || Math.abs(was) > 2.8) continue;
+      const room = (to) => { const d = to - was, x = q.x - Math.cos(p.h) * (d - (q.aside || 0)), z = q.z + Math.sin(p.h) * (d - (q.aside || 0)); return Math.abs(d) <= 3.2 && !blockAt(x - Math.cos(p.h) * Math.sign(d), z + Math.sin(p.h) * Math.sign(d)); };
+      const to = [was > 0.4 ? 2.6 : -2.6, was > 0.4 ? -2.6 : 2.6].find(room);
+      if (to !== undefined) { q.yieldTo = to - was; q.yieldT = 0.8; }
+    }
+  }
   const solidAt = (x, z, r = 1.2) => (cm.nearColliders?.(x, z, r + 1) || []).some((b) => x > b.minX - r && x < b.maxX + r && z > b.minZ - r && z < b.maxZ + r && !(b.minY > car().position.y + 2.5) && !(b.maxY < car().position.y + 0.3) && (!b.polygon || polygonContains(b.polygon, x, z)));
   const spot = (i, o) => { const p = path[Math.min(path.length - 1, i)]; return { x: p.x - Math.cos(p.h) * o, z: p.z + Math.sin(p.h) * o }; };
 
@@ -288,6 +302,7 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
       }
       arrive(); return;
     }
+    if (fast) makeWay(c);
     gather(c, dt);
     const v = Math.max(0, c.speed);
     const here = ahead(offWant, 60);
@@ -319,6 +334,8 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
     const err = want - v;
     const gas = want < 0.3 ? 0 : clamp(err * 0.35 + 0.12, 0, fast ? 1 : 0.8), brake = err < -0.6 ? clamp(-err * 0.22, 0.05, 1) : want < 0.3 && v > 0.2 ? 0.4 : 0;
     const K = cm.keys;
+    // (stepping on it: more shove than the engine has, down a clear straight)
+    if (fast && !brake && want - v > 4 && Math.abs(a) < 0.12 && here.gap > 25 && walkers === Infinity && v > 2) c.speed += FAST.kick * dt;
     K.left = steer > 0.01 ? steer : false; K.right = steer < -0.01 ? -steer : false;
     K.forward = brake ? false : gas || false; K.backward = brake || false;
     if (brake && v < 0.4) { K.backward = false; } // (standing: never into reverse)
