@@ -136,7 +136,7 @@ export function createMelbourneWaterMaterial(GEO) {
   // Body: murky green-brown Yarra, bluer bay, green lakes; shallower (lighter, greener) toward the banks
   mat.envMapIntensity = 0.5; // the sky is added explicitly below; keep the PBR environment from washing the body out
   const bodyColor = Fn(() => {
-    const yarra = mix(color(0x4a3f24), color(0x645433), smoothstep(0.3, 0.9, bank)); // muddy olive-brown
+    const yarra = mix(color(0x444022), color(0x5a522e), smoothstep(0.3, 0.9, bank)); // muddy olive-brown
     const bayDeep = mix(color(0x0f4a66), color(0x2f9aa6), smoothstep(0.1, 0.6, bank.mul(0.6).add(m.y.mul(0.4))));
     const lakeC = mix(color(0x233a22), color(0x3a5330), bank);
     const body = mix(mix(yarra, bayDeep, bay), lakeC, lake);

@@ -167,7 +167,7 @@ function buildStrip(line) {
   }
   const mk = (p, i) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(i); g.computeVertexNormals(); return g; };
   const flat = (o) => ({ side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -o, polygonOffsetUnits: -2 * o });
-  const strip = new THREE.Mesh(mk(pos, idx), new THREE.MeshStandardNodeMaterial({ color: 0x66686a, roughness: 0.95, side: THREE.DoubleSide }));
+  const strip = new THREE.Mesh(mk(pos, idx), new THREE.MeshStandardNodeMaterial({ color: 0x5a5a58, roughness: 0.95, side: THREE.DoubleSide }));
   const green = new THREE.Mesh(mk(gpos, gidx), new THREE.MeshStandardNodeMaterial({ color: 0x2f6b45, roughness: 0.9, ...flat(3) }));
   const dash = new THREE.Mesh(mk(dpos, didx), new THREE.MeshStandardNodeMaterial({ color: 0xeee8d4, roughness: 0.9, ...flat(4) }));
   strip.name = 'RiverPathStrip'; green.name = 'RiverPathCrossings'; dash.name = 'RiverPathPaint';

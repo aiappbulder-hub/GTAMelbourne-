@@ -3124,7 +3124,7 @@ function createWaterMaterial() {
     const body = mix(color(0x162d2c), color(0x2e3f36), smoothstep(0.25, 0.85, silt));
     const lake = mix(color(0x24321f), color(0x33402a), silt);
     const crestTint = smoothstep(0.6, 2.4, waves.w).mul(0.35).add(1.0);
-    const mud = mix(color(0x4a3f24), color(0x5e5030), smoothstep(0.25, 0.85, silt));
+    const mud = mix(color(0x444022), color(0x55502c), smoothstep(0.25, 0.85, silt));
     return mix(mix(body, lake, pond), mud, yarra).mul(crestTint);
   })();
 
