@@ -136,7 +136,7 @@ export function createMelbourneWaterMaterial(GEO) {
   // Body: murky green-brown Yarra, bluer bay, green lakes; shallower (lighter, greener) toward the banks
   mat.envMapIntensity = 0.5; // the sky is added explicitly below; keep the PBR environment from washing the body out
   const bodyColor = Fn(() => {
-    const yarra = mix(color(0x2b2c1c), color(0x4a4a2c), smoothstep(0.3, 0.9, bank));
+    const yarra = mix(color(0x4a3f24), color(0x645433), smoothstep(0.3, 0.9, bank)); // muddy olive-brown
     const bayDeep = mix(color(0x0f4a66), color(0x2f9aa6), smoothstep(0.1, 0.6, bank.mul(0.6).add(m.y.mul(0.4))));
     const lakeC = mix(color(0x233a22), color(0x3a5330), bank);
     const body = mix(mix(yarra, bayDeep, bay), lakeC, lake);
@@ -155,7 +155,7 @@ export function createMelbourneWaterMaterial(GEO) {
 
   mat.emissiveNode = Fn(() => {
     // in-scattered daylight in the body, so the water has colour (not just a mirror) by day
-    const out = bodyColor.mul(float(0.55).mul(float(1.0).sub(night))).add(skyRefl.mul(fresnel).mul(0.3)).toVar();
+    const out = bodyColor.mul(float(0.55).mul(float(1.0).sub(night))).add(skyRefl.mul(fresnel).mul(mix(float(0.16), float(0.3), bay))).toVar();
     out.addAssign(cityUniforms.uSunColor.mul(glint.add(glintWide)).mul(fresnel.mul(0.6).add(0.4)));
     if (QUALITY !== 'low') {
       // Foam / pale edge along quay walls and shores

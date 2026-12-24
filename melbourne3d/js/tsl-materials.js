@@ -3110,7 +3110,13 @@ function createWaterMaterial() {
 
   const viewDir = normalize(cameraPosition.sub(positionWorld));
   const fresnel = pow(float(1.0).sub(clamp(dot(waterNormal, viewDir), 0.0, 1.0)), 5.0).mul(0.98).add(0.02);
-  mat.metalnessNode = clamp(fresnel.mul(1.6), 0.0, 0.9);
+  // The Yarra is muddy olive-brown; the bay, and Victoria Harbour at Docklands (west of the city, north of the river), keep
+  // their blue-grey. (All one plane and material: split by position.)
+  const P = positionWorld.xz;
+  const harbour = float(1.0).sub(smoothstep(-1550.0, -1450.0, P.x)).mul(float(1.0).sub(smoothstep(200.0, 280.0, P.y)));
+  const yarra = IS_MELBOURNE ? smoothstep(-2100.0, -2000.0, P.x).mul(float(1.0).sub(smoothstep(2100.0, 2300.0, P.y)))
+    .mul(float(1.0).sub(harbour)).mul(float(1.0).sub(pond)) : float(0.0);
+  mat.metalnessNode = clamp(fresnel.mul(1.6), 0.0, 0.9).mul(float(1.0).sub(yarra.mul(0.75))); // (silty water mirrors less)
 
   // Sediment-laden estuary: deep blue-green grey ↔ silty olive grey; thin sunlit crests transmit a greener tint
   mat.colorNode = Fn(() => {
@@ -3118,7 +3124,8 @@ function createWaterMaterial() {
     const body = mix(color(0x162d2c), color(0x2e3f36), smoothstep(0.25, 0.85, silt));
     const lake = mix(color(0x24321f), color(0x33402a), silt);
     const crestTint = smoothstep(0.6, 2.4, waves.w).mul(0.35).add(1.0);
-    return mix(body, lake, pond).mul(crestTint);
+    const mud = mix(color(0x4a3f24), color(0x5e5030), smoothstep(0.25, 0.85, silt));
+    return mix(mix(body, lake, pond), mud, yarra).mul(crestTint);
   })();
 
   // Night: the lit city seen along the reflected ray. Manhattan is a stack of boxes roughly inscribed in its shoreline;

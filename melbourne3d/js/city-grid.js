@@ -23,7 +23,8 @@ import {
   clamp,
   fwidth,
   length,
-  screenCoordinate
+  screenCoordinate,
+  cameraPosition
 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
@@ -3736,7 +3737,8 @@ function buildMelbourneGrid(scene) {
     // bluestone down to a dark wet band at the water line (vertex colours: dry stone, then the tide-darkened foot)
     let wallLevel = WL;
     const col = [];
-    const DRY = [0.36, 0.37, 0.39], WET = [0.16, 0.17, 0.16];
+    const DRY = [0.11, 0.125, 0.145], WET = [0.05, 0.055, 0.05]; // bluestone: dark blue-grey basalt
+    const BANK = [0.075, 0.12, 0.035], MUD = [0.09, 0.07, 0.035];
     const band = (a, b, y0, y1, c) => {
       pos.push(a.x, y0, a.z, b.x, y0, b.z, b.x, y1, b.z, a.x, y0, a.z, b.x, y1, b.z, a.x, y1, a.z);
       // both faces: the water may lie on either side of a ring's winding
@@ -3749,8 +3751,10 @@ function buildMelbourneGrid(scene) {
         const a = ring[i], b = ring[(i + 1) % ring.length];
         // (stone shade varies a little wall by wall)
         const k = 0.9 + 0.2 * (((a.x * 12.9898 + a.z * 78.233) % 1 + 1) % 1);
-        band(a, b, 0.0, wetTop, DRY.map((v) => v * k));
-        band(a, b, wetTop, wallLevel - 0.6, WET);
+        // east of the city the Yarra's banks are grassed earth, not bluestone
+        const grassy = (a.x + b.x) / 2 > 750 && (a.z + b.z) / 2 > 300 && (a.z + b.z) / 2 < 2200;
+        band(a, b, 0.0, wetTop, (grassy ? BANK : DRY).map((v) => v * k));
+        band(a, b, wetTop, wallLevel - 0.6, grassy ? MUD : WET);
       }
     };
     waters.forEach((rings, i) => { wallLevel = levelOf[i]; rings.forEach(wall); });
@@ -3759,7 +3763,12 @@ function buildMelbourneGrid(scene) {
     geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     geo.computeVertexNormals();
     quayMat.vertexColors = true;
-    quayMat.color.set(0xffffff);
+    quayMat.color.set(0xffffff); // (times the vertex colours and the colorNode)
+    // coursed blocks, 0.45 m high and 1.1 m long, with lighter mortar, faded out before the joints would shimmer
+    const P = positionWorld, along = P.x.add(P.z), course = P.y.div(0.45), block = along.div(1.1).add(floor(course).mul(0.5));
+    const joint = max(step(fract(course), float(0.09)), step(fract(block), float(0.035)));
+    const near = float(1.0).sub(smoothstep(40.0, 140.0, length(P.sub(cameraPosition))));
+    quayMat.colorNode = vec3(1.0).add(joint.mul(near).mul(0.9));
     const walls = new THREE.Mesh(geo, quayMat);
     walls.receiveShadow = true;
     group.add(walls);
