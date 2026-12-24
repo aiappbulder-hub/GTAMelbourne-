@@ -14,7 +14,6 @@ export const LANES = [
   { name: 'AC/DC Lane', x: 97.8, z0: 140, z1: 210 },
   { name: 'Centre Place', x: -72.3, z0: 35, z1: 100 },
   { name: 'Degraves Street', x: -75, z0: 140, z1: 210 },
-  at('Duckboard Place', 144.9721, -37.8160),
   at('Union Lane', 144.9646, -37.8141),
   at('Croft Alley', 144.9689, -37.8117)
 ];
@@ -130,7 +129,7 @@ export function createLanewayLife({ scene, cm, cameraSystem, trafficSystem, miss
     let puff = false;
     l.actors.forEach((a, i) => {
       const r = a.rig, sit = a.role === 'sit' && a.st === 'stay' && !a.after && Math.hypot(a.x - a.hx, a.z - a.hz) < 0.2, still = a.st !== 'walk';
-      r.wantLean = still && a.role === 'dealer' ? 1 : 0;
+      r.wantLean = 0; // (folded arms went through the puffer)
       r.wantTalk = still && (a.role === 'chat' || a.chatting > 0) ? 1 : 0;
       r.reach = a.st === 'shake' ? 1 : 0;
       if (a.chatting > 0) a.chatting -= dt;
