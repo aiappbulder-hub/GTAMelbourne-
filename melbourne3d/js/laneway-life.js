@@ -33,12 +33,12 @@ const LINES = [
 ];
 const HAZE = ['The bricks are doing their best. Respect.', 'Who decided trams get bells? Visionary.', 'You could really go a potato cake.', 'Is that bin looking at you? No. Probably not.'];
 // Who they are: a Rocketbox body (the story cast's kind: a face, and matching arms), its clothes re-coloured
-const DEALER = { id: 'Male_Adult_18', coat: 0x1d2b45, pants: 0x17181b, hat: 'beanie', hatC: 0x14151a, quilt: true };
+const DEALER = { id: 'Male_Adult_17', coat: 0x1d2b45, pants: 0x17181b, hat: 'beanie', hatC: 0x14151a, quilt: true };
 const LOOKS = [
-  { id: 'Male_Adult_17', coat: 0x8a2d24, pants: 0x202226, hat: 'hood', stripe: true },
+  { id: 'Male_Adult_18', coat: 0x8a2d24, pants: 0x202226, hat: 'hood', stripe: true },
   { id: 'Male_Adult_12', coat: 0x55603a, pants: 0x3a4250, hat: 'cap', hatC: 0xc8a02c, long: true },
-  { id: 'Female_Adult_06', coat: 0x5b3d73, pants: 0x1c2233, hat: 'beanie', hatC: 0xd9d2c4, stripe: true },
-  { id: 'Male_Adult_14', coat: 0x7c7f86, pants: 0x23272e, hat: 'hood', stripe: true },
+  { id: 'Female_Adult_09', coat: 0x5b3d73, pants: 0x1c2233, hat: 'beanie', hatC: 0x6e2438, stripe: true },
+  { id: 'Male_Adult_14', coat: 0x2f5d62, pants: 0x23272e, hat: 'hood', stripe: true },
   { id: 'Male_Adult_12', coat: 0xb4651f, pants: 0x2b2b2e, hat: 'beanie', hatC: 0x2f6b55 }
 ];
 const hash = (i) => { const s = Math.sin(i * 127.1 + 31.7) * 43758.5453; return s - Math.floor(s); };
@@ -111,7 +111,7 @@ export function createLanewayLife({ scene, cm, cameraSystem, trafficSystem, miss
   function hat(a, look) {
     const g = new THREE.Group(), m = (hex) => new THREE.MeshStandardMaterial({ color: hex, roughness: 0.9, side: THREE.DoubleSide });
     const add = (geo, mat, y, z = 0) => { const o = new THREE.Mesh(geo, mat); o.position.set(0, y, z); g.add(o); };
-    if (look.hat === 'hood') add(new THREE.SphereGeometry(0.14, 14, 10, Math.PI * 0.82, Math.PI * 1.36, 0, Math.PI * 0.78).scale(1, 1.08, 1.1), m(look.coat), 0.07, -0.01);
+    if (look.hat === 'hood') add(new THREE.SphereGeometry(0.126, 16, 10, Math.PI * 0.86, Math.PI * 1.28, 0, Math.PI * 0.8).scale(1, 1.1, 1.12), m(look.coat), 0.07, -0.01);
     else {
       add(new THREE.SphereGeometry(0.108, 14, 6, 0, Math.PI * 2, 0, Math.PI * 0.5).scale(1, look.hat === 'cap' ? 0.8 : 1.15, 1.12), m(look.hatC), 0.1, 0.005);
       if (look.hat === 'cap') add(new THREE.BoxGeometry(0.11, 0.012, 0.11), m(look.hatC), 0.105, 0.155);
@@ -127,7 +127,7 @@ export function createLanewayLife({ scene, cm, cameraSystem, trafficSystem, miss
       if (o.isSkinnedMesh && /body/i.test(o.material.name) && o.material.map) {
         zones(o);
         const h = o.geometry.boundingBox.getSize(new THREE.Vector3());
-        o.material = cloth(o.material.map, look, look.quilt ? Math.max(h.x, h.y, h.z) * 0.012 : 0);
+        o.material = cloth(o.material.map, look, look.quilt ? Math.max(h.x, h.y, h.z) * 0.017 : 0);
       }
     });
     // hats and coats go on the bones, placed in the world while the body is at rest
