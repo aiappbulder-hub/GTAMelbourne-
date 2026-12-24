@@ -14,7 +14,7 @@ export const CONFIG = {
   scale: 2.3, bound: 2.2, speed: 18, accel: 14, gravity: 20, jump: 8, radius: 1.1,
   roll: { x: 13, z: 262 }, reach: 3.2, // where Kev dozed off
   wake: { x: 120, z: 424, heading: 0 }, // Birrarung Marr's riverbank, east of Federation Square, facing the Yarra
-  darts: 5, dartSpeed: 20, dartEvery: 2.6, dartRange: 40, slow: 0.09, dartHit: 1.2,
+  darts: 5, dartSpeed: 20, dartEvery: 2.6, dartRange: 46, slow: 0.09, dartHit: 1.2,
   rangersAfter: 10, secondAfter: 14, rangers: 3, stopGap: 18, spawnBack: 90,
   kickReach: 6.5, kickEvery: 0.7, kickSpeed: 16, littleGAfter: 20
 };
@@ -110,7 +110,7 @@ export function createKangarooPlayer({ scene, controllerManager: cm, cameraSyste
   function makeUi() {
     const css = document.createElement('style');
     css.textContent = `.roo-ui{position:fixed;z-index:45;font:800 14px Inter,sans-serif;color:#fff;pointer-events:none}
-.roo-darts{left:50%;top:64px;transform:translateX(-50%);background:rgba(10,12,16,.7);padding:5px 12px;border-radius:999px;letter-spacing:.08em}
+.roo-darts{left:50%;top:78px;transform:translateX(-50%);background:rgba(10,12,16,.7);padding:5px 12px;border-radius:999px;letter-spacing:.08em}
 .roo-sub{left:50%;bottom:22px;transform:translateX(-50%);width:max-content;max-width:min(560px,52vw);text-align:center;text-shadow:0 1px 3px #000,0 0 8px #000}
 .roo-btn{pointer-events:auto;border:2px solid rgba(255,255,255,.7);background:rgba(10,12,16,.65);touch-action:none;cursor:pointer}
 .roo-back{right:14px;top:118px;white-space:nowrap;padding:8px 14px;border-radius:999px}
@@ -336,8 +336,10 @@ body.touch-enabled .roo-kick{display:block}
       if (!r.car.root) continue;
       if (r.car.people) r.car.people.visible = !r.out; // (got out: not also still sitting in the cab)
       const q = r.car.position, d = Math.hypot(P.x - q.x, P.z - q.z);
-      if (!r.out && d < 25 && r.car.speed < 4) { r.out = true; r.car.park(); }
-      else if (r.out && d > 45) { r.out = false; r.muzzle = null; r.car.release(); cast?.setGunman(r.key, r.id, null); }
+      r.still = !r.out && r.car.speed < 1 ? (r.still || 0) + dt : 0;
+      // (out within 25 m, or where the traffic has held the ute up, if that is still in range)
+      if (!r.out && ((d < 25 && r.car.speed < 4) || (r.still > 3 && d < 45))) { r.out = true; r.outAt = d; r.car.park(); }
+      else if (r.out && d > Math.max(45, r.outAt + 15)) { r.out = false; r.muzzle = null; r.car.release(); cast?.setGunman(r.key, r.id, null); }
       const shoot = phase === 'on' && d < CONFIG.dartRange && t > r.next && t > fireAt;
       if (r.out) { // beside the ute on the near side, the rifle up and on you
         const h = r.car.heading, s = (P.x - q.x) * Math.cos(h) - (P.z - q.z) * Math.sin(h) > 0 ? 1 : -1;
