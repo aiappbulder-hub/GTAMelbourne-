@@ -30,7 +30,7 @@ const OUT = process.env.OUT || '/tmp', log = (...a) => console.log(new Date().to
   ok(await p.evaluate(() => __city.missions.openState(__city.missions.missions.findIndex((x) => x.id === 'Z1')) === 'done'), 'Big Kev done');
   await p.evaluate(() => __city.selectMode('person')); await at(13, 264.5, Math.PI);
   ok(await until(() => __city.rooPlayer.roll?.visible && document.querySelector('.gp-prompt')?.textContent.includes('bread roll')), 'the roll and its prompt');
-  await at(14.6, 264, Math.PI); await until(() => !document.body.textContent.includes('MISSION PASSED'), null, 60000); await until(() => __city.rooPlayer.offer()); await frames(20); await shot('1-roll');
+  await at(14.8, 264.2, Math.PI); await until(() => !document.body.textContent.includes('MISSION PASSED'), null, 60000); await until(() => __city.rooPlayer.offer()); await frames(20); await shot('1-roll');
   const before = await book();
   await p.keyboard.press('KeyF');
   ok(await until(() => __city.rooPlayer.active), 'F eats it: a kangaroo'); await frames(5); await shot('2-change');
@@ -60,7 +60,7 @@ const OUT = process.env.OUT || '/tmp', log = (...a) => console.log(new Date().to
   // kick the car
   await aim(5); await frames(3);
   const c0 = await p.evaluate(() => ({ x: __car.x, z: __car.z, n: __city.rooPlayer.kick() }));
-  await frames(4); await shot('5-kick'); await frames(20);
+  await until(() => { if ((window.__car.air || 0) > 2) { window.__fixedDt = 0.001; return true; } return false; }, null, 60000); ok(await p.evaluate(() => __car.air > 2 && Math.abs(__car.tumble) > 0.5), 'the car is in the air, tumbling'); await frames(2); await shot('5-kick'); await p.evaluate(() => { window.__fixedDt = 0.05; }); await frames(20);
   const moved = await p.evaluate((c) => Math.hypot(__car.x - c.x, __car.z - c.z), c0);
   ok(c0.n > 0 && moved > 2, `the kick throws a car (${c0.n}, ${moved.toFixed(1)} m)`);
   // into a building: run at Flinders Street Station's front
@@ -76,8 +76,12 @@ const OUT = process.env.OUT || '/tmp', log = (...a) => console.log(new Date().to
   // the rangers, back out on the street
   await p.evaluate(() => { window.__car = { x: 9, z: 220, tx: 0, tz: 1 }; }); await walkTo();
   ok(await until(() => __city.rooPlayer.rangers.length > 0), 'a ranger sets out');
-  ok(await until(() => __city.rooPlayer.flying.length > 0, null, 400000), 'darts in the air'); await until(() => { const r = __city.rooPlayer, q = __city.controllerManager.entities.person.position; if (r.flying.some((d) => Math.hypot(d.m.position.x - q.x, d.m.position.z - q.z) < 9)) { window.__fixedDt = 0.001; return true; } return false; }, null, 200000); await frames(2); await shot('6-darts'); await p.evaluate(() => { window.__fixedDt = 0.05; });
+  ok(await until(() => __city.rooPlayer.rangers.some((r) => r.out && r.muzzle), null, 400000), 'a ranger gets out with the rifle');
+  // from the side: the ranger on the left, the roo on the right, a dart between
+  ok(await until(() => { const r = __city.rooPlayer, g = r.rangers.find((q) => q.out && q.muzzle), q = __city.controllerManager.entities.person.position; if (!g) return false; const L = Math.hypot(q.x - g.at.x, q.z - g.at.z); const d = r.flying.find((f) => { const k = Math.hypot(f.m.position.x - g.at.x, f.m.position.z - g.at.z); return k > L * 0.3 && k < L * 0.75; }); if (!d) return false; window.__fixedDt = 0.001; const cam = __city.cameraSystem.camera; window.__apply = r.applyCamera; const mx = (g.at.x + q.x) / 2, mz = (g.at.z + q.z) / 2, nx = -(q.z - g.at.z) / L, nz = (q.x - g.at.x) / L; let side = 1; if (r.blocked(mx + nx * L * 0.8, mz + nz * L * 0.8)) side = -1; r.applyCamera = () => { cam.position.set(mx + nx * side * Math.max(9, L * 0.8), q.y + 4, mz + nz * side * Math.max(9, L * 0.8)); cam.lookAt(mx, q.y + 1.8, mz); }; return true; }, null, 300000), 'a dart in the air');
+  await frames(3); await shot('6-darts'); await p.evaluate(() => { __city.rooPlayer.applyCamera = window.__apply; window.__fixedDt = 0.05; });
   ok(await until(() => __city.rooPlayer.darts >= 1, null, 400000), 'a dart lands');
+  ok(await p.evaluate(() => __city.rooPlayer.stuck === __city.rooPlayer.darts), 'and stays stuck in him');
   ok((await R()).active && (await book()).stars === before.stars, 'still no stars');
   await p.click('.roo-back');
   ok(await until(() => !__city.rooPlayer.active && __city.controllerManager.entities.person.mesh.visible && !__city.controllerManager.beast), 'Change back');
@@ -99,8 +103,38 @@ const OUT = process.env.OUT || '/tmp', log = (...a) => console.log(new Date().to
   ok(await p.evaluate(() => [...document.querySelectorAll('.roo-btn,.roo-darts')].every((e) => !e.getClientRects().length)), 'its buttons are gone');
   await frames(20); await shot('9-wake');
   const end = await R(), after = await book();
-  ok(Math.hypot(end.x - 118, end.z - 268) < 8 && await p.evaluate(() => { const q = __city.controllerManager.entities.person; return q.mesh.visible && !__city.rooPlayer.blocked(q.position.x, q.position.z); }), `on the grass as yourself (${end.x.toFixed(0)}, ${end.z.toFixed(0)})`);
+  ok(Math.hypot(end.x - 120, end.z - 424) < 8 && await p.evaluate(() => { const q = __city.controllerManager.entities.person; return q.mesh.visible && !__city.rooPlayer.blocked(q.position.x, q.position.z); }), `on the grass as yourself (${end.x.toFixed(0)}, ${end.z.toFixed(0)})`);
   ok(after.money === before.money && after.progress === before.progress && after.stars === before.stars, `money, progress, stars as before ${JSON.stringify([before, after])}`);
+  // a pole or a bin, and a person, go down to a kick; touch and mouse; and it ends cleanly when the game moves on
+  const change = async (x = 13, z = 264.5) => { await at(x, z, Math.PI); await until(() => __city.rooPlayer.offer()); await p.keyboard.press('KeyF'); await until(() => __city.rooPlayer.active); await frames(25); };
+  await change();
+  const cdp = await ctx.newCDPSession(p);
+  const touch = async (sel, cond) => { const r = await p.locator(sel).boundingBox(); await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: r.x + r.width / 2, y: r.y + r.height / 2 }] }); const done = await until(cond, null, 30000); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); return done; };
+  ok(await touch('[data-touch-action="up"]', () => __city.rooPlayer.air > 0.5), 'the touch Jump button jumps');
+  await until(() => __city.rooPlayer.air === 0);
+  let k0 = await p.evaluate(() => (window.__k = __city.rooPlayer.kicks)); await frames(16);
+  ok(await touch('.roo-kick', () => __city.rooPlayer.kicks > window.__k), 'tapping KICK kicks');
+  await frames(20); await p.evaluate(() => { window.__k = __city.rooPlayer.kicks; });
+  await p.mouse.click(400, 190); ok(await until(() => __city.rooPlayer.kicks > window.__k, null, 30000), 'left click kicks');
+  await frames(20);
+  // stand him a step short of (x, z) facing it, without it counting as a teleport
+  const face = (x, z) => p.evaluate(async ([x, z]) => { const cm = __city.controllerManager, me = cm.entities.person; for (;;) { const dx = x - me.position.x, dz = z - me.position.z, d = Math.hypot(dx, dz); me.heading = Math.atan2(dx, dz); if (d <= 3) break; const s = Math.min(8, d - 3); me.position.x += dx / d * s; me.position.z += dz / d * s; await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); } }, [x, z]);
+  const prop = await p.evaluate(() => { const me = __city.controllerManager.entities.person.position, k = __city.knockdown; window.__prop = [...k.hash.values()].flat().filter((q) => !q.gone && !__city.rooPlayer.blocked(q.x, q.z)).sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))[0]; return window.__prop && { x: __prop.x, z: __prop.z }; });
+  ok(!!prop, 'a pole or bin nearby');
+  if (prop) { await face(prop.x, prop.z); await frames(16); await p.evaluate(() => __city.rooPlayer.kick()); ok(await until(() => window.__prop.gone, null, 30000), 'the kick knocks it over'); }
+  await frames(20);
+  ok(await until(() => { const me = __city.controllerManager.entities.person, q = __city.trafficSystem.peds.find((o) => o.placed && !o.dead && !o.actor && Math.hypot(o.x - me.position.x, o.z - me.position.z) < 60); if (!q) return false; window.__ped = q; q.x = me.position.x + Math.sin(me.heading) * 3; q.z = me.position.z + Math.cos(me.heading) * 3; return __city.rooPlayer.kick() !== false; }, null, 90000), 'a person in the way of a kick');
+  ok(await p.evaluate(() => window.__ped.dead), 'goes flat');
+  const clean = () => p.evaluate(() => { const c = __city, r = c.rooPlayer, me = c.controllerManager.entities.person; return !r.active && !c.controllerManager.beast && me.mesh.visible && !me.ghost && !r.rangers.length && !r.flying.length && !r.kangaroo.group.visible && [...document.querySelectorAll('.roo-btn,.roo-darts')].every((e) => !e.getClientRects().length); });
+  const sendOne = () => until(() => __city.rooPlayer.rangers.length > 0);
+  await sendOne(); await at(60, 300, 0);
+  ok(await until(() => !__city.rooPlayer.active, null, 30000) && await clean(), 'teleport: ends cleanly, no rangers left');
+  const s2 = await R(); await p.keyboard.down('KeyW'); await frames(30); const s3 = await R(); await p.keyboard.up('KeyW');
+  const walked = Math.hypot(s3.x - s2.x, s3.z - s2.z); ok(walked > 1 && walked < 16, `controls are a person's again (${walked.toFixed(1)} m in 30 frames)`);
+  await change(); await p.evaluate(() => __city.selectMode('car'));
+  ok(await until(() => !__city.rooPlayer.active, null, 30000) && await clean(), 'mode change: ends cleanly');
+  await p.evaluate(() => __city.selectMode('person')); await change(); await p.evaluate(() => __city.missions.start(0));
+  ok(await until(() => !__city.rooPlayer.active, null, 60000) && await clean(), 'a job starts: ends cleanly');
   ok(!errs.length, `no errors ${errs.slice(0, 4).join(' | ')}`);
   await b.close();
 })().catch((e) => { console.log(e.stack); process.exit(1); });

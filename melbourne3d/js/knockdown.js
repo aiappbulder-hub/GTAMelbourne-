@@ -259,5 +259,11 @@ export function createKnockdown({ scene, lamps = [], cm, ground }) {
     }
     return n;
   }
-  return { update, moving, down, hash, scan, kick };
+  /** What stands within r of (x, z) and is still up */
+  function near(x, z, r) {
+    const out = [];
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const p of hash.get(key(x + i * CELL, z + j * CELL)) || []) if (!p.gone && Math.hypot(p.x - x, p.z - z) < r) out.push(p);
+    return out;
+  }
+  return { update, moving, down, hash, scan, kick, near };
 }

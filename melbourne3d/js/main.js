@@ -1035,7 +1035,7 @@ async function initApp() {
   const police = wanted && gameplay ? (await import('./police.js')).createPolice({ scene, controllerManager, wanted, gameplay, missionSystem, lightingSystem, audioSystem, cast: castSystem }) : null;
   if (police) { wanted.attachPolice(police); window.__city.police = police; }
   // The arrest cut scene (js/bust-scene.js): cuffs, the police car, the station
-  const rooPlayer = missionSystem ? (await import('./kangaroo-player.js')).createKangarooPlayer({ scene, controllerManager, cameraSystem, trafficSystem, missionSystem, wanted, knockdown: { kick: (...a) => window.__city.knockdown?.kick(...a) }, cast: castSystem, voices, mapSystem, teleportTo, getAudio: () => window.__city?.audio }) : null;
+  const rooPlayer = missionSystem ? (await import('./kangaroo-player.js')).createKangarooPlayer({ scene, controllerManager, cameraSystem, trafficSystem, missionSystem, wanted, knockdown: { kick: (...a) => window.__city.knockdown?.kick(...a), near: (...a) => window.__city.knockdown?.near(...a) }, cast: castSystem, voices, mapSystem, teleportTo, getAudio: () => window.__city?.audio }) : null;
   window.__city.rooPlayer = rooPlayer;
   if (rooPlayer && gameplay) gameplay.beast = { get active() { return rooPlayer.active; }, offer: rooPlayer.offer, run: rooPlayer.eat };
   const bustScene = wanted && castSystem ? (await import('./bust-scene.js')).createBustScene({ scene, cm: controllerManager, cameraSystem, cast: castSystem, voices, selectMode: (m) => selectMode(m) }) : null;

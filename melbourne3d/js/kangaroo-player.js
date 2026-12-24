@@ -13,11 +13,13 @@ import { STORY_CAST } from './people.js';
 export const CONFIG = {
   scale: 2.3, bound: 2.2, speed: 18, accel: 14, gravity: 20, jump: 8, radius: 1.1,
   roll: { x: 13, z: 262 }, reach: 3.2, // where Kev dozed off
-  wake: { x: 118, z: 268, heading: -1.6 }, // grass by the Yarra, near Federation Square
-  darts: 5, dartSpeed: 24, dartEvery: 2.6, dartRange: 40, slow: 0.09, dartHit: 1.2,
+  wake: { x: 120, z: 424, heading: 0 }, // Birrarung Marr's riverbank, east of Federation Square, facing the Yarra
+  darts: 5, dartSpeed: 20, dartEvery: 2.6, dartRange: 40, slow: 0.09, dartHit: 1.2,
   rangersAfter: 10, secondAfter: 14, rangers: 3, stopGap: 18, spawnBack: 90,
   kickReach: 6.5, kickEvery: 0.7, kickSpeed: 16, littleGAfter: 20
 };
+// Kirra once; the other two are other bodies in the same uniform (js/ranger.js dresses any '#ranger' body)
+const RANGERS = [STORY_CAST.Kirra, 'Male_Adult_05#ranger', 'Male_Adult_14#ranger'];
 const HINT_KEY = 'gm-roll-hint';
 const LINES = {
   start: 'Kirra: Tell me you did not eat the roll. You ate the roll.',
@@ -43,13 +45,32 @@ function wet(x, z) {
 }
 
 function makeRoll() {
-  const g = new THREE.Group(), mat = (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.8, emissive: c, emissiveIntensity: 0.18 });
-  const crust = new THREE.Mesh(new THREE.SphereGeometry(0.3, 20, 12, 0.9, Math.PI * 2 - 1.8), mat(0xc4832f)); // (the gap is the bite)
-  crust.scale.set(1, 0.6, 0.8); crust.position.y = 0.19;
-  const crumb = new THREE.Mesh(new THREE.SphereGeometry(0.25, 16, 10), mat(0xf1ddaa));
-  crumb.scale.set(0.95, 0.55, 0.75); crumb.position.y = 0.19;
-  g.add(crust, crumb);
-  g.scale.setScalar(1.5);
+  const g = new THREE.Group(), mat = (c, glow = 0.15) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.8, emissive: c, emissiveIntensity: glow, side: THREE.DoubleSide, flatShading: true });
+  const crustMat = mat(0xb8721f), pale = mat(0xf6e6b8, 0.3), paper = mat(0xf2efe6, 0.25);
+  // a long roll lying along x: a rounded heel at -x, cut off ragged where Kev bit it at +x
+  const profile = [[0.001, -0.26], [0.07, -0.245], [0.11, -0.19], [0.125, -0.08], [0.128, 0.05], [0.12, 0.17]].map(([r, y]) => new THREE.Vector2(r, y));
+  const crust = new THREE.LatheGeometry(profile, 16).rotateZ(-Math.PI / 2), A = crust.attributes.position;
+  const jag = (y, z) => 0.045 * Math.sin(Math.atan2(z, y) * 5) + (z > 0.04 && y > 0 ? -0.07 : 0); // (teeth, and one big mouthful out of the side)
+  for (let i = 0; i < A.count; i++) if (A.getX(i) > 0.16) A.setX(i, A.getX(i) + jag(A.getY(i), A.getZ(i)));
+  crust.computeVertexNormals();
+  const face = new THREE.CircleGeometry(0.118, 16).rotateY(Math.PI / 2), F = face.attributes.position;
+  for (let i = 0; i < F.count; i++) F.setX(i, 0.17 + (i ? jag(F.getY(i), F.getZ(i)) : 0.03));
+  face.computeVertexNormals();
+  const bread = new THREE.Group();
+  bread.add(new THREE.Mesh(crust, crustMat), new THREE.Mesh(face, pale));
+  for (const x of [-0.14, -0.04, 0.06]) { const slash = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.012, 0.15), pale); slash.position.set(x, 0.124, 0); slash.rotation.y = 0.6; bread.add(slash); }
+  bread.scale.set(1, 0.85, 1); bread.position.y = 0.125;
+  const bag = new THREE.PlaneGeometry(0.62, 0.42, 5, 4).rotateX(-Math.PI / 2), B = bag.attributes.position;
+  for (let i = 0; i < B.count; i++) B.setY(i, 0.012 + 0.018 * Math.abs(Math.sin(i * 2.7)));
+  bag.computeVertexNormals();
+  const sheet = new THREE.Mesh(bag, paper); sheet.position.set(-0.06, 0, 0.02); sheet.rotation.y = 0.35;
+  g.add(sheet, bread);
+  const bit = new THREE.TetrahedronGeometry(0.022);
+  for (let i = 0; i < 9; i++) { const c = new THREE.Mesh(bit, i % 3 ? pale : crustMat); c.position.set(0.27 + 0.13 * Math.abs(Math.sin(i * 3.1)), 0.02, 0.17 * Math.sin(i * 1.7)); c.rotation.set(i, i * 2, 0); g.add(c); }
+  const glint = new THREE.Mesh(new THREE.OctahedronGeometry(0.06), new THREE.MeshBasicNodeMaterial({ color: 0xfff6c0 }));
+  glint.position.set(-0.05, 0.36, 0); glint.name = 'glint';
+  g.add(glint);
+  g.rotation.y = 0.5;
   return g;
 }
 
@@ -57,7 +78,16 @@ export function createKangarooPlayer({ scene, controllerManager: cm, cameraSyste
   let active = false, phase = 'off', t = 0, phaseT = 0, built = null;
   let speed = 0, vy = 0, air = 0, darts = 0, kickAt = -9, fireAt = 0, rang = false, hintT = 0, subT = 0, last = { x: 0, z: 0 };
   let roll = null, rollT = 0, done = false, checkT = 0;
-  const flying = [], rangers = [];
+  const flying = [], rangers = [], tumbling = [];
+  let kicks = 0;
+  /** A kicked car goes up, rolls once over and lands on its wheels (traffic.js draws `air` and `tumble`) */
+  function stepCars(dt) {
+    for (let i = tumbling.length - 1; i >= 0; i--) {
+      const q = tumbling[i], u = Math.min(1, (q.t += dt) / 1.3);
+      q.c.air = u < 1 ? 14 * u * (1 - u) : 0; q.c.tumble = u < 1 ? q.dir * Math.PI * 2 * u : 0;
+      if (u >= 1) tumbling.splice(i, 1);
+    }
+  }
   const person = () => cm.entities.person;
 
   // --- world ------------------------------------------------------------------------------------------------------------
@@ -108,10 +138,17 @@ body.touch-enabled .roo-kick{display:block}
     const puff = new THREE.Group();
     for (let i = 0; i < 14; i++) { const m = new THREE.Mesh(ball, puffMat); m.userData.d = new THREE.Vector3(Math.cos(i * 2.4), (i % 5) * 0.45, Math.sin(i * 2.4)); puff.add(m); }
     puff.visible = false; scene.add(puff);
-    const dartGeo = new THREE.CylinderGeometry(0.11, 0.11, 1.3, 6).rotateX(Math.PI / 2), dartMat = new THREE.MeshBasicNodeMaterial({ color: 0xff3b1f }), tipMat = new THREE.MeshBasicNodeMaterial({ color: 0xffe14a });
-    const tipGeo = new THREE.SphereGeometry(0.26, 8, 6);
-    const dart = () => { const m = new THREE.Mesh(dartGeo, dartMat), tip = new THREE.Mesh(tipGeo, tipMat); tip.position.z = -0.7; m.add(tip); scene.add(m); return m; };
-    built = { roo, puff, puffMat, dart };
+    // (lookAt points +z along the flight: steel needle in front, bright tuft behind, then the trail)
+    const shaftGeo = new THREE.CylinderGeometry(0.07, 0.07, 0.9, 6).rotateX(Math.PI / 2), steel = new THREE.MeshBasicNodeMaterial({ color: 0xe8edf2 });
+    const tuftGeo = new THREE.ConeGeometry(0.28, 0.55, 8).rotateX(Math.PI / 2), pink = new THREE.MeshBasicNodeMaterial({ color: 0xff1f6b });
+    const trailGeo = new THREE.ConeGeometry(0.16, 2.6, 6, 1, true).rotateX(-Math.PI / 2), trailMat = new THREE.MeshBasicNodeMaterial({ color: 0xff6fa0, transparent: true, opacity: 0.45, depthWrite: false, side: THREE.DoubleSide });
+    const dart = (trail = true) => {
+      const m = new THREE.Group(), tuft = new THREE.Mesh(tuftGeo, pink);
+      tuft.position.z = -0.6; m.add(new THREE.Mesh(shaftGeo, steel), tuft);
+      if (trail) { const tr = new THREE.Mesh(trailGeo, trailMat); tr.position.z = -2.1; m.add(tr); scene.add(m); }
+      return m;
+    };
+    built = { roo, puff, puffMat, dart, stuck: [] };
     return built;
   }
   let puffT = 0;
@@ -161,11 +198,12 @@ body.touch-enabled .roo-kick{display:block}
     const p = person();
     p.ghost = false; p.airborne = false; p.speed = 0; p.vy = 0;
     p.position.y = groundAt(p.position.x, p.position.z, p.position.y);
-    if (p.mesh) { p.mesh.visible = cm.activeMode === 'person' || why === 'sleep'; p.mesh.position.copy(p.position); }
+    if (p.mesh) { p.mesh.visible = true; p.mesh.position.copy(p.position); }
     built.roo.setVisible(false);
     if (why === 'back' || why === 'sleep') poof();
     for (const d of flying.splice(0)) scene.remove(d.m);
-    for (const r of rangers.splice(0)) { r.car.stop(); cast?.setActor(r.key, STORY_CAST.Kirra, null); }
+    for (const d of built.stuck.splice(0)) d.parent?.remove(d);
+    for (const r of rangers.splice(0)) { r.car.stop(); cast?.setGunman(r.key, r.id, null); }
     voices?.stopStory?.('phone');
     ui.back.hidden = ui.kick.hidden = ui.darts.hidden = true;
     document.body.classList.remove('roo-on');
@@ -222,7 +260,7 @@ body.touch-enabled .roo-kick{display:block}
   // --- the kick -----------------------------------------------------------------------------------------------------------
   function kick() {
     if (!active || phase !== 'on' || t - kickAt < CONFIG.kickEvery) return false;
-    kickAt = t;
+    kickAt = t; kicks++;
     const P = person().position, h = person().heading, fx = Math.sin(h), fz = Math.cos(h);
     built.roo.setState('kick', { restart: true });
     const inFront = (x, z, reach) => { const dx = x - P.x, dz = z - P.z, d = Math.hypot(dx, dz); return d < reach && (d < 2.5 || (dx * fx + dz * fz) / d > 0.35) ? { ux: dx / (d || 1), uz: dz / (d || 1) } : null; };
@@ -233,6 +271,7 @@ body.touch-enabled .roo-kick{display:block}
       const v = CONFIG.kickSpeed;
       if (trafficSystem.barge(c, (u.ux + fx) * v * 0.5, (u.uz + fz) * v * 0.5, (Math.random() < 0.5 ? -1 : 1) * 3)) {
         c.pitchVel = (c.pitchVel || 0) + 2; c.rollVel = (c.rollVel || 0) + 2.5; trafficSystem.shootCar(c); cars++;
+        if (!tumbling.some((q) => q.c === c)) tumbling.push({ c, t: 0, dir: u.ux * fz - u.uz * fx >= 0 ? 1 : -1 });
       }
     }
     for (const r of rangers) { const q = r.car.position; if (inFront(q.x, q.z, CONFIG.kickReach + 2)) r.car.box()?.knock(fx * 12, fz * 12, 3); }
@@ -252,6 +291,17 @@ body.touch-enabled .roo-kick{display:block}
     o.connect(g); g.connect(au.mix); o.start(at); o.stop(at + 0.25);
   }
 
+  let hiss = null;
+  function pfft(d) {
+    const au = getAudio(), ctx = au?.context;
+    if (!ctx || ctx.state !== 'running' || !au.mix) return;
+    if (!hiss) { hiss = ctx.createBuffer(1, ctx.sampleRate * 0.2, ctx.sampleRate); const s = hiss.getChannelData(0); for (let i = 0; i < s.length; i++) s[i] = Math.random() * 2 - 1; }
+    const n = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), at = ctx.currentTime;
+    n.buffer = hiss; f.type = 'bandpass'; f.frequency.value = 2400; f.Q.value = 0.8;
+    g.gain.setValueAtTime(0.001, at); g.gain.exponentialRampToValueAtTime(0.3 / (1 + d / 25), at + 0.02); g.gain.exponentialRampToValueAtTime(0.001, at + 0.18);
+    n.connect(f); f.connect(g); g.connect(au.mix); n.start(at);
+  }
+
   // --- the rangers --------------------------------------------------------------------------------------------------------
   function sendRanger() {
     const P = person().position, h = person().heading, gps = mapSystem?.gps || createGps();
@@ -263,7 +313,7 @@ body.touch-enabled .roo-kick{display:block}
     if (!pts) pts = [{ x: P.x - Math.sin(h) * 30, z: P.z - Math.cos(h) * 30 }, { x: P.x, z: P.z }];
     const car = createPursuer({ scene, controllerManager: cm, traffic: () => trafficSystem });
     car.start({ x: pts[0].x, z: pts[0].z, file: 'strainger', speed: 20, stopGap: CONFIG.stopGap, seed: pts.map((q) => ({ x: q.x, z: q.z })) });
-    rangers.push({ car, key: `roo-ranger-${rangers.length}`, out: false, next: t + 2 });
+    rangers.push({ car, key: `roo-ranger-${rangers.length}`, id: RANGERS[rangers.length], out: false, next: t + 2, muzzle: null, fire: false });
     say([LINES.rangers, LINES.second, LINES.third][rangers.length - 1]);
   }
   function stepRangers(dt) {
@@ -274,17 +324,21 @@ body.touch-enabled .roo-kick{display:block}
       if (!r.car.root) continue;
       const q = r.car.position, d = Math.hypot(P.x - q.x, P.z - q.z);
       if (!r.out && d < 25 && r.car.speed < 4) { r.out = true; r.car.park(); }
-      else if (r.out && d > 45) { r.out = false; r.car.release(); cast?.setActor(r.key, STORY_CAST.Kirra, null); }
-      if (r.out) {
-        const h = r.car.heading, x = q.x + Math.cos(h) * 2, z = q.z - Math.sin(h) * 2;
-        cast?.setActor(r.key, STORY_CAST.Kirra, { x, y: groundAt(x, z), z, heading: Math.atan2(P.x - x, P.z - z), speed: 0 });
+      else if (r.out && d > 45) { r.out = false; r.muzzle = null; r.car.release(); cast?.setGunman(r.key, r.id, null); }
+      const shoot = phase === 'on' && d < CONFIG.dartRange && t > r.next && t > fireAt;
+      if (r.out) { // beside the ute on the near side, the rifle up and on you
+        const h = r.car.heading, s = (P.x - q.x) * Math.cos(h) - (P.z - q.z) * Math.sin(h) > 0 ? 1 : -1;
+        const x = q.x + Math.cos(h) * 2.1 * s, z = q.z - Math.sin(h) * 2.1 * s, y = groundAt(x, z), yaw = Math.atan2(P.x - x, P.z - z);
+        r.muzzle = cast?.setGunman(r.key, r.id, { x, y, z, heading: yaw, yaw, speed: 0, weapon: 'dart', armed: true, aiming: true, pitch: Math.atan2(P.y + 1.8 - y - 1.45, Math.hypot(P.x - x, P.z - z)), fire: shoot, dt })?.muzzle || null;
+        r.at = { x, y, z };
       }
-      if (phase === 'on' && d < CONFIG.dartRange && t > r.next && t > fireAt) {
+      if (shoot) {
         r.next = t + CONFIG.dartEvery; fireAt = t + 0.9;
-        const from = new THREE.Vector3(q.x, groundAt(q.x, q.z) + 2.4, q.z), to = new THREE.Vector3(P.x, P.y + 1.8, P.z);
+        const from = r.muzzle ? r.muzzle.clone() : new THREE.Vector3(q.x, groundAt(q.x, q.z) + 2.4, q.z), to = new THREE.Vector3(P.x, P.y + 1.8, P.z);
         const m = built.dart(), v = to.sub(from).normalize().multiplyScalar(CONFIG.dartSpeed);
         m.position.copy(from); m.lookAt(from.clone().add(v));
         flying.push({ m, v, life: 2.5 });
+        pfft(Math.hypot(P.x - from.x, P.z - from.z));
       }
     }
     for (let i = flying.length - 1; i >= 0; i--) {
@@ -299,6 +353,12 @@ body.touch-enabled .roo-kick{display:block}
   function dartHit() {
     if (!active || phase !== 'on') return false;
     darts++;
+    // one stays in him: back, rump, thigh, shoulder
+    const [bone, x, y, z] = [['spine1', 0.05, 0.17, 0], ['pelvis', -0.09, 0.16, -0.08], ['thighL', 0.13, -0.08, 0], ['spine2', -0.06, 0.15, 0], ['thighR', -0.13, -0.1, 0]][darts - 1];
+    const stuck = built.dart(false), b = built.roo.bones[bone];
+    stuck.scale.setScalar(0.62 / CONFIG.scale); stuck.position.set(x, y, z - 0.06);
+    stuck.rotation.set(x && bone.startsWith('thigh') ? 0 : 1.1, bone.startsWith('thigh') ? -Math.sign(x) * 1.57 : 0, 0);
+    b.add(stuck); built.stuck.push(stuck);
     ui.darts.textContent = `DARTS ${darts} / ${CONFIG.darts}`;
     cameraSystem.shake?.(0.3);
     if (darts >= CONFIG.darts) { phase = 'woozy'; phaseT = 0; built.roo.setState('stunned', { restart: true }); say(LINES.woozy); }
@@ -317,12 +377,17 @@ body.touch-enabled .roo-kick{display:block}
     if ((checkT -= dt) <= 0) { checkT = 1; done = eligible(); }
     if (done && !roll && !active) { roll = makeRoll(); roll.position.set(CONFIG.roll.x, groundAt(CONFIG.roll.x, CONFIG.roll.z) + 0.02, CONFIG.roll.z); scene.add(roll); }
     if (roll && !active) roll.visible = done;
+    if (roll?.visible) { // (a slow wink so it can be spotted)
+      const g = roll.getObjectByName('glint'), k = Math.max(0, Math.sin((performance.now() / 1000) * 2.4)) ** 6;
+      g.scale.set(0.15 + k, (0.15 + k) * 2.2, 0.15 + k); g.rotation.y += dt * 2;
+    }
     if (done && !active && !missionSystem.onJob && !missionSystem.busy && localStorage.getItem(HINT_KEY) !== '1' && (rollT += dt) > 8) {
       localStorage.setItem(HINT_KEY, '1'); say('Kirra (text): Whatever you do, do not eat the roll.', 7);
     }
     if (ui && subT > 0 && (subT -= dt) <= 0) { ui.sub.hidden = true; }
     if (hintT > 0 && (hintT -= dt) <= 0 && window.__city?.phone?.from === 'Little G') window.__city.phone.end();
     stepPuff(dt);
+    stepCars(dt);
     if (phase === 'waking') {
       if ((phaseT += dt) > 1.2) { phase = 'off'; ui.fade.style.opacity = 0; }
       return;
@@ -358,12 +423,18 @@ body.touch-enabled .roo-kick{display:block}
   }
   /** The chase camera, pulled back and up (after the game's cameras have had their say) */
   const _d = new THREE.Vector3();
+  let swing = 0;
   function applyCamera() {
     if (!active) return;
     const cam = cameraSystem.camera, P = person().position;
     _d.copy(cameraSystem.currentPos).sub(cameraSystem.currentLookAt).setY(0);
     if (_d.lengthSq() < 0.01) _d.set(-Math.sin(person().heading), 0, -Math.cos(person().heading));
     _d.normalize();
+    // a pole or a bin across him: swing round it (the nearest clear angle, eased)
+    const across = (a) => { const s = Math.sin(a), co = Math.cos(a), x = _d.x * co + _d.z * s, z = _d.z * co - _d.x * s; return (knockdown?.near(P.x, P.z, 12) || []).some((q) => { const dx = q.x - P.x, dz = q.z - P.z, along = dx * x + dz * z; return along > 1.5 && along < 11.5 && Math.abs(dx * z - dz * x) < 0.9; }); };
+    const want = [0, 0.25, -0.25, 0.45, -0.45, 0.65, -0.65].find((a) => !across(a)) ?? 0;
+    swing += (want - swing) * 0.2;
+    _d.set(_d.x * Math.cos(swing) + _d.z * Math.sin(swing), 0, _d.z * Math.cos(swing) - _d.x * Math.sin(swing));
     const base = P.y - air * 0.4;
     let dist = 11;
     for (let d = 3; d <= 11; d += 1) if (blocked(P.x + _d.x * d, P.z + _d.z * d, base + 3)) { dist = Math.max(3, d - 1); break; }
@@ -373,7 +444,7 @@ body.touch-enabled .roo-kick{display:block}
 
   return {
     update, applyCamera, offer, eat, end, kick, dartHit, blocked: (x, z, y = groundAt(x, z)) => blocked(x, z, y), wet,
-    get active() { return active; }, get phase() { return phase; }, get darts() { return darts; }, get speed() { return speed; }, get air() { return air; },
+    get active() { return active; }, get phase() { return phase; }, get darts() { return darts; }, get speed() { return speed; }, get air() { return air; }, get kicks() { return kicks; }, get stuck() { return built?.stuck.length || 0; },
     get kangaroo() { return built?.roo || null; }, get roll() { return roll; }, get rangers() { return rangers; }, get flying() { return flying; }
   };
 }
