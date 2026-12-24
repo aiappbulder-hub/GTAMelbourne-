@@ -451,7 +451,8 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
     painted = s;
     bar.hidden = !show; bDrive.textContent = on ? 'Stop' : 'Auto drive'; bDrive.classList.toggle('main', !on);
     bFast.hidden = !plainDrive(); bFast.textContent = on && fast ? 'Ease off' : 'Step on it';
-    bCam.hidden = !on; bCam.textContent = film ? 'Normal camera' : 'Film cameras'; bSkip.hidden = !canSkip();
+    bCam.hidden = !on || plainDrive(); // (mission drives: three buttons at most; the film stays on)
+    if (bCam.hidden && !film) film = true; bCam.textContent = film ? 'Normal camera' : 'Film cameras'; bSkip.hidden = !canSkip();
   }
   // on the full map: what to do about the waypoint just set
   const wrapEl = document.getElementById('fullmap-modal'), card = wrapEl ? mk('div', 'ad-map', wrapEl) : null;

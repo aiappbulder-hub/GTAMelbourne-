@@ -4,7 +4,7 @@
 const { chromium } = require('playwright');
 const OUT = process.env.OUT || '/tmp', log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 (async () => {
-  const b = await chromium.launch(), ctx = await b.newContext({ viewport: { width: 844, height: 475 }, hasTouch: true });
+  const b = await chromium.launch({ args: ['--js-flags=--max-old-space-size=3500', '--disable-dev-shm-usage'] }), ctx = await b.newContext({ viewport: { width: 640, height: 360 }, hasTouch: true });
   await ctx.addInitScript(() => Object.defineProperty(window, 'speechSynthesis', { value: undefined }));
   const p = await ctx.newPage(), errs = [];
   p.on('pageerror', (e) => errs.push(e.message.slice(0, 200))); p.on('console', (m) => { if (/no such place|could not load|\[kangaroo\]/.test(m.text())) errs.push(m.text().slice(0, 160)); });
