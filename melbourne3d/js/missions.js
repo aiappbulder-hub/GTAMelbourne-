@@ -15,6 +15,8 @@ import { GIRLFRIEND_JOBS, TESS_MESSAGES } from './girlfriend.js';
 import { ROO_CHOICE_INFO, ROO_PLACES, ROO_ROUTES, ZOO_JOBS } from './zoo-escape.js';
 import { createRampage } from './kangaroo-rampage.js';
 import { createMessages } from './messages.js';
+import { createPhone } from './phone.js';
+import { createLittleGCalls, driveBar } from './little-g-calls.js';
 import { ARBORY_PLACES } from './arbory-afloat.js';
 import { RAVE_PLACES } from './citylink-rave.js';
 import { CASINO_PLACES } from './casino.js';
@@ -808,7 +810,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     elSkipJob.classList.toggle('sure', skipSure > 0);
   }
   const elCall = el('gm-call');
-  elCall.addEventListener('click', () => { callUp = 0; elCall.classList.remove('on'); });
+  elCall.addEventListener('click', () => elCall.classList.remove('on'));
   const elChoice = el('gm-choice');
   elChoice.hidden = true;
   const elChosen = el('gm-chosen');
@@ -1336,7 +1338,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     // its subtitle goes
     voices?.stopStory();
     subT = 0; elSub.textContent = '';
-    elCall.classList.remove('on'); callUp = 0;
+    elCall.classList.remove('on'); phone.cancel(); talking = 0; afterCall = '';
     renderCut();
   }
   // who does what on the current line: the speaker in their mood, the listener listening (a nod on the last line)
@@ -1510,7 +1512,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     if (!def) return;
     cleanup();
     mission = { def, i, si: -1, timer: 0, data: {} };
-    elCall.classList.remove('on'); callUp = 0; callT = 0;
+    elCall.classList.remove('on'); phone.cancel(); talking = 0; callT = 0;
     if (cast) { // the job's people, fetched now so they are there when their scene comes
       const who = new Set([def.giver, ...(def.with || [])]);
       for (const st of def.steps) {
@@ -1572,6 +1574,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     if (!s.time && !s.keepTime) m.timer = 0;
     m.wait = 0;
     m.from = { x: playerPos().x, z: playerPos().z };
+    { const g = s.at && s.at !== 'lead' && s.at !== 'roo' ? resolve(s.at) : null; m.metres = g ? Math.hypot(m.from.x - g.x, m.from.z - g.z) : 0; }
     m.count0 = { talk: counters.talk, rob: counters.rob };
     m.targets = null;
     m.ambushed = false;
@@ -1658,33 +1661,34 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     if (s.talk) showCut(s.talk.lines, () => { if (mission === m) nextStep(); }, s.talk);
   }
   // a black card between chapters (2004, 2026) with the Ferryman's voice over it; no job starts under it
+  const phone = createPhone({ audio: () => window.__city?.audio, controllerManager, cast, voices });
+  if (window.__city) window.__city.phone = phone;
   let cardUp = false;
   let chainJob = null; // { n, t }: the next job (def.chain) starts by itself t seconds after the last one passed (and any chapter card)
   let ride = { job: -1, t: 0, said: 0 }; // the passenger's talk on the way to the next job
   // The phone call that sends you to the next job: a card with who is ringing, what they say and where to go. It rings
   // a few seconds after the last job (or after the game loads), and again if you've done nothing about it for a while
-  let called = -1, callT = 0, callUp = 0;
+  let called = -1, callT = 0;
   const whereTo = (st) => {
     const p = playerPos(), d = Math.hypot(p.x - st.x, p.z - st.z);
     const dirs = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
     const bearing = (Math.atan2(st.x - p.x, -(st.z - p.z)) * 180) / Math.PI - 19.18; // (the grid is turned ~19° off north)
     return `${d > 1000 ? `${(d / 1000).toFixed(1)} km` : `${Math.max(10, Math.round(d / 10) * 10)} m`} ${dirs[(Math.round((((bearing % 360) + 360) % 360) / 45)) % 8]}`;
   };
-  function ring(def, st, again = false) {
-    elCall.textContent = '';
-    const b = document.createElement('b');
-    b.textContent = `${def.call[0]} calling`;
-    const t = document.createElement('span');
-    t.textContent = def.call[1];
-    const sm = document.createElement('small');
+  // It rings on the phone (js/phone.js). Answered: they say their line. Declined or missed: nothing is lost, the pink
+  // marker and the "next job" line are already there
+  function ring(def, st) {
     const near = Math.hypot(playerPos().x - st.x, playerPos().z - st.z) < 60;
-    sm.textContent = near ? `Next job: ${def.name}. Walk into the pink marker, just ahead.` : `Next job: ${def.name}. Follow the pink marker, ${whereTo(st)} (M opens the map).`;
-    elCall.append(b, t, sm);
-    elCall.classList.remove('on');
-    void elCall.offsetWidth; // (so the handset rings again)
-    elCall.classList.add('on');
-    callUp = 11;
-    if (!again) voices?.sayText(def.call[1], { subtitle: false, who: def.call[0] });
+    const hint = near ? `Next job: ${def.name}. Walk into the pink marker, just ahead.` : `Next job: ${def.name}. Follow the pink marker, ${whereTo(st)} (M opens the map).`;
+    phone.ring({ from: def.call[0], onAnswer: () => answered(def.call[0], def.call[1], hint),
+      onDecline: () => sub(hint, 6), onMiss: () => sub(`Missed call from ${def.call[0]}. ${hint}`, 6), onHangUp: () => { talking = 0; afterCall = ''; sub(hint, 6); } });
+  }
+  let talking = 0, afterCall = ''; // seconds left on an answered call, and what to say once it's over
+  function answered(who, line, hint = '') {
+    const said = voices?.sayText(line, { subtitle: false, who, phone: true, tag: 'phone' });
+    talking = Math.max(said?.duration || 0, line.length / 14) + 2.5;
+    afterCall = hint;
+    sub(`${who}: ${line}`, talking);
   }
   function chapterCard(after, delay = 2.8) {
     cardUp = true;
@@ -1796,10 +1800,35 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
   const tellStory = chatterPicker();
   // Tess's calls and texts, after her last job: now and then, when nothing else is going on (js/messages.js)
   const messages = createMessages({ el: elCall, voices, list: TESS_MESSAGES, from: 'Tess',
+    ring: (from, text) => phone.ring({ from, onAnswer: () => answered(from, text) }),
     unlocked: () => isDone(MISSIONS.findIndex((m) => m.id === 'G4')), flagsMatch: (when) => flagsMatch(when),
-    idle: () => !mission && !cut && !choiceOpen && !cardUp && !chainJob && callUp <= 0 && bigT <= 0 && subT <= 0 && !document.body.classList.contains('cinematic') });
+    idle: () => !mission && !cut && !choiceOpen && !cardUp && !chainJob && !phone.busy && bigT <= 0 && subT <= 0 && !document.body.classList.contains('cinematic') });
+
+  const calls = createLittleGCalls({ phone, voices, subtitle: (text, secs) => { sub(text, secs); if (!text) elSub.textContent = ''; } });
+  // The drive Little G may ring on: a mission step driven to a place (driveBar, js/little-g-calls.js), or the free drive
+  // to the next job's marker once their call has been and whoever is in the car has finished
+  function driveNow() {
+    if (!driving() || cut || mission?.blackout) return null;
+    const s = mission && mission.si >= 0 ? mission.def.steps[mission.si] : null;
+    let key, g, lines;
+    if (s) {
+      if (driveBar(mission.def, s, mission.metres ?? 0, mission.timer > 0 ? mission.timer + mission.stepT : 0)) return null;
+      key = `${mission.i}:${mission.si}`; g = resolve(s.at); lines = mission.said >= (s.lines?.length || 0);
+    } else if (!mission && storyMode && cur() < MISSIONS.length) {
+      const def = MISSIONS[cur()];
+      key = `next:${cur()}`; g = resolve(def.start);
+      lines = (!def.call || called === cur()) && (!def.ride || (ride.job === cur() && ride.said >= def.ride.length));
+    } else return null;
+    const p = playerPos();
+    const calm = !choiceOpen && !cardUp && !(window.__city?.wanted?.stars > 0) && !document.body.classList.contains('cinematic');
+    const quiet = lines && !voices?.speaking && !(chain.busy && nowS() < chain.hard) && subT <= 0 && bigT <= 0;
+    return { key, distance: Math.hypot(p.x - g.x, p.z - g.z), calm, quiet };
+  }
 
   function update(dt, elapsed) {
+    phone.update(dt);
+    if (talking > 0 && (talking -= dt) <= 0) { phone.end(); if (afterCall) sub(afterCall, 6); afterCall = ''; }
+    calls.update(dt, driveNow());
     messages.update(dt);
     if (roo?.active) {
       if (cut || document.body.classList.contains('cinematic')) roo.pause(); else roo.resume();
@@ -1887,7 +1916,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     if (!mission && !storyMode) {
       // free roam: nothing pink, no phone, no objective line until a job is started from the Jobs list
       startMarker.visible = false;
-      if (callUp > 0) { callUp = 0; elCall.classList.remove('on'); }
+      if (phone.state === 'ringing' && phone.from !== 'Tess') phone.end();
       if (elObjective.textContent) { elObjective.textContent = ''; delete elObjective.dataset.job; }
       if (mapSystem && mapSystem.waypoint && mapSystem.waypoint.job !== undefined) mapSystem.waypoint = null;
       return;
@@ -1903,11 +1932,11 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
         if (def.call && !cut && !cardUp && bigT <= 0 && subT <= 0 && d > 9 && !document.body.classList.contains('cinematic')) {
           callT += dt;
           if (called !== cur() && callT > 3.5) { called = cur(); callT = 0; ring(def, st); }
-          else if (called === cur() && callT > 150 && !driving()) { callT = 0; ring(def, st, true); } // still standing about: the card again
+          else if (called === cur() && callT > 150 && !driving()) { callT = 0; ring(def, st); } // still standing about: they ring again
         }
-        if (callUp > 0) { callUp -= dt; if (callUp <= 0 || d < 9) elCall.classList.remove('on'); }
+        if (phone.state === 'ringing' && d < 9) phone.end();
         // someone in the car on the way there, talking (once per job)
-        if (def.ride && driving() && !cut && !cardUp && d > 30 && callUp < 4) {
+        if (def.ride && driving() && !cut && !cardUp && d > 30 && !phone.busy) {
           if (ride.job !== cur()) ride = { job: cur(), t: 0, said: 0 };
           ride.t += dt;
           if (!ride.pre) { ride.pre = true; voices?.preload?.(def.ride.map((l) => l[2])); }
@@ -2023,7 +2052,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
       chainSay(who, text);
     }
     // housemate stories on the drive, once the step's own lines are said: a new one every so often
-    if (s.chatter && driving() && m.said >= (s.lines?.length || 0)) {
+    if (s.chatter && driving() && !phone.busy && m.said >= (s.lines?.length || 0)) {
       m.chatAt ??= m.stepT + 7;
       if (m.stepT >= m.chatAt && chainOpen(s.chatter, 0)) {
         const text = tellStory(s.chatter);
@@ -2224,6 +2253,22 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     get rooState() { return { hits: rooHits, flat: rooFlat }; },
     carBoxes() { return [pursuer.box(), leader.box()].filter(Boolean); },
     /** For scripted checks: where the job is up to */
+    get littleG() { return calls; },
+    /** for checks: every step driven to a place, how far from the one before, and why Little G can't ring on it */
+    driveSteps() {
+      const rows = [];
+      for (const def of MISSIONS) {
+        let from = resolve(def.start);
+        def.steps.forEach((s, si) => {
+          if (!s.at || s.at === 'lead' || s.at === 'roo') return;
+          const g = resolve(s.at), metres = Math.round(Math.hypot(from.x - g.x, from.z - g.z));
+          if (s.car) rows.push({ job: def.id, side: !!def.open, si, metres, time: s.time || 0, lines: s.lines?.length || 0, chatter: s.chatter || '', bar: driveBar(def, s, metres, s.time || 0),
+            before: !(def.giver === 'Little G' || def.with?.includes('Little G') || s.lead || s.watch || s.evade || s.roo || s.talk || s.lines?.length || s.actors?.some((q) => q.who === 'Little G')) });
+          from = g;
+        });
+      }
+      return rows;
+    },
     debug() {
       return { mission: mission ? mission.def.name : null, step: mission ? mission.si : -1, seen: mission ? mission.seen || 0 : 0,
         clear: mission ? mission.clear || 0 : 0, ride: ride.said, tail: pursuer.active ? { ...pursuer.position, parked: pursuer.parked, dist: pursuer.distance() } : null,
