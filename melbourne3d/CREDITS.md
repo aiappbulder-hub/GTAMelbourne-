@@ -417,3 +417,14 @@ uses the pinwheel tiling described by John Conway and Charles Radin. The shops, 
 
 - Streets, buildings, parks, tram tracks, trees and the zoo's enclosures, paths and buildings: © OpenStreetMap contributors (ODbL).
 - The zoo's models, its animals and the kangaroo are own code, with no third-party meshes, textures or sounds. Not made by or for Zoos Victoria.
+
+## Loading screen pictures (assets/ui/loading-lane.webp, loading-roo.webp)
+
+Made for this game offline with RealVisXL V5.0 Lightning by SG161222 (https://huggingface.co/SG161222/RealVisXL_V5.0_Lightning,
+CreativeML Open RAIL++-M licence), an SDXL model, run with Hugging Face diffusers (Apache-2.0). AI-generated, not photographs.
+
+## Little G's phone calls (assets/audio/dialogue/little-g-calls/)
+
+AI-generated in the voice of the person who recorded Little G, with their agreement as confirmed by the game's owner. Made offline
+with Chatterbox by Resemble AI (https://github.com/resemble-ai/chatterbox, MIT), tuned on the takes in `little-g/`. The clips carry
+Chatterbox's inaudible Perth watermark.

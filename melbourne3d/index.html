@@ -14,7 +14,21 @@
   <meta name="apple-mobile-web-app-title" content="GTA Melb" />
   <meta name="description" content="GTA Melbourne: the Melbourne CBD, Southbank, Docklands and the inner suburbs at real scale, built from OpenStreetMap on Slop New York's three.js WebGPU engine. Walk, drive, ride or fly." />
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
-  <link rel="preload" as="image" href="./assets/ui/loading.webp" type="image/webp" fetchpriority="high" />
+  <script>
+    // Loading screen: one of these at random, never the same twice running (at: what an upright phone keeps in view)
+    (() => {
+      const ART = [['loading', '27%'], ['loading-lane', '40%'], ['loading-roo', '57%']];
+      let last = null;
+      try { last = localStorage.getItem('loading-art'); } catch { /* private mode */ }
+      const pool = ART.filter((a) => a[0] !== last), [name, at] = pool[Math.floor(Math.random() * pool.length)];
+      try { localStorage.setItem('loading-art', name); } catch { /* private mode */ }
+      window.__loadingArt = `./assets/ui/${name}.webp`;
+      document.documentElement.style.setProperty('--art-at', at);
+      const l = document.createElement('link');
+      Object.assign(l, { rel: 'preload', as: 'image', href: window.__loadingArt, fetchPriority: 'high' });
+      document.head.append(l);
+    })();
+  </script>
   <!-- three.js r187 release (npm package, served by jsDelivr) -->
   <script type="importmap">
     {
@@ -69,7 +83,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..800&amp;family=Overpass:wght@600;700&amp;display=swap" />
-  <link rel="stylesheet" href="./css/style.css?v=20261222-loading-art" />
+  <link rel="stylesheet" href="./css/style.css?v=20261225-loading-art" />
   <link rel="stylesheet" href="./css/phone.css" />
 </head>
 <body>
@@ -105,7 +119,8 @@
 
   <!-- Loading Screen -->
   <div id="loading-overlay" role="status" aria-live="polite">
-    <img class="loader-art" src="./assets/ui/loading.webp" alt="" fetchpriority="high" draggable="false" />
+    <img class="loader-art" alt="" fetchpriority="high" draggable="false" />
+    <script>document.querySelector('.loader-art').src = window.__loadingArt;</script>
     <div class="loader">
       <span class="mta-bullet loader-bullet" aria-hidden="true">M</span>
       <div class="loader-title">GTA Melbourne</div>
