@@ -51,6 +51,17 @@ const ok = (c, what) => { console.log(c ? 'PASS' : 'FAIL', what); if (!c) failed
     ok(await p.evaluate(() => __city.phone.state === 'call'), `${tag} answered`);
     await p.waitForTimeout(800);
     await shot('call');
+    const slim = await p.evaluate(() => {
+      const me = __city.phone.el.getBoundingClientRect(), bad = [];
+      for (const e of document.querySelectorAll('button, canvas, .gm-sub')) {
+        if (__city.phone.el.contains(e)) continue;
+        const r = e.getBoundingClientRect(), s = getComputedStyle(e);
+        if (!r.width || r.width * r.height > innerWidth * innerHeight * 0.4 || s.visibility === 'hidden' || +s.opacity === 0) continue;
+        if (r.left < me.right && r.right > me.left && r.top < me.bottom && r.bottom > me.top) bad.push(e.id || e.className || e.tagName);
+      }
+      return { bad, h: Math.round(me.height), left: me.left, top: me.top };
+    });
+    ok(!slim.bad.length && slim.h <= 60, `${tag} in a call it is a slim bar covering nothing ${JSON.stringify(slim)}`);
     if (SHOTS) {
       // close up on the phone at the ear: the camera in front and to the phone's side
       for (const [n, side] of [['ear', 0.75], ['ear_front', 0.15]]) {
@@ -86,14 +97,17 @@ const ok = (c, what) => { console.log(c ? 'PASS' : 'FAIL', what); if (!c) failed
         __city.phone.answer(); run(drive({}), 2); const telling = calls.telling;
         run(null, 0.2); const ended = __city.phone.state;
         run(drive({}), 20); const again = __city.phone.state;
+        run(drive({ key: 'soon' }), 20); const soon = __city.phone.state;
+        run(drive({ key: 'wait' }), 120); const later = __city.phone.state; __city.phone.end();
         const all = new Set();
-        for (let n = 0; n < Object.keys(STORIES).length - 1; n++) { run(drive({ key: `d${n}` }), 6); __city.phone.answer(); run(drive({ key: `d${n}` }), 80); all.add(calls.told.length); }
-        return { chase, near, long, telling, ended, again, told: calls.told.length, total: Object.keys(STORIES).length, after: __city.phone.state };
+        for (let n = 0; n < Object.keys(STORIES).length - 1; n++) { run(drive({ key: `d${n}` }), 45); __city.phone.answer(); run(drive({ key: `d${n}` }), 90); all.add(calls.told.length); }
+        return { soon, later, chase, near, long, telling, ended, again, told: calls.told.length, total: Object.keys(STORIES).length, after: __city.phone.state };
       });
       ok(r.chase === 'idle', 'no call in a chase');
       ok(r.near === 'idle', 'no call on a short drive');
       ok(r.long === 'ringing Little G' && !!r.telling, `rings on a long drive and tells a story ${r.telling}`);
       ok(r.ended === 'idle' && r.again === 'idle', 'ends with the drive, once a drive');
+      ok(r.soon === 'idle' && r.later === 'ringing', `a gap between calls ${r.soon} ${r.later}`);
       ok(r.told === r.total && r.after === 'idle', `no repeats until all ${r.total} are told (${r.told})`);
     }
     await c.close();

@@ -28,29 +28,45 @@ export const STORIES = {
 };
 
 export const CLIP_DIR = 'dialogue/little-g-calls/';
-const FAR = 350, AFTER = 5, GAP = 0.45; // metres left to tell a story, seconds into the drive, between lines
+const FAR = 350, AFTER = 5, GAP = 0.45; // metres left to tell a story, seconds into the drive (or of quiet), between lines
+export const APART = 120; // seconds at least from one of his calls to the next
 
-export function createLittleGCalls({ phone, voices = null, random = Math.random }) {
+/** Why he may never ring on this mission step (null: he may). `metres` it covers, `seconds` on the clock (0: untimed).
+ *  Passenger lines don't bar it: he waits until they've been said */
+export function driveBar(def, s, metres, seconds = 0) {
+  if (!s.at) return 'no destination';
+  if (s.inside || s.foot) return 'on foot';
+  if (s.lead || s.tail) return 'chase or tail';
+  if (s.watch || s.evade || s.roo || s.targets || s.ambush) return 'chase or fight';
+  if (s.talk) return 'a talk';
+  if (seconds && seconds < metres / 8 + 20) return 'tight timer'; // (needs better than about 29 km/h all the way)
+  const g = 'Little G';
+  if (def.giver === g && def.scene === 'westgate' || s.chatter === g || s.lines?.some((l) => l[1] === g) || s.actors?.some((a) => a.who === g)) return 'Little G in the car';
+  return null;
+}
+
+export function createLittleGCalls({ phone, voices = null, subtitle = () => {}, random = Math.random }) {
   const told = new Set();
-  let rang = null, key = null, t = 0, story = null; // story: { id, k, wait, busy }
+  let rang = null, key = null, t = 0, since = APART, story = null; // story: { id, k, wait, busy }
   const pick = () => {
     let fresh = Object.keys(STORIES).filter((s) => !told.has(s));
     if (!fresh.length) { told.clear(); fresh = Object.keys(STORIES); }
     return fresh[Math.floor(random() * fresh.length) % fresh.length];
   };
-  const finish = () => { story = null; phone.end(); };
+  const finish = () => { story = null; subtitle('', 0); phone.end(); };
   function nextLine() {
     const st = story, text = STORIES[st.id][st.k], k = ++st.k;
     st.busy = true;
     st.wait = 2.5 + text.length / 11; // (in case the voice never says it has finished)
     const done = () => { if (story === st && st.k === k && st.busy) { st.busy = false; st.wait = GAP; } };
-    phone.say(text);
-    const said = voices?.sayClip?.(`${CLIP_DIR}${st.id}_${k}`, text, { who: 'Little G', phone: true, tag: 'phone', onEnd: done });
+    subtitle(`Little G: ${text}`, st.wait);
+    const said = voices?.sayClip?.(`${CLIP_DIR}${st.id}_${k}`, text, { who: 'Little G', phone: true, tag: 'phone', subtitle: false, onEnd: done });
     if (said && st.busy) st.wait = said.duration * 1.4 + 2;
   }
   return {
     /** `drive`: null when not on a mission drive, else { key, distance, calm (no chase, police or cut scene), quiet (nobody talking) } */
     update(dt, drive) {
+      since += dt;
       if (story) {
         if (!drive || drive.key !== key || !drive.calm) { voices?.stopStory?.('phone'); voices?.stopSpeech?.(); return finish(); }
         if ((story.wait -= dt) <= 0) {
@@ -61,11 +77,11 @@ export function createLittleGCalls({ phone, voices = null, random = Math.random 
       if (phone.state === 'ringing' && phone.from === 'Little G' && (!drive || drive.key !== key || !drive.calm)) phone.end();
       if (!drive) return;
       if (drive.key !== key) { key = drive.key; t = 0; }
-      if (rang === key || !drive.calm || !drive.quiet || phone.busy) return;
+      if (rang === key || !drive.calm || !drive.quiet || phone.busy || since < APART) return;
       t += dt;
       if (t < AFTER || drive.distance < FAR) return;
       const id = pick();
-      if (phone.ring({ from: 'Little G', onAnswer: () => { told.add(id); story = { id, k: 0, wait: 0.6, busy: false }; }, onHangUp: () => { story = null; } })) rang = key;
+      if (phone.ring({ from: 'Little G', onAnswer: () => { told.add(id); story = { id, k: 0, wait: 0.6, busy: false }; }, onHangUp: () => { story = null; subtitle('', 0); } })) { rang = key; since = 0; }
     },
     get told() { return [...told]; },
     get telling() { return story?.id || null; }

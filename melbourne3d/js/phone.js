@@ -12,15 +12,16 @@ const CSS = `
 .ph-who { flex: 1; min-width: 0; }
 .ph-who b { display: block; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ph-who i { display: block; font-style: normal; font-size: 11px; color: #8ee07a; }
-.ph button { flex: none; width: 50px; height: 50px; border: 0; border-radius: 50%; color: #fff; font: 700 9px/1.1 Inter, system-ui, sans-serif; text-transform: uppercase; cursor: pointer; padding: 0; touch-action: manipulation; }
+.ph button { position: relative; flex: none; width: 50px; height: 50px; border: 0; border-radius: 50%; color: #fff; font: 700 9px/1.1 Inter, system-ui, sans-serif; text-transform: uppercase; cursor: pointer; padding: 0; touch-action: manipulation; }
 .ph button span { display: block; font-size: 20px; line-height: 22px; }
-.ph button kbd { font: inherit; opacity: .8; }
+.ph button kbd { position: absolute; right: -4px; bottom: -3px; min-width: 14px; padding: 0 3px; border: 1px solid #8a92a0; border-radius: 4px; background: #0b0d12; font: 700 10px/13px ui-monospace, monospace; text-transform: none; }
 .ph .ph-yes { background: #1f9d47; }
 .ph .ph-no { background: #d0363c; }
 .ph.ringing .ph-yes { animation: ph-buzz .4s ease-in-out infinite alternate; }
-.ph.call .ph-yes { display: none; }
-.ph-said { display: none; margin-top: 6px; max-height: 3.9em; overflow: hidden; color: #e8ebf0; font-size: 12px; line-height: 1.3; }
-.ph.call .ph-said:not(:empty) { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
+/* in a call: a slim bar (caller, timer, End); the words are in the game's subtitles */
+.ph.call { width: 208px; padding: 4px 6px 4px 12px; border-radius: 27px; }
+.ph.call .ph-yes, .ph.call .ph-top, .ph.call .ph-no span { display: none; }
+.ph.call .ph-no { width: 56px; height: 44px; border-radius: 22px; font-size: 12px; }
 @keyframes ph-buzz { from { transform: rotate(-9deg); } to { transform: rotate(9deg); } }
 @media (pointer: coarse) { .ph button kbd { display: none; } }
 @media (prefers-reduced-motion: reduce) { .ph, .ph.ringing .ph-yes { transition: none; animation: none; } }
@@ -37,29 +38,31 @@ export function createPhone({ audio = () => null, controllerManager = null, cast
   el.setAttribute('role', 'dialog');
   el.setAttribute('aria-label', 'Phone');
   el.innerHTML = `<div class="ph-top"></div><div class="ph-row"><div class="ph-who"><b></b><i></i></div>
-    <button type="button" class="ph-no" aria-label="Decline"><span>\u2715</span><em></em><kbd> .</kbd></button>
-    <button type="button" class="ph-yes" aria-label="Answer"><span>\u260E</span>Answer<kbd> ,</kbd></button></div><div class="ph-said"></div>`;
+    <button type="button" class="ph-no" aria-label="Decline"><span>\u2715</span><em></em><kbd>.</kbd></button>
+    <button type="button" class="ph-yes" aria-label="Answer"><span>\u260E</span>Answer<kbd>,</kbd></button></div>`;
   document.body.append(el);
   const $ = (s) => el.querySelector(s);
   let state = 'idle', call = null, t = 0, ringIn = 0;
 
-  // Where it goes: the lowest free spot at the right, left or middle of the screen, clear of buttons, sticks, the radar
-  // and the other HUD panels that are showing
+  // Where it goes: ringing, the lowest free spot; in a call, the highest (kept for the whole call). Clear of buttons,
+  // sticks, the radar, the other HUD panels and subtitles showing, and of the middle of the view, where the player stands
   function place() {
-    const W = innerWidth, H = innerHeight, w = 264, h = el.offsetHeight || 90, taken = [];
+    const W = innerWidth, H = innerHeight, talking = state === 'call', w = el.offsetWidth || 264, h = el.offsetHeight || 90;
+    const taken = [{ left: W / 2 - Math.min(70, W * 0.16), right: W / 2 + Math.min(70, W * 0.16), top: H * 0.36, bottom: H * 0.9 }];
     for (const e of document.body.querySelectorAll('*')) {
       if (el.contains(e)) continue;
       const r = e.getBoundingClientRect();
       if (r.width < 8 || r.height < 8 || r.width * r.height > W * H * 0.4) continue;
       const s = getComputedStyle(e);
       if (s.visibility === 'hidden' || s.display === 'none' || +s.opacity === 0) continue;
-      if (e.tagName === 'BUTTON' || e.tagName === 'CANVAS' || s.backgroundColor !== 'rgba(0, 0, 0, 0)' || s.borderStyle === 'solid') taken.push(r);
+      const words = [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
+      if (words || e.tagName === 'BUTTON' || e.tagName === 'CANVAS' || s.backgroundColor !== 'rgba(0, 0, 0, 0)' || s.borderStyle === 'solid') taken.push(r);
     }
     let best = null;
     for (const x of [W - w - 8, 8, (W - w) / 2]) {
-      for (let y = H - h - 8; y >= 8; y -= 8) {
-        const cover = taken.reduce((n, r) => n + Math.max(0, Math.min(x + w, r.right) - Math.max(x, r.left)) * Math.max(0, Math.min(y + h, r.bottom) - Math.max(y, r.top)), 0);
-        const score = cover * 1000 + (H - h - y); // (free first, then low)
+      for (let y = H - h - 8; y >= 8; y -= 4) {
+        const cover = taken.reduce((n, r) => n + Math.max(0, Math.min(x + w + 4, r.right) - Math.max(x - 4, r.left)) * Math.max(0, Math.min(y + h + 4, r.bottom) - Math.max(y - 4, r.top)), 0);
+        const score = cover * 10000 + (talking ? y : H - h - y); // (free first)
         if (!best || score < best.score) best = { x, y, score };
       }
     }
@@ -105,7 +108,6 @@ export function createPhone({ audio = () => null, controllerManager = null, cast
     call = c; state = 'ringing'; t = 0; ringIn = 0;
     $('b').textContent = c.from;
     status('Incoming call');
-    $('.ph-said').textContent = '';
     $('.ph-no em').textContent = 'Decline';
     el.classList.add('ringing');
     place();
@@ -118,7 +120,8 @@ export function createPhone({ audio = () => null, controllerManager = null, cast
     el.classList.replace('ringing', 'call');
     $('.ph-no em').textContent = 'End';
     buzz(0);
-    call.onAnswer?.();
+    call.onAnswer?.(); // (its subtitle first, so the bar is put clear of it)
+    if (state === 'call') { status('0:00'); place(); }
     return true;
   }
   /** Decline while ringing, hang up while talking */
@@ -138,8 +141,6 @@ export function createPhone({ audio = () => null, controllerManager = null, cast
   });
   return {
     el, ring, answer, decline,
-    /** The words on the screen during a call */
-    say(text) { if (state === 'call') { $('.ph-said').textContent = text; place(); } },
     /** The call (or the ringing) is over from the other end, without any of the callbacks */
     end() { if (state !== 'idle') close(); },
     /** A cut scene takes over: the same, and the voice stops too */

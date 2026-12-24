@@ -16,7 +16,7 @@ import { ROO_CHOICE_INFO, ROO_PLACES, ROO_ROUTES, ZOO_JOBS } from './zoo-escape.
 import { createRampage } from './kangaroo-rampage.js';
 import { createMessages } from './messages.js';
 import { createPhone } from './phone.js';
-import { createLittleGCalls } from './little-g-calls.js';
+import { createLittleGCalls, driveBar } from './little-g-calls.js';
 import { ARBORY_PLACES } from './arbory-afloat.js';
 import { RAVE_PLACES } from './citylink-rave.js';
 import { CASINO_PLACES } from './casino.js';
@@ -1574,6 +1574,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     if (!s.time && !s.keepTime) m.timer = 0;
     m.wait = 0;
     m.from = { x: playerPos().x, z: playerPos().z };
+    { const g = s.at && s.at !== 'lead' && s.at !== 'roo' ? resolve(s.at) : null; m.metres = g ? Math.hypot(m.from.x - g.x, m.from.z - g.z) : 0; }
     m.count0 = { talk: counters.talk, rob: counters.rob };
     m.targets = null;
     m.ambushed = false;
@@ -1684,10 +1685,10 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
   }
   let talking = 0, afterCall = ''; // seconds left on an answered call, and what to say once it's over
   function answered(who, line, hint = '') {
-    phone.say(line);
     const said = voices?.sayText(line, { subtitle: false, who, phone: true, tag: 'phone' });
     talking = Math.max(said?.duration || 0, line.length / 14) + 2.5;
     afterCall = hint;
+    sub(`${who}: ${line}`, talking);
   }
   function chapterCard(after, delay = 2.8) {
     cardUp = true;
@@ -1803,15 +1804,25 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     unlocked: () => isDone(MISSIONS.findIndex((m) => m.id === 'G4')), flagsMatch: (when) => flagsMatch(when),
     idle: () => !mission && !cut && !choiceOpen && !cardUp && !chainJob && !phone.busy && bigT <= 0 && subT <= 0 && !document.body.classList.contains('cinematic') });
 
-  const calls = createLittleGCalls({ phone, voices });
-  // The drive Little G may ring on: a mission step you drive to a place, nothing followed or following, him not in the car
+  const calls = createLittleGCalls({ phone, voices, subtitle: (text, secs) => { sub(text, secs); if (!text) elSub.textContent = ''; } });
+  // The drive Little G may ring on: a mission step driven to a place (driveBar, js/little-g-calls.js), or the free drive
+  // to the next job's marker once their call has been and whoever is in the car has finished
   function driveNow() {
-    const s = mission && !cut && mission.si >= 0 ? mission.def.steps[mission.si] : null;
-    if (!s || !s.at || !driving() || mission.blackout || mission.def.giver === 'Little G' || mission.def.with?.includes('Little G') || (s.actors || []).some((q) => q.who === 'Little G')) return null;
-    const g = resolve(s.at), p = playerPos();
-    const calm = !choiceOpen && !cardUp && !s.lead && !s.watch && !s.evade && !s.roo && !s.talk && !(window.__city?.wanted?.stars > 0) && !document.body.classList.contains('cinematic');
-    const quiet = !voices?.speaking && !(chain.busy && nowS() < chain.hard) && !s.lines?.length && subT <= 0 && bigT <= 0;
-    return { key: `${mission.i}:${mission.si}`, distance: Math.hypot(p.x - g.x, p.z - g.z), calm, quiet };
+    if (!driving() || cut || mission?.blackout) return null;
+    const s = mission && mission.si >= 0 ? mission.def.steps[mission.si] : null;
+    let key, g, lines;
+    if (s) {
+      if (driveBar(mission.def, s, mission.metres ?? 0, mission.timer > 0 ? mission.timer + mission.stepT : 0)) return null;
+      key = `${mission.i}:${mission.si}`; g = resolve(s.at); lines = mission.said >= (s.lines?.length || 0);
+    } else if (!mission && storyMode && cur() < MISSIONS.length) {
+      const def = MISSIONS[cur()];
+      key = `next:${cur()}`; g = resolve(def.start);
+      lines = (!def.call || called === cur()) && (!def.ride || (ride.job === cur() && ride.said >= def.ride.length));
+    } else return null;
+    const p = playerPos();
+    const calm = !choiceOpen && !cardUp && !(window.__city?.wanted?.stars > 0) && !document.body.classList.contains('cinematic');
+    const quiet = lines && !voices?.speaking && !(chain.busy && nowS() < chain.hard) && subT <= 0 && bigT <= 0;
+    return { key, distance: Math.hypot(p.x - g.x, p.z - g.z), calm, quiet };
   }
 
   function update(dt, elapsed) {
@@ -2041,7 +2052,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
       chainSay(who, text);
     }
     // housemate stories on the drive, once the step's own lines are said: a new one every so often
-    if (s.chatter && driving() && m.said >= (s.lines?.length || 0)) {
+    if (s.chatter && driving() && !phone.busy && m.said >= (s.lines?.length || 0)) {
       m.chatAt ??= m.stepT + 7;
       if (m.stepT >= m.chatAt && chainOpen(s.chatter, 0)) {
         const text = tellStory(s.chatter);
@@ -2243,6 +2254,21 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     carBoxes() { return [pursuer.box(), leader.box()].filter(Boolean); },
     /** For scripted checks: where the job is up to */
     get littleG() { return calls; },
+    /** for checks: every step driven to a place, how far from the one before, and why Little G can't ring on it */
+    driveSteps() {
+      const rows = [];
+      for (const def of MISSIONS) {
+        let from = resolve(def.start);
+        def.steps.forEach((s, si) => {
+          if (!s.at || s.at === 'lead' || s.at === 'roo') return;
+          const g = resolve(s.at), metres = Math.round(Math.hypot(from.x - g.x, from.z - g.z));
+          if (s.car) rows.push({ job: def.id, side: !!def.open, si, metres, time: s.time || 0, lines: s.lines?.length || 0, chatter: s.chatter || '', bar: driveBar(def, s, metres, s.time || 0),
+            before: !(def.giver === 'Little G' || def.with?.includes('Little G') || s.lead || s.watch || s.evade || s.roo || s.talk || s.lines?.length || s.actors?.some((q) => q.who === 'Little G')) });
+          from = g;
+        });
+      }
+      return rows;
+    },
     debug() {
       return { mission: mission ? mission.def.name : null, step: mission ? mission.si : -1, seen: mission ? mission.seen || 0 : 0,
         clear: mission ? mission.clear || 0 : 0, ride: ride.said, tail: pursuer.active ? { ...pursuer.position, parked: pursuer.parked, dist: pursuer.distance() } : null,
