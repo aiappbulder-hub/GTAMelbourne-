@@ -1744,6 +1744,8 @@ async function initApp() {
   // light poles, bins and small street things the player's car knocks over (js/knockdown.js)
   const knockdown = (await import('./knockdown.js')).createKnockdown({ scene, lamps: streetDetails.lampRecords, cm: controllerManager, ground: (x, z) => controllerManager.getGroundHeight(x, z, 'person') });
   window.__city.knockdown = knockdown;
+  const lowShadows = (await import('./low-shadows.js')).createLowShadows({ scene, sun: lightingSystem.sunLight, cm: controllerManager, traffic: trafficSystem, trees: streetDetails.treeField?.sites, lamps: streetDetails.lampRecords });
+  window.__city.lowShadows = lowShadows;
   const autoDrive = (await import('./auto-drive.js')).createAutoDrive({ cm: controllerManager, cameraSystem, mapSystem, trafficSystem, gameplay: () => gameplay, missions: () => missionSystem, teleportTo, trees: streetDetails.treeField?.sites });
   window.__city.autoDrive = autoDrive; window.__city.mapSystem = mapSystem;
 
@@ -1853,6 +1855,7 @@ async function initApp() {
     if (cityBlocks.updateLights) cityBlocks.updateLights(cameraSystem.camera);
     if (streetDetails.update) streetDetails.update(cameraSystem.camera);
     knockdown.update(dt);
+    lowShadows.update(dt, cameraSystem.camera);
     lightingSystem.update(cameraSystem.currentPos);
     melbNight?.update(dt, cameraSystem.currentPos);
     streetArt?.update(cameraSystem.currentPos);

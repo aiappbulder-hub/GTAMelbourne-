@@ -414,6 +414,7 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
   const policeLightbarMeshes = [policeLightbars.sedan, policeLightbars.suv];
   const carShadowInst = new THREE.InstancedMesh(unitPlane, contactShadowMat, NUM_CARS);
   carShadowInst.renderOrder = 998;
+  carShadowInst.name = 'CarShadows';
 
   // Sun-shadow casters (Medium and up): the near-LOD bodies only. The far-LOD stand-ins (beyond CAR_PROXY_DISTANCE) and the
   // wheels (their shadow is lost under the body's) stay out of the shadow cascades; the contact blob under every car
@@ -463,6 +464,7 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
   const busWheelRightInst = new THREE.InstancedMesh(buildBusWheelGeo(1), busWheelMat, NUM_BUSES * 2);
   const busShadowInst = new THREE.InstancedMesh(unitPlane, contactShadowMat, NUM_BUSES);
   busShadowInst.renderOrder = 998;
+  busShadowInst.name = 'BusShadows';
 
   busBodyInst.castShadow = busBodyInst.receiveShadow = true;
   busWheelLeftInst.castShadow = busWheelRightInst.castShadow = FULL_CAR_SHADOWS;
