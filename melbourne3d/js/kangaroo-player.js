@@ -325,7 +325,7 @@ body.touch-enabled .roo-kick{display:block}
     }
     if (!pts) pts = [{ x: P.x - Math.sin(h) * 30, z: P.z - Math.cos(h) * 30 }, { x: P.x, z: P.z }];
     const car = createPursuer({ scene, controllerManager: cm, traffic: () => trafficSystem });
-    car.start({ x: pts[0].x, z: pts[0].z, file: 'strainger', color: 0xe9ece6, speed: 20, stopGap: CONFIG.stopGap, seed: pts.map((q) => ({ x: q.x, z: q.z })) });
+    car.start({ x: pts[0].x, z: pts[0].z, file: 'strainger', color: 0xe9ece6, speed: 20, stopGap: CONFIG.stopGap + rangers.length * 7, seed: pts.map((q) => ({ x: q.x, z: q.z })) });
     rangers.push({ car, key: `roo-ranger-${rangers.length}`, id: RANGERS[rangers.length], out: false, next: t + 2, muzzle: null, fire: false });
     say([LINES.rangers, LINES.second, LINES.third][rangers.length - 1]);
   }
