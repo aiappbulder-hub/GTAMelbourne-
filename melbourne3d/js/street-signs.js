@@ -35,6 +35,7 @@ function makeAtlas(names) {
     ctx.fillText(name, x + SLOT_W / 2, y + SLOT_H / 2 + 4);
   });
   const tex = new THREE.CanvasTexture(c);
+  tex.userData.minCap = 1024; // street names stay readable on Potato
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
   return { tex, slots };

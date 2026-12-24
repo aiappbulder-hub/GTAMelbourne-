@@ -13,6 +13,7 @@ import { createSurroundings, createOutskirts } from './outskirts.js';
 import { IS_MELBOURNE } from './city.js';
 import { initVehiclePicker } from './vehicle-picker.js';
 import { Q, QUALITY, LITE, QUALITY_SOURCE, GPU_NAME, QUALITY_LEVELS, setQuality, MANUAL_QUALITY, LOW_FPS, DISTRESS_FPS, DISTRESS_SECS, reloadLowered, takeLoweredNotice, IS_SAFARI_IOS, IS_MOBILE, SHARPER, setSharper, lowerTier, reloadWithAutoQuality, applyTierLive, rememberAutoQuality, POTATO } from './quality.js';
+import { installTextureBudget } from './texture-budget.js';
 import { buildCityBlocks } from './buildings.js';
 import { buildStreetDetails } from './street-details.js';
 import { createTrafficSystem, createHighwayTraffic } from './traffic.js';
@@ -143,6 +144,7 @@ async function initApp() {
   };
 
   await renderer.init();
+  installTextureBudget(renderer); // smaller textures on Low and Potato (js/texture-budget.js)
   markInit('renderer');
 
   // 2. Scene, atmosphere and lighting

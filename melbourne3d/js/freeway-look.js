@@ -235,6 +235,7 @@ export function createGantrySignMaterial() {
     for (let i = 1; i < 4; i++) c.fillRect(x + (w * i) / 4 - 1, y + 8, 2, h - 16);
   });
   const t = new THREE.CanvasTexture(cv);
+  t.userData.minCap = 1024; // sign lettering stays readable on Potato
   t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
   const mat = new THREE.MeshStandardNodeMaterial({ roughness: 0.55, metalness: 0.0, side: THREE.DoubleSide });
   mat.name = 'FreewaySigns';
