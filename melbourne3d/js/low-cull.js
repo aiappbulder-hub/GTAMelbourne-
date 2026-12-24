@@ -95,10 +95,24 @@ export function createLowCull({ scene }) {
     for (const [o, see] of far) { capped.add(o); cap(o, see); }
   }
 
+  // An instanced mesh with nothing in it (wildlife that isn't out, say) still costs a draw's worth of set-up every frame:
+  // out of the draw list until it has something again
+  let pooled = [];
+  const masks = new WeakMap();
+  function pool() {
+    pooled = [];
+    scene.traverse((o) => { if (o.isInstancedMesh) { if (!masks.has(o) && o.layers.mask) masks.set(o, o.layers.mask); if (masks.has(o)) pooled.push(o); } });
+  }
+  let poolTimer = 0;
+
   // (some of these load after the city: look again every few seconds for the first couple of minutes)
   let timer = 0, left = 40;
   return {
-    update(dt) { if (left > 0 && (timer -= dt) <= 0) { timer = 3; left--; tidy(); } },
+    update(dt) {
+      if (left > 0 && (timer -= dt) <= 0) { timer = 3; left--; tidy(); }
+      if ((poolTimer -= dt) <= 0) { poolTimer = 3; pool(); }
+      for (const o of pooled) o.layers.mask = o.count > 0 ? masks.get(o) : 0;
+    },
     tidy
   };
 }

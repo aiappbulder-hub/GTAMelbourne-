@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { Q, HEAVY_FX, QUALITY, IS_MOBILE } from './quality.js';
+import { Q, FOG_FLOOR, HEAVY_FX, QUALITY, IS_MOBILE } from './quality.js';
 import {
   Fn,
   float,
@@ -384,8 +384,8 @@ class LightingSystem {
 
     this.scene.fog.color.setHex(p.fogColor).lerp(FOG_GREY, w.grey * (1 - p.nightFactor * 0.7));
     // thicker on lower graphics quality, hiding the shorter draw distance (and in bad weather)
-    this.scene.fog.density = p.fogDensity * Q.fogScale * w.fog;
-    if (this.uFogDensity) this.uFogDensity.value = p.fogDensity * Q.fogScale * w.fog;
+    this.scene.fog.density = Math.max(FOG_FLOOR, p.fogDensity * Q.fogScale * w.fog);
+    if (this.uFogDensity) this.uFogDensity.value = Math.max(FOG_FLOOR, p.fogDensity * Q.fogScale * w.fog);
 
     // Update physical Preetham SkyMesh uniforms
     this.sky.turbidity.value = p.turbidity;
@@ -426,8 +426,8 @@ class LightingSystem {
     this.hemiLight.groundColor.copy(s.hemiGround);
     this.hemiLight.intensity = s.hemiIntensity + f * 3.2;
     this.scene.fog.color.copy(s.fogColor).lerp(LIGHTNING_TINT, f * 0.5);
-    this.scene.fog.density = s.fogDensity;
-    if (this.uFogDensity) this.uFogDensity.value = s.fogDensity;
+    this.scene.fog.density = Math.max(FOG_FLOOR, s.fogDensity);
+    if (this.uFogDensity) this.uFogDensity.value = Math.max(FOG_FLOOR, s.fogDensity);
     this.sky.turbidity.value = s.turbidity;
     this.sky.rayleigh.value = s.rayleigh;
     this.sky.mieCoefficient.value = s.mieCoefficient;
