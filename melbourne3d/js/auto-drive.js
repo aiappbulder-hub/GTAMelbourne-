@@ -14,7 +14,7 @@ import { blockAt } from './city-config.js';
 const STEP = 2; // metres between path points
 // "Step on it" (mission drives): [normal, fast] for cornering, braking, the street's speed and the car's own pull
 // and, in traffic: how soon it pulls out (s), how quickly it moves across (m/s), how fast it goes by (m/s)
-const FAST = { latG: 2.6, brake: 2.2, cruise: 2.6, boost: 2.8, shot: 0.55, wait: 0.25, slew: 5.5, pass: 24, walk: 2 };
+const FAST = { latG: 2.6, brake: 2.2, cruise: 2.6, boost: 2.8, shot: 0.55, wait: 0.25, slew: 5.5, pass: 21, walk: 2, stuck: 5.5 };
 const LAT_G = 4.2, BRAKE = 4.5; // m/s2: how hard it corners and slows
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -323,11 +323,13 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
     K.forward = brake ? false : gas || false; K.backward = brake || false;
     if (brake && v < 0.4) { K.backward = false; } // (standing: never into reverse)
     K.up = K.nitro = K.sprint = false;
+    // stepping on it: nitrous down a clear straight
+    if (fast && !brake && want - v > 7 && Math.abs(a) < 0.1 && !off && here.gap > 55 && walkers === Infinity) K.nitro = true;
     K.auto = true; // (js/highvale-handling.js: the drive keeps the handling it was tuned on)
 
     // stuck (wedged, spun round, or a jam that never clears): on along the way in a cut of the film
     stuck = v < 1 && (want > 1.5 || waitT > 0 || walkers < Infinity) ? stuck + dt : bd > 14 ? stuck + dt * 2 : 0;
-    if (stuck > (want > 1.5 ? 3.5 : 9)) hop(bd > 14 ? 0 : 10);
+    if (stuck > (want > 1.5 ? (fast ? FAST.stuck : 3.5) : 9)) hop(bd > 14 ? 0 : 10);
   }
   function hop(m) {
     stuck = waitT = 0;

@@ -64,9 +64,9 @@ const PICS = process.env.PICS;
   ok(after.money === m0 - 20 && after.high > 25, `bought: $${m0} -> $${after.money}, effect ${after.high.toFixed(1)} s`);
   await p.waitForTimeout(8000);
   await shot('effect');
-  await p.evaluate(() => { window.__fixedDt = 0.5; });
+  await p.evaluate(() => { window.__fixedDt = 0.1; const r = __city.renderer; window.__r = [r.render, r.renderAsync]; r.render = () => {}; r.renderAsync = async () => {}; });
   ok(await wait(() => __city.laneway.high === 0), 'the effect ends');
-  await p.evaluate(() => { window.__fixedDt = 0.05; });
+  await p.evaluate(() => { window.__fixedDt = 0.05; const r = __city.renderer; [r.render, r.renderAsync] = window.__r; });
   // police close by
   await toDealer();
   const m1 = await p.evaluate((i) => { const d = __city.laneway.active.get(i).actors[0], v = __city.trafficSystem.cars.find((c) => c.edge || c.parked); Object.assign(v, { isPolice: true, x: d.x, z: d.z + 20 }); window.__m1 = __city.missions.money; __city.laneway.interact(); return { money: __city.missions.money - window.__m1, away: !!d.away, high: __city.laneway.high }; }, L);
@@ -78,7 +78,10 @@ const PICS = process.env.PICS;
   await p.evaluate(() => { const g = __city.gameplay, st = g.state, P = __city.controllerManager.entities.person.position, s = { weapon: 'pistol', from: [P.x, P.y, P.z] }; Object.defineProperty(g, 'state', { get: () => ({ ...st, lastShot: s }), configurable: true }); });
   await p.waitForTimeout(6000);
   await shot('flee');
-  await p.evaluate(() => { __city.weather?.setPreset?.('night'); });
+  await p.evaluate(() => { __city.weather?.set?.('midnight'); });
+  await p.waitForTimeout(6000);
+  await toDealer();
+  await shot('night');
   const moved = await p.evaluate(([i, was]) => { const l = __city.laneway.active.get(i); return l ? l.actors.map((a, k) => (a.gone ? 99 : Math.hypot(a.x - was[k][0], a.z - was[k][1]))) : [99]; }, [L, before]);
   ok(moved.every((m) => m > 2), `they run from gunfire (${moved.map((m) => m.toFixed(0))} m)`);
   // cost near a lane
