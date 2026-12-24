@@ -287,7 +287,7 @@ export function createWanted({ scene, controllerManager, trafficSystem, voices =
   }
 
   // The police pedestrians' hits: a car of the player's that knocks someone down is a crime
-  trafficSystem.setPedHitListener?.((ped, byPlayersCar) => { if (byPlayersCar) crime('hit', ped.x, ped.z); });
+  trafficSystem.setPedHitListener?.((ped, byPlayersCar) => { if (byPlayersCar && !window.__city?.autoDrive?.on) crime('hit', ped.x, ped.z); });
 
   let onJobWas = false;
   function update(dt) {

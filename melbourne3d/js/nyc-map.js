@@ -838,7 +838,7 @@ class NYCMapSystem {
         if (mx >= 0 && mx <= rect.width && my >= 0 && my <= rect.height) {
           const wPos = this.screenToWorld(mx, my, rect.width, rect.height);
           if (this.elHoverInfo) {
-            this.elHoverInfo.textContent = `${getLocationLabel(wPos.x, wPos.z)} · Click to teleport here`;
+            this.elHoverInfo.textContent = `${getLocationLabel(wPos.x, wPos.z)} · Click to set your waypoint`;
           }
         }
       });
@@ -853,15 +853,17 @@ class NYCMapSystem {
           const my = e.clientY - rect.top;
           if (mx >= 0 && mx <= rect.width && my >= 0 && my <= rect.height) {
             const wPos = this.clampToManhattan(this.screenToWorld(mx, my, rect.width, rect.height));
+            const old = this.waypoint;
+            if (old && Math.hypot(old.x - wPos.x, old.z - wPos.z) * this.viewZoom < 16) { this.onPick?.(old, true); return; } // (a click on the waypoint)
             this.waypoint = {
               x: wPos.x,
               z: wPos.z,
-              name: getLocationLabel(wPos.x, wPos.z)
+              name: getLocationLabel(wPos.x, wPos.z),
+              custom: true, back: old?.custom ? old.back : old // (the player's own: the job's marker comes back once they are there)
             };
-            // Shift-click sets the waypoint (and the GPS route to it) without moving; a plain click teleports
-            if (this.onTeleport && !e.shiftKey) {
-              this.onTeleport(wPos.x, wPos.z);
-            }
+            // the waypoint (and the GPS route to it) is set: js/auto-drive.js asks whether to drive or skip there
+            if (this.onPick) this.onPick(this.waypoint, false);
+            else if (this.onTeleport && !e.shiftKey) this.onTeleport(wPos.x, wPos.z);
             this.renderFullMap();
           }
         }

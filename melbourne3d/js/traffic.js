@@ -1435,7 +1435,7 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
     // Give the driver a moment to recover after an impact before accelerating again.
     v.impactTime = Math.max(0, v.impactTime - dt);
     if (v.impactTime > 0) v.acc = Math.min(0, v.acc);
-    if (v.wreck) { v.wreckT += dt; v.acc = v.speed > 0 ? -6 : 0; v.impactTime = Math.max(v.impactTime, 0.3); v.laneTimer = 9; }
+    if (v.wreck) { v.wreckT += dt; v.acc = v.speed > 0 ? -16 : 0; v.impactTime = Math.max(v.impactTime, 0.3); v.laneTimer = 9; }
     const speed = v.speed;
     v.speed = Math.max(0, v.speed + v.acc * dt);
     let ds = v.speed * (v.wreck ? 1 : Math.cos(v.nose)) * dt; // (along its path, heading off it as it may be)
@@ -1577,7 +1577,7 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
   function knock(v, dt) {
     if (v.vx === 0 && v.vz === 0) return;
     shove(v, v.vx * dt, v.vz * dt);
-    const damp = Math.exp(-(v.wreck ? 1.4 : 3.5) * dt);
+    const damp = Math.exp(-(v.wreck ? 2.6 : 3.5) * dt);
     v.vx *= damp;
     v.vz *= damp;
     if (v.vx * v.vx + v.vz * v.vz < 1e-4) v.vx = v.vz = 0;
@@ -1606,7 +1606,9 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
     const sp = Math.hypot(v.vx, v.vz);
     if (sp < 0.05 && Math.abs(v.yawVel) < 0.02) { v.vx = v.vz = v.yawVel = 0; } else {
       shove(v, v.vx * dt, v.vz * dt);
-      const keep = Math.max(0, 1 - (5 * dt) / Math.max(sp, 1e-3));
+      // spun out by the player: a moment to be thrown clear of the bumper, then it stops hard and is left behind
+      if (v.thrown > 0) v.thrown -= dt;
+      const keep = Math.max(0, 1 - ((v.loose && !(v.thrown > 0) ? 19 : 5) * dt) / Math.max(sp, 1e-3));
       v.vx *= keep; v.vz *= keep;
       v.yaw += v.yawVel * dt;
       v.yawVel *= Math.exp(-2 * dt);
@@ -1700,6 +1702,7 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
       v.pushT = clock - (v.pushAt ?? -9) < 0.5 ? (v.pushT || 0) + clock - v.pushAt : 0;
       v.pushAt = clock;
       v.evade = v.panicUntil = 0;
+      if (speed > 4) v.thrown = 0.28;
       if (v.bus) { v.wreck = 1; v.wreckT = 0; } else if (speed > 4 || v.pushT > 0.4) comeLoose(v);
     }
     pe.speed = a.vx * a.sin + a.vz * a.cos;
@@ -2939,7 +2942,7 @@ function createHighwayTraffic(scene, lanes) {
         }
         const sStar = D.s0 + Math.max(0, c.v * D.T + (c.v * dv) / brakeTerm);
         c.acc = Math.max(-9, D.a * (1 - (c.v / c.v0) ** 4 - (sStar / Math.max(gap, 0.1)) ** 2));
-        if (c.wreck) c.acc = c.v > 0 ? -6.5 : 0; // (spun out by the player: it skids to a stop)
+        if (c.wreck) c.acc = c.v > 0 ? (c.wreck.t < 0.28 ? -5 : -19) : 0; // (spun out by the player: thrown aside, then left behind)
         // Held up (by a slower car, a stalled one or the player): over to a sibling lane where there's room, 30 m ahead
         // and 25 m behind (scaled to the speeds), so the traffic flows round instead of piling up
         c.hold = gap < sStar * 0.9 && (dv > 0.5 || c.v < c.v0 * 0.6) ? c.hold + dt : 0;

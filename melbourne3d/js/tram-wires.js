@@ -10,6 +10,7 @@ import { freewayClearance } from './freeway-footprint.js';
 import { ROADS, blockAt } from './city-config.js';
 import { REAL_BUILDINGS } from './city-buildings.js';
 import { STREET_POLE_CELLS } from './street-details.js';
+import { createRoadMiddle } from './road-middle.js';
 
 const WIRE_Y = 5.6, SPAN_Y = 5.95, POLE_H = 6.5;
 // (Real spans are nearer 30 m; at that, every street was a cage of lines. Half as many still reads as a tram street.)
@@ -77,7 +78,8 @@ export function joinRuns(ways) {
   return runs.map((r) => ({ pts: r, len: len(r) }));
 }
 
-export function buildTramWires(group, ways) {
+export function buildTramWires(group, ways, network = null) {
+  const mid = createRoadMiddle(network, ways); // (no pole stands in the middle of a road: the span reaches on to the footpath)
   const runs = joinRuns(ways);
   const tracks = grid(32), walls = grid(32), roads = grid(32), supports = grid(32), poleAt = grid(16), hung = grid(32);
   for (const r of runs) for (let i = 0; i + 1 < r.pts.length; i++) {
@@ -110,7 +112,7 @@ export function buildTramWires(group, ways) {
       const px = x + nx * d, pz = z + nz * d;
       if (inWall(px, pz)) return kerb || { x: px, z: pz, wall: true };
       if (kerb) { if (d - kerb.d > 3) return kerb; continue; }
-      if (blockAt(px, pz) && !onRoad(px, pz) && !onTrack(px, pz)) {
+      if (blockAt(px, pz) && !onRoad(px, pz) && !onTrack(px, pz) && !mid.middle(px + nx * 0.5, pz + nz * 0.5)) {
         const qx = px + nx * 0.5, qz = pz + nz * 0.5;
         kerb = inWall(qx, qz) ? { x: qx, z: qz, wall: true, d } : { x: qx, z: qz, d };
       }
@@ -119,7 +121,7 @@ export function buildTramWires(group, ways) {
     // no kerb island that way (a bridge, a park's edge, open ground): the first spot clear of every road and track
     for (let d = 2.6; d <= REACH; d += 0.4) {
       const px = x + nx * d, pz = z + nz * d;
-      if (!onRoad(px, pz) && !onRoad(px + nx * 0.6, pz + nz * 0.6) && !onTrack(px, pz)) return { x: px + nx * 0.6, z: pz + nz * 0.6, wall: inWall(px + nx * 0.6, pz + nz * 0.6), d };
+      if (!onRoad(px, pz) && !onRoad(px + nx * 0.6, pz + nz * 0.6) && !onTrack(px, pz) && !mid.middle(px + nx * 0.6, pz + nz * 0.6)) return { x: px + nx * 0.6, z: pz + nz * 0.6, wall: inWall(px + nx * 0.6, pz + nz * 0.6), d };
     }
     return null;
   }

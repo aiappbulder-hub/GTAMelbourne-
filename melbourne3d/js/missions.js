@@ -668,7 +668,7 @@ const SAVE_KEY_V1 = 'gta-melbourne3d-save-v1';
 const NEW_KEY = 'gta-melbourne3d-new-game'; // set for one reload by newGame()
 
 const CSS = `
-.gm-pointer { position: fixed; left: 0; top: 0; z-index: 31; pointer-events: none; display: none; transform: translate(-50%, -50%);
+.gm-pointer { position: fixed; left: 0; top: 0; z-index: 31; pointer-events: auto; cursor: pointer; display: none; transform: translate(-50%, -50%);
   font: 800 13px/1 'JetBrains Mono', monospace; color: #fff; text-align: center; text-shadow: 0 1px 3px rgba(0,0,0,.9); }
 .gm-pointer.on { display: block; }
 .gm-pointer i { display: block; width: 0; height: 0; margin: 0 auto 4px; border-left: 11px solid transparent; border-right: 11px solid transparent;
@@ -1924,7 +1924,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
           const text = `Next job: ${def.name} (${def.giver}). Go to the pink marker, ${dist} ${dir}.`;
           if (elObjective.textContent !== text) elObjective.textContent = text;
           elObjective.dataset.job = `Job ${cur() + 1} of ${MISSIONS.length}${cur() < save.progress ? ' \u00B7 replay' : ''} \u00B7 next`;
-          if (mapSystem && (!mapSystem.waypoint || mapSystem.waypoint.job !== cur())) mapSystem.waypoint = { x: st.x, z: st.z, name: def.name, job: cur() };
+          if (mapSystem && (!mapSystem.waypoint || (mapSystem.waypoint.job !== cur() && !mapSystem.waypoint.custom))) mapSystem.waypoint = { x: st.x, z: st.z, name: def.name, job: cur() };
         }
       } else startMarker.visible = false;
       return;

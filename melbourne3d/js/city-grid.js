@@ -3966,10 +3966,12 @@ function buildMelbourneGrid(scene) {
     poleInst.computeBoundingSphere();
     globeInst.computeBoundingSphere();
     group.add(poleInst, globeInst);
+    poleInst.name = globeInst.name = 'ParkLamp'; // (street-details.js clearLanes)
     const poolInst = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), createParkLampPoolMaterial(), lampMatrices.length);
     const poolM = new THREE.Matrix4();
     lampMatrices.forEach((m, i) => poolInst.setMatrixAt(i, poolM.makeScale(14, 1, 14).setPosition(m.elements[12], m.elements[13] + 0.17, m.elements[14])));
     poolInst.computeBoundingSphere();
+    poolInst.name = 'ParkLamp';
     group.add(poolInst);
   }
 

@@ -17,6 +17,7 @@ import { buildCityBlocks } from './buildings.js';
 import { buildStreetDetails } from './street-details.js';
 import { createTrafficSystem, createHighwayTraffic } from './traffic.js';
 import { buildRoadPaint } from './road-paint.js';
+import { createRoadMiddle } from './road-middle.js';
 import { ThirdPersonControllerManager } from './controllers.js';
 import { DISPLAY_DIV } from './travel-scale.js';
 import { TouchControls } from './touch-controls.js';
@@ -201,13 +202,14 @@ async function initApp() {
   markInit('freeways');
   const highwayTraffic = createHighwayTraffic(scene, [...cityGrid.highwayLanes, ...(freeways ? freeways.lanes : [])]);
   // Melbourne's trams on the real routes (js/trams.js)
-  const tramSystem = IS_MELBOURNE ? await (await import('./trams.js')).createTramSystem(scene) : null;
+  const tramSystem = IS_MELBOURNE ? await (await import('./trams.js')).createTramSystem(scene, trafficSystem.network) : null;
   markInit('trams');
   const streetFurniture = IS_MELBOURNE ? (await import('./street-furniture.js')).buildStreetFurniture(scene) : null; // tram stops, benches, bins (?nofurniture)
   // Melbourne visuals: station glow, laneways, Crown fire, (river boats: js/river-boats.js)
   let melbNight = null;
   let streetArt = null;
   await showLoadingStage('Adding road markings...', 'roadPaint');
+  streetDetails.clearLanes?.(createRoadMiddle(trafficSystem.network), scene);
   buildRoadPaint(scene, trafficSystem.network, cityGrid.roadPaint);
   markInit('roadPaint');
   // Melbourne: the Yarra's bridge decks (js/bridges.js). Their railings join the player's colliders (after traffic
@@ -907,9 +909,10 @@ async function initApp() {
       controllerManager.resetInput();
       touchControls.setEnabled(!open);
       gamepadControls.setEnabled(!open);
+      mapSystem?.onOpenChange?.(open);
       const mapHint = document.getElementById('fullmap-hover-info');
       if (open && touchControls.available && mapHint) {
-        mapHint.textContent = 'Tap to teleport · Drag to pan · Use + / − to zoom';
+        mapHint.textContent = 'Tap to set your waypoint · Drag to pan · Use + / − to zoom';
       }
     },
     onTeleport: teleportTo
@@ -1734,6 +1737,10 @@ async function initApp() {
   let warmedUp = false; // see the first frame below
   const pooledLights = []; let nextLightScan = 0; // unlit lamps leave the clustered lighting (see the loop)
 
+  // Auto drive to the waypoint with film cameras, or skip the drive
+  const autoDrive = (await import('./auto-drive.js')).createAutoDrive({ cm: controllerManager, cameraSystem, mapSystem, trafficSystem, tramSystem, gameplay: () => gameplay, missions: () => missionSystem, teleportTo, trees: streetDetails.treeField?.sites });
+  window.__city.autoDrive = autoDrive; window.__city.mapSystem = mapSystem;
+
   if (elFps) elFps.textContent = '60';
 
   renderer.setAnimationLoop((now) => {
@@ -1750,7 +1757,9 @@ async function initApp() {
     if (cameraSystem.initialized) {
       controllerManager.cameraYaw = Math.atan2(cameraSystem.currentLookAt.x - cameraSystem.currentPos.x, cameraSystem.currentLookAt.z - cameraSystem.currentPos.z);
     }
+    autoDrive?.preUpdate(dt);
     controllerManager.update(dt, elapsed, cameraSystem.initialized ? cameraSystem.currentPos : null);
+    autoDrive?.postUpdate(dt);
     // on foot, nobody walks through a car, a bus or a tram: pushed out of its footprint
     if (IS_MELBOURNE && controllerManager.activeMode === 'person' && !interiors?.inside && !casino?.inside && !penthouse?.inside) {
       const pp = controllerManager.entities.person.position;
@@ -1792,6 +1801,7 @@ async function initApp() {
     cityEvents?.update(dt, elapsed);
     pedBrains?.update(dt);
     rideshare?.update(dt);
+    autoDrive?.applyCamera(dt); // (js/auto-drive.js: the film cameras of a drive to the waypoint)
     missionSystem?.applyCamera(dt); // a job's cut scene takes the camera
     gameplay?.streetTalkCamera?.(dt); // and so does a chat on the street (js/street-talk.js)
     doorScene?.applyCamera();

@@ -929,3 +929,9 @@ Check: `node melbourne3d/tools/melbourne/test-bicycle.cjs` (repo root served on 
 
 - **Crossing crowds** (`js/crossing-crowd.js`): at the three signalised corners nearest the player, walkers nobody can see are moved to the kerbs (no extra people), stand a few rows deep facing the road, and cross together on the WALK. Test: `tools/melbourne/test-crossing-crowd.cjs`.
 - **Worn roads** (`buildRoadWear` in `js/road-paint.js`, drawn by the road paint material): tyre tracks, oil at stop lines, pit lids, flaked paint, and green bike lanes with bicycle symbols on La Trobe, William and Exhibition streets, left off along tram tracks.
+
+## Auto drive
+
+`js/auto-drive.js`: set a waypoint on the full map (or use the job's own) and press **Auto drive**, or click the waypoint. The car drives the
+GPS route through its own controls while film cameras cut between shots; any steering, throttle or brake takes the wheel back. **Skip drive**
+goes straight to the waypoint. `js/road-middle.js` keeps tram, lamp and park poles out of the middle of roads.

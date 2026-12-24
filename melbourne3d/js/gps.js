@@ -60,7 +60,7 @@ export function createGps(roadGraph = GEO.roadGraph) {
   const links = [];
   const out = Array.from({ length: nn }, () => []); // node -> [{ link, fwd }] the ways to leave it
   const outAny = Array.from({ length: nn }, () => []); // the same ignoring one-way signs
-  for (const [a, b, , , , dir, inner] of RG.links) {
+  for (const [a, b, , w, lanes, dir, inner] of RG.links) {
     const xs = [nx(a)], zs = [nz(a)];
     for (let k = 0; k < inner.length; k += 2) { xs.push(inner[k]); zs.push(inner[k + 1]); }
     xs.push(nx(b)); zs.push(nz(b));
@@ -68,7 +68,8 @@ export function createGps(roadGraph = GEO.roadGraph) {
     for (let k = 1; k < xs.length; k++) cum.push(cum[k - 1] + Math.hypot(xs[k] - xs[k - 1], zs[k] - zs[k - 1]));
     const L = cum[cum.length - 1];
     if (!(L > 0.01) || a === b) continue;
-    const link = { a, b, dir, xs, zs, cum, L };
+    const link = { a, b, w, lanes, dir, xs, zs, cum, L, cost: L, bad: false };
+    // (cost: what a way along it counts as; bad: never start or end on it. js/auto-drive.js marks streets with no roadway in the game)
     links.push(link);
     outAny[a].push({ link, fwd: true });
     outAny[b].push({ link, fwd: false });
@@ -113,6 +114,7 @@ export function createGps(roadGraph = GEO.roadGraph) {
         if (!l) continue;
         for (let i = 0; i < l.length; i += 2) {
           const link = l[i], k = l[i + 1];
+          if (link.bad) continue;
           const ax = link.xs[k], az = link.zs[k], dx = link.xs[k + 1] - ax, dz = link.zs[k + 1] - az;
           const len2 = dx * dx + dz * dz || 1e-9;
           const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / len2));
@@ -168,7 +170,7 @@ export function createGps(roadGraph = GEO.roadGraph) {
       if (goal.has(u) && g[u] + goal.get(u) < bestTotal) { bestTotal = g[u] + goal.get(u); bestNode = u; }
       for (const o of (directed ? out : outAny)[u]) {
         const v = o.fwd ? o.link.b : o.link.a;
-        const c = g[u] + o.link.L;
+        const c = g[u] + o.link.cost;
         if (c < g[v]) { g[v] = c; prev[v] = u; via[v] = o; heap.push(c + h(v), v); }
       }
     }

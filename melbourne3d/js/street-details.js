@@ -488,16 +488,14 @@ function buildStreetDetails(scene, colliders = []) {
     return inst;
   }
 
-  addMatrixArrayInstanced(unitCyl, poleMetalMat, poleMatrices);
-  addMatrixArrayInstanced(unitBox, poleMetalMat, armMatrices);
+  const lampParts = [addMatrixArrayInstanced(unitCyl, poleMetalMat, poleMatrices), addMatrixArrayInstanced(unitBox, poleMetalMat, armMatrices)];
   addMatrixArrayInstanced(signalHousingGeo, signalHousingMat, yellowBoxMatrices);
   addMatrixArrayInstanced(signalLensGeo, aveSignalLensMat, aveLensMatrices, false);
   addMatrixArrayInstanced(signalLensGeo, streetSignalLensMat, streetLensMatrices, false);
   buildStreetNameBlades(group, streetBladeCorners);
   addMatrixArrayInstanced(walkHousingGeo, signalHousingMat, walkBoxMatrices);
   addMatrixArrayInstanced(walkPanelGeo, walkSignalGlow, walkBoxMatrices, false);
-  addMatrixArrayInstanced(lampHousingGeo, poleMetalMat, lampHeadMatrices);
-  addMatrixArrayInstanced(lampLensGeo, lampBulbGlow, lampHeadMatrices, false);
+  lampParts.push(addMatrixArrayInstanced(lampHousingGeo, poleMetalMat, lampHeadMatrices), addMatrixArrayInstanced(lampLensGeo, lampBulbGlow, lampHeadMatrices, false));
   const pedPosts = addMatrixArrayInstanced(pedLampPostGeo, poleMetalMat, pedPostMatrices);
   // ~28k posts: they cast as 4-sided base + shaft (16 triangles instead of 120; scene-culling.js shadow stand-ins)
   if (pedPosts) {
@@ -506,7 +504,25 @@ function buildStreetDetails(scene, colliders = []) {
       new THREE.CylinderGeometry(0.072, 0.094, 2.85, 4, 1, true).translate(0, 2.275, 0)
     ]);
   }
-  addMatrixArrayInstanced(pedGlobeGeo, pedGlobeGlow, pedPostMatrices, false);
+  lampParts.push(pedPosts, addMatrixArrayInstanced(pedGlobeGeo, pedGlobeGlow, pedPostMatrices, false));
+  /** The lights in a traffic lane or on a traffic island in the middle of the road (the lanes are only known once the road network is built from the kerbs) go */
+  function clearLanes(mid, root = null) {
+    const bad = [];
+    for (const [k, cell] of poleCells) { const keep = cell.filter((p) => !mid.middle(p.x, p.z) || !bad.push(p)); if (keep.length !== cell.length) poleCells.set(k, keep); }
+    root?.traverse((o) => {
+      if (o.name !== 'ParkLamp' || !o.isInstancedMesh) return;
+      const none = new THREE.Matrix4().makeScale(0, 0, 0), m = new THREE.Matrix4();
+      for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m); if (mid.middle(m.elements[12], m.elements[14])) { o.setMatrixAt(i, none); o.instanceMatrix.needsUpdate = true; } }
+    });
+    if (!bad.length) return 0;
+    const near = (x, z) => bad.some((p) => Math.hypot(p.x - x, p.z - z) < 3);
+    const none = new THREE.Matrix4().makeScale(0, 0, 0), m = new THREE.Matrix4();
+    for (const inst of lampParts) if (inst) {
+      for (let i = 0; i < inst.count; i++) { inst.getMatrixAt(i, m); if (near(m.elements[12], m.elements[14])) { inst.setMatrixAt(i, none); inst.instanceMatrix.needsUpdate = true; } }
+    }
+    for (const s of [...cobraLampSites, ...streetPointSites]) if (near(s.x, s.z)) { s.intensity = 0; s.y = -1000; }
+    return bad.length;
+  }
 
   // =========================================================================
   // 2B. VOLUMETRIC GOLDEN-HOUR CANYON SUN SHAFTS (GOD RAYS)
@@ -1087,7 +1103,7 @@ function buildStreetDetails(scene, colliders = []) {
 
   group.traverse((o) => { if (o.isInstancedMesh && !o.parent?.name?.startsWith('TreeCell_')) liftInstances(o); });
   scene.add(group);
-  return { group, footprints, signalClock, signalIntersections, audioSignals, treeField, update };
+  return { group, footprints, signalClock, signalIntersections, audioSignals, treeField, update, clearLanes };
 }
 
 export { buildStreetDetails };

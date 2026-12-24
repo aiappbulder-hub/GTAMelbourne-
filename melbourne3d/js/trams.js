@@ -42,7 +42,7 @@ const toPts = (flat) => {
   return out;
 };
 
-function buildTracks(group) {
+function buildTracks(group, network) {
   const rails = [];
   for (const flat of GEO.tramTracks || []) {
     const P = toPts(flat);
@@ -78,7 +78,7 @@ function buildTracks(group) {
   railMesh.receiveShadow = true;
   railMesh.name = 'TramRails';
   group.add(railMesh);
-  const wires = buildTramWires(group, GEO.tramTracks || []);
+  const wires = buildTramWires(group, GEO.tramTracks || [], network);
   return { rails: rails.length / 18, wires: wires.segments };
 }
 
@@ -170,11 +170,11 @@ class Line {
   }
 }
 
-export async function createTramSystem(scene) {
+export async function createTramSystem(scene, network = null) {
   const group = new THREE.Group();
   group.name = 'Trams';
   scene.add(group);
-  const tracks = buildTracks(group);
+  const tracks = buildTracks(group, network);
 
   const lines = (GEO.trams || []).map((r) => new Line(r)).filter((l) => l.length > 400);
   // At a line's end, carry on along a line of the same route that starts within 80 m (the way back from a terminus)

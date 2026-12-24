@@ -239,7 +239,7 @@ export function createPursuer({ scene, controllerManager, traffic = () => null, 
     spinT -= dt;
     heading += spinW * dt;
     spinW *= Math.exp(-1.5 * dt);
-    const damp = Math.exp(-1.1 * dt);
+    const damp = Math.exp(-(SPIN_TIME - spinT < 0.28 ? 1 : 3.2) * dt); // (thrown aside, then left behind)
     slideX *= damp; slideZ *= damp;
     v = Math.hypot(slideX, slideZ);
     const nx = pos.x + slideX * dt, nz = pos.z + slideZ * dt;

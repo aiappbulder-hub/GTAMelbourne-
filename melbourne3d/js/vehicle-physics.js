@@ -181,8 +181,8 @@ function resolveSkylineHit(a, b, contact) {
   const push = Math.min(6, closing * 0.3);
   b.vx = bvx + (pvx - bvx) * k - nx * push;
   b.vz = bvz + (pvz - bvz) * k - nz * push;
-  // never thrown faster than the player now goes (shoved and spun aside, not launched ahead)
-  const cap = Math.hypot(a.vx, a.vz) + push * 0.5, bs = Math.hypot(b.vx, b.vz);
+  // never thrown faster than the player now goes: it is spun aside and the player drives on past it (it brakes hard, traffic.js slide)
+  const cap = Math.hypot(a.vx, a.vz), bs = Math.hypot(b.vx, b.vz);
   if (bs > cap && bs > 0) { b.vx *= cap / bs; b.vz *= cap / bs; }
   // spin: from the lever arm of the contact point about the struck car's centre, never less than a lazy spin-out
   const rx = x - b.x, rz = z - b.z;
@@ -195,7 +195,7 @@ function resolveSkylineHit(a, b, contact) {
   if (nx * a.sin + nz * a.cos < -0.5) {
     const rx2 = -a.cos, rz2 = a.sin; // the player's right
     const side = contact.side || ((b.x - a.x) * rx2 + (b.z - a.z) * rz2 >= 0 ? 1 : -1);
-    const slip = Math.min(4, 1 + sp * 0.3), now = (b.vx * rx2 + b.vz * rz2) * side;
+    const slip = Math.min(9, 1 + sp * 0.4), now = (b.vx * rx2 + b.vz * rz2) * side;
     if (now < slip) { b.vx += rx2 * side * (slip - now); b.vz += rz2 * side * (slip - now); }
   }
   contact.impulse = closing * 0.3 * Math.min(a.mass, 1700);
