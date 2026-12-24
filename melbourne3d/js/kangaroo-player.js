@@ -49,6 +49,7 @@ function makeRoll() {
   const crumb = new THREE.Mesh(new THREE.SphereGeometry(0.25, 16, 10), mat(0xf1ddaa));
   crumb.scale.set(0.95, 0.55, 0.75); crumb.position.y = 0.19;
   g.add(crust, crumb);
+  g.scale.setScalar(1.5);
   return g;
 }
 
@@ -82,8 +83,8 @@ export function createKangarooPlayer({ scene, controllerManager: cm, cameraSyste
 .roo-darts{left:50%;top:64px;transform:translateX(-50%);background:rgba(10,12,16,.7);padding:5px 12px;border-radius:999px;letter-spacing:.08em}
 .roo-sub{left:50%;bottom:22px;transform:translateX(-50%);width:max-content;max-width:min(560px,52vw);text-align:center;text-shadow:0 1px 3px #000,0 0 8px #000}
 .roo-btn{pointer-events:auto;border:2px solid rgba(255,255,255,.7);background:rgba(10,12,16,.65);touch-action:none;cursor:pointer}
-.roo-back{right:14px;top:118px;padding:8px 14px;border-radius:999px}
-.roo-kick{right:22px;bottom:200px;width:74px;height:74px;border-radius:50%;display:none}
+.roo-back{left:50%;transform:translateX(-50%);top:98px;white-space:nowrap;padding:8px 14px;border-radius:999px}
+.roo-kick{right:22px;bottom:108px;width:74px;height:74px;border-radius:50%;display:none}
 body.touch-enabled .roo-kick{display:block}
 .roo-fade{inset:0;background:#000;opacity:0;transition:opacity .9s;z-index:60}
 @media (orientation:portrait){.roo-sub{bottom:300px;max-width:86vw}}`;
@@ -106,9 +107,9 @@ body.touch-enabled .roo-kick{display:block}
     const puff = new THREE.Group();
     for (let i = 0; i < 14; i++) { const m = new THREE.Mesh(ball, puffMat); m.userData.d = new THREE.Vector3(Math.cos(i * 2.4), (i % 5) * 0.45, Math.sin(i * 2.4)); puff.add(m); }
     puff.visible = false; scene.add(puff);
-    const dartGeo = new THREE.CylinderGeometry(0.07, 0.07, 0.9, 6).rotateX(Math.PI / 2), dartMat = new THREE.MeshBasicNodeMaterial({ color: 0xff3b1f }), tipMat = new THREE.MeshBasicNodeMaterial({ color: 0xffe14a });
-    const tipGeo = new THREE.SphereGeometry(0.17, 8, 6);
-    const dart = () => { const m = new THREE.Mesh(dartGeo, dartMat), tip = new THREE.Mesh(tipGeo, tipMat); tip.position.z = -0.5; m.add(tip); scene.add(m); return m; };
+    const dartGeo = new THREE.CylinderGeometry(0.11, 0.11, 1.3, 6).rotateX(Math.PI / 2), dartMat = new THREE.MeshBasicNodeMaterial({ color: 0xff3b1f }), tipMat = new THREE.MeshBasicNodeMaterial({ color: 0xffe14a });
+    const tipGeo = new THREE.SphereGeometry(0.26, 8, 6);
+    const dart = () => { const m = new THREE.Mesh(dartGeo, dartMat), tip = new THREE.Mesh(tipGeo, tipMat); tip.position.z = -0.7; m.add(tip); scene.add(m); return m; };
     built = { roo, puff, puffMat, dart };
     return built;
   }
@@ -362,9 +363,9 @@ body.touch-enabled .roo-kick{display:block}
     if (_d.lengthSq() < 0.01) _d.set(-Math.sin(person().heading), 0, -Math.cos(person().heading));
     _d.normalize();
     const base = P.y - air * 0.4;
-    let dist = 13;
-    for (let d = 3; d <= 13; d += 1) if (blocked(P.x + _d.x * d, P.z + _d.z * d, base + 3)) { dist = Math.max(3, d - 1); break; }
-    cam.position.set(P.x + _d.x * dist, base + 6.5, P.z + _d.z * dist);
+    let dist = 11;
+    for (let d = 3; d <= 11; d += 1) if (blocked(P.x + _d.x * d, P.z + _d.z * d, base + 3)) { dist = Math.max(3, d - 1); break; }
+    cam.position.set(P.x + _d.x * dist, base + 5.8, P.z + _d.z * dist);
     cam.lookAt(P.x, P.y + 1.8, P.z);
   }
 

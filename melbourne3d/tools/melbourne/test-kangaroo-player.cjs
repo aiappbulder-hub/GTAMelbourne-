@@ -30,7 +30,7 @@ const OUT = process.env.OUT || '/tmp', log = (...a) => console.log(new Date().to
   ok(await p.evaluate(() => __city.missions.openState(__city.missions.missions.findIndex((x) => x.id === 'Z1')) === 'done'), 'Big Kev done');
   await p.evaluate(() => __city.selectMode('person')); await at(13, 264.5, Math.PI);
   ok(await until(() => __city.rooPlayer.roll?.visible && document.querySelector('.gp-prompt')?.textContent.includes('bread roll')), 'the roll and its prompt');
-  await frames(20); await shot('1-roll');
+  await at(14.6, 264, Math.PI); await until(() => !document.body.textContent.includes('MISSION PASSED'), null, 60000); await until(() => __city.rooPlayer.offer()); await frames(20); await shot('1-roll');
   const before = await book();
   await p.keyboard.press('KeyF');
   ok(await until(() => __city.rooPlayer.active), 'F eats it: a kangaroo'); await frames(5); await shot('2-change');
@@ -76,7 +76,7 @@ const OUT = process.env.OUT || '/tmp', log = (...a) => console.log(new Date().to
   // the rangers, back out on the street
   await p.evaluate(() => { window.__car = { x: 9, z: 220, tx: 0, tz: 1 }; }); await walkTo();
   ok(await until(() => __city.rooPlayer.rangers.length > 0), 'a ranger sets out');
-  ok(await until(() => __city.rooPlayer.flying.length > 0, null, 400000), 'darts in the air'); await frames(3); await shot('6-darts');
+  ok(await until(() => __city.rooPlayer.flying.length > 0, null, 400000), 'darts in the air'); await until(() => { const r = __city.rooPlayer, q = __city.controllerManager.entities.person.position; if (r.flying.some((d) => Math.hypot(d.m.position.x - q.x, d.m.position.z - q.z) < 9)) { window.__fixedDt = 0.001; return true; } return false; }, null, 200000); await frames(2); await shot('6-darts'); await p.evaluate(() => { window.__fixedDt = 0.05; });
   ok(await until(() => __city.rooPlayer.darts >= 1, null, 400000), 'a dart lands');
   ok((await R()).active && (await book()).stars === before.stars, 'still no stars');
   await p.click('.roo-back');
