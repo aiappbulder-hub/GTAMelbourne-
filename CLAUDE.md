@@ -14,6 +14,11 @@ This is the owner's standing request to use subagents. Save usage as much as pos
 - **Commit early.** Subagents commit working progress to their branch as they go, so a cut-off loses little.
 - Subagents do the assigned task without stopping to ask for sign-off on file edits; they report what they did.
 
+## Polish in small bits (owner's standing rule, 2026-12-24)
+
+When there is no urgent request left, spend a little usage on non-urgent things that make the game look and feel better: character models,
+buildings, animations. One small, finished, tested improvement at a time; the owner's own requests always come first.
+
 ## Shipping (owner's standing rule)
 
 The owner can only play what is on `main`. When a change is finished and tested, merge the working branch into the default branch (`ccr-c003ea14-x4uzks`, the repo has no `main`)
