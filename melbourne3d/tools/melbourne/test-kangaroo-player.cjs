@@ -60,7 +60,7 @@ const OUT = process.env.OUT || '/tmp', log = (...a) => console.log(new Date().to
   // kick the car
   await aim(5); await frames(3);
   const c0 = await p.evaluate(() => ({ x: __car.x, z: __car.z, n: __city.rooPlayer.kick() }));
-  await until(() => { if ((window.__car.air || 0) > 2) { window.__fixedDt = 0.001; return true; } return false; }, null, 60000); ok(await p.evaluate(() => __car.air > 2 && Math.abs(__car.tumble) > 0.5), 'the car is in the air, tumbling'); await frames(2); await shot('5-kick'); await p.evaluate(() => { window.__fixedDt = 0.05; }); await frames(20);
+  await p.evaluate(() => { const r = __city.rooPlayer, me = __city.controllerManager.entities.person, cam = __city.cameraSystem.camera; window.__apply = r.applyCamera; const h = me.heading, x = me.position.x, z = me.position.z, y = me.position.y; const s = r.blocked(x + Math.cos(h) * 14, z - Math.sin(h) * 14) ? -1 : 1; r.applyCamera = () => { cam.position.set(x + Math.sin(h) * 3 + Math.cos(h) * 14 * s, y + 4.5, z + Math.cos(h) * 3 - Math.sin(h) * 14 * s); cam.lookAt(x + Math.sin(h) * 4, y + 2, z + Math.cos(h) * 4); }; }); await until(() => { if ((window.__car.air || 0) > 2) { window.__fixedDt = 0.001; return true; } return false; }, null, 60000); ok(await p.evaluate(() => __car.air > 2 && Math.abs(__car.tumble) > 0.5), 'the car is in the air, tumbling'); await frames(2); await shot('5-kick'); await p.evaluate(() => { __city.rooPlayer.applyCamera = window.__apply; window.__fixedDt = 0.05; }); await frames(20);
   const moved = await p.evaluate((c) => Math.hypot(__car.x - c.x, __car.z - c.z), c0);
   ok(c0.n > 0 && moved > 2, `the kick throws a car (${c0.n}, ${moved.toFixed(1)} m)`);
   // into a building: run at Flinders Street Station's front

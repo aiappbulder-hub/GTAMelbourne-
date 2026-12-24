@@ -195,6 +195,7 @@ body.touch-enabled .roo-kick{display:block}
   function end(why = 'back') {
     if (!active) return;
     active = false; phase = 'off'; cm.beast = null;
+    cast?.hidePlayer(false);
     const p = person();
     p.ghost = false; p.airborne = false; p.speed = 0; p.vy = 0;
     p.position.y = groundAt(p.position.x, p.position.z, p.position.y);
@@ -241,6 +242,7 @@ body.touch-enabled .roo-kick{display:block}
     carsSolid(P);
     p.speed = speed; p.airborne = false;
     if (p.mesh) p.mesh.visible = false;
+    cast?.hidePlayer(true); // (the person you see on foot is the cast's: not inside the kangaroo)
     last = { x: P.x, z: P.z };
   }
   function carsSolid(P) {
