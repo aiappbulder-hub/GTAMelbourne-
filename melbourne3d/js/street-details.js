@@ -16,7 +16,10 @@ import {
   LANDMARK_SITES
 } from './city-config.js';
 import { cityUniforms, createSteamMaterial, createTreeGrateMaterial, createGodRayMaterial } from './tsl-materials.js';
-import { createTreeField } from './trees.js';
+import { createTreeField, createTreeClearance } from './trees.js';
+import { councilTrees, outsideSurvey, detailedSites } from './council-trees.js';
+import { createLowTreeField } from './trees-low.js';
+import { QUALITY } from './quality.js';
 import { terrainHeight, liftInstances } from './terrain.js';
 import { REAL_TREES } from './city-trees.js';
 import { freewayClearance } from './freeway-footprint.js';
@@ -907,9 +910,29 @@ function buildStreetDetails(scene, colliders = []) {
   let sidewalkTreePositions = placeStreetTrees(REAL_TREES, treePositions,
     (x, z) => !inPlaza(x, z, 1.5) && isClearOfPoles(x, z, 2.2));
   for (const tree of sidewalkTreePositions) treePositions.push(tree);
-  const treeField = createTreeField(scene, treePositions, [...colliders]);
+  // The council's surveyed trees replace ours wherever it has any: light models on Low, the detailed species above
+  const surveyed = IS_MELBOURNE ? councilTrees(createTreeClearance(colliders)) : [];
+  const low = QUALITY === 'low' && surveyed.length > 0;
+  let planted = outsideSurvey(treePositions, surveyed);
+  if (!low) planted = planted.concat(detailedSites(surveyed));
+  const kept = new Set(planted);
+  sidewalkTreePositions = sidewalkTreePositions.filter((t) => kept.has(t));
+  const treeField = createTreeField(scene, planted, [...colliders]);
   group.add(treeField.group);
+  if (low) {
+    const council = createLowTreeField(surveyed);
+    group.add(council.group);
+    const updateOld = treeField.update;
+    treeField.update = (position, camera) => { council.update(position, camera); return updateOld(position); };
+    treeField.sites = new Set([...treeField.sites, ...surveyed]);
+    treeField.council = council.stats;
+  }
+  console.info(`[streetDetails] council trees ${surveyed.length}, other sites ${planted.length}`);
   sidewalkTreePositions = sidewalkTreePositions.filter((t) => treeField.sites.has(t));
+  // the surveyed footpath trees get the same pits as ours (no grates)
+  for (const t of low ? [] : planted) { // (on Low the pit is part of the tree: js/trees-low.js)
+    if (t.pit !== undefined && treeField.sites.has(t)) sidewalkTreePositions.push({ x: t.x, z: t.z, pitRot: t.pit, grate: false });
+  }
   if (parkGreenery) {
     const pg = createParkGreenery({ trees: treePositions.filter((t) => treeField.sites.has(t)), greenery: parkGreenery });
     group.add(pg.group);
@@ -961,7 +984,7 @@ function buildStreetDetails(scene, colliders = []) {
   // trees over them instead (trees.js MAX_DIST)
   for (const pit of [pitCurbInst, pitSoilInst, pitGrateInst]) {
     pit.computeBoundingSphere();
-    pit.userData.cullDistance = 950;
+    pit.userData.cullDistance = QUALITY === 'low' ? 110 : 950;
   }
   group.add(pitCurbInst, pitSoilInst, pitGrateInst);
 
@@ -1056,7 +1079,7 @@ function buildStreetDetails(scene, colliders = []) {
 
   function update(camera) {
     if (!camera) return;
-    treeField.update(camera.position);
+    treeField.update(camera.position, camera);
     const glow = cityUniforms.uInteriorGlow.value;
     // Increase streetlight intensity toward dusk.
     const lampScale = Math.min(1.25, Math.max(0.0, (glow - 0.36) * 1.15));

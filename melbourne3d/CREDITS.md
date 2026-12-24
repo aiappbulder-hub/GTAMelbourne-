@@ -428,3 +428,10 @@ CreativeML Open RAIL++-M licence), an SDXL model, run with Hugging Face diffuser
 AI-generated in the voice of the person who recorded Little G, with their agreement as confirmed by the game's owner. Made offline
 with Chatterbox by Resemble AI (https://github.com/resemble-ai/chatterbox, MIT), tuned on the takes in `little-g/`. The clips carry
 Chatterbox's inaudible Perth watermark.
+
+## City of Melbourne tree survey
+
+"Trees, with species and dimensions (Urban Forest)", City of Melbourne (data.melbourne.vic.gov.au), licensed CC BY 4.0.
+Used: each tree's position, genus, trunk diameter and age class, in `js/council-trees.bin.gz` (projected into the game,
+grouped into ten shapes, thinned; `tools/melbourne/build-council-trees.py`).
+
