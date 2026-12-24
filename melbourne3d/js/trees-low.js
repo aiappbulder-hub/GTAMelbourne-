@@ -1,10 +1,10 @@
 // The surveyed trees on Low: one light model per shape (SHAPES, js/council-trees.js). Near: trunk, limbs and about a
 // hundred leaf cards (under 300 triangles); far: a few crossed cards where the near crown's clumps are. Leaf colour is per
 // vertex and the atlas only shapes the cards (its clear texels are white), so there are no dark fringes. Near and far
-// dissolve into each other with complementary screen-door patterns. One instanced mesh per shape and level (20 draws at
-// most), refilled from 64 m cells inside the view as the camera moves or turns.
+// dissolve into each other with complementary screen-door patterns. A near mesh per shape (footpath trees carry their
+// pit) and four shared far silhouettes (14 draws at most), refilled from 64 m cells inside the view as the camera moves or turns.
 import * as THREE from 'three/webgpu';
-import { attribute, cameraPosition, dot, float, fract, length, normalLocal, positionWorld, screenCoordinate, smoothstep, step, texture, transformNormalToView, uv, vec2 } from 'three/tsl';
+import { attribute, cameraPosition, dot, float, fract, length, mix, normalLocal, positionWorld, screenCoordinate, smoothstep, step, texture, transformNormalToView, uv, vec2 } from 'three/tsl';
 import { terrainHeight } from './terrain.js';
 import { SHAPES } from './council-trees.js';
 
@@ -92,7 +92,7 @@ const MODELS = {
   // broad round crown on a pale mottled trunk
   plane: { trunk: [5.5, 0.38, 0xddd7b8], bark: true, leaf: 0x6f9440, tile: 0, cards: 20, card: 2.6, clumps: [...ring(5, 3.3, 8.6, 2.7, 0.85, 0.5), [0, 11.4, 0, 3, 0.85]] },
   // vase: limbs sweeping up and out, a flat-topped wide crown
-  elm: { trunk: [3.2, 0.36, 0x57493a], leaf: 0x3f6a2a, tile: 0, cards: 19, card: 2.3, clumps: [...ring(6, 4.6, 10.2, 2.6, 0.65, 0.4), ...ring(2, 1.6, 11.4, 2.8, 0.65)] },
+  elm: { trunk: [3.2, 0.4, 0x57493a], leaf: 0x477330, tile: 0, cards: 26, card: 2.3, clumps: [...ring(6, 3.8, 8.8, 2.7, 0.72, 0.4), ...ring(3, 1.6, 10.9, 2.8, 0.68), [0, 7.6, 0, 2.3, 0.8]] },
   // pale twisted leaning trunk, open clumps of grey green
   redgum: { trunk: [6.5, 0.45, 0xc4b8a2], bark: true, lean: 1.2, leaf: 0x7d9179, tile: 2, cards: 28, card: 2.7, clumps: [[-2.1, 10.4, 0.4, 3, 0.75], [2.1, 10.9, -0.9, 3, 0.75], [0.2, 12.7, 0.5, 3.2, 0.75], [0.6, 10.1, 2.1, 2.6, 0.7], [-0.4, 10.8, -2.1, 2.6, 0.7]] },
   // very tall white trunk, small high crown
@@ -106,15 +106,16 @@ const MODELS = {
   palm: { trunk: [9, 0.36, 0x7a6248], bark: true, leaf: 0x5b7d32, tile: 4, fronds: 15, clumps: [] },
   broadleaf: { trunk: [2.8, 0.22, 0x5e5042], leaf: 0x557e32, tile: 0, cards: 24, card: 2.1, clumps: [[0, 5.6, 0, 2.7, 0.95], [1.4, 4.4, 0.8, 1.9, 0.9], [-1.4, 4.8, -0.9, 1.9, 0.9], [0, 7.6, 0, 1.9, 0.9]] },
   // tiered cone
-  conifer: { trunk: [4, 0.4, 0x54463a], leaf: 0x2c4a30, tile: 5, cards: 22, card: 2.1, clumps: [[0, 4.6, 0, 3.6, 0.5], [0, 7.6, 0, 3, 0.55], [0, 10.4, 0, 2.3, 0.6], [0, 13, 0, 1.6, 0.8], [0, 15, 0, 0.8, 1.2]] }
+  conifer: { trunk: [4, 0.4, 0x54463a], leaf: 0x2c4a30, tile: 5, cards: 22, card: 2.1, clumps: [[0, 4.6, 0, 3.6, 0.5], [0, 7.6, 0, 3, 0.55], [0, 10.4, 0, 2.3, 0.6], [0, 12.6, 0, 1.6, 1], [0, 14.2, 0, 1, 1.4]] }
 };
 
 function builder() {
-  const pos = [], nor = [], col = [], uvs = [], idx = [];
+  const pos = [], nor = [], col = [], uvs = [], idx = [], pit = [];
+  let pitting = 0;
   const c = new THREE.Color();
   const vert = (p, n, hex, shade, u, v) => {
     c.setHex(hex).multiplyScalar(shade);
-    pos.push(p.x, p.y, p.z); nor.push(n.x, n.y, n.z); col.push(c.r, c.g, c.b); uvs.push(u, v);
+    pos.push(p.x, p.y, p.z); nor.push(n.x, n.y, n.z); col.push(c.r, c.g, c.b); uvs.push(u, v); pit.push(pitting);
     return pos.length / 3 - 1;
   };
   // tile uv (inset by 2 px against bleeding)
@@ -143,18 +144,34 @@ function builder() {
     g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
     g.setAttribute('leafColor', new THREE.Float32BufferAttribute(col, 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    g.setAttribute('isPit', new THREE.Float32BufferAttribute(pit, 1));
     g.setIndex(idx);
     return g;
   };
-  return { quad, tube, build };
+  // a footpath tree's pit: kerb surround and soil, two flat quads (shown per instance)
+  const addPit = () => {
+    pitting = 1;
+    const up = new THREE.Vector3(0, 1, 0);
+    for (const [w, l, y, hex] of [[1, 1.5, 0.11, 0x77736a], [0.78, 1.28, 0.14, 0x33281f]]) {
+      const P = (x, z) => new THREE.Vector3(x, y, z);
+      quad([P(-w, -l), P(-w, l), P(w, l), P(w, -l)], [up, up, up, up], hex, 1, 7);
+    }
+    pitting = 0;
+  };
+  return { quad, tube, build, addPit };
 }
 
-function buildModel(name, far) {
+// (white: the leaves take the instance's colour; far classes are shared by several shapes)
+function buildModel(name, far, white = false) {
   const m = MODELS[name];
   const rng = rngOf(SHAPES.indexOf(name) * 977 + 5);
   const b = builder();
   const V = (x, y, z) => new THREE.Vector3(x, y, z);
-  const [th, tr, tc] = m.trunk;
+  const [th, tr, bareTrunk] = m.trunk;
+  const leafHex = white ? 0xffffff : m.leaf;
+  // (the instance colour multiplies the trunk too: divided out for the one-shape classes)
+  const tc = !white ? bareTrunk : name === 'broadleaf' ? 0x808080 : 0xffffff;
+  if (!far) b.addPit();
   const lean = m.lean || 0;
   // bark reads through the blotched tile; plain trunks take the same tile, only paler blotches showing
   const top = V(lean, th, lean * 0.3);
@@ -175,7 +192,7 @@ function buildModel(name, far) {
       const nn = V(d.x * 0.4, 0.9, d.z * 0.4).normalize();
       const shade = 0.85 + rng() * 0.3;
       const seg = (p, q, s0, s1) => b.quad([p.clone().sub(side), q.clone().sub(side), q.clone().add(side), p.clone().add(side)],
-        [nn, nn, nn, nn], m.leaf, shade, m.tile, [[s0, 0], [s1, 0], [s1, 1], [s0, 1]]);
+        [nn, nn, nn, nn], leafHex, shade, m.tile, [[s0, 0], [s1, 0], [s1, 1], [s0, 1]]);
       if (far) seg(head, end, 0, 1); else { seg(head, mid, 0, 0.5); seg(mid, end, 0.5, 1); }
     }
     return b.build();
@@ -197,7 +214,7 @@ function buildModel(name, far) {
     const normalAt = (p) => p.clone().sub(centre).normalize().add(p.clone().sub(crown).normalize()).add(V(0, 0.7, 0)).normalize();
     const card = (at, right, up, shade) => {
       const pts = [at.clone().sub(right).sub(up), at.clone().add(right).sub(up), at.clone().add(right).add(up), at.clone().sub(right).add(up)];
-      b.quad(pts, pts.map(normalAt), m.leaf, shade, m.tile);
+      b.quad(pts, pts.map(normalAt), leafHex, shade, m.tile);
     };
     const shadeAt = (py) => 0.72 + 0.45 * Math.max(0, Math.min(1, (py - low) / (high - low)));
     if (far) {
@@ -208,9 +225,9 @@ function buildModel(name, far) {
     }
     const n = Math.max(5, Math.round((budget * r * r) / total));
     for (let i = 0; i < n; i++) {
-      const u = 1 - (2 * (i + 0.5)) / n, a = i * 2.39996 + rng(), q = Math.sqrt(1 - u * u), d = 0.45 + rng() * 0.4;
+      const u = 1 - (2 * (i + 0.5)) / n, a = i * 2.39996 + rng(), q = Math.sqrt(1 - u * u), d = 0.48 + rng() * 0.55;
       const at = V(x + Math.cos(a) * q * r * d, y + u * r * sq * d, z + Math.sin(a) * q * r * d);
-      const half = m.card * (0.4 + rng() * 0.2) * Math.min(1, r / 2 + 0.2);
+      const half = m.card * (0.36 + rng() * 0.2) * Math.min(1, r / 2 + 0.2);
       const face = V(Math.cos(a) * q, u * 0.6 + 0.25, Math.sin(a) * q).normalize();
       const right = V(-face.z, 0, face.x).normalize();
       const up = face.clone().cross(right).negate().normalize();
@@ -233,7 +250,7 @@ function createMaterial(atlas, far) {
   const keep = far
     ? step(noise, gone).mul(step(smoothstep(float(FAR - FAR_BAND), float(FAR), d), noise))
     : step(gone, noise);
-  mat.opacityNode = tex.a.mul(keep);
+  mat.opacityNode = far ? tex.a.mul(keep) : mix(tex.a.mul(keep), attribute('aPit', 'float'), attribute('isPit', 'float'));
   mat.alphaTest = 0.45;
   return mat;
 }
@@ -254,7 +271,7 @@ export function createLowTreeField(trees) {
     const s = 0.4 + (t.size / 15) * 0.75 * (0.9 + h * 0.2);
     py[i] = terrainHeight(t.x, t.z) + 0.2;
     dummy.position.set(t.x, py[i], t.z);
-    dummy.rotation.y = h * 6.2832;
+    dummy.rotation.y = t.pit ?? h * 6.2832;
     dummy.scale.set(s, s * (0.9 + ((h * 7) % 1) * 0.2), s);
     dummy.updateMatrix();
     dummy.matrix.toArray(mats, i * 16);
@@ -267,28 +284,54 @@ export function createLowTreeField(trees) {
     c.list.push(i);
   });
   const cellList = [...cells.values()];
-  const meshes = SHAPES.map((name, s) => [false, true].map((far) => {
-    const cap = Math.max(1, Math.min(totals[s], far ? 5000 : 700));
-    const mesh = new THREE.InstancedMesh(buildModel(name, far), materials[+far], cap);
+  const makeMesh = (name, geo, far, cap) => {
+    const mesh = new THREE.InstancedMesh(geo, materials[+far], cap);
     mesh.name = `CouncilTrees_${name}_${far ? 'far' : 'near'}`;
     mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3).fill(1), 3);
+    if (!far) geo.setAttribute('aPit', new THREE.InstancedBufferAttribute(new Float32Array(cap), 1));
     mesh.frustumCulled = false; // (culled by cell below)
-    mesh.userData.cap = cap;
     mesh.count = 0;
     group.add(mesh);
     return mesh;
-  }));
+  };
+  const near = SHAPES.map((name, s) => makeMesh(name, buildModel(name, false), false, Math.max(1, Math.min(totals[s], 700))));
+  // far off only four silhouettes (one draw each), coloured and stretched to each shape
+  const CLASSES = ['broadleaf', 'lemongum', 'conifer', 'palm'];
+  const classOf = SHAPES.map((name) => Math.max(0, CLASSES.indexOf(name)));
+  const far = CLASSES.map((name, c) => makeMesh(name, buildModel(name, true, true), true,
+    Math.max(1, Math.min(totals.reduce((sum, v, s) => sum + (classOf[s] === c ? v : 0), 0), 6000))));
+  const extent = (geo) => {
+    const p = geo.attributes.position, flag = geo.attributes.isPit;
+    let w = 0, h = 0;
+    for (let i = 0; i < p.count; i++) if (!flag.getX(i)) { w = Math.max(w, Math.hypot(p.getX(i), p.getZ(i))); h = Math.max(h, p.getY(i)); }
+    return [w, h];
+  };
+  const farLook = SHAPES.map((name, s) => {
+    const [w, h] = extent(near[s].geometry), [fw, fh] = extent(far[classOf[s]].geometry);
+    return { sx: w / fw, sy: h / fh, color: new THREE.Color(MODELS[name].leaf) };
+  });
+  const meshes = [...near, ...far];
 
-  const counts = meshes.map(() => [0, 0]);
+  const counts = new Array(meshes.length).fill(0);
   function put(i, s, l) {
-    const mesh = meshes[s][l];
-    const c = counts[s][l];
-    if (c >= mesh.userData.cap) return;
-    counts[s][l] = c + 1;
+    const k = l ? SHAPES.length + classOf[s] : s;
+    const mesh = meshes[k];
+    const c = counts[k];
+    if (c >= mesh.instanceMatrix.count) return;
+    counts[k] = c + 1;
     const m = mesh.instanceMatrix.array, src = i * 16;
     for (let j = 0; j < 16; j++) m[c * 16 + j] = mats[src + j];
     const col = mesh.instanceColor.array;
-    for (let j = 0; j < 3; j++) col[c * 3 + j] = tints[i * 3 + j];
+    if (!l) {
+      for (let j = 0; j < 3; j++) col[c * 3 + j] = tints[i * 3 + j];
+      mesh.geometry.attributes.aPit.array[c] = trees[i].pit === undefined ? 0 : 1;
+      return;
+    }
+    const look = farLook[s];
+    for (let j = 0; j < 3; j++) { m[c * 16 + j] *= look.sx; m[c * 16 + 4 + j] *= look.sy; m[c * 16 + 8 + j] *= look.sx; }
+    col[c * 3] = tints[i * 3] * look.color.r;
+    col[c * 3 + 1] = tints[i * 3 + 1] * look.color.g;
+    col[c * 3 + 2] = tints[i * 3 + 2] * look.color.b;
   }
 
   const last = new THREE.Vector3(Infinity, 0, 0), lastDir = new THREE.Vector3(), dir = new THREE.Vector3();
@@ -301,7 +344,7 @@ export function createLowTreeField(trees) {
       frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
         camera.coordinateSystem);
     }
-    for (const c of counts) c[0] = c[1] = 0;
+    counts.fill(0);
     // nearest cells first, so a full mesh drops the farthest trees
     const seen = [];
     for (const c of cellList) {
@@ -321,20 +364,21 @@ export function createLowTreeField(trees) {
         if (d > farIn && d < FAR + 8) put(i, trees[i].shape, 1);
       }
     }
-    meshes.forEach((pair, s) => pair.forEach((mesh, l) => {
-      mesh.count = counts[s][l];
+    meshes.forEach((mesh, k) => {
+      mesh.count = counts[k];
       mesh.visible = mesh.count > 0;
       if (!mesh.count) return;
-      for (const attr of [mesh.instanceMatrix, mesh.instanceColor]) {
+      for (const attr of [mesh.instanceMatrix, mesh.instanceColor, mesh.geometry.attributes.aPit]) {
+        if (!attr) continue;
         attr.clearUpdateRanges();
         attr.addUpdateRange(0, mesh.count * attr.itemSize);
         attr.needsUpdate = true;
       }
-    }));
+    });
     return true;
   }
   update(new THREE.Vector3(0, 2, 0));
   group.traverse((o) => { o.matrixAutoUpdate = false; o.matrixWorldAutoUpdate = false; });
-  const stats = { trees: n, triangles: meshes.map((p) => p.map((m) => m.geometry.index.count / 3)) };
-  return { group, update, stats, meshes: meshes.flat() };
+  const stats = { trees: n, triangles: meshes.map((m) => m.geometry.index.count / 3) };
+  return { group, update, stats, meshes };
 }
