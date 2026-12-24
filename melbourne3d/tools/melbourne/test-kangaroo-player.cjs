@@ -94,13 +94,14 @@ const OUT = process.env.OUT || '/tmp', log = (...a) => console.log(new Date().to
   ok(await until(() => __city.rooPlayer.offer()), 'the roll is back');
   await p.keyboard.press('KeyF'); ok(await until(() => __city.rooPlayer.active), 'a second go');
   ok((await R()).darts === 0, 'darts start again at 0');
+  ok(await until(() => __city.rooPlayer.rangers.some((r) => r.out), null, 600000), 'a ranger reaches the roll spot and gets out');
   await frames(20);
   for (const [w, h, n] of [[844, 390, '8-touch-wide'], [390, 844, '8-touch-tall']]) {
     await p.setViewportSize({ width: w, height: h }); await frames(8); await shot(n);
     const hits = await p.evaluate(() => { const els = [...document.querySelectorAll('.roo-btn,.roo-darts,.touch-action,#touch-stick')].filter((e) => e.offsetParent !== null || getComputedStyle(e).position === 'fixed').filter((e) => e.getBoundingClientRect().width); const bad = []; for (let i = 0; i < els.length; i++) for (let j = i + 1; j < els.length; j++) { const a = els[i].getBoundingClientRect(), b = els[j].getBoundingClientRect(); if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) bad.push(`${els[i].className || els[i].id} x ${els[j].className || els[j].id}`); } return bad; });
     ok(!hits.length, `${w}x${h}: buttons clear of each other ${hits.join(', ')}`);
     const over = await p.evaluate(() => { return ['.roo-darts', '.roo-back'].flatMap((own) => { const me = document.querySelector(own), d = me.getBoundingClientRect(); const hit = (e) => { const a = e.getBoundingClientRect(); return a.width && a.height && a.left < d.right && d.left < a.right && a.top < d.bottom && d.top < a.bottom; }; return [...document.querySelectorAll('button, #minimap-card, .roo-back')].filter((e) => e !== me && hit(e) && getComputedStyle(e).visibility !== 'hidden').map((e) => e.id || e.className || `${own} x ${e.id || e.className || e.textContent.trim().slice(0, 20)}`); }); });
-    ok(!over.length, `${w}x${h}: the darts counter is clear ${over.join(', ')}`);
+    ok(!over.length, `${w}x${h}: darts counter and Change back are clear ${over.join(', ')}`);
   }
   await p.setViewportSize({ width: 640, height: 360 });
   await p.evaluate(() => { for (let i = 0; i < 5; i++) __city.rooPlayer.dartHit(); });
