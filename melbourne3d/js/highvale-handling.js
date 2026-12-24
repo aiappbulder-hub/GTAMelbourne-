@@ -43,6 +43,20 @@ export const HV = {
   minSteps: 120          // physics sub-steps a second (Highvale's fixed 1/120 s), more at speed so walls can't be skipped
 };
 
+// The owner's calmer steering ("don't make it over steer"), for hands on the controls only: auto-drive (keys.auto)
+// keeps Highvale's own response. Speeds are Highvale m/s (x 3.6 = the speedo's km/h). None of it acts with the wheel
+// straight, so 0-100, top speed and braking are as they were; a handbrake slide gets the full wheel and Highvale's tyres.
+export const CALM = {
+  from: 13, to: 34,       // the wheel's authority eases between these speeds ...
+  authority: 0.6,         // ... down to this share of it
+  rise: [4.2, 2.3],       // wheel turn-in per second: parking speeds, road speeds
+  release: [7, 6],        // self-centring per second: the same
+  touch: [4, 7],          // a stick or thumb: turn-in, return
+  rearGrip: 0.14,         // extra rear tyre grip at full lock (no power or lift-off step-out)
+  liftOff: 0.8,           // m/s a second the cornering limit follows a coasting car's falling speed (no tuck-in)
+  slipDamp: 3             // how fast the car's path is pulled back under its nose (1/s): yaw / slip damping
+};
+
 // Highvale drivingProfiles.js: UltraDrive's factory tunings (angles in radians, torque in Nm, top in km/h)
 export const TUNING = {
   raijin: { mass: 1420, grip: 1.29, idle: 850, redline: 7000, limit: 7300, torque: [[800, 330], [1500, 520], [2000, 620], [2500, 650], [3000, 660], [3500, 660], [4000, 660], [4500, 655], [5000, 640], [5500, 615], [6000, 580], [6500, 540], [7000, 490], [7500, 430]], ratios: [3.2, 2.2, 1.66, 1.32, 1.08, 0.86], reverse: 3.1, final: 3.82, shift: 0.14, up: 6900, down: 2200, kick: 4600, maxTorque: 8700, brakeAssist: 7, drag: 0.72, wing: 0.72, turnG: 2.4, yawGain: 7, lock: 0.5934119456780721, drift: 0.5235987755982988, maxDrift: 0.8377580409572781, driftG: 1.7, maxDriftG: 2.8, kickYaw: 1, top: 318, forwardLimit: 77.22222222222221, accel: 4.166666666666667, boost: 7.142857142857143 },
@@ -124,6 +138,7 @@ function configureTyres(c, factoryId) {
 function resetTyres(c) {
   for (const tyre of [c.frontAxle, c.rearAxle]) tyre.kappa = tyre.tanAlpha = tyre.combined = tyre.fx = tyre.fy = tyre.load = 0;
   c.steeringCommand = 0;
+  c.aimSpeed = 0;
   c.escActive = false;
 }
 function steer(c, u, side, forward) {
@@ -186,7 +201,8 @@ function tyreForces(c, h, grip, air, traction) {
   const locked = c.handbrake && !c.drifting;
   contact(front, h, frontLoad, grip, forward * cs + frontSide * sn, frontSide * cs - forward * sn,
     -brake * c.brakeBias / front.radius - correction, c.grip, false);
-  contact(rear, h, rearLoad, grip, forward, rearSide,
+  const planted = c.calm && !c.drifting && !c.handbrake ? 1 + CALM.rearGrip * abs(c.steeringCommand) : 1;
+  contact(rear, h, rearLoad, grip * planted, forward, rearSide,
     traction * t.mass - brake * (1 - c.brakeBias) * (1 - 0.8 * clamp(excess / 0.3, 0, 0.75)) / rear.radius, c.grip, locked);
   c.sideForce = (front.fy * cs + front.fx * sn + rear.fy) / t.mass;
   const moment = correction * c.track[0] * Math.sign(c.yawRate);
@@ -318,14 +334,16 @@ function handling(c, h, u, hand, thrust) {
     const geometric = c.speed * Math.tan(c.steer) / c.base;
     // (port: the assist's corner target falls with the road's grip, so rain and grass cut the cornering too)
     const cornerG = mix(t.grip * 0.88, t.turnG, assist) * (c.surface ?? 1);
-    const aim = input * min(forward * Math.tan(t.lock) / c.base, cornerG * G / max(1, forward));
+    // (calm: a lifted throttle must not tighten the line, so the limit lags the falling speed; braking turns in as ever)
+    c.aimSpeed = c.calm && c.pedal <= 0.05 && !hand ? max(forward, min(c.aimSpeed - CALM.liftOff * h, forward * 1.3)) : forward;
+    const aim = input * min(forward * Math.tan(t.lock) / c.base, cornerG * G / max(1, c.aimSpeed));
     const torque = clamp((aim - c.yawRate) * t.yawGain, -6, 6);
     const align = clamp(sin(c.slip) * 4.5, -1.3 * G / max(u, 1), 1.3 * G / max(u, 1));
     const dynamic = smooth(3, 8, c.speed);
     const oversteer = c.assists ? smooth(0.06, 0.24, abs(c.slip)) * recovery : 0;
     const restore = clamp((path - c.yawRate) * 8 - 12 * c.slip, -6, 6) * oversteer;
     c.yawRate += h * mix((geometric - c.yawRate) * 12, c.yawAccel + torque * assist + restore, dynamic);
-    pathRate = mix(c.yawRate + c.slip * 9, path + align * assist + c.slip * (1 - recovery) / 0.35, dynamic);
+    pathRate = mix(c.yawRate + c.slip * 9, path + align * assist + c.slip * (1 - recovery) / 0.35 + (c.calm ? c.slip * CALM.slipDamp * recovery : 0), dynamic);
   }
   c.slip = clamp(c.slip + h * (c.yawRate - pathRate), -1.2, 1.2);
   c.lateralG = drift(c.lateralG, pathRate * c.speed / G, 8, h);
@@ -353,9 +371,16 @@ function stepDrive(c, h, turn, gas, back, hand, surfaceGrip, brakeScale, rough, 
   const u = abs(c.speed), fast = clamp(u / 38), t = c.tune;
   const rise = 4.6 - 1.8 * fast, release = 6.5 - 1.5 * fast;
   c.input = approach(c.input, turn, analog ? 9 : !turn ? release : turn * c.input < 0 ? release + rise : rise, h);
-  const target = analog ? Math.sign(turn) * abs(turn) ** 1.6 : turn;
-  c.steeringCommand = approach(c.steeringCommand, target,
-    analog ? 9 : !turn ? release : turn * c.steeringCommand < 0 ? release + rise : rise, h);
+  let target = analog ? Math.sign(turn) * abs(turn) ** 1.6 : turn;
+  let rate = analog ? 9 : !turn ? release : turn * c.steeringCommand < 0 ? release + rise : rise;
+  if (c.calm) {
+    const road = smooth(5, 30, u);
+    const up = mix(CALM.rise[0], CALM.rise[1], road), down = mix(CALM.release[0], CALM.release[1], road);
+    const back = !turn || (turn * c.steeringCommand >= 0 && abs(target) < abs(c.steeringCommand));
+    if (!hand && !c.drifting) target *= mix(1, CALM.authority, smooth(CALM.from, CALM.to, max(u, c.aimSpeed)));
+    rate = turn * c.steeringCommand < 0 ? up + down : analog ? CALM.touch[+back] : back ? down : up;
+  }
+  c.steeringCommand = approach(c.steeringCommand, target, rate, h);
   c.throttleInput = approach(c.throttleInput, +gas, analog ? 12 : gas ? 5 : 9, h);
   c.brakeInput = approach(c.brakeInput, +back, analog ? 14 : 12, h);
   transmission(c, h);
@@ -462,6 +487,7 @@ export function stepHighvale(c, keys, dt, collide, info) {
   const steps = Math.ceil(dt * max(HV.minSteps, abs(c.speed) * 3.5 + Math.hypot(c.vx || 0, c.vz || 0) * 3.5));
   const h = dt / steps;
   s.nitro = c.nitro;
+  s.calm = !keys.auto;
   for (let i = 0; i < steps; i++) {
     s.time += h;
     // the entity as the collisions last left it: world velocity, and from it Highvale's speed and slip angle

@@ -194,7 +194,7 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
   // ---------------------------------------------------------------- driving
   const KEYS = ['forward', 'backward', 'left', 'right', 'up', 'nitro', 'sprint'];
   const playersHands = () => ['forward', 'backward', 'left', 'right', 'up'].some((k) => cm._keyboardKeys[k] || cm._touchKeys[k] > 0.25 || cm._gamepadKeys[k] > 0.25);
-  function release() { for (const k of KEYS) if (Object.hasOwn(cm.keys, k)) cm._blendInput(k); }
+  function release() { delete cm.keys.auto; for (const k of KEYS) if (Object.hasOwn(cm.keys, k)) cm._blendInput(k); }
 
   // everything on the road near the car: { x, z, r, vx, vz }
   const things = [], walked = new WeakMap();
@@ -301,6 +301,7 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
     K.forward = brake ? false : gas || false; K.backward = brake || false;
     if (brake && v < 0.4) { K.backward = false; } // (standing: never into reverse)
     K.up = K.nitro = K.sprint = false;
+    K.auto = true; // (js/highvale-handling.js: the drive keeps the handling it was tuned on)
 
     // stuck (wedged, spun round, or a jam that never clears): on along the way in a cut of the film
     stuck = v < 1 && (want > 1.5 || waitT > 0 || walkers < Infinity) ? stuck + dt : bd > 14 ? stuck + dt * 2 : 0;
