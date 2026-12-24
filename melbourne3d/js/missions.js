@@ -1283,6 +1283,10 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
   // 'lead': beside whoever the job has you chasing, wherever they stopped
   const spotOf = (at, off = [0, 0]) => (at === 'roo' && roo ? { x: roo.position.x + off[0], z: roo.position.z + off[1] } : at === 'lead' ? { x: leader.position.x + off[0], z: leader.position.z + off[1] } : resolve(at));
   const playerPos = () => controllerManager.getActiveEntity().position;
+  function isPlainDrive() {
+      const s = mission && mission.si >= 0 ? mission.def.steps[mission.si] : null;
+      return !!(s && s.at && !s.foot && !s.lead && !s.roo && !s.ride && !s.evade && !s.watch && !s.targets && !s.inside && !s.time && !s.talk && !s.choice && !(mission.timer > 0));
+  }
   const driving = () => controllerManager.activeMode === 'car';
 
   const staging = createStaging({ controllerManager, combat: () => gameplay?.combat });
@@ -2019,7 +2023,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
       return;
     }
     if (mission.blackout) return;
-    controllerManager.missionBoost = api.plainDrive ? 1.3 : 1;
+    controllerManager.missionBoost = isPlainDrive() ? 1.3 : 1;
     if (cut || mission.si < 0) { if (!cut || cut.step) showActors([]); return; }
     const m = mission, s = m.def.steps[m.si];
     m.stepT += dt;
@@ -2324,10 +2328,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     get beast() { return roo?.active && mission?.def.steps[mission.si]?.roo ? { rayHit: roo.rayHit, hit: rooHit } : null; },
     get roo() { return roo; },
     /** A drive to a place with nothing to chase, tail, fight, hide from or beat the clock at */
-    get plainDrive() {
-      const s = mission && mission.si >= 0 ? mission.def.steps[mission.si] : null;
-      return !!(s && s.at && !s.foot && !s.lead && !s.roo && !s.ride && !s.evade && !s.watch && !s.targets && !s.inside && !s.time && !s.talk && !s.choice && !(mission.timer > 0));
-    },
+    get plainDrive() { return isPlainDrive(); },
     get beastBody() { return roo?.active ? roo.kangaroo.group : null; },
     get rooState() { return { hits: rooHits, flat: rooFlat }; },
     carBoxes() { return [pursuer.box(), leader.box()].filter(Boolean); },
