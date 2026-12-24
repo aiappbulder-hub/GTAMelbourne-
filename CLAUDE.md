@@ -4,9 +4,11 @@ The live game is `melbourne3d/` (see `melbourne3d/README.md`). The root `index.h
 
 ## Model budget (owner's standing rule, applies to every task)
 
-Owner's update (2026-11-24, later): back to conservative mode. Save usage as much as possible.
+Owner's update (2026-12-24): delegate to agents on cheaper models. Opus does 5-10% of the work, cheaper models the rest.
+This is the owner's standing request to use subagents. Save usage as much as possible.
 
-- Subagents use the `model: sonnet` pin in `.claude/agents/`. Use `opus` only for the hardest 10-15% of work.
+- Hand code reading, edits, test runs and screenshots to subagents: they use the `model: sonnet` pin in `.claude/agents/`; use `haiku`
+  for simple searches and test runs. Use `opus` only for the hardest 5-10% (planning, hard bugs, the final review).
 - One subagent at a time. Keep tasks small and prefer resuming an agent over starting a new one.
 - The main session still reviews subagent screenshots itself before shipping.
 - **Commit early.** Subagents commit working progress to their branch as they go, so a cut-off loses little.
