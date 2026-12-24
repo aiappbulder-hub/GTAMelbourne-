@@ -133,6 +133,7 @@ export function createRival({ scene, controllerManager: cm, trafficSystem, gamep
     return null;
   }
 
+  let snake = null; // the figure at the Aventador's wheel
   function spawn() {
     const seed = seedBack(120 + Math.random() * 50);
     if (!seed || seed.length < 3) return false;
@@ -145,6 +146,10 @@ export function createRival({ scene, controllerManager: cm, trafficSystem, gamep
         const body = built.root.clone(true);
         body.position.set(0, 0, 0); body.rotation.set(0, 0, 0); body.scale.set(1, 1, 1); body.visible = true;
         root.add(body);
+        const { makeOccupants } = await import('./occupants.js');
+        snake = makeOccupants(1); // (him, at the wheel)
+        snake.position.set(0, new THREE.Box3().setFromObject(body).max.y - 0.24, 0);
+        root.add(snake);
         const wheels = [];
         body.traverse((o) => { if (o.isMesh && /_wheel_/.test(o.name)) wheels.push(o); });
         return { root, wheels };
@@ -152,6 +157,7 @@ export function createRival({ scene, controllerManager: cm, trafficSystem, gamep
       crumbOk: (x, z) => !onFoot() || onRoad(x, z), roadOk: onRoad });
     pursuer.start({ x: seed[0].x, z: seed[0].z, file: CAR, color: 0x0d0e10, speed: CAR_SPEED, stopGap: 4, seed: seed.slice(1) });
     pursuer.setRole('tail', 1, 1);
+    if (snake) snake.visible = true;
     phase = 'hunt'; t = 0; farT = 0; stillT = 0; encounters++; db = null; dbNext = 12 + Math.random() * 6; lastLat = 0; lastV = 0; backT = 0;
     say(`${NAME}'s crew are onto you: a black Aventador, coming up behind. Lose him, or deal with him.`, 6);
     return true;
@@ -173,6 +179,7 @@ export function createRival({ scene, controllerManager: cm, trafficSystem, gamep
   function getOut() {
     if (pursuer.speed > 6) screech(0.55, 0.8);
     pursuer.park();
+    if (snake) snake.visible = false; // (out on foot)
     pursuer.setRole('tail', 1, 1);
     db = null;
     const p = pursuer.position, h = pursuer.heading, pp = player().position;

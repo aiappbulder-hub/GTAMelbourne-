@@ -1382,8 +1382,9 @@ function carPlateTexture() {
  * Every mask is built once and shared by the colour, roughness, metalness & emissive graphs (TSL turns nodes used
  * more than once into temporaries), so the fragment shader evaluates each SDF a single time.
  */
-function createLoftedCarMaterial(spec, fixedColorHex = null) {
-  const cacheKey = `${spec.name}_${fixedColorHex ?? 'instanced'}`;
+// glassAlpha < 1: see-through windows (a mission car with people in it)
+function createLoftedCarMaterial(spec, fixedColorHex = null, glassAlpha = 1) {
+  const cacheKey = `${spec.name}_${fixedColorHex ?? 'instanced'}_${glassAlpha}`;
   if (_carMaterialCache.has(cacheKey)) {
     return _carMaterialCache.get(cacheKey);
   }
@@ -1956,6 +1957,10 @@ function createLoftedCarMaterial(spec, fixedColorHex = null) {
   mat.roughnessNode = roughFn();
   mat.metalnessNode = metalFn();
   mat.emissiveNode = emissiveFn();
+  if (glassAlpha < 1) {
+    mat.transparent = true;
+    mat.opacityNode = mix(float(1.0), float(glassAlpha), evalWindowGlass().glass.mul(isWindow));
+  }
 
   _carMaterialCache.set(cacheKey, mat);
   return mat;

@@ -35,7 +35,7 @@ function build() {
   body.setAttribute('carState', new THREE.BufferAttribute(state, 4));
   const z = SPEC.cabin.roofFront + (SPEC.cabin.roofRear - SPEC.cabin.roofFront) * 0.32, c = carLayout(SPEC).cabin(z);
   return {
-    body, bodyM: createLoftedCarMaterial(SPEC),
+    body, bodyM: createLoftedCarMaterial(SPEC), clearM: createLoftedCarMaterial(SPEC, null, 0.3), seats: { y: c.railY + c.h - 0.24, z: SPEC.cabin.roofFront - 0.14 },
     wheelL: buildSteerableWheelGeo(SPEC, -1), wheelR: buildSteerableWheelGeo(SPEC, 1),
     wheelM: createCarWheelMaterial({ style: STYLE, wheelRadius: SPEC.wheelRadius }),
     roof: { y: c.railY + c.h + 0.015, z },
@@ -61,6 +61,8 @@ export function buildPoliceCruiser() {
   }
   root.userData.policeRoof = { ...s.roof };
   root.userData.halos = s.halos;
+  root.userData.policeSeats = s.seats;
+  root.userData.glassShut = s.bodyM; root.userData.glassClear = s.clearM; // (js/pursuit.js, with its officers aboard)
   return { root, wheels };
 }
 

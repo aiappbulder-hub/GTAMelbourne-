@@ -3,7 +3,7 @@
 // any suburb. It slows for the bends ahead and stops for traffic in front of it, keeps a gap behind the player, and is
 // "lost" once the player stays far enough clear for long enough (missions.js decides that from distance()).
 import * as THREE from 'three/webgpu';
-import { addOccupants } from './occupants.js';
+import { addOccupants, makeOccupants } from './occupants.js';
 import { terrainHeight } from './terrain.js';
 import { polygonContains } from './building-collision.js';
 
@@ -27,7 +27,7 @@ export function createPursuer({ scene, controllerManager, traffic = () => null, 
     if (customCars && customCars[file]) return customCars[file](); // (a model built elsewhere: { root, wheels[] }, root in 'YXZ' order; Snake's Aventador)
     if (file === 'police') { // Victoria Police cruiser from Red Clay Chase's (js/rcc-police.js)
       const { buildPoliceCruiser } = await import('./rcc-police.js');
-      return buildPoliceCruiser();
+      return withCrew(buildPoliceCruiser());
     }
     if (!models.has(file)) {
       models.set(file, (async () => {
@@ -42,12 +42,27 @@ export function createPursuer({ scene, controllerManager, traffic = () => null, 
       o.castShadow = true;
       if (o.material && o.material.name === 'Body') { o.material = o.material.clone(); o.material.color.setHex(color); }
     });
-    addOccupants(body); // (the police cruiser returns above: its drivers get out, so it stays empty)
+    const people = addOccupants(body);
     const root = new THREE.Group();
     root.rotation.order = 'YXZ';
     root.add(body);
     const wheels = ['wheel-front-left', 'wheel-front-right', 'wheel-back-left', 'wheel-back-right'].map((n) => body.getObjectByName(n)).filter(Boolean);
-    return { root, wheels };
+    return { root, wheels, people };
+  }
+  // the two officers in a cruiser: seen while it drives, gone when it is parked (they are out on foot: js/police.js). The
+  // cruiser's glass is painted on its one-piece body, so a see-through copy of the material is worn while they're in
+  function withCrew({ root, wheels }) {
+    const spot = root.userData.policeSeats;
+    const people = makeOccupants(2);
+    people.position.set(0, spot.y, spot.z);
+    root.add(people);
+    return { root, wheels, people };
+  }
+  function seats() {
+    if (!car?.people || car.file !== 'police') return;
+    car.people.visible = !parked;
+    const body = car.root.getObjectByName('police-body');
+    if (body) body.material = parked ? car.root.userData.glassShut : car.root.userData.glassClear;
   }
 
   let car = null; // { root, wheels }
@@ -114,6 +129,7 @@ export function createPursuer({ scene, controllerManager, traffic = () => null, 
       car = { ...m, file };
     }
     ghost = false;
+    seats();
     car.root.visible = true;
     if (!car.root.parent) scene.add(car.root);
     place(0);
@@ -219,13 +235,13 @@ export function createPursuer({ scene, controllerManager, traffic = () => null, 
     }
   }
   /** A parked pursuer pulls out: it starts following from here (from `seed`, a route of points, when given) */
-  function release(seed = null) { if (disabled) return; parked = false; leaving = 0; trail = seed ? seed.map((q) => ({ x: q.x, y: q.y ?? terrainHeight(q.x, q.z), z: q.z })) : []; v = 0; }
+  function release(seed = null) { if (disabled) return; parked = false; seats(); leaving = 0; trail = seed ? seed.map((q) => ({ x: q.x, y: q.y ?? terrainHeight(q.x, q.z), z: q.z })) : []; v = 0; }
   /** Stop where it is and wait (its officers are out: js/police.js), solid */
-  function park() { parked = true; leaving = 0; v = 0; }
+  function park() { parked = true; seats(); leaving = 0; v = 0; }
   let disabled = false; // shot to bits: it stops where it is for good (js/car-damage.js)
-  function disable() { disabled = true; parked = true; leaving = 0; v = 0; }
+  function disable() { disabled = true; parked = true; seats(); leaving = 0; v = 0; }
   /** Pull away along its heading and be gone: the unit has finished here (js/police.js) */
-  function driveOff(way = null) { if (disabled) return; parked = false; leaving = 0.001; lat = 0; trail = way ? way.map((q) => ({ x: q.x, y: q.y ?? terrainHeight(q.x, q.z), z: q.z })) : []; }
+  function driveOff(way = null) { if (disabled) return; parked = false; seats(); leaving = 0.001; lat = 0; trail = way ? way.map((q) => ({ x: q.x, y: q.y ?? terrainHeight(q.x, q.z), z: q.z })) : []; }
   const away = () => { const p = player().position; return Math.hypot(p.x - pos.x, p.z - pos.z) > 130; };
   let leaving = 0; // seconds spent driving off (0: not leaving)
   // ghost: the car is out of play (its driver is out and the model was handed on as a car of the player's, js/rival.js): hidden, not solid

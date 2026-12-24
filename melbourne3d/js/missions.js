@@ -44,7 +44,7 @@ Object.assign(PLACES, SIDE_PLACES, ROO_PLACES, ARBORY_PLACES, RAVE_PLACES, CASIN
 //   choice: { who, text, options: [{ label, cost, set: { flag: value }, reply }] }   cost: dollars it takes
 //   talk: { who, at, with: [who], lines: [[who, line], ...] }   a conversation part-way through a job, staged like the
 //     opening cut scene (a job's own `with` puts more of the cast beside its giver in the opening one)
-//   lead: { id: route, speed, file | person, far, near, end, catch }   someone to follow or chase along a route
+//   lead: { id: route, speed, file | person, far, near, end, catch, people (seen in the car: 2; 0 once out) }   someone to follow or chase along a route
 //     (js/story/leader.js): further than `far` for a few seconds and they're lost, closer than `near` and they've seen
 //     you; done once they've stopped at the end with you within `end` metres (or at any time within `catch`).
 //     hold: true keeps them where they are (parked before the chase, or stopped after it)
@@ -270,21 +270,21 @@ const MISSIONS = [
     outro: ['You', 'In Carlton, a promise to a dying man outranks a contract.'],
     steps: [
       { text: 'Shots from Lygon St! A white hatch is pulling away. Get in a car (F by any car, or the CAR button).', car: true,
-        lead: { id: 'LUNCH_CHASE', hold: true, file: 'barrina', color: 0xe8e8e8 },
+        lead: { id: 'LUNCH_CHASE', hold: true, file: 'barrina', color: 0xe8e8e8, people: 1 },
         lines: [[0.3, 'Nico', 'Down! Get Zio down!'], [2.6, 'Vince', "Don't stand there. Go and ask him who sent him."]] },
-      { text: "Chase the white hatch. Don't let it get away.", lead: { id: 'LUNCH_CHASE', speed: 16, file: 'barrina', color: 0xe8e8e8, far: 190, end: 18, lostText: 'The hatch got away.' },
+      { text: "Chase the white hatch. Don't let it get away.", lead: { id: 'LUNCH_CHASE', speed: 16, file: 'barrina', color: 0xe8e8e8, far: 190, end: 18, people: 1, lostText: 'The hatch got away.' },
         lines: [[3, 'Davo', "White Barrina. One bloke. He's not a shooter, he's a driver who was handed a gun."],
           [14, 'Davo', "He's running for the university. Nowhere to go up there on a Sunday."]],
         say: 'Davo: "He\'s stalled it. Go easy. He\'s more scared than you are."' },
       { text: 'He has stalled it on Grattan St. Get out and walk up to him.', at: { place: 'CARDIGAN_DRIVER' }, r: 4, foot: true,
-        lead: { id: 'LUNCH_CHASE', hold: true },
+        lead: { id: 'LUNCH_CHASE', hold: true, people: 0 },
         actors: [{ key: 'a_shooter', who: 'Shooter', at: { place: 'CARDIGAN_DRIVER' }, off: [2.2, 1.6], face: 'player', anim: 'nervous_idle' }] },
       { text: 'The driver has his hands up.', choice: { who: 'Shooter', text: "Don't. Please. I just drive. I just drive!",
         options: [
           { label: 'Who sent you?', set: { lunch_shooter: 'talked' }, reply: 'A yard hand at the market. Paid cash. Said it was a message, not a hit.' },
           { label: 'Leave him for Sal.', set: { lunch_shooter: 'sal' }, reply: 'Thank you. Thank you. I never saw you.' }
         ] },
-        lead: { id: 'LUNCH_CHASE', hold: true },
+        lead: { id: 'LUNCH_CHASE', hold: true, people: 0 },
         actors: [{ key: 'a_shooter', who: 'Shooter', at: { place: 'CARDIGAN_DRIVER' }, off: [2.2, 1.6], face: 'player', anim: 'talk_nervous' }] },
       { text: 'Go back to Vince at Argyle Square.', at: { place: 'ARGYLE_SQ' }, r: 9,
         lines: [[3, 'Davo', "A message. At Sunday lunch. Somebody wants the old man to know he can be reached at his own table."],
@@ -1605,6 +1605,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
         m.leadId = L.id;
         leader.start({ pts: LEAD_ROUTES[L.id], speed: L.speed, file: L.file, color: L.color, person: L.person, ease: L.far });
       }
+      leader.seat(L.people);
       if (!L.hold) { leader.tune({ speed: L.speed, ease: L.far }); leader.go(); }
     } else leader.stop();
     if (s.roo) rooStart(m, s.roo);

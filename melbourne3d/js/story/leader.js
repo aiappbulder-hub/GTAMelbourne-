@@ -3,7 +3,7 @@
 // the distance to it means (too far: lost; too close: spotted; there at the end: caught). It eases off a little when
 // the player drops well back, so a slow start doesn't lose the job.
 import * as THREE from 'three/webgpu';
-import { addOccupants } from '../occupants.js';
+import { addOccupants, makeOccupants } from '../occupants.js';
 
 export function createLeader({ scene, controllerManager, cast = null, traffic = () => null, parked = () => [] }) {
   const models = new Map();
@@ -21,17 +21,18 @@ export function createLeader({ scene, controllerManager, cast = null, traffic = 
       o.castShadow = true;
       if (o.material && o.material.name === 'Body') { o.material = o.material.clone(); o.material.color.setHex(color); }
     });
-    addOccupants(body);
+    const people = addOccupants(body);
     const root = new THREE.Group();
     root.rotation.order = 'YXZ';
     root.add(body);
     const wheels = ['wheel-front-left', 'wheel-front-right', 'wheel-back-left', 'wheel-back-right'].map((n) => body.getObjectByName(n)).filter(Boolean);
-    return { root, wheels };
+    return { root, wheels, people };
   }
 
   const KEY = 'leader';
   let car = null; // { root, wheels, file, color }
   let active = false, moving = false, arrived = false;
+  let riders = 2; // people seen in the car (0 once they are out on foot: seat())
   let route = [], k = 0; // route[k] is the next point
   let pos = { x: 0, z: 0 }, heading = 0, v = 0, vMax = 14, far = 150;
   let person = null; // a model id: on foot
@@ -119,10 +120,18 @@ export function createLeader({ scene, controllerManager, cast = null, traffic = 
       const m = await loadModel(file, color);
       if (my !== token) return;
       car = { ...m, file, color };
+      seat(riders);
     }
     car.root.visible = true;
     if (!car.root.parent) scene.add(car.root);
     place(0);
+  }
+  /** How many sit in it: a lead step's `people` (js/missions.js). One: the driver alone */
+  function seat(n = 2) {
+    riders = n;
+    if (!car?.people) return;
+    car.people.visible = n > 0;
+    if (n > 0) car.people.geometry = makeOccupants(n).geometry;
   }
   function go() { if (active) moving = true; }
   /** The pace and the easing distance of the step that sets it off (it may have been parked by an earlier one) */
@@ -198,7 +207,7 @@ export function createLeader({ scene, controllerManager, cast = null, traffic = 
   function distance() { const p = player(), q = latPos(); return Math.hypot(p.x - q.x, p.z - q.z); }
 
   return {
-    start, go, stop, update, distance, tune, halt,
+    start, go, seat, stop, update, distance, tune, halt,
     get active() { return active; },
     get moving() { return moving; },
     get arrived() { return arrived; },
