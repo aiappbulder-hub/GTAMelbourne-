@@ -3,6 +3,7 @@
 // any suburb. It slows for the bends ahead and stops for traffic in front of it, keeps a gap behind the player, and is
 // "lost" once the player stays far enough clear for long enough (missions.js decides that from distance()).
 import * as THREE from 'three/webgpu';
+import { addOccupants } from './occupants.js';
 import { terrainHeight } from './terrain.js';
 import { polygonContains } from './building-collision.js';
 
@@ -41,6 +42,7 @@ export function createPursuer({ scene, controllerManager, traffic = () => null, 
       o.castShadow = true;
       if (o.material && o.material.name === 'Body') { o.material = o.material.clone(); o.material.color.setHex(color); }
     });
+    addOccupants(body); // (the police cruiser returns above: its drivers get out, so it stays empty)
     const root = new THREE.Group();
     root.rotation.order = 'YXZ';
     root.add(body);

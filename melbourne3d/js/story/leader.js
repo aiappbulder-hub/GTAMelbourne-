@@ -3,6 +3,7 @@
 // the distance to it means (too far: lost; too close: spotted; there at the end: caught). It eases off a little when
 // the player drops well back, so a slow start doesn't lose the job.
 import * as THREE from 'three/webgpu';
+import { addOccupants } from '../occupants.js';
 
 export function createLeader({ scene, controllerManager, cast = null, traffic = () => null, parked = () => [] }) {
   const models = new Map();
@@ -20,6 +21,7 @@ export function createLeader({ scene, controllerManager, cast = null, traffic = 
       o.castShadow = true;
       if (o.material && o.material.name === 'Body') { o.material = o.material.clone(); o.material.color.setHex(color); }
     });
+    addOccupants(body);
     const root = new THREE.Group();
     root.rotation.order = 'YXZ';
     root.add(body);
