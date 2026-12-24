@@ -2,6 +2,8 @@
 // freeway's open deck, on its road or in its cutting (js/freeway-footprint.js): within 1.5 m of a way's edge (its barrier
 // and a margin) a building is kept only under a viaduct, with its roof 0.5 m clear of the deck's underside.
 import { polygonFreewayClearance } from './freeway-footprint.js';
+import { GEO } from './melbourne-geodata.js';
+import { TRAM_TIMETABLE } from './tram-timetable.js';
 const { REAL_BUILDINGS: ALL } = await import('./melbourne-building-geodata.js');
 // Crown Melbourne: OSM gives the whole casino block the hotel tower's height (162 m); the podium is about 26 m, and
 // js/crown-complex.js builds the tower and the facades on it
@@ -144,7 +146,31 @@ export function separateWalls(list, fix = true) {
   return moved;
 }
 
-const CLEAR = ALL.filter((b) => !b.polygons.some((p) => polygonFreewayClearance(p.outer, 1.5) < b.height + 0.5));
+// Tram stop shelters and kiosks: OSM tags some as buildings, which stood as 7 m towers with windows in the middle of tram
+// roads. Dropped (walls and colliders): a footprint of 15 m2 or less within 12 m of a real tram stop or 4.2 m of a tram track,
+// or one up to 60 m2 that is both within 8 m of a stop and 3 m of a track. Anything bigger is kept as a building.
+const STOPS = Object.values(TRAM_TIMETABLE).flatMap((t) => t.stops);
+const footprint = (b) => b.polygons.reduce((sum, p) => sum + Math.abs(p.outer.reduce((a, q, i) => { const n = p.outer[(i + 1) % p.outer.length]; return a + q.x * n.z - n.x * q.z; }, 0)) / 2, 0);
+function isTramShelter(b) {
+  if (b.height > 8 || b.maxX - b.minX > 16 || b.maxZ - b.minZ > 16) return false;
+  const m2 = footprint(b);
+  if (m2 > 60) return false;
+  const pts = b.polygons.flatMap((p) => p.outer.flatMap((q, i) => { const n = p.outer[(i + 1) % p.outer.length]; return [q, { x: (q.x + n.x) / 2, z: (q.z + n.z) / 2 }]; }));
+  const nearStop = (r) => STOPS.some(([, x, z]) => pts.some((q) => Math.hypot(q.x - x, q.z - z) <= r));
+  const nearTrack = (r) => GEO.tramTracks.some((t) => {
+    for (let i = 0; i + 3 < t.length; i += 2) {
+      const ax = t[i], az = t[i + 1], dx = t[i + 2] - ax, dz = t[i + 3] - az;
+      if (pts.some((q) => { const k = Math.max(0, Math.min(1, ((q.x - ax) * dx + (q.z - az) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(q.x - ax - dx * k, q.z - az - dz * k) <= r; })) return true;
+    }
+    return false;
+  });
+  return m2 <= 15 ? nearStop(12) || nearTrack(4.2) : nearStop(8) && nearTrack(3);
+}
+const SHELTERS = ALL.filter(isTramShelter);
+console.log('[kiosks]', SHELTERS.length, 'tram stop shelters left out:', SHELTERS.map((b) => `${b.cx},${b.cz}`).join(' '));
+const SHELTER = new Set(SHELTERS);
+
+const CLEAR = ALL.filter((b) => !SHELTER.has(b) && !b.polygons.some((p) => polygonFreewayClearance(p.outer, 1.5) < b.height + 0.5));
 const T0 = performance.now();
 export const REAL_BUILDINGS = resolveOverlaps(CLEAR);
 let walls = separateWalls(REAL_BUILDINGS);
