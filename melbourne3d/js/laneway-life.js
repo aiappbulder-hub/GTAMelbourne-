@@ -108,17 +108,32 @@ export function createLanewayLife({ scene, cm, cameraSystem, trafficSystem, miss
     if (puff) m.positionNode = positionLocal.add(normalLocal.mul(Z.x.mul(puff)));
     return m;
   }
-  function hat(a, look) {
-    const g = new THREE.Group(), m = (hex) => new THREE.MeshStandardMaterial({ color: hex, roughness: 0.9, side: THREE.DoubleSide });
-    const add = (geo, mat, y, z = 0) => { const o = new THREE.Mesh(geo, mat); o.position.set(0, y, z); g.add(o); };
-    if (look.hat === 'hood') add(new THREE.SphereGeometry(0.126, 16, 10, Math.PI * 0.86, Math.PI * 1.28, 0, Math.PI * 0.8).scale(1, 1.1, 1.12), m(look.coat), 0.07, -0.01);
+  function hat(look) {
+    const hex = look.hat === 'hood' ? look.coat : look.hatC, parts = [];
+    const add = (geo, y, z = 0) => parts.push(geo.translate(0, y, z));
+    if (look.hat === 'hood') add(new THREE.SphereGeometry(0.126, 16, 10, Math.PI * 0.86, Math.PI * 1.28, 0, Math.PI * 0.8).scale(1, 1.1, 1.12), 0.07, -0.01);
     else {
-      add(new THREE.SphereGeometry(0.108, 14, 6, 0, Math.PI * 2, 0, Math.PI * 0.5).scale(1, look.hat === 'cap' ? 0.8 : 1.15, 1.12), m(look.hatC), 0.1, 0.005);
-      if (look.hat === 'cap') add(new THREE.BoxGeometry(0.11, 0.012, 0.11), m(look.hatC), 0.105, 0.155);
+      add(new THREE.SphereGeometry(0.108, 14, 6, 0, Math.PI * 2, 0, Math.PI * 0.5).scale(1, look.hat === 'cap' ? 0.8 : 1.15, 1.12), 0.1, 0.005);
+      if (look.hat === 'cap') add(new THREE.BoxGeometry(0.11, 0.012, 0.11), 0.105, 0.155);
     }
-    return g;
+    return new THREE.Mesh(mergeGeometries(parts), new THREE.MeshStandardMaterial({ color: hex, roughness: 0.9, side: THREE.DoubleSide }));
+  }
+  // the export splits a body into many parts by bone: one mesh a material instead (a draw each)
+  const joined = new Map(); // model id | material -> geometry
+  function join(actor, id) {
+    const by = new Map();
+    actor.root.traverse((o) => { if (o.isSkinnedMesh) (by.get(o.material.name) || by.set(o.material.name, []).get(o.material.name)).push(o); });
+    for (const [name, parts] of by) {
+      if (parts.length < 2) continue;
+      const key = id + '|' + name;
+      if (!joined.has(key)) joined.set(key, mergeGeometries(parts.map((o) => o.geometry)));
+      const geo = joined.get(key); if (!geo) continue;
+      parts[0].geometry = geo;
+      for (const o of parts.slice(1)) o.removeFromParent();
+    }
   }
   function dress(actor, look) {
+    join(actor, look.id);
     actor.lw = true;
     actor.root.updateMatrixWorld(true);
     actor.root.traverse((o) => {
@@ -139,7 +154,7 @@ export function createLanewayLife({ scene, cm, cameraSystem, trafficSystem, miss
       obj.position.set(w.x, w.y + dy, w.z + dz); scene.add(obj); obj.updateMatrixWorld(true); bone.attach(obj);
     };
     g.position.set(0, 0, 0); g.rotation.set(0, 0, 0);
-    on('Bip01_Head', hat(actor, look), 0);
+    on('Bip01_Head', hat(look), 0);
     if (look.long) on('Bip01_Pelvis', new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.25, 0.55, 14, 1, true).scale(1, 1, 0.8), new THREE.MeshStandardMaterial({ color: look.coat, roughness: 0.95, side: THREE.DoubleSide })), -0.2);
     g.position.copy(was.p); g.rotation.copy(was.r);
   }
