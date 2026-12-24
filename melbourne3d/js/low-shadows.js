@@ -29,7 +29,7 @@ export function createLowShadows({ scene, sun, cm, traffic, trees = [], lamps = 
     // tree crowns (roundness 0.98) are dappled: light through the leaves
     const leaf = positionWorld.x.mul(2.9).add(positionWorld.z.mul(1.3)).sin().mul(positionWorld.z.mul(3.3).sub(positionWorld.x.mul(0.9)).sin());
     const crown = s.y.greaterThan(0.97).and(s.y.lessThan(0.99));
-    const dapple = crown.select(smoothstep(0.15, 0.6, leaf).mul(0.6).oneMinus(), 1);
+    const dapple = crown.select(smoothstep(0.15, 0.6, leaf).mul(0.45).oneMinus(), 1);
     return smoothstep(-0.45, 0.04, d).oneMinus().mul(s.x).mul(far).mul(dapple);
   })()), MAX);
   mesh.name = 'LowShadows'; mesh.frustumCulled = false; mesh.renderOrder = 997; mesh.count = 0;
@@ -72,7 +72,7 @@ export function createLowShadows({ scene, sun, cm, traffic, trees = [], lamps = 
     const len = h * cot, da = (ax * sx + az * sz) / (Math.hypot(ax, az) || 1), db = (bx * sx + bz * sz) / (Math.hypot(bx, bz) || 1);
     const ox = sx * len, oz = sz * len;
     if (Math.abs(da) > Math.abs(db)) { const k = da < 0 ? -1 : 1; ax += ox * k; az += oz * k; } else { const k = db < 0 ? -1 : 1; bx += ox * k; bz += oz * k; }
-    quad(x + ox / 2, y, z + oz / 2, ax * 1.08, ay, az * 1.08, bx * 1.08, by, bz * 1.08, 0.68 * strength, 0.45);
+    quad(x + ox / 2, y, z + oz / 2, ax * 1.08, ay, az * 1.08, bx * 1.08, by, bz * 1.08, 0.74 * strength, 0.45);
   }
 
   // trees, tram poles and lamp posts in a coarse grid, so a refresh looks only at the cells round the player
@@ -88,18 +88,18 @@ export function createLowShadows({ scene, sun, cm, traffic, trees = [], lamps = 
   let poleMesh = null, sunKey = '';
   function statics(px, pz) {
     n = 0;
+    if (!poleMesh && (poleMesh = scene.getObjectByName('TramPoles'))) { // (read before js/low-cull.js splits it)
+      const e = poleMesh.instanceMatrix.array;
+      for (let i = 0; i < poleMesh.count; i++) add('poles', e[i * 16 + 12], e[i * 16 + 14]);
+    }
     if (strength > 0) {
-      if (!poleMesh && (poleMesh = scene.getObjectByName('TramPoles'))) {
-        const e = poleMesh.instanceMatrix.array;
-        for (let i = 0; i < poleMesh.count; i++) add('poles', e[i * 16 + 12], e[i * 16 + 14]);
-      }
       const r = Math.ceil(STATIC_R / CELL), ci = Math.floor(px / CELL), cj = Math.floor(pz / CELL);
       for (let i = ci - r; i <= ci + r; i++) for (let j = cj - r; j <= cj + r; j++) {
         for (const p of grid.get(cellKey(i, j)) || []) {
           if (Math.abs(p.x - px) > STATIC_R || Math.abs(p.z - pz) > STATIC_R || p.rec?.down) continue;
           if (p.kind === 'trees') {
             streak(p, 0, 3.6 * cot + 0.3, 0.45, 0.5 * strength, 0.6, 'a');
-            streak(p, 5.2 * cot - 2.6, 5.2 + 1.4 * cot, 5.4, 0.55 * strength, 0.98, 'b'); // the crown
+            streak(p, 5.2 * cot - 2.6, 5.2 + 1.4 * cot, 5.4, 0.66 * strength, 0.98, 'b'); // the crown
           } else streak(p, 0, 8 * cot + 0.3, 0.34, 0.5 * strength, 0.5, 'a');
         }
       }
