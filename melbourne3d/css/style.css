@@ -182,7 +182,7 @@ body::after {
   pointer-events: none;
 }
 
-/* Full-screen art (assets/ui/loading.webp). The gradient above shows until it arrives; the scrim keeps the text readable */
+/* Full-screen art (assets/ui/loading*.webp, picked in index.html). The gradient above shows until it arrives; the scrim keeps the text readable */
 .loader-art {
   position: absolute;
   inset: 0;
@@ -257,9 +257,9 @@ body::after {
   font-variant-numeric: tabular-nums;
 }
 
-/* Upright phones see a narrow slice: keep the man, the car and the nearest towers in it */
+/* Upright phones see a narrow slice: keep each picture's subject in it */
 @media (orientation: portrait) {
-  .loader-art { object-position: 27% 50%; }
+  .loader-art { object-position: var(--art-at, 27%) 50%; }
   .loader { right: 28px; left: 28px; width: auto; }
 }
 
