@@ -1217,6 +1217,8 @@ async function initApp() {
   window.__city.events = cityEvents;
   const pedBrains = IS_MELBOURNE ? (await import('./ped-brains.js')).createPedBrains({ trafficSystem, controllerManager, gameplay, wanted, lightingSystem }) : null;
   window.__city.pedBrains = pedBrains;
+  const laneway = IS_MELBOURNE && gameplay ? (await import('./laneway-life.js')).createLanewayLife({ scene, cm: controllerManager, cameraSystem, trafficSystem, missions: missionSystem, gameplay, wanted }) : null;
+  if (laneway) { gameplay.laneway = laneway; window.__city.laneway = laneway; }
   // a chat the player stands close to: its line shows as an overheard toast (only with the Voices/chatter option on)
   if (cityEvents) trafficSystem.setOverheardListener((line) => { if (settings.get('voices')) cityEvents.overhear(line); });
   markInit('events');
@@ -1767,9 +1769,11 @@ async function initApp() {
     if (cameraSystem.initialized) {
       controllerManager.cameraYaw = Math.atan2(cameraSystem.currentLookAt.x - cameraSystem.currentPos.x, cameraSystem.currentLookAt.z - cameraSystem.currentPos.z);
     }
+    window.__city.laneway?.preUpdate();
     autoDrive?.preUpdate(dt);
     controllerManager.update(dt, elapsed, cameraSystem.initialized ? cameraSystem.currentPos : null);
     autoDrive?.postUpdate(dt);
+    window.__city.laneway?.postUpdate();
     // on foot, nobody walks through a car, a bus or a tram: pushed out of its footprint
     if (IS_MELBOURNE && controllerManager.activeMode === 'person' && !interiors?.inside && !casino?.inside && !penthouse?.inside) {
       const pp = controllerManager.entities.person.position;
@@ -1812,6 +1816,7 @@ async function initApp() {
     rideshare?.update(dt);
     autoDrive?.applyCamera(dt); // (js/auto-drive.js: the film cameras of a drive to the waypoint)
     missionSystem?.applyCamera(dt); // a job's cut scene takes the camera
+    window.__city.laneway?.applyCamera();
     gameplay?.streetTalkCamera?.(dt); // and so does a chat on the street (js/street-talk.js)
     doorScene?.applyCamera();
     bustScene?.applyCamera();
@@ -1866,6 +1871,7 @@ async function initApp() {
     stashes?.update(dt);
     musicBowl.update(dt, { night: lightingSystem.uNightFactor.value });
     concourse?.update(dt, cameraSystem.camera.position);
+    window.__city.laneway?.update(dt, cameraSystem.camera.position);
     youngJackson.update(dt, { cam: cameraSystem.camera.position, night: lightingSystem.uNightFactor.value, onFoot: controllerManager.activeMode === 'person', pos: controllerManager.entities.person?.position });
     mapSystem.update();
     helipad?.update(dt);

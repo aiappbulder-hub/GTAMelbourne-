@@ -13,7 +13,8 @@ import { blockAt } from './city-config.js';
 
 const STEP = 2; // metres between path points
 // "Step on it" (mission drives): [normal, fast] for cornering, braking, the street's speed and the car's own pull
-const FAST = { latG: 2, brake: 1.8, cruise: 2.2, boost: 2, shot: 0.55 };
+// and, in traffic: how soon it pulls out (s), how quickly it moves across (m/s), how fast it goes by (m/s)
+const FAST = { latG: 2.6, brake: 2.2, cruise: 2.6, boost: 2.8, shot: 0.55, wait: 0.25, slew: 5.5, pass: 24, walk: 2 };
 const LAT_G = 4.2, BRAKE = 4.5; // m/s2: how hard it corners and slows
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -291,24 +292,25 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
     const v = Math.max(0, c.speed);
     const here = ahead(offWant, 60);
     // held up by something slow: round it if there's room, else wait
-    waitT = here.gap < 14 + v && here.v < 6 ? waitT + dt : Math.max(0, waitT - dt);
+    waitT = here.gap < 14 + v * (fast ? 1.8 : 1) && here.v < (fast ? Math.max(6, path[at].v - 4) : 6) ? waitT + dt : Math.max(0, waitT - dt);
     passT -= dt;
     const walkers = crossing(36);
-    if (waitT > 2.5 && passT <= 0 && walkers === Infinity) {
+    if (waitT > (fast ? FAST.wait : 2.5) && passT <= 0 && walkers === Infinity) {
       for (const o of [3.2, -2.8, 6]) {
         if (Math.abs(o - offWant) < 1) continue;
         let ok = ahead(o, 50).gap > here.gap + 14;
         for (let i = 2; ok && i < 16; i += 2) { const s = spot(at + i, o), e = spot(at + i, o + Math.sign(o) * 1.2); if (solidAt(s.x, s.z) || blockAt(s.x, s.z) || blockAt(e.x, e.z)) ok = false; }
-        if (ok) { offWant = o; passT = 5; waitT = 0; break; }
+        if (ok) { offWant = o; passT = fast ? 1.6 : 5; waitT = 0; break; }
       }
-      if (passT <= 0) passT = 0.5;
+      if (passT <= 0) passT = fast ? 0.2 : 0.5;
     } else if (offWant && passT <= 0 && ahead(0, 40).gap > 34) offWant = 0;
-    off += clamp(offWant - off, -2.6 * dt, 2.6 * dt);
+    const slew = fast ? FAST.slew : 2.6;
+    off += clamp(offWant - off, -slew * dt, slew * dt);
 
     let want = path[Math.min(path.length - 1, at + 1)].v;
     if (here.gap < 1e3) want = Math.min(want, Math.max(0, here.v) + Math.sqrt(2 * BRAKE * (fast ? FAST.brake : 1) * Math.max(0, here.gap - 3.5)));
-    if (walkers < Infinity) want = Math.min(want, Math.abs(off) > 1.5 ? Math.sqrt(2 * BRAKE * Math.max(0, walkers - 9)) : 4 + Math.max(0, walkers - 10) * 0.35); // (people crossing: slow, and never past the cars waiting for them)
-    if (Math.abs(off) > 1.5) want = Math.min(want, 9);
+    if (walkers < Infinity) want = Math.min(want, Math.abs(off) > 1.5 ? Math.sqrt(2 * BRAKE * Math.max(0, walkers - 9)) : (fast ? 4 * FAST.walk : 4) + Math.max(0, walkers - 10) * 0.35 * (fast ? FAST.walk : 1)); // (people crossing: slow, and never past the cars waiting for them)
+    if (Math.abs(off) > 1.5) want = Math.min(want, fast ? FAST.pass : 9);
     // steering: at a point ahead on the path (pure pursuit)
     const L = clamp(3.5 + v * 0.55, 5, 16), s = spot(at + Math.round(L / STEP), off);
     const a = wrap(Math.atan2(s.x - c.position.x, s.z - c.position.z) - c.heading);
