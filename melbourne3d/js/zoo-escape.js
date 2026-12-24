@@ -2,7 +2,11 @@
 // side story (the format is at the top of js/missions.js), with one kind of step of its own:
 //   step.roo: { route, speed, hits, flee, label }   the kangaroo is loose along ROO_ROUTES[route] (js/kangaroo-rampage.js): it
 //     boxes and kicks whoever it reaches, jumps on cars (they burn after a few) and goes for the player on foot. `hits` darts end
-//     the step: it bolts along ROO_ROUTES[flee], or, without a flee, goes to sleep. Kirra hands over the zoo's tranquilliser rifle (js/weapons.js 'dart'); nothing else stops him.
+//     the step: it bolts along ROO_ROUTES[flee], or, without a flee, goes to sleep.
+//   step.roo: { chase: true, route, speed }   followed by road in the ranger's ute: the step ends when it has stopped at the
+//     route's end and the player is close; left too far behind, the chase starts again. route 'RUN' is found along the streets.
+//   step.ride: { who, car }   `who` walks to the passenger door and gets in; the step ends once the player is at the wheel.
+// Kirra hands over the zoo's tranquilliser rifle (js/weapons.js 'dart'); nothing else stops him.
 //   step.rooStay: true   it stays where it is (asleep) while people talk
 import { ZOO_PLACES } from './zoo-plan.js';
 
@@ -16,6 +20,7 @@ export const ROO_ROUTES = {
   ELIZABETH, // from the market down to the Mall
   MALL: [[-222, -232], [-150, -233], [-80, -233], [-6, -232], [0, -200], [1, -110], [1, 0], [1, 116], [2, 190]], // through the Mall, then Swanston St
   STATION: [[4, 212], [8, 240], [9, 262], [13, 290], [14, 312], [14, 330]], // Flinders St Station, on to the bridge
+  BRIDGE: [[14, 330], [13, 290], [9, 262]], // back off the bridge, for the last stand
   FLEE_MALL: [[-229, -232], [-180, -233], [-60, -233], [0, -225], [1, -60]],
   FLEE_STATION: [[2, 200], [7, 236], [13, 290], [14, 340]]
 };
@@ -26,46 +31,36 @@ export const ROO_CHOICE_INFO = {
 };
 export const ZOO_JOBS = [{
   id: 'Z1', act: 'Side story', name: 'Big Kev', open: true, giver: K, crew: 'Melbourne Zoo', start: { place: 'ZOO_GATE' }, reward: 2500,
-  begin: { card: ['BIG KEV', 'Melbourne Zoo · Parkville'], quick: true, car: { id: 'comodo', place: 'ZOO_CAR', heading: 2.6 } },
-  call: [K, "Hi, it's Kirra from Melbourne Zoo. Do you own a car, and are you scared of kangaroos? Main gate. Hurry."],
+  begin: { card: ['BIG KEV', 'Melbourne Zoo · Parkville'], quick: true, car: { id: 'strainger', place: 'ZOO_CAR', heading: 2.6 } },
+  call: [K, "Hi, it's Kirra, ranger at Melbourne Zoo. Can you drive a ute, and are you scared of kangaroos? Main gate. Hurry."],
   cut: [[K, 'Thank God. Big Kev is out. Ninety kilos, red, and he is in a mood.', 'talk_nervous'],
     ['You', 'Kev is a kangaroo.'],
-    [K, 'Kev is a problem. A kid called him a big rabbit. He stared at that kid for an hour. Then he kicked a hole in the fence.', 'talk_angry'],
-    ['You', 'Can he do that?'],
-    [K, 'He can do that to a car. He is heading for the city and he is hitting everybody he meets.', 'talk_nervous'],
-    [K, 'Take the dart rifle. It is loaded. It takes a few. The first one just makes him angrier.'],
-    ['You', 'What do I do if he comes at me?'],
-    [K, 'When he rears back, move. If he hugs you, that is not a hug.']],
+    [K, 'Kev is a problem. A kid called him a big rabbit. Then he went through the fence. Not over. Through.', 'talk_angry'],
+    ['You', 'And what do I do?'],
+    [K, 'You drive my ute. I point, I yell, and I hold the dart rifle. Come on.']],
   outro: [K, 'Free zoo for life. You, a guest, and nobody who says the word rabbit.'],
   steps: [
-    { give: 'dart', text: 'See how he got out: the broken fence on the west side, by the kangaroo yard.', at: { place: 'ROO_BREAK' }, r: 12,
-      lines: [[2, K, 'Left along the fence. Follow the screaming. That is mostly the baboons.']],
-      say: 'Kirra: "He did not go over it. He went through it. That is a choice."' },
-    { text: 'Drive south and follow the damage: Flemington Rd at Elizabeth St.', at: { place: 'ROO_UTE' }, r: 18, car: true,
-      lines: [[2, K, 'I am on your phone. Police scanner says a kangaroo has just overtaken a tram on Royal Parade.'],
-        [16, K, 'He has kicked a cyclist into a hedge. The cyclist is fine. The hedge is not.'],
-        [32, 'Little G', 'Bro. Bro. There is a kangaroo on the news and it is winning. Where are you? Do not answer that.'],
-        [48, K, 'He has had nothing to eat since lunch. That makes it worse. It makes everything worse.']] },
-    { text: 'A tradie is yelling at his ute. Get out and ask him.', at: { place: 'ROO_UTE', kerb: true }, r: 5, foot: true,
-      actors: [{ key: 'z_dz', who: 'Dazza', at: { place: 'ROO_UTE', kerb: true }, off: [1.6, 0.8], face: 'player', anim: 'talk_angry' }] },
-    { text: 'The tradie.', talk: { who: 'Dazza', at: { place: 'ROO_UTE', kerb: true }, lines: [
-      ['Dazza', 'He looked me in the eye, mate. Then he jumped on my ute. Twice. The second one was just for him.', 'talk_angry'],
-      ['You', 'Which way?'],
-      ['Dazza', 'Down Elizabeth, past the market. He has got a bread roll. It was my bread roll.'],
-      ['You', 'I will see what I can do about the roll.']] } },
-    { text: 'Get to Queen Victoria Market: Elizabeth St at Therry St.', at: { place: 'ELIZ_THERRY' }, r: 26, car: true,
-      lines: [[2, K, 'Reports from the market. He is boxing people in the queue for the doughnuts.', 'talk_nervous']] },
-    { text: 'There he is! Hit Kev with a dart.', roo: { route: 'ELIZABETH', speed: 11, hits: 1, flee: 'FLEE_MALL' },
-      lines: [[1, K, 'That is him! Oh, he looks awful. He looks so angry. Shoot him!', 'talk_nervous'], [14, K, 'He is jumping on the cars. If one of them starts smoking, get away from it.'], [30, K, 'He is not running away from you. He is running at everybody else.']],
-      say: 'Kirra: "Good shot! He felt that. Now he is really, really cross."' },
-    { text: 'He has gone for the Bourke Street Mall. Follow him: Bourke St at Elizabeth St.', at: { x: -232, z: -240 }, r: 24,
-      lines: [[1, K, 'The Mall. On a shopping day. This is going to be on my performance review.']] },
-    { text: 'Two more darts. Mind the kick.', roo: { route: 'MALL', speed: 10, hits: 2, flee: 'FLEE_STATION' },
-      lines: [[1, 'Little G', 'Bro, I am outside the Myer window. A kangaroo has just punched a mime. People are clapping.'], [15, K, 'Stay off to the side. He can only kick what is in front of him.'], [32, K, 'He is wearing somebody\'s scarf. No, that is my scarf. He took my scarf.']],
-      say: 'Kirra: "Two in him! He is slowing down. He is heading for the station. He had better not get on a train."' },
-    { text: 'Finish this: Flinders Street Station, Swanston St.', at: { x: 4, z: 196 }, r: 24,
-      lines: [[1, K, 'I am nearly there. I got a lift with a tram. I told them why. They drove very fast.']] },
-    { text: 'Put Big Kev to sleep.', roo: { route: 'STATION', speed: 8, hits: 3 },
+    { text: 'Walk to Kirra\'s ute and get in to drive.', at: { place: 'ZOO_CAR' }, r: 3, ride: { who: K, car: 'strainger' },
+      lines: [[1, K, 'That is mine. The one with the dent. The other dents are also mine.']] },
+    { text: 'Chase Big Kev south. Keep up with him.', roo: { chase: true, route: 'RUN', speed: 14 },
+      lines: [[2, K, 'There he goes. South, down the parkway. Stay on him, and do not hit him, he holds grudges.', 'talk_nervous'],
+        [16, K, 'You drive like a man who has never chased a marsupial. Faster.'],
+        [34, K, 'Police scanner says a kangaroo has just overtaken a tram on Royal Parade. The tram is upset.'],
+        [55, 'Little G', 'Bro. There is a kangaroo on the news and it is winning. Are you in that ute? Do not answer that.'],
+        [80, K, 'Straight on for the Haymarket. He likes a roundabout. He has no idea how they work.']],
+      say: 'Kirra: "Haymarket. He has stopped to yell at a tradie\'s ute. Honestly, fair."' },
+    { text: 'Follow him down Elizabeth Street.', roo: { chase: true, route: 'ELIZABETH', speed: 13 },
+      lines: [[1, K, 'Down Elizabeth, past the market. He has got a bread roll. It was somebody\'s bread roll.'],
+        [14, K, 'He is jumping on cars. If one starts smoking, go round it. I am not insured for fire.']],
+      say: 'Kirra: "He is turning for the Mall. On a shopping day. This is going on my performance review."' },
+    { text: 'Left into the Bourke Street Mall. Stay with him.', roo: { chase: true, route: 'MALL', speed: 12 },
+      lines: [[2, K, 'Left! Left into the Mall. You are allowed. I have a lanyard.'],
+        [16, K, 'He is wearing somebody\'s scarf. No. That is my scarf. He took my scarf.', 'talk_angry']],
+      say: 'Kirra: "Down Swanston. He is heading for Flinders Street. He had better not get on a train."' },
+    { text: 'Follow him to Flinders Street Station.', roo: { chase: true, route: 'STATION', speed: 12 },
+      lines: [[2, K, 'Under the clocks. Everybody meets under the clocks. He has no friends, so this is new.']],
+      say: 'Kirra: "He has stopped. Out of the ute. Three darts, and step aside when he rears up."' },
+    { give: 'dart', text: 'Get out and put Big Kev to sleep.', roo: { route: 'BRIDGE', speed: 8, hits: 3 }, actors: [{ key: 'z_k', who: K, near: 'player' }],
       lines: [[1, K, 'He has stopped running. That is not good. That means he has picked you.', 'talk_nervous'], [12, K, 'Wait for the kick, step aside, then shoot.']],
       say: 'Kirra: "He is wobbling. Give him room. Down he goes. Oh, Kev."' },
     { text: 'Kirra has caught up.', rooStay: true, talk: { who: K, at: 'roo', lines: [

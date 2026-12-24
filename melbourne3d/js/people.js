@@ -1854,7 +1854,7 @@ export function createCast({ scene, controllerManager, night = null }) {
     // the hips' height above the person's feet, measured once from the seated clip, then the person set so they land on the seat
     const hips = a.hipsBone || (a.hipsBone = a.root.getObjectByName('Bip01_Pelvis') || a.root.getObjectByName('Bip01') || a.root.getObjectByName('Hips'));
     if (hips && a.hipH === undefined) { const p = hips.getWorldPosition(new THREE.Vector3()); a.group.worldToLocal(p); a.hipH = p.y; a.hipZ = p.z; }
-    a.group.position.set(0, o.seat.y - (a.hipH || 0.5), o.seat.z - (a.hipZ || 0));
+    a.group.position.set(o.seat.x || 0, o.seat.y - (a.hipH || 0.5), o.seat.z - (a.hipZ || 0));
     a.heading = 0;
     o.parent.updateMatrixWorld(true);
     a.group.updateMatrixWorld(true);

@@ -14,6 +14,7 @@ import { HOUSEMATE_JOBS, SIDE_PLACES, SIDE_ROUTES, SIDE_CHOICE_INFO, chatterPick
 import { GIRLFRIEND_JOBS, TESS_MESSAGES } from './girlfriend.js';
 import { ROO_CHOICE_INFO, ROO_PLACES, ROO_ROUTES, ZOO_JOBS } from './zoo-escape.js';
 import { createRampage } from './kangaroo-rampage.js';
+import { createGps } from './gps.js';
 import { createMessages } from './messages.js';
 import { createPhone } from './phone.js';
 import { createLittleGCalls, driveBar } from './little-g-calls.js';
@@ -951,8 +952,59 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     }
     if (m.rooId !== undefined && m.si <= m.rooId) rooFlat = 0;
     m.rooId = m.si; rooHits = 0; rooAt = -99;
-    roo.start({ pts: ROO_ROUTES[r.route], speed: r.speed });
-    gameplay?.equip?.('dart');
+    let pts = r.route === 'RUN' ? runRoute() : ROO_ROUTES[r.route];
+    if (roo.active && r.route !== 'RUN') { // on from where he is, not set down again
+      const q = roo.position, far = pts.findIndex(([x, z], i) => i && Math.hypot(x - q.x, z - q.z) < Math.hypot(x - pts[i - 1][0], z - pts[i - 1][1]));
+      pts = [[q.x, q.z], ...pts.slice(Math.max(0, far))];
+    }
+    roo.start({ pts, speed: r.speed, ...(r.chase ? { ease: 220 } : {}) });
+    if (!r.chase) gameplay?.equip?.('dart');
+  }
+  /** The first leg of the chase: along the streets from the zoo to the top of Elizabeth Street, 30 m ahead of the ute */
+  function runRoute() {
+    const from = resolve({ place: 'ZOO_CAR' }), gps = mapSystem?.gps || (mapSystem ? (mapSystem.gps = createGps()) : createGps());
+    const pts = gps.route(from.x, from.z, ...ROO_ROUTES.ELIZABETH[0])?.pts.map((q) => [q.x, q.z]) || [[from.x, from.z], ROO_ROUTES.ELIZABETH[0]];
+    let gone = 0;
+    while (pts.length > 2 && (gone += Math.hypot(pts[1][0] - pts[0][0], pts[1][1] - pts[0][1])) < 30) pts.shift();
+    return pts;
+  }
+  const CHASE = { lose: 150, warn: 95, hold: 9, catch: 32 };
+  /** Left behind: the chase (not the job) again from the start, back in the ute outside the zoo */
+  function retryChase(m) {
+    const first = m.def.steps.findIndex((q) => q.roo?.chase), at = resolve({ place: 'ZOO_CAR' });
+    m.blackout = true;
+    elBlack.innerHTML = '<b>HE GAVE YOU THE SLIP</b><small>Back to the start of the chase</small>';
+    elBlack.classList.add('on');
+    roo?.stop();
+    Promise.resolve(gameplay?.boardCar?.('strainger', at.x, at.z, m.def.begin.car.heading)).then(() => later(1.6, () => {
+      if (mission !== m) return;
+      elBlack.classList.remove('on'); m.blackout = false;
+      m.si = first - 1; nextStep();
+    }));
+  }
+  /** The ranger walks round to the passenger door and gets in; on once the player is at the wheel */
+  function stepRide(m, s, dt) {
+    const car = controllerManager.entities.car, inIt = gameplay?.sportsId === s.ride.car;
+    const utePos = inIt ? { x: car.position.x, z: car.position.z, h: car.heading } : (() => { const c = resolve({ place: m.def.begin.car.place }); return { x: c.x, z: c.z, h: m.def.begin.car.heading }; })();
+    const by = (out) => ({ x: utePos.x + Math.cos(utePos.h) * out, z: utePos.z - Math.sin(utePos.h) * out }); // (+: the passenger's side)
+    const door = by(1.45), seat = by(0.42);
+    const w = (m.rider ||= { ...giverSpot(m.def), sit: 0 });
+    if (!w.in) {
+      let anim = 'idle', speed = 0, heading = utePos.h - Math.PI / 2;
+      if (Math.hypot(door.x - w.x, door.z - w.z) > 0.35 && !w.sit) {
+        speed = staging.walker(w, door.x, door.z, 1.7, dt);
+        if (w.dir && speed > 0.2) heading = Math.atan2(w.dir.x, w.dir.z);
+        anim = 'walk';
+        w.walked = (w.walked || 0) + dt;
+        if (w.walked > 25) { w.x = door.x; w.z = door.z; } // (never left stuck behind something)
+      } else { w.sit += dt; anim = 'sit'; heading = utePos.h; const k = Math.min(1, Math.max(0, (w.sit - 0.3) / 0.7)); w.x = door.x + (seat.x - door.x) * k; w.z = door.z + (seat.z - door.z) * k; }
+      if (w.sit > 1.1) { w.in = true; gameplay?.setPassenger?.(STORY_CAST[s.ride.who], s.ride.car); }
+      cast?.setActor('ranger', STORY_CAST[s.ride.who], w.in ? null : { x: w.x, y: controllerManager.getGroundHeight(door.x, door.z, 'person'), z: w.z, heading, speed, ease: 7 }, anim);
+    }
+    if (inIt && !w.in) car.speed = 0; // (waits for her)
+    const obj = w.in ? s.text : inIt ? 'Kirra is getting in.' : s.text;
+    if (elObjective.textContent !== obj) elObjective.textContent = obj;
+    if (w.in && inIt) { goalMarker.visible = false; cast?.setActor('ranger', null, null); nextStep(); }
   }
   /** A shot has hit it. Only the tranquilliser's darts count, one every couple of seconds, while it is on its feet */
   let rooTold = -99;
@@ -962,7 +1014,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
       if (Math.abs(mission.stepT - rooTold) > 6) { rooTold = mission.stepT; sub('Kirra: Not with that! You will only make him angrier. Use the dart rifle: press 8.', 4); }
       return false;
     }
-    if (!r || !roo?.active || mission.stepT - rooAt < 1.6 || rooHits >= r.hits) return false;
+    if (!r || r.chase || !roo?.active || mission.stepT - rooAt < 1.6 || rooHits >= r.hits) return false;
     rooAt = mission.stepT; rooHits++;
     // (it sleeps at the third of the step's darts, or bolts when the step has had its share: js/zoo-escape.js)
     if (rooHits >= r.hits && !r.flee) { while (roo.health > 1) { if (!roo.damage(1)) roo.damage(1, true); } roo.damage(1, true); } else roo.damage(roo.health > 1 ? 1 : 0.01);
@@ -1142,6 +1194,8 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     pursuer.stop();
     leader.stop();
     roo?.stop();
+    gameplay?.setPassenger?.(null); cast?.setActor('ranger', null, null);
+    controllerManager.missionBoost = 1;
     hideWatchers();
     showActors([]);
     hideCutExtras();
@@ -1599,8 +1653,10 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     m.said = 0;
     m.clear = 0;
     m.seen = 0;
-    m.lost = 0;
+    m.lost = 0; m.warned = false;
     m.replyT = 0;
+    if (s.ride) m.rider = null;
+    if (s.roo?.chase && gameplay?.setPassenger) gameplay.setPassenger(STORY_CAST.Kirra, 'strainger');
     for (const t of targetMarkers) t.visible = false;
     if (s.lead) {
       const L = s.lead;
@@ -1963,6 +2019,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
       return;
     }
     if (mission.blackout) return;
+    controllerManager.missionBoost = api.plainDrive ? 1.3 : 1;
     if (cut || mission.si < 0) { if (!cut || cut.step) showActors([]); return; }
     const m = mission, s = m.def.steps[m.si];
     m.stepT += dt;
@@ -2094,6 +2151,23 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     if (m.replyT > 0) { m.replyT -= dt; if (m.replyT <= 0) nextStep(); return; }
     if (s.choice || s.talk) return;
     leader.update(dt);
+    if (s.ride) return stepRide(m, s, dt);
+    if (s.roo?.chase && roo?.active) {
+      const q = roo.position, d = roo.distance();
+      placeMarker(targetMarkers[0], q, 1.2);
+      if (mapSystem) mapSystem.waypoint = { x: q.x, z: q.z, name: 'Big Kev' };
+      if (d > CHASE.lose) m.lost += dt; else m.lost = Math.max(0, m.lost - dt);
+      if (d > CHASE.warn && !m.warned) { m.warned = true; const t = 'You are losing him. Foot down, or we start again.'; sub(`Kirra: ${t}`, 4); chainSay('Kirra', t); }
+      if (d < CHASE.warn * 0.6) m.warned = false;
+      elObjective.textContent = `${s.text} (${Math.round(d)} m)${m.lost > 0 ? `  LOSING HIM ${Math.ceil(CHASE.hold - m.lost)}` : d > CHASE.warn ? '  FALLING BEHIND' : ''}`;
+      if (m.lost > CHASE.hold) return retryChase(m);
+      if (roo.arrived && d < CHASE.catch) {
+        targetMarkers[0].visible = false;
+        if (s.say) { sub(s.say, 5); const sm = /^([\w ]+): "(.*)"$/.exec(s.say); if (sm) voices?.sayText(sm[2], { subtitle: false, who: sm[1] }); }
+        return nextStep();
+      }
+      return;
+    }
     if (s.roo && roo?.active) {
       const q = roo.position, left = s.roo.hits - rooHits;
       if (mapSystem) mapSystem.waypoint = { x: q.x, z: q.z, name: 'Big Kev' };
@@ -2249,6 +2323,11 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     /** The kangaroo on the loose, for the guns (js/gameplay.js trace) and for checks */
     get beast() { return roo?.active && mission?.def.steps[mission.si]?.roo ? { rayHit: roo.rayHit, hit: rooHit } : null; },
     get roo() { return roo; },
+    /** A drive to a place with nothing to chase, tail, fight, hide from or beat the clock at */
+    get plainDrive() {
+      const s = mission && mission.si >= 0 ? mission.def.steps[mission.si] : null;
+      return !!(s && s.at && !s.foot && !s.lead && !s.roo && !s.ride && !s.evade && !s.watch && !s.targets && !s.inside && !s.time && !s.talk && !s.choice && !(mission.timer > 0));
+    },
     get beastBody() { return roo?.active ? roo.kangaroo.group : null; },
     get rooState() { return { hits: rooHits, flat: rooFlat }; },
     carBoxes() { return [pursuer.box(), leader.box()].filter(Boolean); },
