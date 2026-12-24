@@ -1985,7 +1985,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
       const t = targetMarkers.filter((q) => q.visible).sort((a, b) => Math.hypot(a.position.x - p.x, a.position.z - p.z) - Math.hypot(b.position.x - p.x, b.position.z - p.z))[0];
       point(t.position, '#ff2a2a');
     } else if (mission && rooArrow.visible && !onScreen(roo.position)) point(roo.position, '#ff2a2a');
-    } else if (!mission && startMarker.visible) point(startMarker.position, '#ff3d9a');
+    else if (!mission && startMarker.visible) point(startMarker.position, '#ff3d9a');
     else point(null);
 
     if (chainJob) {
