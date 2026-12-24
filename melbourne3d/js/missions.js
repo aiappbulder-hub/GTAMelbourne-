@@ -810,7 +810,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     elSkipJob.classList.toggle('sure', skipSure > 0);
   }
   const elCall = el('gm-call');
-  elCall.addEventListener('click', () => { callUp = 0; elCall.classList.remove('on'); });
+  elCall.addEventListener('click', () => elCall.classList.remove('on'));
   const elChoice = el('gm-choice');
   elChoice.hidden = true;
   const elChosen = el('gm-chosen');
@@ -1338,7 +1338,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     // its subtitle goes
     voices?.stopStory();
     subT = 0; elSub.textContent = '';
-    elCall.classList.remove('on'); callUp = 0;
+    elCall.classList.remove('on'); phone.cancel(); talking = 0; afterCall = '';
     renderCut();
   }
   // who does what on the current line: the speaker in their mood, the listener listening (a nod on the last line)
