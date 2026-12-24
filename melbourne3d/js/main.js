@@ -12,7 +12,7 @@ import { createZooAnimals } from './zoo-animals.js';
 import { createSurroundings, createOutskirts } from './outskirts.js';
 import { IS_MELBOURNE } from './city.js';
 import { initVehiclePicker } from './vehicle-picker.js';
-import { Q, QUALITY, LITE, QUALITY_SOURCE, GPU_NAME, QUALITY_LEVELS, setQuality, MANUAL_QUALITY, LOW_FPS, DISTRESS_FPS, DISTRESS_SECS, reloadLowered, takeLoweredNotice, IS_SAFARI_IOS, IS_MOBILE, SHARPER, setSharper, lowerTier, reloadWithAutoQuality, applyTierLive, rememberAutoQuality } from './quality.js';
+import { Q, QUALITY, LITE, QUALITY_SOURCE, GPU_NAME, QUALITY_LEVELS, setQuality, MANUAL_QUALITY, LOW_FPS, DISTRESS_FPS, DISTRESS_SECS, reloadLowered, takeLoweredNotice, IS_SAFARI_IOS, IS_MOBILE, SHARPER, setSharper, lowerTier, reloadWithAutoQuality, applyTierLive, rememberAutoQuality, POTATO } from './quality.js';
 import { buildCityBlocks } from './buildings.js';
 import { buildStreetDetails } from './street-details.js';
 import { createTrafficSystem, createHighwayTraffic } from './traffic.js';
@@ -467,7 +467,8 @@ async function initApp() {
   {
     const label = document.getElementById('quality-label');
     const names = { low: 'GFX Low', medium: 'GFX Med', high: 'GFX High' };
-    if (label) label.textContent = names[QUALITY];
+    const picked = POTATO ? 'potato' : QUALITY;
+    if (label) label.textContent = POTATO ? 'GFX Potato' : names[QUALITY];
     const note = document.getElementById('quality-note');
     if (note) note.textContent = GPU_NAME ? `Graphics card: ${GPU_NAME}` : '';
     const sharperBtn = document.getElementById('btn-sharper');
@@ -479,10 +480,10 @@ async function initApp() {
     }
     for (const b of document.querySelectorAll('[data-quality]')) {
       const level = b.dataset.quality;
-      b.classList.toggle('active', level === QUALITY);
-      b.setAttribute('aria-pressed', String(level === QUALITY));
+      b.classList.toggle('active', level === picked);
+      b.setAttribute('aria-pressed', String(level === picked));
       b.addEventListener('click', () => {
-        if (level === QUALITY) { closePopovers(); return; }
+        if (level === picked) { closePopovers(); return; }
         setQuality(level);
       });
     }
@@ -610,6 +611,23 @@ async function initApp() {
     qToast('Running slow \u2014 effects turned down');
   };
   { const n = takeLoweredNotice(); if (n) setTimeout(() => qToast(n), 9000); }
+  // On Low and still under 20 fps for 15 s: point at Potato once ever (never switched by itself)
+  let hintClock = 0, hintSlow = 0, hintDone = POTATO;
+  try { hintDone = hintDone || !!localStorage.getItem('gta-melbourne-potato-hint'); } catch { /* storage unavailable */ }
+  const potatoHintFrame = (rawDt) => {
+    if (hintDone || curTier !== 'low' || !warmedUp || rawDt <= 0 || rawDt > 5 || document.hidden) return;
+    if ((hintClock += rawDt) < 8) return; // (the first seconds are still loading things)
+    hintSlow = rawDt > 1 / 20 ? hintSlow + rawDt : Math.max(0, hintSlow - rawDt * 2);
+    if (hintSlow < 15) return;
+    hintDone = true;
+    try { localStorage.setItem('gta-melbourne-potato-hint', '1'); } catch { /* storage unavailable */ }
+    const hint = document.createElement('button');
+    hint.type = 'button'; hint.id = 'potato-hint';
+    hint.textContent = 'Running slow? Try GFX Potato  \u2715';
+    hint.style.cssText = 'position:fixed;left:50%;top:calc(64px + env(safe-area-inset-top));transform:translateX(-50%);z-index:120;min-height:44px;max-width:92vw;font:600 13px system-ui,sans-serif;color:#fff;background:#000d;border:1px solid #f5c518;padding:8px 14px;border-radius:8px;cursor:pointer';
+    hint.addEventListener('click', () => hint.remove());
+    document.body.appendChild(hint);
+  };
   /** Called every frame with the real frame time */
   const governorFrame = (rawDt) => {
     distressFrame(rawDt);
@@ -1754,6 +1772,7 @@ async function initApp() {
   window.__city.lowShadows = lowShadows;
   const lowCull = QUALITY === 'low' ? (await import('./low-cull.js')).createLowCull({ scene }) : null;
   window.__city.lowCull = lowCull;
+  const potato = POTATO ? (await import('./potato.js')).createPotato({ scene }) : null;
   const autoDrive = (await import('./auto-drive.js')).createAutoDrive({ cm: controllerManager, cameraSystem, mapSystem, trafficSystem, gameplay: () => gameplay, missions: () => missionSystem, teleportTo, trees: streetDetails.treeField?.sites });
   window.__city.autoDrive = autoDrive; window.__city.mapSystem = mapSystem;
 
@@ -1869,6 +1888,7 @@ async function initApp() {
     knockdown.update(dt);
     lowShadows.update(dt, cameraSystem.camera);
     lowCull?.update(dt); // (after the shadows, which read the tram poles first)
+    potato?.update(dt, cameraSystem.camera);
     lightingSystem.update(cameraSystem.currentPos);
     melbNight?.update(dt, cameraSystem.currentPos);
     streetArt?.update(cameraSystem.currentPos);
@@ -1993,6 +2013,7 @@ async function initApp() {
     // Telemetry uses wall time, not the clamped simulation step, so slow frames and high-refresh displays report
     // their actual frame rate (updates DOM every 250ms).
     governorFrame(rawDt);
+    potatoHintFrame(rawDt);
     frameTimes.push(performance.now(), rawDt * 1000);
     frameCount++;
     fpsTimer += Math.max(0, rawDt);

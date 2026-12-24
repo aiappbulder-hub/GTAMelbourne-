@@ -41,10 +41,13 @@ export const IS_SAFARI_IOS = typeof navigator !== 'undefined' && (/iPhone|iPad|i
 
 function choose() {
   const fromUrl = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('quality') : null;
+  // 'potato' is Low with everything turned further down (see POTATO below), so it runs as level 'low'
+  if (fromUrl === 'potato') return { level: 'low', source: 'url', gpu: '', potato: true };
   if (LEVELS.includes(fromUrl)) return { level: fromUrl, source: 'url', gpu: '' };
   let saved = null, auto = null;
   try { saved = localStorage.getItem(KEY); auto = localStorage.getItem(AUTO_KEY); } catch { /* storage unavailable */ }
   // A manual pick (the Graphics menu) wins and is never stepped down automatically
+  if (saved === 'potato') return { level: 'low', source: 'saved', gpu: '', potato: true };
   if (LEVELS.includes(saved)) return { level: saved, source: 'saved', gpu: '' };
   // Result of an earlier automatic step-down that needed a rebuild (so it doesn't loop on every visit)
   if (LEVELS.includes(auto)) return { level: IS_MOBILE && auto === 'high' ? 'low' : auto, source: 'auto', gpu: '', lite: auto === 'low' && detectGpu().lite };
@@ -58,6 +61,8 @@ const picked = choose();
 export const QUALITY = picked.level;
 export const QUALITY_SOURCE = picked.source;
 export const GPU_NAME = picked.gpu;
+/** Potato: the setting below Low for very old phones, only ever picked by hand. QUALITY stays 'low' */
+export const POTATO = !!picked.potato;
 /** Low-lite: the default on laptop integrated GPUs (Intel UHD / Iris Xe, AMD Vega), or ?lite with Low. Low (1 px per CSS
  *  px, no post FX, no shadows, light building shading) with a shorter view: fewer draw calls (budget ~300) and triangles. */
 export const LITE = QUALITY === 'low' && (!!picked.lite || (typeof location !== 'undefined' && new URLSearchParams(location.search).has('lite')));
@@ -119,6 +124,11 @@ function scaleFor(t) {
   return { pixelRatio: cap === 1 ? 1 : Math.min(DPR, cap), minPixelRatio: IS_MOBILE ? 0.9 : t.minPixelRatio };
 }
 { const r = scaleFor(LITE ? { ...SETTINGS[QUALITY], ...LITE_OVERRIDES } : SETTINGS[QUALITY]); Q.pixelRatio = Math.max(1, r.pixelRatio); Q.minPixelRatio = r.minPixelRatio; }
+// Potato: fewer pixels, a short view with haze over its edge, few cars and people, thin trees and street things
+if (POTATO) Object.assign(Q, { pixelRatio: 0.67, minPixelRatio: 0.55, antialias: false, viewDist: 600, cameraFar: 800, cullScale: 0.25,
+  treeDist: 0.18, treeLod: 0.25, cars: 36, buses: 2, peds: 60 });
+/** Fog density never goes under this (js/lighting.js), so the haze hides where Potato's view ends */
+export const FOG_FLOOR = POTATO ? 0.003 : 0;
 // Today's heavy extras (PBR facades and roofs, HDRI lighting, new trees and water, GTAO) are High only
 export const HEAVY_FX = QUALITY === 'high';
 
@@ -168,7 +178,7 @@ export function applyTierLive(level) {
 
 /** Save a level and reload with it */
 export function setQuality(level) {
-  if (!LEVELS.includes(level)) return;
+  if (level !== 'potato' && !LEVELS.includes(level)) return;
   try { localStorage.setItem(KEY, level); } catch { /* storage unavailable */ }
   const url = new URL(location.href);
   url.searchParams.delete('quality');

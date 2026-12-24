@@ -766,8 +766,10 @@ export function createWildlife({ scene, controllerManager: cm, cameraSystem, lig
         put(a, dt);
       }
       o.body.instanceMatrix.needsUpdate = true;
-      if (o.wl) { o.wl.instanceMatrix.needsUpdate = true; o.wr.instanceMatrix.needsUpdate = true; }
-      if (o.eyes) { o.eyes.instanceMatrix.needsUpdate = true; o.eyes.visible = st.nf > 0.3; }
+      const out = counts[o.k] > 0; // a species with none about is not drawn at all (its instances are all zero-sized)
+      o.body.visible = out;
+      if (o.wl) { o.wl.instanceMatrix.needsUpdate = true; o.wr.instanceMatrix.needsUpdate = true; o.wl.visible = o.wr.visible = out; }
+      if (o.eyes) { o.eyes.instanceMatrix.needsUpdate = true; o.eyes.visible = out && st.nf > 0.3; }
     }
   }
 
