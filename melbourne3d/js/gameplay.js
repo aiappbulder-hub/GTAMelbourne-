@@ -476,6 +476,8 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
   // a point by car c ({ x, z, h }): `along` metres forward of its middle, `out` metres out on the driver's side
   const besideCar = (c, along, out) => ({ x: c.x + Math.sin(c.h) * along - Math.cos(c.h) * out, z: c.z + Math.cos(c.h) * along + Math.sin(c.h) * out });
   let seq = null; // getting in: turning to the car, opening the door, (dragging the driver out,) sitting down
+  let passenger = null, passengerShown = false; // (setPassenger)
+  const PASSENGER_SEAT = { x: 0.42, y: 0.92, z: 0.15 };
   let driverShown = false; // the player's rig drawn at the wheel of an open car
   let stepOut = null; // getting out: climbing out of the seat
   let halted = null; // { v, s }: a car in the traffic the player is going for, braking to a stop (s m/s)
@@ -2342,6 +2344,12 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
       cast.setRider('player-car', cast.playerModel, { parent: dv.seat, seat: dv.hip, grips: dv.grips, dt, plain: true });
       driverShown = true;
     } else if (driverShown) { cast?.setRider('player-car', null, null); driverShown = false; }
+    // a mission's passenger, in the left seat
+    if (passenger && riding === 'sports' && sports.def.id === passenger.car && cm.activeMode === 'car' && sports.mesh && cast?.setRider) {
+      sports.mesh.updateMatrixWorld(true);
+      cast.setRider('passenger', passenger.id, { parent: sports.mesh, seat: PASSENGER_SEAT, dt, plain: true });
+      passengerShown = true;
+    } else if (passengerShown) { cast?.setRider('passenger', null, null); passengerShown = false; }
 
     // the speedo, while driving
     const drivingNow = cm.activeMode === 'car';
@@ -2500,6 +2508,12 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     fxCollision(ev) { if (cm.activeMode === 'car' && (ev.a === car || ev.b === car)) skyFx.collision(ev, car); },
     get topSpeedKmh() { return cm.activeMode === 'car' ? Math.round(((car.drive && car.drive.speed) || 50) * 3.6 / DISPLAY_DIV / 10) * 10 + 20 : 0; },
     summonSports, summon, cycleCar, pickCar, placeCar, leaveCarNow, showcase,
+    /** Which of the player's own cars is being driven (CUSTOM_CARS id), or null */
+    get sportsId() { return riding === 'sports' && cm.activeMode === 'car' ? sports.def.id : null; },
+    /** Someone (a person id, js/people.js) in the passenger seat of the car `car` while the player drives it; null: nobody */
+    setPassenger(id, carId = 'strainger') { passenger = id ? { id, car: carId } : null; },
+    /** Straight into the driver's seat of one of the player's cars, put at (x, z) */
+    async boardCar(id, x, z, heading) { leaveCarNow(); await placeCar(id, x, z, heading); enterSports(); },
     /** Every one of the player's parked cars as a box (sportsBox and each showcased car), for the player on foot */
     sportsBoxes() {
       const out = [];

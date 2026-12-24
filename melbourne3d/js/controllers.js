@@ -1170,7 +1170,10 @@ class ThirdPersonControllerManager {
 
   updateCar(dt) {
     // the car's handling: its own (the sports car, js/gameplay.js) or the standard set
-    const D0 = this.entities.car.drive || CAR_DRIVE;
+    const base = this.entities.car.drive || CAR_DRIVE;
+    // more pull and top speed on a mission's plain drive (js/missions.js) and on "Step on it" (js/auto-drive.js)
+    const boost = Math.max(this.missionBoost || 1, this.autoBoost || 1);
+    const D0 = boost > 1 ? { ...base, speed: base.speed * boost, acceleration: base.acceleration * boost, powerSpeed: base.powerSpeed && base.powerSpeed * boost } : base;
     // wet roads (js/vehicle-specs.js): less grip, and the brakes bite less
     const wg = wetGrip(), wb = wetBrake();
     let D = wg < 1 ? { ...D0, brake: D0.brake * wb, grip: D0.grip * wg, cornering: D0.cornering * wg } : D0;

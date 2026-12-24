@@ -14,18 +14,21 @@ import { groundIndexFor } from './ground-index.js';
 
 export const CONFIG = {
   speed: 11, // m/s along the route
+  scale: 2.3, bound: 2.2, // the star of the job: over 4 m tall, and hops high (times the natural arc)
+  // followed by road: he holds near..far metres ahead of whoever is after him, `side` metres right of the route's line
+  chase: { near: 10, far: 17, fade: 25, slowest: 0.4, quickest: 1.5, side: 3.5 },
   ease: 90, // further behind than half of this it slows; beyond 1.3x it stops and waits, raging
   corridor: 16, // never further from the route line than this
   health: 3, // darts
-  victimRange: 22, victimEvery: 1.1, chaseSpeed: 12, chaseFor: 4, carRange: 26, carEvery: 4, reach: 2.4,
-  playerRange: 7, playerDamage: 22, playerEvery: 3.2, windup: 0.5, playerReach: 2.7,
+  victimRange: 22, victimEvery: 1.1, chaseSpeed: 12, chaseFor: 4, carRange: 26, carEvery: 4, reach: 3.2,
+  playerRange: 8, playerDamage: 22, playerEvery: 3.2, windup: 0.5, playerReach: 3.4,
   stun: 1.5, sway: 2.2, scare: 22
 };
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 export function createRampage({ scene, controllerManager: cm, trafficSystem, getAudio = () => null, terrainHeight = cityTerrain, trace = null } = {}) {
-  const kangaroo = createKangaroo({ scene });
+  const kangaroo = createKangaroo({ scene, scale: CONFIG.scale, bound: CONFIG.bound });
   kangaroo.setVisible(false);
   const pos = kangaroo.pos;
   const listeners = new Map();
@@ -37,7 +40,7 @@ export function createRampage({ scene, controllerManager: cm, trafficSystem, get
   const emit = (ev, data = {}) => { for (const fn of listeners.get(ev) || []) { try { fn(data); } catch (e) { console.warn('[kangaroo]', ev, e); } } };
 
   let active = false, mode = 'off', modeT = 0, clock = 0;
-  let route = [], k = 0, v = 0, base = CONFIG.speed, ease = CONFIG.ease;
+  let route = [], k = 0, v = 0, base = CONFIG.speed, ease = CONFIG.ease, chase = false;
   let health = CONFIG.health, anger = 0.5, hits = 0, hurtAt = -99;
   let began = 0;
   let prey = null, preyAt = -99; // a car it has its eye on
@@ -194,7 +197,7 @@ export function createRampage({ scene, controllerManager: cm, trafficSystem, get
     pos.x = nx; pos.z = nz;
     return true;
   }
-  const hopAt = (speed) => { kangaroo.hop(speed); v = speed; };
+  const hopAt = (speed) => { kangaroo.hop(speed / CONFIG.scale); v = speed; }; // (the gait is in his own metres: planted feet don't slide)
   const stand = (state, o) => { v = 0; if (kangaroo.state !== state) kangaroo.setState(state, o); };
   function to(m) {
     if (m === mode) return;
@@ -310,8 +313,13 @@ export function createRampage({ scene, controllerManager: cm, trafficSystem, get
     if (mode === 'run') {
       const d = distance();
       let want = base * pace();
-      if (d > ease * 0.5) want *= clamp(1 - (d - ease * 0.5) / ease, 0.5, 1);
-      if (d > ease * 1.3) { to('wait'); return; }
+      if (chase) {
+        const c = CONFIG.chase;
+        want *= d < c.near ? c.quickest : clamp(1 - (d - c.far) / c.fade, c.slowest, 1);
+      } else {
+        if (d > ease * 0.5) want *= clamp(1 - (d - ease * 0.5) / ease, 0.5, 1);
+        if (d > ease * 1.3) { to('wait'); return; }
+      }
       v += clamp(want - v, -14 * dt, 9 * dt);
       hopAt(Math.max(3, v));
       follow(v, dt);
@@ -418,8 +426,18 @@ export function createRampage({ scene, controllerManager: cm, trafficSystem, get
 
   // --- the mission's handles ------------------------------------------------------------------------------------------------
   const toRoute = (pts) => pts.map((p) => (Array.isArray(p) ? { x: p[0], z: p[1] } : { x: p.x, z: p.z }));
-  function start({ pts, speed = CONFIG.speed, ease: e = CONFIG.ease } = {}) {
-    route = toRoute(pts);
+  /** The route moved over to his side of the road (not where that would be inside a building; the first point is where he is) */
+  function aside(pts, m) {
+    return pts.map((p, i) => {
+      if (!i) return p;
+      const a = pts[i - 1], b = pts[i + 1] || p, dx = b.x - a.x, dz = b.z - a.z, L = Math.hypot(dx, dz) || 1;
+      const x = p.x - (dz / L) * m, z = p.z + (dx / L) * m;
+      return blocked(x, z) || !clearLine(p.x, p.z, x, z) ? p : { x, z };
+    });
+  }
+  function start({ pts, speed = CONFIG.speed, ease: e = CONFIG.ease, chase: c = false } = {}) {
+    chase = c;
+    route = chase ? aside(toRoute(pts), CONFIG.chase.side) : toRoute(pts);
     if (route.length === 1) route.push({ ...route[0] });
     k = 1; base = speed; ease = e;
     health = CONFIG.health; anger = 0.5; hits = 0; v = 0; lift = 0; liftV = 0; arrivedSent = false; ragedFor = 0;
@@ -436,7 +454,7 @@ export function createRampage({ scene, controllerManager: cm, trafficSystem, get
   function goTo(pts, { speed } = {}) {
     if (!active || mode === 'asleep' || mode === 'sway') return;
     route = [{ x: pos.x, z: pos.z }, ...toRoute(pts)];
-    k = 1; arrivedSent = false; victim = null;
+    k = 1; arrivedSent = false; victim = null; chase = false;
     if (speed) base = speed;
     to('run');
   }
@@ -474,8 +492,8 @@ export function createRampage({ scene, controllerManager: cm, trafficSystem, get
       kangaroo.bones[from].getWorldPosition(_a); kangaroo.bones[to2].getWorldPosition(_b);
       if (from === 'head') { _b.y += 0.04; _a.y -= 0.02; }
       const d2 = ray.distanceSqToSegment(_a, _b, _on, _seg);
-      if (d2 > r * r) continue;
-      const t = _on.distanceTo(_o) - Math.sqrt(r * r - d2);
+      if (d2 > (r * CONFIG.scale) ** 2) continue;
+      const t = _on.distanceTo(_o) - Math.sqrt((r * CONFIG.scale) ** 2 - d2);
       if (t <= maxDist && t >= 0 && (!best || t < best.t)) best = { t, point: _o.clone().addScaledVector(_d, t) };
     }
     return best;
