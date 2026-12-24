@@ -75,6 +75,7 @@ const OUT = process.env.OUT || '/tmp', log = (...a) => console.log(new Date().to
   const found = await p.evaluate(async () => { const m = __city.missions, n = m.missions[0].steps.length; for (let i = 0; i < n; i++) { m.debugGotoStep(i); await new Promise((r) => setTimeout(r, 400)); if (m.plainDrive) return i; } return -1; });
   ok(found >= 0, `a plain drive (step ${found})`);
   await p.evaluate(() => { __city.selectMode('car'); __city.teleportTo(4, -600, 0); }); await p.waitForTimeout(2000);
+  await talkOut(); await p.evaluate((i) => { if (__city.missions.debug().step !== i) __city.missions.debugGotoStep(i); }, found); await p.waitForTimeout(1500); // (moving the player can finish the step)
   const fast = p.locator('.ad-bar .ad-btn', { hasText: 'Step on it' });
   ok(await fast.isVisible(), 'the Step on it button');
   for (const [w, h] of [[1280, 720], [844, 390], [390, 844]]) {
