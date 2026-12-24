@@ -2,7 +2,7 @@
 // a wide-brimmed bush hat on the head bone. No extra download: the textures are redrawn once on a canvas.
 import * as THREE from 'three/webgpu';
 
-const KHAKI = [0.80, 0.70, 0.50];
+const KHAKI = [0.50, 0.52, 0.32]; // (olive: a paler khaki read as bare skin)
 /** The body texture with its clothes dyed: cloth is what is darker and browner than skin (skin and the white of the shirt stay) */
 function dye(map) {
   const im = map.image, c = document.createElement('canvas');

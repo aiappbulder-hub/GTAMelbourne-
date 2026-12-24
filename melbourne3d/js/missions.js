@@ -2166,7 +2166,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     if (s.ride) return stepRide(m, s, dt);
     if (s.roo?.chase && roo?.active) {
       const q = roo.position, d = roo.distance();
-      placeMarker(targetMarkers[0], q, 1.2);
+      placeMarker(targetMarkers[0], q, 0.3); // (a thin beam: he has to be seen)
       if (mapSystem) mapSystem.waypoint = { x: q.x, z: q.z, name: 'Big Kev' };
       if (d > CHASE.lose) m.lost += dt; else m.lost = Math.max(0, m.lost - dt);
       if (d > CHASE.warn && !m.warned) { m.warned = true; const t = 'You are losing him. Foot down, or we start again.'; sub(`Kirra: ${t}`, 4); chainSay('Kirra', t); }
