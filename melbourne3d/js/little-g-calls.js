@@ -46,6 +46,7 @@ export function driveBar(def, s, metres, seconds = 0) {
 }
 
 export function createLittleGCalls({ phone, voices = null, subtitle = () => {}, random = Math.random }) {
+  voices?.loadClips?.(CLIP_DIR);
   const told = new Set();
   let rang = null, key = null, t = 0, since = APART, story = null; // story: { id, k, wait, busy, read, spent }
   const pick = () => {

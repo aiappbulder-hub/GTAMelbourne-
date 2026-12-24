@@ -42,7 +42,7 @@ const key = (text) => words(text).join(' ');
 /** A manager that does nothing: used when there is no Web Audio or no voice data, so callers need no checks */
 function silent() {
   const none = () => null;
-  return { ready: false, utterance: null, sayText: none, say: none, preload() {}, sayClip: none, stopSpeech() {}, talkLine: none, localLine: none, bustLine: none, event: none, stopStory() {}, stopAll() {}, update() {},
+  return { ready: false, utterance: null, sayText: none, say: none, preload() {}, sayClip: none, loadClips() {}, stopSpeech() {}, talkLine: none, localLine: none, bustLine: none, event: none, stopStory() {}, stopAll() {}, update() {},
     playSeconds: (l) => l?.duration || 3, volume: 0, setVolume() {}, subtitles: true, setSubtitles() {}, ambient: false, setAmbient() {}, lines: [] };
 }
 
@@ -297,12 +297,14 @@ export async function createVoiceManager({ audioSystem, cameraSystem, trafficSys
   // calls, js/little-g-calls.js). Only the takes named in the folder's index.json are fetched, so none 404s
   const indexes = new Map(); // folder → Set of names
   const stopSpeech = () => { if (typeof speechSynthesis !== 'undefined') { lastUtterance = null; speechSynthesis.cancel(); } };
+  function loadClips(dir) { // (ahead of the first line, so it isn't said in the browser's voice)
+    if (indexes.has(dir)) return;
+    indexes.set(dir, new Set());
+    fetch(new URL(`${dir}index.json`, AUDIO_URL)).then((r) => (r.ok ? r.json() : [])).then((list) => indexes.set(dir, new Set(list))).catch(() => {});
+  }
   function sayClip(path, text, opts = {}) {
     const cut = path.lastIndexOf('/') + 1, dir = path.slice(0, cut), name = path.slice(cut);
-    if (!indexes.has(dir)) {
-      indexes.set(dir, new Set());
-      fetch(new URL(`${dir}index.json`, AUDIO_URL)).then((r) => (r.ok ? r.json() : [])).then((list) => indexes.set(dir, new Set(list))).catch(() => {});
-    }
+    loadClips(dir);
     const character = characters.little_g ? 'little_g' : Object.keys(characters)[0];
     if (!indexes.get(dir).has(name) || !context()) return speak(text, opts.who, opts.onEnd);
     return say({ id: name, file: `${path}.mp3`, text, character, category: 'story', duration: 0.4 + text.split(' ').length / 2.7 }, opts);
@@ -522,7 +524,7 @@ export async function createVoiceManager({ audioSystem, cameraSystem, trafficSys
     characters,
     say,
     sayText,
-    sayClip,
+    sayClip, loadClips,
     stopSpeech,
     preload,
     talkLine,

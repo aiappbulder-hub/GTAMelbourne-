@@ -88,7 +88,7 @@
   html body.touch-enabled .race-hud, html body.touch-enabled .sr-hud { top: 70px; }
   html body.touch-enabled .gm-event, html body.touch-enabled .mu-toast { top: 120px; }
   html body.touch-enabled .gp-prompt, html body.touch-enabled .in-prompt { bottom: 82px; padding: 13px 18px; }
-  html body.touch-enabled .gm-sub { bottom: 134px; width: max-content; max-width: min(440px, 52vw); }
+  html body.touch-enabled .gm-sub { bottom: 134px; width: max-content; max-width: min(390px, 46vw); }
   html body.touch-enabled .vo-subs { bottom: 186px; width: min(440px, 52vw); }
   html body.touch-enabled.cinematic .vo-subs { bottom: calc(11vh + 70px); width: min(760px, calc(100vw - 32px)); }
   html body.touch-enabled .gm-area { right: 130px; bottom: 120px; font-size: 24px; }
