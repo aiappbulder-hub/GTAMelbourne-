@@ -984,7 +984,7 @@ function buildStreetDetails(scene, colliders = []) {
   // trees over them instead (trees.js MAX_DIST)
   for (const pit of [pitCurbInst, pitSoilInst, pitGrateInst]) {
     pit.computeBoundingSphere();
-    pit.userData.cullDistance = QUALITY === 'low' ? 250 : 950;
+    pit.userData.cullDistance = QUALITY === 'low' ? 110 : 950;
   }
   group.add(pitCurbInst, pitSoilInst, pitGrateInst);
 

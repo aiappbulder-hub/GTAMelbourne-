@@ -8,7 +8,7 @@ import { attribute, cameraPosition, dot, float, fract, length, mix, normalLocal,
 import { terrainHeight } from './terrain.js';
 import { SHAPES } from './council-trees.js';
 
-const NEAR = 75, BAND = 20, FAR = 430, FAR_BAND = 70, CELL = 64;
+const NEAR = 52, BAND = 20, FAR = 370, FAR_BAND = 70, CELL = 64;
 
 function rngOf(seed) {
   let a = seed >>> 0;
@@ -208,7 +208,7 @@ function buildModel(name, far, white = false) {
     }
   }
   const total = m.clumps.reduce((s, c) => s + c[3] * c[3], 0);
-  const budget = m.cards * 4.5; // near: about this many cards, shared by clump area
+  const budget = m.cards * 3.6; // near: about this many cards, shared by clump area
   for (const [x, y, z, r, sq] of m.clumps) {
     const centre = V(x, y, z);
     const normalAt = (p) => p.clone().sub(centre).normalize().add(p.clone().sub(crown).normalize()).add(V(0, 0.7, 0)).normalize();
@@ -220,14 +220,13 @@ function buildModel(name, far, white = false) {
     if (far) {
       const a = rng() * 3.14;
       for (const k of [0, 1.57]) card(centre, V(Math.cos(a + k), 0, Math.sin(a + k)).multiplyScalar(r * 1.12), V(0, r * sq * 1.12, 0), shadeAt(y));
-      card(centre, V(r, 0, 0), V(0, r * 0.15, r), shadeAt(y)); // seen from below and above
       continue;
     }
     const n = Math.max(5, Math.round((budget * r * r) / total));
     for (let i = 0; i < n; i++) {
       const u = 1 - (2 * (i + 0.5)) / n, a = i * 2.39996 + rng(), q = Math.sqrt(1 - u * u), d = 0.48 + rng() * 0.55;
       const at = V(x + Math.cos(a) * q * r * d, y + u * r * sq * d, z + Math.sin(a) * q * r * d);
-      const half = m.card * (0.36 + rng() * 0.2) * Math.min(1, r / 2 + 0.2);
+      const half = m.card * (0.4 + rng() * 0.22) * Math.min(1, r / 2 + 0.2);
       const face = V(Math.cos(a) * q, u * 0.6 + 0.25, Math.sin(a) * q).normalize();
       const right = V(-face.z, 0, face.x).normalize();
       const up = face.clone().cross(right).negate().normalize();
