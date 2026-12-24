@@ -261,7 +261,7 @@ function setupSceneCulling(scene, roots, shadow = null, extraRoots = []) {
       if (cam && cam.layers) cams.push(cam);
     }
   }
-  if (cams.length) {
+  if (cams.length && Q.shadows) { // (no stand-ins where nothing casts: they hold ~50 MB)
     const instancedBySig = new Map(); // geometry signature + face side -> { geometry, material, cells: Map(key -> [matrices]) }
     const triCells = new Map(); // face side -> Map(key -> number[] world positions)
     const proxyMaterials = new Map();

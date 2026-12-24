@@ -142,7 +142,12 @@ function collect() {
     for (const [spot, s] of Object.entries(spots)) {
       await p.evaluate((s) => __city.teleportTo(...s), s);
       await p.waitForTimeout(wait * 1000); wait = 15;
+      const cdp = await ctx.newCDPSession(p);
+      await cdp.send('HeapProfiler.collectGarbage');
+      const heap = await cdp.send('Runtime.getHeapUsage');
       const r = await p.evaluate(collect);
+      r.backingMB = Math.round(heap.backingStorageSize / 1048576);
+      console.log(`${level} ${spot}: typed arrays ${r.backingMB} MB, freed geometry ${await p.evaluate(() => __city.geometryFree?.freedMB.toFixed(0))} MB`);
       report[`${level}-${spot}`] = r;
       console.log(`${level} ${spot}: textures ${r.texMB} MB (${r.textures}), geometry ${r.geoMB} MB, JS heap ${r.heapMB} MB, images on the CPU ${r.imageMB} MB`);
       ok(r.texMB <= TARGET[level], `${level} ${spot} textures ${r.texMB} MB <= ${TARGET[level]}`);

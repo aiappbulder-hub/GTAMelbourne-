@@ -1774,6 +1774,8 @@ async function initApp() {
   window.__city.lowShadows = lowShadows;
   const lowCull = QUALITY === 'low' ? (await import('./low-cull.js')).createLowCull({ scene }) : null;
   window.__city.lowCull = lowCull;
+  const geometryFree = QUALITY === 'low' ? (await import('./free-geometry.js')).createGeometryFree({ scene, renderer }) : null;
+  window.__city.geometryFree = geometryFree;
   const potato = POTATO ? (await import('./potato.js')).createPotato({ scene }) : null;
   const autoDrive = (await import('./auto-drive.js')).createAutoDrive({ cm: controllerManager, cameraSystem, mapSystem, trafficSystem, gameplay: () => gameplay, missions: () => missionSystem, teleportTo, trees: streetDetails.treeField?.sites });
   window.__city.autoDrive = autoDrive; window.__city.mapSystem = mapSystem;
@@ -1890,6 +1892,7 @@ async function initApp() {
     knockdown.update(dt);
     lowShadows.update(dt, cameraSystem.camera);
     lowCull?.update(dt); // (after the shadows, which read the tram poles first)
+    if (warmedUp) geometryFree?.update();
     potato?.update(dt, cameraSystem.camera);
     lightingSystem.update(cameraSystem.currentPos);
     melbNight?.update(dt, cameraSystem.currentPos);
