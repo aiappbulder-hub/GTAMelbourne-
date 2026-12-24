@@ -157,6 +157,10 @@ export function createPursuer({ scene, controllerManager, traffic = () => null, 
       const along = dx * fx + dz * fz, side = Math.abs(dx * fz - dz * fx);
       if (along > 1 && along < 30 && side < 2.2) best = Math.min(best, along);
     }
+    if (!farOff()) for (const q of extraCars?.(pos.x, pos.z) || []) { // (parked cars of the player's, trams)
+      const dx = q.x - ox, dz = q.z - oz, along = dx * fx + dz * fz, side = Math.abs(dx * fz - dz * fx);
+      if (along > 1 && along < 30 && side < 2.2) best = Math.min(best, along);
+    }
     for (const o of LIVE) { // the other police cars
       if (o === me) continue;
       const dx = o.pos.x - pos.x, dz = o.pos.z - pos.z;
@@ -459,7 +463,7 @@ export function createPursuer({ scene, controllerManager, traffic = () => null, 
     /** Its footprint, for the player on foot to bump into */
     box() {
       const q = latPos();
-      return active && car && !ghost ? { key: solidKey, kind: 'police', x: q.x, z: q.z, yaw: heading, halfL: 2.3, halfW: 0.95, speed: v, mass: 1800,
+      return active && car && !ghost ? { key: solidKey, kind: 'police', x: q.x, y: car.root.position.y, z: q.z, yaw: heading, halfL: 2.3, halfW: 0.95, speed: v, mass: 1800,
         bump: (s) => { v = Math.max(0, Math.min(v, s)); }, knock } : null;
     }
   };

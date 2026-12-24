@@ -929,8 +929,11 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
   const targetMarkers = Array.from({ length: 4 }, () => makeMarker(0xff2a2a));
 
   // --- Act I machinery: watchers with view cones, the tail, story actors, choices -----------------------------------
-  const pursuer = createPursuer({ scene, controllerManager, traffic: () => traffic });
-  const leader = createLeader({ scene, controllerManager, cast });
+  // (solid to the traffic and to the player's parked cars, and it goes round what is in its way)
+  const parkedBoxes = () => gameplay?.sportsBoxes?.() || [];
+  const onRoad = (x, z) => !traffic?.network?.isRoadClear || traffic.network.isRoadClear(x, z, 0.3);
+  const pursuer = createPursuer({ scene, controllerManager, traffic: () => traffic, overtake: true, solidCars: true, roadOk: onRoad, extraCars: parkedBoxes });
+  const leader = createLeader({ scene, controllerManager, cast, traffic: () => traffic, parked: parkedBoxes });
   // the routes a job's lead can take: the ones found along the streets (js/story/routes.js) and the short ones written here
   // The kangaroo loose in the city (js/kangaroo-rampage.js), for a step with `roo` (js/zoo-escape.js): made when first wanted
   let roo = null, rooHits = 0, rooAt = -99, rooFlat = 0;
@@ -2218,7 +2221,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     get roo() { return roo; },
     get beastBody() { return roo?.active ? roo.kangaroo.group : null; },
     get rooState() { return { hits: rooHits, flat: rooFlat }; },
-    pursuerBox() { return pursuer.box() || leader.box(); },
+    carBoxes() { return [pursuer.box(), leader.box()].filter(Boolean); },
     /** For scripted checks: where the job is up to */
     debug() {
       return { mission: mission ? mission.def.name : null, step: mission ? mission.si : -1, seen: mission ? mission.seen || 0 : 0,

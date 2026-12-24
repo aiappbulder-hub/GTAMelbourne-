@@ -2502,9 +2502,12 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     /** Every one of the player's parked cars as a box (sportsBox and each showcased car), for the player on foot */
     sportsBoxes() {
       const out = [];
-      if (riding !== 'sports' && sports.mesh && sports.mesh.visible && sports.mesh.parent) out.push({ x: sports.x, z: sports.z, yaw: sports.heading, halfL: 2.3, halfW: 0.95 });
-      for (const s of shownCars) if (s.root?.parent) out.push({ x: s.x, z: s.z, yaw: s.heading, halfL: 2.4, halfW: 0.98 });
-      if (taxiClone && taxiClone.visible && taxiClone.parent) out.push({ x: taxiClone.position.x, z: taxiClone.position.z, yaw: taxiClone.rotation.y, halfL: 2.25, halfW: 0.92 });
+      // (key, y, mass...: solid to cars too, js/vehicle-solids.js, and the traffic goes round them)
+      const box = (key, x, y, z, yaw, halfL, halfW) => out.push({ key, kind: 'parked', x, y, z, yaw, halfL, halfW, speed: 0, mass: 1600, still: true });
+      if (riding !== 'sports' && sports.mesh && sports.mesh.visible && sports.mesh.parent) box(sports, sports.x, sports.y, sports.z, sports.heading, 2.3, 0.95);
+      for (const s of shownCars) if (s.root?.parent) box(s, s.x, s.y, s.z, s.heading, 2.4, 0.98);
+      if (taxiClone && taxiClone.visible && taxiClone.parent) box(taxiClone, taxiClone.position.x, taxiClone.position.y, taxiClone.position.z, taxiClone.rotation.y, 2.25, 0.92);
+      else if (cm.activeMode !== 'car' && !taxiClone && carMesh.visible) box(carMesh, car.position.x, car.position.y, car.position.z, car.heading, 2.25, 0.92); // (the taxi itself, left standing)
       return out;
     },
     /** The body root drawn for the car being driven (js/car-damage.js hangs its panels on it); null for a car taken from the traffic */

@@ -1364,7 +1364,7 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
     };
     for (const o of vehicles) if (o !== v && o.edge && !o.driven && hits(o, o.half, o.halfWidth)) return false;
     for (const o of standing) if (o !== box && hits(o, o.halfL, o.halfW)) return false;
-    for (const o of externals) if (hits(o, o.halfL, o.halfW)) return false;
+    for (const o of externals) if (o !== box && !(box && o.key && o.key === box.key) && hits(o, o.halfL, o.halfW)) return false;
     return !(player.active && hits({ x: player.x, z: player.z, yaw: 0 }, player.halfL, player.halfW));
   }
   function goRound(v, dt) {
@@ -2552,6 +2552,9 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
     pedSocialDebug: pedestrianSystem.debug,
     nearestCar,
     setExternals,
+    get externals() { return externals; },
+    /** A mission car forces its way through a jam: car v is shoved aside at (vx, vz) m/s and left standing there */
+    barge(v, vx, vz, spin = 0.6) { if (v.bus || v.driven) return false; if (v.edge) comeLoose(v); v.vx = vx; v.vz = vz; v.yawVel = spin; v.impactTime = 0.5; return true; },
     /** Blocks round the player (one car and one pedestrian to each): { carBlocks, pedBlocks } */
     density,
     takeCar,

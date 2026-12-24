@@ -1153,8 +1153,8 @@ async function initApp() {
     if (tramSystem) solids.addProvider((x, z, r, out) => { for (const f of tramSystem.footprints(x, z, r)) out.push(f); });
     if (trainSystem) solids.addProvider((x, z, r, out) => { for (const f of trainSystem.footprints(x, z, r)) out.push(f); });
     solids.addProvider((x, z, r, out) => {
-      const tail = missionSystem?.pursuerBox?.();
-      if (tail) out.push(tail);
+      if (missionSystem?.carBoxes) out.push(...missionSystem.carBoxes());
+      if (gameplay?.sportsBoxes) out.push(...gameplay.sportsBoxes()); // (the player's own cars left standing: a job's car at the kerb)
       if (wanted) for (const bx of wanted.boxes()) if (bx.key) out.push(bx);
       const rb = window.__city.rival?.box(); if (rb) out.push(rb);
     });
@@ -1738,7 +1738,7 @@ async function initApp() {
   const pooledLights = []; let nextLightScan = 0; // unlit lamps leave the clustered lighting (see the loop)
 
   // Auto drive to the waypoint with film cameras, or skip the drive
-  const autoDrive = (await import('./auto-drive.js')).createAutoDrive({ cm: controllerManager, cameraSystem, mapSystem, trafficSystem, tramSystem, gameplay: () => gameplay, missions: () => missionSystem, teleportTo, trees: streetDetails.treeField?.sites });
+  const autoDrive = (await import('./auto-drive.js')).createAutoDrive({ cm: controllerManager, cameraSystem, mapSystem, trafficSystem, gameplay: () => gameplay, missions: () => missionSystem, teleportTo, trees: streetDetails.treeField?.sites });
   window.__city.autoDrive = autoDrive; window.__city.mapSystem = mapSystem;
 
   if (elFps) elFps.textContent = '60';
@@ -1777,8 +1777,7 @@ async function initApp() {
       }
       if (race) boxes.push(...race.boxes());
       if (streetRace) boxes.push(...streetRace.boxes());
-      const tail = missionSystem?.pursuerBox?.();
-      if (tail) boxes.push(tail);
+      if (missionSystem?.carBoxes) boxes.push(...missionSystem.carBoxes());
       if (wanted) boxes.push(...wanted.boxes());
       { const rb = rival?.box(); if (rb) boxes.push(rb); }
       // a sports car of the player's own, parked
@@ -1832,8 +1831,8 @@ async function initApp() {
       const f = controllerManager.getActiveEntity().position;
       const ext = tramSystem.footprints(f.x, f.z, 500);
       if (trainSystem) ext.push(...trainSystem.footprints(f.x, f.z, 500), ...trainSystem.crossingBoxes(f.x, f.z, 500)); // (level crossings: traffic waits for a train)
-      const tail = missionSystem?.pursuerBox?.(); // (and behind police and mission cars, which the knocked traffic can't pass through)
-      if (tail) ext.push(tail);
+      if (missionSystem?.carBoxes) ext.push(...missionSystem.carBoxes()); // (and behind police and mission cars, which the knocked traffic can't pass through)
+      if (gameplay?.sportsBoxes) ext.push(...gameplay.sportsBoxes()); // (the player's cars left standing: it goes round them)
       if (wanted) for (const bx of wanted.boxes()) if (bx.key) ext.push(bx);
       { const rb = rival?.box(); if (rb) ext.push(rb); }
       if (streetRace?.racing) ext.push(...streetRace.boxes()); // (street racers: the traffic stops for them)

@@ -50,7 +50,7 @@ body.touch-enabled.auto-film .gm-sub { bottom: calc(7vh + 74px); }
 }
 `;
 
-export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, tramSystem = null, gameplay = () => null, missions = () => null, teleportTo, trees = null }) {
+export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, gameplay = () => null, missions = () => null, teleportTo, trees = null }) {
   const style = document.createElement('style'); style.textContent = CSS; document.head.append(style);
   const mk = (tag, cls, parent = document.body, text = '') => { const e = document.createElement(tag); e.className = cls; if (text) e.textContent = text; parent.append(e); return e; };
   const button = (parent, text, fn, main = false) => {
@@ -210,7 +210,7 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, tr
         if (Math.hypot(o.vx, o.vz) < 6) for (const f of [0.7, 1.5]) add(q.x + o.vx * f, q.z + o.vz * f, 0.4, 0, 0);
       } else walked.set(q, { x: q.x, z: q.z, vx: 0, vz: 0 });
     }
-    if (tramSystem) for (const f of tramSystem.footprints(px, pz, 60)) add(f.x, f.z, f.halfL, f.yaw, f.speed || 0);
+    for (const f of trafficSystem.externals || []) add(f.x, f.z, f.halfL, f.yaw, f.speed || 0);
   }
   // somebody on foot on the road ahead, anywhere across it (the cars that stopped are letting them over)
   function crossing(reach) {
