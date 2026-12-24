@@ -83,9 +83,10 @@ export function createKangarooPlayer({ scene, controllerManager: cm, cameraSyste
 .roo-darts{left:50%;top:64px;transform:translateX(-50%);background:rgba(10,12,16,.7);padding:5px 12px;border-radius:999px;letter-spacing:.08em}
 .roo-sub{left:50%;bottom:22px;transform:translateX(-50%);width:max-content;max-width:min(560px,52vw);text-align:center;text-shadow:0 1px 3px #000,0 0 8px #000}
 .roo-btn{pointer-events:auto;border:2px solid rgba(255,255,255,.7);background:rgba(10,12,16,.65);touch-action:none;cursor:pointer}
-.roo-back{left:50%;transform:translateX(-50%);top:98px;white-space:nowrap;padding:8px 14px;border-radius:999px}
+.roo-back{right:14px;top:118px;white-space:nowrap;padding:8px 14px;border-radius:999px}
 .roo-kick{right:22px;bottom:108px;width:74px;height:74px;border-radius:50%;display:none}
 body.touch-enabled .roo-kick{display:block}
+.roo-btn[hidden]{display:none!important}
 .roo-fade{inset:0;background:#000;opacity:0;transition:opacity .9s;z-index:60}
 @media (orientation:portrait){body.touch-enabled .roo-kick{bottom:210px}.roo-sub{bottom:300px;max-width:86vw}}`;
     document.head.append(css);
@@ -136,6 +137,7 @@ body.touch-enabled .roo-kick{display:block}
     build();
     if (!ui) makeUi();
     const p = person(), roo = built.roo;
+    localStorage.setItem(HINT_KEY, '1');
     active = true; phase = 'on'; t = 0; phaseT = 0; speed = 0; vy = 0; air = 0; darts = 0; kickAt = -9; fireAt = 0; rang = false;
     if (!fits(p.position.x, p.position.z, p.position.y)) { p.position.x = CONFIG.roll.x; p.position.z = CONFIG.roll.z; }
     p.airborne = false; p.speed = 0; p.ghost = true; p.move = null;

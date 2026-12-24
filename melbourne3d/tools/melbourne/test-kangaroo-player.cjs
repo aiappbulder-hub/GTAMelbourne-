@@ -96,6 +96,7 @@ const OUT = process.env.OUT || '/tmp', log = (...a) => console.log(new Date().to
   await p.evaluate(() => { for (let i = 0; i < 5; i++) __city.rooPlayer.dartHit(); });
   ok(await until(() => __city.rooPlayer.phase === 'asleep'), 'five darts: asleep'); await frames(30); await shot('7-asleep');
   ok(await until(() => !__city.rooPlayer.active && __city.rooPlayer.phase === 'off', null, 240000), 'wakes');
+  ok(await p.evaluate(() => [...document.querySelectorAll('.roo-btn,.roo-darts')].every((e) => !e.getClientRects().length)), 'its buttons are gone');
   await frames(20); await shot('9-wake');
   const end = await R(), after = await book();
   ok(Math.hypot(end.x - 118, end.z - 268) < 8 && await p.evaluate(() => { const q = __city.controllerManager.entities.person; return q.mesh.visible && !__city.rooPlayer.blocked(q.position.x, q.position.z); }), `on the grass as yourself (${end.x.toFixed(0)}, ${end.z.toFixed(0)})`);
