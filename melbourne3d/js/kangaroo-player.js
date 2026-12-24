@@ -334,6 +334,7 @@ body.touch-enabled .roo-kick{display:block}
     for (const r of rangers) {
       r.car.update(dt);
       if (!r.car.root) continue;
+      if (r.car.people) r.car.people.visible = !r.out; // (got out: not also still sitting in the cab)
       const q = r.car.position, d = Math.hypot(P.x - q.x, P.z - q.z);
       if (!r.out && d < 25 && r.car.speed < 4) { r.out = true; r.car.park(); }
       else if (r.out && d > 45) { r.out = false; r.muzzle = null; r.car.release(); cast?.setGunman(r.key, r.id, null); }
