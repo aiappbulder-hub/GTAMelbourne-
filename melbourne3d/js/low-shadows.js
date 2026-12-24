@@ -25,8 +25,8 @@ export function createLowShadows({ scene, sun, cm, traffic, trees = [], lamps = 
     const q = abs(uv().mul(2).sub(1)).sub(s.y.oneMinus());
     const d = length(max(q, 0)).add(min(max(q.x, q.y), 0)).sub(s.y);
     // fades out with distance, where the list ends
-    const far = smoothstep(105, 70, length(positionWorld.sub(THREE.TSL.cameraPosition).xz));
-    return smoothstep(0.04, -0.5, d).mul(s.x).mul(far);
+    const far = smoothstep(70, 105, length(positionWorld.sub(THREE.TSL.cameraPosition).xz)).oneMinus();
+    return smoothstep(-0.5, 0.04, d).oneMinus().mul(s.x).mul(far);
   })()), MAX);
   mesh.name = 'LowShadows'; mesh.frustumCulled = false; mesh.renderOrder = 997; mesh.count = 0;
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -171,5 +171,5 @@ export function createLowShadows({ scene, sun, cm, traffic, trees = [], lamps = 
     mesh.instanceMatrix.clearUpdateRanges(); mesh.instanceMatrix.addUpdateRange(0, n * 16); mesh.instanceMatrix.needsUpdate = true;
     data.clearUpdateRanges(); data.addUpdateRange(0, n * 2); data.needsUpdate = true;
   }
-  return { update, mesh, walls };
+  return { update, mesh, walls, debug: () => ({ n, nStatic, strength, cot, sx, sz, sun: sun.intensity, on: !sun.castShadow, trees: trees.length, poles: poles.length, lamps: lamps.length, walls: wallGeo.drawRange.count }) };
 }
