@@ -310,5 +310,11 @@ export function createLanewayLife({ scene, cm, cameraSystem, trafficSystem, miss
     veil.style.display = off.style.display = high > 0 ? 'block' : 'none';
     veil.style.opacity = high > 0 ? strength().toFixed(2) : 0;
   }
-  return { update, preUpdate, postUpdate, applyCamera, offer, interact, near, lanes: LANES, active, solid, fit, get high() { return Math.max(0, high); } };
+  // what the lanes add to a frame (tools/melbourne/test-laneways.cjs)
+  function cost() {
+    let tris = 0, draws = 0;
+    for (const l of active.values()) for (const root of [l.group, ...l.actors.map((a) => cast?.actor(a.key)?.group)]) if (root?.visible) root.traverse((o) => { if (o.isMesh && o.visible) { tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; draws++; } });
+    return { tris: Math.round(tris), draws };
+  }
+  return { cost, update, preUpdate, postUpdate, applyCamera, offer, interact, near, lanes: LANES, active, solid, fit, get high() { return Math.max(0, high); } };
 }

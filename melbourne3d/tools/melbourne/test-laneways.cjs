@@ -85,9 +85,10 @@ const PICS = process.env.PICS;
   const moved = await p.evaluate(([i, was]) => { const l = __city.laneway.active.get(i); return l ? l.actors.map((a, k) => (a.gone ? 99 : Math.hypot(a.x - was[k][0], a.z - was[k][1]))) : [99]; }, [L, before]);
   ok(moved.every((m) => m > 2), `they run from gunfire (${moved.map((m) => m.toFixed(0))} m)`);
   // cost near a lane
-  const cost = await p.evaluate(() => { let tris = 0, draws = 0; for (const l of __city.laneway.active.values()) l.group.traverse((o) => { if (o.isMesh && o.visible && o.count !== 0) { const n = (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; tris += n * (o.count ?? 1); draws++; } }); return { tris, draws }; });
+  await tp(1500, 1500); await wait(() => __city.laneway.active.size === 0); await toDealer(); await p.waitForTimeout(8000);
+  const cost = await p.evaluate(() => __city.laneway.cost());
   log('cost', JSON.stringify(cost));
-  ok(cost.tris <= 40000 && cost.draws <= 12, 'within the Low budget');
+  ok(cost.tris > 15000 && cost.tris <= 40000 && cost.draws <= 12, 'within the Low budget');
   ok(!errs.length, `no page errors ${errs.slice(0, 3).join(' | ')}`);
   await b.close();
 })().catch((e) => { log('FAIL', e.message.slice(0, 300)); process.exit(1); });
