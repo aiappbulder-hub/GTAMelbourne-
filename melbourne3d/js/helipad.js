@@ -1,4 +1,4 @@
-// The Melbourne heliport: a floating pad on the Yarra's north bank, just west of the Spencer Street Bridge by Batman Park
+// The Melbourne heliport: a floating pad on the Yarra's north bank, just east of the Spencer Street Bridge
 // (the river bend opposite Crown's Southbank promenade), reached over a short gangway from the quay.
 //
 //  - The pad: a pontoon 15 m square, a white ring and "H" on dark concrete, a yellow-and-black edge, flotation drums
@@ -19,7 +19,7 @@ const GANGWAY_HALF = 1.3;
 const BOARD_REACH = 9; // metres from the helicopter's middle, on foot, to climb in
 const LAND_Y = 1.5; // the helicopter is landed at or below this height above the pad / ground
 const LAND_SPEED = 6; // and slower than this (m/s)
-const WEST_OF_BRIDGE_X = -1196; // the pad's middle: the Spencer Street Bridge's deck is at x -1170 .. -1137
+const PAD_X = -1112; // the pad's middle, east of the Spencer Street Bridge (its deck is at x -1170 .. -1137)
 
 // Where the north bank is along x: the first water going south from the quay (z increases southwards)
 function bankZ(x) {
@@ -30,8 +30,8 @@ function bankZ(x) {
 export function createHelipad({ scene, controllerManager: cm, mapSystem = null, selectMode = null }) {
   // --- Where: the highest bank z over the pad's width, so the pad stands wholly on the water, with a 4 m gap to the quay
   let bank = -Infinity;
-  for (let x = WEST_OF_BRIDGE_X - PAD_HALF; x <= WEST_OF_BRIDGE_X + PAD_HALF; x += 1) bank = Math.max(bank, bankZ(x));
-  const cx = WEST_OF_BRIDGE_X;
+  for (let x = PAD_X - PAD_HALF; x <= PAD_X + PAD_HALF; x += 1) bank = Math.max(bank, bankZ(x));
+  const cx = PAD_X;
   const cz = bank + 4 + PAD_HALF; // pad's middle
   const quayZ = bankZ(cx); // the quay's edge at the gangway
   const group = new THREE.Group();

@@ -12,6 +12,8 @@ import { polygonContains } from './building-collision.js';
 import { blockAt } from './city-config.js';
 
 const STEP = 2; // metres between path points
+// "Step on it" (mission drives): [normal, fast] for cornering, braking, the street's speed and the car's own pull
+const FAST = { latG: 2, brake: 1.8, cruise: 2.2, boost: 2, shot: 0.55 };
 const LAT_G = 4.2, BRAKE = 4.5; // m/s2: how hard it corners and slows
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -62,7 +64,9 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
   const bar = mk('div', 'ad-bar'); bar.hidden = true;
   const bDrive = button(bar, 'Auto drive', () => (on ? stop('You have the wheel.') : start()), true);
   const bCam = button(bar, 'Normal camera', () => { film = !film; shot = null; if (!film) endFilm(); });
+  const bFast = button(bar, 'Step on it', () => stepOnIt(!(on && fast)));
   const bSkip = button(bar, 'Skip drive', () => skip());
+  let fast = false;
 
   let on = false, film = true, token = 0;
   let path = null; // [{ x, z, v, h }]
@@ -75,7 +79,7 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
   const busy = () => !!missions()?.busy || cls.contains('cinematic') || cls.contains('cutscene') || cls.contains('in-room');
   const say = (s, secs = 2.5) => missions()?.sub?.(s, secs);
   const step = () => missions()?.step || null;
-  const canSkip = () => !!wp() && !busy() && !step()?.lead && !step()?.targets;
+  const canSkip = () => !!wp() && !busy() && !step()?.lead && !step()?.targets && !step()?.roo?.chase && !step()?.ride;
   const fade = (fn) => { const my = ++token; fadeEl.classList.add('on'); setTimeout(async () => { try { if (my === token) await fn(); } finally { setTimeout(() => fadeEl.classList.remove('on'), 120); } }, 320); };
 
   // ---------------------------------------------------------------- the way there
@@ -137,16 +141,30 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
       const a = Q[Math.max(0, i - 3)], b = Q[Math.min(Q.length - 1, i + 3)], turn = Math.abs(wrap(b.h - a.h)) / (6 * STEP);
       const s = i % 10 ? null : gps.snap(P[i].x, P[i].z);
       Q[i].cruise = s ? (s.link.w >= 13 ? 23 : s.link.w >= 9 ? 18 : 14) : Q[i - 1]?.cruise || 16;
-      Q[i].v = clamp(Math.sqrt(LAT_G / Math.max(turn, 1e-4)), 5, Q[i].cruise);
+      Q[i].v = clamp(Math.sqrt(LAT_G * (fast ? FAST.latG : 1) / Math.max(turn, 1e-4)), 5, Q[i].cruise * (fast ? FAST.cruise : 1));
     }
     Q[Q.length - 1].v = 3;
-    for (let i = Q.length - 2; i >= 0; i--) Q[i].v = Math.min(Q[i].v, Math.sqrt(Q[i + 1].v ** 2 + 2 * BRAKE * STEP));
+    for (let i = Q.length - 2; i >= 0; i--) Q[i].v = Math.min(Q[i].v, Math.sqrt(Q[i + 1].v ** 2 + 2 * BRAKE * (fast ? FAST.brake : 1) * STEP));
     return Q;
   }
 
   // ---------------------------------------------------------------- start, stop, skip
-  function start() {
+  // a mission's plain drive: a place to get to with nothing to chase, tail, fight or beat the clock at
+  const plainDrive = () => !!missions()?.plainDrive;
+  function stepOnIt(v) {
+    if (!v) { fast = false; cm.autoBoost = 1; replan(); return; }
+    if (!plainDrive()) return;
+    fast = true;
+    if (on) replan(); else if (!start(true)) fast = false;
+  }
+  function replan() {
+    if (!on) return;
+    const c = car(), p = plan(c.position.x, c.position.z);
+    if (p) { path = p; at = 0; off = offWant = 0; finalLeg = false; shot = null; }
+  }
+  function start(quick = false) {
     if (on || busy()) return false;
+    fast = quick === true;
     const w = wp();
     if (!w) { say('Click a spot on the map first, then Auto drive.'); return false; }
     const e = cm.getActiveEntity();
@@ -159,14 +177,14 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
       if (!inCar) { gameplay()?.beforeMode?.('car'); if (cm.activeMode !== 'car') cm.setMode('car'); }
       if (!inCar || far) teleportTo(p[0].x, p[0].z, p[Math.min(3, p.length - 1)].h);
       path = p; key = keyOf(wp()); at = 0; off = offWant = 0; stuck = waitT = passT = held = t = 0; finalLeg = false; on = true; shot = null; lastShot = '';
-      say('Auto drive. Steer at any time to take over.', 3);
+      say(fast ? 'Stepping on it. Steer at any time to take over.' : 'Auto drive. Steer at any time to take over.', 3);
     };
     if (!inCar || far) fade(go); else go();
     return true;
   }
   function stop(why = '') {
     if (!on) return;
-    on = false; path = null; token++;
+    on = false; path = null; token++; fast = false; cm.autoBoost = 1;
     fadeEl.classList.remove('on');
     release(); endFilm();
     if (why) say(why);
@@ -257,6 +275,8 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
     let bd = 1e9, bi = at;
     for (let i = at; i < Math.min(path.length, at + 30); i++) { const d = Math.hypot(path[i].x - c.position.x, path[i].z - c.position.z); if (d < bd) { bd = d; bi = i; } }
     at = bi;
+    if (fast && !plainDrive()) { stepOnIt(false); return; }
+    cm.autoBoost = fast ? FAST.boost : 1;
     const left = (path.length - 1 - at) * STEP, w = wp(), toGo = Math.hypot(w.x - c.position.x, w.z - c.position.z);
     if ((left < 5 || (finalLeg && toGo < 4)) && Math.abs(c.speed) < 3.4) {
       // the marker is off the street (a yard, a wharf): on to it if it's a place for the car
@@ -286,7 +306,7 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
     off += clamp(offWant - off, -2.6 * dt, 2.6 * dt);
 
     let want = path[Math.min(path.length - 1, at + 1)].v;
-    if (here.gap < 1e3) want = Math.min(want, Math.max(0, here.v) + Math.sqrt(2 * BRAKE * Math.max(0, here.gap - 3.5)));
+    if (here.gap < 1e3) want = Math.min(want, Math.max(0, here.v) + Math.sqrt(2 * BRAKE * (fast ? FAST.brake : 1) * Math.max(0, here.gap - 3.5)));
     if (walkers < Infinity) want = Math.min(want, Math.abs(off) > 1.5 ? Math.sqrt(2 * BRAKE * Math.max(0, walkers - 9)) : 4 + Math.max(0, walkers - 10) * 0.35); // (people crossing: slow, and never past the cars waiting for them)
     if (Math.abs(off) > 1.5) want = Math.min(want, 9);
     // steering: at a point ahead on the path (pure pursuit)
@@ -295,7 +315,7 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
     if (Math.abs(a) > 0.7) want = Math.min(want, 6);
     const steer = clamp(a * (2.4 - Math.min(1.2, v * 0.05)) - (c.angularVel || 0) * 0.12, -1, 1);
     const err = want - v;
-    const gas = want < 0.3 ? 0 : clamp(err * 0.35 + 0.12, 0, 0.8), brake = err < -0.6 ? clamp(-err * 0.22, 0.05, 1) : want < 0.3 && v > 0.2 ? 0.4 : 0;
+    const gas = want < 0.3 ? 0 : clamp(err * 0.35 + 0.12, 0, fast ? 1 : 0.8), brake = err < -0.6 ? clamp(-err * 0.22, 0.05, 1) : want < 0.3 && v > 0.2 ? 0.4 : 0;
     const K = cm.keys;
     K.left = steer > 0.01 ? steer : false; K.right = steer < -0.01 ? -steer : false;
     K.forward = brake ? false : gas || false; K.backward = brake || false;
@@ -409,7 +429,7 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
     frame(R, shot.k, goalE, goalL);
     shot.bad = clear(goalE) ? 0 : shot.bad + dt;
     const past = shot.fixed && (shot.fixed.distanceTo(c.position) > 42 && shot.k > 2.5);
-    if (shot.k > R.secs || shot.bad > (shot.fixed ? 0.8 : 0.25) || past) { shot = null; head = c.heading; pick(); R = RIGS[shot.name]; frame(R, 0, goalE, goalL); eye.copy(goalE); look.copy(goalL); } else if (cut) { eye.copy(goalE); look.copy(goalL); } else {
+    if (shot.k > R.secs * (fast ? FAST.shot : 1) || shot.bad > (shot.fixed ? 0.8 : 0.25) || past) { shot = null; head = c.heading; pick(); R = RIGS[shot.name]; frame(R, 0, goalE, goalL); eye.copy(goalE); look.copy(goalL); } else if (cut) { eye.copy(goalE); look.copy(goalL); } else {
       // relative to the car the shot is held; only the swing and the bumps are eased
       look.lerp(goalL, 1 - Math.exp(-14 * dt)); eye.lerp(goalE, 1); eye.y = goalE.y;
     }
@@ -425,12 +445,14 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
   function paint() {
     { const q = wp(), e0 = cm.getActiveEntity(); if (q?.custom && !on && Math.hypot(q.x - e0.position.x, q.z - e0.position.z) < 14) mapSystem.waypoint = q.back || null; }
     const w = wp(), e = cm.getActiveEntity(), d = w ? Math.hypot(w.x - e.position.x, w.z - e.position.z) : 0;
-    const show = on || (!!w && d > 45 && !busy() && !step()?.lead && cm.activeMode !== 'helicopter');
-    const s = `${show}|${on}|${film}|${canSkip()}`;
+    const show = on || (!!w && d > 45 && !busy() && !step()?.lead && !step()?.roo?.chase && cm.activeMode !== 'helicopter');
+    const s = `${show}|${on}|${film}|${canSkip()}|${fast}|${plainDrive()}`;
     if (s === painted) return;
     painted = s;
     bar.hidden = !show; bDrive.textContent = on ? 'Stop' : 'Auto drive'; bDrive.classList.toggle('main', !on);
-    bCam.hidden = !on; bCam.textContent = film ? 'Normal camera' : 'Film cameras'; bSkip.hidden = !canSkip();
+    bFast.hidden = !plainDrive(); bFast.textContent = on && fast ? 'Ease off' : 'Step on it';
+    bCam.hidden = !on || plainDrive(); // (mission drives: three buttons at most; the film stays on)
+    if (bCam.hidden && !film) film = true; bCam.textContent = film ? 'Normal camera' : 'Film cameras'; bSkip.hidden = !canSkip();
   }
   // on the full map: what to do about the waypoint just set
   const wrapEl = document.getElementById('fullmap-modal'), card = wrapEl ? mk('div', 'ad-map', wrapEl) : null;
@@ -450,6 +472,6 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
   document.addEventListener('click', (e) => { if (e.target.closest?.('.gm-pointer')) { e.stopPropagation(); if (!on) start(); } }, true);
   window.addEventListener('keydown', (e) => { if (e.code === 'Escape' && on) stop('You have the wheel.'); });
 
-  return { start, stop, skip, preUpdate, postUpdate, applyCamera, get on() { return on; }, get shot() { return shot?.name || null; }, get left() { return path ? (path.length - at) * STEP : 0; },
+  return { start, stop, skip, preUpdate, postUpdate, applyCamera, get on() { return on; }, get fast() { return on && fast; }, get shot() { return shot?.name || null; }, get left() { return path ? (path.length - at) * STEP : 0; },
     debug: () => ({ at, off, offWant, stuck, waitT, want: path?.[at]?.v, n: path?.length }), setShot(n) { const i = ORDER.indexOf(n); if (i >= 0) { next = i; shot = null; } } };
 }
