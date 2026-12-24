@@ -101,7 +101,7 @@ export function createLowCull({ scene }) {
   const masks = new WeakMap();
   function pool() {
     pooled = [];
-    scene.traverse((o) => { if (o.isInstancedMesh) { if (!masks.has(o) && o.layers.mask) masks.set(o, o.layers.mask); if (masks.has(o)) pooled.push(o); } });
+    scene.traverse((o) => { if (o.isInstancedMesh) pooled.push(o); });
   }
   let poolTimer = 0;
 
@@ -111,7 +111,10 @@ export function createLowCull({ scene }) {
     update(dt) {
       if (left > 0 && (timer -= dt) <= 0) { timer = 3; left--; tidy(); }
       if ((poolTimer -= dt) <= 0) { poolTimer = 3; pool(); }
-      for (const o of pooled) o.layers.mask = o.count > 0 ? masks.get(o) : 0;
+      for (const o of pooled) { // (only undoes what it hid itself: js/potato.js uses the masks too)
+        if (o.count === 0) { if (o.layers.mask) { masks.set(o, o.layers.mask); o.layers.mask = 0; } }
+        else if (masks.has(o)) { o.layers.mask = masks.get(o); masks.delete(o); }
+      }
     },
     tidy
   };

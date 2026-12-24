@@ -128,7 +128,7 @@ function scaleFor(t) {
 if (POTATO) Object.assign(Q, { pixelRatio: 0.67, minPixelRatio: 0.55, antialias: false, viewDist: 600, cameraFar: 800, cullScale: 0.25,
   treeDist: 0.18, treeLod: 0.25, cars: 36, buses: 2, peds: 60 });
 /** Fog density never goes under this (js/lighting.js), so the haze hides where Potato's view ends */
-export const FOG_FLOOR = POTATO ? 0.0024 : 0;
+export const FOG_FLOOR = POTATO ? 0.003 : 0;
 // Today's heavy extras (PBR facades and roofs, HDRI lighting, new trees and water, GTAO) are High only
 export const HEAVY_FX = QUALITY === 'high';
 
