@@ -991,20 +991,28 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     const w = (m.rider ||= { ...giverSpot(m.def), sit: 0 });
     if (!w.in) {
       let anim = 'idle', speed = 0, heading = utePos.h - Math.PI / 2;
-      if (Math.hypot(door.x - w.x, door.z - w.z) > 0.35 && !w.sit) {
+      const left = Math.hypot(door.x - w.x, door.z - w.z);
+      // (close enough, stood still against the ute, or too long about it: in she gets)
+      if (left > 0.9 && !w.sit && (w.still || 0) < 1.5 && (w.walked || 0) < 12) {
         speed = staging.walker(w, door.x, door.z, 1.7, dt);
         if (w.dir && speed > 0.2) heading = Math.atan2(w.dir.x, w.dir.z);
         anim = 'walk';
         w.walked = (w.walked || 0) + dt;
-        if (w.walked > 25) { w.x = door.x; w.z = door.z; } // (never left stuck behind something)
-      } else { w.sit += dt; anim = 'sit'; heading = utePos.h; const k = Math.min(1, Math.max(0, (w.sit - 0.3) / 0.7)); w.x = door.x + (seat.x - door.x) * k; w.z = door.z + (seat.z - door.z) * k; }
+        w.still = speed < 0.2 && w.walked > 1 ? (w.still || 0) + dt : 0;
+      } else {
+        w.from ||= left > 1.6 ? door : { x: w.x, z: w.z }; // (stuck far off: straight to the door first)
+        w.sit += dt; anim = 'sit'; heading = utePos.h;
+        const k = Math.min(1, Math.max(0, (w.sit - 0.3) / 0.7));
+        w.x = w.from.x + (seat.x - w.from.x) * k; w.z = w.from.z + (seat.z - w.from.z) * k;
+      }
       if (w.sit > 1.1) { w.in = true; gameplay?.setPassenger?.(STORY_CAST[s.ride.who], s.ride.car); }
       cast?.setActor('ranger', STORY_CAST[s.ride.who], w.in ? null : { x: w.x, y: controllerManager.getGroundHeight(door.x, door.z, 'person'), z: w.z, heading, speed, ease: 7 }, anim);
     }
     if (inIt && !w.in) car.speed = 0; // (waits for her)
+    goalMarker.visible = false;
     const obj = w.in ? s.text : inIt ? 'Kirra is getting in.' : s.text;
     if (elObjective.textContent !== obj) elObjective.textContent = obj;
-    if (w.in && inIt) { goalMarker.visible = false; cast?.setActor('ranger', null, null); nextStep(); }
+    if (w.in && inIt) { cast?.setActor('ranger', null, null); nextStep(); }
   }
   /** A shot has hit it. Only the tranquilliser's darts count, one every couple of seconds, while it is on its feet */
   let rooTold = -99;

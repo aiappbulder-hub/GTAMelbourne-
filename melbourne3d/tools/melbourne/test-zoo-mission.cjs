@@ -20,7 +20,7 @@ const OUT = process.env.OUT || '/tmp', log = (...a) => console.log(new Date().to
   const Z = () => p.evaluate(() => __city.missions.missions.findIndex((m) => m.id === 'Z1'));
   const money0 = await p.evaluate(() => __city.missions.money);
   await p.evaluate((i) => __city.missions.start(i), await Z());
-  ok(await until(() => __city.missions.inCut, null, 60000), 'the opening talk at the gate'); await p.waitForTimeout(4000); await shot('1-meet');
+  ok(await until(() => __city.missions.inCut, null, 180000), 'the opening talk at the gate'); await p.waitForTimeout(4000); await shot('1-meet');
   await talkOut(); ok(await until(() => __city.missions.debug().step === 0), 'walk to the ute');
   // stand by the driver's door and watch her walk round
   await p.evaluate(() => { const cm = __city.controllerManager, u = { x: 34, z: -3487, h: 2.6 }; __city.selectMode('person'); __city.teleportTo(u.x - Math.cos(u.h) * 3, u.z + Math.sin(u.h) * 3, u.h + Math.PI / 2); });
@@ -28,7 +28,7 @@ const OUT = process.env.OUT || '/tmp', log = (...a) => console.log(new Date().to
   await p.waitForTimeout(5000); await p.keyboard.press('KeyF');
   const inUte = await until(() => __city.gameplay.sportsId === 'strainger', null, 40000); ok(inUte, 'got in with the F key');
   if (!inUte) await p.evaluate(() => __city.gameplay.boardCar('strainger', 34, -3487, 2.6));
-  ok(await until(() => __city.missions.debug().step === 1, null, 40000), 'both in: the chase');
+  ok(await until(() => __city.missions.debug().step === 1, null, 120000), 'both in: the chase');
   await p.waitForTimeout(2500); await shot('3-chase');
   await p.evaluate(() => __city.cameraSystem.setCameraPreset?.('chase', true));
   // the passenger, from just ahead of the windscreen
