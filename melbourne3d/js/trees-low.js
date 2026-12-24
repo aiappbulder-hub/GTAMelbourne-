@@ -22,7 +22,7 @@ function rngOf(seed) {
 }
 
 // 4 x 2 tiles of 128 px: 0 broad leaves, 1 drooping needles, 2 hanging gum leaves, 3 blossom dots, 4 palm frond,
-// 5 dense leaves, 6 solid with blotches (bark)
+// 5 dense leaves, 6 solid with blotches (mottled bark), 7 nearly plain (other bark)
 function createAtlas() {
   const T = 128, W = T * 4, H = T * 2;
   const canvas = document.createElement('canvas');
@@ -53,8 +53,9 @@ function createAtlas() {
   g.restore();
   g.fillStyle = 'rgb(235,235,235)'; g.fillRect(2 * T, T, T, T);
   g.save(); g.beginPath(); g.rect(2 * T, T, T, T); g.clip();
-  for (let i = 0; i < 55; i++) { g.fillStyle = grey(140); g.beginPath(); g.ellipse(2 * T + rng() * T, T + rng() * T, 4 + rng() * 9, 8 + rng() * 14, 0, 0, 7); g.fill(); }
+  for (let i = 0; i < 75; i++) { g.fillStyle = grey(85); g.beginPath(); g.ellipse(2 * T + rng() * T, T + rng() * T, 4 + rng() * 9, 8 + rng() * 14, 0, 0, 7); g.fill(); }
   g.restore();
+  g.fillStyle = 'rgb(225,225,225)'; g.fillRect(3 * T, T, T, T);
 
   let data = new Uint8Array(g.getImageData(0, 0, W, H).data.buffer);
   for (let i = 0; i < data.length; i += 4) {
@@ -89,19 +90,19 @@ const ring = (n, r, y, rad, sq, jy = 0, a0 = 0) => Array.from({ length: n }, (_,
 });
 const MODELS = {
   // broad round crown on a pale mottled trunk
-  plane: { trunk: [5.5, 0.34, 0xc9c2a4], bark: true, leaf: 0x6f9440, tile: 0, cards: 20, card: 2.6, clumps: [...ring(5, 3.3, 8.6, 2.7, 0.85, 0.5), [0, 11.4, 0, 3, 0.85]] },
+  plane: { trunk: [5.5, 0.38, 0xddd7b8], bark: true, leaf: 0x6f9440, tile: 0, cards: 20, card: 2.6, clumps: [...ring(5, 3.3, 8.6, 2.7, 0.85, 0.5), [0, 11.4, 0, 3, 0.85]] },
   // vase: limbs sweeping up and out, a flat-topped wide crown
   elm: { trunk: [3.2, 0.36, 0x57493a], leaf: 0x3f6a2a, tile: 0, cards: 19, card: 2.3, clumps: [...ring(6, 4.6, 10.2, 2.6, 0.65, 0.4), ...ring(2, 1.6, 11.4, 2.8, 0.65)] },
   // pale twisted leaning trunk, open clumps of grey green
-  redgum: { trunk: [6.5, 0.45, 0xbfb29a], bark: true, lean: 1.5, leaf: 0x77886a, tile: 2, cards: 22, card: 2.4, clumps: [[-3.8, 9.5, 0.8, 2.4, 0.7], [3.4, 10.8, -1.6, 2.5, 0.75], [0.6, 13.8, 1.2, 2.6, 0.75], [2.4, 8.6, 3, 1.8, 0.7], [-1.6, 12, -2.6, 2, 0.75]] },
+  redgum: { trunk: [6.5, 0.45, 0xc4b8a2], bark: true, lean: 1.2, leaf: 0x7d9179, tile: 2, cards: 28, card: 2.7, clumps: [[-2.1, 10.4, 0.4, 3, 0.75], [2.1, 10.9, -0.9, 3, 0.75], [0.2, 12.7, 0.5, 3.2, 0.75], [0.6, 10.1, 2.1, 2.6, 0.7], [-0.4, 10.8, -2.1, 2.6, 0.7]] },
   // very tall white trunk, small high crown
   lemongum: { trunk: [12, 0.3, 0xe8e4da], leaf: 0x74924e, tile: 2, cards: 22, card: 2.1, clumps: [[-1.8, 13.6, 0, 2, 0.8], [1.9, 14.8, 0.8, 2.1, 0.8], [0, 17, -0.6, 2.2, 0.85], [0.4, 12.6, -1.9, 1.5, 0.8]] },
   // huge dark dome, short buttressed trunk
-  fig: { trunk: [3.6, 0.95, 0x6f6559], leaf: 0x234a22, tile: 5, cards: 18, card: 3.4, clumps: [...ring(7, 6, 6.4, 3.3, 0.7, 0.3), ...ring(3, 3, 9.2, 3.4, 0.7, 0, 0.5), [0, 11, 0, 3.4, 0.6]] },
+  fig: { trunk: [3.2, 1.15, 0x6f6559], leaf: 0x1b3d1d, tile: 5, cards: 22, card: 3.8, clumps: [...ring(7, 7.6, 5.9, 3.8, 0.62, 0.3), ...ring(4, 3.9, 8.4, 4, 0.62, 0, 0.5), [0, 9.8, 0, 4.2, 0.55]] },
   // fine drooping brownish green
   sheoak: { trunk: [3, 0.2, 0x4d4036], leaf: 0x66704a, tile: 1, cards: 26, card: 2.1, clumps: [[0, 5.2, 0, 2.3, 1.25], [1, 7.4, 0.4, 1.8, 1.2], [-1.3, 4.3, -0.8, 1.5, 1.2]] },
   // small, rounded, golden
-  wattle: { trunk: [1.6, 0.14, 0x54463a], leaf: 0xa9a43a, tile: 3, cards: 28, card: 1.5, clumps: [[0, 3.6, 0, 2, 0.8], [1.3, 3, 0.6, 1.4, 0.8], [-1.2, 3.2, -0.7, 1.4, 0.8]] },
+  wattle: { trunk: [1.6, 0.14, 0x54463a], leaf: 0xf4d51a, tile: 3, cards: 28, card: 1.5, clumps: [[0, 3.6, 0, 2, 0.8], [1.3, 3, 0.6, 1.4, 0.8], [-1.2, 3.2, -0.7, 1.4, 0.8]] },
   palm: { trunk: [9, 0.36, 0x7a6248], bark: true, leaf: 0x5b7d32, tile: 4, fronds: 15, clumps: [] },
   broadleaf: { trunk: [2.8, 0.22, 0x5e5042], leaf: 0x557e32, tile: 0, cards: 24, card: 2.1, clumps: [[0, 5.6, 0, 2.7, 0.95], [1.4, 4.4, 0.8, 1.9, 0.9], [-1.4, 4.8, -0.9, 1.9, 0.9], [0, 7.6, 0, 1.9, 0.9]] },
   // tiered cone
@@ -123,7 +124,7 @@ function builder() {
     idx.push(i[0], i[1], i[2], i[0], i[2], i[3]);
   };
   // a tapered tube through [point, radius] rings
-  const tube = (rings, sides, hex) => {
+  const tube = (rings, sides, hex, tile) => {
     for (let k = 0; k + 1 < rings.length; k++) {
       for (let s = 0; s < sides; s++) {
         const at = (ri, j) => {
@@ -132,7 +133,7 @@ function builder() {
         };
         const [a, b, d, e] = [at(k, s), at(k, s + 1), at(k + 1, s + 1), at(k + 1, s)];
         const u0 = s / sides, u1 = (s + 1) / sides;
-        quad([a[0], e[0], d[0], b[0]], [a[1], e[1], d[1], b[1]], hex, 1, 6, [[u0, k / 3], [u0, (k + 1) / 3], [u1, (k + 1) / 3], [u1, k / 3]]);
+        quad([a[0], e[0], d[0], b[0]], [a[1], e[1], d[1], b[1]], hex, 1, tile, [[u0, k / 3], [u0, (k + 1) / 3], [u1, (k + 1) / 3], [u1, k / 3]]);
       }
     }
   };
@@ -160,7 +161,8 @@ function buildModel(name, far) {
   const trunk = far
     ? [[V(0, -0.3, 0), tr * 1.15], [top, tr * 0.7]]
     : [[V(0, -0.3, 0), tr * 1.35], [V(lean * 0.15, th * 0.35, 0), tr], [V(lean * 0.9, th * 0.7, lean * 0.1), tr * 0.85], [top, tr * 0.7]];
-  b.tube(trunk, far ? 3 : 6, tc);
+  const bark = m.bark ? 6 : 7;
+  b.tube(trunk, far ? 3 : 6, tc, bark);
 
   if (m.fronds) {
     const head = V(0, th, 0);
@@ -185,7 +187,7 @@ function buildModel(name, far) {
     for (const [x, y, z] of m.clumps.slice(0, 6)) {
       const end = V(x, y, z), from = top.clone().setY(th * 0.9);
       const mid = from.clone().lerp(end, 0.5).add(V(0, name === 'elm' ? 1 : 0.3, 0));
-      if (end.distanceTo(from) > 1) b.tube([[from, tr * 0.5], [mid, tr * 0.3], [end, tr * 0.08]], 3, tc);
+      if (end.distanceTo(from) > 1) b.tube([[from, tr * 0.5], [mid, tr * 0.3], [end, tr * 0.08]], 3, tc, bark);
     }
   }
   const total = m.clumps.reduce((s, c) => s + c[3] * c[3], 0);

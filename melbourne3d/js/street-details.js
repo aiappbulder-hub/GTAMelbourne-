@@ -929,6 +929,10 @@ function buildStreetDetails(scene, colliders = []) {
   }
   console.info(`[streetDetails] council trees ${surveyed.length}, other sites ${planted.length}`);
   sidewalkTreePositions = sidewalkTreePositions.filter((t) => treeField.sites.has(t));
+  // the surveyed footpath trees get the same pits as ours (no grates)
+  for (const t of low ? surveyed : planted) {
+    if (t.pit !== undefined && (low || treeField.sites.has(t))) sidewalkTreePositions.push({ x: t.x, z: t.z, pitRot: t.pit, grate: false });
+  }
   if (parkGreenery) {
     const pg = createParkGreenery({ trees: treePositions.filter((t) => treeField.sites.has(t)), greenery: parkGreenery });
     group.add(pg.group);
@@ -980,7 +984,7 @@ function buildStreetDetails(scene, colliders = []) {
   // trees over them instead (trees.js MAX_DIST)
   for (const pit of [pitCurbInst, pitSoilInst, pitGrateInst]) {
     pit.computeBoundingSphere();
-    pit.userData.cullDistance = 950;
+    pit.userData.cullDistance = QUALITY === 'low' ? 250 : 950;
   }
   group.add(pitCurbInst, pitSoilInst, pitGrateInst);
 
