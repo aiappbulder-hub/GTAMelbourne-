@@ -392,6 +392,8 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
   under them. Rebuild the data after a geodata change:
   `GEO_DATA=<osm data dir> node tools/melbourne/build-rail-overpasses.mjs`.
 - **Bridge lane colliders** (`tools/melbourne/probe-bridge-colliders.cjs`): puts a car body along every drivable lane of every bridge and of the freeway ways over the Yarra, lists each static collider that reaches 0.3 m or more into a lane (with its builder), and drives a car over each both ways at 60 km/h. Found and fixed: the Bolte pylons' square AABB colliders (they stand inside the inner lanes, because the data's two carriageways overlap over the median: now an oriented box, solid up to the deck's underside only), the Charles Grimes bend's railing colliders standing in the other half's lanes, a freeway pillar in Punt Rd Bridge's roadway, and freeway wedge and edge barriers lying across a neighbouring deck. Lane hit samples 266 -> 62 (the rest are gantry poles and barriers within 0.4 m of the outermost lane edge). Known: Kings Way Bridge's south end leads into a Southbank building 25 m on (the road data gap above).
+- **Soft building edges**: surveyed buildings over 9 m have rounded outside corners (`roundCorners`, `js/building-footprints.js`) and a
+  rounded light along their top edge (`softTop`, `js/tsl-materials.js`). Collision keeps the square footprint.
 - **Flinders Street Viaduct** (`js/flinders-viaduct.js`): the one rail bridge not taken from that data. It is laid out from the
   train lines themselves (`js/train-data.js`), so a deck is under every track: a ramp with brick vaults from the platforms' ends,
   two bridges side by side (four tracks and two) from Queens Bridge St to Flinders St, and a ramp down to Southern Cross.
@@ -717,7 +719,7 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
   owner's choice (`?tramstops` shows them).
 - **The street look** (`js/film-look.js`): the last curve every setting's picture goes through (it takes ACES's place in the renderer):
   muted colour, soft contrast with open shade, blacks that aren't quite black, warm lights over cool shade, light lens falloff and
-  grain. Low and Medium have 4x MSAA (not on phones), which also softens the leaf edges. `?rawlook` shows plain ACES.
+  grain. Low and Medium have 4x MSAA (on phones too, unless `?bloom` or Lite; `?noaa` turns it off there), which also softens the leaf edges. `?rawlook` shows plain ACES.
 - **Graphics quality** (`js/quality.js`): Picked by device on first run (phones, touch devices and weak GPUs start on Low, discrete GPUs on High) and stepped down a tier automatically if the frame rate stays under 40 for 3 s; GTAO, TRAA, HDRI lighting, PBR facades and roofs, the new trees and water are High only; **F3** toggles an FPS / draw-call overlay; the GFX menu in the toolbar picks High, Medium or Low (saved), or `?quality=`;
   dynamic resolution keeps any level playable.
 - **Melbourne, not New York:** Victoria Police chequers, PTV bus colours, Victorian plates, a Melbourne taxi, white

@@ -90,6 +90,9 @@ export const Q = { ...SETTINGS[QUALITY], postScale: 1, density: 1, shadowReach: 
 // straight to the screen with tone mapping, like Low. (The post pass itself can't be timed under swiftshader.)
 const PHONE_BLOOM = typeof location !== 'undefined' && new URLSearchParams(location.search).has('bloom');
 if (IS_MOBILE && Q.postFX === 'bloom' && !PHONE_BLOOM) Q.postFX = 'none';
+// Phones that draw straight to the screen do get 4x edge smoothing (a phone's GPU does it in its tile memory, for little): without it every
+// building edge was a staircase. ?noaa turns it off. Not the Lite tier.
+if (IS_MOBILE && Q.postFX === 'none' && !LITE && !new URLSearchParams(location.search).has('noaa')) Q.antialias = true;
 // Render scale is relative to the device pixel ratio (sharp on retina/phone screens): the tier value is a cap
 // (high 2, medium 1.5, low 1 = at least one pixel per CSS pixel); never below 0.75 CSS px, even when stepping down.
 const DPR = typeof window !== 'undefined' ? (window.devicePixelRatio || 1) : 1;

@@ -46,3 +46,7 @@ Pistol idle/aim/fire, Hit, Death, Get up); everyone else borrows them, scaled to
 The `-low` copies (low settings) have half-size textures and only the blink and jaw shapes.
 
 After `optimize.py`, run `python3 tools/ara/add_low_shapes.py assets/ara`: it gives the `-low` files the mouth and brow shapes that `js/face-acting.js` speaks with (sparse, 0.1-0.7 MB each).
+
+4. **The player's close-up textures**: `python3 tools/ara/detail_player.py raw.glb` puts sharper skin, clothes and shoes, pores, stubble
+   that fades out, a soft hairline and skin normal and roughness maps into `player.glb` and `player-low.glb` (needs numpy, Pillow, scipy).
+   Run it last, on the export step 1 makes with the player's `LOOK`.

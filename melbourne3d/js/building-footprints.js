@@ -21,6 +21,24 @@ function partyWallHeight(record, a, b, neighbours) {
   return height;
 }
 
+// Outside corners are rounded: each is cut 60 cm back along both walls and the cut's normals turn from one wall's to the other's, so
+// a corner catches the light as a curve and the outline has no knife edge. Left square: slight bends (already-curved fronts), walls too
+// short to cut, and corners against a joined neighbour (a cut there would open a notch between the two).
+const CORNER = 0.6, ROUND_FROM = 9; // (metres; lower buildings, houses mostly, stay square: rounding them all made half as many triangles again)
+function roundCorners(ring, joined) {
+  const n = ring.length, out = [];
+  for (let i = 0; i < n; i++) {
+    const p = ring[(i + n - 1) % n], q = ring[i], t = ring[(i + 1) % n];
+    const ux = q.x - p.x, uz = q.y - p.y, vx = t.x - q.x, vz = t.y - q.y, lu = Math.hypot(ux, uz), lv = Math.hypot(vx, vz);
+    const turn = (uz * vx - ux * vz) / (lu * lv || 1); // (1: a square outside corner; negative: an inside one)
+    if (turn < 0.5 || lu < 3 || lv < 3 || joined(p, q) || joined(q, t)) { out.push(q); continue; }
+    const a = new THREE.Vector2(q.x - ux / lu * CORNER, q.y - uz / lu * CORNER);
+    a.arc = [-uz / lu, ux / lu, -vz / lv, vx / lv]; // (the wall from here to the next point is the curve: its first and last normals)
+    out.push(a, new THREE.Vector2(q.x + vx / lv * CORNER, q.y + vz / lv * CORNER));
+  }
+  return out;
+}
+
 // One merged facade/roof mesh per 1 km cell. Explicit wall coordinates keep window bays metre-sized on any angle.
 function createBuildingFootprints(material, records, getNeighbours) {
   const cells = new Map();
@@ -40,7 +58,7 @@ function createBuildingFootprints(material, records, getNeighbours) {
         if (points.length > 1 && points[0].equals(points[points.length - 1])) points.pop();
         // Clockwise outer walls face away from the building; courtyard walls face into their holes.
         if (THREE.ShapeUtils.isClockWise(points) !== (i === 0)) points.reverse();
-        return points;
+        return i || points.length < 3 || height < ROUND_FROM ? points : roundCorners(points, (a, b) => neighbours.length && partyWallHeight(record, a, b, neighbours));
       });
       if (rings[0].length < 3) continue;
       rings.forEach((ring, i) => {
@@ -50,14 +68,14 @@ function createBuildingFootprints(material, records, getNeighbours) {
           if (width === 0) continue;
           const offset = cell.positions.length / 3;
           const adjacentHeight = !i && neighbours.length ? partyWallHeight(record, a, b, neighbours) : 0;
-          const kind = i ? WALL_KINDS.rear : adjacentHeight ? WALL_KINDS.lotLine
+          const kind = i ? WALL_KINDS.rear : a.arc || adjacentHeight ? WALL_KINDS.lotLine
             : record.storefronts ? WALL_KINDS.shop : WALL_KINDS.front;
           const exposedHeight = adjacentHeight ? Math.max(0, top - adjacentHeight) : height;
           // Match the positive-world-axis tangent used by the shared interior-map view ray.
           const reverse = (Math.abs(dz) >= Math.abs(dx) ? dz : dx) < 0;
           cell.positions.push(a.x, y0, a.y, b.x, y0, b.y, a.x, top, a.y, b.x, top, b.y);
           for (let k = 0; k < 4; k++) {
-            cell.normals.push(-dz / width, 0, dx / width);
+            if (a.arc) cell.normals.push(a.arc[k % 2 * 2], 0, a.arc[k % 2 * 2 + 1]); else cell.normals.push(-dz / width, 0, dx / width);
             // Footprint walls use the box's unused depth for the exposed height above adjoining roofs.
             cell.boxes.push(width, height, exposedHeight, seed);
             cell.walls.push(reverse ? 1 - k % 2 : k % 2, k < 2 ? height : 0, kind);

@@ -550,6 +550,16 @@ function facadeCell(windowWidth, floorHeight, boxLocal, cornerPier = 0, footprin
   };
 }
 
+// Rounded light along the top edge of a surveyed building's walls, as if the last 40 cm curved over (its corners are rounded in
+// js/building-footprints.js). At least two pixels wide, so it still softens the edge from a distance (up to 1.5 m).
+function softTop(normal, footprintLocal) {
+  if (!footprintLocal) return normal;
+  const wallFace = clamp(float(1.0).sub(abs(normalWorldGeometry.y).mul(4.0)), 0.0, 1.0);
+  const reach = clamp(length(positionWorld.sub(cameraPosition)).mul(0.0022), 0.4, 1.5);
+  const bend = pow(clamp(float(1.0).sub(attribute('facadeWall', 'vec3').y.div(reach)), 0.0, 1.0), 1.5).mul(wallFace);
+  return normalize(normal.add(cameraViewMatrix.transformDirection(vec3(0.0, 1.0, 0.0)).mul(bend.mul(0.9))));
+}
+
 let _storefrontSignTexture;
 let SIGN_ROWS = 8;
 
@@ -892,7 +902,7 @@ function createCurtainWallMaterial(opts = {}) {
     const mullionRelief = float(1.0).sub(inPane).mul(0.014).add(coping.mul(0.01));
 
     const relief = mix(mullionRelief, storefront.relief, storefront.mask);
-    return bumpNormal(mix(relief, entrance.relief, entrance.mask).mul(detailFade));
+    return softTop(bumpNormal(mix(relief, entrance.relief, entrance.mask).mul(detailFade)), footprintLocal);
   })();
 
   mat.emissiveNode = Fn(() => {
@@ -1235,7 +1245,7 @@ function createPreWarBuildingMaterial(opts = {}) {
 
     const relief = mix(totalHeight, storefront.relief, storefront.mask);
     const bumped = bumpNormal(mix(relief, entrance.relief, entrance.mask).mul(detailFade));
-    return pbr ? pbrNormal(bumped, pbr, float(1.0).sub(isRoof).mul(float(1.0).sub(storefront.mask)).mul(float(1.0)).mul(detailFade.mul(0.7).add(0.3))) : bumped;
+    return softTop(pbr ? pbrNormal(bumped, pbr, float(1.0).sub(isRoof).mul(float(1.0).sub(storefront.mask)).mul(float(1.0)).mul(detailFade.mul(0.7).add(0.3))) : bumped, footprintLocal);
   })();
 
   mat.emissiveNode = Fn(() => {

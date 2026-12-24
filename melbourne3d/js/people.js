@@ -263,6 +263,11 @@ export function createCast({ scene, controllerManager, night = null }) {
       const ara = id.startsWith('ara:');
       const url = ara ? new URL(`${id.slice(4)}${Q.peds < 200 ? '-low' : ''}.glb`, ARA_BASE) : new URL(`${id.split('#')[0]}.glb`, BASE); // (#curls: the same body, with a head of black curly hair: Little G)
       loading.set(id, loader.loadAsync(url.href).then(async (g) => {
+        if (id === 'ara:player') g.scene.traverse((o) => { // (tools/ara/detail_player.py)
+          if (!o.material) return;
+          if (o.material.name === 'Skin details') o.visible = false; // the export's flat stubble: it is painted into the skin now
+          if (o.material.name === 'Hair') { o.material.alphaToCoverage = true; o.material.alphaTest = 0.3; } // soft hair ends where there is MSAA
+        });
         if (ara && g.animations.length) {
           const byName = Object.fromEntries(g.animations.map((c) => [c.name, c]));
           if (byName['Sit idle (chair)']) calmSeat(byName['Sit idle (chair)']);
