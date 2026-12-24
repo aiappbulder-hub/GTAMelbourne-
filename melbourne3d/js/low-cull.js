@@ -96,9 +96,9 @@ export function createLowCull({ scene }) {
   }
 
   // (some of these load after the city: look again every few seconds for the first couple of minutes)
-  let timer = 1, left = 30;
+  let timer = 0, left = 40;
   return {
-    update(dt) { if (left > 0 && (timer -= dt) <= 0) { timer = 4; left--; tidy(); } },
+    update(dt) { if (left > 0 && (timer -= dt) <= 0) { timer = 3; left--; tidy(); } },
     tidy
   };
 }
