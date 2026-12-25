@@ -28,6 +28,7 @@ import { PersonCrowd, PersonRig } from './pedestrians.js';
 import { createBicycleEntity, stepBicycle, resetBicycle } from './bicycle.js';
 import { HEADLIGHTS, createVehicleHeadlight, placeVehicleHeadlight } from './vehicle-lights.js';
 import { createHeadlampSpill } from './headlamp-spill.js';
+import { makeCabin } from './car-cabins.js';
 import { polygonContact } from './building-collision.js';
 import { initNitro, stepNitro, nitroDrive, createNitroFlames } from './nitro.js';
 import { stepSkyline } from './skyline-handling.js';
@@ -379,7 +380,8 @@ class ThirdPersonControllerManager {
       active._posedX = NaN;
     }
     const car = this.entities.car;
-    if (mode !== 'car' && car?.carState) car.carState.value.x = car.carState.value.w = 0;
+    if (car?.cabin) car.cabin.people[0].visible = mode === 'car';
+    if (mode !== 'car' && car?.carState) { car.carState.value.x = 2; car.carState.value.w = 0; }
   }
 
   getActiveEntity() {
@@ -417,7 +419,7 @@ class ThirdPersonControllerManager {
       ent.chassisPivot.position.y = 0;
       ent.lastCollisionSpark = null;
       for (const wheel of ent.wheels) if (wheel.isFront) wheel.steerPivot.rotation.y = 0;
-      if (ent.carState) ent.carState.value.x = ent.carState.value.w = 0;
+      if (ent.carState) { ent.carState.value.x = 2; ent.carState.value.w = 0; }
     } else if (this.activeMode === 'cyclist') {
       resetBicycle(this, ent);
       ent._riderHidden = false;
@@ -569,6 +571,9 @@ class ThirdPersonControllerManager {
     carBodyMesh.castShadow = true;
     carBodyMesh.receiveShadow = true;
     chassisPivot.add(carBodyMesh);
+    // its cabin behind cut windows (js/car-cabins.js), with you at the wheel while you drive
+    const cabin = makeCabin('taxi', [4]);
+    chassisPivot.add(cabin);
 
     // 2. Victorian taxi side door fleet-number decals, hugging the curved front doors
     const doorDecalTex = createTaxiDoorDecalTexture();
@@ -648,6 +653,7 @@ class ThirdPersonControllerManager {
       mesh: root,
       chassisPivot,
       carState,
+      cabin,
       headLights,
       headSpill,
       wheels,
@@ -1371,7 +1377,7 @@ class ThirdPersonControllerManager {
     c.chassisPivot.position.y = c.heaveY;
 
     if (c.carState) {
-      c.carState.value.x = braking ? 1 : 0;
+      c.carState.value.x = braking ? 3 : 2;
       c.carState.value.w = c.speed < -0.2 ? 1 : 0;
     }
 

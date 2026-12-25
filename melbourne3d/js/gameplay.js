@@ -453,6 +453,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
   function parkTaxiCopy() {
     if (taxiClone) return;
     taxiClone = carMesh.clone(true);
+    { const d = taxiClone.getObjectByName('CabinDriver'); if (d) d.visible = false; } // (nobody in it)
     taxiClone.traverse((o) => { if (o.isLight) o.visible = false; });
     taxiClone.position.copy(car.position);
     taxiClone.rotation.order = 'YXZ';
@@ -2338,7 +2339,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
       }
       m.userData.ride?.(car, dt, cm.keys);
       // a car with its own lamps (js/skyline-mustang.js): brake lights on the footbrake or the handbrake
-      m.userData.drive?.({ brake: Math.max(car.carState?.value.x || 0, cm.keys.up ? 1 : 0), reverse: car.speed < -0.2 ? 1 : 0 });
+      m.userData.drive?.({ brake: Math.max((car.carState?.value.x || 0) % 2, cm.keys.up ? 1 : 0), reverse: car.speed < -0.2 ? 1 : 0 });
       sports.x = car.position.x; sports.z = car.position.z; sports.heading = car.heading;
     }
     // an open-topped car (js/rcc-cars.js: root.userData.driver) shows the player's own rig at the wheel, hands on it

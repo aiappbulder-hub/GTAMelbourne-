@@ -23,6 +23,7 @@ import {
   buildLightbarGeometry,
   createLightbarMaterial
 } from './cars.js';
+import { createCarCabins } from './car-cabins.js';
 import { EO_TRAFFIC, EO_CIVILIAN_MIX, EO_EMERGENCY_MIX, eoSize } from './eo-cars.js';
 import {
   BUS_SPEC,
@@ -369,6 +370,7 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
   }
   const bodyMeshes = Object.values(bodies).flatMap((b) => [b.near, b.far]);
   for (const m of bodyMeshes) m.userData.used = new Uint8Array(m.instanceMatrix.count);
+  const cabins = createCarCabins({ parent: group, kinds: Object.keys(CAR_KINDS), max: QUALITY === 'low' ? 8 : 14 }); // (see-through windows near the camera)
 
   const carWheelLeftInst = new THREE.InstancedMesh(carWheelLeftGeo, carWheelMat, NUM_CARS * 2);
   const carWheelRightInst = new THREE.InstancedMesh(carWheelRightGeo, carWheelMat, NUM_CARS * 2);
@@ -2090,6 +2092,13 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
     dummy.scale.set(1, 1, 1);
     dummy.updateMatrix();
     bodyInst.setMatrixAt(slot, dummy.matrix);
+    // near the camera: windows to look through, a cabin and the people in it (js/car-cabins.js); nobody in a parked car
+    let cut = 0;
+    if (near && seen && hasView && !c.burnt) {
+      const people = c.parked && !c.driven ? 0 : c.ci % 3 === 1 ? 2 : 1;
+      if (!glb) cut = cabins.add(c.bodyType, c.ci, dummy.matrix, dummy.position, people) ? 2 : 0;
+      else if (people && c.sp?.seat) cabins.sit(c.ci, dummy.matrix, dummy.position, c.sp.seat);
+    }
     if (c.isPolice) {
       const lb = policeLightbars[c.bodyType];
       if (lb) lb.setMatrixAt(policeDrawn[c.bodyType]++, dummy.matrix);
@@ -2111,8 +2120,8 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
     const b1 = blinkOn && c.blink < 0 ? 1 : 0;
     const b2 = blinkOn && c.blink > 0 ? 1 : 0;
     const b3 = c.style;
-    if (state[o4] !== b0 || state[o4 + 1] !== b1 || state[o4 + 2] !== b2 || state[o4 + 3] !== b3) {
-      state[o4] = b0;
+    if (state[o4] !== b0 + cut || state[o4 + 1] !== b1 || state[o4 + 2] !== b2 || state[o4 + 3] !== b3) {
+      state[o4] = b0 + cut;
       state[o4 + 1] = b1;
       state[o4 + 2] = b2;
       state[o4 + 3] = b3;
@@ -2458,11 +2467,13 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
     if (activeMode === 'car' && playerEntity && Math.abs(playerEntity.speed || 0) > 3 && !cars.some((v) => v.driven)) {
       pedestrianSystem.carContact(playerEntity.position.x, playerEntity.position.z, playerEntity.heading || 0, playerEntity.speed, player.halfW, player.halfL, dt, true);
     }
+    cabins.begin(camX, camY, camZ);
     for (const v of vehicles) {
       if (!v.edge && !v.driven && !v.parked) continue;
       if (v.bus) renderBus(v);
       else renderCar(v);
     }
+    cabins.end();
     const hideEmpty = ++updates > 2;
     for (const m of bodyMeshes) {
       const n = m.count;
@@ -2544,6 +2555,7 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
     group,
     update,
     setSpecialModels,
+    cabins,
     setCollisionListener,
     cars,
     buses,

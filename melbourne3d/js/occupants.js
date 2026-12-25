@@ -32,8 +32,9 @@ function limb(a, b, r, hex) {
   g.translate(...A.addScaledVector(d, L / 2).toArray());
   return tinted(g, hex);
 }
-// one person, the origin at the middle of the head, facing +z
-function person(look, driver) {
+// one person, the origin at the middle of the head, facing +z (wheel: with a steering wheel in hand; js/car-cabins.js has its own)
+export function personGeometry(look, driver, wheel = true) { return person(look, driver, wheel); }
+function person(look, driver, wheel = true) {
   const parts = [
     tinted(new THREE.SphereGeometry(0.12, 9, 7).scale(0.95, 1.08, 1), look.skin),
     tinted(new THREE.SphereGeometry(0.132, 9, 4, 0, Math.PI * 2, 0, Math.PI * 0.52).rotateX(-0.45).translate(0, 0.012, -0.01), look.hair),
@@ -47,7 +48,7 @@ function person(look, driver) {
     parts.push(limb([s * 0.22, -0.25, 0], elbow, 0.058, look.top), limb(elbow, hand, 0.045, look.skin));
     parts.push(tinted(new THREE.SphereGeometry(0.048, 6, 4).translate(...hand), look.skin));
   }
-  if (driver) parts.push(tinted(new THREE.TorusGeometry(0.17, 0.022, 4, 12).rotateX(-0.35).translate(0, -0.3, 0.44), 0x30343a)); // the wheel
+  if (driver && wheel) parts.push(tinted(new THREE.TorusGeometry(0.17, 0.022, 4, 12).rotateX(-0.35).translate(0, -0.3, 0.44), 0x30343a)); // the wheel
   return mergeGeometries(parts);
 }
 

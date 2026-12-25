@@ -1382,9 +1382,8 @@ function carPlateTexture() {
  * Every mask is built once and shared by the colour, roughness, metalness & emissive graphs (TSL turns nodes used
  * more than once into temporaries), so the fragment shader evaluates each SDF a single time.
  */
-// glassAlpha < 1: see-through windows (a mission car with people in it)
-function createLoftedCarMaterial(spec, fixedColorHex = null, glassAlpha = 1) {
-  const cacheKey = `${spec.name}_${fixedColorHex ?? 'instanced'}_${glassAlpha}`;
+function createLoftedCarMaterial(spec, fixedColorHex = null) {
+  const cacheKey = `${spec.name}_${fixedColorHex ?? 'instanced'}`;
   if (_carMaterialCache.has(cacheKey)) {
     return _carMaterialCache.get(cacheKey);
   }
@@ -1392,7 +1391,7 @@ function createLoftedCarMaterial(spec, fixedColorHex = null, glassAlpha = 1) {
   const L = carLayout(spec);
   const cab = spec.cabin;
   const fixed = fixedColorHex !== null;
-  const stateUniform = fixed ? uniform(new THREE.Vector4(0, 0, 0, 0)) : null;
+  const stateUniform = fixed ? uniform(new THREE.Vector4(2, 0, 0, 0)) : null;
   const state = fixed ? stateUniform : attribute('carState', 'vec4');
   const paint = fixed ? color(fixedColorHex) : attribute('paintColor', 'vec3');
 
@@ -1902,7 +1901,9 @@ function createLoftedCarMaterial(spec, fixedColorHex = null, glassAlpha = 1) {
   });
 
   // ---- Emissive (evaluated only on front/rear lamp zones, taxi sign, or braking rear window) -----------------------
-  const brake = state.x;
+  // state.x: 0 / 1 the brake lamps, + 2: the windows are cut out (js/car-cabins.js draws the cabin and the panes in them)
+  const cut = step(1.5, state.x);
+  const brake = state.x.sub(cut.mul(2.0));
   const blink = max(state.y.mul(step(0.0, p.x)), state.z.mul(step(p.x, 0.0)));
   const nightHeadlamp = smoothstep(0.60, 1.15, cityUniforms.uInteriorGlow);
 
@@ -1957,10 +1958,11 @@ function createLoftedCarMaterial(spec, fixedColorHex = null, glassAlpha = 1) {
   mat.roughnessNode = roughFn();
   mat.metalnessNode = metalFn();
   mat.emissiveNode = emissiveFn();
-  if (glassAlpha < 1) {
-    mat.transparent = true;
-    mat.opacityNode = mix(float(1.0), float(glassAlpha), evalWindowGlass().glass.mul(isWindow));
-  }
+  mat.maskNode = Fn(() => {
+    const keep = float(1.0).toVar();
+    If(isWindow.mul(cut).greaterThan(0.5), () => { keep.assign(one.sub(evalWindowGlass().glass)); });
+    return keep.greaterThan(0.5);
+  })();
 
   _carMaterialCache.set(cacheKey, mat);
   return mat;

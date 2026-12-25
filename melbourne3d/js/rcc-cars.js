@@ -301,6 +301,17 @@ const SHAPES = {
 };
 export const RCC_SHAPES = Object.keys(SHAPES);
 export const rccBaseOf = (type) => SHAPES[type].base;
+/** The inside of a shape's glasshouse, for js/car-cabins.js: its ends and the section at(z) (belt and roof rail points) */
+export function rccCabin(type) {
+  const sp = SHAPES[type], g = sp.green, W = spline(sp.W), belt = spline(sp.belt), van = !g.rear;
+  const at = (z) => {
+    const t = z >= g.z1 || z <= g.z0 ? 0 : z > g.zr1 ? (g.z1 - z) / (g.z1 - g.zr1) : z < g.zr0 ? (z - g.z0) / (g.zr0 - g.z0) : 1, k = Math.pow(t, 0.9);
+    const y = belt(z) - 0.006, rise = (g.roofY - y) * k, x = W(z) - 0.082;
+    return { z, beltX: x, beltY: y, railX: x - g.inset * k, railY: y + rise * 0.8, h: Math.max(0.004, rise * 0.2), bulge: 0 };
+  };
+  const back = van ? g.pillars[0] - 0.12 : g.z0;
+  return { cowl: g.z1, roofFront: g.zr1, roofRear: g.zr0, deck: g.z0, at, back, rear: g.zr1 - g.zr0 > 1.2 && !van, bulkhead: van, pillars: g.pillars.filter((z) => z > back + 0.1), glassEnd: Math.max(back, g.glass[0]) };
+}
 
 /** A traffic shape as one geometry (position, normal, uv, partId: 0 body, 1 window, 4 trim) in the cars.js body frame.
  *  axleZ / wheelRadius come from the borrowed spec so the instanced wheels line up with the arches. */

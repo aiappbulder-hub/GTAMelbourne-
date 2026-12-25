@@ -3,7 +3,8 @@
 // any suburb. It slows for the bends ahead and stops for traffic in front of it, keeps a gap behind the player, and is
 // "lost" once the player stays far enough clear for long enough (missions.js decides that from distance()).
 import * as THREE from 'three/webgpu';
-import { addOccupants, makeOccupants } from './occupants.js';
+import { addOccupants } from './occupants.js';
+import { makeCabin } from './car-cabins.js';
 import { terrainHeight } from './terrain.js';
 import { polygonContains } from './building-collision.js';
 
@@ -14,6 +15,7 @@ import { polygonContains } from './building-collision.js';
 const CRUMB = 3; // metres between trail points
 const GAP = 18; // how close it follows (metres of trail)
 const STOP = 8; // never closer than this
+const CREW = [5, 9]; // (the officers' looks: js/car-cabins.js)
 const MIN_SEP = 6; // police cars push apart inside this (metres between centres)
 // Every pursuer on the road, so they keep apart: one behind another brakes for it like any car in front, and the free
 // steering roles (side / front) steer clear of each other instead of piling into the same spot
@@ -49,20 +51,17 @@ export function createPursuer({ scene, controllerManager, traffic = () => null, 
     const wheels = ['wheel-front-left', 'wheel-front-right', 'wheel-back-left', 'wheel-back-right'].map((n) => body.getObjectByName(n)).filter(Boolean);
     return { root, wheels, people };
   }
-  // the two officers in a cruiser: seen while it drives, gone when it is parked (they are out on foot: js/police.js). The
-  // cruiser's glass is painted on its one-piece body, so a see-through copy of the material is worn while they're in
+  // the two officers in a cruiser: seen while it drives, gone when it is parked (they are out on foot: js/police.js). Its
+  // windows are cut out while they're in, over a cabin with seats, dash and doors (js/car-cabins.js)
   function withCrew({ root, wheels }) {
-    const spot = root.userData.policeSeats;
-    const people = makeOccupants(2);
-    people.position.set(0, spot.y, spot.z);
+    const people = makeCabin('sedan', [CREW[0], CREW[1]]);
     root.add(people);
     return { root, wheels, people };
   }
   function seats() {
     if (!car?.people || car.file !== 'police') return;
     car.people.visible = !parked;
-    const body = car.root.getObjectByName('police-body');
-    if (body) body.material = parked ? car.root.userData.glassShut : car.root.userData.glassClear;
+    car.root.userData.setWindows(!parked);
   }
 
   let car = null; // { root, wheels }
