@@ -1,5 +1,6 @@
-// js/kangaroo-player.js: Easter egg. After Big Kev's job (Z1) a half-eaten bread roll lies by Flinders Street Station; eat it and
-// you are a 4 m red kangaroo, and Kirra's rangers come after you with tranquilliser darts. No money, story, wanted or save changes.
+// js/kangaroo-player.js: "Big Kev", the short game where you ARE Big Kev, a 4 m red kangaroo: kick 6 cars, grab Dazza's bread roll,
+// get away to a park before Kirra's rangers dart you five times. Started from the Jobs list, the Kids mode card, a ?kangaroo link or
+// the half-eaten roll by Flinders Street Station. Design: the owner's "Big Kev, no point at all" note (goals and a win).
 // The player entity stays the thing the game follows (camera, traffic, rangers): this moves it (controllers.beast) and draws
 // the kangaroo there. Everything but the roll is made on first use.
 import { kidsMode } from './kids-mode.js';
@@ -16,12 +17,20 @@ export const CONFIG = {
   roll: { x: 13, z: 262 }, reach: 3.2, // where Kev dozed off
   wake: { x: 120, z: 424, heading: 0 }, // Birrarung Marr's riverbank, east of Federation Square, facing the Yarra
   darts: 5, dartSpeed: 20, dartEvery: 2.6, dartRange: 46, slow: 0.09, dartHit: 1.2,
-  rangersAfter: 10, secondAfter: 14, rangers: 3, stopGap: 18, spawnBack: 90,
-  kickReach: 6.5, kickEvery: 0.7, kickSpeed: 16, littleGAfter: 20
+  rangersAfter: 40, thirdAfter: 12, sendGap: 6, rangers: 3, stopGap: 18, spawnBack: 90,
+  kickReach: 6.5, kickEvery: 0.7, kickSpeed: 16, littleGAfter: 20,
+  // the three goals
+  start: { x: 13, z: 264.5, heading: Math.PI },
+  kickGoal: 6,
+  rollSpots: [{ x: 0, z: 60 }, { x: -200, z: 268 }], rollWant: 200, rollReach: 4.5, rollHeals: 2, // (the one nearest rollWant metres off)
+  park: { x: 300, z: 430, name: 'Birrarung Marr' }, // where the arrow points; any of PARKS will do
+  starTime: 120, starDarts: 1, prize: 1000
 };
+const PARKS = /^(Birrarung Marr|Alexandra Gardens|Queen Victoria Gardens|Kings Domain)$/;
+const GOALS = ['Kick 6 cars', 'Grab Dazza\'s bread roll', 'Get away! Hop to a park'];
 // Kirra once; the other two are other bodies in the same uniform (js/ranger.js dresses any '#ranger' body)
 const RANGERS = [STORY_CAST.Kirra, 'Male_Adult_05#ranger', 'Male_Adult_14#ranger'];
-const HINT_KEY = 'gm-roll-hint', BEST_KEY = 'gm-roo-best';
+const HINT_KEY = 'gm-roll-hint', BEST_KEY = 'gm-roo-best', KEV_KEY = 'gm-kev-best';
 const LINES = {
   start: 'Kirra: Tell me you did not eat the roll. You ate the roll.',
   rangers: 'Kirra: Ranger here. Nobody panic. Especially not the four metre one.',
@@ -31,14 +40,20 @@ const LINES = {
   woozy: 'Kirra: There we go. Nighty night, you big unit.',
   wake: 'Kirra: Morning. You slept on council grass and ate a stranger\'s roll. We will not be discussing it.',
   back: 'Kirra: Oh, you are a person again. I had paperwork and everything.',
+  kicked: 'Kirra: Six cars. I am not filling in six forms. I am filling in one very big one.',
+  ate: 'Kirra: That was Dazza\'s lunch. Dazza is going to be so upset.',
+  won: 'Kirra: He made it to the gardens. Technically he is a tourist now.',
+  free: 'Kirra: Off the clock. Hop wherever you like, you big unit.',
   littleG: 'Little G: Bro. There\'s a kangaroo on the news. It\'s got your haircut.'
 };
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-const WATER = GEO.water.flatMap((w) => w.rings).map((r) => ({ r, box: r.reduce((b, v, i) => { const k = i % 2; b[k] = Math.min(b[k], v); b[k + 2] = Math.max(b[k + 2], v); return b; }, [Infinity, Infinity, -Infinity, -Infinity]) }));
-function wet(x, z) {
+const boxed = (list) => list.flatMap((w) => w.rings).map((r) => ({ r, box: r.reduce((b, v, i) => { const k = i % 2; b[k] = Math.min(b[k], v); b[k + 2] = Math.max(b[k + 2], v); return b; }, [Infinity, Infinity, -Infinity, -Infinity]) }));
+const WATER = boxed(GEO.water), PARK = boxed(GEO.parks.filter((q) => PARKS.test(q.name)));
+const wet = (x, z) => inRings(WATER, x, z);
+function inRings(list, x, z) {
   let inside = false;
-  for (const { r, box } of WATER) {
+  for (const { r, box } of list) {
     if (x < box[0] || z < box[1] || x > box[2] || z > box[3]) continue;
     for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) if ((r[i + 1] > z) !== (r[j + 1] > z) && x < ((r[j] - r[i]) * (z - r[i + 1])) / (r[j + 1] - r[i + 1]) + r[i]) inside = !inside;
   }
@@ -81,6 +96,8 @@ export function createKangarooPlayer({ scene, controllerManager: cm, cameraSyste
   let roll = null, rollT = 0, done = false, checkT = 0;
   const flying = [], rangers = [], tumbling = [];
   let kicks = 0, score = 0; // (score: cars kicked this go)
+  // the goals: goal 0..2 (GOALS), goalAt the time it began; free: just hopping about after a win
+  let goal = 0, goalAt = 0, free = false, target = null, nextSend = 0, routeT = 0, aim = null, beacon = null, snack = null, gpsOwn = null;
   /** A kicked car goes up, rolls once over and lands on its wheels (traffic.js draws `air` and `tumble`) */
   function stepCars(dt) {
     for (let i = tumbling.length - 1; i >= 0; i--) {
@@ -113,7 +130,12 @@ export function createKangarooPlayer({ scene, controllerManager: cm, cameraSyste
     css.textContent = `.roo-ui{position:fixed;z-index:45;font:800 14px Inter,sans-serif;color:#fff;pointer-events:none}
 .roo-over{position:fixed;inset:0;z-index:66;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:rgba(8,14,22,.66);color:#fff;font:600 16px/1.3 Inter,system-ui,sans-serif;text-align:center}.roo-over[hidden]{display:none}.roo-over b{font-size:26px}
 .roo-over button{width:min(320px,84vw);min-height:52px;border:0;border-radius:14px;background:#ffcf4a;color:#1b1300;font:700 18px Inter,system-ui,sans-serif;cursor:pointer}.roo-over button+button{background:rgba(255,255,255,.18);color:#fff;min-height:44px;font-size:15px}
-.roo-darts{white-space:nowrap;left:50%;top:78px;transform:translateX(-50%);background:rgba(10,12,16,.7);padding:5px 12px;border-radius:999px;letter-spacing:.08em}
+.roo-over span{white-space:pre-line}
+@media (max-height:430px){.roo-over{gap:6px;font-size:13px}.roo-over b{font-size:20px}.roo-over button,.roo-over button+button{min-height:40px}}
+.roo-goal{left:50%;top:78px;transform:translateX(-50%);width:max-content;max-width:min(520px,60vw);text-align:center;background:rgba(10,12,16,.75);padding:6px 14px;border-radius:14px;color:#ffe9a3}
+.roo-goal small{display:block;font:800 15px Inter,sans-serif;color:#fff;white-space:nowrap}.roo-goal i{display:inline-block;font-style:normal;margin-right:6px}.roo-goal small[hidden]{display:none}
+.roo-cheer{left:50%;top:38%;transform:translate(-50%,-50%);width:max-content;max-width:86vw;text-align:center;font:900 30px/1.15 Inter,system-ui,sans-serif;color:#ffd23f;text-shadow:0 2px 4px #000,0 0 12px #000}
+.roo-darts{white-space:nowrap;left:50%;top:136px;transform:translateX(-50%);background:rgba(10,12,16,.7);padding:5px 12px;border-radius:999px;letter-spacing:.08em}
 .roo-sub{left:50%;bottom:22px;transform:translateX(-50%);width:max-content;max-width:min(560px,52vw);text-align:center;text-shadow:0 1px 3px #000,0 0 8px #000}
 .roo-btn{pointer-events:auto;border:2px solid rgba(255,255,255,.7);background:rgba(10,12,16,.65);touch-action:none;cursor:pointer}
 .roo-back{right:14px;top:118px;white-space:nowrap;padding:8px 14px;border-radius:999px}
@@ -121,11 +143,13 @@ export function createKangarooPlayer({ scene, controllerManager: cm, cameraSyste
 body.touch-enabled .roo-kick{display:block}
 .roo-btn[hidden]{display:none!important}
 .roo-fade{inset:0;background:#000;opacity:0;transition:opacity .9s;z-index:60}
-@media (orientation:portrait){.roo-back{top:228px}.roo-darts{left:auto;right:14px;transform:none;top:276px}body.touch-enabled .roo-kick{bottom:210px}.roo-sub{bottom:300px;max-width:86vw}}`;
+@media (orientation:portrait){.roo-back{top:228px}.roo-goal{top:272px;max-width:92vw}.roo-darts{left:auto;right:14px;transform:none;top:330px}body.touch-enabled .roo-kick{bottom:210px}.roo-sub{bottom:300px;max-width:86vw}}`;
     document.head.append(css);
     const el = (cls, tag = 'div', text = '') => { const e = document.createElement(tag); e.className = `roo-ui ${cls}`; e.textContent = text; e.hidden = true; document.body.append(e); return e; };
-    ui = { darts: el('roo-darts'), sub: el('roo-sub'), back: el('roo-btn roo-back', 'button', 'Change back (C)'), kick: el('roo-btn roo-kick', 'button', 'KICK'), fade: el('roo-fade') };
+    ui = { goal: el('roo-goal'), cheer: el('roo-cheer'), darts: el('roo-darts'), sub: el('roo-sub'), back: el('roo-btn roo-back', 'button', 'Change back (C)'), kick: el('roo-btn roo-kick', 'button', 'KICK'), fade: el('roo-fade') };
     ui.fade.hidden = false;
+    ui.goalText = document.createElement('span'); ui.way = document.createElement('small'); ui.arrow = document.createElement('i'); ui.dist = document.createElement('span');
+    ui.arrow.textContent = '\u25B2'; ui.way.append(ui.arrow, ui.dist); ui.goal.append(ui.goalText, ui.way);
     ui.back.addEventListener('click', () => end('back'));
     ui.kick.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); kick(); });
   }
@@ -171,7 +195,7 @@ body.touch-enabled .roo-kick{display:block}
     if (puffT <= 0) built.puff.visible = false;
   }
 
-  const eligible = () => !!missionSystem && (missionSystem.openState(missionSystem.missions.findIndex((m) => m.id === 'Z1')) === 'done');
+  const eligible = () => !!missionSystem; // (no job needed first)
   /** What the game's prompt shows (gameplay.js), or null */
   function offer() {
     if (active || !done || !roll?.visible || cm.activeMode !== 'person' || missionSystem.onJob || missionSystem.busy || wanted?.stars > 0) return null;
@@ -179,27 +203,132 @@ body.touch-enabled .roo-kick{display:block}
     return Math.hypot(p.x - CONFIG.roll.x, p.z - CONFIG.roll.z) < CONFIG.reach ? { label: 'Eat Kev\'s bread roll', run: eat } : null;
   }
   const eat = () => !!offer() && begin();
-  const hud = () => { ui.darts.textContent = `CARS ${score} · DARTS ${darts} / ${CONFIG.darts}`; };
+  function hud() {
+    ui.darts.textContent = `CARS ${score} \u00B7 DARTS ${darts} / ${CONFIG.darts}`;
+    ui.goal.hidden = !active || free || phase !== 'on';
+    const text = `${goal + 1}/3 ${GOALS[goal]}${goal === 0 ? `  ${Math.min(score, CONFIG.kickGoal)}/${CONFIG.kickGoal}` : ''}`;
+    if (ui.goalText.textContent !== text) ui.goalText.textContent = text;
+    ui.way.hidden = !target;
+  }
+  // --- the goals ----------------------------------------------------------------------------------------------------------
+  function fanfare(notes) {
+    const au = getAudio(), ctx = au?.context;
+    if (!ctx || ctx.state !== 'running' || !au.mix) return;
+    notes.forEach((f, i) => {
+      const o = ctx.createOscillator(), g = ctx.createGain(), at = ctx.currentTime + i * 0.11;
+      o.type = 'triangle'; o.frequency.value = f;
+      g.gain.setValueAtTime(0.001, at); g.gain.exponentialRampToValueAtTime(0.22, at + 0.02); g.gain.exponentialRampToValueAtTime(0.001, at + 0.3);
+      o.connect(g); g.connect(au.mix); o.start(at); o.stop(at + 0.32);
+    });
+  }
+  let cheerT = 0;
+  function cheer(text) { ui.cheer.textContent = text; ui.cheer.hidden = false; cheerT = 2.2; fanfare([523, 659, 784, 1047]); }
+  /** Point the way to (x, z): a light beam, the arrow and distance, and the minimap's route */
+  function setTarget(q) {
+    target = q; aim = null; routeT = 0;
+    if (mapSystem?.waypoint?.roo) mapSystem.waypoint = null;
+    if (beacon) beacon.visible = !!q;
+    if (snack) snack.visible = false;
+    if (!q) return;
+    if (!beacon) {
+      beacon = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 60, 12, 1, true), new THREE.MeshBasicNodeMaterial({ color: 0xffd23f, transparent: true, opacity: 0.4, depthWrite: false, side: THREE.DoubleSide }));
+      scene.add(beacon);
+    }
+    beacon.position.set(q.x, groundAt(q.x, q.z) + 33, q.z); beacon.visible = true;
+    if (mapSystem) mapSystem.waypoint = { x: q.x, z: q.z, name: q.name, custom: true, roo: true };
+  }
+  function startGoal(n) {
+    goal = n; goalAt = t; nextSend = Math.max(nextSend, t + 3); // (a moment to enjoy it)
+    if (n === 1) {
+      const P = person().position, off = (q) => Math.abs(Math.hypot(q.x - P.x, q.z - P.z) - CONFIG.rollWant);
+      const q = [...CONFIG.rollSpots].sort((a, b) => off(a) - off(b))[0];
+      setTarget({ ...q, name: 'Dazza\u2019s roll' });
+      if (!snack) { snack = makeRoll(); snack.scale.setScalar(5); scene.add(snack); }
+      snack.position.set(q.x, groundAt(q.x, q.z) + 0.05, q.z); snack.visible = true;
+    } else setTarget(n === 2 ? CONFIG.park : null);
+    hud();
+  }
+  function stepGoals(dt) {
+    if (cheerT > 0 && (cheerT -= dt) <= 0) ui.cheer.hidden = true;
+    if (free || phase !== 'on') return;
+    const P = person().position;
+    if (goal === 0 && score >= CONFIG.kickGoal) { startGoal(1); cheer('Six cars! Ripper!'); say(LINES.kicked); }
+    else if (goal === 1 && Math.hypot(P.x - target.x, P.z - target.z) < CONFIG.rollReach) {
+      darts = Math.max(0, darts - CONFIG.rollHeals);
+      for (const d of built.stuck.splice(darts)) d.parent?.remove(d);
+      startGoal(2); cheer('Yum! Two darts fell out!'); say(LINES.ate);
+    } else if (goal === 2 && inRings(PARK, P.x, P.z)) return win();
+    if (!target) return;
+    if (snack?.visible) snack.rotation.y += dt * 1.5;
+    const dx = target.x - P.x, dz = target.z - P.z;
+    if ((routeT -= dt) <= 0) { // (along the streets, so the arrow doesn't point through a building)
+      routeT = 0.6;
+      const r = Math.hypot(dx, dz) > 60 ? (mapSystem?.gps || (gpsOwn ||= createGps())).route(P.x, P.z, target.x, target.z) : null;
+      aim = r?.pts?.find((q) => Math.hypot(q.x - P.x, q.z - P.z) > 30) || null;
+    }
+    const to = aim || target, cam = cameraSystem.camera.position;
+    ui.arrow.style.transform = `rotate(${-wrap(Math.atan2(to.x - P.x, to.z - P.z) - Math.atan2(P.x - cam.x, P.z - cam.z))}rad)`;
+    const dist = `${Math.round(Math.hypot(dx, dz))} m`;
+    if (ui.dist.textContent !== dist) ui.dist.textContent = dist;
+  }
+  const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+  const starText = (n) => '\u2605'.repeat(n) + '\u2606'.repeat(3 - n);
+  function win() {
+    const time = t, quick = time <= CONFIG.starTime, clean = darts <= CONFIG.starDarts, stars = 1 + quick + clean;
+    phase = 'won'; speed = 0; setTarget(null); calmDown(); hud();
+    built.roo.setState('alert', { restart: true });
+    let best = null;
+    try { best = JSON.parse(localStorage.getItem(KEV_KEY)); } catch { /* none yet */ }
+    const better = !best || stars > best.stars || (stars === best.stars && time < best.time);
+    if (better) best = { stars, time, cars: score };
+    try { localStorage.setItem(KEV_KEY, JSON.stringify(best)); } catch { /* storage unavailable */ }
+    let paid = false;
+    if (!missionSystem.flags.kev_paid) { missionSystem.addMoney(CONFIG.prize); missionSystem.setFlag('kev_paid', true); paid = true; }
+    cheer('You got away!'); say(LINES.won);
+    showOver('BIG KEV GOT AWAY!', [`${starText(stars)}`, `${score} cars kicked \u00B7 ${clock(time)} \u00B7 darts in you: ${darts}`,
+      `\u2605 Got away`, `${quick ? '\u2605' : '\u2606'} Under ${clock(CONFIG.starTime)}`, `${clean ? '\u2605' : '\u2606'} ${CONFIG.starDarts} dart or none`,
+      better ? 'Your best yet!' : `Best: ${starText(best.stars)} in ${clock(best.time)}`, ...(paid ? [`+$${CONFIG.prize.toLocaleString('en-AU')}`] : [])].join('\n'), true);
+  }
+  /** Rangers and darts away */
+  function calmDown() {
+    for (const d of flying.splice(0)) scene.remove(d.m);
+    for (const r of rangers.splice(0)) { r.car.stop(); cast?.setGunman(r.key, r.id, null); }
+  }
+  function keepHopping() {
+    if (!active || phase !== 'won') return;
+    over.hidden = true; free = true; phase = 'on'; hud(); say(LINES.free);
+  }
+  function again() {
+    over.hidden = true;
+    if (active) end('again');
+    teleportTo(CONFIG.start.x, CONFIG.start.z, CONFIG.start.heading);
+    begin();
+  }
   let over = null;
-  /** The end of a go: how many cars, the best so far, and again */
-  function showOver() {
-    let best = 0;
-    try { best = Math.max(score, +localStorage.getItem(BEST_KEY) || 0); localStorage.setItem(BEST_KEY, String(best)); } catch { /* storage unavailable */ }
+  function showOver(title, text, won = false) {
     if (!over) {
       over = document.createElement('div'); over.className = 'roo-over'; over.innerHTML = '<b></b><span></span>';
-      const go = document.createElement('button'), no = document.createElement('button');
-      go.type = no.type = 'button'; go.textContent = 'Go again'; no.textContent = 'Be a person';
-      go.addEventListener('click', () => { over.hidden = true; begin(); }); no.addEventListener('click', () => { over.hidden = true; });
-      over.append(go, no); document.body.append(over);
+      const button = (label, run) => { const e = document.createElement('button'); e.type = 'button'; e.textContent = label; e.addEventListener('click', run); over.append(e); return e; };
+      button('Go again', again);
+      over.keep = button('Keep hopping', keepHopping);
+      button('Be a person', () => { over.hidden = true; if (active) end('done'); });
+      document.body.append(over);
     }
-    over.children[0].textContent = `You kicked ${score} car${score === 1 ? '' : 's'}!`;
-    over.children[1].textContent = score && score >= best ? 'Your best yet' : `Your best: ${best}`;
+    over.children[0].textContent = title; over.children[1].textContent = text;
+    over.keep.hidden = !won; over.keep.style.display = won ? '' : 'none';
     over.hidden = false;
+  }
+  /** Caught, or gave up: how many cars, how far you got, and again */
+  function showLost() {
+    let best = 0;
+    try { best = Math.max(score, +localStorage.getItem(BEST_KEY) || 0); localStorage.setItem(BEST_KEY, String(best)); } catch { /* storage unavailable */ }
+    showOver(`You kicked ${score} car${score === 1 ? '' : 's'}!`, [free ? '' : `You got to goal ${goal + 1} of 3: ${GOALS[goal]}`,
+      score && score >= best ? 'Your best yet' : `Your best: ${best}`].filter(Boolean).join('\n'));
   }
   /** Turn into the kangaroo here and now (the roll, the Jobs list, a ?kangaroo link). False if this is no time for it */
   function begin() {
     if (active || cm.activeMode !== 'person' || missionSystem?.onJob || missionSystem?.busy) return false;
-    build(); score = 0; if (over) over.hidden = true;
+    build(); score = 0; free = false; nextSend = 0; cheerT = 0; if (over) over.hidden = true;
     if (!ui) makeUi();
     const p = person(), roo = built.roo;
     localStorage.setItem(HINT_KEY, '1');
@@ -213,31 +342,33 @@ body.touch-enabled .roo-kick{display:block}
     roo.group.scale.setScalar(CONFIG.scale * 0.25);
     if (p.mesh) p.mesh.visible = false;
     ui.back.hidden = ui.kick.hidden = ui.darts.hidden = false;
-    hud();
     document.body.classList.add('roo-on');
+    startGoal(0);
     if (roll) roll.visible = false;
     poof(); say(LINES.start);
     return true;
   }
-  /** Back to a person. why: 'back' (button), 'sleep' (five darts), 'job' | 'teleport' | 'mode' (the game moved on) */
+  /** Back to a person. why: 'back' (button), 'sleep' (five darts), 'done' | 'again' (the end screen), 'job' | 'teleport' | 'mode' (the game moved on) */
   function end(why = 'back') {
     if (!active) return;
+    const was = phase;
     active = false; phase = 'off'; cm.beast = null;
+    setTarget(null); ui.goal.hidden = ui.cheer.hidden = true;
+    if (over) over.hidden = true;
     cast?.hidePlayer(false);
     const p = person();
     p.ghost = false; p.airborne = false; p.speed = 0; p.vy = 0;
     p.position.y = groundAt(p.position.x, p.position.z, p.position.y);
     if (p.mesh) { p.mesh.visible = true; p.mesh.position.copy(p.position); }
     built.roo.setVisible(false);
-    if (why === 'back' || why === 'sleep') poof();
-    for (const d of flying.splice(0)) scene.remove(d.m);
+    if (why === 'back' || why === 'sleep' || why === 'done') poof();
+    calmDown();
     for (const d of built.stuck.splice(0)) d.parent?.remove(d);
-    for (const r of rangers.splice(0)) { r.car.stop(); cast?.setGunman(r.key, r.id, null); }
     voices?.stopStory?.('phone');
     ui.back.hidden = ui.kick.hidden = ui.darts.hidden = true;
     document.body.classList.remove('roo-on');
-    say(why === 'sleep' ? LINES.wake : why === 'back' ? LINES.back : '', 6);
-    if (why === 'sleep' || why === 'back' && score) showOver();
+    say(why === 'sleep' ? LINES.wake : why === 'back' || why === 'done' ? LINES.back : '', 6);
+    if (why === 'sleep' || (why === 'back' && score && was !== 'won')) showLost();
   }
 
   // --- moving (controllers.js calls this in place of updatePerson) --------------------------------------------------------
@@ -361,7 +492,9 @@ body.touch-enabled .roo-kick{display:block}
     if (!held) say([LINES.rangers, LINES.second, LINES.third][rangers.length - 1]);
   }
   function stepRangers(dt) {
-    if (phase === 'on' && t > CONFIG.rangersAfter + rangers.length * CONFIG.secondAfter && rangers.length < CONFIG.rangers) sendRanger();
+    // none while he is mucking about early; one for the roll, the lot for the getaway
+    const want = free ? 0 : goal === 2 ? (t - goalAt > CONFIG.thirdAfter ? CONFIG.rangers : CONFIG.rangers - 1) : goal === 1 || t > CONFIG.rangersAfter ? 1 : 0;
+    if (phase === 'on' && rangers.length < want && t >= nextSend) { nextSend = t + CONFIG.sendGap; sendRanger(); }
     const P = person().position;
     const jammed = phase === 'on' && rangers.find((r) => !r.out && r.stale > 9);
     if (jammed) sendRanger(jammed);
@@ -431,7 +564,7 @@ body.touch-enabled .roo-kick{display:block}
       const g = roll.getObjectByName('glint'), k = Math.max(0, Math.sin((performance.now() / 1000) * 2.4)) ** 6;
       g.scale.set(0.15 + k, (0.15 + k) * 2.2, 0.15 + k); g.rotation.y += dt * 2;
     }
-    if (done && !active && !missionSystem.onJob && !missionSystem.busy && localStorage.getItem(HINT_KEY) !== '1' && (rollT += dt) > 8) {
+    if (done && !active && !missionSystem.onJob && !missionSystem.busy && localStorage.getItem(HINT_KEY) !== '1' && Math.hypot(person().position.x - CONFIG.roll.x, person().position.z - CONFIG.roll.z) < 40 && (rollT += dt) > 8) {
       localStorage.setItem(HINT_KEY, '1'); say('Kirra (text): Whatever you do, do not eat the roll.', 7);
     }
     if (ui && subT > 0 && (subT -= dt) <= 0) { ui.sub.hidden = true; }
@@ -470,7 +603,9 @@ body.touch-enabled .roo-kick{display:block}
       }
     }
     roo.update(dt);
-    stepRangers(dt);
+    if (phase !== 'won') stepRangers(dt);
+    stepGoals(dt);
+    if (active && phase !== 'won') hud();
   }
   /** The chase camera, pulled back and up (after the game's cameras have had their say) */
   const _d = new THREE.Vector3();
@@ -496,7 +631,9 @@ body.touch-enabled .roo-kick{display:block}
   }
 
   return {
-    update, applyCamera, offer, eat, begin, get score() { return score; }, get overShown() { return !!over && !over.hidden; }, end, kick, dartHit, blocked: (x, z, y = groundAt(x, z)) => blocked(x, z, y), wet,
+    update, applyCamera, offer, eat, begin, get score() { return score; }, get goal() { return goal; }, get free() { return free; }, get target() { return target; },
+    /** for checks: put him at (x, z) without it counting as a teleport */
+    place(x, z) { const q = person().position; q.x = x; q.z = z; q.y = groundAt(x, z); last = { x, z }; }, get overShown() { return !!over && !over.hidden; }, end, kick, dartHit, blocked: (x, z, y = groundAt(x, z)) => blocked(x, z, y), wet,
     get active() { return active; }, get phase() { return phase; }, get darts() { return darts; }, get speed() { return speed; }, get air() { return air; }, get kicks() { return kicks; }, get stuck() { return built?.stuck.length || 0; },
     get kangaroo() { return built?.roo || null; }, get roll() { return roll; }, get rangers() { return rangers; }, get flying() { return flying; }
   };

@@ -30,7 +30,8 @@ export const ROO_CHOICE_INFO = {
   kev_end: { who: K, ask: 'Kev is asleep on Swanston Street. Where does he wake up?', notes: { zoo: 'Free. Home, with a higher fence. A much higher fence.', bush: 'Free. The Grampians. No fence at all.', fighter: 'Free. Kirra will think about it for exactly one second.' } }
 };
 export const ZOO_JOBS = [{
-  id: 'Z1', act: 'Side story', name: 'Big Kev', open: true, giver: K, crew: 'Melbourne Zoo', start: { place: 'ZOO_GATE' }, reward: 2500,
+  id: 'Z1', act: 'Side story', name: 'Big Kev', open: true, retired: true, // (not offered any more: js/kangaroo-player.js is Big Kev's game now)
+  giver: K, crew: 'Melbourne Zoo', start: { place: 'ZOO_GATE' }, reward: 2500,
   begin: { card: ['BIG KEV', 'Melbourne Zoo · Parkville'], quick: true, car: { id: 'strainger', place: 'ZOO_CAR', heading: 2.6 } },
   call: [K, "Hi, it's Kirra, ranger at Melbourne Zoo. Can you drive a ute, and are you scared of kangaroos? Main gate. Hurry."],
   cut: [[K, 'Thank God. Big Kev is out. Four metres tall, red, and he is in a mood.', 'talk_nervous'],
