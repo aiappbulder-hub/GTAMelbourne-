@@ -72,7 +72,7 @@ export function createBalloonRide({ scene, controllerManager: cm, mapSystem = nu
   const ent = {
     type: 'helicopter', label: 'Hot Air Balloon', balloon: true, mesh, tiltPivot: dummy(), mainRotorPivot: dummy(), tailRotorPivot: dummy(),
     position: new THREE.Vector3(), heading: HOME.heading, speed: 0, verticalSpeed: 0, pitchAngle: 0, rollAngle: 0,
-    cameraTargetOffset: new THREE.Vector3(0, 0.2, 0), chaseDistance: 13, chaseHeight: 6
+    cameraTargetOffset: new THREE.Vector3(0, 4.6, 0), chaseDistance: 25, chaseHeight: 7 // (far enough back for the whole balloon)
   };
   const icon = { x: HOME.x, z: HOME.z, kind: 'balloon' };
   mapSystem?.extraIcons.push(icon);
