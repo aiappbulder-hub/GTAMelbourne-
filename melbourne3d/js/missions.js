@@ -11,6 +11,7 @@ import { ROUTES } from './story/routes.js';
 import { terrainHeight } from './terrain.js';
 import { describeChoice, CHOICE_INFO } from './story/choices.js';
 import { HOUSEMATE_JOBS, SIDE_PLACES, SIDE_ROUTES, SIDE_CHOICE_INFO, chatterPicker } from './side-stories.js';
+import { barredJob, kidsMode } from './kids-mode.js';
 import { GIRLFRIEND_JOBS, TESS_MESSAGES } from './girlfriend.js';
 import { ROO_CHOICE_INFO, ROO_PLACES, ROO_ROUTES, ZOO_JOBS } from './zoo-escape.js';
 import { createRampage } from './kangaroo-rampage.js';
@@ -897,6 +898,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     if (q.has('story')) { storyMode = true; localStorage.setItem(STORY_KEY, '1'); }
     else if (q.has('freeroam')) { storyMode = false; localStorage.removeItem(STORY_KEY); }
     else storyMode = localStorage.getItem(STORY_KEY) === '1';
+    if (kidsMode()) storyMode = false; // (for now only: the saved choice stays)
   } catch { /* storage unavailable */ }
   // side stories: passed (S1 also by its flag, for saves from before `done`), and locked until the one before (`needs`) is
   const isDone = (i) => { const m = MISSIONS[i]; return !!m && (save.done.includes(m.id) || save.progress > i || (m.id === 'S1' && !!save.flags.little_g)); };
@@ -1587,6 +1589,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
   function start(i, opts = null) {
     const def = MISSIONS[i];
     if (!def) return;
+    if (barredJob(def)) { sub('That job is off in Kids mode.', 4); return; }
     cleanup();
     mission = { def, i, si: -1, timer: 0, data: {} };
     elCall.classList.remove('on'); phone.cancel(); talking = 0; callT = 0;

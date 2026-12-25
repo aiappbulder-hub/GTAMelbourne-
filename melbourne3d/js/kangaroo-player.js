@@ -2,6 +2,7 @@
 // you are a 4 m red kangaroo, and Kirra's rangers come after you with tranquilliser darts. No money, story, wanted or save changes.
 // The player entity stays the thing the game follows (camera, traffic, rangers): this moves it (controllers.beast) and draws
 // the kangaroo there. Everything but the roll is made on first use.
+import { kidsMode } from './kids-mode.js';
 import * as THREE from 'three/webgpu';
 import { createKangaroo } from './kangaroo.js';
 import { createPursuer } from './pursuit.js';
@@ -168,7 +169,7 @@ body.touch-enabled .roo-kick{display:block}
     if (puffT <= 0) built.puff.visible = false;
   }
 
-  const eligible = () => !!missionSystem && missionSystem.openState(missionSystem.missions.findIndex((m) => m.id === 'Z1')) === 'done';
+  const eligible = () => !!missionSystem && (kidsMode() || missionSystem.openState(missionSystem.missions.findIndex((m) => m.id === 'Z1')) === 'done');
   /** What the game's prompt shows (gameplay.js), or null */
   function offer() {
     if (active || !done || !roll?.visible || cm.activeMode !== 'person' || missionSystem.onJob || missionSystem.busy || wanted?.stars > 0) return null;
@@ -385,7 +386,7 @@ body.touch-enabled .roo-kick{display:block}
   // --- every frame --------------------------------------------------------------------------------------------------------
   function littleG() {
     const phone = window.__city?.phone;
-    if (rang || t < CONFIG.littleGAfter || phase !== 'on' || !phone || phone.busy || subT > 0) return;
+    if (kidsMode() || rang || t < CONFIG.littleGAfter || phase !== 'on' || !phone || phone.busy || subT > 0) return;
     rang = phone.ring({ keep: true, from: 'Little G', onAnswer: () => { say(LINES.littleG, 6); voices?.sayText?.(LINES.littleG.slice(10), { subtitle: false, who: 'Little G', phone: true, tag: 'phone', onEnd: () => phone.end() }); hintT = 6; }, onHangUp: () => {} });
   }
   function update(dt) {
