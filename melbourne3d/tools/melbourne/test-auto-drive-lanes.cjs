@@ -65,7 +65,8 @@ const ROUTES = {
         if ([[1.3, 0.78], [1.3, -0.78], [-1.3, 0.78], [-1.3, -0.78]].some(([l, w]) => at(l, w))) { S.wheelT += dt; if (S.where.length < 400 && k % 15 === 0) S.where.push([Math.round(x), Math.round(z)]); }
         if ([[2.18, 0.86], [2.18, -0.86], [-2.18, 0.86], [-2.18, -0.86]].some(([l, w]) => at(l, w))) S.cornerT += dt;
         const note = (cat, info) => { if (S.t - (S.last[cat] ?? -9) > 1.5) S.bumps[cat].push([Math.round(x), Math.round(z), info]); S.last[cat] = S.t; };
-        for (const e of window.__hits) note(e.kind === 'vehicle' ? 'vehicle' : 'solid', `${e.what} ${e.speed.toFixed(1)}`);
+        const state = () => JSON.stringify(C.autoDrive.debug().why);
+        for (const e of window.__hits) note(e.kind === 'vehicle' ? 'vehicle' : 'solid', `${e.what} ${e.speed.toFixed(1)} at ${Math.round(e.x - x)},${Math.round(e.z - z)} heading ${h.toFixed(1)} other ${(e.a === car ? e.b : e.a)?.yaw?.toFixed(1)}/${(e.a === car ? e.b : e.a)?.speed?.toFixed(1)} ${state()}`);
         const me = { x, z, yaw: h, halfL: 2.18, halfW: 0.86 };
         for (const v of [...ts.cars, ...(ts.buses || [])]) if (!v.driven && (v.edge || v.parked) && Math.abs(v.x - x) < 12 && Math.abs(v.z - z) < 12 && boxes(me, { x: v.x, z: v.z, yaw: v.yaw + (v.yawOffset || 0), halfL: v.halfL || v.half, halfW: v.halfWidth || 0.9 })) note('vehicle', `overlap ${car.speed.toFixed(1)}/${(v.speed || 0).toFixed(1)}`);
         for (const q of ts.peds) if (q.placed && !q.dead && Math.abs(q.x - x) < 4 && Math.abs(q.z - z) < 4) { const dx = q.x - x, dz = q.z - z; if (Math.abs(dx * s + dz * c) < 2.35 && Math.abs(dx * c - dz * s) < 1.05 && Math.abs(car.speed) > 1) note('person', car.speed.toFixed(1)); }

@@ -73,7 +73,7 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
   const bSkip = button(bar, 'Skip drive', () => skip());
   let fast = false;
 
-  let lim = null, on = false, film = true, token = 0, back = 0, backSteer = 0, tries = 0, gone = 0;
+  let lim = null, on = false, film = true, token = 0, back = 0, backSteer = 0, threes = 0, tries = 0, gone = 0;
   let path = null; // [{ x, z, v, h }]
   let at = 0, key = '', off = 0, offWant = 0, stuck = 0, waitT = 0, passT = 0, held = 0, finalLeg = false, t = 0, gps = null, widths = null;
 
@@ -231,7 +231,7 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
       if (busy() || !wp()) return;
       if (!inCar) { gameplay()?.beforeMode?.('car'); if (cm.activeMode !== 'car') cm.setMode('car'); }
       if (!inCar || far) teleportTo(p[0].x, p[0].z, p[Math.min(3, p.length - 1)].h);
-      path = p; key = keyOf(wp()); at = 0; off = offWant = 0; stuck = waitT = passT = held = t = back = tries = 0; finalLeg = false; on = true; shot = null; lastShot = '';
+      path = p; key = keyOf(wp()); at = 0; off = offWant = 0; stuck = waitT = passT = held = t = back = tries = threes = 0; finalLeg = false; on = true; shot = null; lastShot = '';
       say(fast ? 'Stepping on it. Steer at any time to take over.' : 'Auto drive. Steer at any time to take over.', 3);
     };
     if (!inCar || far) fade(go); else go();
@@ -432,13 +432,17 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
 
     // wedged (nose against something, or spun round): back out and have another go, not push along the wall
     gone += v * dt;
-    if (gone > 30) gone = tries = 0;
+    if (gone > 30) gone = tries = threes = 0;
+    // (a turn tighter than the car's lock, a hairpin back round a median: a three-point turn, not up over the kerb)
+    const nose = (d) => roadAt(c.position.x + Math.sin(c.heading) * d, c.position.z + Math.cos(c.heading) * d);
+    if (back <= 0 && Math.abs(a) > 0.55 && v < 6 && threes < 4 && !nose(3)) { threes++; gone = 0; back = 1.3; backSteer = -Math.sign(a); }
     if (back > 0) {
       back -= dt;
       const behind = (cm.nearColliders?.(c.position.x, c.position.z, 9) || []).some((b) => buildingContact(b, c.position.x - Math.sin(c.heading) * 0.6, c.position.y, c.position.z - Math.cos(c.heading) * 0.6, collisionBody('car', 1.35, c.heading), {}));
-      K.forward = false; K.backward = behind ? false : 0.7; K.nitro = false;
+      const kerb = c.speed < 0.5 && !nose(-2.8);
+      K.forward = false; K.backward = behind || kerb ? false : 0.7; K.nitro = false;
       K.left = backSteer > 0 ? backSteer : false; K.right = backSteer < 0 ? -backSteer : false;
-      if (behind) back = 0;
+      if (behind || kerb) back = 0;
       stuck = 0;
       return;
     }
