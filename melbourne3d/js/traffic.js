@@ -1448,7 +1448,7 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
     if (v.flat) { // on the rim: down to a crawl, and after a while it gives up
       v.flatT += dt;
       v.acc = Math.min(v.acc, (v.flatT < 14 ? Math.max(1.5, 6 - v.flatT * 0.25) : 0) - v.speed);
-      if (v.flatT > 14 && v.speed < 0.3 && !v.bus) { stall(v); return; }
+      if (v.flatT > 14 && v.speed < 0.3 && !v.bus) v.givesUp = true; // (stalled once every car has moved: the others still see it in its lane)
     }
     // Give the driver a moment to recover after an impact before accelerating again.
     v.impactTime = Math.max(0, v.impactTime - dt);
@@ -2510,11 +2510,11 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
       relateToPlayer(v);
       react(v, dt);
       drive(v, dt);
-      if (!v.edge) continue; // (a flat tyre stalled it just now)
       locate(v);
       knock(v, dt);
       pose(v, dt);
     }
+    for (const v of cars) if (v.givesUp) { v.givesUp = false; if (v.flat) stall(v); }
     for (const v of cars) if (v.parked && !v.driven) slide(v, dt);
     if (player.active) {
       for (const v of vehicles) if (v.edge || v.parked) collideWithPlayer(v);
