@@ -1659,6 +1659,19 @@ export function createCast({ scene, controllerManager, night = null }) {
     // pose.hips: x, y, z is where the hips go (a car's seat), not the feet: tick() puts them there once the clip has moved them
     if (pose.hips) a.group.position.add(a.hipOff || (a.hipOff = new THREE.Vector3())); else a.hipOff = null;
     a.hipsAt = pose.hips ? (a.hipsAt || new THREE.Vector3()).set(pose.x, pose.y, pose.z) : null;
+    a.upright = pose.upright; // (rad: see sitUp)
+  }
+  /** Someone in a car seat sits back in it: the captured sitting clips rock up to 28 cm forward over the knees. The torso is brought
+   *  to a.upright (rad forward of straight up) with a little of the clip's sway left, the neck and head turned back so the look stays */
+  function sitUp(a) {
+    if (a.upright == null || !a.group.visible) return;
+    const S = skelOf(a), hip = a.root.getObjectByName('Hips') || a.root.getObjectByName('Bip01_Pelvis');
+    if (!S?.Spine || !S.Neck || !hip) return;
+    a.group.updateMatrixWorld(true);
+    const d = S.Neck.getWorldPosition(new THREE.Vector3()).sub(hip.getWorldPosition(new THREE.Vector3())), h = a.heading;
+    const now = Math.atan2(d.x * Math.sin(h) + d.z * Math.cos(h), d.y), turn = (a.upright - now) * 0.88, L = new THREE.Vector3(Math.cos(h), 0, -Math.sin(h));
+    swing(a, S.Spine, L, turn * 0.5); swing(a, S.Spine1, L, turn * 0.3); swing(a, S.Spine2, L, turn * 0.2);
+    swing(a, S.Neck, L, -turn * 0.45); swing(a, S.Head, L, -turn * 0.4);
   }
   /** Before the arms are solved: moved after them, the hands left the wheel and what they held for a frame */
   function seatHips(a) {
@@ -2051,7 +2064,7 @@ export function createCast({ scene, controllerManager, night = null }) {
     /** The line being spoken now (js/voice-manager.js `utterance`) or null, and where it is seen from: the lips of whoever says it follow it */
     setUtterance(u, from = null) { utter = u || null; eyeAt = from; },
     /** advance the cast's clock (gestures time out on it) */
-    tick(dt) { clock += dt; animateSeated(dt); for (const a of extras.values()) { if (a.group.visible) { tickActor(a, dt); convoLayer(a, dt, true); seatHips(a); faceLife(a, dt, false); hands(a, dt, a.reach); } posePhone(a, dt); } } // (extras' lips stay still: the voice over them is the narrator's)
+    tick(dt) { clock += dt; animateSeated(dt); for (const a of extras.values()) { if (a.group.visible) { tickActor(a, dt); convoLayer(a, dt, true); sitUp(a); seatHips(a); faceLife(a, dt, false); hands(a, dt, a.reach); } posePhone(a, dt); } } // (extras' lips stay still: the voice over them is the narrator's)
   };
 }
 

@@ -117,6 +117,9 @@ them; the rest of the game is GPL-3.0).
 
 ## Young & Jackson and Flinders Street Station's hall
 
+- *Chloé* (Jules Lefebvre, 1875), in the front bar: photograph of the painting from Wikimedia Commons
+  (File:Chloé, par Jules Joseph Lefebvre.jpg). The artist died in 1911: public domain. Not shown in Kids mode.
+
 - `js/pub-interior.js` (the front bar): modelled and painted in code for this game; the portrait of a woman in a hat is an original, the beer, the footy
   teams and the pictures are made up, and the murmur is synthesised (`js/pub.js`).
 - `js/young-jackson.js` and `js/flinders-concourse.js` are modelled and painted in code for this game; the advertisers and

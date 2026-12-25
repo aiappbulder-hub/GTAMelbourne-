@@ -4,6 +4,7 @@
 //
 // Cost: one mesh with one picture sheet (2048 x 1024, drawn here), lit once per vertex from the lamps, so no light in the scene; the
 // telly is a second mesh. The makings (`Kit`) are plain: faces cut into tiles, boxes, turned shapes and rods.
+import { settings } from './settings.js';
 import * as THREE from 'three/webgpu';
 import { POTATO } from './quality.js';
 import { F as FLOOR, WING, H, DOOR, RUN } from './pub-layout.js';
@@ -270,7 +271,8 @@ export function* buildInterior(plan, L) {
   const hangPic = (key, x, y, z, w, h, n, frame = BRASS, fw = 0.07, bright = 0) => { const X = n[0] === 0, [ax, az] = X ? [n[1], 0] : [0, -n[0]], P = (a, b, d) => [x + ax * a + n[0] * d, y + b, z + az * a + n[1] * d], N = [n[0], 0, n[1]], a = w / 2, b = h / 2, o = a + fw, q = b + fw;
     K.poly([P(-a, -b, 0.03), P(a, -b, 0.03), P(a, b, 0.03), P(-a, b, 0.03)], N, 0xffffff, key, [[0, 0], [1, 0], [1, 1], [0, 1]], bright);
     for (const [u0, u1, v0, v1] of [[-o, o, b, q], [-o, o, -q, -b], [-o, -a, -b, b], [a, o, -b, b]]) { K.poly([P(u0, v0, 0.055), P(u1, v0, 0.055), P(u1, v1, 0.055), P(u0, v1, 0.055)], N, frame); } K.poly([P(-o, q, 0), P(o, q, 0), P(o, q, 0.055), P(-o, q, 0.055)], [0, 1, 0], frame); K.poly([P(-o, -q, 0), P(o, -q, 0), P(o, -q, 0.055), P(-o, -q, 0.055)], [0, -1, 0], frame); for (const e of [-1, 1]) K.poly([P(e * o, -q, 0), P(e * o, q, 0), P(e * o, q, 0.055), P(e * o, -q, 0.055)], [ax * e, 0, az * e], frame); };
-  hangPic('portrait', -25.4, 2.95, ZB, 1.2, 1.6, [0, 1], BRASS, 0.13, 0.95); K.box(-25.75, -25.05, 3.95, 3.99, ZB + 0.12, ZB + 0.2, BRASS); K.box(-25.72, -25.08, 3.93, 3.95, ZB + 0.12, ZB + 0.2, [2.2, 1.8, 1.2], { faces: '-y', emit: 1 });
+  const chloe = !settings.get('kidsMode'); // Chloé herself (a photograph of the painting, below); in Kids mode the lady in the blue gown
+  if (chloe) hangPic('portrait', -25.4, 2.86, ZB, 0.963, 1.9, [0, 1], BRASS, 0.13, 0.05); else hangPic('portrait', -25.4, 2.95, ZB, 1.2, 1.6, [0, 1], BRASS, 0.13, 0.95); K.box(-25.75, -25.05, 3.95, 3.99, ZB + 0.12, ZB + 0.2, BRASS); K.box(-25.72, -25.08, 3.93, 3.95, ZB + 0.12, ZB + 0.2, [2.2, 1.8, 1.2], { faces: '-y', emit: 1 });
   hangPic('team', -26.75, 2.6, ZB, 0.62, 0.4, [0, 1], DARKWOOD, 0.045); hangPic('tram', -24.15, 2.6, ZB, 0.56, 0.42, [0, 1], DARKWOOD, 0.045); hangPic('specials', XL + 1.05, 2.5, ZB, 1.1, 0.69, [0, 1], WOOD, 0.05, 0.9);
   hangPic('races', WX, 2.75, 203.4, 0.95, 0.71, [1, 0], DARKWOOD, 0.06); hangPic('river', WX, 2.75, 205.2, 0.95, 0.6, [1, 0], BRASS, 0.07); hangPic('tram', WX, 2.75, 206.9, 0.9, 0.67, [1, 0], DARKWOOD, 0.06); hangPic('team', WX, 2.75, 208.6, 0.95, 0.6, [1, 0], DARKWOOD, 0.06);
   hangPic('river', L.fire.x, WING + 1.98, WN, 1.15, 0.72, [0, 1], BRASS, 0.08, 0.8); hangPic('dart', XL, 2.45, 212.1, 0.62, 0.62, [1, 0], DARKWOOD, 0.1, 0.8);
@@ -288,8 +290,13 @@ export function* buildInterior(plan, L) {
   const telly = makeTelly(); for (const [x, y, z, w, ry] of [[XL + 0.07, 2.85, 215.5, 1.75, Math.PI / 2], [bar.x1 - 1.45, 4.0 - 0.02, ZB + 0.62, 0.001, 0]]) { if (w < 0.1) continue; const scr = new THREE.Mesh(new THREE.PlaneGeometry(w, w * 0.5625), telly.mat); scr.position.set(x, y, z); scr.rotation.y = ry; scr.name = 'PubInterior-telly'; group.add(scr); const back = new THREE.Mesh(new THREE.BoxGeometry(w + 0.08, w * 0.5625 + 0.08, 0.05), telly.case); back.position.set(x - 0.03, y, z); back.rotation.y = ry; group.add(back); }
   const pot = new Kit([], [1, 1, 1]); K2(pot); const potMesh = new THREE.Mesh(pot.geometry(), mat); potMesh.name = 'PubInterior-pot'; potMesh.visible = false; group.add(potMesh); // the one you ordered
   for (const o of group.children) { o.castShadow = o.receiveShadow = false; }
+  let art = null;
+  if (chloe) { // Jules Lefebvre, "Chloé", 1875 (public domain: CREDITS.md)
+    const t = new THREE.TextureLoader().load(new URL('../assets/chloe-lefebvre-1875.webp', import.meta.url).href); t.colorSpace = THREE.SRGBColorSpace; t.name = 'chloe';
+    art = new THREE.Mesh(new THREE.PlaneGeometry(0.963, 1.9), new THREE.MeshBasicNodeMaterial({ map: t })); art.name = 'PubInterior-chloe'; art.position.set(-25.4, 2.86, ZB + 0.042); group.add(art);
+  }
   const stats = { triangles: K.idx.length / 3, vertices: K.pos.length / 3 };
-  return { group, telly, pot: potMesh, stats, dispose() { group.removeFromParent(); group.traverse((o) => o.geometry?.dispose()); mat.dispose(); map.dispose(); telly.dispose(); } };
+  return { group, telly, pot: potMesh, stats, dispose() { group.removeFromParent(); art?.material.map.dispose(); art?.material.dispose(); group.traverse((o) => o.geometry?.dispose()); mat.dispose(); map.dispose(); telly.dispose(); } };
 }
 function K2(k) { k.turn(0, 0, [[0.034, 0], [0.042, 0.14]], [0.95, 0.52, 0.09], 10); k.turn(0, 0, [[0.043, 0.14], [0.044, 0.165], [0.002, 0.168]], [1.1, 1.05, 0.9], 10); }
 
