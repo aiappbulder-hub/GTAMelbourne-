@@ -718,6 +718,7 @@ body.cutscene .gm-pointer, body.cutscene .intro-skip, body.cutscene .gm-big { di
 .gm-choice button i { font-style: normal; color: #ffd23f; margin-right: 8px; }
 .gm-choice { max-height: calc(100vh - 130px); max-height: calc(100dvh - 130px); overflow-y: auto; }
 @media (min-width: 700px) and (orientation: landscape) { body.choosing .intro-skip { display: none !important; } body.choosing .gm-choice { left: auto; right: 3vw; bottom: auto; top: 50%; transform: translateY(-50%); width: min(460px, 46vw); max-height: 86vh; z-index: 62; } }
+body.choosing .gm-choice { z-index: 62; }
 .gm-choice .gm-ask { font-weight: 700; font-size: 17px; line-height: 1.35; }
 .gm-choice .gm-said { margin-top: 4px; color: #b9c0cc; font-size: 14px; font-style: italic; }
 .gm-choice button { display: flex; align-items: flex-start; gap: 10px; min-height: 56px; }
