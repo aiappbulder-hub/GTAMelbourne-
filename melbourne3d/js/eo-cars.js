@@ -367,7 +367,7 @@ function bakeGeometry(list, frame) {
     e.copy(m.emissive).multiplyScalar(m.emissiveIntensity);
     const n = g.attributes.position.count, color = new Float32Array(n * 3), surf = new Float32Array(n * 2), emit = new Float32Array(n * 3);
     const own = m.vertexColors ? src.attributes.color : null; // (the fitted cabin)
-    for (let i = 0; i < n; i++) { if (own) { color.set([own.getX(i), own.getY(i), own.getZ(i)], i * 3); surf.set([0.88, 0], i * 2); emit.set([own.getX(i) * 0.1, own.getY(i) * 0.1, own.getZ(i) * 0.1], i * 3); continue; } color.set([m.color.r * k, m.color.g * k, m.color.b * k], i * 3); surf.set([m.roughness, m.metalness], i * 2); emit.set([e.r, e.g, e.b], i * 3); }
+    for (let i = 0; i < n; i++) { if (own) { color.set([own.getX(i), own.getY(i), own.getZ(i)], i * 3); surf.set([0.88, 0], i * 2); emit.set([own.getX(i) * 0.2, own.getY(i) * 0.2, own.getZ(i) * 0.2], i * 3); continue; } color.set([m.color.r * k, m.color.g * k, m.color.b * k], i * 3); surf.set([m.roughness, m.metalness], i * 2); emit.set([e.r, e.g, e.b], i * 3); }
     g.setAttribute('color', new THREE.BufferAttribute(color, 3));
     g.setAttribute('surf', new THREE.BufferAttribute(surf, 2));
     g.setAttribute('emit', new THREE.BufferAttribute(emit, 3));

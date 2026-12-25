@@ -163,7 +163,7 @@ let solidMat = null;
 function solidMaterial() {
   if (solidMat) return solidMat;
   solidMat = new THREE.MeshStandardNodeMaterial({ name: 'FittedCabin', side: THREE.DoubleSide, vertexColors: true, roughness: 0.88 });
-  solidMat.emissiveNode = attribute('color', 'vec3').mul(0.1);
+  solidMat.emissiveNode = attribute('color', 'vec3').mul(0.2);
   return solidMat;
 }
 let cabinMat = null, bodyMat = null;
@@ -174,12 +174,12 @@ function cabinMaterial() {
   const pane = attribute('pane', 'float'), glass = clamp(pane, 0, 1), base = attribute('color', 'vec3');
   const ndv = clamp(dot(normalView, positionViewDirection).abs(), 0, 1), rim = pow(float(1).sub(ndv), 3.2);
   const far = smoothstep(CABIN_REACH * 0.62, CABIN_REACH - 2, positionView.length());
-  const tint = mix(float(0.26), float(0.5), clamp(pane.sub(1), 0, 1)).add(rim.mul(0.45));
+  const tint = mix(float(0.26), float(0.4), clamp(pane.sub(1), 0, 1)).add(rim.mul(0.45));
   m.colorNode = mix(base, mix(color(0x0a1016), color(0x1a2632), rim.mul(0.55)), glass);
   m.opacityNode = mix(float(1), mix(tint, float(1), far), glass);
   m.roughnessNode = mix(float(0.88), float(0.08), glass);
   m.metalnessNode = mix(float(0), float(0.16), glass);
-  m.emissiveNode = base.mul(float(1).sub(glass)).mul(0.1); // (a shaded cabin is all but black on Low, which has no bounce light)
+  m.emissiveNode = base.mul(float(1).sub(glass)).mul(0.2); // (a shaded cabin is all but black on Low, which has no bounce light)
   m.envMapIntensity = 1.35;
   return m;
 }
