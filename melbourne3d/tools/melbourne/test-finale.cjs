@@ -35,6 +35,11 @@ const FIRSTS = { diary: 'given', davo_end: 'forgive' };
     return bad;
   });
 
+  /** Put the player on a spot, on foot or driving */
+  const go = (x, z, mode) => p.evaluate(([x, z, mode]) => {
+    if (mode && __city.controllerManager.activeMode !== mode) { if (mode === 'person') { __city.gameplay.leaveCarNow(); __city.selectMode('person'); } else __city.selectMode('car'); }
+    __city.teleportTo(x, z, 0);
+  }, [x, z, mode]);
   const shots = new Set();
   const stories = [];
   let checkedChatter = false;
@@ -73,8 +78,9 @@ const FIRSTS = { diary: 'given', davo_end: 'forgive' };
         continue;
       }
       if (s.talk) { await p.waitForTimeout(400); continue; }
-      if (s.targets) {
-        await p.waitForTimeout(2500);
+      if (await p.evaluate(() => !!__city.missions.step?.targets)) {
+        await p.evaluate(() => __city.gameplay.combat.list.length);
+        await p.waitForTimeout(1500);
         if (!shots.has(`${id}-fight`)) { shots.add(`${id}-fight`); await shot(`${id}-fight`); }
         await p.evaluate(() => { const c = __city.gameplay.combat; for (const g of [...c.list]) if (!g.dead) c.hurt(g, 1000); });
         await p.waitForTimeout(800);
@@ -180,7 +186,8 @@ const FIRSTS = { diary: 'given', davo_end: 'forgive' };
     const done = await play(id, picks);
     ok(done, `${id} played to the end (${JSON.stringify(picks)})`);
     const def = await p.evaluate((i) => __city.missions.missions[i].reward, idx[id]);
-    ok((await dbg()).money - money === def, `${id}: paid $${def}`);
+    const got = (await dbg()).money - money;
+    ok(got === def, `${id}: paid $${got} of $${def}`);
     if (!done) await p.evaluate(() => __city.missions.failJob('test'));
   };
 
