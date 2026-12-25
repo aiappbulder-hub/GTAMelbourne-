@@ -392,7 +392,7 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
       }
       arrive(); return;
     }
-    if (fast) makeWay(c);
+    if (fast || tries > 0) makeWay(c);
     gather(c, dt);
     const v = Math.max(0, c.speed);
     const here = ahead(offWant, fast ? 110 : 60);
@@ -456,7 +456,7 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
       back -= dt;
       const behind = (cm.nearColliders?.(c.position.x, c.position.z, 9) || []).some((b) => buildingContact(b, c.position.x - Math.sin(c.heading) * 0.6, c.position.y, c.position.z - Math.cos(c.heading) * 0.6, collisionBody('car', 1.35, c.heading), {}));
       const kerb = c.speed < 0.5 && nose(0) && !nose(-2.8);
-      K.forward = false; K.backward = behind || kerb ? false : 0.7; K.nitro = false;
+      K.forward = false; K.backward = behind || kerb || c.speed < -2.5 ? false : 0.6; K.nitro = false;
       K.left = backSteer > 0 ? backSteer : false; K.right = backSteer < 0 ? -backSteer : false;
       if (behind || kerb) back = 0;
       stuck = 0;
