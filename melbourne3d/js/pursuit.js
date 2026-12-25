@@ -15,7 +15,7 @@ import { polygonContains } from './building-collision.js';
 const CRUMB = 3; // metres between trail points
 const GAP = 18; // how close it follows (metres of trail)
 const STOP = 8; // never closer than this
-const CREW = [5, 9]; // (the officers' looks: js/car-cabins.js)
+const CREW = [-5, -9]; // (the officers' looks: js/car-cabins.js)
 const MIN_SEP = 6; // police cars push apart inside this (metres between centres)
 // Every pursuer on the road, so they keep apart: one behind another brakes for it like any car in front, and the free
 // steering roles (side / front) steer clear of each other instead of piling into the same spot

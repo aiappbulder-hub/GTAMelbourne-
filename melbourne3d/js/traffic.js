@@ -2108,7 +2108,7 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
     let cut = 0;
     if (near && seen && hasView && !c.burnt) {
       const people = c.parked && !c.driven ? 0 : c.ci % 3 === 1 ? 2 : 1;
-      if (!glb) cut = cabins.add(c.bodyType, c.ci, dummy.matrix, dummy.position, people) ? 2 : 0;
+      if (!glb) cut = cabins.add(c.bodyType, c.isPolice && !c.driven ? -1 - c.ci : c.ci, dummy.matrix, dummy.position, people) ? 2 : 0;
       else if (people && c.sp?.seat) cabins.sit(c.ci, dummy.matrix, dummy.position, c.sp.seat);
     }
     if (c.isPolice) {

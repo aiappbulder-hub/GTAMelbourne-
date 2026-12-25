@@ -203,7 +203,9 @@ function figureMaterial() {
 }
 const TONES = [['skinTone', SKINS, 5], ['hairTone', HAIRS, 11], ['shirtTone', SHIRTS, 7]];
 const seeded = (id, k) => (Math.imul(id + 17, 2654435761 + k * 40503) >>> 8) & 0xffff;
-function tone(g, slot, id) { for (const [name, list, k] of TONES) list[seeded(id, k) % list.length].toArray(g.attributes[name].array, slot * 3); }
+const NAVY = new THREE.Color(0x1c2c4c);
+/** The looks of person `id` (below nought: a police officer's shirt) */
+function tone(g, slot, id) { for (const [name, list, k] of TONES) list[seeded(id, k) % list.length].toArray(g.attributes[name].array, slot * 3); if (id < 0) NAVY.toArray(g.attributes.shirtTone.array, slot * 3); }
 function figures(driver, n, instanced) {
   const src = figureGeometry(driver), g = new THREE.BufferGeometry();
   g.setIndex(src.index);
@@ -266,7 +268,7 @@ export function createCarCabins({ parent, kinds, max = 10 }) {
       lot.list.push({ d, m: matrix.clone() });
       const s = seatOf(kind);
       if (people > 0) place(drivers, nDrive++, matrix, s.x, s.y, s.z, id);
-      if (people > 1) place(mates, nMate++, matrix, -s.x, s.y - 0.02, s.z, id + 501);
+      if (people > 1) place(mates, nMate++, matrix, -s.x, s.y - 0.02, s.z, id < 0 ? id - 501 : id + 501);
       return true;
     },
     /** a driver in a car that has its own cabin; seat: { x, y, z } the middle of the head in the car's space */
