@@ -194,7 +194,7 @@ class CameraSystem {
     const to = this._desiredPos;
     if (eyes) to.set(P.x + ax * 0.12, S.y + 1.66, P.z + az * 0.12);
     else {
-      const side = 0.5 + 0.08 * L.k, back = 3.0 - 1.25 * L.k, h = 1.6;
+      const side = 0.5 + 0.08 * L.k, lift = entity.swimLift || 0, back = 3.0 - 1.25 * L.k + lift, h = 1.6 + lift * 0.9; // (lift: swimming, js/swim.js)
       const wall = (ox, oy, oz, dx, dy, dz, len) => this.wallRay?.(ox, oy, oz, dx, dy, dz, len) ?? len;
       const s = Math.max(0.05, wall(P.x, S.y + h, P.z, rx, 0, rz, side + 0.3) - 0.3); // (the shoulder's own side, with a wall there)
       const sx = P.x + rx * Math.min(side, s), sy = S.y + h, sz = P.z + rz * Math.min(side, s);
@@ -702,7 +702,7 @@ class CameraSystem {
    */
   clampArm(entity, dt) {
     const p = entity.position, cur = this.currentPos;
-    const px = p.x, py = p.y + (entity.type === 'helicopter' ? 1.0 : 1.35), pz = p.z;
+    const px = p.x, py = p.y + (entity.type === 'helicopter' ? 1.0 : 1.35) + (entity.swimLift || 0), pz = p.z;
     const dx = cur.x - px, dy = cur.y - py, dz = cur.z - pz;
     const free = (f) => { const x = px + dx * f, y = py + dy * f, z = pz + dz * f; return y > floorAt(x, z, y) + 0.45; };
     const N = 14;

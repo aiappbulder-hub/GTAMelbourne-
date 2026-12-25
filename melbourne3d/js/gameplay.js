@@ -553,6 +553,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
   // instant: straight out on to the footpath (a mission taking over); otherwise the player is shown climbing out of the
   // seat (the mode changes at once all the same: only the drawing catches up)
   function exitCar(instant = false) {
+    if (!instant && cm.water?.bail()) return; // (out of a car going under: js/swim.js)
     const burning = [...carSubs.values()].some((c) => c.stage === 2 && playerInside(c));
     if (Math.abs(car.speed) > 9 && !burning) { missionSystem?.sub?.('Slow down before you get out.', 1.5); return; }
     if (burning) car.speed = 0;
@@ -606,6 +607,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
   }
   /** Out of the car at once, wherever it is (a mission taking over): it stops where it stands */
   function leaveCarNow() {
+    if (cm.activeMode === 'jetski') api.jetskis?.dismount(true);
     if (cm.activeMode === 'cyclist') api.bicycles?.dismount(true); // (off the bicycle just the same)
     if (cm.activeMode !== 'car') return;
     car.speed = 0;
@@ -691,6 +693,8 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     }
     const bc = api.bicycles?.near(p.x, p.z); // (a bicycle standing by: js/bicycle.js)
     if (bc) consider({ kind: 'bicycle', bc, door: { x: bc.x, z: bc.z }, dist: bc.dist });
+    const js = api.jetskis?.near(p.x, p.z); // (a jetski at its mooring, or alongside: js/jetski.js)
+    if (js) consider({ kind: 'jetski', js, door: { x: js.x, z: js.z }, dist: js.dist });
     const bk = api.bikeSource?.near(p.x, p.z, WALK_REACH);
     if (bk) consider({ kind: 'bikie', bk, door: { x: bk.x, z: bk.z }, dist: Math.hypot(bk.x - p.x, bk.z - p.z) });
     for (const q of wanted?.allCars?.() || []) { // a police car standing still (its officers out, dead, or still in it)
@@ -771,6 +775,8 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     if (seq) { if (seq.jack && seq.t > JACK_STEPS.yank) seq.t = Math.max(seq.t, JACK_TIME); return; }
     const r = nearestRide();
     if (!r) return;
+    if (r.kind === 'jetski') { api.jetskis.mount(r.js); return; }
+    if (cm.water?.active) return; // (nothing else can be got into from the water)
     if (r.kind === 'bicycle') { api.bicycles.mount(r.bc.spot); return; }
     if (r.kind === 'bikie') { stealBike(r.bk); return; }
     if (r.kind === 'police') { if (!window.__city?.police?.isEmpty(r.p)) window.__city?.police?.dismount(r.p); r.p.park(); } // (whoever is in it gets out, and is not happy)
@@ -1465,7 +1471,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
   }
   /** The trigger goes down: a shot now, or as soon as the gun is ready for one if that's only a moment away */
   function pull() {
-    if (api.beast?.active) return;
+    if (api.beast?.active || cm.water?.active) return; // (no guns in the water)
     triggerHeld = true;
     if (cooldown > 0 && cooldown < 0.14 && reloading <= 0) queued = true; else fire();
   }
@@ -1473,7 +1479,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
   function fire() {
     queued = false;
     if (!freeOnFoot()) return; // no shooting in a cut scene, the intro, with a choice up, or getting into a car
-    if (!armed || reloading > 0 || cooldown > 0) return;
+    if (!armed || reloading > 0 || cooldown > 0 || cm.water?.active) return;
     const w = WEAPONS[wi];
     if (w.melee) return punch(w);
     if (ammo[wi] <= 0) { startReload(); return; }
@@ -2106,6 +2112,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
         else if (api.beast?.offer()) api.beast.run();
         else if (cm.activeMode === 'person') tryEnter();
         else if (cm.activeMode === 'cyclist') api.bicycles?.dismount();
+        else if (cm.activeMode === 'jetski') api.jetskis?.dismount();
         break;
       case 'KeyT':
         talk();
@@ -2206,7 +2213,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
   elPrompt.addEventListener('click', () => {
     if (elPrompt.dataset.act === 'roll') api.beast?.run();
     else if (elPrompt.dataset.act === 'enter') tryEnter();
-    else if (elPrompt.dataset.act === 'exit') { if (cm.activeMode === 'cyclist') api.bicycles?.dismount(); else exitCar(); }
+    else if (elPrompt.dataset.act === 'exit') { if (cm.activeMode === 'cyclist') api.bicycles?.dismount(); else if (cm.activeMode === 'jetski') api.jetskis?.dismount(); else exitCar(); }
     else if (elPrompt.dataset.act === 'talk') talk();
   });
 
@@ -2222,12 +2229,12 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     // a menu, a car or a cut scene gets the mouse; it's taken back afterwards if the player hadn't let go of it with Esc
     if (gun.locked && (!can || menu)) gun.release();
     else if (can && !menu && !gun.locked && gun.wantsMouse) gun.recapture();
-    const ready = reloading <= 0 && !person.airborne && !person.move;
-    const ads = gun.update(dt, { allowed: can, armed, weapon: w, ready, first, touch: !!touchDrag });
+    const ready = reloading <= 0 && !person.airborne && !person.move && !cm.water?.active;
+    const ads = gun.update(dt, { allowed: can, armed: armed && !cm.water?.active, weapon: w, ready, first, touch: !!touchDrag });
     const V = gun.view;
     raisedT = Math.max(0, raisedT - dt);
     cm.ads = ads;
-    cm.aiming = V.on && !person.move && (ads || V.first || (armed && !w.melee && raisedT > 0)); // (the body faces the view and steps any way)
+    cm.aiming = V.on && !person.move && !cm.water?.active && (ads || V.first || (armed && !w.melee && raisedT > 0)); // (the body faces the view and steps any way)
     cm.aimYaw = V.yaw;
     cm.aimPitch = V.on ? V.pitch : 0;
     cm.aimSpeed = ads ? w.adsSpeed ?? 2.4 : cm.keys.sprint && raisedT <= 0 ? 6.6 : 4.2;
@@ -2451,10 +2458,11 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
       const q = nearestPed(TALK_REACH);
       const lane = api.laneway?.offer();
       if (lane && !(r && r.dist < 2.5)) { act = 'talk'; label = lane; }
-      else if (r && r.dist < 5) { act = 'enter'; label = r.kind === 'taxi' ? 'Get in your taxi' : r.kind === 'sports' ? `Drive the ${sports.def.name}` : r.kind === 'shown' ? `Drive the ${r.s.def.name}` : r.kind === 'bikie' ? 'Take the bike' : r.kind === 'bicycle' ? 'Get on the bicycle' : r.kind === 'police' ? 'Take the police car' : 'Take this car'; }
-      else if (q && !chat && !streetTalk?.active) { act = 'talk'; label = armed && cm.ads ? 'Rob them' : 'Talk'; if (q.castId) cast?.preload([q.castId]); }
+      else if (r && r.dist < 5 && (r.kind === 'jetski' || !cm.water?.active)) { act = 'enter'; label = r.kind === 'taxi' ? 'Get in your taxi' : r.kind === 'sports' ? `Drive the ${sports.def.name}` : r.kind === 'shown' ? `Drive the ${r.s.def.name}` : r.kind === 'bikie' ? 'Take the bike' : r.kind === 'bicycle' ? 'Get on the bicycle' : r.kind === 'jetski' ? 'Ride the jetski' : r.kind === 'police' ? 'Take the police car' : 'Take this car'; }
+      else if (q && !chat && !streetTalk?.active && !cm.water?.active) { act = 'talk'; label = armed && cm.ads ? 'Rob them' : 'Talk'; if (q.castId) cast?.preload([q.castId]); }
     } else if (cm.activeMode === 'car' && Math.abs(car.speed) < 3) { act = 'exit'; label = 'Get out'; }
     else if (cm.activeMode === 'cyclist' && Math.abs(cm.entities.cyclist.speed) < 3 && !missionSystem?.busy) { act = 'exit'; label = 'Get off'; }
+    else if (cm.activeMode === 'jetski' && Math.abs(cm.entities.jetski.speed) < 4) { act = 'exit'; label = 'Get off'; }
     if (elPrompt.dataset.act !== act) {
       elPrompt.dataset.act = act;
       elPrompt.innerHTML = '';
@@ -2466,9 +2474,9 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     } else if (act && elPrompt.lastChild && elPrompt.lastChild.textContent !== label) elPrompt.lastChild.textContent = label;
 
     // weapon panel
-    elWeapon.hidden = !onFoot;
+    elWeapon.hidden = !onFoot || !!cm.water?.active;
     if (!onFoot) elSlots.classList.remove('show');
-    fireBtn.classList.toggle('on', onFoot && armed);
+    fireBtn.classList.toggle('on', onFoot && armed && !cm.water?.active);
     hornBtn.classList.toggle('on', cm.activeMode === 'car');
     // the horn tip: once, after a second of real driving (not while parked at the start or in a cut scene); gone on getting out
     drivingFor = cm.activeMode === 'car' && Math.abs(car.speed) > 4 && !document.body.classList.contains('cinematic') ? drivingFor + skyDt : 0;
@@ -2533,6 +2541,8 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
   }
 
   const api = {
+    /** What the prompt on screen offers (gamepad B): the same as pressing F */
+    useAct() { if (elPrompt.dataset.act) elPrompt.click(); },
     update, preUpdate, postCamera, gun, viewmodel, beforeMode,
     sayHint: (t) => missionSystem?.sub?.(t, 1.5),
     hurtCar, // (kind, car, damage, at once): for scripted checks

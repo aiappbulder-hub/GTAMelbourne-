@@ -464,7 +464,7 @@ class ThirdPersonControllerManager {
     const margin = heli ? 6000 : 0;
     const entity = this.getActiveEntity();
     // Conservative body cylinders, including the taxi's corners, bicycle wheels and helicopter tail/rotor.
-    const body = { person: [0.48, 1.9], car: [2.4, 1.9], cyclist: [1.0, 1.9], helicopter: [6.2, 3.2] };
+    const body = { person: [0.48, 1.9], car: [2.4, 1.9], cyclist: [1.0, 1.9], helicopter: [6.2, 3.2], jetski: [1.7, 1.2] };
     const others = Object.values(this.entities).filter(e => e !== entity).map(e => ({
       x: e.position.x, z: e.position.z, radius: body[e.type][0],
       bottom: e.position.y - (e.type === 'helicopter' ? 0.7 : 0), top: e.position.y + body[e.type][1]
@@ -1006,9 +1006,12 @@ class ThirdPersonControllerManager {
     }
 
     if (this.activeMode === 'car') {
-      this.updateCar(dt, elapsed);
+      if (!this.water?.sinking(dt)) { this.updateCar(dt, elapsed); this.water?.car(dt); } // (driven into the water: js/swim.js)
     } else if (this.activeMode === 'cyclist') {
       this.updateCyclist(dt, elapsed);
+      this.water?.bike();
+    } else if (this.activeMode === 'jetski') {
+      this.entities.jetski.step(dt); // (js/jetski.js)
     } else if (this.activeMode === 'helicopter') {
       this.updateHelicopter(dt, elapsed);
     }
@@ -1056,6 +1059,7 @@ class ThirdPersonControllerManager {
     const p = this.entities.person;
     if (this.beast) { this.beast(dt); return; } // (the kangaroo Easter egg moves the player: js/kangaroo-player.js)
     if (p.move) { stepMove(this, p, dt); return; } // a vault or a climb in progress (js/parkour.js): scripted
+    if (this.water?.person(dt)) return; // (falling in, or swimming: js/swim.js)
     if (p.stumble > 0) p.stumble = Math.max(0, p.stumble - dt);
     const WALK = 1.7, JOG = 5.4, SPRINT = 9.2; // (a quick jog and a real sprint: the city's blocks are long on foot)
     const fwd = (this.keys.forward || 0) - (this.keys.backward || 0);

@@ -294,7 +294,7 @@ async function initApp() {
   } catch { /* Missing or unavailable storage does not prevent playing. */ }
 
   function savePlayerState() {
-    if (controllerManager.beast) return; // (a kangaroo is not a place to be saved at)
+    if (controllerManager.beast || controllerManager.water?.active) return; // (a kangaroo, or the water, is not a place to be saved at)
     try {
       const entities = Object.fromEntries(Object.entries(controllerManager.entities).map(([mode, entity]) => [mode, (shops?.inside || interiors?.inside || casino?.inside || penthouse?.inside) && mode === 'person' ? (shops?.inside ? shops.exitSpot : penthouse?.inside ? penthouse.exitSpot : casino?.inside ? casino.exitSpot : interiors.exitSpot) : {
         x: entity.position.x, y: entity.position.y, z: entity.position.z, heading: entity.heading
@@ -694,11 +694,12 @@ async function initApp() {
       ? [[['W', 'S'], 'Drive / Reverse'], [['A', 'D'], 'Steer'], [['Space'], 'Handbrake'], [['Shift'], 'Nitrous (N₂O)'], [['F'], 'Get out'], [['B'], 'Horn'], [['P'], 'Rideshare shift']]
       : [[['W', 'S'], 'Drive / Reverse'], [['A', 'D'], 'Steer'], [['B'], 'Horn'], [['Drag'], 'Orbit']],
     cyclist: [[['W', 'S'], 'Pedal / Brake'], [['A', 'D'], 'Lean & Turn'], [['Shift'], 'Sprint'], [['F'], 'Get off'], [['V'], 'First person'], [['Drag'], 'Orbit']],
+    jetski: [[['W', 'S'], 'Throttle / Reverse'], [['A', 'D'], 'Lean & Turn'], [['F'], 'Get off'], [['Drag'], 'Orbit']],
     helicopter: [[['W', 'S'], 'Pitch'], [['A', 'D'], 'Yaw'], [['Space', 'E'], 'Ascend'], [['Q', 'C'], 'Descend']]
   };
   // Top speeds in mph (controllers.js caps them at 8.2, 36, 19 & 52 m/s): full scale of the speed meter
   // (km/h in Melbourne)
-  const topSpeedMph = { person: 30, car: 130, cyclist: 40, helicopter: 187 };
+  const topSpeedMph = { person: 30, car: 130, cyclist: 40, helicopter: 187, jetski: 120 };
 
   function renderControlHints(mode) {
     if (!elControlsHint) return;
@@ -1052,6 +1053,11 @@ async function initApp() {
   }) : null;
   window.__city.gameplay = gameplay;
   if (gameplay) gameplay.bicycles = window.__city.bicycles;
+  // Swimming, cars that go in the water, and jetskis (js/swim.js, js/jetski.js)
+  const swim = IS_MELBOURNE ? (await import('./swim.js')).createSwim({ scene, controllerManager, cameraSystem, getGameplay: () => gameplay, getMissions: () => missionSystem, night: lightingSystem.uNightFactor, getAudio: () => audioSystem }) : null;
+  const jetskis = swim ? (await import('./jetski.js')).createJetskis({ scene, controllerManager, swim, selectMode, mapSystem, getGameplay: () => gameplay, getBoats: () => riverBoats?.boats, getAudio: () => audioSystem }) : null;
+  window.__city.swim = swim; window.__city.jetskis = jetskis;
+  if (gameplay) gameplay.jetskis = jetskis;
   if (gameplay) { vehiclePicker = initVehiclePicker({ gameplay, selectMode, controllerManager, missionSystem }); window.__city.vehiclePicker = vehiclePicker; }
   window.__city.carjack = gameplay?.carjack; // (debugNpcJack(), victims, the NPC carjacker's state)
   shops?.attach({ missionSystem, wanted, gameplay });
@@ -1946,6 +1952,7 @@ async function initApp() {
     window.__city.planes?.update(dt, cameraSystem.currentPos);
     riverPath?.update(dt);
     bicycles?.update(dt);
+    swim?.update(dt); jetskis?.update(dt);
     dogs?.update(dt);
     wildlife?.update(dt);
     deliveryScooters?.update(dt);
