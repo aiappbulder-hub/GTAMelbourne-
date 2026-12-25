@@ -100,7 +100,7 @@ function chloeTex() {
   });
 }
 // every sign on one sheet, 2048 x 2048: name → [x, y, w, h] in pixels
-const SHEET = { name: [0, 0, 2048, 150], fascia: [0, 150, 2048, 90], hotel: [0, 240, 180, 560], bar: [180, 240, 180, 560], year: [360, 240, 400, 260], chloeBar: [360, 500, 512, 90], plaque: [360, 590, 256, 60], menu: [872, 240, 220, 300], chloe: [1100, 240, 384, 576], ad1: [0, 816, 1024, 420], ad2: [1024, 816, 1024, 420], ad3: [0, 1236, 1024, 420], mat: [1500, 240, 300, 150], pot: [1500, 400, 300, 90], dial: [1500, 500, 300, 300] };
+const SHEET = { name: [0, 0, 2048, 150], fascia: [0, 150, 2048, 90], hotel: [0, 240, 180, 560], bar: [180, 240, 180, 560], year: [360, 240, 400, 260], chloeBar: [360, 500, 512, 90], plaque: [360, 590, 256, 60], menu: [872, 240, 220, 300], chloe: [1100, 240, 384, 576], ad1: [0, 816, 1024, 420], ad2: [1024, 816, 1024, 420], ad3: [0, 1236, 1024, 420], mat: [1500, 240, 300, 150], pot: [1500, 400, 300, 90], dial: [1500, 500, 300, 300], comein: [0, 1664, 1024, 130] };
 function signSheet() {
   const chloe = chloeTex().image;
   return canvasTex(2048, 2048, (g) => {
@@ -121,6 +121,7 @@ function signSheet() {
     { const [, , x, y, w, h] = board('ad2', '#f3b6c8', null); g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.fillStyle = '#e27a9c'; for (let i = 0; i < 9; i++) { g.beginPath(); g.moveTo(x + 240, y + 210); g.arc(x + 240, y + 210, 520, i * 0.698, i * 0.698 + 0.34); g.fill(); } g.fillStyle = '#8f8f9a'; g.beginPath(); g.ellipse(x + 235, y + 285, 85, 125, 0.25, 0, 7); g.fill(); g.fillStyle = '#f05f8a'; g.beginPath(); g.ellipse(x + 262, y + 270, 60, 110, 0.2, 0, 7); g.fill(); g.beginPath(); g.arc(x + 275, y + 130, 62, 0, 7); g.fill(); g.fillStyle = '#ffe3ec'; g.beginPath(); g.ellipse(x + 262, y + 82, 60, 26, -0.3, 0, 7); g.fill(); g.fillStyle = '#efe6d8'; g.beginPath(); g.moveTo(x + 325, y + 112); g.quadraticCurveTo(x + 368, y + 134, x + 330, y + 168); g.lineTo(x + 318, y + 140); g.fill(); g.fillStyle = '#111'; g.beginPath(); g.arc(x + 296, y + 120, 9, 0, 7); g.fill(); g.restore(); T('GALAH GIN', x + 670, y + 170, `700 104px ${SER}`, '#5c1533'); T('Loud. Pink. Everywhere by five.', x + 670, y + 284, `italic 600 38px ${SER}`, '#5c1533'); }
     { const [, , x, y] = board('ad3', '#16325c', null); g.fillStyle = '#f4c430'; g.beginPath(); g.arc(x + 210, y + 250, 150, Math.PI, 0); g.fill(); g.fillStyle = '#b5651d'; g.fillRect(x + 48, y + 250, 324, 90); g.fillStyle = '#d98a3a'; g.beginPath(); g.ellipse(x + 210, y + 250, 172, 46, 0, 0, 7); g.fill(); g.fillStyle = '#c0281c'; g.beginPath(); g.ellipse(x + 214, y + 240, 62, 20, 0.2, 0, 7); g.fill(); T('TRAMLINE PIES', x + 690, y + 165, `700 82px ${SER}`, '#fff'); T('Stop. Eat. Mind the sauce.', x + 690, y + 275, `italic 600 44px ${SER}`, '#f4c430'); }
     { const [cx, cy] = board('mat', '#efe6cf', '#6d1a1c', 6, 6); T('Y & J', cx, cy + 4, `700 74px ${SER}`, '#6d1a1c'); }
+    { const [cx, cy] = board('comein', '#6d1a1c', GILT, 6, 8); T('FRONT BAR  ·  COME ON IN', cx, cy + 4, `700 62px ${SER}`, '#fbe6a6'); }
     { const [cx, cy] = board('pot', '#e9b23a', null); T('POTS $7', cx, cy + 3, `700 58px ${SER}`, '#5a1414'); }
   });
 }
@@ -377,7 +378,8 @@ export function buildYoungJackson(scene) {
     // the gutter and signboard along its edge, the beam on the posts, the lace under it
     const [a, b] = ends(F, VER), edge = vy(VER); block(F, 'paint', a, b, edge - 0.02, edge + 0.12, VER + 0.08, 0x14231c, VER - 0.02);
     const [pa, pb] = ends(F, POST), beam = vy(POST) - 0.06; block(F, 'paint', pa, pb, beam - 0.12, beam, POST + 0.05, IRON, POST - 0.05);
-    { const fw = Math.min(b - a - 0.8, 13), m = (a + b) / 2; if (F !== C) { block(F, 'paint', m - fw / 2 - 0.04, m + fw / 2 + 0.04, edge + 0.12, edge + 0.12 + fw * 0.046 + 0.06, VER + 0.1, 0x3a0f10, VER + 0.02); onWall(F, 'fascia', m, edge + 0.15 + (fw * 0.044) / 2, fw, fw * 0.044, VER + 0.106); } }
+    { const fw = Math.min(b - a - 0.8, 13), m = (a + b) / 2; if (F !== C) { block(F, 'paint', m - fw / 2 - 0.04, m + fw / 2 + 0.04, edge + 0.12, edge + 0.12 + fw * 0.046 + 0.06, VER + 0.1, 0x3a0f10, VER + 0.02); onWall(F, 'fascia', m, edge + 0.15 + (fw * 0.044) / 2, fw, fw * 0.044, VER + 0.106); }
+      else { block(F, 'paint', m - 2.24, m + 2.24, edge + 0.12, edge + 0.74, VER + 0.1, 0x3a0f10, VER + 0.02); onWall(F, 'comein', m, edge + 0.43, 4.4, 0.56, VER + 0.106); } } // over the corner doors, seen from the crossing
     const n = F === S ? 7 : F === E ? 5 : 1, cs = Array.from({ length: n + 1 }, (_, i) => pa + (F === C ? 0 : F === S ? 0.25 : 0) + ((pb - pa - (F === C ? 0 : 0.25)) * i) / n);
     const lace = (s0, s1, y0, y1, u0, u1, v0, v1) => B.poly('lace', [F.P(s0, y0, POST), F.P(s1, y0, POST), F.P(s1, y1, POST), F.P(s0, y1, POST)], F.n, IRON, [[u0, v0], [u1, v0], [u1, v1], [u0, v1]]);
     cs.forEach((q, i) => {
