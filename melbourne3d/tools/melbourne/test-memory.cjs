@@ -6,7 +6,7 @@ const fs = require('fs');
 const PORT = process.env.PORT || 8765;
 const TARGET = { low: 200, potato: 110 }; // MB of textures and renderbuffers
 // MB of JavaScript heap plus typed arrays: settled, and the highest seen while loading (a phone dies at the peak)
-const PAGE = { low: 1100, potato: 1100 }, PEAK = { low: 1700, potato: 1500 };
+const PAGE = { low: 1100, potato: 1100 }, PEAK = { low: 1400, potato: 1400 };
 const WAIT = +(process.env.WAIT || 60);
 const ok = (c, what) => { console.log(c ? 'PASS' : 'FAIL', what); if (!c) process.exitCode = 1; };
 
