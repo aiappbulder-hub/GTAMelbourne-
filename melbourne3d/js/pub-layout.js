@@ -54,6 +54,7 @@ export function pubLayout(p) {
     if (f === null || y < f + 0.25 || y > H - 0.3) return false;
     for (const [ax, az] of [[e, 0], [-e, 0], [0, e], [0, -e]]) if (!inside(x + ax, z + az)) return false;
     if (x > bar.x0 - e && x < bar.x1 + e && z < bar.edge && (y < F + 1.35 || z < bar.back + e)) return false;
+    for (const b of booths) if (b.along === 'x' ? Math.abs(x - b.x) < 1.4 && z > b.z - 1.55 : Math.abs(z - b.z) < 1.4 && x > b.x - 1.55) return false; // (a lamp hangs over each)
     return true;
   }
   return { XL, IX, ZF, ZB, WX, WN, STEP_Z, st, at, cs, cw, room, walls, inside, floor, open, bar, booths, high, low, stools, fire, furniture, door: { x: mx, z: mz } };

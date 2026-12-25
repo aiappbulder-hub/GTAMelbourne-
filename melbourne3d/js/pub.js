@@ -111,7 +111,7 @@ export function createPub({ scene, yj, controllerManager: cm, audioSystem }) {
     if (!room) {
       if (!making && d < NEAR) make();
       else if (making?.next) { if (d > FAR) drop(); else { const s = making.next(); if (s.done) { making = null; room = s.value; scene.add(room.group); yj.showBar(false); if (!people) people = createPlacedPeople(scene, PEOPLE, (x, z) => floorAt(x, z) ?? plan.path(x, z), { range: 60, seed: 12, name: 'PubPeople' }); } } }
-    } else if (d > FAR) { if ((wait += dt) > 4) drop(); } else wait = 0;
+    } else if (d > FAR) { if ((wait += dt) > 1.5) drop(); } else wait = 0;
     if (room && cam) { people.update(dt, cam); if (inside || d < 12) room.telly.update(dt); }
     if (potT > 0 && room) { potT -= dt; room.pot.scale.y = potT > 5 ? 1 : Math.max(0.12, potT / 5); if (potT <= 0) room.pot.visible = false; }
     sound(dt, p);
@@ -124,13 +124,15 @@ export function createPub({ scene, yj, controllerManager: cm, audioSystem }) {
   function postCamera(camera, look) {
     const p = person().position, near = inside || (cm.activeMode === 'person' && Math.abs(p.y - Y) < 3 && Math.hypot(p.x - L.door.x, p.z - L.door.z) < 5);
     if (!near) { hold = 1; return; }
-    const c = camera.position, hx = p.x, hy = p.y + 1.55, hz = p.z, ok = (k) => L.open(hx + (c.x - hx) * k, hy + (c.y - hy) * k - Y, hz + (c.z - hz) * k);
+    const c = camera.position, hx = p.x, hy = p.y + 1.55, hz = p.z, low = inside && c.y > p.y + 2.15; if (low) c.y = p.y + 2.15; // (under the lamps)
+    const ok = (k) => L.open(hx + (c.x - hx) * k, hy + (c.y - hy) * k - Y, hz + (c.z - hz) * k);
     let t = 1;
     if (Math.hypot(c.x - hx, c.y - hy, c.z - hz) > 0.4) { let seen = false; for (let i = 1; i <= 32; i++) { const o = ok(i / 32); if (o) seen = true; else if (seen || i > 5) { t = Math.max(0.09, (i - 1) / 32); break; } } }
     hold = t < hold ? t : Math.min(t, hold + 0.035);
-    if (hold < 0.999) { c.set(hx + (c.x - hx) * hold, hy + (c.y - hy) * hold, hz + (c.z - hz) * hold); if (look) camera.lookAt(look); }
+    if (hold < 0.999) c.set(hx + (c.x - hx) * hold, hy + (c.y - hy) * hold, hz + (c.z - hz) * hold);
+    if ((low || hold < 0.999) && look) camera.lookAt(look);
     if (inside && sway > 0.01) camera.rotateZ(Math.sin(clock * 0.9) * 0.035 * sway);
-    if (hold < 0.999 || sway > 0.01) camera.updateMatrixWorld();
+    if (low || hold < 0.999 || sway > 0.01) camera.updateMatrixWorld();
   }
 
   return { update, postCamera, order, attach(o) { Object.assign(ref, o); }, layout: L, plan, people: () => people, get inside() { return inside; }, get ready() { return !!room; }, get prompt() { return label; }, get drinks() { return drinks; }, get stats() { return room?.stats; }, get level() { return snd ? snd.g.gain.value : 0; }, WING };

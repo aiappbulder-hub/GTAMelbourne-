@@ -91,7 +91,7 @@ export class Kit {
   constructor(lamps, ambient, sheet = SHEET, base = () => 0) { this.lamps = lamps; this.amb = ambient; this.sheet = sheet; this.base = base; this.pos = []; this.uv = []; this.col = []; this.idx = []; }
   light(x, y, z, n) {
     let r = this.amb[0], g = this.amb[1], b = this.amb[2];
-    for (const L of this.lamps) { const dx = L[0] - x, dy = L[1] - y, dz = L[2] - z, d = Math.hypot(dx, dy, dz); if (d > L[3]) continue; const q = (1 - d / L[3]) ** 2 * (0.25 + 0.75 * Math.max(0, (dx * n[0] + dy * n[1] + dz * n[2]) / (d || 1))) * L[4]; r += q; g += q * (L[5] ?? 0.8); b += q * (L[6] ?? 0.54); }
+    for (const L of this.lamps) { const dx = L[0] - x, dy = L[1] - y, dz = L[2] - z, d = Math.hypot(dx, dy, dz); if (d > L[3]) continue; const q = (1 - d / L[3]) ** 2 * (0.25 + 0.75 * Math.max(0, (dx * n[0] + dy * n[1] + dz * n[2]) / (d || 1))) * L[4]; r += q; g += q * (L[5] ?? 0.86); b += q * (L[6] ?? 0.66); }
     const up = Math.min(1, Math.max(0, y - this.base(x, z)) / 0.8), k = n[1] > 0.5 ? 1 : 0.72 + 0.28 * up; // (darker towards the skirting)
     return [r * k, g * k, b * k];
   }
@@ -136,7 +136,7 @@ export class Kit {
 // what is left of a flat polygon on the side where f >= 0
 const cut = (P, f) => { const out = []; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length], fa = f(a), fb = f(b); if (fa >= 0) out.push(a); if (fa >= 0 !== fb >= 0) { const t = fa / (fa - fb); out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); } } return out; };
 
-const GLASS = [0x2f6b3a, 0xb8742a, 0x8a1f24, 0xd8c98a, 0x3b5a96, 0xcfd6cf, 0x54341c], BRASS = 0xd9a94a, WOOD = 0xb07848, DARKWOOD = 0x6a3d22, RED = 0x8e2a2a, GREEN = 0x2f5a46;
+const GLASS = [0x2f6b3a, 0xb8742a, 0x8a1f24, 0xd8c98a, 0x3b5a96, 0xcfd6cf, 0x54341c], BRASS = 0xd9a94a, WOOD = 0xc9a37a, DARKWOOD = 0x5a3c26, RED = 0x8e2a2a, GREEN = 0x2f5a46;
 
 /** Builds a piece at a time (a generator: js/pub.js runs a few steps a frame). Returns { group, dispose, telly } */
 export function* buildInterior(plan, L) {
@@ -144,9 +144,9 @@ export function* buildInterior(plan, L) {
   // the lamps: [x, y, z, reach, strength, green, blue]
   const hang = [], HY = FLOOR + 2.3;
   for (let x = bar.x0 + 0.9; x < bar.x1; x += 2.35) hang.push([x + 0.4, HY - 0.05, bar.edge - 0.15, 0]);
-  for (const b of L.booths) hang.push(b.along === 'x' ? [b.x, HY - 0.25, b.z - 0.8, 1] : [b.x - 0.8, WING + 1.95, b.z, 1]);
-  for (const [x, z] of L.high) hang.push([x, HY - 0.05, z, 1]);
-  hang.push([-23.0, HY + 0.35, 215.0, 2], [-32.2, HY + 0.35, 215.2, 2], [L.low[0][0], WING + 2.0, L.low[0][1], 1]);
+  for (const b of L.booths) hang.push(b.along === 'x' ? [b.x, HY - 0.2, b.z - 0.72, 1] : [b.x - 0.72, WING + 1.98, b.z, 1]);
+  for (const [x, z] of L.high) hang.push([x, HY + 0.28, z, 1]);
+  hang.push([-23.0, HY + 0.35, 215.0, 2], [-32.2, HY + 0.35, 215.2, 2], [L.low[0][0], WING + 2.45, L.low[0][1], 1]);
   const lamps = hang.map(([x, y, z, k]) => [x, y - 0.1, z, k === 2 ? 7 : 4.6, k === 2 ? 1.25 : 1.35]);
   for (let x = bar.x0 + 1; x < bar.x1; x += 2.6) lamps.push([x, FLOOR + 2.55, ZB + 0.8, 2.4, 1.2]); // under the back bar's top
   lamps.push([-25.4, 3.5, ZB + 0.9, 2.6, 1.3], [L.fire.x, WING + 0.5, L.fire.z + 0.9, 3.6, 1.5, 0.55, 0.2], [-20.4, 3.4, 217.0, 3, 0.8]);
@@ -219,7 +219,7 @@ export function* buildInterior(plan, L) {
   // ---- the bar -----------------------------------------------------------------------------------------------------------------------------
   { const { x0, x1, back, front, edge } = bar, y = Fr, top = y + bar.top, r = rand(9);
     K.box(x0, x1, y, top - 0.06, front, edge, 0xffffff, { region: 'panel', t: 1, tv: 1.04 }); K.box(x0, x0 + 0.5, y, top - 0.06, back, front, 0xffffff, { region: 'panel', faces: '-x+x', t: 1 }); K.box(x1 - 0.5, x1, y, top - 0.06, back, front, 0xffffff, { region: 'panel', faces: '-x+x', t: 1 });
-    K.box(x0 - 0.08, x1 + 0.08, top - 0.06, top, front - 0.06, edge + 0.12, 0xd89a62, { region: 'wood', faces: '+x-x+y-y+z-z', t: 1.4, tv: 0.8 }); K.box(x0 - 0.08, x0 + 0.56, top - 0.06, top, back, front, 0xd89a62, { region: 'wood', faces: '+x-x+y', t: 1.4 }); K.box(x1 - 0.56, x1 + 0.08, top - 0.06, top, back, front, 0xd89a62, { region: 'wood', faces: '+x-x+y', t: 1.4 });
+    K.box(x0 - 0.08, x1 + 0.08, top - 0.06, top, front - 0.06, edge + 0.12, 0xe0b080, { region: 'wood', faces: '+x-x+y-y+z-z', t: 1.4, tv: 0.8 }); K.box(x0 - 0.08, x0 + 0.56, top - 0.06, top, back, front, 0xd89a62, { region: 'wood', faces: '+x-x+y', t: 1.4 }); K.box(x1 - 0.56, x1 + 0.08, top - 0.06, top, back, front, 0xd89a62, { region: 'wood', faces: '+x-x+y', t: 1.4 });
     K.rod([x0, y + 0.17, edge + 0.14], [x1, y + 0.17, edge + 0.14], 0.022, BRASS); for (let x = x0 + 0.2; x < x1; x += 1.6) K.rod([x, y + 0.17, edge], [x, y + 0.17, edge + 0.14], 0.015, BRASS);
     // taps, mats, glasses, the till
     for (let i = 0, x = x0 + 1.55; x < x1 - 1; x += 2.75, i++) { K.box(x - 0.42, x + 0.42, top, top + 0.02, front + 0.02, front + 0.3, 0x9a9a94, { t: 1 }); for (const e of [-0.28, 0, 0.28]) K.turn(x + e, front + 0.16, [[0.055, top], [0.03, top + 0.06], [0.03, top + 0.3], [0.05, top + 0.33], [0.03, top + 0.37]], BRASS, 8); K.rod([x - 0.36, top + 0.33, front + 0.16], [x + 0.36, top + 0.33, front + 0.16], 0.035, BRASS);
@@ -232,6 +232,7 @@ export function* buildInterior(plan, L) {
     for (let i = 0; i < nBay; i++) { const a = x0 + i * bw, b = a + bw; K.face([a, y + 1.0, ZB + 0.02], [bw, 0, 0], [0, 1.72, 0], [0, 0, 1], 0x9a8a68, 'white', bw / 5, 0.6); if (i % 2 === 0) K.poly([[a + 0.35, y + 1.98, ZB + 0.03], [b - 0.35, y + 1.98, ZB + 0.03], [b - 0.35, y + 2.68, ZB + 0.03], [a + 0.35, y + 2.68, ZB + 0.03]], [0, 0, 1], 0xffffff, 'mirrorSign', [[0, 0], [1, 0], [1, 1], [0, 1]], 0.8); }
     for (let i = 0; i <= nBay; i++) { const x = Math.min(x1 - 0.09, Math.max(x0 + 0.09, x0 + i * bw)); K.box(x - 0.09, x + 0.09, y + 1.0, yT, ZB, ZB + 0.34, WOOD, { region: 'wood', faces: '+x-x+z', t: 0.6, tv: 0.9 }); K.box(x - 0.12, x + 0.12, yT - 0.14, yT, ZB, ZB + 0.38, BRASS, { t: 1 }); }
     K.box(x0 - 0.05, x1 + 0.05, yT, yT + 0.3, ZB, ZB + 0.45, WOOD, { region: 'wood', faces: '+x-x+z+y-y', t: 1.2 }); K.box(x0 - 0.12, x1 + 0.12, yT + 0.3, yT + 0.38, ZB, ZB + 0.54, DARKWOOD, { faces: '+x-x+z+y-y', t: 1.5 });
+    K.face([x0, yT, ZB], [x1 - x0, 0, 0], [0, H - yT, 0], [0, 0, 1], 0xffffff, 'paper', 0.9, 0.9); K.box(x0, x1, H - 0.2, H, ZB, ZB + 0.06, 0xf2e6c8, { faces: '+z-y', t: 1.5 });
     { const m = (x0 + x1) / 2; K.poly([[m - 1.5, yT - 0.12, ZB + 0.47], [m + 1.5, yT - 0.12, ZB + 0.47], [m + 1.5, yT + 0.56, ZB + 0.47], [m - 1.5, yT + 0.56, ZB + 0.47]], [0, 0, 1], 0xffffff, 'sign', [[0, 0], [1, 0], [1, 1], [0, 1]], 1.0); K.box(m - 1.54, m + 1.54, yT - 0.16, yT + 0.6, ZB + 0.4, ZB + 0.465, BRASS, { t: 1.5 }); }
     yield;
     let k = 0; for (const [sy, dz] of [[1.0, 0.2], [1.42, 0.16], [1.84, 0.16]]) { if (sy > 1) { K.box(x0, x1, y + sy - 0.025, y + sy, ZB + 0.03, ZB + 0.28, 0xbfe0d0, { faces: '+y+z-y', t: 1.4 }); }
