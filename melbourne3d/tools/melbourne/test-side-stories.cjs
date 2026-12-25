@@ -239,8 +239,9 @@ const FIRSTS = { nan_brayden: 'dob', market_buyer: 'refund', brayden_end: 'contr
   }
 
   // Tess rings afterwards
-  const msg = await p.evaluate(() => { const t = __city.missions.messages.send(); const e = document.querySelector('.gm-call'); return { t, on: e.classList.contains('on'), text: e.textContent }; });
-  ok(msg.on && /Tess/.test(msg.text) && msg.text.includes(msg.t), `a message from Tess: "${msg.t}"`);
+  // (since the phone came in, js/phone.js, she rings on it: the card shows who, and it can be answered)
+  const msg = await p.evaluate(() => __city.missions.messages.send());
+  ok(!!msg && await until(() => { const e = document.querySelector('.ph.on'); return e && /Tess/.test(e.textContent); }, null, 30000), `a message from Tess: the phone rings ("${msg}")`);
   await shot('tess-message');
   await p.evaluate(() => __city.refreshJobs());
   await shot('after-all');

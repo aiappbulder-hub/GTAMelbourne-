@@ -458,7 +458,7 @@ export function buildYoungJackson(scene) {
       toastEl.style.cssText = 'position:fixed;top:110px;left:50%;transform:translateX(-50%);z-index:36;padding:8px 18px;border-radius:999px;background:rgba(8,10,16,.8);color:#f4e7c0;font:600 14px Georgia,serif;pointer-events:none;opacity:0;transition:opacity .4s';
       document.body.append(toastEl);
     }
-    toastEl.textContent = "Young & Jackson. Say g'day to Chloé upstairs.";
+    toastEl.textContent = "Young & Jackson. Say g'day to Chloé.";
     toastEl.style.opacity = '1'; toastTimer = 5;
   }
   let lastNight = -1;
