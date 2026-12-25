@@ -25,7 +25,7 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 const CSS = `
 .ad-bar { position: fixed; left: 312px; bottom: 26px; z-index: 32; display: flex; gap: 8px; }
-.ad-bar[hidden], body.cinematic .ad-bar, body.cutscene .ad-bar, body.in-room .ad-bar { display: none; }
+.ad-bar[hidden], body.roo-on .ad-bar, body.roo-on .ad-map, body.cinematic .ad-bar, body.cutscene .ad-bar, body.in-room .ad-bar { display: none; }
 .ad-btn { padding: 9px 14px; min-height: 44px; border: 1px solid rgba(255,255,255,.45); border-radius: 999px; background: rgba(10,12,16,.72); color: #fff;
   font: 700 13px/1.1 Inter, system-ui, sans-serif; letter-spacing: .02em; cursor: pointer; touch-action: manipulation; white-space: nowrap; }
 .ad-btn.main { background: #ff4fa3; border-color: #ff4fa3; color: #1a0510; }
@@ -221,6 +221,7 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
     if (p) { path = p; at = reached = idle = 0; off = offWant = 0; finalLeg = false; shot = null; }
   }
   function start(quick = false) {
+    if (document.body.classList.contains('roo-on')) return false; // (a kangaroo hops the whole way: js/kangaroo-player.js)
     if (on || busy()) return false;
     fast = quick === true;
     const w = wp();
@@ -258,6 +259,7 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
     if (preset && preset !== 'chase') cameraSystem.setCameraPreset(preset, true);
   }
   function skip() {
+    if (document.body.classList.contains('roo-on')) return false; // (a kangaroo hops the whole way: js/kangaroo-player.js)
     if (!canSkip()) return false;
     fade(() => {
       const w = wp(); if (!w || busy()) return;

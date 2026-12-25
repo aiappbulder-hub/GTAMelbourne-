@@ -32,7 +32,8 @@ const GOALS = ['Kick 6 cars', 'Grab Dazza\'s bread roll', 'Get away! Hop to a pa
 const RANGERS = [STORY_CAST.Kirra, 'Male_Adult_05#ranger', 'Male_Adult_14#ranger'];
 const HINT_KEY = 'gm-roll-hint', BEST_KEY = 'gm-roo-best', KEV_KEY = 'gm-kev-best';
 const LINES = {
-  start: 'Kirra: Tell me you did not eat the roll. You ate the roll.',
+  start: 'Kirra: Big Kev is out! Four metres of kangaroo, and he is in a mood.',
+  roll: 'Kirra: Tell me you did not eat the roll. You ate the roll.',
   rangers: 'Kirra: Ranger here. Nobody panic. Especially not the four metre one.',
   second: 'Kirra: I brought a mate. He has been waiting his whole career for this.',
   third: 'Kirra: Third ute. Parks Victoria has no other plans today.',
@@ -128,7 +129,7 @@ export function createKangarooPlayer({ scene, controllerManager: cm, cameraSyste
   function makeUi() {
     const css = document.createElement('style');
     css.textContent = `.roo-ui{position:fixed;z-index:45;font:800 14px Inter,sans-serif;color:#fff;pointer-events:none}
-.roo-over{position:fixed;inset:0;z-index:66;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:rgba(8,14,22,.66);color:#fff;font:600 16px/1.3 Inter,system-ui,sans-serif;text-align:center}.roo-over[hidden]{display:none}.roo-over b{font-size:26px}
+.roo-over{position:fixed;inset:0;z-index:66;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:rgba(8,14,22,.82);color:#fff;font:600 16px/1.3 Inter,system-ui,sans-serif;text-align:center}.roo-over[hidden]{display:none}.roo-over b{font-size:26px}
 .roo-over button{width:min(320px,84vw);min-height:52px;border:0;border-radius:14px;background:#ffcf4a;color:#1b1300;font:700 18px Inter,system-ui,sans-serif;cursor:pointer}.roo-over button+button{background:rgba(255,255,255,.18);color:#fff;min-height:44px;font-size:15px}
 .roo-over span{white-space:pre-line}
 @media (max-height:430px){.roo-over{gap:6px;font-size:13px}.roo-over b{font-size:20px}.roo-over button,.roo-over button+button{min-height:40px}}
@@ -141,7 +142,7 @@ export function createKangarooPlayer({ scene, controllerManager: cm, cameraSyste
 .roo-back{right:14px;top:118px;white-space:nowrap;padding:8px 14px;border-radius:999px}
 .roo-kick{right:22px;bottom:108px;width:74px;height:74px;border-radius:50%;display:none}
 body.touch-enabled .roo-kick{display:block}
-body.roo-on .ad-btn{display:none!important}
+body:has(.roo-over:not([hidden])) :is(.roo-ui:not(.roo-fade),.touch-action,#touch-stick){visibility:hidden!important}
 .roo-btn[hidden]{display:none!important}
 .roo-fade{inset:0;background:#000;opacity:0;transition:opacity .9s;z-index:60}
 @media (orientation:portrait){.roo-back{top:228px}.roo-goal{top:272px;max-width:92vw}.roo-darts{left:auto;right:14px;transform:none;top:330px}body.touch-enabled .roo-kick{bottom:210px}.roo-sub{bottom:300px;max-width:86vw}}`;
@@ -203,7 +204,7 @@ body.roo-on .ad-btn{display:none!important}
     const p = person().position;
     return Math.hypot(p.x - CONFIG.roll.x, p.z - CONFIG.roll.z) < CONFIG.reach ? { label: 'Eat Kev\'s bread roll', run: eat } : null;
   }
-  const eat = () => !!offer() && begin();
+  const eat = () => !!offer() && begin(LINES.roll);
   function hud() {
     ui.darts.textContent = `CARS ${score} \u00B7 DARTS ${darts} / ${CONFIG.darts}`;
     ui.goal.hidden = !active || free || phase !== 'on';
@@ -327,7 +328,7 @@ body.roo-on .ad-btn{display:none!important}
       score && score >= best ? 'Your best yet' : `Your best: ${best}`].filter(Boolean).join('\n'));
   }
   /** Turn into the kangaroo here and now (the roll, the Jobs list, a ?kangaroo link). False if this is no time for it */
-  function begin() {
+  function begin(line = LINES.start) {
     if (active || cm.activeMode !== 'person' || missionSystem?.onJob || missionSystem?.busy) return false;
     build(); score = 0; free = false; nextSend = 0; cheerT = 0; if (over) over.hidden = true;
     if (!ui) makeUi();
@@ -346,7 +347,7 @@ body.roo-on .ad-btn{display:none!important}
     document.body.classList.add('roo-on');
     startGoal(0);
     if (roll) roll.visible = false;
-    poof(); say(LINES.start);
+    poof(); say(line);
     return true;
   }
   /** Back to a person. why: 'back' (button), 'sleep' (five darts), 'done' | 'again' (the end screen), 'job' | 'teleport' | 'mode' (the game moved on) */

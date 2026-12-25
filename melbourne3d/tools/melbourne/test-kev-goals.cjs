@@ -30,6 +30,7 @@ const OUT = process.env.OUT || '/tmp', log = (...a) => console.log(new Date().to
   ok(await until(() => __city.rooPlayer.active), 'the list row makes you Big Kev'); await frames(30);
   const goal = () => p.evaluate(() => document.querySelector('.roo-goal').innerText.replace(/\s+/g, ' '));
   ok(/^1\/3 Kick 6 cars 0\/6/.test(await goal()), `goal 1: ${await goal()}`); await both('1-goal1');
+  const card = () => p.evaluate(() => document.querySelector('.roo-over').innerText);
   if (process.env.PART !== '2') {
   // every place can be hopped to from the start (a 3 m flood with his own walls)
   const reach = await p.evaluate(async () => { const { CONFIG } = await import('./js/kangaroo-player.js'), r = __city.rooPlayer, cm = __city.controllerManager, S = 3, o = CONFIG.start;
@@ -60,7 +61,6 @@ const OUT = process.env.OUT || '/tmp', log = (...a) => console.log(new Date().to
   ok(await until(() => __city.rooPlayer.rangers.length >= 2), 'rangers on you'); await both('3-goal3');
   await p.evaluate(() => __city.rooPlayer.place(300, 430));
   ok(await until(() => __city.rooPlayer.phase === 'won' && __city.rooPlayer.overShown), 'in the park: a win');
-  const card = () => p.evaluate(() => document.querySelector('.roo-over').innerText);
   const c1 = await card(); ok(/BIG KEV GOT AWAY!/.test(c1) && /cars kicked/.test(c1) && /[★☆]{3}/.test(c1) && /Under 2:00/.test(c1) && /\+\$1,000/.test(c1), c1.replace(/\n/g, ' | '));
   ok(await p.evaluate((m) => __city.missions.money - m === 1000 && !!JSON.parse(localStorage.getItem('gm-kev-best'))?.stars && !__city.rooPlayer.rangers.length, money0), 'paid $1,000, best saved, rangers gone');
   await frames(20); await both('4-win');

@@ -183,7 +183,11 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
   - Side story "Little G" (`js/missions.js` job S1, `open: true`: playable any time from the Jobs list, never moves the main story on). It opens with a drive filmed in a West Gate Freeway jam (`js/westgate-scene.js`: its own set, cabin and camera shots, one shot per line). Little G's hair is `js/curls.js` (`'<model>#curls'` in `js/people.js`). Test: `tools/melbourne/test-littleg.cjs`
   - The tranquilliser rifle (`js/weapons.js` `dart`, key 8): Kirra hands it over at the gate (a step's `give`), and only its darts count
     on Big Kev. A dart is quiet, does nothing to a car and stays in what it hits. `tools/melbourne/test-dart.cjs`.
-  - Side story "Big Kev" (`js/zoo-escape.js` job Z1): the red kangaroo that kicked its way out of the zoo is hunted from the zoo gate to Flinders Street
+- Big Kev (`js/kangaroo-player.js`): you are a 4 m red kangaroo. Kick 6 cars, grab Dazza's bread roll (heals 2 darts), then hop to a park before
+  the rangers dart you five times. A win gives 1-3 stars (got away, under 2:00, 1 dart or none), a saved best and $1,000 the first time, then "Keep hopping".
+  Start it from the Jobs list, the Kids mode card, `?kangaroo`, or the roll by Flinders Street Station. The old zoo chase (job Z1) is no longer offered.
+  Checks: `tools/melbourne/test-kev-goals.cjs` (`PART=1`, `PART=2`), `test-kangaroo-player.cjs`.
+  - Retired side story "Big Kev" (`js/zoo-escape.js` job Z1): the red kangaroo that kicked its way out of the zoo is hunted from the zoo gate to Flinders Street
     Station. A step with `roo` sets it loose on a street route: `js/kangaroo-rampage.js` (route, people, cars, the player, darts) drives
     `js/kangaroo.js` (the model and its moves). Check: `tools/melbourne/test-zoo-mission.cjs`.
   - More side stories (all `open: true`; a job with `needs: 'S1'` is locked in the Jobs list until that one is passed; passed ones are saved in `done`):
