@@ -47,7 +47,7 @@ export const GIRLFRIEND_JOBS = [
   },
   {
     id: 'G2', act: 'Side story', name: 'A Nice Night Out', open: true, needs: 'G1', giver: T, crew: 'Route 96', start: CLOCKS, reward: 600,
-    call: [T, 'It is Friday. I am under the clocks. You have until my patience runs out, which is soon.'],
+    call: [T, 'It\'s Friday. I am under the clocks. You have until my patience runs out, which is soon.'],
     cut: [[T, 'You are on time. That is suspicious.'],
       ['You', 'I booked a table. Acland Street.'],
       [T, 'Booked it. In St Kilda. On a Friday. You really have been away.'],
@@ -209,6 +209,6 @@ export const TESS_MESSAGES = [
   { text: 'Dad is coming to your bar. Hide whatever a tow truck driver should not see.', when: { tess_family: 'bar' } },
   { text: 'Lasagne tray. Christmas. Still waiting. He says you promised.', when: { tess_family: 'washing' } },
   { text: 'I moved the jukebox. Gus had feelings about it. He is fine now.', when: { tess_end: 'key' } },
-  { text: 'It is Friday. You are cooking. Do not say toast.', when: { tess_end: 'slow' } },
+  { text: 'It\'s Friday. You are cooking. Do not say toast.', when: { tess_end: 'slow' } },
   { text: 'You told me the truth again today. Keep that up, it suits you.', when: { tess_truth: 'truth' } }
 ];

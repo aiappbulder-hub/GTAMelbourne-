@@ -627,7 +627,7 @@ const MISSIONS = [
       ['Little G', 'One fucking truck sneezes in Altona and the whole fucking west is cooked. Every single day.'],
       ['You', "I can't see the traffic any more. I can't see my own knees."],
       ['Little G', "It's mango vape, bro. You should have smelt my old place. I ever tell you about my old housemate? Brayden?"],
-      ['You', 'I feel like you are about to.'],
+      ['You', 'I feel like you\'re about to.'],
       ['Little G', 'Never washed a fucking dish in his life. He had a pan soaking since Easter. Since fucking Easter, bro. It had a heartbeat.'],
       ['Little G', 'He eats my leftovers, then puts the empty container back in the fridge. With the lid on. Like a fucking present.'],
       ['You', 'And the rent?'],
@@ -638,7 +638,7 @@ const MISSIONS = [
       ['Little G', "Look at it out there. It's a graveyard. Every dead vape in Melbourne ends up on that fucking concrete."],
       ['You', 'Where does this Brayden live now?'],
       ['Little G', 'Fitzroy. Why?'],
-      ['You', "Because we are not getting there tonight on this road. But we are getting your air fryer."]],
+      ['You', "Because we're not getting there tonight on this road. But we're getting your air fryer."]],
     outro: ['Little G', "Chips tonight, bro. Real crispy ones. You're a good man."],
     steps: [
       { text: "Get in Little G's Territorial (F). You're driving.", at: { place: 'LG_CAR' }, r: 7, car: true,
@@ -654,7 +654,7 @@ const MISSIONS = [
         ['Brayden', 'G! Bro! I was literally about to call you.'],
         ['Little G', 'Six hundred bucks, Brayden. And my air fryer.'],
         ['Brayden', "Yeah, a hundred per cent. Friday, bro."],
-        ['You', "It is Friday."]] } },
+        ['You', "It's Friday."]] } },
       { text: 'Brayden has gone very quiet.', choice: { who: 'Brayden', text: "Okay. Okay. I've got the cash or I've got the air fryer. I can't do both today.",
         options: [
           { label: 'The air fryer. Now.', set: { little_g: 'fryer' }, reply: "It's still warm. Take it. I'll never eat a nugget again." },

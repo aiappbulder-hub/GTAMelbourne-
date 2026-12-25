@@ -4963,6 +4963,186 @@
       "file": "dialogue/tess/tess_t024.mp3",
       "duration": 4.39,
       "take": "designed"
+    },
+    {
+      "id": "player_p148",
+      "character": "player",
+      "category": "story",
+      "folder": "dialogue/player",
+      "text": "It's the West Gate, G. It's not a road. It's a car park with a view.",
+      "file": "dialogue/player/player_p148.mp3",
+      "duration": 4.75,
+      "take": "designed"
+    },
+    {
+      "id": "player_p149",
+      "character": "player",
+      "category": "story",
+      "folder": "dialogue/player",
+      "text": "I can't see the traffic any more. I can't see my own knees.",
+      "file": "dialogue/player/player_p149.mp3",
+      "duration": 3.5,
+      "take": "designed"
+    },
+    {
+      "id": "player_p150",
+      "character": "player",
+      "category": "story",
+      "folder": "dialogue/player",
+      "text": "I feel like you're about to.",
+      "file": "dialogue/player/player_p150.mp3",
+      "duration": 1.78,
+      "take": "designed"
+    },
+    {
+      "id": "player_p151",
+      "character": "player",
+      "category": "story",
+      "folder": "dialogue/player",
+      "text": "And the rent?",
+      "file": "dialogue/player/player_p151.mp3",
+      "duration": 0.89,
+      "take": "designed"
+    },
+    {
+      "id": "player_p152",
+      "character": "player",
+      "category": "story",
+      "folder": "dialogue/player",
+      "text": "G. You can't just lob it out the window.",
+      "file": "dialogue/player/player_p152.mp3",
+      "duration": 3.42,
+      "take": "designed"
+    },
+    {
+      "id": "player_p153",
+      "character": "player",
+      "category": "story",
+      "folder": "dialogue/player",
+      "text": "Where does this Brayden live now?",
+      "file": "dialogue/player/player_p153.mp3",
+      "duration": 1.93,
+      "take": "designed"
+    },
+    {
+      "id": "player_p154",
+      "character": "player",
+      "category": "story",
+      "folder": "dialogue/player",
+      "text": "Because we're not getting there tonight on this road. But we're getting your air fryer.",
+      "file": "dialogue/player/player_p154.mp3",
+      "duration": 4.57,
+      "take": "designed"
+    },
+    {
+      "id": "player_p155",
+      "character": "player",
+      "category": "story",
+      "folder": "dialogue/player",
+      "text": "It's Friday.",
+      "file": "dialogue/player/player_p155.mp3",
+      "duration": 0.97,
+      "take": "designed"
+    },
+    {
+      "id": "player_p000",
+      "character": "player",
+      "category": "story",
+      "folder": "dialogue/player",
+      "text": "How did he find your nan?",
+      "file": "dialogue/player/player_p000.mp3",
+      "duration": 1.65,
+      "take": "designed"
+    },
+    {
+      "id": "player_p001",
+      "character": "player",
+      "category": "story",
+      "folder": "dialogue/player",
+      "text": "So we get the tin first.",
+      "file": "dialogue/player/player_p001.mp3",
+      "duration": 1.62,
+      "take": "designed"
+    },
+    {
+      "id": "player_p002",
+      "character": "player",
+      "category": "story",
+      "folder": "dialogue/player",
+      "text": "How long were you planning on staying?",
+      "file": "dialogue/player/player_p002.mp3",
+      "duration": 1.93,
+      "take": "designed"
+    },
+    {
+      "id": "player_p003",
+      "character": "player",
+      "category": "story",
+      "folder": "dialogue/player",
+      "text": "What's sold?",
+      "file": "dialogue/player/player_p003.mp3",
+      "duration": 0.97,
+      "take": "designed"
+    },
+    {
+      "id": "player_p004",
+      "character": "player",
+      "category": "story",
+      "folder": "dialogue/player",
+      "text": "How long have we got?",
+      "file": "dialogue/player/player_p004.mp3",
+      "duration": 1.33,
+      "take": "designed"
+    },
+    {
+      "id": "player_p005",
+      "character": "player",
+      "category": "story",
+      "folder": "dialogue/player",
+      "text": "Does he look like he's been anywhere sunny?",
+      "file": "dialogue/player/player_p005.mp3",
+      "duration": 2.06,
+      "take": "designed"
+    },
+    {
+      "id": "player_p006",
+      "character": "player",
+      "category": "story",
+      "folder": "dialogue/player",
+      "text": "Where did he get a lanyard?",
+      "file": "dialogue/player/player_p006.mp3",
+      "duration": 1.36,
+      "take": "designed"
+    },
+    {
+      "id": "player_p007",
+      "character": "player",
+      "category": "story",
+      "folder": "dialogue/player",
+      "text": "Right. Sturt Street.",
+      "file": "dialogue/player/player_p007.mp3",
+      "duration": 1.33,
+      "take": "designed"
+    },
+    {
+      "id": "player_p008",
+      "character": "player",
+      "category": "story",
+      "folder": "dialogue/player",
+      "text": "Brayden. Everyone out.",
+      "file": "dialogue/player/player_p008.mp3",
+      "duration": 2.3,
+      "take": "designed"
+    },
+    {
+      "id": "player_p009",
+      "character": "player",
+      "category": "story",
+      "folder": "dialogue/player",
+      "text": "What's that siren?",
+      "file": "dialogue/player/player_p009.mp3",
+      "duration": 1.25,
+      "take": "designed"
     }
   ]
 }
