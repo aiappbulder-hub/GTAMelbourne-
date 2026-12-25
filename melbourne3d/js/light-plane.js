@@ -26,7 +26,7 @@ export function stepPlane(p, keys, dt, floor) {
   if (!flying) {
     // on its wheels: rolls, steers, brakes; past the rotate speed it comes off with the nose up, or by itself a bit later
     const want = p.throttle * PLANE.max;
-    p.speed += clamp(want - v, -5 * dt, (thr < 0 && p.throttle === 0 ? 0 : 11) * dt);
+    p.speed += clamp(want - v, -5 * dt, (thr < 0 && p.throttle === 0 ? 0 : 8.5) * dt);
     if (thr < 0 && p.throttle < 0.05) p.speed = Math.max(0, p.speed - 13 * dt);
     if (p.throttle === 0) p.speed = Math.max(0, p.speed - 2.2 * dt);
     p.heading += turn * dt * 1.1 * Math.min(1, p.speed / 5) / (1 + p.speed / 26);
@@ -36,7 +36,7 @@ export function stepPlane(p, keys, dt, floor) {
   } else {
     const slow = clamp((PLANE.stall + 5 - v) / 8, 0, 1);
     // hands off: wings level, height held (as long as it is fast enough)
-    const wantPitch = nose * 0.42 - slow * 0.32, wantRoll = turn * 0.95;
+    const wantPitch = nose * 0.38 - slow * 0.32, wantRoll = turn * 0.95;
     p.pitch += (wantPitch - p.pitch) * Math.min(1, dt * 1.9);
     p.roll += (wantRoll - p.roll) * Math.min(1, dt * 2.6);
     p.heading += Math.tan(p.roll) * 0.62 * dt * clamp(46 / Math.max(28, v), 0.7, 1.3);

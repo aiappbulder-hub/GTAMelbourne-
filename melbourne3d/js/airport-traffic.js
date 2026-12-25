@@ -99,7 +99,7 @@ export function createAirportTraffic({ parent, night, uNight, movers = 2, parked
         break;
       }
       case 'roll': {
-        j.v = Math.max(9, j.v - (j.t < 1 ? 1.5 : 4.4) * dt); j.x -= j.v * dt; j.y = Y; j.pitch = Math.max(0, j.pitch - dt * 0.06); j.thrust = j.t < 8 ? 0.8 : 0.25;
+        j.v = Math.max(Math.min(22, Math.sqrt(81 + 2.4 * Math.max(0, j.x - WEST - 30))), j.v - (j.t < 1 ? 1.5 : 4.4) * dt); j.x -= j.v * dt; j.y = Y; j.pitch = Math.max(0, j.pitch - dt * 0.06); j.thrust = j.t < 8 ? 0.8 : 0.25;
         if (j.x <= WEST + 30) { j.x = WEST + 30; go(j, 'exit'); }
         break;
       }
@@ -108,13 +108,13 @@ export function createAirportTraffic({ parent, night, uNight, movers = 2, parked
         const stop = 78, wait = !take('taxi', j);
         if (wait && j.s > stop) { j.v = 0; if (j.s > stop) drop('runway', j); break; }
         if (j.s > stop) drop('runway', j);
-        if (follow(j, j.inn, 9, dt)) { drop('taxi', j); go(j, 'gate'); }
+        if (follow(j, j.inn, 12, dt)) { drop('taxi', j); go(j, 'gate'); }
         break;
       }
-      case 'gate': j.v = 0; j.h = 0; j.thrust = 0.06; if (j.t > 38 + j.i * 9 && take('taxi', j)) go(j, 'push'); break;
-      case 'push': j.thrust = 0.12; if (follow(j, j.back, 2.6, dt, true)) { j.v = 0; go(j, 'start'); } break;
+      case 'gate': j.v = 0; j.h = 0; j.thrust = 0.06; if (j.t > 26 + j.i * 9 && take('taxi', j)) go(j, 'push'); break;
+      case 'push': j.thrust = 0.12; if (follow(j, j.back, 3.6, dt, true)) { j.v = 0; go(j, 'start'); } break;
       case 'start': j.thrust = 0.2; if (j.t > 5) go(j, 'out'); break;
-      case 'out': j.thrust = 0.24; if (follow(j, j.out, 10, dt)) go(j, 'hold'); break;
+      case 'out': j.thrust = 0.24; if (follow(j, j.out, 13, dt)) go(j, 'hold'); break;
       case 'hold': j.v = 0; if (j.t > 2 && take('runway', j)) { drop('taxi', j); go(j, 'line'); } break;
       case 'line': j.thrust = 0.25; if (follow(j, j.line, 6, dt)) go(j, 'takeoff'); break;
       case 'takeoff': {

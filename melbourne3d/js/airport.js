@@ -215,7 +215,7 @@ function build({ uNight }) {
   }
   // ---- cars in the car park, taxis and cars at the kerb
   {
-    const cars = bays.filter((_, i) => rnd(i, 5) < (QUALITY === 'low' ? 0.2 : 0.4)), kerb = [-3010, -2996, -2982, -2925, -2890, -2700, -2640, -2626, -2612, -2598], n = cars.length, M = new THREE.Matrix4(), E = new THREE.Euler(), q = new THREE.Quaternion(), s = new THREE.Vector3(1, 1, 1), v = new THREE.Vector3();
+    const cars = bays.filter((_, i) => rnd(i, 5) < (QUALITY === 'low' ? 0.15 : 0.35)), kerb = [-3010, -2996, -2982, -2925, -2890, -2700, -2640, -2626, -2612, -2598], n = cars.length, M = new THREE.Matrix4(), E = new THREE.Euler(), q = new THREE.Quaternion(), s = new THREE.Vector3(1, 1, 1), v = new THREE.Vector3();
     const mat = keep(paintedMaterial()), COL = [0xe8e8e6, 0x1f2226, 0x8b9299, 0x9b1c20, 0x274b7a, 0xf4f4f2, 0x565d63, 0x3e5a45];
     const put = (m, i, x, z, h) => m.setMatrixAt(i, M.compose(v.set(x, Y + 0.05, z), q.setFromEuler(E.set(0, h, 0)), s));
     const a = keep(herd(carGeometry(), mat, n + 4, Array.from({ length: n + 4 }, (_, i) => COL[(rnd(i, 6) * COL.length) | 0]))), b = keep(herd(carGeometry(true), mat, 6, [0xf2c40e]));
