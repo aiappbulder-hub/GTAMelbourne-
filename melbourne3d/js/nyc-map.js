@@ -1271,7 +1271,7 @@ class NYCMapSystem {
     const key = `${Math.round(wp.x)}|${Math.round(wp.z)}`;
     if (r && r.key === key && (Math.hypot(px - r.x, pz - r.z) < 15 || now - r.at < 500)) return r;
     if (!this.gps) this.gps = createGps();
-    const res = this.gps.route(px, pz, wp.x, wp.z);
+    const res = this.playerDeck ? this.gps.trip({ x: px, z: pz, y: this.playerDeck.y() }, wp.x, wp.z, this.playerDeck.layer) : this.gps.route(px, pz, wp.x, wp.z);
     this.route = { pts: res ? res.pts : [], length: res ? res.length : 0, found: !!res, key, x: px, z: pz, at: now };
     return this.route;
   }

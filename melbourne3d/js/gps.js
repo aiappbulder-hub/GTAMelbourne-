@@ -11,6 +11,7 @@
 // the player is from it, metres), the last the point on the nearest street to the target (`end`). The caller draws the
 // short links to the player and the target itself.
 import { GEO } from './geodata.js';
+import { freewayGraph } from './freeway-gps.js';
 
 const CELL = 120; // spatial index cell, metres
 const MAX_SNAP = 400; // furthest a point may be from a street and still be routed
@@ -50,11 +51,19 @@ class Heap {
   }
 }
 
+// The freeways' ways (js/freeways.js), given once at load by js/main.js. They are only used by a route asked for with
+// { freeway: true } (the map's line and auto drive), so races, deliveries and missions keep to the streets they were set on.
+let freewayWays = null;
+export function setFreeways(ways) { freewayWays = ways; }
+const FAST = 0.62; // what a metre of freeway counts as, next to one of street
+
 export function createGps(roadGraph = GEO.roadGraph) {
   if (!roadGraph) return { route: () => null, snap: () => null };
   const RG = roadGraph;
-  const nn = RG.nodes.length / 2;
-  const nx = (i) => RG.nodes[2 * i], nz = (i) => RG.nodes[2 * i + 1];
+  const streets = RG.nodes.length / 2;
+  const fwy = freewayWays && roadGraph === GEO.roadGraph ? freewayGraph(freewayWays, RG, streets) : { nodes: [], links: [] };
+  const nn = streets + fwy.nodes.length / 2, N = fwy.nodes.length ? [...RG.nodes, ...fwy.nodes] : RG.nodes;
+  const nx = (i) => N[2 * i], nz = (i) => N[2 * i + 1];
 
   // links: { a, b, dir, xs, zs (the shape, from a to b), cum (distance along it), L }
   const links = [];
@@ -75,6 +84,15 @@ export function createGps(roadGraph = GEO.roadGraph) {
     outAny[b].push({ link, fwd: false });
     if (dir >= 0) out[a].push({ link, fwd: true });
     if (dir <= 0) out[b].push({ link, fwd: false });
+  }
+
+  for (const l of fwy.links) {
+    const cum = [0];
+    for (let k = 1; k < l.xs.length; k++) cum.push(cum[k - 1] + Math.hypot(l.xs[k] - l.xs[k - 1], l.zs[k] - l.zs[k - 1]));
+    const L = cum[cum.length - 1];
+    if (l.a === l.b) continue;
+    const link = { ...l, cum, L, cost: L * (l.ys ? FAST : 1), bad: false };
+    links.push(link); out[l.a].push({ link, fwd: true });
   }
 
   // only the main network is routed to (the few little islands of street cut off from it are not)
@@ -104,7 +122,8 @@ export function createGps(roadGraph = GEO.roadGraph) {
   }
 
   // the nearest street to (x, z): { link, k, s (metres along the link), d (metres away), x, z }
-  function snap(x, z) {
+  // (or, with `deck` a height, the nearest freeway lane within 3 m of it)
+  function snap(x, z, deck = null) {
     const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL);
     let best = null;
     for (let r = 0; r <= Math.ceil(MAX_SNAP / CELL) + 1; r++) {
@@ -114,7 +133,7 @@ export function createGps(roadGraph = GEO.roadGraph) {
         if (!l) continue;
         for (let i = 0; i < l.length; i += 2) {
           const link = l[i], k = l[i + 1];
-          if (link.bad) continue;
+          if (link.bad || (deck === null ? link.fwy : !link.ys || Math.abs(link.ys[k] - deck) > 3)) continue;
           const ax = link.xs[k], az = link.zs[k], dx = link.xs[k + 1] - ax, dz = link.zs[k + 1] - az;
           const len2 = dx * dx + dz * dz || 1e-9;
           const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / len2));
@@ -131,7 +150,14 @@ export function createGps(roadGraph = GEO.roadGraph) {
   // the link's shape between distances s0 and s1 along it (either order), as points from s0 to s1; `from`/`to` are the
   // exact end points
   function slice(link, s0, p0, s1, p1) {
-    const pts = [p0];
+    const pts = [p0], ys = link.ys;
+    if (ys) { // (on a freeway the points carry the road's height, and its width and lanes)
+      const at = (s, p) => { let k = 0; while (k < ys.length - 2 && link.cum[k + 1] < s) k++; const f = Math.max(0, Math.min(1, (s - link.cum[k]) / (link.cum[k + 1] - link.cum[k] || 1))); return { ...p, y: ys[k] + (ys[k + 1] - ys[k]) * f, lanes: link.lanes }; };
+      pts[0] = at(s0, p0);
+      for (let k = 0; k < link.xs.length; k++) if (link.cum[k] > s0 + 1e-6 && link.cum[k] < s1 - 1e-6) pts.push({ x: link.xs[k], z: link.zs[k], y: ys[k], lanes: link.lanes });
+      pts.push(at(s1, p1));
+      return pts;
+    }
     if (s1 >= s0) {
       for (let k = 0; k < link.xs.length; k++) if (link.cum[k] > s0 + 1e-6 && link.cum[k] < s1 - 1e-6) pts.push({ x: link.xs[k], z: link.zs[k] });
     } else {
@@ -141,7 +167,7 @@ export function createGps(roadGraph = GEO.roadGraph) {
     return pts;
   }
 
-  function search(A, B, tx, tz, directed) {
+  function search(A, B, tx, tz, directed, freeway) {
     const P = { x: A.x, z: A.z }, Q = { x: B.x, z: B.z };
     const canFwd = (l) => !directed || l.dir >= 0, canBack = (l) => !directed || l.dir <= 0;
     // on the same street, the target in a direction it can be driven
@@ -154,7 +180,7 @@ export function createGps(roadGraph = GEO.roadGraph) {
     const prev = new Int32Array(nn).fill(-1);
     const via = new Array(nn).fill(null);
     const heap = new Heap();
-    const h = (i) => Math.hypot(nx(i) - tx, nz(i) - tz);
+    const h = (i) => Math.hypot(nx(i) - tx, nz(i) - tz) * (freeway ? FAST : 1);
     const seed = (i, c) => { if (c < g[i]) { g[i] = c; prev[i] = -1; via[i] = null; heap.push(c + h(i), i); } };
     if (canFwd(A.link)) seed(A.link.b, A.link.L - A.s);
     if (canBack(A.link)) seed(A.link.a, A.s);
@@ -169,6 +195,7 @@ export function createGps(roadGraph = GEO.roadGraph) {
       if (f > g[u] + h(u) + 1e-6) continue;
       if (goal.has(u) && g[u] + goal.get(u) < bestTotal) { bestTotal = g[u] + goal.get(u); bestNode = u; }
       for (const o of (directed ? out : outAny)[u]) {
+        if (o.link.fwy && !freeway) continue;
         const v = o.fwd ? o.link.b : o.link.a;
         const c = g[u] + o.link.cost;
         if (c < g[v]) { g[v] = c; prev[v] = u; via[v] = o; heap.push(c + h(v), v); }
@@ -186,11 +213,13 @@ export function createGps(roadGraph = GEO.roadGraph) {
       const l = A.link;
       const toB = firstNode === l.b;
       const sEnd = toB ? l.L : 0;
-      for (const q of slice(l, A.s, P, sEnd, { x: nx(firstNode), z: nz(firstNode) }).slice(1)) pts.push(q);
+      const e = l.xs.length - 1;
+      for (const q of slice(l, A.s, P, sEnd, l.ys ? { x: l.xs[e], z: l.zs[e] } : { x: nx(firstNode), z: nz(firstNode) }).slice(l.ys ? 0 : 1)) pts.push(q);
     }
     for (const o of legs) {
       const l = o.link;
       const n = o.fwd ? l.xs.length : -1;
+      if (l.ys) { for (let k = 0; k < l.xs.length; k++) pts.push({ x: l.xs[k], z: l.zs[k], y: l.ys[k], lanes: l.lanes }); continue; }
       if (o.fwd) for (let k = 1; k < l.xs.length; k++) pts.push({ x: l.xs[k], z: l.zs[k] });
       else for (let k = l.xs.length - 2; k >= 0; k--) pts.push({ x: l.xs[k], z: l.zs[k] });
       void n;
@@ -204,15 +233,27 @@ export function createGps(roadGraph = GEO.roadGraph) {
     return { pts, length: bestTotal };
   }
 
-  function route(fx, fz, tx, tz) {
-    const A = snap(fx, fz);
+  // `freeway`: the freeways may be used; `deck`: the height of a car that is already on one
+  function route(fx, fz, tx, tz, { freeway = false, deck = null } = {}) {
+    let A = freeway && deck !== null ? snap(fx, fz, deck) : null;
+    if (!A || A.d > 20) A = snap(fx, fz);
     const B = snap(tx, tz);
     if (!A || !B) return null;
     // streets' one-way directions respected; if that finds nothing (a start in a one-way dead end, a mis-tagged street),
     // any street both ways rather than no route
-    const r = search(A, B, tx, tz, true) || search(A, B, tx, tz, false);
+    const r = search(A, B, tx, tz, true, freeway) || search(A, B, tx, tz, false, false);
+    if (r && freeway) {
+      // (two carriageways of different widths meet with their lanes a metre or two apart: one point half way, not a jink)
+      const q = [];
+      for (const p of r.pts) { const o = q[q.length - 1]; if (o && o.y !== undefined && p.y !== undefined && Math.hypot(o.x - p.x, o.z - p.z) < 5) { q[q.length - 1] = { ...p, x: (o.x + p.x) / 2, z: (o.z + p.z) / 2 }; } else q.push(p); }
+      r.pts = q;
+      r.length = 0; for (let i = 1; i < r.pts.length; i++) r.length += Math.hypot(r.pts[i].x - r.pts[i - 1].x, r.pts[i].z - r.pts[i - 1].z);
+    }
     return r && { ...r, start: A.d, end: B.d };
   }
 
-  return { route, snap, links };
+  /** What a car's trip from here should ask for: the freeways once it is far enough to be worth a ramp, or from on one */
+  const FAR = 1500;
+  const trip = (e, tx, tz, layer = null) => { const deck = layer && layer(e.x, e.z, e.y) !== null ? e.y : null; return route(e.x, e.z, tx, tz, { freeway: deck !== null || Math.hypot(tx - e.x, tz - e.z) > FAR, deck }); };
+  return { route, snap, links, trip };
 }

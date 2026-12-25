@@ -204,6 +204,7 @@ async function initApp() {
   // Melbourne's freeways (js/freeways.js): viaducts, ramps, cuttings and the CityLink tunnels; their lanes carry the
   // ambient highway traffic, their colliders join the player's (below, after traffic took its obstacles)
   const freeways = IS_MELBOURNE ? (await import('./freeways.js')).createFreeways({ scene }) : null;
+  if (freeways) (await import('./gps.js')).setFreeways(freeways.ways);
   markInit('freeways');
   const highwayTraffic = createHighwayTraffic(scene, [...cityGrid.highwayLanes, ...(freeways ? freeways.lanes : [])]);
   // Melbourne's trams on the real routes (js/trams.js)
@@ -1804,7 +1805,9 @@ async function initApp() {
   const geometryFree = QUALITY === 'low' ? (await import('./free-geometry.js')).createGeometryFree({ scene, renderer }) : null;
   window.__city.geometryFree = geometryFree;
   const potato = POTATO ? (await import('./potato.js')).createPotato({ scene }) : null;
-  const autoDrive = (await import('./auto-drive.js')).createAutoDrive({ cm: controllerManager, cameraSystem, mapSystem, trafficSystem, gameplay: () => gameplay, missions: () => missionSystem, teleportTo, trees: streetDetails.treeField?.sites, props: knockdown });
+  const autoDrive = (await import('./auto-drive.js')).createAutoDrive({ cm: controllerManager, cameraSystem, mapSystem, trafficSystem, gameplay: () => gameplay, missions: () => missionSystem, teleportTo, trees: streetDetails.treeField?.sites, props: knockdown, freeways, highway: highwayTraffic });
+  // the GPS may take the freeways (js/freeway-gps.js) for a car on a long trip, or one already up on them
+  if (freeways) mapSystem.playerDeck = { y: () => controllerManager.getActiveEntity().position.y, layer: (x, z, y) => (controllerManager.activeMode !== 'person' ? freeways.layerKind(x, z, y) : null) };
   window.__city.autoDrive = autoDrive; window.__city.mapSystem = mapSystem;
 
   if (elFps) elFps.textContent = '60';

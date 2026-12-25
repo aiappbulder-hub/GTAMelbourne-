@@ -57,7 +57,7 @@ body.touch-enabled.auto-film .gm-sub { bottom: calc(7vh + 74px); }
 }
 `;
 
-export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, gameplay = () => null, missions = () => null, teleportTo, trees = null, props = null }) {
+export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, gameplay = () => null, missions = () => null, teleportTo, trees = null, props = null, freeways = null, highway = null }) {
   const style = document.createElement('style'); style.textContent = CSS; document.head.append(style);
   const mk = (tag, cls, parent = document.body, text = '') => { const e = document.createElement(tag); e.className = cls; if (text) e.textContent = text; parent.append(e); return e; };
   const button = (parent, text, fn, main = false) => {
@@ -88,6 +88,7 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
   const fade = (fn) => { const my = ++token; fadeEl.classList.add('on'); setTimeout(async () => { try { if (my === token) await fn(); } finally { setTimeout(() => fadeEl.classList.remove('on'), 120); } }, 320); };
 
   // ---------------------------------------------------------------- the way there
+  const layer = (x, z, y) => (freeways && freeways.layerKind(x, z, y) !== null ? 1 : null); // (the car is on a freeway)
   // how far left of a street's centreline to drive (traffic keeps left): a quarter of a two-way street
   function leftOf(x, z, h) {
     if (!widths) { widths = new Map(); for (const l of gps.links) widths.set(l, l.w || 8); }
@@ -103,6 +104,7 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
       gps = mapSystem.gps || (mapSystem.gps = createGps());
       // streets of the map that are only paving in the game (footpaths, plazas): kept out of the way there
       for (const l of gps.links) {
+        if (l.fwy) continue;
         let n = 0, on = 0;
         for (let k = 0; k + 1 < l.xs.length; k++) {
           const len = l.cum[k + 1] - l.cum[k], m = Math.max(1, Math.ceil(len / 9));
@@ -112,7 +114,7 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
       }
       mapSystem.route = null; // (the line on the map shows the same way)
     }
-    const r = gps.route(fromX, fromZ, w.x, w.z);
+    const r = gps.trip({ x: fromX, z: fromZ, y: car().position.y }, w.x, w.z, cm.activeMode === 'car' ? layer : null);
     if (!r || r.pts.length < 2 || r.length < 5) return null;
     // even points
     const P = [];
@@ -121,7 +123,9 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
       const a = r.pts[i], b = r.pts[i + 1], L = Math.hypot(b.x - a.x, b.z - a.z);
       if (L < 1e-6) continue;
       let s = carry;
-      for (; s < L; s += STEP) P.push({ x: a.x + (b.x - a.x) * s / L, z: a.z + (b.z - a.z) * s / L, h: Math.atan2(b.x - a.x, b.z - a.z) });
+      // (`y`: up on a freeway, its road's height there; `lanes`: how many it has)
+      const up = a.y !== undefined && b.y !== undefined;
+      for (; s < L; s += STEP) P.push({ x: a.x + (b.x - a.x) * s / L, z: a.z + (b.z - a.z) * s / L, h: Math.atan2(b.x - a.x, b.z - a.z), y: up ? a.y + (b.y - a.y) * s / L : undefined, lanes: up ? Math.min(a.lanes, b.lanes) : 0 });
       carry = s - L;
     }
     const e = r.pts[r.pts.length - 1]; P.push({ x: e.x, z: e.z, h: P.length ? P[P.length - 1].h : 0 });
@@ -129,8 +133,8 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
     // speeds: the street's own, slower for the bends, and slowing down for them in time
     for (let i = 0; i < Q.length; i++) {
       const a = Q[Math.max(0, i - 2)], b = Q[Math.min(Q.length - 1, i + 2)], k = Math.max(Math.abs(wrap(b.h - a.h)) / (4 * STEP), 1e-4);
-      const g = i % 10 ? null : gps.snap(Q[i].x, Q[i].z);
-      Q[i].cruise = g ? (g.link.w >= 13 ? 23 : g.link.w >= 9 ? 18 : 14) : Q[i - 1]?.cruise || 16;
+      const g = i % 10 || Q[i].y !== undefined ? null : gps.snap(Q[i].x, Q[i].z);
+      Q[i].cruise = Q[i].y !== undefined ? (Q[i].lanes > 1 ? 25 : 16) : g ? (g.link.w >= 13 ? 23 : g.link.w >= 9 ? 18 : 14) : Q[i - 1]?.cruise || 16;
       // (what the tyres will hold, and what the steering can turn at that speed)
       const v = Math.min(Q[i].cruise * (fast ? FAST.cruise : 1), Math.sqrt((fast ? CORNER.fast : CORNER.auto) / k), (0.65 * 17 / (1.6 * k)) ** (1 / 1.75));
       Q[i].v = Math.max(4.5, v);
@@ -163,13 +167,12 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
     let cost = new Float64Array(M), next = new Float64Array(M);
     const from = [];
     for (let i = 0; i < n; i++) {
-      const want = leftOf(P[i].x, P[i].z, P[i].h), back = new Int8Array(M);
+      const up = P[i].y !== undefined, want = up ? 0 : leftOf(P[i].x, P[i].z, P[i].h), back = new Int8Array(M); // (a freeway's points run down its left lane already, clear of everything)
       for (let j = 0; j < M; j++) {
         const l = lat(j), x = bx[i] + Math.cos(hb[i]) * l, z = bz[i] - Math.sin(hb[i]) * l;
         let best = i ? 1e18 : 0, bj = j;
         if (i) for (let q = Math.max(0, j - 3); q <= Math.min(M - 1, j + 3); q++) { const c = cost[q] + 1.6 * (lat(q) - l) ** 2; if (c < best) { best = c; bj = q; } }
-        const off = offRoad(x, z);
-        next[j] = best + 0.12 * (l - want) ** 2 + (l < -0.5 ? 0.4 : 0) + off * 60 + (standing(x, z) ? 400 : 0);
+        next[j] = best + (up ? 2 * l * l : 0.12 * (l - want) ** 2 + (l < -0.5 ? 0.4 : 0) + offRoad(x, z) * 60 + (standing(x, z) ? 400 : 0));
         back[j] = bj - j;
       }
       from.push(back); [cost, next] = [next, cost];
@@ -181,6 +184,7 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
     for (let pass = 0; pass < 30; pass++) {
       for (let i = 1; i < n - 1; i++) {
         const x = xs[i] + ((xs[i - 1] + xs[i + 1]) / 2 - xs[i]) * 0.5, z = zs[i] + ((zs[i - 1] + zs[i + 1]) / 2 - zs[i]) * 0.5;
+        if (P[i].y !== undefined) { xs[i] = x; zs[i] = z; continue; }
         let px = 0, pz = 0;
         for (const [c, d] of RING) if (!roadAt(x + c * KEEP, z + d * KEEP)) { px -= c; pz -= d; }
         const m = Math.hypot(px, pz), nx = m ? x + px / m * 0.3 : x, nz = m ? z + pz / m * 0.3 : z;
@@ -194,7 +198,7 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
       const L = Math.hypot(xs[i + 1] - xs[i], zs[i + 1] - zs[i]);
       if (L < 1e-6) continue;
       let d = carry;
-      for (; d < L; d += STEP) Q.push({ x: xs[i] + (xs[i + 1] - xs[i]) * d / L, z: zs[i] + (zs[i + 1] - zs[i]) * d / L, h: 0, v: 0 });
+      for (; d < L; d += STEP) Q.push({ x: xs[i] + (xs[i + 1] - xs[i]) * d / L, z: zs[i] + (zs[i + 1] - zs[i]) * d / L, h: 0, v: 0, y: P[i].y, lanes: P[i].lanes });
       carry = d - L;
     }
     Q.push({ x: xs[n - 1], z: zs[n - 1], h: 0, v: 0 });
@@ -226,11 +230,11 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
     if (!p) { say('You are already there.'); return false; }
     const inCar = cm.activeMode === 'car';
     const far = Math.hypot(p[0].x - e.position.x, p[0].z - e.position.z) > 14 || Math.abs(wrap(p[Math.min(6, p.length - 1)].h - e.heading)) > 1.5
-      || (offRoad(e.position.x, e.position.z, 0.9) > 0 && Math.hypot(p[0].x - e.position.x, p[0].z - e.position.z) > 2.5); // (left up on the footpath: start from the lane)
+      || (p[0].y === undefined && offRoad(e.position.x, e.position.z, 0.9) > 0 && Math.hypot(p[0].x - e.position.x, p[0].z - e.position.z) > 2.5); // (left up on the footpath: start from the lane)
     const go = () => {
       if (busy() || !wp()) return;
       if (!inCar) { gameplay()?.beforeMode?.('car'); if (cm.activeMode !== 'car') cm.setMode('car'); }
-      if (!inCar || far) teleportTo(p[0].x, p[0].z, p[Math.min(3, p.length - 1)].h);
+      if (!inCar || far) place(p[0], p[Math.min(3, p.length - 1)].h);
       path = p; key = keyOf(wp()); at = reached = idle = 0; off = offWant = 0; stuck = waitT = passT = held = t = back = tries = threes = 0; finalLeg = false; on = true; shot = null; lastShot = '';
       say(fast ? 'Stepping on it. Steer at any time to take over.' : 'Auto drive. Steer at any time to take over.', 3);
     };
@@ -274,6 +278,8 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
   function gather(c, dt) {
     things.length = 0;
     const px = c.position.x, pz = c.position.z, add = (x, z, half, h, v) => { if (Math.abs(x - px) < 110 && Math.abs(z - pz) < 110) things.push({ x, z, half, h, v }); };
+    if (highway) for (const v of highway.cars) if (v.placed && Math.abs(v.y - c.position.y) < 2.5) add(v.x, v.z, v.len / 2, v.yaw, v.v);
+    if (path[at].y !== undefined && Math.abs(c.position.y - terrainHeight(px, pz)) > 2.5) return; // (up on a deck or down a tunnel: the streets' traffic is somewhere else)
     for (const list of [trafficSystem.cars, trafficSystem.buses || []]) for (const v of list) if (!v.driven && (v.edge || v.parked)) add(v.x, v.z, v.halfL || v.half || 2.3, v.yaw + (v.yawOffset || 0), v.speed || 0);
     for (const q of trafficSystem.peds) if (q.placed && !q.dead && Math.abs(q.x - px) < 45 && Math.abs(q.z - pz) < 45) {
       add(q.x, q.z, 0.4, 0, 0);
@@ -287,6 +293,7 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
   }
   // somebody on foot on the road ahead, anywhere across it (the cars that stopped are letting them over)
   function crossing(reach) {
+    if (path[at].y !== undefined) return Infinity; // (nobody walks on a freeway; they may be under it)
     for (const q of things) {
       if (q.half >= 1) continue;
       for (let i = at + 1; i < Math.min(path.length, at + Math.ceil(reach / STEP)); i++) {
@@ -331,6 +338,7 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
   // (`o` metres right of the path, drawn back in where that would put a wheel over a kerb)
   function roadSpot(i, o) {
     let s = spot(i, o);
+    if (path[Math.min(path.length - 1, i)].y !== undefined) return s;
     while (Math.abs(o) > 0.4 && (offRoad(s.x, s.z, 1.2) || standing(s.x, s.z))) { o -= Math.sign(o) * 0.4; s = spot(i, o); }
     return s;
   }
@@ -402,9 +410,10 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
     const walkers = crossing(36);
     if (waitT > (fast ? FAST.wait : 1.5) && passT <= 0 && walkers === Infinity) {
       for (const o of [3.2, -2.8, 4.5, -4.5, 6, -6, 0]) {
+        if (path[at].y !== undefined && o && (o !== 3.2 || path[at].lanes < 2)) continue; // (on a freeway: the next lane, or none)
         if (Math.abs(o - offWant) < 1 || (Math.abs(o) > 5 && waitT < 4) || beside(c, o - off)) continue;
         let ok = ahead(o, 50).gap > here.gap + (waitT > 4 ? 4 : 14);
-        for (let i = 2; ok && i < 16; i += 2) { const s = spot(at + i, o); if (solidAt(s.x, s.z) || offRoad(s.x, s.z, 1.2)) ok = false; }
+        for (let i = 2; ok && i < 16; i += 2) { const s = spot(at + i, o); if (solidAt(s.x, s.z) || (path[at].y === undefined && offRoad(s.x, s.z, 1.2))) ok = false; }
         if (ok) { offWant = o; passT = fast ? 1.6 : 5; waitT = 0; break; }
       }
       if (passT <= 0) passT = fast ? 0.2 : 0.5;
@@ -450,7 +459,7 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
     gone += v * dt;
     if (gone > 30) gone = tries = threes = 0;
     // (a turn tighter than the car's lock, a hairpin back round a median: a three-point turn, not up over the kerb)
-    const nose = (d) => roadAt(c.position.x + Math.sin(c.heading) * d, c.position.z + Math.cos(c.heading) * d);
+    const nose = (d) => path[at].y !== undefined || roadAt(c.position.x + Math.sin(c.heading) * d, c.position.z + Math.cos(c.heading) * d);
     if (back <= 0 && Math.abs(a) > 0.55 && v < 6 && threes < 4 && nose(0) && !nose(3)) { threes++; gone = 0; back = 1.3; backSteer = -Math.sign(a); }
     if (back > 0) {
       back -= dt;
@@ -470,8 +479,8 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
       if (blocked && walkers === Infinity) {
         let best = -1;
         for (const o of [0, 3.2, -2.8, 4.5, -4.5, 6, -6]) {
-          let ok = true;
-          for (let i = 2; ok && i < 12; i += 2) { const q = spot(at + i, o); if (solidAt(q.x, q.z) || offRoad(q.x, q.z, 1.2)) ok = false; }
+          let ok = path[at].y === undefined || !o || (o === 3.2 && path[at].lanes > 1);
+          for (let i = 2; ok && i < 12; i += 2) { const q = spot(at + i, o); if (solidAt(q.x, q.z) || (path[at].y === undefined && offRoad(q.x, q.z, 1.2))) ok = false; }
           const gap = ok ? Math.min(60, ahead(o, 60).gap) - Math.abs(o) * 0.3 : -1;
           if (gap > best) { best = gap; offWant = o; }
         }
@@ -481,12 +490,18 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
       else hop(bd > 14 ? 0 : 10);
     }
   }
+  // the car put down at a point of the way (up on its deck, not on the street under it)
+  function place(p, h) {
+    teleportTo(p.x, p.z, h);
+    if (p.y === undefined) return;
+    const c = car(); c.position.set(p.x, p.y + 0.05, p.z); c.prevX = p.x; c.prevZ = p.z; c.mesh?.position.copy(c.position);
+  }
   function hop(m) {
     stuck = waitT = 0;
     for (let i = at + Math.round(m / STEP); i < path.length; i += 3) {
       const p = path[i];
       if (things.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < q.half + 5)) continue;
-      teleportTo(p.x, p.z, p.h); at = i; off = offWant = 0; shot = null; return;
+      place(p, p.h); at = i; off = offWant = 0; shot = null; return;
     }
     arrive();
   }
