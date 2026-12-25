@@ -11,6 +11,7 @@
 // the player is from it, metres), the last the point on the nearest street to the target (`end`). The caller draws the
 // short links to the player and the target itself.
 import { GEO } from './geodata.js';
+import { withAirport } from './airport-data.js';
 
 const CELL = 120; // spatial index cell, metres
 const MAX_SNAP = 400; // furthest a point may be from a street and still be routed
@@ -52,7 +53,7 @@ class Heap {
 
 export function createGps(roadGraph = GEO.roadGraph) {
   if (!roadGraph) return { route: () => null, snap: () => null };
-  const RG = roadGraph;
+  const RG = roadGraph === GEO.roadGraph && GEO.city === 'melbourne' ? withAirport(roadGraph) : roadGraph; // (Airport Drive: js/airport-data.js)
   const nn = RG.nodes.length / 2;
   const nx = (i) => RG.nodes[2 * i], nz = (i) => RG.nodes[2 * i + 1];
 

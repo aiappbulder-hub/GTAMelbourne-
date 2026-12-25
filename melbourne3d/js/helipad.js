@@ -174,7 +174,7 @@ export function createHelipad({ scene, controllerManager: cm, mapSystem = null, 
     if (e.code !== 'KeyF' || e.repeat) return;
     const t = e.target;
     if (t && (t.tagName === 'INPUT' || t.tagName === 'SELECT')) return;
-    if (cm.activeMode === 'helicopter') leave();
+    if (cm.activeMode === 'helicopter') { if (cm.entities.helicopter === heli) leave(); } // (else it is the light plane: js/light-plane.js)
     else if (near()) board();
   });
 
@@ -185,7 +185,7 @@ export function createHelipad({ scene, controllerManager: cm, mapSystem = null, 
     const night = glow > 0.6;
     lights.visible = night;
     glowLight.intensity = night ? 40 : 0;
-    if (cm.activeMode === 'helicopter') { lostFor = 0; return; }
+    if (cm.activeMode === 'helicopter' && cm.entities.helicopter === heli) { lostFor = 0; return; }
     const away = Math.hypot(heli.position.x - cx, heli.position.z - cz) > PAD_HALF + 1;
     const lost = aloft() > 3 || (away && inWater(heli.position.x, heli.position.z) && !onPad(heli.position.x, heli.position.z)) || heli.position.y < -5;
     if (lost) { lostFor += dt; if (lostFor > 4) { park(); lostFor = 0; } } else lostFor = 0;
