@@ -6,12 +6,12 @@
 // A crosswalk track (js/pedestrian-routes.js) starts 2 m behind one kerb and ends 2 m behind the other. `s` is metres
 // along a walker's way over (the kerb is at s = 2), and a lateral is measured from the middle of the crosswalk.
 const FRONT = 1.6;          // s of the front row: 0.4 m behind the kerb's edge
-const ROW = 0.72, COL = 0.68;
+const ROW = 0.95, COL = 0.95; // (an arm's length apart: they stood shoulder to shoulder in one clump)
 const COLS = [0, -1, 1, -2, 2];
 const ROWS = 4;
-const CLEAR = 0.6;          // m, nobody's place nearer than this to another's (nor to anyone standing there)
+const CLEAR = 0.85;         // m, nobody's place nearer than this to another's (nor to anyone standing there)
 const NEED = 0.48;          // m between two people stepping out
-const SHARE = 0.45;         // of everyone about, no more than this in bunches
+const SHARE = 0.22;         // of everyone about, no more than this in bunches
 const CORNERS = 3;          // busy intersections round the player at once
 const CORNER_RANGE = 150;   // m
 const UNSEEN = 70;          // m: beyond this a person moved to (or from) a corner is too small to be noticed
@@ -53,7 +53,7 @@ function createCrossingCrowd({ peds, routes, walkOn, visible, onSidewalk, walkab
     return ends;
   }
 
-  const bunchSize = () => 5 + Math.floor(Math.random() * 10);
+  const bunchSize = () => 2 + Math.floor(Math.random() * 5);
 
   function leave(p) {
     const w = p.wait;

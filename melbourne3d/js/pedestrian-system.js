@@ -143,7 +143,7 @@ function createPedestrianSystem(network, { player, nearEdges, nearSignals, mayCr
   // Bunches waiting at the signals (js/crossing-crowd.js)
   const crossing = createCrossingCrowd({
     peds, routes: pedRoutes, walkOn, visible, onSidewalk: network.onSidewalk, walkable: network.walkable,
-    maxWaiting: Math.round(NUM_PEDS * 0.36)
+    maxWaiting: Math.round(NUM_PEDS * 0.18)
   });
 
   // Who is at (or just past) the curbs of each intersection's crosswalks, for whoever comes up behind to queue
@@ -470,7 +470,7 @@ function createPedestrianSystem(network, { player, nearEdges, nearSignals, mayCr
       p.pause = 1.5 + Math.random() * 3;
       p.restTime = clock + 35 + Math.random() * 55;
     }
-    let vMax = avoiding ? p.avoidSpeed : p.pause > 0 || p.conversation ? 0 : p.speed;
+    let vMax = avoiding ? p.avoidSpeed : p.pause > 0 || p.conversation ? 0 : p.speed * (p.pace || 1);
     // the player's game (js/gameplay.js): running away from gunfire, standing to talk
     if (clock < p.fleeUntil) vMax = Math.max(vMax, p.fleeSpeed);
     if (clock < p.talkUntil || clock < p.activityUntil || clock < (p.cowerUntil || 0)) vMax = 0;
@@ -835,7 +835,7 @@ function createPedestrianSystem(network, { player, nearEdges, nearSignals, mayCr
 
   // Personal space: people closer than SPACE to someone step sideways (across their footpath) away from them, and ease
   // back once clear, so a crowd spreads out instead of bunching into one another (waiting at a kerb too)
-  const SPACE = 1.5;
+  const SPACE = 1.7;
   const BODY_SPACE = 1.4; // a prone body is about 1.4 m long
   const spaceGrid = new Map();
   const cellKey = (cx, cz) => (cx * 73856093) ^ (cz * 19349663);
@@ -855,6 +855,7 @@ function createPedestrianSystem(network, { player, nearEdges, nearSignals, mayCr
       if (p.wait || (p.node && p.waiting)) { p.sepWant = 0; continue; }
       let push = 0;
       p.round = false;
+      p.pace = 1;
       const cx = Math.floor(p.x / 2), cz = Math.floor(p.z / 2);
       for (let i = -1; i <= 1; i++) {
         for (let j = -1; j <= 1; j++) {
@@ -875,12 +876,28 @@ function createPedestrianSystem(network, { player, nearEdges, nearSignals, mayCr
             if (d >= (q.dead ? BODY_SPACE : SPACE) || d < 1e-4) continue;
             // which side of p (across its track) q is on: step the other way, harder the closer they are
             const across = dx * p.uz - dz * p.ux;
+            // nobody walks on somebody's heels: they hang back a little
+            if (!p.node && q.v > 0.3 && (q.ux * q.dir) * (p.ux * p.dir) + (q.uz * q.dir) * (p.uz * p.dir) > 0.7 && (dx * p.ux + dz * p.uz) * p.dir > 0.3 && Math.abs(across) < 0.8) p.pace = Math.min(p.pace, 0.7);
             push -= Math.sign(across || (p.index - q.index)) * ((q.dead ? BODY_SPACE : SPACE) - d);
           }
         }
       }
       const most = p.round ? 1.5 : 1.0;
       p.sepWant = clamp(push === 0 ? p.sepWant * 0.985 : p.sepWant + push * 0.35, -most, most);
+      // ...but never off the footpath into the road, nor into a wall or a doorway (looked at three times a second)
+      if (!p.node && Math.abs(p.sepWant) > 0.15) {
+        if (clock >= (p.sideCheck || 0)) {
+          p.sideCheck = clock + 0.33;
+          p.sideMax = most;
+          const dir = Math.sign(p.sepWant);
+          for (let off = 0.4; off <= most + 0.01; off += 0.3) {
+            const side = p.lineCur + dir * off, x = p.ax + p.ux * p.t + p.uz * side, z = p.az + p.uz * p.t - p.ux * side;
+            if (!blockAt(x + p.uz * dir * 0.3, z - p.ux * dir * 0.3) || !network.walkable(x - 0.35, x + 0.35, z - 0.35, z + 0.35)) { p.sideMax = Math.max(0, off - 0.35); break; }
+          }
+          p.sideDir = dir;
+        }
+        if (p.sideDir === Math.sign(p.sepWant) && Math.abs(p.sepWant) > p.sideMax) p.sepWant = p.sideDir * p.sideMax;
+      }
     }
   }
   let castCandidates = null, lastCandidates = null;

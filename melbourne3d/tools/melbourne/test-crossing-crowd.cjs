@@ -76,7 +76,7 @@ const { chromium } = require('playwright');
     return { stoodOnGreen, flow: { off: flow.off[0] / flow.off[1], on: flow.on[0] / flow.on[1], cars: flow.on[1] }, onRoad, bad, pairs, close, perMember: close / Math.max(1, waitingAt[0].reduce((a, c) => a + c, 0) * 10), maxBunch, maxEnd, sets, went, series: waitingAt[0], updateMs: ms / steps, bunchMs: bunch.stats.ms / bunch.stats.updates, placed: peds.filter((q) => q.placed).length };
   });
   console.log(JSON.stringify(r));
-  ok(r.maxBunch >= 15 && r.maxEnd >= 5, `people gather at the kerbs (${r.maxBunch} at once, ${r.maxEnd} at one kerb)`);
+  ok(r.maxBunch >= 8 && r.maxEnd >= 3 && r.maxEnd <= 8, `people gather at the kerbs (${r.maxBunch} at once, ${r.maxEnd} at one kerb)`);
   ok(r.onRoad === 0 && r.bad === 0, `nobody waits on the roadway (${r.onRoad}, ${r.bad})`);
   ok(r.perMember < 0.05, `few stand or walk into each other (${r.close} close samples, ${(r.perMember * 100).toFixed(1)}%)`);
   ok(r.sets >= 10 && r.went / r.sets > 0.8, `they cross on the WALK (${r.went} of ${r.sets})`);
