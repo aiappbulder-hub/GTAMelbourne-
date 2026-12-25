@@ -3,6 +3,7 @@ import { furnishPlayerCar } from './occupants.js';
 import { createCarFire } from './car-fire.js';
 import { createWrecks } from './car-wreck.js';
 import { kidsMode } from './kids-mode.js';
+const BODY_KINDS = new Set(['taxi', 'sedan', 'suv', 'minivan', 'pickup', 'van']);
 import { peopleSources, scarePeople } from './shootables.js';
 import { carPart, createShotMarks } from './car-shots.js';
 import { QUALITY } from './quality.js';
@@ -1276,8 +1277,21 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
       const e = v.m?.elements, hl = 6.6, t = rayCar(big, e ? e[13] : 0, hl, 1.35, ox, oy, oz, dx, dy, dz, s0, best);
       if (t !== null) { best = t; hit = { kind: 'tram', v }; }
     }
-    // the police pursuit cars and the player's parked car (the traffic's cars are above)
     const pseudo = { x: 0, z: 0, yaw: 0, bodyType: 'sedan' };
+    // the freeways' cars (js/traffic.js createHighwayTraffic)
+    for (const v of highwayTraffic?.cars || []) {
+      const hl = (v.len || 4.6) / 2;
+      if (!v.placed || !near(v.x, v.z, hl + 1)) continue;
+      pseudo.x = v.x; pseudo.z = v.z; pseudo.yaw = v.yaw;
+      const t = rayCar(pseudo, v.y, hl, 0.95, ox, oy, oz, dx, dy, dz, s0, best);
+      if (t !== null) { best = t; hit = { kind: 'hwy', v }; }
+    }
+    // the police helicopter (js/police-heli.js)
+    if (!solid) {
+      const ht = window.__city?.policeHeli?.rayHit(ox, oy, oz, dx, dy, dz, best);
+      if (ht != null && ht > s0) { best = ht; hit = { kind: 'heli' }; }
+    }
+    // the police pursuit cars and the player's parked car (the traffic's cars are above)
     for (const q of wanted ? wanted.allCars() : []) {
       if (!q.active || !q.root || !q.root.visible || !near(q.position.x, q.position.z, 3.5)) continue;
       pseudo.x = q.position.x; pseudo.z = q.position.z; pseudo.yaw = q.heading;
@@ -1634,6 +1648,15 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
       t.shotAt.add(hit.v);
       shootVehicle(hit, w, t);
       api.carHit?.({ v: hit.v, x: hit.x, y: hit.y, z: hit.z });
+    } else if (hit.kind === 'hwy') {
+      t.hitKind = t.hitKind || 'car';
+      shootHighway(hit, w, t);
+    } else if (hit.kind === 'heli') {
+      t.hitKind = t.hitKind || 'car';
+      const h = window.__city.policeHeli;
+      fx.spark(hit.x, hit.y, hit.z);
+      wanted?.crime('hit', pp.x, pp.z);
+      if (h.damage(w.dmg)) { cfx.burst(hit.x, hit.y, hit.z, 9, null); bang('boom', earshot(hit.x, hit.z)); missionSystem?.sub?.('The police helicopter is hit: it breaks off!', 3); }
     } else if (hit.kind === 'pcar') {
       t.hitKind = t.hitKind || 'car';
       shootPursuer(hit, w, t);
@@ -1685,6 +1708,26 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     t.hitKind = 'ped'; t.killed = true;
     wanted?.crime('kill', v.x, v.z);
     trafficSystem.scarePeds(v.x, v.z, 30, 10);
+  }
+  // A freeway car: holes and glass, a tyre or the driver spins it out to a stop, enough damage blows it up (charred until
+  // the traffic recycles it out of sight)
+  const hwyPose = (v, out) => { if (!v.shot || !v.placed) return false; out.x = v.x; out.y = v.y; out.z = v.z; out.yaw = v.yaw; return true; };
+  const spinOut = (v) => highwayTraffic.knock(v, Math.sin(v.yaw) * v.v * 0.6, Math.cos(v.yaw) * v.v * 0.6, (Math.random() - 0.5) * 1.6, 0);
+  function shootHighway(hit, w, t) {
+    const v = hit.v;
+    v.shot = true;
+    pose.x = v.x; pose.z = v.z; pose.yaw = v.yaw; pose.gy = v.y; pose.halfL = v.len / 2; pose.bodyType = BODY_KINDS.has(v.kind) ? v.kind : 'sedan';
+    const r = carPart(pose, hit, !v.slumped, false);
+    if (r.part === 'tyre') { if (!v.flat) { v.flat = true; tyreBang(hit); spinOut(v); } return; }
+    if (r.part === 'window') glass(hit, v, hwyPose); else marks.add(v, hwyPose, hit, hit.dx, hit.dz);
+    if (v.col0) return; // (burnt out)
+    if (!v.shotDmg) wanted?.crime('hit', v.x, v.z);
+    v.shotDmg = (v.shotDmg || 0) + w.dmg;
+    if (r.who === 'driver') {
+      v.slumped = true; spinOut(v);
+      if (!kidsMode()) { bang('horn', earshot(v.x, v.z)); t.hitKind = 'ped'; t.killed = true; wanted?.crime('kill', v.x, v.z); }
+    }
+    if (v.shotDmg >= CAR_HP) { v.col0 = v.col; v.col = [0.03, 0.03, 0.03]; spinOut(v); explode(v.x, v.y + 0.6, v.z, CAR_BLAST); }
   }
   const pursuerPose = (q, out) => { if (!q.active || !q.root?.visible) return false; out.x = q.root.position.x; out.y = q.root.position.y; out.z = q.root.position.z; out.yaw = q.heading; return true; };
   function shootPursuer(hit, w, t) {

@@ -1,4 +1,4 @@
-// The police helicopter (four stars or more, js/police-dispatch.js). A procedural aircraft: navy body with a white band, tail
+// The police helicopter (three stars or more, js/police-dispatch.js). A procedural aircraft: navy body with a white band, tail
 // boom and fin, two spinning rotors, skids and a red/blue strobe. While you are in sight it orbits about 70 m over you;
 // while the police are searching it circles the search circle and sweeps its light over the ground. At night a cheap
 // additive cone from its belly and a soft spot on the ground follow you when it sees you (no shadow-casting light).
@@ -8,13 +8,16 @@
 // The player's own helicopter is js/helicopter.js (not touched). Layout and orbit idea after Leonida's Helicopter.ts
 // (MIT, Copyright (c) 2026 BridgeMind), see CREDITS.md.
 import * as THREE from 'three/webgpu';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { terrainHeight } from './terrain.js';
 import { dispatchFor } from './police-dispatch.js';
 import { settings } from './settings.js';
 
 export const HELI_TUNING = {
-  altitude: 70, // metres over the player
-  orbitRadius: 45,
+  altitude: 34, // metres over the player (low and wide enough to be on screen from the chase camera, on a phone too)
+  orbitRadius: 62,
+  hp: 500, // bullets it takes before it breaks off
+  cooldown: 60, // seconds before another comes after one was shot down
   orbitSpeed: 0.32, // rad/s
   speed: 38, // m/s top speed
   sightRange: 230, // horizontal metres it can see you from
@@ -68,7 +71,18 @@ export function createPoliceHeli({ scene, controllerManager, wanted, lightingSys
   navBlue.position.set(1.2, 0.2, -0.2);
   const tailLight = new THREE.Mesh(new THREE.SphereGeometry(0.14, 6, 5), redM);
   tailLight.position.set(0, 1.7, -6.7);
-  root.add(body, band, canopy, boom, fin, mast, rotor, tailRotor, ...skids, ...struts, navRed, navBlue, tailLight);
+  // everything that does not move on its own is merged, one mesh a material (few draw calls on a phone)
+  const merged = (parts) => {
+    const geos = parts.map((m) => { m.updateMatrix(); const g = m.geometry.clone().applyMatrix4(m.matrix); m.geometry.dispose(); return g; });
+    const out = new THREE.Mesh(mergeGeometries(geos), parts[0].material);
+    geos.forEach((g) => g.dispose());
+    return out;
+  };
+  const rotorBlades = merged(rotor.children.filter((c) => c !== disc));
+  rotor.clear(); rotor.add(rotorBlades, disc);
+  const tailBlades = merged([...tailRotor.children]);
+  tailRotor.clear(); tailRotor.add(tailBlades);
+  root.add(merged([body, boom]), merged([band, fin]), merged([canopy]), merged([mast, ...skids, ...struts]), rotor, tailRotor, navRed, navBlue, tailLight);
 
   // searchlight: an open additive cone (apex at its origin, pointing +Z) and a soft pool on the ground
   const coneGeo = new THREE.ConeGeometry(1, 1, 16, 1, true);
@@ -119,7 +133,10 @@ export function createPoliceHeli({ scene, controllerManager, wanted, lightingSys
   const tgt = new THREE.Vector3();
   const aim = new THREE.Vector3();
 
+  let hp = T.hp, down = 0, hover = null; // hover: { x, y, z } set by js/swat.js while officers rope down
+
   function spawn() {
+    hp = T.hp; hover = null;
     const p = player().position, a = Math.random() * Math.PI * 2;
     angle = a + Math.PI; // (it arrives on the orbit's near side)
     pos.set(p.x + Math.cos(a) * T.spawnDistance, p.y + T.altitude + 15, p.z + Math.sin(a) * T.spawnDistance);
@@ -129,7 +146,7 @@ export function createPoliceHeli({ scene, controllerManager, wanted, lightingSys
     aimX = p.x; aimZ = p.z;
   }
   function remove() {
-    present = false; leaving = 0; root.visible = false; cone.visible = false; spot.visible = false; seesPlayer = false;
+    present = false; leaving = 0; hover = null; root.visible = false; cone.visible = false; spot.visible = false; seesPlayer = false;
     killSound();
   }
   /** Is the player somewhere the helicopter can't see: below the ground's surface (a tunnel or cutting)? */
@@ -139,9 +156,12 @@ export function createPoliceHeli({ scene, controllerManager, wanted, lightingSys
     dt = Math.min(dt, 0.1);
     clock += dt;
     const stars = wanted.stars;
-    const want = stars > 0 && settings.get('police') ? dispatchFor(stars).heli : 0;
+    down = Math.max(0, down - dt);
+    if (!stars) down = 0;
+    const want = down <= 0 && stars > 0 && settings.get('police') ? dispatchFor(stars).heli : 0;
+    // (the wanted level dipping to two stars does not send it home: it goes when the stars are gone)
     if (want && !present) spawn();
-    if (!want && present && !leaving) leaving = 0.001;
+    if (!want && present && !leaving && (!stars || !settings.get('police'))) leaving = 0.001;
     if (!present) return;
     const P = player().position;
     const circle = wanted.searchCircle();
@@ -151,6 +171,8 @@ export function createPoliceHeli({ scene, controllerManager, wanted, lightingSys
       const dx = pos.x - P.x, dz = pos.z - P.z, d = Math.hypot(dx, dz) || 1;
       tgt.set(pos.x + (dx / d) * 80, pos.y + 25, pos.z + (dz / d) * 80);
       if (leaving > T.leaveSeconds) { remove(); return; }
+    } else if (hover) {
+      tgt.set(hover.x, hover.y, hover.z);
     } else if (circle && wanted.state !== 'active') { // searching: circle the search area, a little in from its rim
       angle += T.orbitSpeed * 0.6 * dt;
       const r = Math.max(30, circle.r * 0.6);
@@ -202,8 +224,37 @@ export function createPoliceHeli({ scene, controllerManager, wanted, lightingSys
     sound(leaving ? 0 : Math.max(0, 1 - ds / 320) * 0.5);
   }
 
+  /** Where a bullet meets it: the distance along the ray (unit d) from o, or null (two spheres: the body and the tail) */
+  function rayHit(ox, oy, oz, dx, dy, dz, max) {
+    if (!present) return null;
+    let best = null;
+    for (const [back, r] of [[0, 2.4], [4.6, 1.2]]) {
+      const vx = pos.x - Math.sin(heading) * back - ox, vy = pos.y - oy, vz = pos.z - Math.cos(heading) * back - oz;
+      const a = vx * dx + vy * dy + vz * dz, q = r * r - (vx * vx + vy * vy + vz * vz - a * a);
+      if (q < 0) continue;
+      const t = a - Math.sqrt(q);
+      if (t > 0 && t < max && (best === null || t < best)) best = t;
+    }
+    return best;
+  }
+  /** A bullet in it. true: that was the last one it could take (it is gone; another comes after the cooldown) */
+  function damage(d) {
+    if (!present) return false;
+    hp -= d;
+    if (hp > 0) return false;
+    down = T.cooldown;
+    remove();
+    return true;
+  }
+
   return {
     update,
+    rayHit,
+    damage,
+    get hp() { return hp; },
+    set hover(h) { hover = h; },
+    get hover() { return hover; },
+    get heading() { return heading; },
     tuning: T,
     get present() { return present; },
     get leaving() { return leaving > 0; },

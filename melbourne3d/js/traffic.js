@@ -3142,6 +3142,8 @@ function createHighwayTraffic(scene, lanes) {
         if (dx * dx + dz * dz < 300 * 300 && dx * fwdPrev.x + dz * fwdPrev.z > 0) continue; // (that spot is in view too)
         if (pl && Math.hypot(p.x - pl.x, p.z - pl.z) < 60) continue;
         c.u = u; c.seg = 0; c.v = c.v0 * 0.9; c.stall = 0; c.wreck = null;
+        if (c.col0) { c.col = c.col0; c.col0 = null; } // (shot up or burnt out, js/gameplay.js: a fresh car again)
+        c.shot = c.flat = c.slumped = false; c.shotDmg = 0;
         recycled++;
       }
     }
