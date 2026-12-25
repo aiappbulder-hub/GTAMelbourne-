@@ -665,6 +665,7 @@ const MISSIONS = [
 ];
 // the other side stories, after S1 (their own files): the rest of the housemate saga, and Tess
 MISSIONS.push(...HOUSEMATE_JOBS, ...GIRLFRIEND_JOBS, ...ZOO_JOBS);
+const TOTAL = MISSIONS.filter((m) => !m.retired).length; // (the jobs on offer: the retired ones are last)
 
 
 const SAVE_KEY = 'gta-melbourne3d-save-v2';
@@ -906,9 +907,12 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
   const markDone = (def) => {
     if (!def.open) return;
     if (!save.done.includes(def.id)) save.done.push(def.id);
-    while (MISSIONS[save.progress]?.open && isDone(save.progress)) save.progress++; // (nothing already played is offered as next)
+    skipPlayed();
   };
-  const cur = () => (focus !== null && (focus < save.progress || MISSIONS[focus]?.open) ? focus : save.progress);
+  // (nothing already played is offered as next, and nothing retired: Big Kev's old chase)
+  const skipPlayed = () => { while (MISSIONS[save.progress]?.retired || (MISSIONS[save.progress]?.open && isDone(save.progress))) save.progress++; };
+  while (MISSIONS[save.progress]?.retired) save.progress++;
+  const cur = () => (focus !== null && !MISSIONS[focus]?.retired && (focus < save.progress || MISSIONS[focus]?.open) ? focus : save.progress);
   let persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch { /* storage unavailable */ } };
   persist();
   const showMoney = () => { elMoney.textContent = `$${save.money.toLocaleString('en-AU')}`; };
@@ -1731,7 +1735,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
       });
     }
     elObjective.textContent = s.text;
-    { const ns = m.def.steps.filter((q) => flagsMatch(q.when)); elObjective.dataset.job = `Job ${m.i + 1} of ${MISSIONS.length} \u00B7 ${m.def.name} \u00B7 step ${ns.indexOf(s) + 1}/${ns.length}`; }
+    { const ns = m.def.steps.filter((q) => flagsMatch(q.when)); elObjective.dataset.job = `Job ${m.i + 1} of ${TOTAL} \u00B7 ${m.def.name} \u00B7 step ${ns.indexOf(s) + 1}/${ns.length}`; }
     if (s.at) {
       const p = resolve(s.at);
       placeMarker(goalMarker, p, s.r);
@@ -1810,6 +1814,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     save.money += def.reward;
     if (!(def.open && mission.i > save.progress)) save.progress = Math.max(save.progress, mission.i + 1); // (a side story done early leaves the story where it was)
     markDone(def);
+    skipPlayed();
     focus = null;
     persist();
     showMoney();
@@ -1822,10 +1827,10 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     rooArrow.visible = false;
     if (mapSystem) mapSystem.waypoint = null;
     const n = MISSIONS.indexOf(def) + 1, rew = `+$${def.reward.toLocaleString('en-AU')}`;
-    if (n === MISSIONS.length && save.progress >= MISSIONS.length) {
-      big('MISSION PASSED', '#ffd23f', 5, `Job ${n} of ${MISSIONS.length} \u00B7 ${rew}`);
+    if (n >= TOTAL && save.progress >= TOTAL) {
+      big('MISSION PASSED', '#ffd23f', 5, `Job ${Math.min(n, TOTAL)} of ${TOTAL} \u00B7 ${rew}`);
       sub('That is every job for now. More of Act II, "The Board", comes in the next update; the city is yours to roam.', 7);
-    } else big('MISSION PASSED', '#ffd23f', 3.5, `Job ${n} of ${MISSIONS.length} \u00B7 ${rew}`);
+    } else big('MISSION PASSED', '#ffd23f', 3.5, `Job ${Math.min(n, TOTAL)} of ${TOTAL} \u00B7 ${rew}`);
     // the next job runs on from this one (def.chain): it starts by itself once MISSION PASSED has been read
     const nxt = MISSIONS[n];
     if (storyMode && nxt && nxt.chain && save.progress === n) {
@@ -1864,6 +1869,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     save.money += pay;
     save.progress = Math.max(save.progress, i + 1);
     markDone(def);
+    skipPlayed();
     fails[i] = 0;
     focus = null;
     persist();
@@ -1876,7 +1882,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     for (const t of targetMarkers) t.visible = false;
     rooArrow.visible = false;
     if (mapSystem) mapSystem.waypoint = null;
-    big('MISSION SKIPPED', '#ffd23f', 3, `Job ${i + 1} of ${MISSIONS.length} \u00B7 +$${pay.toLocaleString('en-AU')}`);
+    big('MISSION SKIPPED', '#ffd23f', 3, `Job ${i + 1} of ${TOTAL} \u00B7 +$${pay.toLocaleString('en-AU')}`);
     const nxt = MISSIONS[i + 1];
     if (storyMode && nxt && nxt.chain && save.progress === i + 1) { called = i + 1; chainJob = { n: i + 1, t: 3.6 }; }
     paintSkipJob();
@@ -2043,7 +2049,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
           const dist = d > 1000 ? `${(d / 1000).toFixed(1)} km` : `${Math.round(d / 10) * 10} m`;
           const text = `Next job: ${def.name} (${def.giver}). Go to the pink marker, ${dist} ${dir}.`;
           if (elObjective.textContent !== text) elObjective.textContent = text;
-          elObjective.dataset.job = `Job ${cur() + 1} of ${MISSIONS.length}${cur() < save.progress ? ' \u00B7 replay' : ''} \u00B7 next`;
+          elObjective.dataset.job = `Job ${cur() + 1} of ${TOTAL}${cur() < save.progress ? ' \u00B7 replay' : ''} \u00B7 next`;
           if (mapSystem && (!mapSystem.waypoint || (mapSystem.waypoint.job !== cur() && !mapSystem.waypoint.custom))) mapSystem.waypoint = { x: st.x, z: st.z, name: def.name, job: cur() };
         }
       } else startMarker.visible = false;

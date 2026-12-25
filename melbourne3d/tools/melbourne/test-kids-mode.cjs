@@ -1,4 +1,4 @@
-// tools/melbourne/test-kids-mode.cjs: Kids mode (js/kids-mode.js): the card, straight into Big Kev, straight into being a kangaroo, no
+// tools/melbourne/test-kids-mode.cjs: Kids mode (js/kids-mode.js): the card, straight into being Big Kev the kangaroo, no
 // Little G, no swearing heard or shown. Serve the repo root; PORT=, OUT=/dir for screenshots.
 const { chromium } = require('playwright');
 const OUT = process.env.OUT || '/tmp', log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
@@ -28,10 +28,7 @@ const OUT = process.env.OUT || '/tmp', log = (...a) => console.log(new Date().to
   ok(!R.left.length, `${R.count} lines, none with swearing left ${R.left.slice(0, 3)}`); ok(R.shown === 'Forty flipping minutes', `on screen: ${R.shown}`);
   ok(R.r.every((x) => x === null) && !R.spoke, `Little G makes no sound ${JSON.stringify(R.r)}`);
   ok(await p.evaluate(() => { const m = __city.missions, was = m.onJob, i = m.missions.findIndex((x) => x.id === 'S1'); m.start(i); return !was && !m.onJob; }), 'his job does not start');
-  await p.evaluate(() => document.querySelector('[data-kids="mission"]').click());
-  ok(await until(() => __city.missions.onJob && __city.missions.inCut), 'Big Kev starts from the card'); await p.waitForTimeout(3500); await shot('3-mission');
-  for (let i = 0; i < 40; i++) { if (await p.evaluate(() => { const m = __city.missions; m.nextCutLine(); const d = m.debug(); return !d.inCut && !d.blackout; })) break; await p.waitForTimeout(500); }
-  ok(await until(() => __city.missions.debug().step === 0), 'its first step: the ute'); await shot('4-ute');
+  ok(await p.evaluate(() => !document.querySelector('[data-kids="mission"]') && /Big Kev/.test(document.querySelector('[data-kids="kangaroo"]').textContent)), 'Big Kev on the card is the kangaroo; no old chase');
   await p.goto(p.url().replace('&kids', ''), { timeout: 300000 });
   ok(await until(() => window.__city?.kids?.open, null, 400000), 'still on after a reload without ?kids');
   await p.evaluate(() => { window.__fixedDt = 0.05; document.querySelector('[data-kids="kangaroo"]').click(); });

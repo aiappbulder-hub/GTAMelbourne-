@@ -21,15 +21,9 @@ const OUT = process.env.OUT || '/tmp', log = (...a) => console.log(new Date().to
   const book = () => p.evaluate(() => ({ money: __city.missions.money, progress: __city.missions.progress, stars: __city.wanted?.stars || 0 }));
   await p.evaluate(() => { localStorage.removeItem('gm-roll-hint'); __city.selectMode('person'); });
   await at(13, 264, Math.PI); await frames(30);
-  ok(await p.evaluate(() => !__city.rooPlayer.roll?.visible && !__city.rooPlayer.offer()), 'no roll before Big Kev');
-  // finish Z1 the way the save does
-  await p.evaluate(() => { const m = __city.missions, i = m.missions.findIndex((x) => x.id === 'Z1'); m.start(i); });
-  await until(() => __city.missions.onJob);
-  await p.evaluate(() => { const m = __city.missions; m.skipCut(); m.debugGotoStep(m.steps.length - 1); });
-  await until(() => { const m = __city.missions; m.skipCut(); if (m.debug().choice) m.choose(0); else m.nextCutLine(); return !m.onJob; }, null, 240000);
-  ok(await p.evaluate(() => __city.missions.openState(__city.missions.missions.findIndex((x) => x.id === 'Z1')) === 'done'), 'Big Kev done');
-  await p.evaluate(() => __city.selectMode('person')); await at(13, 264.5, Math.PI);
-  ok(await until(() => __city.rooPlayer.roll?.visible && document.querySelector('.gp-prompt')?.textContent.includes('bread roll')), 'the roll and its prompt');
+  // (the rangers come early here: the goals are tools/melbourne/test-kev-goals.cjs)
+  await p.evaluate(async () => { (await import('./js/kangaroo-player.js')).CONFIG.rangersAfter = 10; });
+  ok(await until(() => __city.rooPlayer.roll?.visible && document.querySelector('.gp-prompt')?.textContent.includes('bread roll')), 'the roll and its prompt, no job needed');
   await at(14.8, 264.2, Math.PI); await until(() => !document.body.textContent.includes('MISSION PASSED'), null, 60000); await until(() => __city.rooPlayer.offer()); await frames(20); await shot('1-roll');
   const before = await book();
   await p.keyboard.press('KeyF');
@@ -98,9 +92,9 @@ const OUT = process.env.OUT || '/tmp', log = (...a) => console.log(new Date().to
   await frames(20);
   for (const [w, h, n] of [[844, 390, '8-touch-wide'], [390, 844, '8-touch-tall']]) {
     await p.setViewportSize({ width: w, height: h }); await frames(8); await shot(n);
-    const hits = await p.evaluate(() => { const els = [...document.querySelectorAll('.roo-btn,.roo-darts,.touch-action,#touch-stick')].filter((e) => e.offsetParent !== null || getComputedStyle(e).position === 'fixed').filter((e) => e.getBoundingClientRect().width); const bad = []; for (let i = 0; i < els.length; i++) for (let j = i + 1; j < els.length; j++) { const a = els[i].getBoundingClientRect(), b = els[j].getBoundingClientRect(); if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) bad.push(`${els[i].className || els[i].id} x ${els[j].className || els[j].id}`); } return bad; });
+    const hits = await p.evaluate(() => { const els = [...document.querySelectorAll('.roo-btn,.roo-darts,.roo-goal,.touch-action,#touch-stick')].filter((e) => e.offsetParent !== null || getComputedStyle(e).position === 'fixed').filter((e) => e.getBoundingClientRect().width); const bad = []; for (let i = 0; i < els.length; i++) for (let j = i + 1; j < els.length; j++) { const a = els[i].getBoundingClientRect(), b = els[j].getBoundingClientRect(); if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) bad.push(`${els[i].className || els[i].id} x ${els[j].className || els[j].id}`); } return bad; });
     ok(!hits.length, `${w}x${h}: buttons clear of each other ${hits.join(', ')}`);
-    const over = await p.evaluate(() => { return ['.roo-darts', '.roo-back'].flatMap((own) => { const me = document.querySelector(own), d = me.getBoundingClientRect(); const hit = (e) => { const a = e.getBoundingClientRect(); return a.width && a.height && a.left < d.right && d.left < a.right && a.top < d.bottom && d.top < a.bottom; }; return [...document.querySelectorAll('button, #minimap-card, .roo-back')].filter((e) => e !== me && hit(e) && getComputedStyle(e).visibility !== 'hidden').map((e) => e.id || e.className || `${own} x ${e.id || e.className || e.textContent.trim().slice(0, 20)}`); }); });
+    const over = await p.evaluate(() => { return ['.roo-goal', '.roo-darts', '.roo-back'].flatMap((own) => { const me = document.querySelector(own), d = me.getBoundingClientRect(); const hit = (e) => { const a = e.getBoundingClientRect(); return a.width && a.height && a.left < d.right && d.left < a.right && a.top < d.bottom && d.top < a.bottom; }; return [...document.querySelectorAll('button, #minimap-card, .roo-back')].filter((e) => e !== me && hit(e) && getComputedStyle(e).visibility !== 'hidden').map((e) => e.id || e.className || `${own} x ${e.id || e.className || e.textContent.trim().slice(0, 20)}`); }); });
     ok(!over.length, `${w}x${h}: darts counter and Change back are clear ${over.join(', ')}`);
   }
   await p.setViewportSize({ width: 640, height: 360 });

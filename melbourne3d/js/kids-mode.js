@@ -49,7 +49,7 @@ const CSS = `
 .kids-card p { margin: 0; font-weight: 500; font-size: 14px; opacity: .85; }
 @media (max-height: 420px) { .kids-card { gap: 8px; } .kids-card h2 { font-size: 19px; } .kids-card button { min-height: 44px; font-size: 16px; } }`;
 
-/** The start card. go: { mission(), kangaroo() } */
+/** The start card. go: { kangaroo() } */
 export function createKidsMode(go) {
   if (!kidsMode()) return null;
   watchText();
@@ -57,8 +57,7 @@ export function createKidsMode(go) {
   const card = document.createElement('div'); card.className = 'kids-card'; card.hidden = true;
   const h = document.createElement('h2'); h.textContent = 'Kangaroo time!'; card.append(h);
   const btn = (text, run, plain) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; if (plain) b.className = 'plain'; b.addEventListener('click', () => { card.hidden = true; run?.(); }); card.append(b); return b; };
-  btn('Be a giant kangaroo', go.kangaroo).dataset.kids = 'kangaroo';
-  btn('Chase Big Kev (a long mission)', go.mission, true).dataset.kids = 'mission';
+  btn('Be Big Kev, the giant kangaroo', go.kangaroo).dataset.kids = 'kangaroo';
   btn('Just drive around', null, true).dataset.kids = 'drive';
   const p = document.createElement('p'); p.textContent = 'Kids mode is on: no swearing.'; card.append(p);
   document.body.append(card);

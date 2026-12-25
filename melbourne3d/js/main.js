@@ -1276,15 +1276,8 @@ async function initApp() {
     selectMode('person'); teleportTo(13, 264.5, Math.PI);
     const t = setInterval(() => { if (rooPlayer?.active || rooPlayer?.begin() || ++n > 80) clearInterval(t); }, 150);
   }
-  // Kids mode (js/kids-mode.js): the card that goes straight to Big Kev, or straight to being a kangaroo
-  const kids = missionSystem ? (await import('./kids-mode.js')).createKidsMode({
-    mission() {
-      const i = missionSystem.missions.findIndex((m) => m.id === 'Z1'), p = missionSystem.jumpTo(i);
-      teleportTo(p.x + 3, p.z + 3, Math.atan2(-3, -3));
-      missionSystem.startNow(i);
-    },
-    kangaroo: beKangaroo
-  }) : null;
+  // Kids mode (js/kids-mode.js): the card that goes straight to being Big Kev
+  const kids = missionSystem ? (await import('./kids-mode.js')).createKidsMode({ kangaroo: beKangaroo }) : null;
   window.__city.kids = kids;
   // Free roam (the default): the Clubbie on Flinders St by the station at early dusk; no title film, intro or phone call
   function freeRoamStart() {
@@ -1412,7 +1405,7 @@ async function initApp() {
     storyBtn.addEventListener('click', () => {
       missionSystem.storyMode = !missionSystem.storyMode;
       paintStory();
-      if (missionSystem.storyMode) { const p = missionSystem.jumpTo(missionSystem.progress >= missionSystem.missions.length ? missionSystem.missions.length - 1 : missionSystem.progress); teleportTo(p.x + 3, p.z + 3, Math.atan2(-3, -3)); }
+      if (missionSystem.storyMode) { const p = missionSystem.jumpTo(Math.min(missionSystem.progress, missionSystem.missions.filter((m) => !m.retired).length - 1)); teleportTo(p.x + 3, p.z + 3, Math.atan2(-3, -3)); }
       closePopovers();
     });
     prog.after(storyBtn);
@@ -1485,11 +1478,12 @@ async function initApp() {
     optRows.splice(1, 0, sensRow);
     storyBtn.after(...optRows);
     const rooBtn = document.createElement('button'); rooBtn.className = 'pop-item tp-btn'; rooBtn.type = 'button'; rooBtn.dataset.roo = '1';
-    { const n = document.createElement('span'), d = document.createElement('span'); n.className = 'pop-name'; d.className = 'pop-sub'; n.textContent = 'Be a giant kangaroo'; d.textContent = 'Straight away: jump, kick cars, dodge the darts'; rooBtn.append(n, d); }
+    { const n = document.createElement('span'), d = document.createElement('span'); n.className = 'pop-name'; d.className = 'pop-sub'; n.textContent = 'Big Kev'; d.textContent = 'Be a giant kangaroo: kick cars, grab the roll, get away'; rooBtn.append(n, d); }
     rooBtn.addEventListener('click', () => { closePopovers(); beKangaroo(); });
     storyBtn.before(rooBtn);
     const rows = [];
     missionSystem.missions.forEach((m, i) => {
+      if (m.retired) return; // (Big Kev's old chase: the kangaroo row above is Big Kev now)
       const b = document.createElement('button');
       b.className = 'pop-item tp-btn job-row';
       b.type = 'button';
