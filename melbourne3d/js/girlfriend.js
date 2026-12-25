@@ -18,29 +18,29 @@ export const GIRLFRIEND_JOBS = [
     call: ['Davo', "Mate, there's a tram stopped on Fitzroy Street and the driver is yelling about a Comodo. I think it's yours."],
     cut: [[T, 'Is that your car? On my tracks?', 'talk_angry'],
       ['You', 'It is a very short park.'],
-      [T, 'It is a thirty tonne tram. I have forty people and a man with a cello.'],
+      [T, 'It\'s a thirty tonne tram. I have forty people and a man with a cello.'],
       [T, 'Move it. Somewhere with a painted line around it. You know what a painted line is?'],
       ['You', 'I have seen them.']],
-    outro: [T, 'Text me. Not while you are driving. Especially not while you are driving.'],
+    outro: [T, 'Text me. Not while you\'re driving. Especially not while you\'re driving.'],
     steps: [
       { text: 'Get in a car and move it off the tracks: The Esplanade at Fitzroy St.', at: { place: 'ESPL_FITZROY' }, r: 16, car: true, chatter: T,
-        lines: [[2, T, 'I am on your phone because your friend Davo gave me the number. He gives it to anyone.']] },
+        lines: [[2, T, 'I\'m on your phone because your friend Davo gave me the number. He gives it to anyone.']] },
       { text: 'She has not had a coffee since Flinders Street. Get one from the Short Black on Acland St.', at: { cafe: true }, r: 14, car: true, time: 110,
-        lines: [[2, T, 'Flat white. If it has foam art, I am sending it back.']] },
+        lines: [[2, T, 'Flat white. If it has foam art, I\'m sending it back.']] },
       { text: 'Get the coffee back to the tram before it goes cold.', at: { place: 'FITZROY_GREY' }, r: 16, car: true, time: 110,
-        lines: [[3, T, 'You are holding it flat? Good. Most people drive like they are shaking it.']] },
+        lines: [[3, T, 'You\'re holding it flat? Good. Most people drive like they\'re shaking it.']] },
       { text: 'Get out and hand it over.', at: FITZ, r: 5.5, foot: true,
         actors: [{ key: 'g1_t', who: T, at: FITZ, off: [1.6, 1.0], face: 'player', anim: 'wait' }] },
       { text: 'Tess.',
         talk: { who: T, at: FITZ, lines: [
-          [T, 'It is hot. Huh. You are better at this than parking.'],
+          [T, 'It\'s hot. Huh. You\'re better at this than parking.'],
           ['You', 'I have range.'],
           [T, 'You have a Comodo with a taped-on mirror. Tess. I drive the 96.'],
           ['You', 'Callum.'],
           [T, 'Callum. I leave in two minutes. If you have something to say, I am the timetable.']] } },
       { text: 'The doors are about to close.', choice: { who: T, text: 'Well? Two minutes is a lot of minutes on a tram. Use one.',
         options: [
-          { label: 'I would like to see you again.', set: { tess_opener: 'honest' }, reply: 'Huh. Just said it. All right. Friday. Under the clocks. Do not be late, I will know.' },
+          { label: 'I would like to see you again.', set: { tess_opener: 'honest' }, reply: 'Huh. Just said it. All right. Friday. Under the clocks. Don\'t be late, I\'ll know.' },
           { label: 'Do you come here often?', set: { tess_opener: 'smooth' }, reply: 'Every eleven minutes. It is literally my job. Friday, under the clocks, and do better.' }
         ] } }
     ]

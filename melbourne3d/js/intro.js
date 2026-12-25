@@ -23,7 +23,7 @@ const SHOTS = [
   },
   { // Flinders Street Station from over the Yarra
     from: [-30, 42, 390], to: [10, 34, 360], lookFrom: [-180, 16, 262], lookTo: [-165, 14, 262], secs: 7,
-    lines: [['', 'Twenty-two years ago I left this city by boat, with a book that two gangs and the police would have killed for.']]
+    lines: [['', 'Twenty-two years ago I left this city by boat, with a book that two gangs and the police would\'ve killed for.']]
   },
   { // Lygon Street, Carlton
     from: [700, 120, -880], to: [575, 85, -1060], lookFrom: [470, 0, -1420], lookTo: [480, 0, -1430], secs: 7,
@@ -45,7 +45,7 @@ const SHOTS = [
   },
   { // down onto the player at the job
     from: 'player-high', to: 'player-chase', lookFrom: 'player', lookTo: 'player', secs: 5.5, title: true,
-    lines: [['', 'Davo is waiting on Harbour Esplanade. Walk to the pink marker.']]
+    lines: [['', 'Davo\'s waiting on Harbour Esplanade. Walk to the pink marker.']]
   }
 ];
 

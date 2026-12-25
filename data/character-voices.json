@@ -276,6 +276,16 @@
       "gain": 1,
       "refDistance": 6,
       "maxDistance": 60
+    },
+    "tess": {
+      "name": "Tess",
+      "role": "mission",
+      "voice": {
+        "model": "VoxCPM2, a designed voice"
+      },
+      "gain": 1,
+      "refDistance": 6,
+      "maxDistance": 60
     }
   },
   "lines": [
@@ -680,15 +690,12 @@
       "id": "player_line_7",
       "character": "player",
       "category": "story",
-      "folder": "voices/player",
+      "folder": "dialogue/player",
       "text": "Melbourne. Four seasons in one day, and somebody fighting over every one of them.",
-      "file": "voices/player/player_line_7.mp3",
-      "duration": 4.68,
-      "check": {
-        "heard": "wall ball four seasons in one day and somebody fighting over every one of them",
-        "score": 0.9
-      },
-      "retimed": true
+      "file": "dialogue/player/player_p156.mp3",
+      "duration": 5.43,
+      "retimed": true,
+      "take": "designed"
     },
     {
       "id": "player_low-tide_1",
@@ -721,15 +728,12 @@
       "id": "player_low-tide_2",
       "character": "player",
       "category": "story",
-      "folder": "dialogue/low-tide",
+      "folder": "dialogue/player",
       "text": "You got sober.",
-      "file": "dialogue/low-tide/player_low-tide_2.mp3",
-      "duration": 1.37,
-      "check": {
-        "heard": "You got sober?",
-        "score": 1
-      },
-      "retimed": true
+      "file": "dialogue/player/player_p102.mp3",
+      "duration": 1.15,
+      "retimed": true,
+      "take": "designed"
     },
     {
       "id": "davo_low-tide_2",
@@ -748,15 +752,12 @@
       "id": "player_low-tide_3",
       "character": "player",
       "category": "story",
-      "folder": "dialogue/low-tide",
-      "text": "Where is the car?",
-      "file": "dialogue/low-tide/player_low-tide_3.mp3",
-      "duration": 2.06,
-      "check": {
-        "heard": "Where is the car?",
-        "score": 1
-      },
-      "retimed": true
+      "folder": "dialogue/player",
+      "text": "Where's the car?",
+      "file": "dialogue/player/player_p103.mp3",
+      "duration": 1.07,
+      "retimed": true,
+      "take": "designed"
     },
     {
       "id": "davo_low-tide_3",
@@ -775,15 +776,12 @@
       "id": "player_low-tide_4",
       "character": "player",
       "category": "story",
-      "folder": "dialogue/low-tide",
+      "folder": "dialogue/player",
       "text": "Both.",
-      "file": "dialogue/low-tide/player_low-tide_4.mp3",
-      "duration": 0.38,
-      "check": {
-        "heard": "BOTH!",
-        "score": 1
-      },
-      "retimed": true
+      "file": "dialogue/player/player_p104.mp3",
+      "duration": 0.78,
+      "retimed": true,
+      "take": "designed"
     },
     {
       "id": "davo_low-tide_4",
@@ -1238,57 +1236,45 @@
       "id": "player_intro_5",
       "character": "player",
       "category": "story",
-      "folder": "dialogue/intro",
-      "text": "Twenty-two years ago I left this city by boat, with a book that two gangs and the police would have killed for.",
-      "file": "dialogue/intro/player_intro_5.mp3",
-      "duration": 6.84,
-      "check": {
-        "heard": "22 years ago I left this city by boat with a book that two gangs and the police would've killed for.",
-        "score": 0.86
-      },
-      "retimed": true
+      "folder": "dialogue/player",
+      "text": "Twenty-two years ago I left this city by boat, with a book that two gangs and the police would've killed for.",
+      "file": "dialogue/player/player_p157.mp3",
+      "duration": 7.16,
+      "retimed": true,
+      "take": "designed"
     },
     {
       "id": "player_intro_6",
       "character": "player",
       "category": "story",
-      "folder": "dialogue/intro",
+      "folder": "dialogue/player",
       "text": "Vince Lombardo kept that book. His Lygon Street Crew ran Carlton and Fitzroy. Old families, old rules, good coffee.",
-      "file": "dialogue/intro/player_intro_6.mp3",
-      "duration": 6.53,
-      "check": {
-        "heard": "Vince Lombardo kept that book. His Lydon Street crew ran Carlton and Fitzroy. Old families. Old rules. Good coffee.",
-        "score": 0.95
-      },
-      "retimed": true
+      "file": "dialogue/player/player_p158.mp3",
+      "duration": 9.06,
+      "retimed": true,
+      "take": "designed"
     },
     {
       "id": "player_intro_7",
       "character": "player",
       "category": "story",
-      "folder": "dialogue/intro",
+      "folder": "dialogue/player",
       "text": "Out west, the Broadmeadows firm wanted the lot. Six years of war: chop shops torched, tobacco trucks gone.",
-      "file": "dialogue/intro/player_intro_7.mp3",
-      "duration": 6.34,
-      "check": {
-        "heard": "Out West, the Broadmeadows firm wanted the lot, six years of warden chop shops torched, tobacco tracks gone.",
-        "score": 0.89
-      },
-      "retimed": true
+      "file": "dialogue/player/player_p159.mp3",
+      "duration": 7.81,
+      "retimed": true,
+      "take": "designed"
     },
     {
       "id": "player_intro_8",
       "character": "player",
       "category": "story",
-      "folder": "dialogue/intro",
+      "folder": "dialogue/player",
       "text": "And Taskforce Kestrel was closing in on all of them.",
-      "file": "dialogue/intro/player_intro_8.mp3",
-      "duration": 3.34,
-      "check": {
-        "heard": "and Tusk Force Kestrel was closing in on all of them.",
-        "score": 0.86
-      },
-      "retimed": true
+      "file": "dialogue/player/player_p160.mp3",
+      "duration": 2.8,
+      "retimed": true,
+      "take": "designed"
     },
     {
       "id": "vince_intro_1",
@@ -1320,29 +1306,23 @@
       "id": "player_intro_9",
       "character": "player",
       "category": "story",
-      "folder": "dialogue/intro",
+      "folder": "dialogue/player",
       "text": "Twenty-two years, and he still tells me where to stand.",
-      "file": "dialogue/intro/player_intro_9.mp3",
-      "duration": 3.34,
-      "check": {
-        "heard": "22 years, and he still tells me where to stand?",
-        "score": 0.86
-      },
-      "retimed": true
+      "file": "dialogue/player/player_p161.mp3",
+      "duration": 3.24,
+      "retimed": true,
+      "take": "designed"
     },
     {
       "id": "player_intro_10",
       "character": "player",
       "category": "story",
-      "folder": "dialogue/intro",
-      "text": "Davo is waiting on Harbour Esplanade. Walk to the pink marker.",
-      "file": "dialogue/intro/player_intro_10.mp3",
-      "duration": 3.7,
-      "check": {
-        "heard": "Davo is waiting on Harbour Esplanade. Walk to the pink marker.",
-        "score": 1
-      },
-      "retimed": true
+      "folder": "dialogue/player",
+      "text": "Davo's waiting on Harbour Esplanade. Walk to the pink marker.",
+      "file": "dialogue/player/player_p162.mp3",
+      "duration": 4.13,
+      "retimed": true,
+      "take": "designed"
     },
     {
       "id": "davo_low-tide_14",
@@ -4883,6 +4863,106 @@
       "file": "dialogue/little-g/little_g_099.mp3",
       "duration": 3.32,
       "take": "clone"
+    },
+    {
+      "id": "tess_t010",
+      "character": "tess",
+      "category": "story",
+      "folder": "dialogue/tess",
+      "text": "Is that your car? On my tracks?",
+      "file": "dialogue/tess/tess_t010.mp3",
+      "duration": 1.85,
+      "take": "designed"
+    },
+    {
+      "id": "tess_t012",
+      "character": "tess",
+      "category": "story",
+      "folder": "dialogue/tess",
+      "text": "It's a thirty tonne tram. I have forty people and a man with a cello.",
+      "file": "dialogue/tess/tess_t012.mp3",
+      "duration": 3.79,
+      "take": "designed"
+    },
+    {
+      "id": "tess_t013",
+      "character": "tess",
+      "category": "story",
+      "folder": "dialogue/tess",
+      "text": "Move it. Somewhere with a painted line around it. You know what a painted line is?",
+      "file": "dialogue/tess/tess_t013.mp3",
+      "duration": 4.34,
+      "take": "designed"
+    },
+    {
+      "id": "tess_t015",
+      "character": "tess",
+      "category": "story",
+      "folder": "dialogue/tess",
+      "text": "Text me. Not while you're driving. Especially not while you're driving.",
+      "file": "dialogue/tess/tess_t015.mp3",
+      "duration": 3.58,
+      "take": "designed"
+    },
+    {
+      "id": "tess_t016",
+      "character": "tess",
+      "category": "story",
+      "folder": "dialogue/tess",
+      "text": "I'm on your phone because your friend Davo gave me the number. He gives it to anyone.",
+      "file": "dialogue/tess/tess_t016.mp3",
+      "duration": 3.63,
+      "take": "designed"
+    },
+    {
+      "id": "tess_t017",
+      "character": "tess",
+      "category": "story",
+      "folder": "dialogue/tess",
+      "text": "Flat white. If it has foam art, I'm sending it back.",
+      "file": "dialogue/tess/tess_t017.mp3",
+      "duration": 2.98,
+      "take": "designed"
+    },
+    {
+      "id": "tess_t018",
+      "character": "tess",
+      "category": "story",
+      "folder": "dialogue/tess",
+      "text": "You're holding it flat? Good. Most people drive like they're shaking it.",
+      "file": "dialogue/tess/tess_t018.mp3",
+      "duration": 4.26,
+      "take": "designed"
+    },
+    {
+      "id": "tess_t019",
+      "character": "tess",
+      "category": "story",
+      "folder": "dialogue/tess",
+      "text": "It's hot. Huh. You're better at this than parking.",
+      "file": "dialogue/tess/tess_t019.mp3",
+      "duration": 2.93,
+      "take": "designed"
+    },
+    {
+      "id": "tess_t021",
+      "character": "tess",
+      "category": "story",
+      "folder": "dialogue/tess",
+      "text": "You have a Comodo with a taped-on mirror. Tess. I drive the 96.",
+      "file": "dialogue/tess/tess_t021.mp3",
+      "duration": 3.84,
+      "take": "designed"
+    },
+    {
+      "id": "tess_t024",
+      "character": "tess",
+      "category": "story",
+      "folder": "dialogue/tess",
+      "text": "Huh. Just said it. All right. Friday. Under the clocks. Don't be late, I'll know.",
+      "file": "dialogue/tess/tess_t024.mp3",
+      "duration": 4.39,
+      "take": "designed"
     }
   ]
 }

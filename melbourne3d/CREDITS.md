@@ -438,3 +438,9 @@ Chatterbox's inaudible Perth watermark.
 Used: each tree's position, genus, trunk diameter and age class, in `js/council-trees.bin.gz` (projected into the game,
 grouped into ten shapes, thinned; `tools/melbourne/build-council-trees.py`).
 
+
+## Tess and the player's new voice
+
+Ten lines each, made offline with **VoxCPM2** (OpenBMB, Apache-2.0) from two invented voices, designed from written
+descriptions with VoxCPM2 (Tess) and **Qwen3-TTS VoiceDesign** (Alibaba Qwen, Apache-2.0; the player). No real person's voice.
+Clips: `assets/audio/dialogue/tess/` and `assets/audio/dialogue/player/`.

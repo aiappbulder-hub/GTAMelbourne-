@@ -61,7 +61,7 @@ const MISSIONS = [
     // (kept short: the intro has just set the story up)
     cut: [['Davo', 'You got old.'],
       ['You', 'You got sober.'],
-      ['You', 'Where is the car?'],
+      ['You', 'Where\'s the car?'],
       ['Davo', "Up the end, by Bourke Street. Don't walk the esplanade. There's a grey Comodo parked there since Tuesday, two up. Coppers or real estate. Can't tell anymore."],
       ['You', 'Both.'],
       ['Davo', 'Go round by the water, and mind the woman walking the park.']],
