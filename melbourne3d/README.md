@@ -984,3 +984,10 @@ goes straight to the waypoint. `js/road-middle.js` keeps tram, lamp and park pol
 **Helicopter and SWAT.** From three stars a police helicopter circles you, on every quality setting, phones included; it can
 be shot down (another comes a minute later). At four stars it drops to open ground and four SWAT officers slide down ropes
 (`js/swat.js`, not in Kids mode). Freeway traffic can be shot too. Checks: `tools/melbourne/test-swat.cjs` (PART=1..3).
+
+## Act III
+
+The main story now has an ending: three jobs after "The House Always Wins" (`js/finale.js`), each three to five minutes, with a
+choice in two of them. The Jobs list keeps what you've found out so far under "Who sold you out?". A job you fail in Act III
+picks up from where you were, and after the last one the ending can be played again from its choice. Check it with
+`node melbourne3d/tools/melbourne/test-finale.cjs` (server on the repo root; `PORT=`, `PART=1..3`, `OUT=`).

@@ -1402,6 +1402,9 @@ async function initApp() {
     const prog = document.createElement('div');
     prog.className = 'pop-sub job-progress';
     title.after(prog);
+    const clues = document.createElement('div'); // the main story's thread (js/finale.js), once there is something to show
+    clues.className = 'pop-sub job-clues';
+    prog.after(clues);
     const storyBtn = document.createElement('button');
     storyBtn.className = 'pop-item tp-btn';
     storyBtn.type = 'button';
@@ -1521,6 +1524,15 @@ async function initApp() {
       const next = pr < total && !isDone(pr) ? rows[pr] : rows.find((r) => !isDone(r.i) && missionSystem.openState(r.i) !== 'locked');
       const line = done >= total ? `All ${total} jobs done` : `${done} of ${total} jobs done.${next ? ` Next: ${next.m.name}` : ''}`;
       if (prog.textContent !== line) prog.textContent = line;
+      const found = missionSystem.clues();
+      clues.hidden = !found.length;
+      const said = found.join('\n');
+      if (clues.dataset.said !== said) {
+        clues.dataset.said = said;
+        clues.innerHTML = '';
+        const h = document.createElement('b'); h.textContent = 'Who sold you out?';
+        clues.append(h, ...found.map((t) => Object.assign(document.createElement('span'), { textContent: t })));
+      }
       for (const { b, n, sub, m, i } of rows) {
         const side = missionSystem.openState(i);
         const state = side === 'locked' ? 'locked' : i < pr || side === 'done' ? 'done' : i === pr ? 'next' : m.open ? 'open' : 'locked';

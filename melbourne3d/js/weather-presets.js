@@ -26,6 +26,11 @@ export const PRESETS = {
     name: 'Dawn', time: 'twilight', wx: { ...CLEAR, fog: 1.4, grey: 0.15 }, wet: 0.35, rain: 0,
     tweak: { sunDir: v3(0.58, 0.26, -0.77), sunColor: 0xffb48a, sunIntensity: 2.6, skyHorizon: 0xe9ac98, skyTop: 0x1f3a6e, fogColor: 0x8a8398, nightFactor: 0.18, skyExposure: 0.12, interiorGlow: 0.9 }
   },
+  // the story's last job (js/finale.js; not on the menu): the sun just up in the north-east, warm and low on their faces
+  'first-light': {
+    name: 'First light', time: 'twilight', wx: { ...CLEAR, fog: 0.8 }, wet: 0.2, rain: 0,
+    tweak: { sunDir: v3(0.45, 0.2, -0.87), sunColor: 0xff8c3e, sunIntensity: 6, skyHorizon: 0xffb27a, skyTop: 0x3a5590, fogColor: 0xd9a58c, nightFactor: 0.04, skyExposure: 0.14, interiorGlow: 0.7 }
+  },
   midday: { name: 'Midday', time: 'midday', wx: CLEAR, wet: 0.05, rain: 0 },
   overcast: { name: 'Overcast', time: 'midday', wx: WEATHER.overcast, wet: 0.25, rain: 0 },
   'golden-drizzle': {

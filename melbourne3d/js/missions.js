@@ -19,14 +19,15 @@ import { createGps } from './gps.js';
 import { createMessages } from './messages.js';
 import { createPhone } from './phone.js';
 import { createLittleGCalls, driveBar } from './little-g-calls.js';
+import { FINALE_JOBS, FINALE_PLACES, FINALE_CHOICE_INFO, clueLines, showEndCard } from './finale.js';
 import { ARBORY_PLACES } from './arbory-afloat.js';
 import { RAVE_PLACES } from './citylink-rave.js';
 import { CASINO_PLACES } from './casino.js';
 
 // the places Act II's side jobs add: Arbory Afloat's deck (js/arbory-afloat.js), and Captain Dazza's spot on the Southbank
 // Promenade, on the river's south bank under Eureka
-Object.assign(CHOICE_INFO, SIDE_CHOICE_INFO, ROO_CHOICE_INFO);
-Object.assign(PLACES, SIDE_PLACES, ROO_PLACES, ARBORY_PLACES, RAVE_PLACES, CASINO_PLACES, { ARB_DAZZA: { x: -262, z: 450, label: 'Southbank Promenade, under Eureka', territory: 'SOUTHBANK' } });
+Object.assign(CHOICE_INFO, SIDE_CHOICE_INFO, ROO_CHOICE_INFO, FINALE_CHOICE_INFO);
+Object.assign(PLACES, FINALE_PLACES, SIDE_PLACES, ROO_PLACES, ARBORY_PLACES, RAVE_PLACES, CASINO_PLACES, { ARB_DAZZA: { x: -262, z: 450, label: 'Southbank Promenade, under Eureka', territory: 'SOUTHBANK' } });
 
 // GTA Melbourne's story: "The Ferryman". Tonight, Callum Reid (the player) comes back to Melbourne by boat, twenty-two years
 // after he left the same way with Vince Lombardo's black book (who paid whom: police, a developer, a minister's office).
@@ -665,6 +666,9 @@ const MISSIONS = [
 ];
 // the other side stories, after S1 (their own files): the rest of the housemate saga, and Tess
 MISSIONS.push(...HOUSEMATE_JOBS, ...GIRLFRIEND_JOBS, ...ZOO_JOBS);
+// Act III, the main story's end (js/finale.js): after B5, ahead of the side stories
+MISSIONS.splice(MISSIONS.findIndex((m) => m.id === 'B5') + 1, 0, ...FINALE_JOBS);
+const C1 = MISSIONS.findIndex((m) => m.id === 'C1'), ACT3 = FINALE_JOBS.length;
 const TOTAL = MISSIONS.filter((m) => !m.retired).length; // (the jobs on offer: the retired ones are last)
 
 
@@ -714,6 +718,7 @@ body.cutscene .gm-pointer, body.cutscene .intro-skip, body.cutscene .gm-big { di
 .gm-choice button i { font-style: normal; color: #ffd23f; margin-right: 8px; }
 .gm-choice { max-height: calc(100vh - 130px); max-height: calc(100dvh - 130px); overflow-y: auto; }
 @media (min-width: 700px) and (orientation: landscape) { body.choosing .intro-skip { display: none !important; } body.choosing .gm-choice { left: auto; right: 3vw; bottom: auto; top: 50%; transform: translateY(-50%); width: min(460px, 46vw); max-height: 86vh; z-index: 62; } }
+body.choosing .gm-choice { z-index: 62; }
 .gm-choice .gm-ask { font-weight: 700; font-size: 17px; line-height: 1.35; }
 .gm-choice .gm-said { margin-top: 4px; color: #b9c0cc; font-size: 14px; font-style: italic; }
 .gm-choice button { display: flex; align-items: flex-start; gap: 10px; min-height: 56px; }
@@ -722,6 +727,16 @@ body.cutscene .gm-pointer, body.cutscene .intro-skip, body.cutscene .gm-big { di
 .gm-choice button strong { display: block; font-weight: 700; }
 .gm-choice button small { display: block; margin-top: 3px; font: 500 13px/1.35 Inter, system-ui, sans-serif; color: #c9d0db; }
 .gm-choice .gm-hint { margin-top: 10px; font-size: 12.5px; color: #ffcf6e; text-align: center; }
+@media (max-height: 430px) {
+  body .gm-choice, body.choosing .gm-choice { top: 6px; bottom: auto; transform: none; left: auto; right: 8px; width: min(430px, 54vw); max-height: calc(100vh - 12px); max-height: calc(100dvh - 12px); z-index: 121; padding: 8px 10px; }
+  .gm-choice b { font-size: 11px; margin-bottom: 0; }
+  .gm-choice .gm-ask { font-size: 13.5px; line-height: 1.25; }
+  .gm-choice .gm-said, .gm-choice .gm-hint { display: none; }
+  .gm-choice button { margin-top: 5px; padding: 5px 8px; min-height: 40px; gap: 8px; }
+  .gm-choice button strong { font-size: 13px; line-height: 1.2; }
+  .gm-choice button small { margin-top: 1px; font-size: 11px; line-height: 1.2; }
+  .gm-choice button i { width: 22px; height: 22px; line-height: 22px; }
+}
 .gm-chosen { position: fixed; left: 50%; bottom: 120px; transform: translateX(-50%); width: min(560px, 92vw); z-index: 33; padding: 10px 14px; border-radius: 12px;
   background: rgba(8, 10, 14, 0.92); border: 1px solid rgba(142, 224, 122, .6); color: #fff; font: 500 13.5px/1.4 Inter, system-ui, sans-serif; pointer-events: none; }
 .gm-chosen[hidden] { display: none; }
@@ -802,6 +817,8 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
   });
   document.body.append(elSkipJob);
   const fails = {}; // fails per job this session (two fails offer the skip)
+  const resume = {}; // the step a job was failed at: it picks up from the last `retry` step at or before it
+  let skyWas = null; // the weather mode before a job set its own sky
   const skipTarget = () => (mission ? (mission.i === save.progress ? mission.i : -1) : (fails[save.progress] >= 2 && MISSIONS[save.progress] ? save.progress : -1));
   function paintSkipJob() {
     const i = skipTarget(), ok = i >= 0 && !cut && !choiceOpen && !cardUp && !(mission && mission.blackout);
@@ -879,6 +896,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
   const clean = (s) => ({
     version: 2,
     story: 2,
+    act3: 1,
     money: Number.isFinite(s?.money) ? s.money : 500,
     progress: s?.story === 2 && Number.isInteger(s?.progress) ? Math.max(0, Math.min(MISSIONS.length, s.progress)) : 0,
     flags: s && typeof s.flags === 'object' && s.flags && !Array.isArray(s.flags) ? s.flags : {},
@@ -886,7 +904,14 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     done: Array.isArray(s?.done) ? s.done.filter((k) => typeof k === 'string') : [] // side stories passed (their ids)
   });
   const read = (key) => { try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch { return null; } };
-  let save = clean(read(SAVE_KEY) || read(SAVE_KEY_V1));
+  const stored = read(SAVE_KEY) || read(SAVE_KEY_V1);
+  let save = clean(stored);
+  // a save from before Act III that is past B5 (side stories played early move `progress` on): back to C1. The side jobs it had
+  // counted as passed stay passed (they are three places further down the list now)
+  if (stored && !stored.act3 && save.progress > C1) {
+    MISSIONS.forEach((m, i) => { if (m.open && i - ACT3 < save.progress && !save.done.includes(m.id)) save.done.push(m.id); });
+    save.progress = C1;
+  }
   // The job the pink marker and the phone point at: the furthest one reached (save.progress), or an earlier one picked in the Jobs
   // list to play again (which must never wind the saved progress back)
   let focus = null;
@@ -1202,6 +1227,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
   // everything a job set out in the world, put away (on a pass, a fail or a restart)
   function cleanup() {
     casino?.setAlarm(false);
+    if (skyWas !== null) { window.__city?.weather?.set(skyWas, { persist: false }); skyWas = null; }
     if (cut) { // a conversation still playing (the job was left from the Jobs list)
       cut = null;
       elCut.hidden = true;
@@ -1377,7 +1403,14 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     cut = { lines, k: 0, done, giver: null, scene: !opts && !!mission?.def?.scene, step: !!opts, who: opts?.who ?? mission?.def?.giver, spots: {} };
     cut.film = cut.scene && mission.def.scene === 'westgate';
     const def = mission?.def;
-    if (def && cast && !cut.scene) {
+    if (opts?.frame && cast) { // (a set shot: the player stands on the west of them, the camera north of both, looking south)
+      const q = spotOf(opts.at), gy = (x, z) => controllerManager.getGroundHeight(x, z, 'person');
+      cut.giver = { x: q.x, y: gy(q.x, q.z), z: q.z };
+      cut.frame = true;
+      const person = controllerManager.entities.person;
+      person.position.set(q.x - 1.8, gy(q.x - 1.8, q.z), q.z);
+      person.heading = Math.PI / 2; person.speed = 0;
+    } else if (def && cast && !cut.scene) {
       let at = giverSpot(def);
       if (opts?.at) { let off = [1.6, 1.0];
         if (opts.at === 'roo' && roo) { // (well clear of him, on the player's side: he fills the picture)
@@ -1460,6 +1493,18 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     const me = controllerManager.getActiveEntity().position;
     const onFoot = controllerManager.activeMode === 'person';
     const [who] = cut.lines[cut.k];
+    if (cut.frame) { // over the listener's shoulder from the north, tipped up a little for what is behind
+      const g = cut.giver, to = who === 'You' ? me : g, from = who === 'You' ? g : me, cam = cameraSystem.camera;
+      if (cut.cutTo !== cut.k) { cut.cutTo = cut.k; cut.t0 = cut.lineT || 0; }
+      const back = 2.7 + Math.min(0.25, (cut.lineT || 0) * 0.03); // (a slow pull back)
+      const mid = (me.x + g.x) / 2;
+      // (Davo's lines over your shoulder; yours as the two of you, so that the Shrine stays behind)
+      if (who === 'You') { _eye.set(mid + 0.25, g.y + 1.5, g.z - back - 0.5); _look.set(mid, g.y + 1.35, g.z); }
+      else { _eye.set(from.x + (from.x - to.x) * 0.3, g.y + 1.5, from.z - back); _look.set(to.x * 0.7 + from.x * 0.3, g.y + 1.35, to.z); }
+      cameraSystem.currentPos.copy(_eye); cameraSystem.currentLookAt.copy(_look);
+      cam.position.copy(_eye); cam.lookAt(_look); cam.updateMatrixWorld();
+      return true;
+    }
     const g = cut.spots[who] || cut.giver; // whoever is speaking (the giver, or one of the others)
     const youSpeak = who === 'You';
     // from the listener's side, past their shoulder, looking at the speaker's face; the other shoulder, side on or close up when a car
@@ -1494,7 +1539,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
   function choiceCamera(dt) {
     controllerManager.resetInput();
     const me = controllerManager.getActiveEntity().position, g = held.giver, cam = cameraSystem.camera;
-    held.shot ||= staging.eye(me, g);
+    held.shot ||= held.frame ? { x: g.x - 1.4, z: g.z - 3 } : staging.eye(me, g);
     const head = (g.y ?? 0) + 1.55, tan = Math.tan((cam.fov * Math.PI) / 360);
     const box = elChoice.getBoundingClientRect(), sideOn = box.left > innerWidth * 0.4; // (a wide screen: the panel stands on the right, the people on the left)
     const free = sideOn ? 1 : Math.max(0.16, Math.min(1, box.top / Math.max(1, innerHeight))); // how much of the picture is over the panel
@@ -1607,6 +1652,10 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     }
     startMarker.visible = false;
     const m = mission;
+    const sky = window.__city?.weather;
+    if (def.weather && sky) { skyWas = sky.mode; sky.set(def.weather, { persist: false, instant: true }); }
+    const back = def.steps.findLastIndex((s, k) => s.retry && k <= (resume[i] ?? -1) && flagsMatch(s.when));
+    if (back >= 0) { delete resume[i]; return goTo(m, def.steps[back].retry, [def.name, 'Picking up where you were'], () => { m.si = back - 1; nextStep(); }); }
     const open = () => {
       if (mission !== m) return;
       big(def.name, '#ff4fa3', 2.5, `${def.act ? def.act + ' · ' : ''}${def.giver} · ${def.crew}`);
@@ -1647,12 +1696,31 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
       open();
     });
   }
-  function nextStep() {
+  const arrivedSky = (m) => skyWas !== null && !!m.def.steps[m.si]?.jump;
+  /** A black card while the player is set down at a place, on foot or in a car, then on */
+  function goTo(m, to, card, then) {
+    m.blackout = true;
+    blackCard(card);
+    if (arrivedSky(m)) { window.__city?.weather?.set(skyWas, { persist: false }); skyWas = null; } // (a later scene: the job's own sky is over)
+    gameplay?.leaveCarNow?.();
+    const c = resolve({ place: to.at });
+    if (controllerManager.activeMode !== 'person') window.__city?.selectMode?.('person');
+    window.__city?.teleportTo?.(c.x, c.z, 0);
+    Promise.resolve(to.car ? gameplay?.boardCar?.(to.car, c.x, c.z, 0) : null).then(() => later(1.8, () => {
+      if (mission !== m) return;
+      m.blackout = false;
+      elBlack.classList.remove('on');
+      then();
+    }));
+  }
+  function nextStep(arrived = false) {
     const m = mission;
+    if (arrived === true) m.si--;
     m.si++;
     while (m.si < m.def.steps.length && !flagsMatch(m.def.steps[m.si].when)) m.si++; // a branch not taken
     if (m.si >= m.def.steps.length) return pass();
     const s = m.def.steps[m.si];
+    if (s.jump && arrived !== true) { elObjective.textContent = ''; goalMarker.visible = false; return goTo(m, s.jump, s.jump.card, () => nextStep(true)); }
     if (s.time && !(s.keepTime && m.timer > 0)) m.timer = s.time;
     if (s.alarm !== undefined) casino?.setAlarm(s.alarm); // (Crown Casino's alarm: the floor pulses red)
     if (!s.time && !s.keepTime) m.timer = 0;
@@ -1831,6 +1899,8 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
       big('MISSION PASSED', '#ffd23f', 5, `Job ${Math.min(n, TOTAL)} of ${TOTAL} \u00B7 ${rew}`);
       sub('That is every job for now. More of Act II, "The Board", comes in the next update; the city is yours to roam.', 7);
     } else big('MISSION PASSED', '#ffd23f', 3.5, `Job ${Math.min(n, TOTAL)} of ${TOTAL} \u00B7 ${rew}`);
+    delete resume[n - 1];
+    if (def.ending) later(4, () => ending(n - 1));
     // the next job runs on from this one (def.chain): it starts by itself once MISSION PASSED has been read
     const nxt = MISSIONS[n];
     if (storyMode && nxt && nxt.chain && save.progress === n) {
@@ -1840,8 +1910,17 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     // a cheer on passing a job (on foot)
     if (cast && controllerManager.activeMode === 'person') { cast.setPlayerAction('cheer'); later(3.5, () => cast.setPlayerAction(null)); }
   }
+  /** The title card after the last job; its second button goes back to the choice */
+  function ending(i) {
+    const jobs = MISSIONS.map((m, k) => k).filter((k) => !MISSIONS[k].retired);
+    showEndCard({ end: save.flags.davo_end, done: jobs.filter(isDone).length, total: TOTAL, replay: () => {
+      if (mission) return;
+      resume[i] = MISSIONS[i].steps.findIndex((s) => s.choice);
+      api.startNow(i);
+    } });
+  }
   function fail(why, count = true) {
-    if (mission && count) fails[mission.i] = (fails[mission.i] || 0) + 1;
+    if (mission && count) { fails[mission.i] = (fails[mission.i] || 0) + 1; resume[mission.i] = mission.si; }
     cleanup();
     mission = null;
     elObjective.textContent = '';
@@ -1935,9 +2014,16 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     if (skipSure > 0) { skipSure -= dt; if (skipSure <= 0) skipSure = 0; }
     paintSkipJob();
     if (cut) cut.lineT = (cut.lineT || 0) + dt;
+    const scene3 = mission?.def.act === 'Act III' && (cut || held); // (nobody wanders through the last three jobs' scenes)
+    if (scene3?.giver) for (const q of traffic?.peds || []) if (q.placed && !q.dead && Math.hypot(q.x - scene3.giver.x, q.z - scene3.giver.z) < 9) q.placed = false;
     if (cut && cut.auto > 0) { cut.auto -= dt; if (cut.auto <= 0) advanceCut(); }
     if (bigT > 0) { bigT -= dt; if (bigT <= 0) elBig.style.opacity = '0'; }
     if (subT > 0) { subT -= dt; if (subT <= 0) elSub.textContent = ''; }
+    { // a short screen (a phone on its side): the spoken line goes under the job's box, not over it
+      const box = innerHeight <= 520 && elSub.textContent && elObjective.textContent ? elObjective.getBoundingClientRect() : null;
+      const top = box?.height ? `${Math.round(box.bottom) + 6}px` : '';
+      if (elSub.style.top !== top) { elSub.style.top = top; elSub.style.bottom = top ? 'auto' : ''; }
+    }
     // markers pulse
     const pulse = 0.45 + Math.sin(elapsed * 3) * 0.12;
     startMarker.children[0].material.opacity = pulse;
@@ -2075,7 +2161,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     // story actors and watchers for this step
     const acts = [];
     for (const a of s.actors || []) {
-      if (held && held.spots[a.who]) continue; // (standing where the talk left him)
+      if (held && (held.spots[a.who] || held.who === a.who)) continue; // (standing where the talk left him)
       if ((a.who === 'Davo' || a.near === 'player') && driving()) continue; // in the car with you
       let pose;
       if (a.near === 'player') {
@@ -2295,6 +2381,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
       done = driving();
     }
     if (done && s.lines && !s.at && m.said < s.lines.length) done = false; // already in a car: the step's lines are still said
+    if (done && s.heard && chain.busy && nowS() < chain.hard) done = false; // and the last one is heard out
     if (done) {
       if (s.say) {
         sub(s.say, 5);
@@ -2355,6 +2442,8 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     collectStash(k) { if (!save.stashes.includes(k)) { save.stashes.push(k); persist(); } },
     resetStashes() { save.stashes = []; persist(); },
     missions: MISSIONS,
+    /** "Who sold you out?": what has been found out so far (shown under the Jobs list) */
+    clues() { return clueLines((id) => isDone(MISSIONS.findIndex((m) => m.id === id))); },
     /** A side story's state for the Jobs list: 'done', 'locked' or 'open' (null for the story's own jobs) */
     openState(i) { return !MISSIONS[i]?.open ? null : isDone(i) ? 'done' : isLocked(i) ? 'locked' : 'open'; },
     messages,
