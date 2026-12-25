@@ -4,6 +4,7 @@ import { createCarFire } from './car-fire.js';
 import { createWrecks } from './car-wreck.js';
 import { kidsMode } from './kids-mode.js';
 import { peopleSources, scarePeople } from './shootables.js';
+import { carPart, createShotMarks } from './car-shots.js';
 import { QUALITY } from './quality.js';
 import { LIGHT_AUDIO } from './audio-context.js';
 import * as THREE from 'three/webgpu';
@@ -1145,6 +1146,21 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
           thump(150, 55, 0.14, 0.4);
           noise(0.1, 700, 0.25, 2);
           return;
+        case 'glass':
+          noise(0.18, 6000, 0.3 * att, 2, 'highpass');
+          thump(3200, 2100, 0.09, 0.07 * att, 0.02, 'triangle');
+          return;
+        case 'tyre':
+          noise(0.09, 1400, 0.9 * att, 1.6);
+          noise(0.7, 3200, 0.22 * att, 1.4, 'highpass', 0.06);
+          return;
+        case 'horn': // (the driver is slumped on it)
+          for (const f of [392, 494]) {
+            const o = audio.createOscillator(), g = audio.createGain();
+            o.type = 'square'; o.frequency.value = f; g.gain.setValueAtTime(0.09 * att, t); g.gain.setValueAtTime(0.09 * att, t + 3); g.gain.linearRampToValueAtTime(0.0001, t + 3.2);
+            o.connect(g).connect(audio.destination); o.start(t); o.stop(t + 3.25);
+          }
+          return;
         case 'punch':
           noise(0.08, 900, 0.35, 2.5);
           thump(120, 55, 0.09, 0.4);
@@ -1273,7 +1289,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     const x = ox + dx * best, y = oy + dy * best, z = oz + dz * best;
     if (!hit) return { kind: 'none', x, y, z, dist: best };
     if (hit.kind === 'ground') return { kind: 'ground', x, y: cm.getGroundHeight(x, z, 'person') ?? y, z, dist: best };
-    return Object.assign(hit, { x, y, z, dist: best });
+    return Object.assign(hit, { x, y, z, dx, dy, dz, dist: best });
   }
   // A person's hit shape, above their feet (m): the legs, the torso and the head as upright capsules [bottom, top, radius],
   // sized to the cast's figures (about 1.75 m tall, 0.5 m across the shoulders)
@@ -1592,11 +1608,11 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
       t.hitKind = t.hitKind || 'car';
       if (w.pellets === 1 || !t.shotAt.has(hit.v)) trafficSystem.shootCar(hit.v);
       t.shotAt.add(hit.v);
-      hurtCar('traffic', hit.v, w.dmg, false, 0, true);
+      shootVehicle(hit, w, t);
       api.carHit?.({ v: hit.v, x: hit.x, y: hit.y, z: hit.z });
     } else if (hit.kind === 'pcar') {
       t.hitKind = t.hitKind || 'car';
-      hurtCar('police', hit.p, w.dmg, false, 0, true);
+      shootPursuer(hit, w, t);
       api.carHit?.({ root: hit.p.root, pos: hit.p.position, heading: hit.p.heading, p: hit.p, x: hit.x, y: hit.y, z: hit.z });
     } else if (hit.kind === 'owncar') {
       t.hitKind = t.hitKind || 'car';
@@ -1605,6 +1621,59 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
       const root = sports.mesh && sports.mesh.parent && sports.mesh.visible ? sports.mesh : taxiClone;
       if (root) api.carHit?.({ root, pos: { x: hit.sb.x, z: hit.sb.z }, heading: hit.sb.yaw, own: true, x: hit.x, y: hit.y, z: hit.z });
     }
+  }
+  // ---- shots into vehicles (js/car-shots.js says what was hit) --------------------------------------------------------
+  const marks = createShotMarks(scene);
+  const shotPose = (v, out) => { if (v.burnt || !(v.edge || v.parked || v.driven)) return false; out.x = v.x; out.y = v.gy || 0; out.z = v.z; out.yaw = v.yaw + (v.yawOffset || 0); return true; };
+  const pose = { x: 0, z: 0, yaw: 0, gy: 0, halfL: 0, bodyType: 'sedan' };
+  const earshot = (x, z) => { const at = cm.getActiveEntity().position; return Math.hypot(at.x - x, at.z - z); };
+  function glass(hit, owner, poseOf, crack = true) {
+    marks.add(owner, poseOf, hit, hit.dx, hit.dz, crack);
+    if (crack) { bang('glass', earshot(hit.x, hit.z)); fx.spark(hit.x - hit.dx * 0.1, hit.y + 0.08, hit.z - hit.dz * 0.1); }
+  }
+  function tyreBang(hit) { // a tyre: the bang and a puff
+    bang('tyre', earshot(hit.x, hit.z));
+    const pf = puffs[puffNext++ % puffs.length]; pf.position.set(hit.x - hit.dx * 0.2, hit.y, hit.z - hit.dz * 0.2); pf.visible = true; pf.scale.setScalar(1); pf.userData.t = 0.6;
+  }
+  function flee(v, key) { try { carjack.spawnVictim(v, { x: v.x, z: v.z, h: v.yaw }, { key: key + ':' + (++bailN) }); } catch { /* no cast */ } }
+  function shootVehicle(hit, w, t) {
+    const v = hit.v;
+    pose.x = v.x; pose.z = v.z; pose.yaw = v.yaw + (v.yawOffset || 0); pose.gy = v.gy || 0; pose.halfL = v.halfL; pose.bodyType = v.bodyType;
+    const manned = !v.burnt && !!(v.edge || v.sat), driver = manned && !v.slumped, mate = manned && v.ci % 3 === 1 && !v.mateGone && !v.mateDown;
+    const r = carPart(pose, hit, driver, mate);
+    if (r.part === 'tyre') {
+      if (trafficSystem.blowTyre(v, r.wheel)) tyreBang(hit);
+      hurtCar('traffic', v, w.dmg * 0.25, false, 0, true);
+      return;
+    }
+    if (r.part === 'window') glass(hit, v, shotPose); else marks.add(v, shotPose, hit, hit.dx, hit.dz);
+    hurtCar('traffic', v, w.dmg, false, 0, true);
+    if (!r.who) return;
+    const kids = kidsMode(); // (in Kids mode nobody in a car is hurt: they get out and run, as when one is blown up)
+    if (r.who === 'driver') {
+      if (kids) { trafficSystem.stall(v); v.sat = false; flee(v, 'bail'); if (mate) { v.mateGone = true; flee(v, 'mate'); } return; }
+      trafficSystem.driverShot(v);
+      bang('horn', earshot(v.x, v.z));
+      if (mate) { v.mateGone = true; flee(v, 'mate'); }
+    } else if (kids) { v.mateGone = true; flee(v, 'mate'); return; }
+    else v.mateDown = true;
+    t.hitKind = 'ped'; t.killed = true;
+    wanted?.crime('kill', v.x, v.z);
+    trafficSystem.scarePeds(v.x, v.z, 30, 10);
+  }
+  const pursuerPose = (q, out) => { if (!q.active || !q.root?.visible) return false; out.x = q.root.position.x; out.y = q.root.position.y; out.z = q.root.position.z; out.yaw = q.heading; return true; };
+  function shootPursuer(hit, w, t) {
+    const q = hit.p, manned = !q.parked && !!q.people?.visible;
+    pursuerPose(q, pose); pose.gy = pose.y; pose.halfL = 2.35; pose.bodyType = 'sedan';
+    const r = carPart(pose, hit, manned, manned);
+    if (r.part === 'tyre') { if (q.blowTyre?.(r.wheel)) tyreBang(hit); hurtCar('police', q, w.dmg * 0.25, false, 0, true); return; }
+    if (r.part === 'window') glass(hit, q, pursuerPose); else marks.add(q, pursuerPose, hit, hit.dx, hit.dz);
+    hurtCar('police', q, w.dmg, false, 0, true);
+    if (r.who !== 'driver' || kidsMode() || !q.driverShot) return;
+    q.driverShot();
+    bang('horn', earshot(q.position.x, q.position.z));
+    t.hitKind = 'ped'; t.killed = true;
+    wanted?.crime('cop', q.position.x, q.position.z);
   }
   // checks only: one bullet of `id` from a point to a point, as if the player had fired it from there
   function testShot(o, at, id = 'pistol') {
@@ -2318,6 +2387,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     testHooks.pre?.(dt);
     cooldown = Math.max(-0.03, cooldown - dt);
     stepRockets(dt);
+    marks.update();
     stepCars(dt);
     if (punchT > 0) punchT = Math.max(0, punchT - dt);
     if (punchPending > 0 && (punchPending -= dt) <= 0) punchLands();

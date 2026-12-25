@@ -7,7 +7,7 @@ const t0 = Date.now(), log = (...a) => console.log(`[${((Date.now() - t0) / 1000
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const p = await b.newPage({ viewport: { width: 640, height: 360 } }), errs = [];
-  p.on('pageerror', (e) => errs.push(e.message.slice(0, 200)));
+  p.on('pageerror', (e) => errs.push((e.stack || e.message).slice(0, 500)));
   const ok = (c, w) => { log(c ? 'PASS' : 'FAIL', w); if (!c) process.exitCode = 1; };
   const until = (f, a, ms = 90000) => p.waitForFunction(f, a, { timeout: ms, polling: 100 }).then(() => true, () => false);
   const shot = (n) => (OUT ? p.screenshot({ path: `${OUT}/${n}.jpg`, type: 'jpeg', quality: 85, timeout: 60000 }).catch(() => {}) : null);
@@ -67,6 +67,77 @@ const t0 = Date.now(), log = (...a) => console.log(`[${((Date.now() - t0) / 1000
     // punches and a blast
     const R = await ev(() => { const g = __city.gameplay, all = __local().filter((h) => h.o.rig && h.z < -3000), h = all[0]; if (!h) return null; g.explode(h.x + 1, h.y, h.z, { r: 5, dmg: 200 }); return { down: !!h.o.down }; });
     ok(R?.down, 'a blast knocks them over');
+  };
+  // cars near the player on the road, for parts 2 and 3
+  const road = async () => {
+    await ev(() => { __city.teleportTo(-224, 120, 0); __city.controllerManager.entities.person.ghost = true; });
+    ok(await until(() => __city.trafficSystem.cars.filter((v) => v.edge && !v.burnt && Math.hypot(v.x + 224, v.z - 120) < 150).length >= 3, null, 120000), 'cars about');
+    await ev(() => {
+      const c = __city, P = c.controllerManager.entities.person.position;
+      // the nearest car under way, and the player stood off to one side of it
+      window.__car = (avoid = []) => c.trafficSystem.cars.filter((v) => v.edge && !v.burnt && !v.flat && !avoid.includes(v)).sort((a, b) => Math.hypot(a.x - P.x, a.z - P.z) - Math.hypot(b.x - P.x, b.z - P.z))[0];
+      // a shot at a point in the car's own space (x: its left, y: up, z: forward), from off to that side
+      window.__shootCar = (v, x, y, z, side = Math.sign(x) || 1, id = 'pistol') => {
+        const yaw = v.yaw + (v.yawOffset || 0), fx = Math.sin(yaw), fz = Math.cos(yaw), at = [v.x + fz * x + fx * z, v.gy + y, v.z - fx * x + fz * z];
+        return c.gameplay.testShot([at[0] + fz * side * 3, at[1] + 0.15, at[2] - fx * side * 3], at, id);
+      };
+    });
+  };
+  const look = (name, side = 1, d = 6) => ev(([side, d]) => {
+    const c = __city, v = window.__v, yaw = v.yaw + (v.yawOffset || 0), cm = c.controllerManager, P = cm.entities.person.position;
+    const x = v.x + Math.cos(yaw) * d * side + Math.sin(yaw) * 2, z = v.z - Math.sin(yaw) * d * side + Math.cos(yaw) * 2;
+    cm.placePerson(x, cm.getGroundHeight(x, z, 'person'), z, Math.atan2(v.x - x, v.z - z)); cm.cameraYaw = Math.atan2(v.x - x, v.z - z); c.cameraSystem.initialized = false;
+  }, [side, d]).then(() => frames(3)).then(() => shot(name));
+  parts[2] = async () => {
+    await road();
+    const R = await ev(async () => {
+      const { seatOf } = await import('./js/car-cabins.js');
+      const v = window.__car(), s = seatOf(v.bodyType); window.__v = v; window.__crimes.length = 0;
+      const before = { x: v.x, z: v.z, speed: v.speed };
+      const body = __shootCar(v, v.halfWidth, 0.6, 0.2), alive = !v.slumped;
+      const r = __shootCar(v, s.x, s.y, s.z);
+      window.__before = before;
+      return { alive, mark: r.mark, slumped: !!v.slumped, crimes: __crimes.join(), speed: +before.speed.toFixed(1) };
+    });
+    ok(R.alive, 'a shot in the door leaves the driver be');
+    ok(R.slumped && R.mark === 'kill' && /kill/.test(R.crimes), 'a shot through the window hits the driver ' + JSON.stringify(R));
+    await look('p2-driver', Math.random() < 0.5 ? 1 : -1, 4.5);
+    await frames(120);
+    const S = await ev(() => ({ edge: !!__v.edge, speed: Math.hypot(__v.vx, __v.vz) + __v.speed, moved: +Math.hypot(__v.x - __before.x, __v.z - __before.z).toFixed(1) }));
+    ok(!S.edge && S.speed < 0.6, 'the car rolls to a stop with nobody at the wheel ' + JSON.stringify(S));
+    await look('p2-driver-stopped', 1, 4);
+  };
+  parts[3] = async () => {
+    await road();
+    const R = await ev(async () => {
+      const { BODY_SPECS } = await import('./js/cars.js');
+      await new Promise((r) => requestAnimationFrame(r));
+      const v = window.__car(), s = BODY_SPECS[v.bodyType]; window.__v = v; window.__wz = s;
+      const r = __shootCar(v, s.wheelX, s.wheelRadius, s.wheelZ);
+      return { kind: r.kind, flat: v.flat, slumped: !!v.slumped };
+    });
+    ok(R.kind === 'car' && R.flat === 2 && !R.slumped, 'a shot at a front wheel bursts it ' + JSON.stringify(R));
+    await frames(30); await look('p3-flat', 1, 4.5);
+    await frames(120);
+    const v1 = await ev(() => __v.speed);
+    await frames(220);
+    const S = await ev(() => ({ speed: __v.speed, edge: !!__v.edge }));
+    ok(v1 < 6.5 && S.speed < 0.6, `it slows (${v1.toFixed(1)} m/s) and stops (${S.speed.toFixed(1)} m/s)`);
+    // a police car
+    await ev(() => { __city.wanted.alarm(3); });
+    const up = await until(() => __city.wanted.allCars().some((p) => !p.parked), null, 90000);
+    ok(up, 'a police car comes');
+    if (up) {
+      const P = await ev(() => {
+        const q = __city.wanted.allCars().find((p) => !p.parked), y = q.heading, fx = Math.sin(y), fz = Math.cos(y), s = __wz, x = 0.8;
+        const at = [q.position.x + fz * x + fx * 1.35, q.root.position.y + 0.35, q.position.z - fx * x + fz * 1.35];
+        window.__q = q; const r = __city.gameplay.testShot([at[0] + fz * 3, at[1] + 0.15, at[2] - fx * 3], at);
+        return { kind: r.kind, flat: q.flat };
+      });
+      ok(P.kind === 'pcar' && P.flat > 0, 'its tyre bursts too ' + JSON.stringify(P));
+      await frames(40);
+      ok(await ev(() => __q.speed < 11), 'and it is slowed, still beatable');
+    }
   };
   await parts[PART]();
   ok(!errs.length, 'no page errors ' + JSON.stringify(errs.slice(0, 3)));

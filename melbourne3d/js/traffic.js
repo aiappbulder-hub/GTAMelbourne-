@@ -1443,6 +1443,11 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
     }
     accelerate(v);
     goRound(v, dt);
+    if (v.flat) { // on the rim: down to a crawl, and after a while it gives up
+      v.flatT += dt;
+      v.acc = Math.min(v.acc, (v.flatT < 14 ? Math.max(1.5, 6 - v.flatT * 0.25) : 0) - v.speed);
+      if (v.flatT > 14 && v.speed < 0.3 && !v.bus) { stall(v); return; }
+    }
     // Give the driver a moment to recover after an impact before accelerating again.
     v.impactTime = Math.max(0, v.impactTime - dt);
     if (v.impactTime > 0) v.acc = Math.min(0, v.acc);
@@ -1486,7 +1491,7 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
     let bend = Math.atan2(bendB.dx, bendB.dz) - Math.atan2(bendA.dx, bendA.dz);
     bend -= Math.round(bend / (Math.PI * 2)) * Math.PI * 2;
     // ...plus how far right of its path it heads, and how far right of where it should be it is (nose and dl - evade)
-    const off = v.dl - (v.evade || 0) - (v.around || 0);
+    const off = v.dl - (v.evade || 0) - (v.around || 0) - (v.pull || 0);
     const want = Math.atan((wheelbase * bend) / 2) + v.nose + Math.atan(((panic ? 3 : 1.2) * off) / (1 + v.speed));
     const lateral = panic ? v.driver.grip : 1.3 * v.driver.aLat; // the sideways acceleration it steers up to
     const most = Math.min(v.driver.lock, Math.atan((lateral * wheelbase) / Math.max(v.speed * v.speed, 1e-3)));
@@ -1620,7 +1625,12 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
       shove(v, v.vx * dt, v.vz * dt);
       // spun out by the player: a moment to be thrown clear of the bumper, then it stops hard and is left behind
       if (v.thrown > 0) v.thrown -= dt;
-      const keep = Math.max(0, 1 - ((v.loose && !(v.thrown > 0) ? 19 : 5) * dt) / Math.max(sp, 1e-3));
+      if (v.runaway > 0) { // (no one steering: the way it goes swings round as it rolls)
+        v.runaway -= dt; v.impactTime = Math.max(v.impactTime, 0.1);
+        const k = v.turn * dt, c = Math.cos(k), s = Math.sin(k), vx = v.vx;
+        v.vx = vx * c + v.vz * s; v.vz = v.vz * c - vx * s; v.yaw += k;
+      }
+      const keep = Math.max(0, 1 - ((v.runaway > 0 ? 1.8 : v.loose && !(v.thrown > 0) ? 19 : 5) * dt) / Math.max(sp, 1e-3));
       v.vx *= keep; v.vz *= keep;
       v.yaw += v.yawVel * dt;
       v.yawVel *= Math.exp(-2 * dt);
@@ -1812,6 +1822,7 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
     v.commit = null;
     v.yielding = false;
     v.wait = 0;
+    mend(v);
     v.speed = v.v0 * 0.5;
     v.acc = 0;
     v.impactTime = 0;
@@ -1857,6 +1868,7 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
     v.loose = false;
     v.parked = false;
     v.hits = 0;
+    mend(v);
   }
   function parkCar(v) {
     v.driven = false;
@@ -1864,6 +1876,38 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
     v.speed = 0;
     v.acc = 0;
   }
+  // ---- what a bullet does to who is in it and what it runs on (js/gameplay.js) -------------------------------------
+  // flat: bits of burst tyres (0 front right, 1 front left, 2 rear right, 3 rear left); slumped: the driver is shot;
+  // sat: stopped with somebody still in the seat; mateDown / mateGone: the passenger
+  function mend(v) { v.flat = v.flatT = v.runaway = v.turn = v.pull = 0; v.slumped = v.sat = v.mateDown = v.mateGone = false; }
+  /** The driver is shot: nobody at the wheel, it veers and rolls to a stop (a bus runs on a way, then stands) */
+  function driverShot(v) {
+    if (v.slumped) return;
+    v.slumped = v.sat = true;
+    const turn = (Math.random() < 0.5 ? -1 : 1) * (0.25 + Math.random() * 0.3);
+    if (v.bus) { v.wreck = 1; v.wreckT = 0; v.yawVel += turn * 0.5; return; }
+    if (v.edge) { v.speed = v.speed > 1 ? Math.max(v.speed, 5) : 0; comeLoose(v); }
+    v.hasDriver = false;
+    v.runaway = 4; v.turn = turn; v.impactTime = 4;
+  }
+  /** Tyre `wheel` bursts: it sits down on that corner, slows, pulls that way and stops after a while */
+  function blowTyre(v, wheel) {
+    if (v.flat & (1 << wheel)) return false;
+    v.flat |= 1 << wheel;
+    v.flatT ||= 1e-3;
+    v.pull = wheel & 1 ? -0.55 : 0.55;
+    v.rollVel += wheel & 1 ? -0.5 : 0.5;
+    return true;
+  }
+  /** Stop it where it is (its driver, if any, still in the seat) */
+  function stall(v) {
+    if (!v.edge) return;
+    v.sat = true;
+    if (v.bus) { v.wreck = 1; v.wreckT = 0; return; }
+    v.edge = v.move = v.conn = v.trail = v.commit = null;
+    v.parked = true; v.speed = v.acc = 0; v.y = undefined;
+  }
+
   // A shot traffic car: its driver floors it to get away; enough hits and it stalls where it is
   function shootCar(v) {
     v.hits = (v.hits || 0) + 1;
@@ -2005,11 +2049,12 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
     for (let w = 0; w < 2; w++) {
       const wz = w === 0 ? halfBase : -halfBase;
       dummy.rotation.set(v.wheelSpin + w * 0.55, rotY + (w === 0 ? v.steer : 0), roll, 'YXZ');
-      dummy.position.set(v.x - halfTrack * cosY + wz * sinY, radius + v.gy - wz * sp, v.z + halfTrack * sinY + wz * cosY);
+      const flat = (v.flat || 0) >> (w * 2);
+      dummy.position.set(v.x - halfTrack * cosY + wz * sinY, radius + v.gy - wz * sp - (flat & 1 ? 0.11 : 0), v.z + halfTrack * sinY + wz * cosY);
       dummy.updateMatrix();
       leftInst.setMatrixAt(i * 2 + w, dummy.matrix);
 
-      dummy.position.set(v.x + halfTrack * cosY + wz * sinY, radius + v.gy - wz * sp, v.z - halfTrack * sinY + wz * cosY);
+      dummy.position.set(v.x + halfTrack * cosY + wz * sinY, radius + v.gy - wz * sp - (flat & 2 ? 0.11 : 0), v.z - halfTrack * sinY + wz * cosY);
       dummy.updateMatrix();
       rightInst.setMatrixAt(i * 2 + w, dummy.matrix);
     }
@@ -2108,14 +2153,19 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
     dummy.position.set(c.x, c.gy, c.z);
     dummy.rotation.set(c.pitch + c.slope, rotY, c.roll + (c.tumble || 0), 'YXZ');
     dummy.scale.set(1, 1, 1);
+    if (c.flat) { // (down on the burst corner)
+      const f = c.flat, side = ((f & 10) ? 1 : 0) - ((f & 5) ? 1 : 0), end = ((f & 3) ? 1 : 0) - ((f & 12) ? 1 : 0);
+      dummy.position.y -= 0.045; dummy.rotation.x += end * 0.025; dummy.rotation.z -= side * 0.055;
+      if (glb) { glb.position.y -= 0.045; glb.rotation.x += end * 0.025; glb.rotation.z -= side * 0.055; }
+    }
     if (c.blast) c.blast.pose(dummy);
     dummy.updateMatrix();
     bodyInst.setMatrixAt(slot, dummy.matrix);
     // near the camera: windows to look through, a cabin and the people in it (js/car-cabins.js); nobody in a parked car
     let cut = 0;
     if (near && seen && hasView && !c.burnt) {
-      const people = c.parked && !c.driven ? 0 : c.ci % 3 === 1 ? 2 : 1;
-      if (!glb) cut = cabins.add(c.bodyType, c.isPolice && !c.driven ? -1 - c.ci : c.ci, dummy.matrix, dummy.position, people) ? 2 : 0;
+      const people = c.parked && !c.driven && !c.sat ? 0 : c.ci % 3 === 1 && !c.mateGone ? 2 : 1;
+      if (!glb) cut = cabins.add(c.bodyType, c.isPolice && !c.driven ? -1 - c.ci : c.ci, dummy.matrix, dummy.position, people, c.slumped, c.mateDown) ? 2 : 0;
       else if (people && c.sp?.seat) cabins.sit(c.ci, dummy.matrix, dummy.position, c.sp.seat);
     }
     if (c.isPolice) {
@@ -2457,6 +2507,7 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
       relateToPlayer(v);
       react(v, dt);
       drive(v, dt);
+      if (!v.edge) continue; // (a flat tyre stalled it just now)
       locate(v);
       knock(v, dt);
       pose(v, dt);
@@ -2609,6 +2660,9 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
     takeCar,
     parkCar,
     shootCar,
+    driverShot,
+    blowTyre,
+    stall,
     network
   };
 }

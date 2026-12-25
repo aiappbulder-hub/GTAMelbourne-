@@ -253,13 +253,15 @@ export function createCarCabins({ parent, kinds, max = 10 }) {
   let cx = 0, cy = 0, cz = 0, reach = CABIN_REACH, asked = [], given = 0, nDrive = 0, nMate = 0, frames = 0, sat = 0;
   const flag = (a, n) => { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; };
   const place = (mesh, slot, matrix, x, y, z, id) => { mesh.setMatrixAt(slot, M.multiplyMatrices(matrix, seatM.makeTranslation(x, y, z))); tone(mesh.geometry, slot, id); };
+  const rz = new THREE.Matrix4(), rx = new THREE.Matrix4();
+  const slump = (mesh, slot, matrix, x, y, z, id, lean) => { seatM.makeTranslation(x, y, z).multiply(rz.makeRotationZ(lean)).multiply(rx.makeRotationX(0.55)); mesh.setMatrixAt(slot, M.multiplyMatrices(matrix, seatM)); tone(mesh.geometry, slot, id); };
   const api = {
     /** cars with a cabin in the last frame, for checks */
     stats: { cabins: 0, people: 0, draws: 0 },
     begin(x, y, z) { cx = x; cy = y; cz = z; asked.length = 0; given = nDrive = nMate = sat = 0; for (const l of lots.values()) l.list.length = 0; },
     distance: (p) => Math.hypot(p.x - cx, p.y - cy, p.z - cz),
     /** people: 0 nobody (parked), 1 a driver, 2 a passenger too. True: cut this car's windows (it has a cabin this frame) */
-    add(kind, id, matrix, p, people = 1) {
+    add(kind, id, matrix, p, people = 1, slumped = false, mateDown = false) {
       const lot = lots.get(kind), d = api.distance(p);
       if (!lot || d > CABIN_REACH) return false;
       asked.push(d);
@@ -267,7 +269,9 @@ export function createCarCabins({ parent, kinds, max = 10 }) {
       given++;
       lot.list.push({ d, m: matrix.clone() });
       const s = seatOf(kind);
-      if (people > 0) place(drivers, nDrive++, matrix, s.x, s.y, s.z, id);
+      // (shot: slumped forward over the wheel, or against the door)
+      if (people > 0) { if (slumped) slump(drivers, nDrive++, matrix, s.x, s.y - 0.24, s.z + 0.2, id, 0.35); else place(drivers, nDrive++, matrix, s.x, s.y, s.z, id); }
+      if (people > 1 && mateDown) { slump(mates, nMate++, matrix, -s.x * 1.12, s.y - 0.16, s.z + 0.04, id < 0 ? id - 501 : id + 501, -0.4); return true; }
       if (people > 1) place(mates, nMate++, matrix, -s.x, s.y - 0.02, s.z, id < 0 ? id - 501 : id + 501);
       return true;
     },
