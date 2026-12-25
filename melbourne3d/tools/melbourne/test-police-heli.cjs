@@ -1,7 +1,7 @@
 // tools/melbourne/test-police-heli.cjs: the police helicopter (js/police-heli.js, js/police-dispatch.js).
 // Serve the repo root on port 8765, then: node tools/melbourne/test-police-heli.cjs  (SHOTS=dir for screenshots)
 //  1. the dispatch table: cars/roadblocks/heli per star, caps by tier
-//  2. 2 stars: no heli; 3 stars or more: it spawns and settles about 34 m over you (lower while SWAT ropes down)
+//  2. 2 stars: no heli; 3 stars or more: it spawns and settles about 26 m over you (higher over tall roofs) (lower while SWAT ropes down)
 //  3. it counts as a sighter: alone in the open, you stay 'active' (never 'searching'); in a tunnel (below ground) it can't see you
 //  4. a searchlight at night; screenshots
 //  5. stars clear: it flies off and despawns

@@ -976,3 +976,7 @@ Check: `node melbourne3d/tools/melbourne/test-bicycle.cjs` (repo root served on 
 `js/auto-drive.js`: set a waypoint on the full map (or use the job's own) and press **Auto drive**, or click the waypoint. The car drives the
 GPS route through its own controls while film cameras cut between shots; any steering, throttle or brake takes the wheel back. **Skip drive**
 goes straight to the waypoint. `js/road-middle.js` keeps tram, lamp and park poles out of the middle of roads.
+
+**Helicopter and SWAT.** From three stars a police helicopter circles you, on every quality setting, phones included; it can
+be shot down (another comes a minute later). At four stars it drops to open ground and four SWAT officers slide down ropes
+(`js/swat.js`, not in Kids mode). Freeway traffic can be shot too. Checks: `tools/melbourne/test-swat.cjs` (PART=1..3).

@@ -14,8 +14,8 @@ import { dispatchFor } from './police-dispatch.js';
 import { settings } from './settings.js';
 
 export const HELI_TUNING = {
-  altitude: 34, // metres over the player (low and wide enough to be on screen from the chase camera, on a phone too)
-  orbitRadius: 62,
+  altitude: 26, // metres over the player (low and wide enough to be on screen from the chase camera, on a phone too)
+  orbitRadius: 65,
   hp: 500, // bullets it takes before it breaks off
   cooldown: 60, // seconds before another comes after one was shot down
   orbitSpeed: 0.32, // rad/s
@@ -133,6 +133,7 @@ export function createPoliceHeli({ scene, controllerManager, wanted, lightingSys
   const tgt = new THREE.Vector3();
   const aim = new THREE.Vector3();
 
+  let roof = -Infinity, roofT = 0; // the highest roof just round it (looked up a few times a second): it goes over, not through
   let hp = T.hp, down = 0, hover = null; // hover: { x, y, z } set by js/swat.js while officers rope down
 
   function spawn() {
@@ -181,6 +182,13 @@ export function createPoliceHeli({ scene, controllerManager, wanted, lightingSys
       angle += T.orbitSpeed * dt;
       tgt.set(P.x + Math.cos(angle) * T.orbitRadius, P.y + T.altitude, P.z + Math.sin(angle) * T.orbitRadius);
     }
+    roofT -= dt;
+    if (roofT <= 0) {
+      roofT = 0.3;
+      roof = -Infinity;
+      for (const c of controllerManager.nearColliders?.(pos.x, pos.z, 12) || []) if (Number.isFinite(c.maxY) && c.maxY > roof) roof = c.maxY;
+    }
+    if (!hover && !leaving) tgt.y = Math.max(tgt.y, roof + 7);
     // fly at the target (eased)
     const dx = tgt.x - pos.x, dy = tgt.y - pos.y, dz = tgt.z - pos.z, d = Math.hypot(dx, dy, dz);
     if (d > 0.01) {

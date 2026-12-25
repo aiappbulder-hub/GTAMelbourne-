@@ -31,14 +31,16 @@ const t0 = Date.now(), log = (...a) => console.log(`[${((Date.now() - t0) / 1000
     const q = await ev(() => ({ q: __q.QUALITY, m: __q.IS_MOBILE }));
     ok(q.q === 'low' && q.m, 'an emulated phone on Low ' + JSON.stringify(q));
     await stand();
-    await ev(() => __city.wanted.setStars(3));
+    await ev(() => { __city.wanted.alarm(3); window.__keep = setInterval(() => { if (__city.wanted.stars < 3) __city.wanted.alarm(3); }, 50); });
     ok(await until(() => __city.policeHeli.present), '3 stars: the helicopter comes');
     ok(await until(() => __city.policeHeli.debug().dist < 85, null, 120000), 'it circles over the player ' + JSON.stringify(await ev(() => __city.policeHeli.debug())));
     const n = await ev(() => { let n = 0; __city.policeHeli.root.traverse((o) => { if (o.isMesh) n++; }); return n; });
     ok(n <= 11, `few draw calls (${n} meshes)`);
+    await until(() => __city.policeHeli.debug().alt < 32, null, 30000);
     await lookAt('heli'); await p.waitForTimeout(1500); await lookAt('heli'); await p.waitForTimeout(700); await shot('heli-phone-low');
     const s = await ev(() => { const H = __city.policeHeli, h = H.position, was = H.hp; __city.gameplay.testShot([h.x + 14, h.y - 12, h.z], [h.x, h.y, h.z], 'm4'); return { was, now: H.hp }; });
     ok(s.now < s.was, 'it can be shot ' + JSON.stringify(s));
+    await ev(() => clearInterval(__keep));
     await ev(() => __city.wanted.reset());
     ok(await until(() => !__city.policeHeli.present, null, 120000), 'stars gone: it leaves');
   };
@@ -67,13 +69,19 @@ const t0 = Date.now(), log = (...a) => console.log(`[${((Date.now() - t0) / 1000
     ok(!c.team && !c.inFight && !c.ropes && !c.hover, 'stars cleared: all gone ' + JSON.stringify(c));
   };
   parts[3] = async () => {
-    await ev(() => { __city.controllerManager.entities.person.ghost = true; });
+    await ev(() => {
+      __city.controllerManager.entities.person.ghost = true;
+      const l = __city.freeways.lanes.reduce((m, l) => (l.len > m.len ? l : m)), q = l.pts[l.pts.length >> 1];
+      __city.teleportTo(q.x, q.z, 0);
+    });
+    ok(await until(() => __city.highwayTraffic.cars.filter((c) => c.placed && c.v > 5).length > 2, null, 120000), 'freeway traffic about');
     const R = await ev(async () => {
       const hw = __city.highwayTraffic, frame = () => new Promise((r) => requestAnimationFrame(r));
-      for (let i = 0; i < 20; i++) await frame();
-      const list = hw.cars.filter((c) => c.placed && c.v > 5 && !c.wreck && c.y > 2);
+      for (let i = 0; i < 3; i++) await frame();
+      const list = hw.cars.filter((c) => c.placed && c.v > 5 && !c.wreck && c.y > -0.5);
       const shoot = (v, x, y, z) => { const fx = Math.sin(v.yaw), fz = Math.cos(v.yaw), at = [v.x + fz * x + fx * z, v.y + y, v.z - fx * x + fz * z]; return __city.gameplay.testShot([at[0] + fz * 3, at[1] + 0.15, at[2] - fx * 3], at, 'pistol'); };
       const [a, b] = list;
+      if (!b) return { n: list.length, all: hw.cars.length, placed: hw.cars.filter((c) => c.placed).length };
       const tyre = shoot(a, 0.9, 0.35, 1.35), body = shoot(b, 0.9, 0.8, -0.8);
       return { n: list.length, tyre: tyre.kind, flat: !!a.flat, spun: !!a.wreck, body: body.kind, dmg: b.shotDmg };
     });
