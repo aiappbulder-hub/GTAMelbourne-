@@ -30,6 +30,8 @@ import { Q } from './quality.js';
 import { buildCityRoadWay } from './city-road-bridge.js';
 import { createFreewayDeckMaterial, createTunnelMaterial, createGantrySignMaterial, signRect, SIGN_BACK_UV } from './freeway-look.js';
 import { smoothFreeways } from './freeway-smooth.js';
+import { tunnelLining, tunnelFittings, tunnelName, portal, createSigns } from './freeway-furniture.js';
+import { rampSigns } from './freeway-ramp-signs.js';
 import { fromLonLat, inWater, ISLAND_BOUNDS } from './melbourne-config.js';
 import { BIG_BRIDGES } from './big-bridges.js';
 
@@ -129,10 +131,12 @@ class Buf {
     const cut = (a, k) => new THREE.BufferAttribute(a.slice(0, this.count * k), k);
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', cut(this.p, 3));
-    g.setAttribute('color', cut(this.c, 3));
+    // (colours in bytes and normals in shorts, four apiece: the ramps and tunnel linings added since cost no more memory in all)
+    const pack = (a, T, one) => { const o = new T(this.count * 4); for (let i = 0; i < this.count; i++) { for (let k = 0; k < 3; k++) o[i * 4 + k] = Math.round(Math.max(-1, Math.min(1, a[i * 3 + k])) * one); o[i * 4 + 3] = one; } return new THREE.BufferAttribute(o, 4, true); };
+    g.setAttribute('color', pack(this.c, Uint8Array, 255));
     g.setAttribute('fw', cut(this.f, 4));
     g.setAttribute('lines', cut(this.l, 2));
-    if (lit) g.setAttribute('normal', cut(this.n, 3));
+    if (lit) g.setAttribute('normal', pack(this.n, Int16Array, 32767));
     g.computeBoundingSphere();
     return g;
   }
@@ -272,6 +276,7 @@ export function createFreeways({ scene }) {
     return s > -20 && s < L + 20 && Math.abs(o) < br.road / 2 + pad;
   });
   let triangles = 0;
+  const signs = createSigns();
   // another way's open deck or carriageway at (x, z) with its top between y0 and y1 (a lamp pole or pier of one way
   // must not stand through the deck of a way beside, over or under it: merges, diverges and the interchanges' crossings)
   const deckBetween = (x, z, y0, y1, wi, pad = 0.6) => {
@@ -294,7 +299,7 @@ export function createFreeways({ scene }) {
     w.nl = Math.max(1, Math.min(5, Math.round(w.lanes)));
     w.laneW = (2 * w.hw - 1.4) / w.nl;
     w.lamps = new Map();
-    if (w.kind === 0) for (let i = 0; i + 1 < S.length; i++) {
+    for (let i = 0; i + 1 < S.length; i++) { // (the ramps too: a ramp was unlit at night)
       const a = S[i], hw = a.hw;
       if ((a.cov && S[i + 1].cov) || !(a.f === 0 && a.oi % LAMP_EVERY === 0)) continue;
       const side = (a.oi / LAMP_EVERY) % 2 ? 1 : -1, o = side * (hw + 0.45);
@@ -372,6 +377,8 @@ export function createFreeways({ scene }) {
       return y2 !== null && out.seg && ranked(out.seg.w) && Math.abs(y2 - s.y) < 0.8 ? y2 - 0.04 : null;
     };
     const RE = (s, o) => { const y = roadY(s, o); if (y === null && s.foot) { const p = E(s, o); p[1] += (terrainHeight(p[0], p[2]) + FOOT_LIFT - p[1]) * s.foot; return p; } return y === null ? E(s, o) : [s.x + s.nx * o, y, s.z + s.nz * o]; };
+    // (a tunnel's mouths, metres along: the threshold lighting there is half as bright again, easing off over 45 m)
+    const mouths = []; for (let i = 1; i < S.length; i++) if (S[i].cov !== S[i - 1].cov) mouths.push((w.phase || 0) + w.cum[S[i].cov ? i : i - 1]);
     for (let i = 0; i + 1 < S.length; i++) {
       const a = S[i], b = S[i + 1];
       const cell = cellOf((a.x + b.x) / 2, (a.z + b.z) / 2);
@@ -405,19 +412,13 @@ export function createFreeways({ scene }) {
       if (covered) {
         // the tube: walls, ceiling and a strip light; brightness baked (lights over every other sample)
         const ca = ceilingAt(a), cb = ceilingAt(b);
-        const lit = a.oi % 2 === 0 ? 1 : 0.82;
-        const wc = C.tunnelWall.map((v) => v * lit);
         const W = (s, o, y) => { const k = o + Math.sign(o) * (Math.abs(o) > 1 ? s.hw - hw : 0); return [s.x + s.nx * k, y, s.z + s.nz * k]; };
         const o = hw + 0.6;
         // (each wall left out where another way's road runs through it: a split or a merge inside the tunnel, see `fence`)
         const wallR = !fence[0].other[i], wallL = !fence[1].other[i];
-        if (wallR) G.quad(W(a, -o, a.y - 0.1), W(a, -o, ca), W(b, -o, cb), W(b, -o, b.y - 0.1), wc); // right wall, facing in
-        if (wallL) G.quad(W(a, o, a.y - 0.1), W(b, o, b.y - 0.1), W(b, o, cb), W(a, o, ca), wc); // left wall
-        // a dark tiled band along the bottom of each wall
-        if (wallR) G.quad(W(a, -o + 0.01, a.y - 0.1), W(a, -o + 0.01, a.y + 0.9), W(b, -o + 0.01, b.y + 0.9), W(b, -o + 0.01, b.y - 0.1), C.concreteDark);
-        if (wallL) G.quad(W(a, o - 0.01, a.y - 0.1), W(b, o - 0.01, b.y - 0.1), W(b, o - 0.01, b.y + 0.9), W(a, o - 0.01, a.y + 0.9), C.concreteDark);
-        G.quad(W(a, -o, ca), W(a, o, ca), W(b, o, cb), W(b, -o, cb), C.tunnelCeil);
-        G.quad(W(a, -0.35, ca - 0.04), W(a, 0.35, ca - 0.04), W(b, 0.35, cb - 0.04), W(b, -0.35, cb - 0.04), C.tunnelLight);
+        const g0 = G.count;
+        const stripe = tunnelName(w) === 'domain' ? 'green' : 'blue';
+        tunnelLining(G, a, b, ca, cb, [wallR, wallL], stripe);
         // the roof slab and walls seen from outside (only where it shows: in a cutting's end, from above it's buried)
         L.quad(W(a, -o - 0.4, ca + 0.3), W(b, -o - 0.4, cb + 0.3), W(b, o + 0.4, cb + 0.3), W(a, o + 0.4, ca + 0.3), C.concreteDark);
         if (wallR) obb(...[a.x - a.nx * o, a.z - a.nz * o, b.x - b.nx * o, b.z - b.nz * o], 0.6, Math.min(a.y, b.y) - 1, Math.max(ca, cb), 'tunnel wall');
@@ -427,17 +428,15 @@ export function createFreeways({ scene }) {
           if (!n || n.cov) continue;
           const top = Math.max(s.t + 1.2, ceilingAt(s) + 1.2), ce = ceilingAt(s), oo = o + 2.5;
           const P = (off, y) => [s.x + s.nx * off, y, s.z + s.nz * off];
-          const face = sign > 0 ? (p, q, r, t) => L.quad2(p, q, r, t, C.portal) : (p, q, r, t) => L.quad2(p, q, r, t, C.portal);
+          const face = (p, q, r, t) => L.quad2(p, q, r, t, C.portal);
           face(P(-oo, ce), P(oo, ce), P(oo, top), P(-oo, top));
           // solid above the opening: something on the ground over the tunnel can't drive off the headwall into the cutting
           obb(s.x - s.nx * oo, s.z - s.nz * oo, s.x + s.nx * oo, s.z + s.nz * oo, 1.0, ce + 0.2, top + 2, 'portal');
           face(P(-oo, s.y - 0.5), P(-o, s.y - 0.5), P(-o, ce), P(-oo, ce));
           face(P(o, s.y - 0.5), P(oo, s.y - 0.5), P(oo, ce), P(o, ce));
-          // a dark lintel band and the name plate's strip
-          const P2 = (off, y) => [s.x + s.nx * off + s.ux * sign * 0.05, y, s.z + s.nz * off + s.uz * sign * 0.05];
-          L.quad2(P2(-o, ce), P2(o, ce), P2(o, ce + 0.6), P2(-o, ce + 0.6), C.concreteDark);
-          G.quad2(P2(-3, ce + 1.0), P2(3, ce + 1.0), P2(3, ce + 1.5), P2(-3, ce + 1.5), [0.1, 0.35, 0.2]);
+          portal(L, s, sign, ce, s.hw + 0.5, top, signs, w); // (its concrete frame, name and height bar)
         }
+        if (mouths.length) for (let v = g0; v < G.count; v++) { let d = 45; for (const m of mouths) d = Math.min(d, Math.abs(G.f[v * 4 + 1] - m)); if (d < 45) { const k = 1 + 0.5 * (1 - d / 45) ** 2; for (let q = 0; q < 3; q++) G.c[v * 3 + q] *= k; } }
         continue;
       }
 
@@ -539,6 +538,13 @@ export function createFreeways({ scene }) {
     }
   }
 
+  for (const w of ways) if (w.S.some((s) => s.cov)) {
+    const S = w.S, n = S.length - 1, segL = (i) => Math.hypot(S[i + 1].x - S[i].x, S[i + 1].z - S[i].z) || 1;
+    tunnelFittings(w, { cum: w.cum, ceilingAt, signs,
+      buffer: (i) => { const j = Math.min(i, n - 1), a = S[j], b = S[j + 1], B = cellOf((a.x + b.x) / 2, (a.z + b.z) / 2).glow; B.ctx = { a, b, ux: (b.x - a.x) / segL(j), uz: (b.z - a.z) / segL(j), L: segL(j), nl: w.nl, da: (w.phase || 0) + w.cum[j], ldA: 600, ldB: 600, lampA: 0, lampB: 0 }; return B; },
+      open: (i, sd) => surfaceAt(S[i].x + S[i].nx * sd * (S[i].hw + 0.6), S[i].z + S[i].nz * sd * (S[i].hw + 0.6), S[i].y, w.wi) === null });
+  }
+  rampSigns({ ways, surfaceAt, terrainHeight, signs, cellOf, colliders, deckBetween });
   for (const c of cells.values()) c.lit.ctx = c.glow.ctx = null;
 
   // A way's end that meets another way at an angle (a ramp leaving or joining, a split): a half-disc of deck beyond the
@@ -673,6 +679,7 @@ export function createFreeways({ scene }) {
     group.add(m);
     triangles += signPos.length / 9;
   }
+  { const m = signs.mesh(); m.receiveShadow = true; group.add(m); triangles += signs.triangles; }
   scene.add(group);
 
   // --- Ambient traffic lanes along the long chains -----------------------------------------------------------------------

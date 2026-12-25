@@ -56,12 +56,34 @@ const laneLines = Fn(([fw, ln]) => {
 });
 const PAINT = vec3(0.9, 0.885, 0.84);
 
-/** The tunnels' inside: unlit, its light baked into the vertex colours, with the floor's lane lines */
+/** The tunnels' inside: unlit. The floor's lane lines, the walls' panel joints and the ceiling lights with their pools are
+ *  painted from `fw` and `lines` (their codes: js/freeway-furniture.js) */
 export function createTunnelMaterial() {
   const m = new THREE.MeshBasicNodeMaterial({ vertexColors: true });
   m.name = 'FreewayGlow';
-  // (three multiplies colorNode by the vertex colour: the paint is given as a ratio to the floor's)
-  m.colorNode = vec4(mix(vec3(1), vec3(0.6, 0.6, 0.56).div(max(vertexColor().rgb, vec3(0.01))), laneLines(attribute('fw', 'vec4'), attribute('lines', 'vec2'))), 1);
+  // (three multiplies colorNode by the vertex colour: everything here is a ratio to it)
+  m.colorNode = Fn(() => {
+    const fw = attribute('fw', 'vec4'), ln = attribute('lines', 'vec2'), al = fw.y, h = fw.z;
+    // the ceiling lights: 2.6 m long, every 8 m, two rows; `pool` is their light along the tunnel, evened out far away
+    const py = max(fwidth(al), 0.001), p = fract(al.div(8.0)), far = smoothstep(2.0, 7.0, py);
+    const pool = mix(float(0.5).add(sin(p.mul(6.2832).add(0.31)).mul(0.5)), 0.5, far);
+    const line = (d, w, px) => clamp(float(w).add(px.mul(0.5)).sub(abs(d)).div(px), 0, 1).mul(min(float(1), float(w).mul(2).div(px)));
+    const isFloor = step(0.5, ln.x), isWall = step(-1.5, ln.x).mul(step(ln.x, -0.5)), isCeil = step(-2.5, ln.x).mul(step(ln.x, -1.5)), isPlain = step(ln.x, -2.5);
+    const floorC = mix(vec3(1), vec3(0.6, 0.6, 0.56).div(max(vertexColor().rgb, vec3(0.01))), laneLines(fw, ln)).mul(pool.mul(0.75).add(0.7));
+    // enamel panels: 3 m wide, a rail half way up, the lights' sheen towards the top
+    const ph = max(fwidth(h), 0.001);
+    const joint = max(line(fract(al.div(3.0)).sub(0.5).mul(3.0), 0.022, py), line(h.sub(2.4), 0.018, ph));
+    const wallC = vec3(pool.mul(smoothstep(0.4, 3.6, h)).mul(0.42).add(0.66).add(smoothstep(1.0, 3.8, h).mul(0.1))).mul(float(1).sub(joint.mul(0.55)));
+    // a light: its tube, and its glow on the ceiling round it
+    const row = abs(abs(fw.x).sub(2.3)), px = max(fwidth(fw.x), 0.001);
+    const run = clamp(float(1.3).add(py.mul(0.5)).sub(abs(p.sub(0.2)).mul(8.0)).div(py), 0, 1);
+    const tube = clamp(float(0.17).add(px.mul(0.5)).sub(row).div(px), 0, 1).mul(mix(run, 0.33, far));
+    const halo = exp(row.mul(row).mul(-2.2)).mul(pool);
+    const ceilC = mix(vec3(0.75).add(halo.mul(1.5)), vec3(6.6, 6.5, 6.1), tube);
+    const plainC = vec3(pool.mul(0.4).add(0.72));
+    const other = float(1).sub(isFloor).sub(isWall).sub(isCeil).sub(isPlain);
+    return vec4(floorC.mul(isFloor).add(wallC.mul(isWall)).add(ceilC.mul(isCeil)).add(plainC.mul(isPlain)).add(vec3(other)), 1);
+  })();
   return m;
 }
 
