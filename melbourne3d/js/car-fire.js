@@ -1,10 +1,12 @@
-// Car fire effects, all pooled (nothing is allocated per frame): soft dark smoke sprites, additive flame sprites, an explosion burst
-// (expanding fireball sprites yellow -> orange -> dark, a flash light, thrown debris, black smoke that lingers ~3 s), a flickering fire
+// Car fire effects, all pooled (nothing is allocated per frame): additive flame sprites, an explosion burst
+// (expanding fireball sprites yellow -> orange -> dark, a flash light; its smoke, sparks and flying bits are js/blast-fx.js), a flickering fire
 // light, and the charred hulks a destroyed car leaves. Used by js/gameplay.js (car health) and explode() (rockets and car blasts).
 // The two lights exist from the start at intensity 0 (adding a light later would recompile the scene's shaders).
 import * as THREE from 'three/webgpu';
 import { texture, uniform, uv, vec2, vec4, float, floor, fract, mix, mod, min as tmin } from 'three/tsl';
 import { QUALITY } from './quality.js';
+import { createBlastFx } from './blast-fx.js';
+import { charMaterial, blowWheels, isBody } from './car-wreck.js';
 
 // Baked Effekseer flipbooks (tools/melbourne/bake-effekseer.cjs; assets/fx/*.webp + .json, premultiplied RGBA, 30 fps). The game never runs the
 // Effekseer runtime: a pooled billboard samples two neighbouring atlas frames (cross-faded) from a per-sprite frame uniform, so it works on
@@ -27,7 +29,7 @@ function flipSprites(tex, def, n) {
   });
 }
 
-const SMOKE_N = 90, FLAME_N = 48, BALL_N = 16, DEBRIS_N = 18, HULK_LIFE = 60;
+const FLAME_N = 12, BALL_N = 8;
 
 function gradientTex(stops, noise = 0) {
   const S = 64, c = document.createElement('canvas');
@@ -49,7 +51,7 @@ function gradientTex(stops, noise = 0) {
   return t;
 }
 
-export function createCarFire({ scene }) {
+export function createCarFire({ scene, camera, ground }) {
   const loader = new THREE.TextureLoader();
   const loadFx = (name, cb) => { const t = loader.load(new URL(`../assets/fx/${name}.webp`, import.meta.url).href, cb); t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; return t; };
   let fxLoaded = 0, fxReady = false;
@@ -69,26 +71,17 @@ export function createCarFire({ scene }) {
     scene.add(s);
     return s;
   });
-  const smoke = mkSprites(smokeTex, SMOKE_N, false, 0x222222), flames = mkSprites(flameTex, FLAME_N, true, 0xffffff), balls = mkSprites(ballTex, BALL_N, true, 0xfff2b0);
-  let sn = 0, fn = 0, bn = 0, dn = 0;
+  // smoke, sparks, flying doors and wheels, the shock ring and the scorch marks: js/blast-fx.js, one draw call for each kind
+  const fx = createBlastFx({ scene, smokeTex, camera, ground });
+  const flames = mkSprites(flameTex, FLAME_N, true, 0xffffff), balls = mkSprites(ballTex, BALL_N, true, 0xfff2b0);
+  let fn = 0, bn = 0;
   const fireLight = new THREE.PointLight(0xff7a2a, 0, 16, 1.6), flashLight = new THREE.PointLight(0xffc070, 0, 46, 1.4);
   scene.add(fireLight, flashLight);
   let fireOn = 0, flashT = 0, flashPeak = 0, fireK = 0;
-  const charMat = new THREE.MeshStandardNodeMaterial({ color: 0x0d0d0e, roughness: 0.95, metalness: 0.1 });
-  const debrisMat = new THREE.MeshStandardNodeMaterial({ color: 0x1a1a1c, roughness: 0.8, metalness: 0.4 });
-  const debrisGeo = new THREE.BoxGeometry(1, 1, 1);
-  const debris = Array.from({ length: DEBRIS_N }, () => { const m = new THREE.Mesh(debrisGeo, debrisMat); m.visible = false; m.userData = { t: 0, vx: 0, vy: 0, vz: 0, wx: 0, wz: 0 }; scene.add(m); return m; });
-  const hulks = []; // { root, t }
+  const charMat = charMaterial();
+  const hulks = []; // { root } (js/car-wreck.js throws them and takes them away)
   const rnd = (a, b) => a + Math.random() * (b - a);
 
-  /** One smoke puff. dark: 0 (grey) .. 1 (black); life s */
-  function puff(x, y, z, big = 1, dark = 0.5, life = 1.8) {
-    const s = smoke[sn++ % SMOKE_N], u = s.userData;
-    s.position.set(x + rnd(-0.3, 0.3), y, z + rnd(-0.3, 0.3));
-    u.t = u.life = life * rnd(0.8, 1.2); u.big = big; u.vy = rnd(1.2, 2.2); u.vx = rnd(0.2, 0.9); u.delay = 0; u.rot = rnd(-1, 1);
-    s.material.color.setScalar(0.12 + 0.35 * (1 - dark)); s.material.opacity = 0; s.material.rotation = rnd(0, 6.28);
-    s.visible = true;
-  }
   /** One flame tongue (bright, additive, rising and flickering) */
   function flame(x, y, z, size = 1.4) {
     if (fxReady) { // a baked Effekseer fire billboard (loops, cross-faded frames)
@@ -110,7 +103,7 @@ export function createCarFire({ scene }) {
     fireOn = 1; fireLight.position.set(x, y + 1.2, z);
   }
   /** An explosion of radius r: fireball burst, flash, debris, lingering black smoke */
-  function burst(x, y, z, r = 8) {
+  function burst(x, y, z, r = 8, paint = null) {
     const k = Math.max(0.6, r / 8);
     if (fxReady) { // the baked Effekseer fireball: one big billboard plus two smaller, flipped and delayed ones round it
       for (let i = 0; i < Math.min(3, expSprites.length); i++) {
@@ -126,37 +119,26 @@ export function createCarFire({ scene }) {
       u.t = u.life = rnd(0.55, 0.95); u.big = rnd(3.5, 6.5) * k; u.vy = rnd(0.8, 2.6); u.vx = 0; u.delay = i * 0.04; u.rot = 0;
       s.material.opacity = 0; s.material.rotation = rnd(0, 6.28); s.visible = true;
     }
-    for (let i = 0; i < 12; i++) puff(x + rnd(-1.5, 1.5) * k, y + rnd(0.5, 2.5) * k, z + rnd(-1.5, 1.5) * k, rnd(1.6, 3.2) * k, 1, 3.0);
     if (!fxReady) for (let i = 0; i < 6; i++) { const f = flames[fn++ % FLAME_N], u = f.userData; f.position.set(x + rnd(-1.5, 1.5), y + rnd(0, 1), z + rnd(-1.5, 1.5)); u.t = u.life = rnd(0.5, 0.9); u.big = rnd(2, 3.5) * k; u.vy = rnd(2, 4); u.vx = 0; u.delay = 0; u.rot = 0; f.material.opacity = 0; f.visible = true; }
-    for (let i = 0; i < 7; i++) {
-      const m = debris[dn++ % DEBRIS_N], u = m.userData, a = Math.random() * 6.28, sp = rnd(5, 11) * Math.sqrt(k);
-      m.position.set(x, y + 0.3, z); m.scale.set(rnd(0.15, 0.5), rnd(0.08, 0.25), rnd(0.2, 0.6));
-      u.t = rnd(1.4, 2.2); u.vx = Math.cos(a) * sp; u.vz = Math.sin(a) * sp; u.vy = rnd(5, 11); u.wx = rnd(-8, 8); u.wz = rnd(-8, 8);
-      m.visible = true;
-    }
-    flashT = 0.5; flashPeak = 90 * k; flashLight.position.set(x, y + 1.5, z);
+    fx.burst(x, y, z, k, paint);
+    flashT = 0.5; flashPeak = 150 * k; flashLight.position.set(x, y + 1.5, z);
   }
-  /** A charred copy of `root` where it stands (shared geometry, one dark material), removed after 60 s */
-  function hulk(root, life = HULK_LIFE) {
+  /** A charred copy of `root` where it stands (shared geometry, one dark material), until dropHulk */
+  function hulk(root) {
     const h = root.clone(true);
-    h.traverse((o) => { if (o.isMesh) { o.material = charMat; o.castShadow = true; } if (o.isSprite || o.isLight) o.visible = false; });
+    h.traverse((o) => { if (o.isMesh) { if (!isBody(o)) o.visible = false; else { o.material = charMat; o.castShadow = true; } } if (o.isSprite || o.isLight) o.visible = false; });
+    h.rotation.order = 'YXZ'; blowWheels(h);
     h.visible = true;
     scene.add(h);
     h.updateMatrixWorld(true);
-    hulks.push({ root: h, t: life });
+    hulks.push({ root: h });
     return h;
   }
+  function dropHulk(root) { const i = hulks.findIndex((h) => h.root === root); if (i >= 0) hulks.splice(i, 1); scene.remove(root); }
   const C0 = new THREE.Color(0xfff2b0), C1 = new THREE.Color(0xff7a1a), C2 = new THREE.Color(0x3a1004);
   function update(dt) {
     const time = performance.now() * 0.001;
-    for (const s of smoke) if (s.visible) {
-      const u = s.userData; u.t -= dt;
-      if (u.t <= 0) { s.visible = false; continue; }
-      const k = 1 - u.t / u.life;
-      s.position.y += dt * u.vy * (1 - 0.5 * k); s.position.x += dt * u.vx;
-      s.scale.setScalar((0.9 + k * 2.4) * u.big);
-      s.material.opacity = Math.min(1, k * 8) * (1 - k) * 0.7;
-    }
+    fx.update(dt);
     for (const s of flames) if (s.visible) {
       const u = s.userData; u.t -= dt;
       if (u.t <= 0) { s.visible = false; continue; }
@@ -197,22 +179,11 @@ export function createCarFire({ scene }) {
       s.material.opacity = Math.min(1, k * 12) * (1 - k);
       if (k < 0.35) s.material.color.copy(C0).lerp(C1, k / 0.35); else s.material.color.copy(C1).lerp(C2, (k - 0.35) / 0.65);
     }
-    for (const m of debris) if (m.visible) {
-      const u = m.userData; u.t -= dt;
-      if (u.t <= 0) { m.visible = false; continue; }
-      u.vy -= 22 * dt;
-      m.position.x += u.vx * dt; m.position.y += u.vy * dt; m.position.z += u.vz * dt;
-      m.rotation.x += u.wx * dt; m.rotation.z += u.wz * dt;
-    }
     // the fire's light flickers while a car burns; the flash is a short bright decay
     fireK += ((fireOn ? 1 : 0) - fireK) * Math.min(1, dt * 6);
     fireLight.intensity = fireK * (28 + 14 * Math.sin(time * 31) + 8 * Math.sin(time * 17.3));
     flashT = Math.max(0, flashT - dt);
     flashLight.intensity = flashPeak * (flashT / 0.5) ** 2;
-    for (let i = hulks.length - 1; i >= 0; i--) {
-      hulks[i].t -= dt;
-      if (hulks[i].t <= 0) { scene.remove(hulks[i].root); hulks.splice(i, 1); }
-    }
   }
-  return { puff, flame, burst, setFire, hulk, update, charMat, get hulks() { return hulks; }, flamePositions: () => flames.concat(flipFlames).filter((m) => m.visible).slice(0, 3).map((m) => [+m.position.x.toFixed(1), +m.position.y.toFixed(1), +m.position.z.toFixed(1)]), get smokeLive() { return smoke.filter((m) => m.visible).length; }, get flameLive() { return flames.concat(flipFlames).filter((m) => m.visible).length; }, get fxReady() { return fxReady; }, get explosionLive() { return expSprites.filter((m) => m.visible).length; } };
+  return { puff: fx.puff, flame, burst, setFire, hulk, dropHulk, fx, update, charMat, get hulks() { return hulks; }, flamePositions: () => flames.concat(flipFlames).filter((m) => m.visible).slice(0, 3).map((m) => [+m.position.x.toFixed(1), +m.position.y.toFixed(1), +m.position.z.toFixed(1)]), get smokeLive() { return fx.smokeLive; }, get flameLive() { return flames.concat(flipFlames).filter((m) => m.visible).length; }, get fxReady() { return fxReady; }, get explosionLive() { return expSprites.filter((m) => m.visible).length; } };
 }

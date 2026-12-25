@@ -25,6 +25,7 @@ import {
 } from './cars.js';
 import { wireRamps } from './freeway-merge.js';
 import { createCarCabins } from './car-cabins.js';
+import { charMaterial, blowWheels, putWheelsBack, isBody } from './car-wreck.js';
 import { EO_TRAFFIC, EO_CIVILIAN_MIX, EO_EMERGENCY_MIX, eoSize } from './eo-cars.js';
 import {
   BUS_SPEC,
@@ -1817,6 +1818,7 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
     v.wreck = 0; v.wreckT = 0;
     // a car back in the traffic is whole again (js/gameplay.js car health: a burnt-out hulk is blackened and hidden from the sp model)
     v.carGen = (v.carGen || 0) + 1;
+    v.blast = null;
     if (v.burnt) { v.burnt = false; if (v.paint0) { v.paint = v.paint0; v.paint0 = null; } }
     v.dl = v.dlv = 0;
     v.evade = v.alarm = v.panicUntil = v.panicAcc = 0;
@@ -2041,21 +2043,23 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
     v.gy = (own ? v.y : terrainHeight(v.x, v.z)) + (v.air || 0); // (air, tumble: a kicked car, js/kangaroo-player.js)
     const sx = Math.sin(rotY) * length * 0.5, sz = Math.cos(rotY) * length * 0.5;
     v.slope = v.driven ? 0 : -Math.atan2(terrainHeight(v.x + sx, v.z + sz) - terrainHeight(v.x - sx, v.z - sz), length);
-    if (!own && !v.driven) v.gy = (terrainHeight(v.x + sx, v.z + sz) + terrainHeight(v.x - sx, v.z - sz)) / 2;
+    if (!own && !v.driven) v.gy = (terrainHeight(v.x + sx, v.z + sz) + terrainHeight(v.x - sx, v.z - sz)) / 2 + (v.air || 0);
   }
 
   // a burnt-out car: the whole model in matt char, glass, lamps, rims and all (and back again when it is recycled)
-  const charMat = new THREE.MeshStandardNodeMaterial({ color: 0x15110e, roughness: 0.97, metalness: 0.05 });
+  const charMat = charMaterial();
   function char(sp, on) {
     sp.charred = on;
-    sp.root.traverse((o) => { if (!o.isMesh) return; if (on) { o.userData.mat0 = o.material; o.material = charMat; } else if (o.userData.mat0) o.material = o.userData.mat0; });
+    sp.root.traverse((o) => { if (!isBody(o)) return; if (on) { o.userData.mat0 = o.material; o.material = charMat; } else if (o.userData.mat0) o.material = o.userData.mat0; });
+    if (on) blowWheels(sp.root); else putWheelsBack(sp.root);
   }
   // (the cars drawn as instances can't change material one by one: burnt out, one is shown as a charred copy of a model that can)
   function burntShell() {
     const from = cars.find((c) => c.sp && !/bus|truck/i.test(c.spKind || ''));
     if (!from) return null;
     const root = from.sp.root.clone(true);
-    root.traverse((o) => { if (o.isMesh) o.material = charMat; });
+    root.traverse((o) => { if (isBody(o)) o.material = charMat; });
+    putWheelsBack(root); blowWheels(root);
     root.rotation.order = 'YXZ';
     group.add(root);
     return { root };
@@ -2094,6 +2098,7 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
     if (glb) {
       glb.position.set(c.x, c.gy, c.z);
       glb.rotation.set(c.pitch + c.slope, rotY, c.roll + (c.tumble || 0), 'YXZ');
+      if (c.blast) c.blast.pose(glb); // (blown up: js/car-wreck.js)
       const w = c.sp ? c.sp.wheels : {};
       for (const k of ['wheel-front-left', 'wheel-front-right']) if (w[k]) { w[k].rotation.x = c.wheelSpin; w[k].rotation.y = c.steer || 0; }
       for (const k of ['wheel-back-left', 'wheel-back-right']) if (w[k]) w[k].rotation.x = c.wheelSpin;
@@ -2103,6 +2108,7 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
     dummy.position.set(c.x, c.gy, c.z);
     dummy.rotation.set(c.pitch + c.slope, rotY, c.roll + (c.tumble || 0), 'YXZ');
     dummy.scale.set(1, 1, 1);
+    if (c.blast) c.blast.pose(dummy);
     dummy.updateMatrix();
     bodyInst.setMatrixAt(slot, dummy.matrix);
     // near the camera: windows to look through, a cabin and the people in it (js/car-cabins.js); nobody in a parked car
@@ -2157,7 +2163,7 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
     const dxCam = c.x - camX;
     const dzCam = c.z - camZ;
     const distSq = dxCam * dxCam + dzCam * dzCam + camY * camY;
-    if (seen && distSq < MAX_LIGHT_DIST_SQ) {
+    if (seen && !c.burnt && distSq < MAX_LIGHT_DIST_SQ) {
       const d = Math.sqrt(distSq);
       const forwardDot = dxCam * camFwdX + dzCam * camFwdZ;
       const effDist = d + Math.max(0, 5.0 - forwardDot) * 3.2;
@@ -2171,7 +2177,7 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
       }
     }
 
-    if (near && (!glb || c.sp?.wheelSizes)) {
+    if (near && (!glb || c.sp?.wheelSizes) && !c.blast) { // (a wreck's wheels came off with the blast)
       const wi = wheelCars * 2;
       const ws = carWheelStyles.array;
       if (ws[wi] !== c.style || ws[wi + 1] !== c.style) {
@@ -2576,6 +2582,14 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
     buses,
     peds: pedestrianSystem.peds,
     killPed: pedestrianSystem.kill,
+    floorPed: pedestrianSystem.floorPed,
+    /** Car v is burnt out: blackened, off the road. Returns the model it is drawn as (null: a plain instanced body) */
+    burnCar(v) {
+      v.burnt = true; v.paint0 ||= v.paint; v.paint = [0.015, 0.015, 0.016];
+      v.edge = v.move = v.conn = v.trail = v.commit = null; v.driven = v.loose = v.hasDriver = false; v.parked = true; v.speed = v.acc = 0; v.blink = 0;
+      if (v.sp) { if (!v.sp.charred) char(v.sp, true); } else if (!v.hulk) v.hulk = burntShell();
+      return (v.sp || v.hulk)?.root || null;
+    },
     scarePeds: pedestrianSystem.scare,
     setPedSpawnListener: pedestrianSystem.setSpawnListener,
     pedClock: () => pedestrianSystem.clock,
