@@ -644,6 +644,8 @@ body.hud-minimized .icon-show {
   color: var(--text-3);
 }
 
+/* the slow-game note (js/main.js) keeps out of cut scenes, choices and the end card */
+body.cinematic #potato-hint, body.cutscene #potato-hint, body:has(.gm-choice:not([hidden])) #potato-hint, body:has(.gm-end) #potato-hint { display: none !important; }
 .job-progress { padding: 0 10px 6px; }
 .job-clues { margin: 0 10px 8px; padding: 6px 8px; border-left: 3px solid #ffcf6e; background: rgba(255, 207, 110, 0.08); font-size: 11.5px; line-height: 1.35; white-space: normal; }
 .job-clues[hidden] { display: none; }

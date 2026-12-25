@@ -5,14 +5,14 @@
 // `weather` on a job (the sky for as long as it lasts) and `ending` (the end card when it is passed).
 
 export const FINALE_PLACES = {
-  C_TRAM: { x: -242, z: -221, label: 'Bourke St Mall tram stop' },
+  C_TRAM: { x: -228, z: -233, label: 'Bourke St Mall tram stop' },
   C_DOCK: { x: -1796, z: 19, label: 'Harbour Esplanade at Collins St, by the water' },
   C_DOCK_CAR: { x: -1786, z: 45, label: 'Harbour Esplanade' },
   C_DROP: { x: -938, z: -221, label: 'King St at Bourke St' },
-  C_SHRINE_WALK: { x: 25, z: 1690, label: 'The Shrine forecourt' },
-  C_SHRINE_STEPS: { x: 25, z: 1731, label: 'The Shrine steps' },
-  C_SHRINE_DAVO: { x: 25, z: 1733.8, label: 'The Shrine steps' },
-  C_SHRINE_CAR: { x: 52, z: 1700, label: 'Beside the forecourt' }
+  C_SHRINE_WALK: { x: -8, z: 1660, label: 'The Shrine forecourt' },
+  C_SHRINE_STEPS: { x: -9.8, z: 1692, label: 'The Shrine steps' },
+  C_SHRINE_DAVO: { x: -8, z: 1692, label: 'The Shrine steps' },
+  C_SHRINE_CAR: { x: 17, z: 1672, label: 'Beside the forecourt' }
 };
 
 export const FINALE_CHOICE_INFO = {
@@ -128,10 +128,10 @@ export const FINALE_JOBS = [
   {
     id: 'C3', act: 'Act III', name: 'The Ferryman', giver: 'Davo', crew: 'The Crossing', start: { place: 'C_SHRINE_WALK' }, giverAt: { place: 'C_SHRINE_DAVO' }, reward: 20000,
     call: ['Davo', "It's me. The Shrine. I'll be on the steps. Come by yourself, mate. You'll want to."],
-    begin: { card: ['FIRST LIGHT', 'Shrine of Remembrance'] }, weather: 'dawn', ending: true,
+    begin: { card: ['FIRST LIGHT', 'Shrine of Remembrance'] }, weather: 'first-light', ending: true,
     steps: [
       { text: 'Walk up the forecourt to the steps.', at: { place: 'C_SHRINE_STEPS' }, r: 3.5, foot: true, actors: davoOnSteps() },
-      { text: 'Davo.', talk: { who: 'Davo', at: { place: 'C_SHRINE_DAVO' }, lines: [
+      { text: 'Davo.', talk: { who: 'Davo', at: { place: 'C_SHRINE_DAVO' }, frame: true, lines: [
         ['Davo', "Twenty-two years I've practised this. It was shorter sober.", 'talk_nervous'],
         ['You', 'You were carrying the book.', 'listen'],
         ['Davo', 'A page here, a page there. I owed a bloke. Then I owed a worse bloke. Then I owed Marsh.', 'talk_nervous'],

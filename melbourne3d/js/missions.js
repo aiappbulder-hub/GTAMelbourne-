@@ -726,6 +726,16 @@ body.cutscene .gm-pointer, body.cutscene .intro-skip, body.cutscene .gm-big { di
 .gm-choice button strong { display: block; font-weight: 700; }
 .gm-choice button small { display: block; margin-top: 3px; font: 500 13px/1.35 Inter, system-ui, sans-serif; color: #c9d0db; }
 .gm-choice .gm-hint { margin-top: 10px; font-size: 12.5px; color: #ffcf6e; text-align: center; }
+@media (max-height: 430px) {
+  body .gm-choice, body.choosing .gm-choice { top: 6px; bottom: auto; transform: none; left: auto; right: 8px; width: min(430px, 54vw); max-height: calc(100vh - 12px); max-height: calc(100dvh - 12px); z-index: 121; padding: 8px 10px; }
+  .gm-choice b { font-size: 11px; margin-bottom: 0; }
+  .gm-choice .gm-ask { font-size: 13.5px; line-height: 1.25; }
+  .gm-choice .gm-said, .gm-choice .gm-hint { display: none; }
+  .gm-choice button { margin-top: 5px; padding: 5px 8px; min-height: 40px; gap: 8px; }
+  .gm-choice button strong { font-size: 13px; line-height: 1.2; }
+  .gm-choice button small { margin-top: 1px; font-size: 11px; line-height: 1.2; }
+  .gm-choice button i { width: 22px; height: 22px; line-height: 22px; }
+}
 .gm-chosen { position: fixed; left: 50%; bottom: 120px; transform: translateX(-50%); width: min(560px, 92vw); z-index: 33; padding: 10px 14px; border-radius: 12px;
   background: rgba(8, 10, 14, 0.92); border: 1px solid rgba(142, 224, 122, .6); color: #fff; font: 500 13.5px/1.4 Inter, system-ui, sans-serif; pointer-events: none; }
 .gm-chosen[hidden] { display: none; }
@@ -1392,7 +1402,14 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     cut = { lines, k: 0, done, giver: null, scene: !opts && !!mission?.def?.scene, step: !!opts, who: opts?.who ?? mission?.def?.giver, spots: {} };
     cut.film = cut.scene && mission.def.scene === 'westgate';
     const def = mission?.def;
-    if (def && cast && !cut.scene) {
+    if (opts?.frame && cast) { // (a set shot: the player stands on the west of them, the camera north of both, looking south)
+      const q = spotOf(opts.at), gy = (x, z) => controllerManager.getGroundHeight(x, z, 'person');
+      cut.giver = { x: q.x, y: gy(q.x, q.z), z: q.z };
+      cut.frame = true;
+      const person = controllerManager.entities.person;
+      person.position.set(q.x - 1.8, gy(q.x - 1.8, q.z), q.z);
+      person.heading = Math.PI / 2; person.speed = 0;
+    } else if (def && cast && !cut.scene) {
       let at = giverSpot(def);
       if (opts?.at) { let off = [1.6, 1.0];
         if (opts.at === 'roo' && roo) { // (well clear of him, on the player's side: he fills the picture)
@@ -1475,6 +1492,18 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     const me = controllerManager.getActiveEntity().position;
     const onFoot = controllerManager.activeMode === 'person';
     const [who] = cut.lines[cut.k];
+    if (cut.frame) { // over the listener's shoulder from the north, tipped up a little for what is behind
+      const g = cut.giver, to = who === 'You' ? me : g, from = who === 'You' ? g : me, cam = cameraSystem.camera;
+      if (cut.cutTo !== cut.k) { cut.cutTo = cut.k; cut.t0 = cut.lineT || 0; }
+      const back = 2.7 + Math.min(0.25, (cut.lineT || 0) * 0.03); // (a slow pull back)
+      const mid = (me.x + g.x) / 2;
+      // (Davo's lines over your shoulder; yours as the two of you, so that the Shrine stays behind)
+      if (who === 'You') { _eye.set(mid + 0.25, g.y + 1.5, g.z - back - 0.5); _look.set(mid, g.y + 1.35, g.z); }
+      else { _eye.set(from.x + (from.x - to.x) * 0.3, g.y + 1.5, from.z - back); _look.set(to.x * 0.7 + from.x * 0.3, g.y + 1.35, to.z); }
+      cameraSystem.currentPos.copy(_eye); cameraSystem.currentLookAt.copy(_look);
+      cam.position.copy(_eye); cam.lookAt(_look); cam.updateMatrixWorld();
+      return true;
+    }
     const g = cut.spots[who] || cut.giver; // whoever is speaking (the giver, or one of the others)
     const youSpeak = who === 'You';
     // from the listener's side, past their shoulder, looking at the speaker's face; the other shoulder, side on or close up when a car
@@ -1509,7 +1538,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
   function choiceCamera(dt) {
     controllerManager.resetInput();
     const me = controllerManager.getActiveEntity().position, g = held.giver, cam = cameraSystem.camera;
-    held.shot ||= staging.eye(me, g);
+    held.shot ||= held.frame ? { x: g.x - 1.4, z: g.z - 3 } : staging.eye(me, g);
     const head = (g.y ?? 0) + 1.55, tan = Math.tan((cam.fov * Math.PI) / 360);
     const box = elChoice.getBoundingClientRect(), sideOn = box.left > innerWidth * 0.4; // (a wide screen: the panel stands on the right, the people on the left)
     const free = sideOn ? 1 : Math.max(0.16, Math.min(1, box.top / Math.max(1, innerHeight))); // how much of the picture is over the panel
@@ -1623,7 +1652,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     startMarker.visible = false;
     const m = mission;
     const sky = window.__city?.weather;
-    if (def.weather && sky) { skyWas = sky.mode; sky.set(def.weather, { persist: false }); }
+    if (def.weather && sky) { skyWas = sky.mode; sky.set(def.weather, { persist: false, instant: true }); }
     const back = def.steps.findLastIndex((s, k) => s.retry && k <= (resume[i] ?? -1) && flagsMatch(s.when));
     if (back >= 0) { delete resume[i]; return goTo(m, def.steps[back].retry, [def.name, 'Picking up where you were'], () => { m.si = back - 1; nextStep(); }); }
     const open = () => {
@@ -1984,9 +2013,16 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     if (skipSure > 0) { skipSure -= dt; if (skipSure <= 0) skipSure = 0; }
     paintSkipJob();
     if (cut) cut.lineT = (cut.lineT || 0) + dt;
+    const scene3 = mission?.def.act === 'Act III' && (cut || held); // (nobody wanders through the last three jobs' scenes)
+    if (scene3?.giver) for (const q of traffic?.peds || []) if (q.placed && !q.dead && Math.hypot(q.x - scene3.giver.x, q.z - scene3.giver.z) < 9) q.placed = false;
     if (cut && cut.auto > 0) { cut.auto -= dt; if (cut.auto <= 0) advanceCut(); }
     if (bigT > 0) { bigT -= dt; if (bigT <= 0) elBig.style.opacity = '0'; }
     if (subT > 0) { subT -= dt; if (subT <= 0) elSub.textContent = ''; }
+    { // a short screen (a phone on its side): the spoken line goes under the job's box, not over it
+      const box = innerHeight <= 520 && elSub.textContent && elObjective.textContent ? elObjective.getBoundingClientRect() : null;
+      const top = box?.height ? `${Math.round(box.bottom) + 6}px` : '';
+      if (elSub.style.top !== top) { elSub.style.top = top; elSub.style.bottom = top ? 'auto' : ''; }
+    }
     // markers pulse
     const pulse = 0.45 + Math.sin(elapsed * 3) * 0.12;
     startMarker.children[0].material.opacity = pulse;
@@ -2124,7 +2160,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     // story actors and watchers for this step
     const acts = [];
     for (const a of s.actors || []) {
-      if (held && held.spots[a.who]) continue; // (standing where the talk left him)
+      if (held && (held.spots[a.who] || held.who === a.who)) continue; // (standing where the talk left him)
       if ((a.who === 'Davo' || a.near === 'player') && driving()) continue; // in the car with you
       let pose;
       if (a.near === 'player') {
