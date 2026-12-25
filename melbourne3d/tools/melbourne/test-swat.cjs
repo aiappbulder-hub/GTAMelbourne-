@@ -65,6 +65,11 @@ const t0 = Date.now(), log = (...a) => console.log(`[${((Date.now() - t0) / 1000
       cm.placePerson(x, cm.getGroundHeight(x, z, 'person'), z, g.heading + Math.PI);
     });
     await lookAt('team'); await p.waitForTimeout(1200); await lookAt('team'); await p.waitForTimeout(500); await shot('swat-close');
+    if (OUT) { // a long lens on the same view, for the kit
+      await ev(() => { const c = __city.cameraSystem.camera; window.__fov = c.fov; window.__zoom = setInterval(() => { c.fov = 17; c.updateProjectionMatrix(); }, 5); });
+      await p.waitForTimeout(900); await lookAt('team'); await p.waitForTimeout(900); await shot('swat-zoom');
+      await ev(() => { clearInterval(__zoom); const c = __city.cameraSystem.camera; c.fov = __fov; c.updateProjectionMatrix(); });
+    }
     await ev(() => { clearInterval(__keep); __city.wanted.reset(); });
     await p.waitForTimeout(3000);
     const c = await ev(() => ({ team: __city.swat.team.length, inFight: __city.gameplay.combat.list.filter((g) => g.swat).length, ropes: __city.swat.debug().ropes, hover: !!__city.policeHeli.hover }));
