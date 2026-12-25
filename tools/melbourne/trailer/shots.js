@@ -106,19 +106,21 @@ window.SHOTS = {
       await mustang(a.x, a.z, 0); C.teleportTo(a.x, a.z, 0); },
     tick: (t, S) => { let d = t * 45, i = S.i; const W = S.W; while (i < W.length - 2 && d > Math.hypot(W[i + 1].x - W[i].x, W[i + 1].z - W[i].z)) { d -= Math.hypot(W[i + 1].x - W[i].x, W[i + 1].z - W[i].z); i++; }
       const a = W[i], b = W[i + 1], L = Math.hypot(b.x - a.x, b.z - a.z) || 1, k = d / L, fx = (b.x - a.x) / L, fz = (b.z - a.z) / L;
-      S.p = [lerp(a.x, b.x, k) - fz * 2, lerp(a.y, b.y, k), lerp(a.z, b.z, k) + fx * 2]; S.f = [fx, fz]; put(car(), S.p[0], S.p[2], Math.atan2(fx, fz), S.p[1]); },
+      S.p = [lerp(a.x, b.x, k) - fz * 2, lerp(a.y, b.y, k), lerp(a.z, b.z, k) + fx * 2]; S.f = [fx, fz]; put(car(), S.p[0], S.p[2], Math.atan2(fx, fz), S.p[1] + 0.3); },
     cam: (t, S) => { if (!S.f) return null; const b = C.gameplay.activeBody() || car().mesh, v = b.position, [fx, fz] = S.f; return [[v.x - fx * 7.5 + fz * 2, v.y + 2.1, v.z - fz * 7.5 - fx * 2], [v.x + fx * 1.5, v.y + 0.8, v.z + fz * 1.5], 52]; } },
   heli: { dur: 1.25, time: 'golden', at: [-600, 420], setup: async (S) => { S.e = cm.entities.helicopter; const T = await import('three/webgpu'); S.l = new T.PointLight(0xfff0dd, 900, 60, 2); C.scene.add(S.l); },
-    tick: (t, S) => { const x = -640 + t * 26; S.p = [x, 95 + t * 3, 500]; put(S.e, x, 500, Math.PI / 2 - 0.15, S.p[1], 0.14, -0.08); S.e.mesh.visible = true; S.l.position.set(x + 7, S.p[1] + 4, 508);
+    tick: (t, S) => { const x = -640 + t * 26; S.p = [x, 95 + t * 3, 515]; put(S.e, x, 515, Math.PI / 2 - 0.15, S.p[1], 0.14, -0.08); S.e.mesh.visible = true; S.l.position.set(x + 7, S.p[1] + 4, 523);
       S.e.mesh.traverse((o) => { if (/rotor/i.test(o.name)) { if (/tail/i.test(o.name)) o.rotation.x += 1.3; else o.rotation.y += 1.3; } }); },
     cam: (t, S) => S.p ? [[S.p[0] + 9 - t * 3, S.p[1] + 1.5, S.p[2] + 9.5], [S.p[0] - 1, S.p[1] + 0.8, S.p[2] - 2], 52] : null, end: (S) => C.scene.remove(S.l) },
   roo: { dur: 3.5, time: 'golden',
     // quiet street; he hops at the lens, boots a police car, and it sails over the top
     setup: async (S) => { C.selectMode('person'); C.teleportTo(-238, -100, 0); C.rooPlayer.begin(); for (let i = 0; i < 40; i++) { window.__fixedDt = 0.04; await raf(); }
+      for (let i = 0; i < 60 && !C.rooPlayer.active; i++) { C.rooPlayer.begin(); await raf(); }
+      { const r = C.rooPlayer.kangaroo, q = cm.entities.person.position; console.log('kick', C.rooPlayer.active, C.rooPlayer.phase, cm.activeMode, JSON.stringify([q, r?.group.position, r?.group.visible, r?.group.scale.x])); }
       const q = cm.entities.person.position; S.x = q.x; S.z0 = q.z - 6; S.z1 = S.z0 + 20; S.car = await cruiser(); },
     tick: (t, S) => { if (!S.car) return; const me = cm.entities.person, k = Math.max(0, Math.min(1, (t - 0.5) / 1.5)), z = lerp(S.z0, S.z1, k), hop = k > 0 && k < 1 ? Math.abs(Math.sin(k * Math.PI * 3)) * 1.6 : 0;
       me.heading = 0; C.rooPlayer.place(S.x, z); me.position.y = gy(S.x, z) + hop; const roo = C.rooPlayer.kangaroo;
-      for (const g of [roo?.group, roo?.root, roo?.object, roo?.mesh]) if (g?.position) { g.position.copy(me.position); g.rotation.y = 0; }
+      if (roo) { roo.pos.copy(me.position); roo.group.position.copy(me.position); roo.group.rotation.y = 0; roo.setVisible(true); if (((S.n = (S.n || 0) + 1) % 30) === 1) console.log('kick', t.toFixed(2), C.rooPlayer.active, C.rooPlayer.phase, roo.group.visible, roo.group.scale.x, JSON.stringify([me.position, cam.position])); }
       const u = Math.max(0, t - 2.3), cz = S.z1 + 3 + u * 9.5, cy = gy(S.x, S.z1 + 3) + u * 8.5 - u * u * 3.2;
       S.car.position.set(S.x + u * 0.4, cy, cz); S.car.rotation.set(-u * 3.3, Math.PI / 2, u * 1.4, 'YXZ'); S.u = u;
       if (t >= 2.2 && !S.kicked) { S.kicked = true; roo?.setState?.('kick', { restart: true }); } },
