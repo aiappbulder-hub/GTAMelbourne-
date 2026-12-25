@@ -4,7 +4,7 @@ const { chromium } = require('playwright');
 const OUT = process.env.OUT || '/tmp', log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--js-flags=--max-old-space-size=3500', '--disable-dev-shm-usage'] });
-  const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const ctx = await b.newContext({ viewport: { width: 300, height: 400 }, hasTouch: true, isMobile: true });
   await ctx.addInitScript(() => Object.defineProperty(window, 'speechSynthesis', { value: undefined }));
   const p = await ctx.newPage(), errs = [];
   p.on('pageerror', (e) => errs.push(e.message.slice(0, 200)));
@@ -18,7 +18,7 @@ const OUT = process.env.OUT || '/tmp', log = (...a) => console.log(new Date().to
       const out = []; for (const a of mine) for (const o of others) { if (a === o || a.contains(o) || o.contains(a)) continue; const x = a.getBoundingClientRect(), y = o.getBoundingClientRect(); if (x.left < y.right && y.left < x.right && x.top < y.bottom && y.top < x.bottom) out.push(`${a.className} x ${o.id || o.className}`); }
       const card = [...document.querySelectorAll('.roo-over:not([hidden]) *')]; for (const e of card) { const r = e.getBoundingClientRect(); if (r.height && (r.top < 0 || r.bottom > innerHeight)) out.push(`off screen ${e.tagName}`); }
       return out; });
-    ok(!bad.length, `${n} ${w}x${h}: clear ${bad.join(', ')}`); } await p.setViewportSize({ width: 390, height: 844 }); };
+    ok(!bad.length, `${n} ${w}x${h}: clear ${bad.join(', ')}`); } await p.setViewportSize({ width: 300, height: 400 }); };
   await p.goto(`http://localhost:${process.env.PORT || 8765}/melbourne3d/index.html?webgl&quality=low&nogovern&nointro&nofilm&freeroam`, { timeout: 300000 });
   await p.waitForFunction(() => window.__city?.rooPlayer && __city.knockdown && __city.cast?.ready, null, { timeout: 420000, polling: 500 });
   await p.evaluate(() => { window.__fixedDt = 0.05; __city.selectMode('person'); });
@@ -31,6 +31,8 @@ const OUT = process.env.OUT || '/tmp', log = (...a) => console.log(new Date().to
   const goal = () => p.evaluate(() => document.querySelector('.roo-goal').innerText.replace(/\s+/g, ' '));
   ok(/^1\/3 Kick 6 cars 0\/6/.test(await goal()), `goal 1: ${await goal()}`); await both('1-goal1');
   const card = () => p.evaluate(() => document.querySelector('.roo-over').innerText);
+  const kickOne = () => p.evaluate(() => { const c = __city, P = c.controllerManager.entities.person, me = P.position; window.__kicked ||= new Set();
+    const v = c.trafficSystem.cars.filter((q) => !q.driven && (q.edge || q.parked) && !__kicked.has(q))[0]; if (!v) return null; __kicked.add(v); v.edge = null; v.parked = true; v.speed = 0; v.x = me.x + Math.sin(P.heading) * 4; v.z = me.z + Math.cos(P.heading) * 4; return c.rooPlayer.kick(); });
   if (process.env.PART !== '2') {
   // every place can be hopped to from the start (a 3 m flood with his own walls)
   const reach = await p.evaluate(async () => { const { CONFIG } = await import('./js/kangaroo-player.js'), r = __city.rooPlayer, cm = __city.controllerManager, S = 3, o = CONFIG.start;
@@ -41,8 +43,6 @@ const OUT = process.env.OUT || '/tmp', log = (...a) => console.log(new Date().to
     return found; });
   ok(reach.every((v) => v !== null), `both roll spots and the park can be reached on foot (${reach.join(', ')} m)`);
   // goal 1: cars brought to his feet
-  const kickOne = () => p.evaluate(() => { const c = __city, P = c.controllerManager.entities.person, me = P.position; window.__kicked ||= new Set();
-    const v = c.trafficSystem.cars.filter((q) => !q.driven && (q.edge || q.parked) && !__kicked.has(q))[0]; if (!v) return null; __kicked.add(v); v.edge = null; v.parked = true; v.speed = 0; v.x = me.x + Math.sin(P.heading) * 4; v.z = me.z + Math.cos(P.heading) * 4; return c.rooPlayer.kick(); });
   for (let i = 0; i < 40 && await p.evaluate(() => __city.rooPlayer.goal === 0); i++) { await kickOne(); await frames(16); }
   ok(await p.evaluate(() => __city.rooPlayer.goal === 1 && !document.querySelector('.roo-cheer').hidden), 'six cars: goal 2, with a cheer');
   await frames(20);
@@ -50,7 +50,7 @@ const OUT = process.env.OUT || '/tmp', log = (...a) => console.log(new Date().to
   const far = await p.evaluate(() => { const r = __city.rooPlayer, q = __city.controllerManager.entities.person.position; return Math.hypot(r.target.x - q.x, r.target.z - q.z); });
   ok(far > 140 && far < 280, `the roll is ${far.toFixed(0)} m off`);
   ok(await p.evaluate(() => __city.mapSystem?.waypoint?.roo === true), 'and on the minimap');
-  await frames(60); await both('2-goal2');
+  await frames(20); await both('2-goal2');
   // a look at the roll itself
   await p.evaluate(() => { const r = __city.rooPlayer, t = r.target; r.place(t.x + 2, t.z + 18); const P = __city.controllerManager.entities.person; P.heading = Math.PI; __city.controllerManager.cameraYaw = Math.PI; __city.cameraSystem.initialized = false; });
   await frames(12); await shot('2b-roll');
@@ -58,7 +58,7 @@ const OUT = process.env.OUT || '/tmp', log = (...a) => console.log(new Date().to
   ok(await until(() => __city.rooPlayer.goal === 2), 'eating it: goal 3');
   ok(await p.evaluate(() => __city.rooPlayer.darts <= 1 && __city.rooPlayer.stuck === __city.rooPlayer.darts), 'and heals two darts');
   await frames(20); ok(/^3\/3 Get away!.*\d+ m$/.test(await goal()), `goal 3: ${await goal()}`);
-  ok(await until(() => __city.rooPlayer.rangers.length >= 2), 'rangers on you'); await both('3-goal3');
+  ok(await until(() => __city.rooPlayer.rangers.length >= 2), 'rangers on you');await both('3-goal3');
   await p.evaluate(() => __city.rooPlayer.place(300, 430));
   ok(await until(() => __city.rooPlayer.phase === 'won' && __city.rooPlayer.overShown), 'in the park: a win');
   const c1 = await card(); ok(/BIG KEV GOT AWAY!/.test(c1) && /cars kicked/.test(c1) && /[★☆]{3}/.test(c1) && /Under 2:00/.test(c1) && /\+\$1,000/.test(c1), c1.replace(/\n/g, ' | '));
