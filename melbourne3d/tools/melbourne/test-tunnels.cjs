@@ -4,8 +4,8 @@
 // Every ramp's every lane is checked without a browser by check-ramps.mjs. Serve the repo root; PORT=, OUT=dir for pictures, ONLY=name.
 const { chromium } = require('playwright');
 const TRIPS = [ // from (x, z, heading or a freeway way's name), to, what it must pass
-  { n: 'burnley', way: [114, 40], to: [1650, 1690], kinds: ['tunnel', 'cutting'], secs: 170, snap: 40 },
-  { n: 'domain', way: [126, 5], to: [-1240, 1130], kinds: ['tunnel'], secs: 170, snap: 50 },
+  { n: 'burnley', way: [114, 3], to: [1650, 1690], kinds: ['tunnel', 'cutting'], secs: 170, snap: 40 },
+  { n: 'domain', way: [126, 5], to: [-7078, -1000], done: [-1382, 1010], kinds: ['tunnel'], secs: 220, snap: 50 },
   { n: 'yarraville-on', way: [155, 0], to: [-4577, 14], kinds: ['deck'], secs: 260, snap: 45 },
   { n: 'todd-to-yarraville', way: [147, 0], to: [-7078, -1000], kinds: ['deck'], secs: 260, snap: 20 }
 ];
@@ -22,7 +22,7 @@ const TRIPS = [ // from (x, z, heading or a freeway way's name), to, what it mus
     if (process.env.ONLY && !process.env.ONLY.split(',').includes(T.n)) continue;
     const begun = await p.evaluate((T) => {
       const c = __city, F = c.freeways, w = F.ways[T.way[0]], s = w.S[T.way[1]], cm = c.controllerManager;
-      if (cm.activeMode !== 'car') c.selectMode('car');
+      c.autoDrive.stop(); if (cm.activeMode !== 'car') c.selectMode('car');
       const h = Math.atan2(s.ux, s.uz); c.teleportTo(s.x, s.z, h);
       const e = cm.getActiveEntity(); e.position.set(s.x, s.y + 0.05, s.z); e.prevX = s.x; e.prevZ = s.z; e.heading = h; e.speed = 8;
       c.map.waypoint = { x: T.to[0], z: T.to[1], name: 'test' };
@@ -30,6 +30,7 @@ const TRIPS = [ // from (x, z, heading or a freeway way's name), to, what it mus
       const on = c.autoDrive.start(); window.__R.path = c.autoDrive.debug().n; return on;
     }, T).catch((e) => e.message.slice(0, 300));
     if (begun !== true) { ok(false, `${T.n}: starts (${begun})`); continue; }
+    await p.waitForFunction(() => window.__city.autoDrive.on, null, { timeout: 20000 }).catch(() => {});
     let done = false;
     for (let part = 0; part < 60 && !done; part++) {
       done = await p.evaluate(({ T, part }) => {
@@ -46,7 +47,8 @@ const TRIPS = [ // from (x, z, heading or a freeway way's name), to, what it mus
           else if (dy - ds * 0.12 > R.jump) { R.jump = +(dy - ds * 0.12).toFixed(3); R.at = [Math.round(x), +y.toFixed(1), Math.round(z), +e.position.y.toFixed(1)].join(); }
           R.top = Math.max(R.top, e.speed); if (e.speed < 1) R.slow += dt;
           if (k === 'tunnel' && R.kinds.tunnel > 60) { R.camN++; if (F.layerKind(cam.position.x, cam.position.z, cam.position.y) === null) R.cam++; }
-          if (!c.autoDrive.on || R.t > T.secs) { R.end = !c.autoDrive.on; R.pos = [Math.round(e.position.x), Math.round(e.position.z)]; R.off = Math.round(Math.hypot(e.position.x - T.to[0], e.position.z - T.to[1])); return true; }
+          const G = T.done || T.to, there = T.done && Math.hypot(e.position.x - G[0], e.position.z - G[1]) < 60;
+          if (there || !c.autoDrive.on || R.t > T.secs) { R.end = there || !c.autoDrive.on; R.pos = [Math.round(e.position.x), Math.round(e.position.z)]; R.off = Math.round(Math.hypot(e.position.x - G[0], e.position.z - G[1])); return true; }
         }
         return false;
       }, { T, part }).catch((e) => { errs.push(e.message.slice(0, 300)); return true; });

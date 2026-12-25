@@ -206,7 +206,7 @@ export function createGps(roadGraph = GEO.roadGraph) {
     const legs = [];
     for (let i = bestNode; via[i]; i = prev[i]) legs.push(via[i]);
     legs.reverse();
-    const pts = [P];
+    const pts = A.link.ys ? [] : [P]; // (from on a freeway: its own points, which carry their height, begin at the car)
     // the first stretch: from P to the junction the search left by
     const firstNode = legs.length ? (legs[0].fwd ? legs[0].link.a : legs[0].link.b) : bestNode;
     {

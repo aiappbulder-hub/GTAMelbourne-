@@ -143,7 +143,7 @@ const CELLS = { // [x, y, w, h] in pixels
   burnley: [0, 0, 1024, R], domain: [0, R, 1024, R], height: [0, 2 * R, 1024, 40], chevron: [0, 2 * R + 44, 512, 84], exit: [512, 2 * R + 44, 256, 84], entry: [768, 2 * R + 44, 256, 84],
   go: [0, 3 * R, R, R], stop: [R, 3 * R, R, R], sos: [2 * R, 3 * R, R, R], limit: [3 * R, 3 * R, R, R], dark: [6 * R + 16, 3 * R + 16, 64, 64], white: [7 * R + 16, 3 * R + 16, 64, 64]
 };
-export const BOARDS = ['Footscray Rd|Docklands', 'Williamstown Rd|Yarraville', 'Flemington Rd|Parkville', 'Batman Ave|Sports Precinct', 'Todd Rd|Port Melbourne', 'Cook St|Port Melbourne', 'CityLink|Tullamarine', 'West Gate Fwy|Geelong', 'Burnley Tunnel|Monash Fwy', 'CityLink|City'];
+export const BOARDS = ['Footscray Rd|Docklands', 'Williamstown Rd|Yarraville', 'Flemington Rd|Parkville', 'Batman Ave|Sports Precinct', 'Todd Rd|Port Melbourne', 'Cook St|Port Melbourne', 'CityLink|Tullamarine', 'West Gate Fwy|Geelong', 'Burnley Tunnel|Monash Fwy', 'CityLink|City', 'Melbourne Rd|Spotswood', 'West Gate Fwy|City'];
 BOARDS.forEach((b, i) => { CELLS['b' + i] = [(i % 3) * 341, 4 * R + Math.floor(i / 3) * R, 340, R - 2]; });
 
 function atlas() {

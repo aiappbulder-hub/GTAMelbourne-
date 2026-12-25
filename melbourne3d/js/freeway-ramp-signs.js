@@ -3,9 +3,9 @@
 // leaves its street, a direction board over the longer entries, and painted arrows on the ramps. The posts go into the cells' lit meshes.
 const STEEL = [0.45, 0.47, 0.5];
 // way name -> its board (js/freeway-furniture.js BOARDS)
-const EXITS = { 'Footscray Road Exit': 0, 'Williamstown Road Exit': 1, 'Flemington Road Exit': 2, 'Batman Avenue Exit': 3, 'Todd Road Exit': 4, 'Cook Street Exit': 5, 'Melbourne Road Exit': 1, 'Footscray Road City Ramp': 0 };
+const EXITS = { 'Footscray Road Exit': 0, 'Williamstown Road Exit': 1, 'Flemington Road Exit': 2, 'Batman Avenue Exit': 3, 'Todd Road Exit': 4, 'Cook Street Exit': 5, 'Melbourne Road Exit': 10, 'Footscray Road City Ramp': 0 };
 const ENTRIES = [ // a ramp's first sample at its street -> where it goes
-  [-2641, -1648, 6], [-2486, -1590, 7], [-2026, 579, 7], [-4078, 21, 9], [-4490, 10, 9], [-4615, 316, 7], [-4741, 331, 7], [-851, 987, 8], [-5352, -2209, 9], [-1144, -3287, 9], [-6944, -1239, 9]
+  [-2641, -1648, 6], [-2486, -1590, 7], [-2026, 579, 7], [-4078, 21, 9], [-4490, 10, 9], [-4615, 316, 7], [-4741, 331, 7], [-851, 987, 8], [-5352, -2209, 9], [-1144, -3287, 9], [-6944, -1239, 11]
 ];
 
 export function rampSigns({ ways, surfaceAt, terrainHeight, signs, cellOf, colliders, deckBetween }) {
