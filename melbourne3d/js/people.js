@@ -513,11 +513,13 @@ export function createCast({ scene, controllerManager, night = null }) {
     L.s = s;
     if (s <= (a.cur === a.acts.walk ? 0.12 : 0.25)) { play(a, has(a, idle) ? idle : 'idle'); return; }
     L.want = 1;
-    const t1 = smoothK((s - 1.9) / 1.2), t2 = a.acts.jog ? smoothK((s - 3.6) / 1.7) : 0, t3 = a.acts.sprint_ual ? smoothK((s - 6.0) / 2.0) : 0;
+    const t1 = smoothK((s - 1.9) / 1.2), t2 = a.acts.jog ? smoothK((s - 3.4) / 3.7) : 0, t3 = a.acts.sprint_ual ? smoothK((s - 6.0) / 2.0) : 0;
+    // (the jog clip is a bounding one, 5 m a cycle: at the player's usual 5.4 m/s about half of it, over the shorter run, steps at a
+    // runner's pace, near 170 a minute, not in long floating leaps)
     L.t = t1; // 0 = all walk, 1 = all run
     L.w.run = (1 - t3) * (1 - t2) * t1; L.w.jog = (1 - t3) * t2; L.w.sprint_ual = t3;
     const sRun = WALK_STRIDE + (RUN_STRIDE - WALK_STRIDE) * t1;
-    const stride = (1 - t3) * ((1 - t2) * sRun + t2 * JOG_STRIDE) + t3 * SPRINT_STRIDE;
+    const stride = ((1 - t3) * ((1 - t2) * sRun + t2 * JOG_STRIDE) + t3 * SPRINT_STRIDE) * (1 + 0.16 * t2 * (1 - t2)); // (two poses blended reach a little further than their strides' mean)
     L.f = THREE.MathUtils.clamp(s / stride, 0.3, 3.2); // cycles per second
     play(a, 'walk', 1);
   }

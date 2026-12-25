@@ -1,0 +1,77 @@
+<!doctype html>
+<meta charset="utf-8"><title>Street crowd gait sheet</title>
+<style>body{margin:0;background:#666}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.webgpu.js","three/webgpu":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.webgpu.js","three/tsl":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.tsl.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
+<script type="module">
+// The street crowd's figures (js/pedestrians.js PersonRig) walking and running, drawn side-on and head-on, with numbers.
+// window.sheet(rows)  rows: [{ label, speed, opts (PersonRig's) }]   window.measure(speed, opts): numbers only.
+// Used by tools/melbourne/test-people-solid.cjs. Numbers: slip (cm the planted sole slides in a stance, worst), foot lock error,
+// lean (deg), elbow (deg, 180 = straight), arm in body (cm, the deepest a hand or forearm goes inside the trunk), air (share of time with no foot down).
+import * as THREE from 'three/webgpu';
+import { PersonRig, PersonCrowd, PERSON_BONES as B } from '../../js/pedestrians.js';
+const W = 200, H = 260, dt = 1 / 60, ground = () => 0;
+const rot = (rig, b, v) => { const o = b * 8, a = rig.pose; return v.applyQuaternion(new THREE.Quaternion(a[o], a[o + 1], a[o + 2], a[o + 3])); };
+// a point of bone b given in bind space (metres), in the world
+const at = (rig, b, p) => { const o = b * 8, a = rig.pose, v = rot(rig, b, p.clone().multiplyScalar(a[o + 7])); v.x += a[o + 4]; v.y += a[o + 5]; v.z += a[o + 6]; return v; };
+const joint = (rig, b) => at(rig, b, rig.bind[b]);
+window.measure = (speed, opts = {}, secs = 4) => {
+  const rig = new PersonRig({ seed: 3.3, ...opts });
+  let z = 0; const slides = [], leans = [], elbows = [], bobs = [], twist = [], swing = [], pelvisYaw = []; let deep = 0, air = 0, n = 0, steps = 0;
+  const hold = [null, null];
+  for (let i = 0; i < (secs + 2) / dt; i++) {
+    z += speed * dt; rig.update(dt, 0, z, 0, ground);
+    if (i * dt < 2) continue;
+    n++;
+    if (rig.feet[0].swing && rig.feet[1].swing) air++;
+    rig.feet.forEach((f, k) => {
+      if (f.swing) { if (hold[k]) { slides.push(hold[k].worst * 100); steps++; } hold[k] = null; return; }
+      // the contact point of the sole as drawn: the heel's while it is down, else the ball of the foot
+      const foot = k ? B.FOOT_R : B.FOOT_L, toe = k ? B.TOE_R : B.TOE_L, a = joint(rig, foot);
+      // where the ankle was asked to be, and where the leg could put it
+      const err = Math.hypot(a.x - f.ax, a.y - f.ay, a.z - f.az);
+      if (!hold[k]) hold[k] = { worst: 0 };
+      hold[k].worst = Math.max(hold[k].worst, err);
+    });
+    const p = joint(rig, B.PELVIS), h = joint(rig, B.HEAD), c = joint(rig, B.CHEST);
+    leans.push(Math.atan2(h.z - p.z, h.y - p.y) * 57.3); bobs.push(p.y);
+    twist.push(rig.shoulderYaw * 57.3); pelvisYaw.push(rig.pelvisYaw * 57.3);
+    for (const [u, f] of [[B.UPPER_ARM_L, B.FOREARM_L], [B.UPPER_ARM_R, B.FOREARM_R]]) {
+      const s = joint(rig, u), e = joint(rig, f);
+      const hb = rig.bind[f].clone().add(rig.bind[f].clone().sub(rig.bind[u]).normalize().multiplyScalar(0.27)), hand = at(rig, f, hb);
+      elbows.push(s.clone().sub(e).angleTo(hand.clone().sub(e)) * 57.3);
+      if (u === B.UPPER_ARM_L) swing.push(e.z - s.z);
+      // inside the trunk: an ellipse 0.15 x 0.105 m (x girth) round the line from the pelvis to the chest, in the chest's frame
+      const inv = new THREE.Quaternion(rig.pose[8], rig.pose[9], rig.pose[10], rig.pose[11]).invert();
+      for (const t of [0.4, 0.7, 1]) { const q = e.clone().lerp(hand, t).sub(c).applyQuaternion(inv), g = rig.girth * rig.s; if (q.y < -0.35 || q.y > 0.3) continue; const r = Math.hypot(q.x / (0.15 * g), q.z / (0.105 * g)); if (r < 1) deep = Math.max(deep, (1 - r) * 10.5); }
+    }
+  }
+  const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length, span = (a) => Math.max(...a) - Math.min(...a);
+  const corr = (a, b) => { const ma = mean(a), mb = mean(b); return a.reduce((s, x, i) => s + (x - ma) * (b[i] - mb), 0) / Math.sqrt(a.reduce((s, x) => s + (x - ma) ** 2, 0) * b.reduce((s, x) => s + (x - mb) ** 2, 0)); };
+  return { speed, style: rig.style, slipCm: +Math.max(...slides).toFixed(1), slipMean: +mean(slides).toFixed(1), lean: +mean(leans).toFixed(1), elbow: +mean(elbows).toFixed(0), armSwingCm: +(span(swing) * 100).toFixed(0),
+    bobCm: +(span(bobs) * 100).toFixed(1), chestTwist: +span(twist).toFixed(0), hipTwist: +span(pelvisYaw).toFixed(0), counter: +corr(twist, pelvisYaw).toFixed(2), armInBodyCm: +deep.toFixed(1), air: +(air / n).toFixed(2), cadence: +(steps / secs * 60).toFixed(0) };
+};
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x8a8a8a);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x444444, 1.6)); const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.position.set(3, 5, 4); scene.add(sun);
+const grid = new THREE.GridHelper(40, 80, 0x777777, 0x6a6a6a); scene.add(grid);
+const crowd = new PersonCrowd(1, { castShadow: false }); crowd.meshes.forEach((m) => scene.add(m));
+let renderer = null; const cam = new THREE.PerspectiveCamera(26, W / H, 0.1, 60), out = document.createElement('canvas'); document.body.appendChild(out);
+window.sheet = async (rows) => {
+  if (!renderer) { renderer = new THREE.WebGPURenderer({ antialias: true, forceWebGL: true }); renderer.setPixelRatio(1); renderer.setSize(W, H); await renderer.init(); }
+  out.width = 8 * W; out.height = rows.length * H; const g = out.getContext('2d');
+  for (let r = 0; r < rows.length; r++) {
+    const row = rows[r], rig = new PersonRig({ seed: 3.3, ...(row.opts || {}) }); let z = 0, t = 0;
+    const adv = () => { z += (row.fn ? row.fn(t) : row.speed) * dt; t += dt; rig.update(dt, 0, z, 0, ground); };
+    while (t < 2.5) adv();
+    for (let c = 0; c < 4; c++) {
+      if (c) { const from = rig.phase; let k = 0; while (((rig.phase - from + 1) % 1) < 0.25 && k++ < 60) adv(); }
+      for (const v of [0, 1]) {
+        cam.position.set(v ? 0 : -4.4, 0.95, v ? z + 4.4 : z); cam.lookAt(0, 0.9, z); grid.position.z = Math.floor(z);
+        crowd.begin(); crowd.add(rig, 0); crowd.end();
+        await new Promise((res) => requestAnimationFrame(res)); renderer.render(scene, cam);
+        g.drawImage(renderer.domElement, (v * 4 + c) * W, r * H); g.fillStyle = '#fff'; g.font = '12px sans-serif'; if (!v && !c) g.fillText(row.label || `${row.speed} m/s`, (v * 4 + c) * W + 5, r * H + 15);
+      }
+    }
+  }
+};
+window.__ready = true;
+</script>
