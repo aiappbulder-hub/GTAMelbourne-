@@ -43,12 +43,14 @@ function texture(crack) {
 }
 
 /** Marks that stay on a moving thing. pose(owner, out) fills out { x, y, z, yaw }, false when the owner is gone */
+const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 export function createShotMarks(scene, max = 24) {
   const slots = Array.from({ length: max }, () => ({ owner: null, pose: null, a: 0, c: 0, h: 0, face: 0, size: 0.1 }));
   const geo = new THREE.PlaneGeometry(1, 1), out = { x: 0, y: 0, z: 0, yaw: 0 }, o = new THREE.Object3D();
   const meshes = [false, true].map((crack) => {
     const m = new THREE.InstancedMesh(geo, new THREE.MeshBasicNodeMaterial({ map: texture(crack), transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 }), max);
-    m.name = crack ? 'ShotCracks' : 'ShotHoles'; m.frustumCulled = false; m.count = 0; m.visible = false; scene.add(m);
+    m.name = crack ? 'ShotCracks' : 'ShotHoles'; m.frustumCulled = false; m.visible = false; scene.add(m);
+    for (let i = 0; i < max; i++) m.setMatrixAt(i, ZERO); // (always `max` instances, the spare ones at no size: the count is fixed at compile)
     return m;
   });
   let next = 0, live = 0;
@@ -73,7 +75,7 @@ export function createShotMarks(scene, max = 24) {
         o.rotation.set(0, out.yaw + s.face, 0); o.scale.setScalar(s.size); o.updateMatrix();
         meshes[s.crack ? 1 : 0].setMatrixAt(s.crack ? n1++ : n0++, o.matrix); live++;
       }
-      for (const [i, n] of [[0, n0], [1, n1]]) { const m = meshes[i]; if (!n && !m.visible) continue; m.count = n; m.visible = n > 0; m.instanceMatrix.needsUpdate = true; }
+      for (const [i, n] of [[0, n0], [1, n1]]) { const m = meshes[i]; if (!n && !m.visible) continue; for (let k = n; k < max; k++) m.setMatrixAt(k, ZERO); m.visible = n > 0; m.instanceMatrix.needsUpdate = true; }
     }
   };
 }

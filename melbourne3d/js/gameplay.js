@@ -1648,7 +1648,8 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
   }
   // ---- shots into vehicles (js/car-shots.js says what was hit) --------------------------------------------------------
   const marks = createShotMarks(scene);
-  const shotPose = (v, out) => { if (v.burnt || !(v.edge || v.parked || v.driven)) return false; out.x = v.x; out.y = v.gy || 0; out.z = v.z; out.yaw = v.yaw + (v.yawOffset || 0); return true; };
+  const gyOf = (v) => v.gy ?? cm.getGroundHeight(v.x, v.z, 'person') ?? 0;
+  const shotPose = (v, out) => { if (v.burnt || !(v.edge || v.parked || v.driven)) return false; out.x = v.x; out.y = gyOf(v); out.z = v.z; out.yaw = v.yaw + (v.yawOffset || 0); return true; };
   const pose = { x: 0, z: 0, yaw: 0, gy: 0, halfL: 0, bodyType: 'sedan' };
   const earshot = (x, z) => { const at = cm.getActiveEntity().position; return Math.hypot(at.x - x, at.z - z); };
   function glass(hit, owner, poseOf, crack = true) {
@@ -1662,7 +1663,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
   function flee(v, key) { try { carjack.spawnVictim(v, { x: v.x, z: v.z, h: v.yaw }, { key: key + ':' + (++bailN) }); } catch { /* no cast */ } }
   function shootVehicle(hit, w, t) {
     const v = hit.v;
-    pose.x = v.x; pose.z = v.z; pose.yaw = v.yaw + (v.yawOffset || 0); pose.gy = v.gy || 0; pose.halfL = v.halfL; pose.bodyType = v.bodyType;
+    pose.x = v.x; pose.z = v.z; pose.yaw = v.yaw + (v.yawOffset || 0); pose.gy = gyOf(v); pose.halfL = v.halfL; pose.bodyType = v.bodyType;
     const manned = !v.burnt && !!(v.edge || v.sat), driver = manned && !v.slumped, mate = manned && v.ci % 3 === 1 && !v.mateGone && !v.mateDown;
     const r = carPart(pose, hit, driver, mate);
     if (r.part === 'tyre') {
@@ -1701,7 +1702,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
   }
   // Buses: windows and holes, passengers panic, a tyre or the driver stops it, enough damage blows it up. Trams take marks
   // and stand with their bell going.
-  const busPose = (b, out) => { if (!(b.edge || b.parked)) return false; out.x = b.x; out.y = b.gy || 0; out.z = b.z; out.yaw = b.yaw + (b.yawOffset || 0); return true; };
+  const busPose = (b, out) => { if (!(b.edge || b.parked)) return false; out.x = b.x; out.y = gyOf(b); out.z = b.z; out.yaw = b.yaw + (b.yawOffset || 0); return true; };
   const tramPose = (v, out) => { if (!v.active || v.cx === undefined) return false; out.x = v.cx; out.y = v.m?.elements[13] || 0; out.z = v.cz; out.yaw = v.yaw; return true; };
   const BUS_HP = 650;
   function shootBus(hit, w, t) {
@@ -1726,7 +1727,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     if (b.burnt) return;
     b.burnt = true; b.shotDmg = BUS_HP;
     trafficSystem.stall(b);
-    explode(b.x, (b.gy || 0) + 1.4, b.z, CAR_BLAST, { o: b, paint: null });
+    explode(b.x, gyOf(b) + 1.4, b.z, CAR_BLAST, { o: b, paint: null });
   }
   function shootTram(hit) {
     const v = hit.v;
@@ -2830,7 +2831,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     killMark() { hitMark('kill'); },
     trigger(on) { if (on) pull(); else triggerHeld = false; },
     reload: startReload,
-    fire, testShot, switchWeapon, selectSlot, talk, tryEnter, exitCar, combat, hurtPlayer, explode, blastLog,
+    fire, testShot, get shotMarks() { return marks.count; }, switchWeapon, selectSlot, talk, tryEnter, exitCar, combat, hurtPlayer, explode, blastLog,
     get health() { return hp; },
     set health(v) { hp = v; },
     get shield() { return shield; },

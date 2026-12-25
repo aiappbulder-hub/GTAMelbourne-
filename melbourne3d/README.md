@@ -523,6 +523,10 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
   - **F** gets into your taxi or takes any car in the traffic (walking to the driver's door, the right-hand side,
     from a few metres away), and gets out again. A taken car keeps its own body and paint and stays parked where you
     leave it.
+  - **What can be shot** (`tools/melbourne/test-shooting.cjs`, `PART=1..5`): people in Young & Jackson (guns work inside), on St Kilda beach,
+    in the laneways and at the airport (`js/shootables.js`); drivers and passengers through car windows; tyres (`js/car-shots.js`); buses
+    (windows, driver, tyres, enough hits wrecks one) and trams (they stand, gong going). Bikies and delivery scooters are solid, the cars
+    brake for them, and run into they go over (`js/two-wheels.js`); people and poles stop the player's bicycle.
   - Guns (`js/weapons.js` holds every weapon in one table: numbers, recoil, model, HUD icon; `js/gun-aim.js` the mouse, the aim
     and the kick; `js/viewmodel.js` first person; `js/combat.js` the hostiles): pistol (**1**), Uzi (**2**), shotgun (**3**),
     M4 rifle (**4**), sniper rifle (**5**), rocket launcher (**6**) and fists (**7**). On foot the number keys pick one (in a

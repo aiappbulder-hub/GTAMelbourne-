@@ -78,7 +78,8 @@ const t0 = Date.now(), log = (...a) => console.log(`[${((Date.now() - t0) / 1000
       window.__car = (avoid = []) => c.trafficSystem.cars.filter((v) => v.edge && !v.burnt && !v.flat && !avoid.includes(v)).sort((a, b) => Math.hypot(a.x - P.x, a.z - P.z) - Math.hypot(b.x - P.x, b.z - P.z))[0];
       // a shot at a point in the car's own space (x: its left, y: up, z: forward), from off to that side
       window.__shootCar = (v, x, y, z, side = Math.sign(x) || 1, id = 'pistol') => {
-        const yaw = v.yaw + (v.yawOffset || 0), fx = Math.sin(yaw), fz = Math.cos(yaw), at = [v.x + fz * x + fx * z, v.gy + y, v.z - fx * x + fz * z];
+        const gy = v.gy ?? c.controllerManager.getGroundHeight(v.x, v.z, 'person');
+        const yaw = v.yaw + (v.yawOffset || 0), fx = Math.sin(yaw), fz = Math.cos(yaw), at = [v.x + fz * x + fx * z, gy + y, v.z - fx * x + fz * z];
         return c.gameplay.testShot([at[0] + fz * side * 3, at[1] + 0.15, at[2] - fx * side * 3], at, id);
       };
     });
@@ -142,16 +143,21 @@ const t0 = Date.now(), log = (...a) => console.log(`[${((Date.now() - t0) / 1000
   parts[4] = async () => {
     await road();
     ok(await until(() => __city.trafficSystem.buses.some((b) => b.edge), null, 120000), 'a bus about');
+    await ev(() => { const c = __city, P = c.controllerManager.entities.person.position; window.__v = c.trafficSystem.buses.filter((b) => b.edge).sort((a, q) => Math.hypot(a.x - P.x, a.z - P.z) - Math.hypot(q.x - P.x, q.z - P.z))[0]; });
+    await look('p4-bus-before', 1, 7);
     const R = await ev(async () => {
       const c = __city, P = c.controllerManager.entities.person.position;
-      const b = c.trafficSystem.buses.filter((b) => b.edge).sort((a, q) => Math.hypot(a.x - P.x, a.z - P.z) - Math.hypot(q.x - P.x, q.z - P.z))[0];
+      const b = __v ||  c.trafficSystem.buses.filter((b) => b.edge).sort((a, q) => Math.hypot(a.x - P.x, a.z - P.z) - Math.hypot(q.x - P.x, q.z - P.z))[0];
+      window.__v = b; window.__look = true;
       window.__v = b; __crimes.length = 0;
       window.__bus = (x, y, z) => __shootCar(b, x, y, z);
       const win = __bus(1.28, 2.0, -1), body = __bus(1.28, 0.9, 0);
       return { win: win.kind, body: body.kind, mark: win.mark, crimes: __crimes.join() };
     });
     ok(R.win === 'bus' && R.body === 'bus' && !!R.mark && /hit/.test(R.crimes), 'bullets hit a bus and stop there ' + JSON.stringify(R));
-    await frames(5); await look('p4-bus', 1, 9);
+    await ev(() => { __bus(1.28, 2.1, 0.2); __bus(1.28, 2.0, -0.4); __bus(1.28, 2.2, -0.9); });
+    await frames(5); ok(await ev(() => __city.gameplay.shotMarks >= 4), 'the holes and cracks stay on it');
+    await look('p4-bus', 1, 6);
     const D = await ev(() => { __bus(-1.28, 2.0, 4.6); return !!__v.slumped; });
     ok(D, 'the bus driver is shot');
     await frames(90);
