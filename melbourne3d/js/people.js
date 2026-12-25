@@ -1843,38 +1843,50 @@ export function createCast({ scene, controllerManager, night = null }) {
     c.width = 128; c.height = 40;
     const x = c.getContext('2d');
     x.fillStyle = '#0d0e10'; x.fillRect(0, 0, 128, 40);
-    x.fillStyle = '#f4f6f8'; x.font = 'bold 30px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('POLICE', 64, 21, 120);
+    x.strokeStyle = '#f4f6f8'; x.lineWidth = 3; x.strokeRect(2, 2, 124, 36);
+    x.fillStyle = '#f4f6f8'; x.font = 'bold 30px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('POLICE', 64, 22, 114);
     const t = new THREE.CanvasTexture(c);
     t.colorSpace = THREE.SRGBColorSpace;
+    const std = (color, roughness, metalness = 0) => new THREE.MeshStandardNodeMaterial({ color, roughness, metalness });
     return {
-      black: new THREE.MeshStandardNodeMaterial({ color: 0x0c0d0f, roughness: 0.65, metalness: 0.2 }),
+      cloth: std(0x0b0c0e, 0.92), // (fatigues: in place of the sergeant's shirt and blue trousers)
+      boots: std(0x050505, 0.55),
+      black: std(0x0c0d0f, 0.45, 0.3), // (the helmet)
+      vest: std(0x2b3038, 0.75, 0.1), // (a shade lighter than the fatigues, so it reads)
       sign: new THREE.MeshBasicNodeMaterial({ map: t }),
-      helmet: new THREE.SphereGeometry(0.14, 12, 7, 0, Math.PI * 2, 0, Math.PI * 0.58),
-      vest: new THREE.BoxGeometry(0.42, 0.4, 0.29),
-      plate: new THREE.PlaneGeometry(0.3, 0.095)
+      dome: new THREE.SphereGeometry(0.15, 14, 7, 0, Math.PI * 2, 0, Math.PI * 0.54),
+      nape: new THREE.SphereGeometry(0.149, 10, 3, Math.PI * 0.9, Math.PI * 1.2, Math.PI * 0.52, Math.PI * 0.22), // (down over the ears and neck)
+      goggles: new THREE.BoxGeometry(0.17, 0.045, 0.04),
+      body: new THREE.BoxGeometry(0.42, 0.4, 0.31),
+      pouch: new THREE.BoxGeometry(0.09, 0.1, 0.05),
+      plate: new THREE.PlaneGeometry(0.36, 0.115)
     };
   }
   function dressSwat(a) {
     if (a.swatted) return;
     a.swatted = true;
     swatKit ||= swatParts();
-    tintBody(a, 0x2a2c33);
+    a.root.traverse((o) => {
+      const n = o.isMesh && o.material?.name;
+      if (!n) return;
+      if (/outfit|body/i.test(n)) o.material = swatKit.cloth;
+      else if (/shoe/i.test(n)) o.material = swatKit.boots;
+      else if (/^hair/i.test(n)) o.visible = false; // (under the helmet)
+    });
     const head = a.root.getObjectByName('Head'), spine = a.root.getObjectByName('Bip01_Spine1') || a.root.getObjectByName('Spine1') || a.root.getObjectByName('Spine');
+    const piece = (parent, geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); parent.add(m); return m; };
     if (head) {
-      const helmet = new THREE.Mesh(swatKit.helmet, swatKit.black);
-      helmet.position.set(0, (a.ara ? headTop(a, head) : 0.2175) - 0.11, 0.012);
-      boneHolder(a, head).add(helmet);
+      const h = boneHolder(a, head), y = (a.ara ? headTop(a, head) : 0.2175) - 0.115;
+      piece(h, swatKit.dome, swatKit.black, 0, y, 0.008);
+      piece(h, swatKit.nape, swatKit.black, 0, y, 0.008);
+      piece(h, swatKit.goggles, swatKit.vest, 0, y + 0.045, 0.14); // (pushed up on the front of the helmet)
     }
     if (spine) {
       const h = boneHolder(a, spine);
-      const vest = new THREE.Mesh(swatKit.vest, swatKit.black);
-      vest.position.set(0, 0.04, 0);
-      const front = new THREE.Mesh(swatKit.plate, swatKit.sign);
-      front.position.set(0, 0.11, 0.147);
-      const back = new THREE.Mesh(swatKit.plate, swatKit.sign);
-      back.position.set(0, 0.11, -0.147);
-      back.rotation.y = Math.PI;
-      h.add(vest, front, back);
+      piece(h, swatKit.body, swatKit.vest, 0, 0.04, 0);
+      piece(h, swatKit.plate, swatKit.sign, 0, 0.12, 0.158);
+      piece(h, swatKit.plate, swatKit.sign, 0, 0.12, -0.158).rotation.y = Math.PI;
+      for (const x of [-0.11, 0, 0.11]) piece(h, swatKit.pouch, swatKit.black, x, -0.07, 0.17);
     }
   }
   // A rider seated on a motorbike (js/bikies.js), drawn each frame: key → one person (model id), o = { parent (the bike's

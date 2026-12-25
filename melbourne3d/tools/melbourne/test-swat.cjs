@@ -57,6 +57,8 @@ const t0 = Date.now(), log = (...a) => console.log(`[${((Date.now() - t0) / 1000
     ok(d.team.every((g) => Math.abs(g.y - g.floor) < 0.2), 'on the ground ' + JSON.stringify(d.team.map((g) => [g.x, g.y, g.floor])));
     ok(await until(() => __city.swat.team.reduce((n, g) => n + g.shotsFired, 0) > 0, null, 120000), 'they shoot back');
     // up close
+    await p.addStyleTag({ content: '.gp-hurt { display: none !important }' });
+    await ev(() => document.querySelector('[data-time="midday"]')?.click());
     await ev(() => {
       const cm = __city.controllerManager, g = __city.swat.team.find((g) => !g.dead);
       const x = g.x + Math.sin(g.heading) * 3.2, z = g.z + Math.cos(g.heading) * 3.2;
