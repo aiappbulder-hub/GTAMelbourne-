@@ -13,7 +13,7 @@ import { inWater, ISLAND_BOUNDS } from './melbourne-config.js';
 import { STAND, AP, airportGround, offPlatform } from './airport-data.js';
 import { lightPlaneGeometry, propGeometry, plainMaterial } from './airport-models.js';
 
-export const PLANE = { max: 78, rotate: 29, stall: 25, ceiling: 420, reach: 7, edge: 2200, hardLanding: 8.5 };
+export const PLANE = { max: 78, rotate: 29, stall: 25, ceiling: 420, reach: 7, edge: 2200, hardLanding: 8.5, flare: 3 };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 /** One step of the flight, on plain numbers (tools/melbourne/test-airport.cjs flies it without a browser).
@@ -32,11 +32,11 @@ export function stepPlane(p, keys, dt, floor) {
     p.heading += turn * dt * 1.1 * Math.min(1, p.speed / 5) / (1 + p.speed / 26);
     p.roll += (0 - p.roll) * Math.min(1, dt * 6); p.pitch += ((nose > 0 && v > 18 ? 0.14 * nose : 0) - p.pitch) * Math.min(1, dt * 3);
     p.vy = 0; p.y = floor;
-    if ((v > PLANE.rotate && nose > 0) || v > PLANE.rotate + 14) { p.air = true; p.vy = 2.5; p.y = floor + 0.05; }
+    if ((v > PLANE.rotate && nose > 0) || (v > PLANE.rotate + 14 && p.throttle > 0.5)) { p.air = true; p.vy = 2.5; p.y = floor + 0.05; }
   } else {
     const slow = clamp((PLANE.stall + 5 - v) / 8, 0, 1);
     // hands off: wings level, height held (as long as it is fast enough)
-    const wantPitch = nose * 0.38 - slow * 0.32, wantRoll = turn * 0.95;
+    const wantPitch = nose * 0.38 - slow * 0.32, bank = p.y - floor < 8 ? 0.4 : 0.95, wantRoll = turn * bank; // (no wingtip in the grass)
     p.pitch += (wantPitch - p.pitch) * Math.min(1, dt * 1.9);
     p.roll += (wantRoll - p.roll) * Math.min(1, dt * 2.6);
     p.heading += Math.tan(p.roll) * 0.62 * dt * clamp(46 / Math.max(28, v), 0.7, 1.3);
@@ -46,12 +46,15 @@ export function stepPlane(p, keys, dt, floor) {
     p.speed = clamp(p.speed, 12, PLANE.max * 1.25);
     const lift = Math.sin(p.pitch) * p.speed * 0.95 - slow * 7;
     p.vy += (lift - p.vy) * Math.min(1, dt * 2.4);
+    // the flare: close to the ground it will not sink faster than a soft landing, however long Dive is held
+    p.vy = Math.max(p.vy, -PLANE.flare - Math.max(0, p.y - floor) * 0.45);
     p.y += p.vy * dt;
     if (p.y <= floor) {
       const hard = -p.vy > PLANE.hardLanding || Math.abs(p.roll) > 0.62;
       p.y = floor; p.air = false; const was = p.vy; p.vy = 0;
       if (hard) return 'crash';
       p.pitch *= 0.4; p.touch = -was;
+      if (nose <= 0) p.throttle = 0; // down: it brakes by itself (open the throttle to go round again)
     }
   }
   p.x += Math.sin(p.heading) * p.speed * dt * Math.cos(p.pitch); p.z += Math.cos(p.heading) * p.speed * dt * Math.cos(p.pitch);
@@ -66,6 +69,9 @@ export function createLightPlane({ scene, cm, selectMode, prompt, gameplay = () 
   tilt.add(new THREE.Mesh(lightPlaneGeometry(), mat));
   prop.position.set(0, 1.14, 2.76); prop.add(new THREE.Mesh(propGeometry(), mat)); disc.position.z = 0.1; prop.add(disc);
   tilt.rotation.order = 'YXZ'; tilt.add(prop); mesh.visible = false; scene.add(mesh);
+  // a yellow arrow bobbing over it, so it is found from across the apron
+  const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.7, 1.4, 4).rotateX(Math.PI), new THREE.MeshBasicNodeMaterial({ color: 0xffd23f, fog: false }));
+  arrow.name = 'PlaneArrow'; arrow.visible = false; scene.add(arrow);
   const dummy = () => new THREE.Object3D();
   const ent = {
     type: 'helicopter', label: 'Light Plane', plane: true, mesh, tiltPivot: tilt, mainRotorPivot: dummy(), tailRotorPivot: dummy(),
@@ -92,7 +98,7 @@ export function createLightPlane({ scene, cm, selectMode, prompt, gameplay = () 
     cm.entities.helicopter = ent; P.throttle = 0; P.speed = 0; put();
     selectMode('helicopter');
     if (cm.activeMode !== 'helicopter') { cm.entities.helicopter = heli; return false; }
-    say(touch() ? 'Push the stick up for throttle, hold Ascend to take off' : 'Hold W for throttle, then Space to lift off', 6);
+    say(touch() ? 'Push the stick up to go. Hold Climb to take off' : 'Hold W for throttle, then Space to lift off', 8);
     return true;
   }
   const touch = () => matchMedia('(pointer: coarse)').matches;
@@ -179,6 +185,15 @@ export function createLightPlane({ scene, cm, selectMode, prompt, gameplay = () 
     g.gain.setValueAtTime(Math.min(0.06, 0.02 + v * 0.01), T); g.gain.exponentialRampToValueAtTime(0.0005, T + 0.25); o.connect(g).connect(snd.ctx.destination); o.start(); o.stop(T + 0.27);
   }
 
+  // on a touch screen the buttons and the stick say what they do in a plane
+  let named = false, wasAir = false, bob = 0;
+  function name(on) {
+    if (on === named) return;
+    named = on;
+    const set = (s, t) => { const el = document.querySelector('#touch-controls ' + s); if (el) el.textContent = t; };
+    if (on) { set('[data-touch-label="up"]', 'Climb'); set('[data-touch-label="down"]', 'Dive'); } // (selectMode puts them back)
+    set('.touch-caption', on ? 'Power & turn' : 'Move & steer');
+  }
   let left = 0;
   function update(dt, cam) {
     if (told > 0) told -= dt;
@@ -195,6 +210,11 @@ export function createLightPlane({ scene, cm, selectMode, prompt, gameplay = () 
     spin += ((run ? 9 + P.throttle * 26 : 0) - spin) * Math.min(1, dt * 1.5);
     prop.rotation.z += spin * dt; disc.visible = spin > 7;
     engine(run && !document.hidden);
+    name(run);
+    if (run && P.air !== wasAir) { wasAir = P.air; say(P.air ? (touch() ? 'Flying. To land: hold Dive near open ground, it levels out for you' : 'Flying. To land: Q or C down to open ground') : 'Down. It stops by itself, then tap Get out', 7); }
+    if (!run) wasAir = false;
+    arrow.visible = mesh.visible && !run && onFoot() && Math.hypot(P.x - cam.x, P.z - cam.z) < 400;
+    if (arrow.visible) { bob += dt; arrow.position.set(P.x, P.y + 5 + Math.sin(bob * 3) * 0.35, P.z); arrow.rotation.y = bob * 1.5; }
     prompt(near() ? ['F', 'Fly the plane', board] : run && !P.air && P.speed < 3 && P.throttle < 0.05 ? ['F', 'Get out', leave] : null);
   }
   park();

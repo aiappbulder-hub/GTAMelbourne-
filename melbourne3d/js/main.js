@@ -1540,7 +1540,10 @@ async function initApp() {
       const key = btn.getAttribute('data-teleport');
       const loc = TELEPORT_LOCATIONS[key];
       if (loc) {
-        teleportTo(loc.x, loc.z, loc.heading);
+        // (a place with something to walk up to puts you there on foot: the airport's plane)
+        if (loc.foot && controllerManager.activeMode !== 'person') selectMode('person');
+        const at = loc.foot && controllerManager.activeMode === 'person' ? loc.foot : loc;
+        teleportTo(at.x, at.z, at.heading);
       }
       closePopovers();
     });

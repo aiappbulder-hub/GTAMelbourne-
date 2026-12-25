@@ -263,7 +263,7 @@ function colliders() {
 export function createAirport({ scene, controllerManager: cm, mapSystem = null, selectMode, uNight, gameplay = () => null, missionSystem = () => null }) {
   (cm.extraGround ||= []).push((x, z) => airportGround(x, z));
   cm.colliders.push(...colliders()); cm._colliderCells = null;
-  if (mapSystem) mapSystem.extraIcons.push({ x: -2850, z: -3625, kind: 'plane' });
+  if (mapSystem) mapSystem.extraIcons.push({ x: -2850, z: -3625, kind: 'plane' }, { x: STAND.x, z: STAND.z, kind: 'plane' }); // (the terminal, and the plane you can fly)
 
   const el = document.createElement('button'); el.type = 'button'; el.className = 'in-prompt'; el.hidden = true; document.body.append(el);
   let shown = '', act = null;
@@ -277,7 +277,7 @@ export function createAirport({ scene, controllerManager: cm, mapSystem = null, 
   const say = (t, s = 3) => missionSystem()?.sub?.(t, s);
   const plane = createLightPlane({ scene, cm, selectMode, prompt, gameplay, say });
 
-  let group = null, traffic = null, people = null, lights = null, wait = 0;
+  let group = null, traffic = null, people = null, lights = null, wait = 0, told = false;
   const night = () => uNight?.value ?? 0;
   function make() {
     group = build({ uNight: uNight || float(0) }); lights = group.getObjectByName('AirportLights'); scene.add(group); group.updateMatrixWorld(true);
@@ -302,6 +302,10 @@ export function createAirport({ scene, controllerManager: cm, mapSystem = null, 
       }
     }
     plane.update(dt, cam);
+    // driven in: say where the plane is, once a visit
+    const off = offPlatform(cam.x, cam.z);
+    if (off > 200) told = false;
+    else if (!told && off === 0 && cm.activeMode === 'car') { told = true; say('To fly: drive through the gate west of the terminal to the second plane marker, and get out', 8); }
   }
   // the parked cars push back
   function carsSolid(e) {
