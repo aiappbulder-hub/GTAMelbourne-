@@ -12,6 +12,7 @@
 // short links to the player and the target itself.
 import { GEO } from './geodata.js';
 import { freewayGraph } from './freeway-gps.js';
+import { withAirport } from './airport-data.js';
 
 const CELL = 120; // spatial index cell, metres
 const MAX_SNAP = 400; // furthest a point may be from a street and still be routed
@@ -59,7 +60,7 @@ const FAST = 0.62; // what a metre of freeway counts as, next to one of street
 
 export function createGps(roadGraph = GEO.roadGraph) {
   if (!roadGraph) return { route: () => null, snap: () => null };
-  const RG = roadGraph;
+  const RG = roadGraph === GEO.roadGraph && GEO.city === 'melbourne' ? withAirport(roadGraph) : roadGraph; // (Airport Drive: js/airport-data.js)
   const streets = RG.nodes.length / 2;
   const fwy = freewayWays && roadGraph === GEO.roadGraph ? freewayGraph(freewayWays, RG, streets) : { nodes: [], links: [] };
   const nn = streets + fwy.nodes.length / 2, N = fwy.nodes.length ? [...RG.nodes, ...fwy.nodes] : RG.nodes;

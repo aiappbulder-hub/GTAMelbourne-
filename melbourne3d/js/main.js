@@ -1173,6 +1173,9 @@ async function initApp() {
   // The heliport by Crown, with the player's helicopter parked on it (js/helipad.js)
   helipad = IS_MELBOURNE ? (await import('./helipad.js')).createHelipad({ scene, controllerManager, mapSystem, selectMode }) : null;
   window.__city.helipad = helipad;
+  // Melbourne Airport, its planes and the one you can fly (js/airport.js; ?noairport skips)
+  const airport = IS_MELBOURNE && !new URLSearchParams(location.search).has('noairport') ? (await import('./airport.js')).createAirport({ scene, controllerManager, mapSystem, selectMode, uNight: lightingSystem.uNightFactor, gameplay: () => gameplay, missionSystem: () => missionSystem }) : null;
+  window.__city.airport = airport;
   markInit('helipad');
   // the Albert Park Grand Prix
   race = IS_MELBOURNE ? (await import('./race.js')).createRace({ scene, controllerManager, missionSystem, teleportTo, selectMode }) : null;
@@ -1961,6 +1964,7 @@ async function initApp() {
     rooPlayer?.update(dt);
     balloons?.update(dt, cameraSystem.currentPos);
     window.__city.planes?.update(dt, cameraSystem.currentPos);
+    window.__city.airport?.update(dt, cameraSystem.currentPos);
     riverPath?.update(dt);
     bicycles?.update(dt);
     swim?.update(dt); jetskis?.update(dt);

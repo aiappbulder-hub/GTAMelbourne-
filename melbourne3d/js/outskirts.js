@@ -15,6 +15,7 @@ import { TRAIN_ROUTES } from './train-data.js';
 import { freewayClearance } from './freeway-footprint.js';
 import { terrainHeight } from './terrain.js';
 import { PLACES } from './story/places.js';
+import { airportClear } from './airport-data.js';
 
 const ROW = 56, ROW_STREET = 12, DEPTH = 22; // a row period: a street, then two lots back to back
 const SPAN = 140, CROSS = 12, LOT = 7; // along a row: a cross street every SPAN
@@ -89,7 +90,7 @@ export function createSurroundings() {
   const offBuildings = (x, z) => !solids.at(x, z).some((b) => x > b.minX - 2 && x < b.maxX + 2 && z > b.minZ - 2 && z < b.maxZ + 2
     && b.polygons.some((p) => [[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]].some(([ox, oz]) => inside(p.outer, x + ox, z + oz))));
   const inPark = (x, z) => parks.at(x, z).some((p) => inside(p.ring, x, z));
-  const open = (x, z) => !blockAt(x, z) && offLines(roads, x, z) && offLines(rails, x, z) && offBuildings(x, z)
+  const open = (x, z) => !airportClear(x, z) && !blockAt(x, z) && offLines(roads, x, z) && offLines(rails, x, z) && offBuildings(x, z)
     && freewayClearance(x, z, 4) > 6 && dry(x, z);
 
   // ------------------------------------------------------------------------------------------------------------ lots

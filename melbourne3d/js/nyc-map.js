@@ -654,6 +654,20 @@ function drawHelipadIcon(ctx, x, y, r) {
   ctx.stroke();
 }
 
+// The airport: a white plane on a blue disc (js/airport.js)
+function drawPlaneIcon(ctx, x, y, r) {
+  ctx.fillStyle = MAP.halo;
+  ctx.beginPath(); ctx.arc(x, y, r + 1.5, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#2f7de1';
+  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+  const s = r * 0.1;
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  [[0, -8], [1.2, -6], [1.2, -2], [7.5, 2.4], [7.5, 4], [1.2, 2], [1, 5.4], [3, 7], [3, 8], [0, 7.2]].forEach(([a, b], i) => (i ? ctx.lineTo(x + a * s, y + b * s) : ctx.moveTo(x + a * s, y + b * s)));
+  [[-3, 8], [-3, 7], [-1, 5.4], [-1.2, 2], [-7.5, 4], [-7.5, 2.4], [-1.2, -2], [-1.2, -6]].forEach(([a, b]) => ctx.lineTo(x + a * s, y + b * s));
+  ctx.closePath(); ctx.fill();
+}
+
 // Waypoint: a taxi-yellow target
 function drawWaypoint(ctx, x, y, r) {
   ctx.fillStyle = MAP.halo;
@@ -1429,7 +1443,7 @@ class NYCMapSystem {
     for (const ic of this.extraIcons) {
       if (ic.kind === 'blip') continue;
       const [ix, iy] = toS(ic.x, ic.z);
-      if (inside(ix, iy, 6)) drawHelipadIcon(ctx, ix, iy, 6);
+      if (inside(ix, iy, 6)) (ic.kind === 'plane' ? drawPlaneIcon : drawHelipadIcon)(ctx, ix, iy, 6);
     }
 
     // Landmark blips
@@ -1578,7 +1592,7 @@ class NYCMapSystem {
 
     // GPS route on the full map
     this.drawGps(ctx, ent, v, 4, 7, false);
-    for (const ic of this.extraIcons) if (ic.kind !== 'blip') drawHelipadIcon(ctx, toX(ic.x), toY(ic.z), 8);
+    for (const ic of this.extraIcons) if (ic.kind !== 'blip') (ic.kind === 'plane' ? drawPlaneIcon : drawHelipadIcon)(ctx, toX(ic.x), toY(ic.z), 8);
     const now = performance.now();
     for (const b of this.liveBlips()) { if (b.radius) drawSearchCircle(ctx, toX(b.x), toY(b.z), b.radius * v.s, now); else drawBlip(ctx, toX(b.x), toY(b.z), b, now, 1.25); }
 
