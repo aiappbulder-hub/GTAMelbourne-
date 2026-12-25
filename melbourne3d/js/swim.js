@@ -392,6 +392,7 @@ export function createSwim({ scene, controllerManager: cm, cameraSystem, getGame
 
   function update(dt) {
     if (on && (cm.activeMode !== 'person' || cm.beast)) on = false;
+    person.swimLift = clamp((person.swimLift || 0) + (on ? dt : -dt) * 2.5, 0, 1.15); // (the camera, up out of the water)
     stepLadder(dt);
     if (wreck) {
       wreck.t += dt; wreck.g.position.y -= dt * (0.4 + wreck.t * 0.25); wreck.g.rotateX(dt * 0.06); wreck.g.updateMatrixWorld(true);

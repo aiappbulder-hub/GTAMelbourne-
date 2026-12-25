@@ -2438,7 +2438,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     } else if (act && elPrompt.lastChild && elPrompt.lastChild.textContent !== label) elPrompt.lastChild.textContent = label;
 
     // weapon panel
-    elWeapon.hidden = !onFoot;
+    elWeapon.hidden = !onFoot || !!cm.water?.active;
     if (!onFoot) elSlots.classList.remove('show');
     fireBtn.classList.toggle('on', onFoot && armed && !cm.water?.active);
     hornBtn.classList.toggle('on', cm.activeMode === 'car');

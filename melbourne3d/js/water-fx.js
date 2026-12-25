@@ -3,13 +3,17 @@
 import * as THREE from 'three/webgpu';
 import { attribute, texture, uniform, vec4 } from 'three/tsl';
 
-const DROPS = 130, RINGS = 30;
+const DROPS = 220, RINGS = 30;
 const dot = (ring) => {
   const c = document.createElement('canvas'); c.width = c.height = 64;
   const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 31);
   if (ring) { r.addColorStop(0.5, 'rgba(255,255,255,0)'); r.addColorStop(0.8, 'rgba(255,255,255,.75)'); r.addColorStop(1, 'rgba(255,255,255,0)'); }
-  else { r.addColorStop(0, 'rgba(255,255,255,.95)'); r.addColorStop(0.45, 'rgba(255,255,255,.55)'); r.addColorStop(1, 'rgba(255,255,255,0)'); }
+  else { r.addColorStop(0, 'rgba(255,255,255,.34)'); r.addColorStop(1, 'rgba(255,255,255,0)'); }
   g.fillStyle = r; g.fillRect(0, 0, 64, 64);
+  if (!ring) { // a scatter of drops in a little mist, not one ball
+    g.fillStyle = '#fff';
+    for (let i = 0; i < 46; i++) { const a = Math.random() * 6.283, d = Math.sqrt(Math.random()) * 27; g.globalAlpha = (0.95 - d / 40); g.beginPath(); g.arc(32 + Math.cos(a) * d, 32 + Math.sin(a) * d, 0.7 + Math.random() * 2.1 * (1 - d / 36), 0, 7); g.fill(); }
+  }
   return new THREE.CanvasTexture(c);
 };
 
@@ -66,7 +70,7 @@ export function createWaterFx({ scene, camera, night }) {
           d.vy -= 9.8 * dt; d.x += d.vx * dt; d.y += d.vy * dt; d.z += d.vz * dt;
           if (d.y < d.floor) { d.life = 0; continue; }
         }
-        const s = flat ? d.s * (0.25 + 0.75 * Math.sqrt(k)) : d.s * (0.7 + 0.8 * k);
+        const s = flat ? d.s * (0.25 + 0.75 * Math.sqrt(k)) : d.s * (1.3 + 1.7 * k);
         M.compose(P.set(d.x, d.y, d.z), flat ? I : Q.copy(camera.quaternion), V.set(s, flat ? 1 : s, s));
         p.mesh.setMatrixAt(n, M);
         f[n++] = d.a * (1 - k);

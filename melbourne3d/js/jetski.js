@@ -407,7 +407,7 @@ export function createJetskis({ scene, controllerManager: cm, swim, selectMode, 
     riding.obj.userData.bars.rotation.y = S.steer * 0.45;
     // spray: a rooster tail from the jet, sheets off the chines in a turn
     if (!S.air && a > 2) {
-      S.spray += dt * (8 + a * 1.9);
+      S.spray += dt * (14 + a * 4);
       while (S.spray > 1) {
         S.spray -= 1;
         const r = Math.random() - 0.5, L = S.level;
