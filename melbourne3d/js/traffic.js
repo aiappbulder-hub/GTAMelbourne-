@@ -2759,6 +2759,8 @@ function createHighwayTraffic(scene, lanes) {
     });
   }
 
+  const cabins = createCarCabins({ parent: group, kinds: KINDS.slice(), max: QUALITY === 'low' ? 5 : 8 }); // (see-through windows and drivers near the camera, as in the streets)
+
   // Skyline Run's cars (js/skyline-fleet.js): once its models have loaded, half of the sedans, SUVs and minivans on the
   // freeways change into them (the cars keep their lane, speed and paint). A failed load leaves the procedural cars.
   const skySpecs = {}; // (model key -> the BODY_SPECS-like record for flares & headlights)
@@ -3060,6 +3062,7 @@ function createHighwayTraffic(scene, lanes) {
     camera.getWorldDirection(fwd);
     fwdPrev.copy(fwd);
     for (const kind of KINDS) for (const mesh of meshes[kind]) mesh.count = 0;
+    cabins.begin(cam.x, cam.y, cam.z);
     const flaresOn = cityUniforms.uInteriorGlow.value > 0.65;
     const pxAt1m = (2 * Math.tan(((camera.fov || 55) * Math.PI) / 360)) / Math.max(360, window.innerHeight || 800);
     flareCount = 0;
@@ -3124,8 +3127,9 @@ function createHighwayTraffic(scene, lanes) {
       const brake = c.acc < -1.2 ? 1 : 0; // brake lights
       const state = attrs.carState.array;
       const o4 = slot * 4;
-      if (state[o4] !== brake || state[o4 + 3] !== c.style) {
-        state[o4] = brake;
+      const x0 = brake + (lod === 0 && c.seen && !c.wreck && cabins.add(c.kind, 1000 + Math.round(c.v0 * 1e4) % 9973, m4, pos, 1) ? 2 : 0); // (+ 2: windows cut)
+      if (state[o4] !== x0 || state[o4 + 3] !== c.style) {
+        state[o4] = x0;
         state[o4 + 3] = c.style;
         dirtyState.add(mesh);
       }
@@ -3166,6 +3170,7 @@ function createHighwayTraffic(scene, lanes) {
         }
       }
     }
+    cabins.end();
     // Upload just the instances in use (the buffers hold every car of the kind), and nothing for empty meshes, which
     // are hidden too (an empty instanced mesh still costs a render object update in every pass). They stay visible
     // for the first couple of frames so that the shader precompile & warm-up frame (main.js) see all of them.
