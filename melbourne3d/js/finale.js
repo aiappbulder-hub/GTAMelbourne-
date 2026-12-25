@@ -8,6 +8,7 @@ export const FINALE_PLACES = {
   C_TRAM: { x: -228, z: -233, label: 'Bourke St Mall tram stop' },
   C_DOCK: { x: -1796, z: 19, label: 'Harbour Esplanade at Collins St, by the water' },
   C_DOCK_CAR: { x: -1786, z: 45, label: 'Harbour Esplanade' },
+  C_LG: { x: 240, z: 237, label: 'Flinders St, by Federation Square' }, // (along the footpath from the corner: a signal's pole stands there)
   C_DROP: { x: -938, z: -221, label: 'King St at Bourke St' },
   C_SHRINE_WALK: { x: -8, z: 1660, label: 'The Shrine forecourt' },
   C_SHRINE_STEPS: { x: -9.8, z: 1692, label: 'The Shrine steps' },
@@ -41,7 +42,7 @@ const LOST = [
   ['Tess', "That's a lot of face you're making for one photo."]
 ];
 
-const LG = { place: 'FLINDERS_RUSSELL', kerb: true };
+const LG = { place: 'C_LG', kerb: true };
 const DOCK = { place: 'C_DOCK', kerb: true };
 const DROP = { place: 'C_DROP', kerb: true };
 const BAR = { place: 'QR_BAR' };
