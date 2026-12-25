@@ -20,7 +20,7 @@ import { BLOCK_PATCHES } from './freeway-block-patches.js';
 import { FREEWAY_LINKS } from './freeway-links.js';
 
 const GRADE = 0.06; // the steepest grade on the network (tools/melbourne/refine-freeways.mjs)
-const COVERED = -2.7; // deeper than this under the ground a way is cut-and-cover (refine-freeways.mjs)
+const COVERED = -4.95; // deeper than this the Burnley exit is roofed over (room for a 4.6 m ceiling under the ground: a bus fits)
 const BURNLEY_START = [-247.9, 1125.7]; // the Burnley Tunnel's first sample (way 37)
 const BURNLEY_EXIT = [1521.5, 1632.4]; // where it now comes up (a street, clear of the kerb islands either side)
 
@@ -220,18 +220,42 @@ function easeEntry(raw) {
   const ways = raw.ways.slice(); ways[wi] = [w[0], w[1], w[2], w[3], f, w[5]];
   return { ...raw, ways };
 }
-const patched = easeEntry(separateBolte(shapeDomainCutting(patch(closeWestGateTunnel(RAW)))));
+// The Domain and Burnley Tunnels' west portals (near (-478, 1127) and (-472, 1142)) opened only 3 m under the street over them, so
+// the ceiling there was 2.6 to 3.4 m off the road: the road dips up to 2.2 m more there, eased in over PORTAL_EASE m
+const PORTAL_EASE = 105, PORTAL_DEEP = -5.1;
+function deepenPortals(raw) {
+  const ways = raw.ways.slice();
+  for (const [x, z] of [[-617.6, 1120], [-426.3, 1144.6]]) {
+    const wi = ways.findIndex((w) => w[0] === 'CityLink' && Math.hypot(w[4][0] - x, w[4][1] - z) < 2);
+    if (wi < 0) continue;
+    const w = ways[wi], f = w[4].slice(), n = f.length / 4, d = [0];
+    for (let i = 1; i < n; i++) d.push(d[i - 1] + Math.hypot(f[i * 4] - f[i * 4 - 4], f[i * 4 + 1] - f[i * 4 - 3]));
+    const roof = []; for (let i = 0; i < n; i++) if (f[i * 4 + 3] === 1 && f[i * 4 + 2] > PORTAL_DEEP) roof.push(i);
+    if (!roof.length) continue;
+    const need = f.slice();
+    for (const r of roof) for (let i = 0; i < n; i++) {
+      const t = Math.max(0, 1 - Math.abs(d[i] - d[r]) / PORTAL_EASE), k = t * t * (3 - 2 * t);
+      need[i * 4 + 2] = Math.min(need[i * 4 + 2], f[i * 4 + 2] + (PORTAL_DEEP - f[r * 4 + 2]) * k);
+    }
+    // (its two ends stay where the next ways meet them)
+    for (let i = 0; i < n; i++) { const e = Math.min(1, Math.min(d[i], d[n - 1] - d[i]) / 30); f[i * 4 + 2] = Math.round((f[i * 4 + 2] + (need[i * 4 + 2] - f[i * 4 + 2]) * e) * 10) / 10; }
+    ways[wi] = [w[0], w[1], w[2], w[3], f, w[5]];
+  }
+  return { ...raw, ways };
+}
+const patched = easeEntry(separateBolte(shapeDomainCutting(deepenPortals(patch(closeWestGateTunnel(RAW))))));
 // (the mapped ways alone: what tools/melbourne/build-freeway-links.mjs builds the links from)
 export const FREEWAYS_BASE = { ...patched, blockPatches: { ...RAW_PATCHES, ...BLOCK_PATCHES } };
 // The links that join the loose ends (js/freeway-links.js), after the mapped ways so the chains' indices stay valid, and the
 // traffic's routes over them: each a run of way indices, a string for a link by its name (`Name#2`: the second of that name)
 const ROUTES = [
-  [0, 'West Gate Freeway', 13], // over the West Gate Bridge, inbound
-  ['CityLink', 92], [91, 'Flemington Road Exit'], ['Flemington Road Entry', 'CityLink'],
-  ['Footscray Road Exit', 28, 31, 10], ['Footscray Road Exit', 45, 58, 94, 95],
-  [52, 64, 53, 57, 46, 'CityLink Entry'], [9, 30, 63, 'Footscray Road City Ramp'],
-  [117, 'Power Street Entry'], ['Batman Avenue Exit', 125], [110, 105, 'Montague Street Entry'],
-  ['Williamstown Road Entry', 4, 8, 11], [12, 7, 3, 'Williamstown Road Exit'], [36, 38, 'Cook Street Entry'], [18, 23, 'Cook Street Entry#2'], ['Cook Street Exit', 16]
+  [2, 0, 'West Gate Freeway', 13, 19, 37, 35, 33, 81, 106, 107, 113, 119, 118, 114, 124, 121], // over the West Gate Bridge, to the Burnley Tunnel
+  ['CityLink', 92, 47, 49, 54, 68, 69, 65, 71, 70, 88, 89, 79, 90, 80, 76, 75, 77, 32, 34, 41, 40, 39, 25], [91, 'Flemington Road Exit'],
+  ['Williamstown Road Entry', 4, 8, 11, 9, 30, 63, 'Footscray Road City Ramp'], [60, 61, 62, 29, 31, 10, 12, 7, 3, 'Williamstown Road Exit'],
+  // the ramps
+  [56, 59], ['Flemington Road Entry'], ['Footscray Road Exit', 28], [45, 58, 94, 95], [42, 'CityLink Entry'],
+  [52, 64, 53, 57, 46], [117, 'Power Street Entry'], ['Batman Avenue Exit', 125], [110, 105, 'Montague Street Entry'],
+  [36, 38, 'Cook Street Entry'], [18, 23, 'Cook Street Entry#2'], ['Cook Street Exit', 16], [20, 24, 'Prohasky Street Entry', 27, 'Todd Road Entry'], [21, 22]
 ];
 const linkIndex = (id) => {
   if (typeof id === 'number') return id;
@@ -241,3 +265,5 @@ const linkIndex = (id) => {
   return -1;
 };
 export const FREEWAYS = { ...FREEWAYS_BASE, ways: [...FREEWAYS_BASE.ways, ...FREEWAY_LINKS], linkRoutes: ROUTES.map((r) => r.map(linkIndex)).filter((r) => !r.includes(-1)) };
+// (the mapped chains that a longer route now carries give way to it)
+FREEWAYS.chains = FREEWAYS.chains.filter((c) => !FREEWAYS.linkRoutes.some((r) => r.includes(c[0]) && c.every((i) => r.includes(i)))).concat(FREEWAYS.linkRoutes);

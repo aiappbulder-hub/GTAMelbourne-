@@ -23,6 +23,7 @@ import {
   buildLightbarGeometry,
   createLightbarMaterial
 } from './cars.js';
+import { wireRamps } from './freeway-merge.js';
 import { EO_TRAFFIC, EO_CIVILIAN_MIX, EO_EMERGENCY_MIX, eoSize } from './eo-cars.js';
 import {
   BUS_SPEC,
@@ -2713,6 +2714,8 @@ function createHighwayTraffic(scene, lanes) {
   for (const lane of lanes) lane.sibs = lanes.filter((o) => o !== lane && o.pts.length === lane.pts.length
     && o.pts[0].distanceTo(lane.pts[0]) < 9 && o.pts[o.pts.length - 1].distanceTo(lane.pts[lane.pts.length - 1]) < 9);
 
+  const merge = wireRamps(lanes); // (the freeways' ramps: js/freeway-merge.js)
+
   // Per body type: [near (with wheels, casts shadows), mid (wheel-less), far (lofted proxy)] instanced meshes sharing
   // the traffic's cached car material (per-instance paintColor & carState)
   const meshes = {};
@@ -2997,13 +3000,28 @@ function createHighwayTraffic(scene, lanes) {
           w.spin *= Math.exp(-1.2 * dt);
         }
         c.v = Math.max(0, c.v + c.acc * dt);
+        const before = c.u;
         c.u += c.v * dt;
-        if (c.u >= lane.len) {
+        if (c.jx || c.jz) { const k = Math.exp(-1.1 * dt); c.jx *= k; c.jz *= k; }
+        const to = merge.step(c, lane, before);
+        if (to) { // (on to or off a ramp, sliding across to its new lane)
+          const p = lanePoint(lane, Math.min(before, lane.len)), q = lanePoint(to[0], to[1]), near = to[1] > 0;
+          c.jx = near ? p.x - q.x : 0; c.jz = near ? p.z - q.z : 0;
+          if (Math.hypot(c.jx, c.jz) > 8) c.jx = c.jz = 0;
+          swaps.push(c, to[0], to[1]);
+        } else if (c.u >= lane.len) {
           c.u -= lane.len;
           c.seg = 0;
         }
       }
     }
+    for (let i = 0; i < swaps.length; i += 3) {
+      const c = swaps[i], l = swaps[i + 1];
+      c.lane.cars.splice(c.lane.cars.indexOf(c), 1);
+      c.lane = l; c.u = Math.min(swaps[i + 2], l.len - 0.1); c.seg = 0; c.hold = 0; c.v0 = Math.min(c.v0, l.speed * 1.06); if (l.speed > c.v0 * 1.2) c.v0 = l.speed;
+      l.cars.push(c);
+    }
+    swaps.length = 0;
     // A car stalled HWY_STALL s with no reason, off screen: back into the middle of its lane's biggest gap, also out of
     // view, at its cruising speed (a queue left behind the player dissolves once they move on or look away)
     for (const lane of lanes) {
@@ -3047,8 +3065,8 @@ function createHighwayTraffic(scene, lanes) {
       const t = Math.min(1, Math.max(0, (c.u - cum[i]) / segLen));
       const a = lane.pts[i];
       const b = lane.pts[i + 1];
-      const x = a.x + (b.x - a.x) * t;
-      const z = a.z + (b.z - a.z) * t;
+      const x = a.x + (b.x - a.x) * t + (c.jx || 0);
+      const z = a.z + (b.z - a.z) * t + (c.jz || 0);
       const toEnd = lane.len - c.u;
       const dip = c.u < toEnd ? c.u : toEnd;
       // (a freeway lane, js/freeways.js, keeps its height to the ends: a car is just not drawn in its last 30 m)
@@ -3075,7 +3093,7 @@ function createHighwayTraffic(scene, lanes) {
       // (no further than half the tier's view distance: 600 m on Low-lite)
       const far = Math.min(HWY_FAR_CULL, Q.viewDist * 0.5);
       if (d2 > far * far) continue;
-      if (lane.noDip && dip < 30) continue;
+      if (lane.noDip && dip < 30 && !(c.u < toEnd ? lane.fed : lane.join)) continue;
       const lod = d2 < HWY_NEAR_LOD * HWY_NEAR_LOD ? 0 : d2 < HWY_MID_LOD * HWY_MID_LOD ? 1 : 2;
       if (lod > 0 && dx * fwd.x + dz * fwd.z < -40) continue;
       c.seen = dx * fwd.x + dz * fwd.z > -10 || d2 < 900; // (in front of the camera, or right beside it)

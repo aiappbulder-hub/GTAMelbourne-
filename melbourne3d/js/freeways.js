@@ -685,14 +685,14 @@ export function createFreeways({ scene }) {
       nl = Math.min(nl, Math.max(1, Math.round(w.lanes)));
       for (const s of w.S) if (!pts.length || Math.hypot(s.x - pts[pts.length - 1].s.x, s.z - pts[pts.length - 1].s.z) > 1) pts.push({ s, hw: s.hw });
     }
-    if (pts.length < 20) continue;
+    if (pts.length < 10) continue;
     const use = Math.min(2, nl);
     for (let k = 0; k < use; k++) {
       const P = pts.map(({ s, hw }) => {
         const o = -hw + 0.7 + ((2 * hw - 1.4) * (k + 0.5)) / Math.max(use, Math.round(nl));
         return new THREE.Vector3(s.x + s.nx * o, s.y + 0.02, s.z + s.nz * o);
       });
-      lanes.push({ pts: P, speed: 21 + k * 2.5, noDip: true });
+      lanes.push({ pts: P, speed: (chain.every((wi) => ways[wi].kind === 1 || (ways[wi].opts && ways[wi].opts.link)) && nl < 3 ? 15 : 21) + k * 2.5, noDip: true, fwy: true });
     }
   }
 

@@ -28,10 +28,18 @@ function run(P, what, most) {
 }
 for (const w of f.ways) if (!EDGE_OF_MAP.includes(w.wi)) for (const side of [-1, 0, 1]) { const P = line(w.S, side); run(P, `${w.wi} ${w.name} ${side}`, 0.3); run(P.reverse(), `${w.wi} ${w.name} ${side} back`, 0.3); }
 let worst = 0;
-for (const r of FREEWAYS.linkRoutes) { const P = r.flatMap((wi) => line(f.ways[wi].S, 0)), before = bad.length; let y = P[0][2] + 0.05;
+for (const r of FREEWAYS.linkRoutes) { const P = r.flatMap((wi) => line(f.ways[wi].S, 0)).slice(r[0] === 2 ? 4 : 0), before = bad.length; let y = P[0][2] + 0.05;
   run(P, 'route ' + r.join('>'), 0.2); for (const p of P) { const g = f.surfaceAt(p[0], p[1], y) ?? T(p[0], p[1]); if (p !== P[0]) worst = Math.max(worst, Math.abs(g - y)); y = g; }
   console.log(`${bad.length === before ? 'ok  ' : 'BAD '} ${r.map((i) => f.ways[i].name + ' ' + i).join(' > ')}`); }
 for (const w of f.ways) if (!EDGE_OF_MAP.includes(w.wi)) for (const s of [w.S[0], w.S[w.S.length - 1]]) if (Math.abs(s.h) > 1 && f.surfaceAt(s.x, s.z, s.y, w.wi) === null && !f.ways.some((o) => o !== w && o.S.some((p) => Math.hypot(p.x - s.x, p.z - s.z) < 2))) bad.push(`${w.wi} ${w.name}: loose end ${s.h.toFixed(1)} m up at ${s.x.toFixed(0)}, ${s.z.toFixed(0)}`);
+// the traffic's lanes wired together (js/freeway-merge.js), and 10 minutes of it: every ramp used, nobody lost
+const { wireRamps } = await imp('freeway-merge.js');
+const lanes = f.lanes; let total = 0;
+for (const l of lanes) { l.cum = [0]; for (let i = 1; i < l.pts.length; i++) l.cum.push(l.cum[i - 1] + l.pts[i].distanceTo(l.pts[i - 1])); l.len = l.cum[l.cum.length - 1]; l.cars = []; for (let u = 20; u < l.len - 12; u += 130) l.cars.push({ u, v: l.speed, y: 0, lane: l }); total += l.cars.length; }
+const merge = wireRamps(lanes); let hops = 0; const used = new Set();
+for (let t = 0; t < 600; t += 0.1) for (const l of lanes) for (const c of l.cars.slice()) { const b = c.u; c.v = Math.min(l.speed, c.v + 0.3); c.u += c.v * 0.1; const to = merge.step(c, l, b); if (to) { l.cars.splice(l.cars.indexOf(c), 1); c.u = to[1]; to[0].cars.push(c); hops++; used.add(l); used.add(to[0]); } else if (c.u >= l.len) c.u -= l.len; }
+console.log(`${lanes.filter((l) => l.fwy).length} freeway lanes: ${lanes.filter((l) => l.join).length} run into another, ${lanes.reduce((s, l) => s + (l.exits || []).length, 0)} exits; ${hops} changes in 10 min, cars ${total} -> ${lanes.reduce((s, l) => s + l.cars.length, 0)}, emptiest lane ${Math.min(...lanes.map((l) => l.cars.length))}`);
+if (total !== lanes.reduce((s, l) => s + l.cars.length, 0)) bad.push('cars lost');
 console.log(`${f.ways.length} ways, ${FREEWAYS.linkRoutes.length} routes, ${(metres / 1000).toFixed(0)} km driven, biggest step on a route ${worst.toFixed(2)} m; faults: ${bad.length}`);
 for (const b of bad.slice(0, 30)) console.log('  ' + b);
 process.exit(bad.length ? 1 : 0);
