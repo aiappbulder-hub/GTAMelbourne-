@@ -1,6 +1,6 @@
-// tools/melbourne/test-shooting.cjs: what can be shot (js/gameplay.js trace/applyHit). PART=1..5:
+// tools/melbourne/test-shooting.cjs: what can be shot (js/gameplay.js trace/applyHit). PART=1..6:
 //   1 people who belong to a place (pub, Young & Jackson, beach, laneways, airport), 2 drivers, 3 tyres, 4 buses and trams,
-//   5 bikes. Serve the repo root; PORT=8765, OUT=/dir for screenshots.
+//   5 bikes, 6 a car wrecked half way round a corner. Serve the repo root; PORT=8765, OUT=/dir for screenshots.
 const { chromium } = require('playwright');
 const base = `http://localhost:${process.env.PORT || 8765}/melbourne3d/`, OUT = process.env.OUT, PART = +(process.env.PART || 1);
 const t0 = Date.now(), log = (...a) => console.log(`[${((Date.now() - t0) / 1000).toFixed(0)}s]`, ...a);
@@ -203,6 +203,22 @@ const t0 = Date.now(), log = (...a) => console.log(`[${((Date.now() - t0) / 1000
       cm.keys.forward = 0; return +min.toFixed(2);
     });
     ok(B > 0.3, `the bicycle does not ride through a pole (${B} m)`);
+  };
+  // taken off the road in the middle of an intersection, then bumped: it slides, and nothing errors
+  parts[6] = async () => {
+    await road();
+    for (const how of ['shot', 'burnt']) {
+      ok(await until(() => { const v = __city.trafficSystem.cars.find((c) => c.conn && !c.driven && !c.bus); if (!v) return false; window.__v = v; return true; }, null, 200000), how + ': a car half way round a corner');
+      const R = await ev(async (how) => {
+        const v = window.__v, T = __city.trafficSystem, was = !!v.conn, x = v.x, z = v.z;
+        if (how === 'shot') for (let i = 0; i < 8; i++) T.shootCar(v); else __city.gameplay.carFire.hurt('traffic', v, 999, false);
+        const off = !v.edge && !v.conn && !v.move;
+        v.vx = 3; v.vz = 2;
+        for (let i = 0; i < 15; i++) await new Promise((r) => requestAnimationFrame(r));
+        return { was, off, moved: +Math.hypot(v.x - x, v.z - z).toFixed(1) };
+      }, how);
+      ok(R.was && R.off && R.moved > 0.1, how + ': off the road whole, and it slides ' + JSON.stringify(R));
+    }
   };
   await parts[PART]();
   ok(!errs.length, 'no page errors ' + JSON.stringify(errs.slice(0, 3)));

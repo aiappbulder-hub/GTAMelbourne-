@@ -57,6 +57,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
     ok(cash1 < cash0, `standing still with police beside you is BUSTED: fined $${cash0 - cash1}`);
   } else log('SKIP witnessed and busted: nobody near the player');
   // 3. nobody around: a report comes in anyway (St Kilda has no people on this map's network)
+  await waitFor(() => !document.body.classList.contains('cinematic'), 200000); // (no crime counts while the BUSTED scene plays)
   await p.evaluate(() => __city.teleportTo(-701, 4960, 0));
   await p.waitForTimeout(20000);
   const peopleThere = await p.evaluate(() => __city.trafficSystem.peds.filter((q) => q.placed && !q.dead && Math.hypot(q.x + 701, q.z - 4960) < 45).length);

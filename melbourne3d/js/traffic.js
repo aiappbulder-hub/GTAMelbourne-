@@ -1560,7 +1560,7 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
 
   // Move v along and across its path by (dx, dz), as far as the road allows
   function shove(v, dx, dz) {
-    if (!v.edge && !v.conn) { // off the lanes (parked, or knocked out of the traffic): it just slides, up to a wall
+    if (!v.edge) { // off the lanes (parked, or knocked out of the traffic): it just slides, up to a wall
       const free = (x, z) => network.isOpen(x, z) || !network.isOpen(v.x, v.z);
       const x0 = v.x, z0 = v.z;
       if (free(v.x + dx, v.z)) v.x += dx; else v.vx = 0;
@@ -1916,7 +1916,8 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
     v.panicUntil = clock + 6;
     v.panicAcc = 3.5;
     if (v.hits >= 8 && v.edge) {
-      v.edge = null;
+      v.edge = v.move = v.conn = v.trail = v.commit = null; // (all of it: it may be half way round a corner)
+      v.claimed = v.yielding = false;
       v.parked = true;
       v.speed = 0;
       v.acc = 0;

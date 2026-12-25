@@ -1988,7 +1988,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
         try { carjack.spawnVictim(o, { x: o.x, z: o.z, h: o.yaw }, { key: 'bail:' + (++bailN) }); } catch { /* no cast */ }
       }
       o.hits = 7; trafficSystem.shootCar(o); // (stalls where it stands)
-      o.edge = null; o.parked = true; o.speed = 0; o.acc = 0;
+      o.edge = o.move = o.conn = o.trail = o.commit = null; o.claimed = false; o.parked = true; o.speed = 0; o.acc = 0;
     }
     if (playerInside(s)) missionSystem?.sub?.('The car is on fire! Get out (F)!', 3);
   }

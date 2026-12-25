@@ -134,7 +134,7 @@ export function createWrecks(env) {
     const v = e.v;
     if (!v) { cfx.dropHulk(e.root); return; }
     if (v.blast?.e !== e) return;
-    v.blast = null; if (v.carGen === e.gen || (v.carGen || 0) === e.gen) { if (!v.driven) { v.parked = false; v.edge = null; v.speed = 0; } }
+    v.blast = null; if (v.carGen === e.gen || (v.carGen || 0) === e.gen) { if (!v.driven) { v.parked = false; v.edge = v.move = v.conn = v.trail = v.commit = null; v.claimed = false; v.speed = 0; } }
   }
   function update(dt) {
     for (let i = list.length - 1; i >= 0; i--) {

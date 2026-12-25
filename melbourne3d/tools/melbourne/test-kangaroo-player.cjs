@@ -7,7 +7,7 @@ const OUT = process.env.OUT || '/tmp', log = (...a) => console.log(new Date().to
   const ctx = await b.newContext({ viewport: { width: 640, height: 360 }, hasTouch: true });
   await ctx.addInitScript(() => Object.defineProperty(window, 'speechSynthesis', { value: undefined }));
   const p = await ctx.newPage(), errs = [];
-  p.on('pageerror', (e) => errs.push(e.message.slice(0, 200))); p.on('console', (m) => { if (/kangaroo-player|could not load|\[kangaroo\]/.test(m.text())) errs.push(m.text().slice(0, 160)); });
+  p.on('pageerror', (e) => errs.push((e.stack || e.message).slice(0, 500))); p.on('console', (m) => { if (/kangaroo-player|could not load|\[kangaroo\]/.test(m.text())) errs.push(m.text().slice(0, 160)); });
   const ok = (c, w) => { log(c ? 'PASS' : 'FAIL', w); if (!c) process.exitCode = 1; };
   await p.goto(`http://localhost:${process.env.PORT || 8765}/melbourne3d/index.html?webgl&quality=low&nogovern&nointro&nofilm&freeroam`, { timeout: 300000 });
   await p.waitForFunction(() => window.__city?.rooPlayer && __city.knockdown && __city.cast?.ready, null, { timeout: 420000, polling: 500 });

@@ -1,6 +1,6 @@
 // tools/melbourne/test-swat.cjs: the police helicopter on a phone and the SWAT team (js/swat.js), plus freeway cars being
-// shot. PART=1..3: 1 the helicopter at 3 stars on an emulated phone on Low, 2 four officers rope down, shoot back and are
-// cleaned up, 3 freeway cars. Serve the repo root; PORT=8765, OUT=/dir for screenshots.
+// shot. PART=1..4: 1 the helicopter at 3 stars on an emulated phone on Low, 2 four officers rope down, shoot back and are
+// cleaned up, 3 freeway cars, 4 the team is gone when you die or turn kangaroo. Serve the repo root; PORT=8765, OUT=/dir for screenshots.
 const { chromium, devices } = require('playwright');
 const base = `http://localhost:${process.env.PORT || 8765}/melbourne3d/`, OUT = process.env.OUT, PART = +(process.env.PART || 1);
 const t0 = Date.now(), log = (...a) => console.log(`[${((Date.now() - t0) / 1000).toFixed(0)}s]`, ...a);
@@ -27,6 +27,26 @@ const t0 = Date.now(), log = (...a) => console.log(`[${((Date.now() - t0) / 1000
     return Math.hypot(t.x - P.x, t.z - P.z);
   }, which);
   const parts = {};
+  // the team is gone when you die and as the kangaroo; a dead officer stays down
+  parts[4] = async () => {
+    await stand();
+    await ev(() => { window.__keep = setInterval(() => { if (__city.wanted.stars < 5) __city.wanted.setStars(5); __city.gameplay.health = 100; }, 50); });
+    const landed = () => until(() => __city.swat.team.length === 4 && __city.swat.team.every((g) => !g.rope), null, 240000);
+    ok(await landed(), 'a team is down');
+    await ev(() => { const g = window.__g = __city.swat.team[0]; __city.gameplay.combat.hurt(g, 500, g.x + 3, g.z); });
+    ok(await ev(() => __g.dead), 'an officer can be killed');
+    await ev(() => { clearInterval(__keep); const P = __city.controllerManager.entities.person.position; __city.gameplay.hurtPlayer(1e4, P.x + 2, P.z); });
+    ok(await until(() => __city.gameplay.dead && !__city.swat.team.length && !__city.swat.debug().ropes, null, 30000), 'you die: the team is gone');
+    ok(await until(() => !__city.gameplay.dead, null, 120000), 'you are back');
+    await stand();
+    await ev(() => { window.__keep = setInterval(() => { if (__city.wanted.stars < 5) __city.wanted.setStars(5); __city.gameplay.health = 100; }, 50); });
+    ok(await landed(), 'wanted again: another team');
+    await ev(() => __city.rooPlayer.begin());
+    ok(await until(() => __city.gameplay.beast.active && !__city.swat.team.length && !__city.swat.dropping, null, 90000), 'as the kangaroo: no team');
+    await p.waitForTimeout(8000);
+    ok(await ev(() => !__city.swat.team.length && !__city.swat.dropping), 'and none comes');
+    await ev(() => clearInterval(__keep));
+  };
   parts[1] = async () => {
     const q = await ev(() => ({ q: __q.QUALITY, m: __q.IS_MOBILE }));
     ok(q.q === 'low' && q.m, 'an emulated phone on Low ' + JSON.stringify(q));

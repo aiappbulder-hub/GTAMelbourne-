@@ -7,7 +7,7 @@ const OUT = process.env.OUT || '/tmp', log = (...a) => console.log(new Date().to
   const ctx = await b.newContext({ viewport: { width: 300, height: 400 }, hasTouch: true, isMobile: true });
   await ctx.addInitScript(() => Object.defineProperty(window, 'speechSynthesis', { value: undefined }));
   const p = await ctx.newPage(), errs = [];
-  p.on('pageerror', (e) => errs.push(e.message.slice(0, 200)));
+  p.on('pageerror', (e) => errs.push((e.stack || e.message).slice(0, 500)));
   const ok = (c, w) => { log(c ? 'PASS' : 'FAIL', w); if (!c) process.exitCode = 1; };
   const until = (f, a, ms = 90000) => p.waitForFunction(f, a, { timeout: ms, polling: 200 }).then(() => true, () => false);
   const frames = (n) => p.evaluate((n) => new Promise((done) => { let i = 0; const go = () => (++i > n ? done() : requestAnimationFrame(go)); go(); }), n);

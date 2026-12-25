@@ -62,7 +62,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   ok(w.stars >= 2, `two stars (${w.stars}, heat ${w.heat})`);
 
   // ---- the car: livery, light bar, siren ---------------------------------------------------------------------------
-  ok(await until(() => __city.wanted.units.length > 0 && __city.wanted.units[0].p.root, 400, 2), 'a police car comes');
+  ok(await until(() => __city.wanted.units.length > 0 && !!__city.wanted.units[0].p.root, 400, 2), 'a police car comes');
   await sim(1);
   const car = await p.evaluate(() => {
     const root = __city.wanted.units[0].p.root, mats = new Set(), names = new Set();
