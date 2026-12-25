@@ -322,11 +322,12 @@ export function createFreeways({ scene }) {
     const S = w.S;
     const E = (s, o, dy = 0) => [s.x + s.nx * o, s.y + dy, s.z + s.nz * o];
     // is the point at offset o of sample s on another way's deck, floor or cutting (a merge or a split)
-    const onOther = (s, o) => surfaceAt(s.x + s.nx * o, s.z + s.nz * o, s.y, w.wi) !== null;
+    const met = {};
+    const onOther = (s, o, sameWay = false) => surfaceAt(s.x + s.nx * o, s.z + s.nz * o, s.y, w.wi, met) !== null && !(sameWay && met.seg && met.seg.ux * s.ux + met.seg.uz * s.uz < -0.5);
     const mid = (a, b) => ({ x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, y: (a.y + b.y) / 2, nx: (a.nx + b.nx) / 2, nz: (a.nz + b.nz) / 2, hw: (a.hw + b.hw) / 2 });
     // another way's road anywhere along segment i at offset o (a barrier, a cutting's or a tunnel's wall there would stand
     // across that way's lanes: at a split or a merge, the walls between the two ways are left out so neither is blocked)
-    const otherAlong = (i, side, d) => { const m = mid(S[i], S[i + 1]); return onOther(S[i], side * (S[i].hw + d)) || onOther(m, side * (m.hw + d)) || onOther(S[i + 1], side * (S[i + 1].hw + d)); };
+    const otherAlong = (i, side, d, sw) => { const m = mid(S[i], S[i + 1]); return onOther(S[i], side * (S[i].hw + d), sw) || onOther({ ...m, ux: S[i].ux, uz: S[i].uz }, side * (m.hw + d), sw) || onOther(S[i + 1], side * (S[i + 1].hw + d), sw); };
     const n = S.length - 1, segLen = (i) => Math.hypot(S[i + 1].x - S[i].x, S[i + 1].z - S[i].z);
     // Which segments have a barrier on each side: where the deck stands 0.7 m or more over the ground, out of a cutting
     // and a tunnel, and its edge nowhere along the segment on another way's deck (a merge, a diverge, a join at an angle);
@@ -337,7 +338,8 @@ export function createFreeways({ scene }) {
       for (let i = 0; i < n; i++) {
         const a = S[i], b = S[i + 1], covered = a.cov && b.cov, cut = !covered && Math.min(a.h, b.h) < -0.6;
         // (tested just inside the edge, so a carriageway beside this one keeps both barriers, and at the wall's own line)
-        other.push(otherAlong(i, side, -0.6) || otherAlong(i, side, covered ? 0.6 : cut ? 0.7 : 0.2));
+        // (and a deck coming the other way right beside this one, the West Gate Bridge's two halves, has a barrier between them)
+        other.push(otherAlong(i, side, -0.6) || otherAlong(i, side, covered ? 0.6 : cut ? 0.7 : 0.2, !covered && !cut));
         open.push(!(a.cov && b.cov) && Math.min(a.h, b.h) >= -0.6 && !other[i]);
         want.push(open[i] && Math.max(a.h, b.h) >= 0.7);
       }

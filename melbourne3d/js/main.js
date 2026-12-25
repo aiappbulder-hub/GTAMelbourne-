@@ -1009,6 +1009,7 @@ async function initApp() {
   window.__city.deliveryScooters = deliveryScooters;
   markInit('deliveryScooters');
   window.__city.audio = audioSystem;
+  if (freeways) audioSystem.inTunnel = (q) => q.y < 14 && freeways.layerKind(q.x, q.z, q.y) === 'tunnel';
   // The Quiet Room, Gus's bar (js/interiors.js): a sealed room the player goes into through its door
   // walking in through a door: a short cut scene (js/door-scene.js), shared by the Quiet Room, the casino and the penthouse
   const doorScene = IS_MELBOURNE ? (await import('./door-scene.js')).createDoorScene({ cm: controllerManager, cameraSystem, cast: castSystem }) : null;

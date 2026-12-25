@@ -427,7 +427,7 @@ class CityAudioSystem {
     }
     this.haveListener = true;
     this.acoustics.update(this.listener, now);
-    const enclosure = this.acoustics.enclosure;
+    const enclosure = this.inTunnel?.(this.listener) ? 1 : this.acoustics.enclosure; // (a freeway tunnel echoes: js/main.js)
     if (this.reflections) {
       smooth(this.reflections.gain, 0.02 + enclosure * 0.22, now, 0.4);
       smooth(this.reflectionFilter.frequency, 2400 + enclosure * 3400, now, 0.4);
