@@ -60,15 +60,16 @@ const car = () => cm.entities.car;
 const mustang = async (x, z, h) => { C.selectMode('car'); C.teleportTo(x, z, h); C.gameplay.cycleCar('skyline-mustang'); for (let i = 0; i < 400 && !/Mustang/i.test(car().label); i++) await raf(); };
 // (turn a car about its drift: the nose yawed into the corner)
 const smoke = (x, y, z, big = 1.1) => C.gameplay.carFire.cfx.fx.puff(x, y, z, big, 0.06, 1.1);
+const cruiser = async () => { const root = (await import('./js/rcc-police.js')).buildPoliceCruiser().root; C.scene.add(root); C.police.dress({ root }); return root; };
 const path = (a, b, look, look2, fov) => (t, S, k) => [mix(a, b, ease(k) * 0.5 + k * 0.5), mix(look, look2 || look, k), fov];
 window.SHOTS = {
   drone: { dur: 3, time: 'golden', at: [700, 300], cam: path([900, 75, 640], [620, 105, 560], [-350, 55, 120], [-350, 70, 120], 46) },
   flinders: { dur: 1.5, at: [40, 225], cam: path([44, 7, 208], [30, 6, 214], [-22, 13, 262], null, 52) },
   yj: { dur: 1.5, at: [30, 250], cam: (t, S, k) => { const h = gy(18, 247); return [mix([22, h + 2.6, 250], [14, h + 2.8, 244], k), [-26, h + 7, 218], 52]; } },
-  beach: { dur: 3, time: 'golden', at: [-1760, 5180], pre: 60,
-    setup: async (S) => { const c = C.beach.centre; S.c = [c.x, c.z]; C.teleportTo(c.x + 30, c.z, 0); for (let i = 0; i < 80; i++) await raf();
-      const L = C.beach.LEN, mid = C.beach.P(L * 0.5, 8), off = C.beach.P(L * 0.62, 34), land = C.beach.P(L * 0.62, -16); S.a = [off, land, mid, C.beach.P(L * 0.38, 8)]; console.log('beach', JSON.stringify([c, mid, off, land])); },
-    cam: (t, S, k) => { if (!S.a) return null; const [, land, mid, far] = S.a, h = Math.max(0, gy(land.x, land.z)); return [[land.x + lerp(0, (far.x - mid.x) * 0.2, k), h + lerp(9, 6.5, k), land.z + lerp(0, (far.z - mid.z) * 0.2, k)], [far.x, 0.8, far.z], 55]; } },
+  beach: { dur: 3, time: 'golden', setup: async (S) => { C.selectMode('person'); const c = C.beach.centre; C.teleportTo(c.x + 30, c.z, 0); for (let i = 0; i < 80; i++) await raf(); S.ok = true; },
+    cam: (t, S, k) => { if (!S.ok) return null; const B = C.beach, L = B.LEN, a = B.P(L * lerp(0.66, 0.62, k), 3), b = B.P(L * 0.5, 14), h = Math.max(0, gy(a.x, a.z)); return [[a.x, h + lerp(3.6, 3, k), a.z], [b.x, 0.8, b.z], 46]; } },
+  beach2: { dur: 3, time: 'golden', setup: async (S) => { C.selectMode('person'); const c = C.beach.centre; C.teleportTo(c.x + 30, c.z, 0); for (let i = 0; i < 80; i++) await raf(); S.ok = true; },
+    cam: (t, S, k) => { if (!S.ok) return null; const B = C.beach, L = B.LEN, a = B.P(L * lerp(0.36, 0.4, k), 4), b = B.P(L * 0.52, 16), h = Math.max(0, gy(a.x, a.z)); return [[a.x, h + lerp(3.6, 3, k), a.z], [b.x, 0.8, b.z], 46]; } },
   littleg: { dur: 5, at: [-2168, 500], pre: 40,
     setup: async (S) => { await C.westgate.prepare(); },
     start: (S) => { const r = C.scene.getObjectByName('WestgateScene'); r.traverse((m) => { if (m.isMesh && m.geometry.type === 'CapsuleGeometry') { if (m.isInstancedMesh) m.visible = false; else m.parent.visible = false; } if (m.isInstancedMesh && m.count === 520) m.visible = false; }); },
@@ -81,45 +82,48 @@ window.SHOTS = {
       put(car(), x, z, h - slip); const s = Math.sin(h - slip), c = Math.cos(h - slip);
       for (const w of [-0.85, 0.85]) smoke(x - s * 1.8 + c * w, gy(x, z) + 0.25, z - c * 1.8 - s * w); S.p = [x, z]; },
     cam: (t, S) => { const x = S.p?.[0] ?? -5, z = S.p?.[1] ?? 25; return [[9, gy(9, 3) + 1.3, 3], [x, gy(x, z) + 0.7, z], 46]; } },
-  police: { dur: 1.5, time: 'twilight', setup: async (S) => { await mustang(-150, 9, Math.PI / 2); for (let i = 0; i < 60; i++) await raf(); S.cops = [];
-      for (let i = 0; i < 3; i++) { const root = car().mesh.clone(true); root.traverse((o) => { if (o.isMesh && /Body|Paint/i.test(o.material?.name || '')) { o.material = o.material.clone(); o.material.color.setHex(0xf4f6f8); } }); C.scene.add(root); C.police.dress({ root }); S.cops.push(root); } },
-    tick: (t, S) => { const x = -200 + t * 32; put(car(), x, 9 + Math.sin(t * 2.5) * 1.2, Math.PI / 2 - Math.cos(t * 2.5) * 0.09);
-      S.cops.forEach((r, i) => { const d = [11, 17, 25][i], z = 9 + [-2.6, 2.4, -0.5][i] + Math.sin(t * 2.5 - i - 1) * 0.6; r.position.set(x - d, gy(x - d, z), z); r.rotation.set(0, Math.PI / 2, 0); }); S.x = x; },
-    cam: (t, S) => { const x = S.x ?? -200; return [[x + 7, gy(x + 7, 13) + 1.7, 13.5], [x - 9, gy(x - 9, 8) + 0.8, 8], 55]; }, end: (S) => S.cops.forEach((r) => C.scene.remove(r)) },
-  boom: { dur: 1.5, time: 'twilight', at: [300, 40],
-    setup: async (S) => { C.teleportTo(300, 40, 0); for (let i = 0; i < 90; i++) await raf(); const q = cm.entities.person.position; const v = C.trafficSystem.cars.filter((c) => !c.driven && (c.edge || c.parked) && !c.bus && c.kind !== 'bus').sort((a, b) => Math.hypot(a.x - q.x, a.z - q.z) - Math.hypot(b.x - q.x, b.z - q.z))[0];
-      v.edge = null; v.parked = true; v.speed = 0; S.v = v; S.p = [v.x, v.z]; const h = Math.atan2(v.tx, v.tz); S.eye = [v.x + Math.sin(h) * 9 + Math.cos(h) * 6, gy(v.x, v.z) + 1.6, v.z + Math.cos(h) * 9 - Math.sin(h) * 6]; },
+  police: { dur: 1.5, time: 'twilight', setup: async (S) => { await mustang(-150, 9, Math.PI / 2); for (let i = 0; i < 60; i++) await raf(); S.cops = [await cruiser(), await cruiser()]; C.wanted?.setStars(3); },
+    tick: (t, S) => { const x = -185 + t * 26; put(car(), x, 9 + Math.sin(t * 2.5) * 0.8, Math.PI / 2 - Math.cos(t * 2.5) * 0.07);
+      S.cops.forEach((r, i) => { const d = [7.5, 11.5][i], z = 9 + [-2.7, 2.5][i] + Math.sin(t * 2.5 - i - 1) * 0.4; r.position.set(x - d, gy(x - d, z), z); r.rotation.set(0, Math.PI / 2, 0); r.visible = true; }); S.x = x; },
+    cam: (t, S) => { const x = S.x ?? -185; return [[x + 7.5, gy(x + 7.5, 10) + 1.9, 10.2], [x - 6, gy(x - 6, 9) + 0.7, 9], 52]; }, end: (S) => { S.cops.forEach((r) => C.scene.remove(r)); C.wanted?.reset(); } },
+  boom: { dur: 1.5, time: 'twilight',
+    setup: async (S) => { C.selectMode('person'); C.teleportTo(300, 40, 0); for (let i = 0; i < 90; i++) await raf(); const q = cm.entities.person.position; const v = C.trafficSystem.cars.filter((c) => !c.driven && (c.edge || c.parked) && !c.bus && c.kind !== 'bus').sort((a, b) => Math.hypot(a.x - q.x, a.z - q.z) - Math.hypot(b.x - q.x, b.z - q.z))[0];
+      v.edge = null; v.parked = true; v.speed = 0; S.v = v; S.p = [v.x, v.z]; const h = Math.atan2(v.tx, v.tz); S.eye = [v.x + Math.sin(h) * 5.6 + Math.cos(h) * 3.4, gy(v.x, v.z) + 1.0, v.z + Math.cos(h) * 5.6 - Math.sin(h) * 3.4]; },
     tick: (t, S) => { if (t >= 0.08 && !S.done) { S.done = true; C.gameplay.carFire.hurt('traffic', S.v, 999, true); } },
-    cam: (t, S) => [S.eye, [S.p[0], gy(...S.p) + 1.8 + Math.min(t, 1) * 0.8, S.p[1]], 60] },
-  jetski: { dur: 1.0, time: 'golden', at: [-1700, 5212], setup: async (S) => { C.selectMode('person'); const k = C.jetskis.skis.find((s) => Math.abs(s.z - 5212) < 80) || C.jetskis.skis.at(-1); C.teleportTo(k.x, k.z, 0); for (let i = 0; i < 10; i++) await raf(); C.jetskis.mount(k); S.o = [k.x - 45, k.z + 20]; },
-    tick: (t, S) => { const e = cm.entities.jetski, k = t / 1.0, x = S.o[0] + t * 20, z = S.o[1], y = Math.sin(Math.min(1, k * 1.1) * Math.PI) * 3.2; const wl = S.wl ??= e.position.y;
-      put(e, x, z, Math.PI / 2, wl + y, -0.45 * Math.cos(k * Math.PI), 0.12); if (y < 1) smoke(x - 2, wl + 0.2, z, 0.5); S.p = [x, wl + y, z]; },
-    cam: (t, S) => S.p ? [[S.p[0] + 7 - t * 5, S.wl + 1.5, S.p[2] + 5.5], [S.p[0], S.p[1] + 0.6, S.p[2]], 48] : null, end: () => C.jetskis.dismount(true) },
+    cam: (t, S) => S.eye ? [S.eye, [S.p[0], gy(...S.p) + 1.4 + Math.min(t, 1) * 1.2, S.p[1]], 62] : null },
+  jetski: { dur: 1.0, time: 'golden', at: [-1700, 5212], setup: async (S) => { C.selectMode('person'); const k = C.jetskis.skis.find((s) => Math.abs(s.z - 5212) < 80) || C.jetskis.skis.at(-1); C.teleportTo(k.x, k.z, 0); for (let i = 0; i < 10; i++) await raf(); C.jetskis.mount(k);
+      const e = cm.entities.jetski; e.position.x = k.x - 30; e.position.z = k.z + 45; e.heading = -Math.PI / 2; e.mesh.position.copy(e.position);
+      cm.setTouchInput('forward', 1); for (let i = 0; i < 50; i++) { window.__fixedDt = 0.04; await raf(); } },
+    tick: (t) => { cm.setTouchInput('forward', 1); cm.setTouchInput('left', t > 0.3 ? 0.5 : 0); },
+    cam: () => { const e = cm.entities.jetski, p = e.mesh.position, h = e.heading, fx = Math.sin(h), fz = Math.cos(h); return [[p.x + fx * 4.2 + fz * 3.2, p.y + 0.9, p.z + fz * 4.2 - fx * 3.2], [p.x, p.y + 0.85, p.z], 50]; },
+    end: () => { cm.setTouchInput('forward', 0); cm.setTouchInput('left', 0); C.jetskis.dismount(true); } },
   plane: { dur: 1.0, time: 'golden', at: [-300, 420], setup: async (S) => { S.m = C.airport.plane.ent.mesh.clone(true); S.m.visible = true; S.m.traverse((o) => (o.visible = true)); C.scene.add(S.m); },
     tick: (t, S) => { const x = -420 + t * 45; S.p = [x, 112 + t * 4, 470]; S.m.position.set(...S.p); S.m.rotation.set(-0.08, Math.PI / 2, 0.16 * Math.sin(t * 2), 'YXZ'); },
     cam: (t, S) => S.p ? [[S.p[0] - 13 + t * 4, S.p[1] + 3.5, S.p[2] + 14], [S.p[0] + 3, S.p[1], S.p[2] - 2], 55] : null, end: (S) => C.scene.remove(S.m) },
-  bridge: { dur: 1.25, time: 'golden', setup: async (S) => {
+  bridge: { dur: 1.25, time: 'midday', setup: async (S) => {
       const ways = C.freeways.ways; let best = null; for (const w of ways) for (let i = 0; i < w.S.length; i++) { const p = w.S[i]; if (p.x < -2600 && (!best || p.y > best.y)) best = { w, i, y: p.y, x: p.x, z: p.z }; }
       console.log('wg', JSON.stringify([best.x, best.y, best.z])); S.W = best.w.S; S.i = Math.max(0, best.i - 8); const a = S.W[S.i];
       await mustang(a.x, a.z, 0); C.teleportTo(a.x, a.z, 0); },
     tick: (t, S) => { let d = t * 45, i = S.i; const W = S.W; while (i < W.length - 2 && d > Math.hypot(W[i + 1].x - W[i].x, W[i + 1].z - W[i].z)) { d -= Math.hypot(W[i + 1].x - W[i].x, W[i + 1].z - W[i].z); i++; }
       const a = W[i], b = W[i + 1], L = Math.hypot(b.x - a.x, b.z - a.z) || 1, k = d / L, fx = (b.x - a.x) / L, fz = (b.z - a.z) / L;
       S.p = [lerp(a.x, b.x, k) - fz * 2, lerp(a.y, b.y, k), lerp(a.z, b.z, k) + fx * 2]; S.f = [fx, fz]; put(car(), S.p[0], S.p[2], Math.atan2(fx, fz), S.p[1]); },
-    cam: (t, S) => { if (!S.p) return null; const [x, y, z] = S.p, [fx, fz] = S.f; return [[x - fx * 6.5 + fz * 2.5, y + 1.9, z - fz * 6.5 - fx * 2.5], [x + fx * 2, y + 0.9, z + fz * 2], 55]; } },
-  heli: { dur: 1.25, time: 'twilight', at: [-600, 420], setup: async (S) => { S.e = cm.entities.helicopter; },
-    tick: (t, S) => { const x = -640 + t * 26; S.p = [x, 95 + t * 3, 500]; put(S.e, x, 500, Math.PI / 2 - 0.15, S.p[1], 0.14, -0.08); S.e.mesh.visible = true;
+    cam: (t, S) => { if (!S.f) return null; const b = C.gameplay.activeBody() || car().mesh, v = b.position, [fx, fz] = S.f; return [[v.x - fx * 7.5 + fz * 2, v.y + 2.1, v.z - fz * 7.5 - fx * 2], [v.x + fx * 1.5, v.y + 0.8, v.z + fz * 1.5], 52]; } },
+  heli: { dur: 1.25, time: 'golden', at: [-600, 420], setup: async (S) => { S.e = cm.entities.helicopter; const T = await import('three/webgpu'); S.l = new T.PointLight(0xfff0dd, 900, 60, 2); C.scene.add(S.l); },
+    tick: (t, S) => { const x = -640 + t * 26; S.p = [x, 95 + t * 3, 500]; put(S.e, x, 500, Math.PI / 2 - 0.15, S.p[1], 0.14, -0.08); S.e.mesh.visible = true; S.l.position.set(x + 7, S.p[1] + 4, 508);
       S.e.mesh.traverse((o) => { if (/rotor/i.test(o.name)) { if (/tail/i.test(o.name)) o.rotation.x += 1.3; else o.rotation.y += 1.3; } }); },
-    cam: (t, S) => S.p ? [[S.p[0] + 12 - t * 3, S.p[1] + 2, S.p[2] + 13], [S.p[0] - 2, S.p[1] + 0.5, S.p[2] - 4], 52] : null },
-  roo: { dur: 3.5, time: 'golden', at: [-238, -100], pre: 20,
-    setup: async (S) => { C.selectMode('person'); C.teleportTo(-238, -100, 0); C.rooPlayer.begin(); for (let i = 0; i < 40; i++) { window.__fixedDt = 0.04; await raf(); } const me = cm.entities.person, q = me.position; S.z0 = q.z; S.x = q.x;
-      const v = C.trafficSystem.cars.filter((c) => !c.driven && (c.edge || c.parked) && !c.bus).sort((a, b) => Math.hypot(a.x - q.x, a.z - q.z) - Math.hypot(b.x - q.x, b.z - q.z))[0];
-      v.edge = null; v.parked = true; v.speed = 0; v.x = S.x; v.z = S.z0 + 24; v.tx = 1; v.tz = 0; S.v = v; me.position.z = S.z0 - 4; C.rooPlayer.place(S.x, S.z0 - 4); },
-    // quiet, then he bounds in from the far end and boots the car at the camera
-    tick: (t, S) => { const me = cm.entities.person, z1 = S.z0 + 19.5; const z = t < 0.9 ? S.z0 - 4 : Math.min(z1, S.z0 - 4 + (t - 0.9) * 17); const hop = t > 0.9 && z < z1 ? Math.abs(Math.sin((t - 0.9) * 6)) * 1.3 : 0;
-      me.heading = 0; C.rooPlayer.place(S.x, z); me.position.y = gy(S.x, z) + hop; const r = C.rooPlayer.kangaroo; const g = r?.group || r?.root || r; if (g?.position) { g.position.copy(me.position); g.rotation.y = 0; }
-      if (z >= z1 && !S.kicked) { S.kicked = true; console.log('kick', C.rooPlayer.kick()); } },
-    cam: (t, S) => [[S.x + 2.2, gy(S.x, S.z0 + 33) + 0.9, S.z0 + 33], [S.x, gy(S.x, S.z0 + 18) + 1.8 + (S.kicked ? Math.min(2.5, (t - 2.3) * 4) : 0), S.z0 + 18], 58], end: () => C.rooPlayer.end('teleport') },
-  night: { dur: 3, time: 'midnight', at: [-500, 520], cam: path([150, 130, 900], [90, 165, 1000], [-420, 90, 0], [-420, 120, 0], 46) },
+    cam: (t, S) => S.p ? [[S.p[0] + 9 - t * 3, S.p[1] + 1.5, S.p[2] + 9.5], [S.p[0] - 1, S.p[1] + 0.8, S.p[2] - 2], 52] : null, end: (S) => C.scene.remove(S.l) },
+  roo: { dur: 3.5, time: 'golden',
+    // quiet street; he hops at the lens, boots a police car, and it sails over the top
+    setup: async (S) => { C.selectMode('person'); C.teleportTo(-238, -100, 0); C.rooPlayer.begin(); for (let i = 0; i < 40; i++) { window.__fixedDt = 0.04; await raf(); }
+      const q = cm.entities.person.position; S.x = q.x; S.z0 = q.z - 6; S.z1 = S.z0 + 20; S.car = await cruiser(); },
+    tick: (t, S) => { if (!S.car) return; const me = cm.entities.person, k = Math.max(0, Math.min(1, (t - 0.5) / 1.5)), z = lerp(S.z0, S.z1, k), hop = k > 0 && k < 1 ? Math.abs(Math.sin(k * Math.PI * 3)) * 1.6 : 0;
+      me.heading = 0; C.rooPlayer.place(S.x, z); me.position.y = gy(S.x, z) + hop; const roo = C.rooPlayer.kangaroo;
+      for (const g of [roo?.group, roo?.root, roo?.object, roo?.mesh]) if (g?.position) { g.position.copy(me.position); g.rotation.y = 0; }
+      const u = Math.max(0, t - 2.3), cz = S.z1 + 3 + u * 9.5, cy = gy(S.x, S.z1 + 3) + u * 8.5 - u * u * 3.2;
+      S.car.position.set(S.x + u * 0.4, cy, cz); S.car.rotation.set(-u * 3.3, Math.PI / 2, u * 1.4, 'YXZ'); S.u = u;
+      if (t >= 2.2 && !S.kicked) { S.kicked = true; roo?.setState?.('kick', { restart: true }); } },
+    cam: (t, S) => { if (!S.car) return null; const z = S.z1 + 11, y = gy(S.x, z); return [[S.x + 1.4, y + 0.7, z], [S.x, y + 2.6 + Math.min(1.6, (S.u || 0) * 2.2), S.z1], 52]; }, end: (S) => { C.scene.remove(S.car); C.rooPlayer.end('teleport'); } },
+  night: { dur: 3, time: 'twilight', at: [200, 420], cam: path([330, 30, 470], [230, 40, 455], [-420, 45, 360], [-420, 65, 360], 50) },
 };
 window.TRAILER = { lerp, ease, mix, gy, path, C };
 })();
