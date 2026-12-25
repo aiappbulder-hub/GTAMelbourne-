@@ -169,7 +169,7 @@ function build({ uNight }) {
     const c = [0xb9c3c8, 0x9fb3a6, 0xc9bca2][i], w = 42, d = 26, h = 9;
     B(0.4, h, d, x - w / 2, 0, HZ, c); B(0.4, h, d, x + w / 2, 0, HZ, c); B(w, h, 0.4, x, 0, HZ + d / 2, c); B(w, 1.4, 0.4, x, h - 1.4, HZ - d / 2, c);
     for (const s of [-1, 1]) B(6, h - 1.4, 0.3, x + s * (w / 2 - 3), 0, HZ - d / 2 - 0.3, 0x7f8a90);
-    const g = new THREE.CylinderGeometry(w * 0.62, w * 0.62, d + 1, 14, 1, false, -0.938, 1.876).rotateX(-Math.PI / 2); g.translate(x, Y + h - w * 0.62 * Math.cos(0.938), HZ); // a shallow barrel roof
+    const g = new THREE.CylinderGeometry(w * 0.9, w * 0.9, d + 1, 14, 1, false, -0.589, 1.178).rotateX(-Math.PI / 2); g.translate(x, Y + h - w * 0.9 * Math.cos(0.589), HZ); // a shallow barrel roof
     S.push(tint(g, 0x8f999e)); B(w, 0.06, d, x, 0, HZ, 0x8a8883);
   });
   // light masts on the apron and in the car park, the windsock
