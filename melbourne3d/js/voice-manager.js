@@ -167,7 +167,7 @@ export async function createVoiceManager({ audioSystem, cameraSystem, trafficSys
   // and the words laid over it; `who` is the story name the cast knows them by
   let utter = null;
   const measured = new WeakMap(); // AudioBuffer -> its loudness and hiss
-  const NAME_OF = { player: 'You', vince: 'Vince', kaz: 'Kaz', mick: 'Mick', davo: 'Davo', gus: 'Gus', ruby: 'Ruby', nico: 'Nico', marsh: 'Marsh', terry: 'Terry', sully: 'Sully', shooter: 'Shooter', bouncer: 'Bouncer', little_g: 'Little G' };
+  const NAME_OF = { player: 'You', tess: 'Tess', vince: 'Vince', kaz: 'Kaz', mick: 'Mick', davo: 'Davo', gus: 'Gus', ruby: 'Ruby', nico: 'Nico', marsh: 'Marsh', terry: 'Terry', sully: 'Sully', shooter: 'Shooter', bouncer: 'Bouncer', little_g: 'Little G' };
   function measure(buffer) {
     let A = measured.get(buffer);
     if (!A) measured.set(buffer, A = analyse(buffer.getChannelData(0), buffer.sampleRate));
