@@ -1824,7 +1824,7 @@ async function initApp() {
 
   if (elFps) elFps.textContent = '60';
 
-  const peopleSolid = IS_MELBOURNE ? (await import('./people-solid.js')).createPeopleSolid({ cm: controllerManager, traffic: trafficSystem, cast: castSystem, events: cityEvents }) : null;
+  const peopleSolid = IS_MELBOURNE ? (await import('./people-solid.js')).createPeopleSolid({ knockdown: () => window.__city.knockdown, cm: controllerManager, traffic: trafficSystem, cast: castSystem, events: cityEvents }) : null;
   window.__city.peopleSolid = peopleSolid;
 
   renderer.setAnimationLoop((now) => {
@@ -1926,6 +1926,7 @@ async function initApp() {
       if (wanted) for (const bx of wanted.boxes()) if (bx.key) ext.push(bx);
       { const rb = rival?.box(); if (rb) ext.push(rb); }
       if (streetRace?.racing) ext.push(...streetRace.boxes()); // (street racers: the traffic stops for them)
+      deliveryScooters?.footprints(ext); bikies?.footprints(ext); // (the cars brake for bikes too)
       trafficSystem.setExternals(ext);
     }
     if (!document.hidden && now >= nextPlayerSave) {

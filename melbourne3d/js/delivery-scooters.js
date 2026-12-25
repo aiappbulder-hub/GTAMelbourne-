@@ -6,6 +6,7 @@
 // Cost: 3 meshes per scooter (dark parts, body, box; all merged), 5 scooters on High/Medium, 3 on Low, 2 on Low-lite.
 // Beyond 250 m a scooter is hidden and paused; once it has been paused 5 s it is re-placed 150-240 m from the player
 // (so they stay around you). The person is only posed within 110 m.
+import { roomAhead, meetPlayer } from './two-wheels.js';
 import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { terrainHeight } from './terrain.js';
@@ -128,6 +129,13 @@ export function createDeliveryScooters({ scene, trafficSystem, controllerManager
         continue;
       }
       S.paused = 0;
+      if (S.down > 0) { // knocked off: the scooter on its side, the rider on the road, then up and away again
+        S.down -= dt; L.speed = 0; meetPlayer(cm, S.x, S.z);
+        const y = terrainHeight(S.x, S.z);
+        g.rotation.set(0, S.heading, Math.min(1.35, (8 - S.down) * 4), 'YXZ'); g.position.y = y;
+        cast?.setActor(S.key + 'off', S.model, S.down > 0 ? { x: S.x + Math.cos(S.heading) * 0.9, y, z: S.z - Math.sin(S.heading) * 0.9, heading: S.heading, fall: Math.min(1, (8 - S.down) / 0.55) } : null, 'die');
+        continue;
+      }
       // speed from the road ahead: a corner, a car, the player in the way
       let want = CONFIG.speed;
       if (L.conn) want = CONFIG.turnSpeed;
@@ -139,6 +147,7 @@ export function createDeliveryScooters({ scene, trafficSystem, controllerManager
         want = Math.min(want, along < 5 ? 0 : Math.max(0, (c.speed || 0) * 0.9 + (along - 5) * 0.5));
       }
       { const ax = pp.x - lx, az = pp.z - lz, along = ax * fx + az * fz; if (along > 0.5 && along < 12 && Math.abs(ax * fz - az * fx) < 2) want = Math.min(want, along < 5 ? 0 : 3); }
+      want = Math.min(want, roomAhead(lx, lz, fx, fz, [], trafficSystem.peds));
       L.speed += Math.max(-9 * dt, Math.min(4 * dt, want - L.speed));
       advance(L, dt);
       const p = pointOf(L);
@@ -148,6 +157,9 @@ export function createDeliveryScooters({ scene, trafficSystem, controllerManager
       S.heading += dy * Math.min(1, dt * 10);
       S.lean += (Math.max(-0.35, Math.min(0.35, -(dy / Math.max(dt, 1e-3)) * L.speed / 9.8)) - S.lean) * Math.min(1, dt * 6);
       S.x = p.x; S.z = p.z;
+      let hit = meetPlayer(cm, S.x, S.z) > 0;
+      for (const c of trafficSystem.cars) if (!hit && !c.driven && (c.speed || 0) - L.speed > 4 && Math.abs(c.x - p.x) < 1.4 && Math.abs(c.z - p.z) < 1.4) hit = true;
+      if (hit) { S.down = 8; cast?.setRider(S.key, null, null); S.posed = false; }
       g.visible = true;
       const sx = Math.sin(S.heading) * 0.7, sz = Math.cos(S.heading) * 0.7, hF = terrainHeight(p.x + sx, p.z + sz), hB = terrainHeight(p.x - sx, p.z - sz);
       g.position.set(p.x, (hF + hB) / 2, p.z);
@@ -159,6 +171,8 @@ export function createDeliveryScooters({ scene, trafficSystem, controllerManager
   }
   return {
     update, group, scooters,
+    /** Their footprints near the player, for the traffic to brake for */
+    footprints(out) { for (const S of scooters) if (S.parts.group.visible) out.push({ x: S.x, z: S.z, yaw: S.heading || 0, halfL: 0.95, halfW: 0.35, speed: S.L?.speed || 0 }); return out; },
     /** For checks: the nearest visible scooter { x, z, heading, dist } or null */
     nearest() {
       const pp = cm.getActiveEntity().position;

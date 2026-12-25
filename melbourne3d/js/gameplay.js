@@ -1161,6 +1161,9 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
             o.connect(g).connect(audio.destination); o.start(t); o.stop(t + 3.25);
           }
           return;
+        case 'tram': // (the gong, again and again)
+          for (let i = 0; i < 6; i++) for (const [f, v] of [[1180, 0.2], [1770, 0.09]]) thump(f, f * 0.98, 0.3, v * att, i * 0.42, 'triangle');
+          return;
         case 'punch':
           noise(0.08, 900, 0.35, 2.5);
           thump(120, 55, 0.09, 0.4);
@@ -1258,6 +1261,21 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
       const t = rayCar(v, cm.getGroundHeight(v.x, v.z, 'person') ?? 0, hl, hw, ox, oy, oz, dx, dy, dz, s0, best);
       if (t !== null) { best = t; hit = { kind: 'car', v }; }
     }
+    // the buses, and the trams (js/trams.js)
+    const big = { x: 0, z: 0, yaw: 0, bodyType: 'bus' };
+    for (const v of trafficSystem.buses || []) {
+      if (!(v.edge || v.parked) || !near(v.x, v.z, 7)) continue;
+      big.x = v.x; big.z = v.z; big.yaw = v.yaw + (v.yawOffset || 0);
+      const t = rayCar(big, cm.getGroundHeight(v.x, v.z, 'person') ?? 0, 5.72, 1.3, ox, oy, oz, dx, dy, dz, s0, best);
+      if (t !== null) { best = t; hit = { kind: 'bus', v }; }
+    }
+    big.bodyType = 'tram';
+    for (const v of window.__city?.trams?.trams || []) {
+      if (!v.active || v.cx === undefined || !near(v.cx, v.cz, 9)) continue;
+      big.x = v.cx; big.z = v.cz; big.yaw = v.yaw;
+      const e = v.m?.elements, hl = 6.6, t = rayCar(big, e ? e[13] : 0, hl, 1.35, ox, oy, oz, dx, dy, dz, s0, best);
+      if (t !== null) { best = t; hit = { kind: 'tram', v }; }
+    }
     // the police pursuit cars and the player's parked car (the traffic's cars are above)
     const pseudo = { x: 0, z: 0, yaw: 0, bodyType: 'sedan' };
     for (const q of wanted ? wanted.allCars() : []) {
@@ -1333,7 +1351,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
   }
   const _sr = [0, 0];
   // the ray against a car: a box turned with it, from just over the road to its roof
-  const CAR_TOP = { taxi: 1.5, sedan: 1.45, suv: 1.72, minivan: 1.75, pickup: 1.85, van: 2.1 };
+  const CAR_TOP = { bus: 3.25, tram: 3.5, taxi: 1.5, sedan: 1.45, suv: 1.72, minivan: 1.75, pickup: 1.85, van: 2.1 };
   function rayCar(v, fy, hl, hw, ox, oy, oz, dx, dy, dz, t0, t1) {
     const fx = Math.sin(v.yaw), fz = Math.cos(v.yaw);
     const rx = ox - v.x, rz = oz - v.z;
@@ -1604,6 +1622,12 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
       t.friendHits.set(hit.f, Math.max(t.friendHits.get(hit.f) || 0, 0) + (head ? 200 : w.dmg * (hit.part === 'legs' ? 0.75 : 1)));
       if (head) { headshot(); t.headHit = true; }
     } else if (w.dart) { // (a dart does nothing to a car)
+    } else if (hit.kind === 'bus') {
+      t.hitKind = t.hitKind || 'car';
+      shootBus(hit, w, t);
+    } else if (hit.kind === 'tram') {
+      t.hitKind = t.hitKind || 'car';
+      shootTram(hit);
     } else if (hit.kind === 'car') {
       t.hitKind = t.hitKind || 'car';
       if (w.pellets === 1 || !t.shotAt.has(hit.v)) trafficSystem.shootCar(hit.v);
@@ -1674,6 +1698,43 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     bang('horn', earshot(q.position.x, q.position.z));
     t.hitKind = 'ped'; t.killed = true;
     wanted?.crime('cop', q.position.x, q.position.z);
+  }
+  // Buses: windows and holes, passengers panic, a tyre or the driver stops it, enough damage blows it up. Trams take marks
+  // and stand with their bell going.
+  const busPose = (b, out) => { if (!(b.edge || b.parked)) return false; out.x = b.x; out.y = b.gy || 0; out.z = b.z; out.yaw = b.yaw + (b.yawOffset || 0); return true; };
+  const tramPose = (v, out) => { if (!v.active || v.cx === undefined) return false; out.x = v.cx; out.y = v.m?.elements[13] || 0; out.z = v.cz; out.yaw = v.yaw; return true; };
+  const BUS_HP = 650;
+  function shootBus(hit, w, t) {
+    const b = hit.v, p = { x: 0, y: 0, z: 0, yaw: 0 };
+    if (!busPose(b, p)) return;
+    const fx = Math.sin(p.yaw), fz = Math.cos(p.yaw), rx = hit.x - p.x, rz = hit.z - p.z, a = rx * fx + rz * fz, c = rx * fz - rz * fx, h = hit.y - p.y;
+    const burnt = !!b.burnt;
+    if (h < 1.05 && Math.abs(Math.abs(a) - 3.4) < 1.1 && Math.abs(c) > 0.7) { if (trafficSystem.blowTyre(b, (a > 0 ? 0 : 2) + (c > 0 ? 1 : 0))) tyreBang(hit); return; }
+    if (h > 1.3) glass(hit, b, busPose); else marks.add(b, busPose, hit, hit.dx, hit.dz);
+    if (burnt) return;
+    if (!b.fled) { b.fled = 1; flee(b, 'bus'); }
+    trafficSystem.scarePeds(b.x, b.z, 30, 10);
+    if (!b.shotDmg) wanted?.crime('hit', b.x, b.z);
+    b.shotDmg = (b.shotDmg || 0) + w.dmg;
+    if (a > 3.6 && c < 0.2 && h > 1.3 && h < 2.7 && !b.slumped) { // (the driver sits at the front, on the right)
+      if (kidsMode()) trafficSystem.stall(b);
+      else { trafficSystem.driverShot(b); bang('horn', earshot(b.x, b.z)); t.hitKind = 'ped'; t.killed = true; wanted?.crime('kill', b.x, b.z); }
+    }
+    if (b.shotDmg >= BUS_HP) wreckBus(b);
+  }
+  function wreckBus(b) {
+    if (b.burnt) return;
+    b.burnt = true; b.shotDmg = BUS_HP;
+    trafficSystem.stall(b);
+    explode(b.x, (b.gy || 0) + 1.4, b.z, CAR_BLAST, { o: b, paint: null });
+  }
+  function shootTram(hit) {
+    const v = hit.v;
+    if (hit.y - (v.m?.elements[13] || 0) > 1.2) glass(hit, v, tramPose); else marks.add(v, tramPose, hit, hit.dx, hit.dz);
+    if (!(v.shotUntil > clock)) { bang('tram', earshot(v.cx, v.cz)); wanted?.crime('hit', v.cx, v.cz); }
+    v.shotUntil = clock + 8;
+    v.v = 0; v.dwell = Math.max(v.dwell, 20);
+    trafficSystem.scarePeds(v.cx, v.cz, 30, 10);
   }
   // checks only: one bullet of `id` from a point to a point, as if the player had fired it from there
   function testShot(o, at, id = 'pistol') {
@@ -1803,6 +1864,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
       if (Math.hypot(px - x, pz - z) < R * 1.1 && Math.abs(py - y) < 4) { s.hit(o, x, z); kills++; }
     });
     scarePeople(x, z);
+    for (const v of trafficSystem.buses || []) if (v !== src?.o && (v.edge || v.parked) && !v.burnt && Math.hypot(v.x - x, v.z - z) < R + 3) { v.shotDmg = (v.shotDmg || 0) + (src ? 300 : 700); if (v.shotDmg >= BUS_HP) wreckBus(v); }
     let cars = blastCars(x, z, R, src);
     if (!kids) combat.blast(x, y, z, R, Math.max(b.dmg, 340));
     for (const f of api.friends?.() || []) { const d = Math.hypot(f.sx - x, f.sz - z, f.sy + 1 - y); if (d < R) api.hitFriend?.(f, Math.max(b.dmg * 1.4, 300) * (1 - d / R)); }

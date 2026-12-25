@@ -12,6 +12,7 @@
 //    The leader turns for the player, each bike pulls up within 20 m of him (or after 7 s), the rider gets off and fights
 //    on foot. A rider killed on the bike comes off it and the bike goes down. The encounter is over when every rider is dead.
 //  - The police are kept out of jobs by js/wanted.js as ever; in free roam the wanted system applies as normal.
+import { roomAhead, meetPlayer } from './two-wheels.js';
 import * as THREE from 'three/webgpu';
 import { terrainHeight } from './terrain.js';
 
@@ -451,6 +452,7 @@ export function createBikies({ scene, trafficSystem, controllerManager: cm, game
           let v = clamp(L.speed + 1.4 * (wantU - b.u), 0, 20);
           if (b.state === 'ride' && P.hostile && (Math.hypot(b.x - pp.x, b.z - pp.z) < 20 || P.hostileT > wait) && L.speed < 3) b.state = 'brake';
           if (b.state === 'brake') v = 0;
+          if (!L.free && b.yaw !== null) v = Math.min(v, roomAhead(b.x, b.z, Math.sin(b.heading), Math.cos(b.heading), trafficSystem.cars, trafficSystem.peds, P.hostile ? null : pp));
           b.speed += clamp(v - b.speed, -7 * dt, 5 * dt);
           b.u = Math.min(b.u + b.speed * dt, L.cum - 0.2);
           // the position: on the trail, a lane-width to its side (smoothed), heading along the trail
@@ -492,6 +494,7 @@ export function createBikies({ scene, trafficSystem, controllerManager: cm, game
         b.lean += (0.22 - b.lean) * Math.min(1, dt * 4);
       }
       if (g.mounted) { g.x = b.x; g.z = b.z; g.y = roadY(b.x, b.z); g.heading = b.heading; }
+      if (b.state !== 'down') { const ran = meetPlayer(cm, b.x, b.z); if (ran > 9 && g.mounted) { goHostile('rammed'); fall(b, ran * 0.6); } } // (solid: run down at speed, they come off)
       // a rammed bike (the player's car)
       if (cm.activeMode === 'car' && b.state !== 'down') {
         const e = cm.getActiveEntity();
@@ -608,6 +611,7 @@ export function createBikies({ scene, trafficSystem, controllerManager: cm, game
     take(o) { o.b.state = 'gone'; o.b.parts.group.visible = false; } // (drawPack hides it from here on)
   };
   return {
+    footprints(out) { if (pack) for (const b of pack.bikes) if (b.state !== 'gone') out.push({ x: b.x, z: b.z, yaw: b.heading, halfL: 1.1, halfW: 0.4, speed: b.speed || 0 }); return out; },
     update, spawnPack, group,
     /** the pack riding now (or null) */
     get pack() { return pack; },

@@ -464,6 +464,8 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
   const busWheelMat = createBusWheelMaterial();
   const busBodyInst = new THREE.InstancedMesh(busBodyGeo, busBodyMat, NUM_BUSES);
   const busHeaderInst = new THREE.InstancedMesh(busHeaderGeo, busDestMat, NUM_BUSES);
+  const BUS_CLEAN = new THREE.Color(1, 1, 1), BUS_CHAR = new THREE.Color(0.08, 0.07, 0.065);
+  for (let i = 0; i < NUM_BUSES; i++) busBodyInst.setColorAt(i, BUS_CLEAN); // (there from the first compile)
   const busWheelLeftInst = new THREE.InstancedMesh(buildBusWheelGeo(-1), busWheelMat, NUM_BUSES * 2);
   const busWheelRightInst = new THREE.InstancedMesh(buildBusWheelGeo(1), busWheelMat, NUM_BUSES * 2);
   const busShadowInst = new THREE.InstancedMesh(unitPlane, contactShadowMat, NUM_BUSES);
@@ -1879,7 +1881,7 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
   // ---- what a bullet does to who is in it and what it runs on (js/gameplay.js) -------------------------------------
   // flat: bits of burst tyres (0 front right, 1 front left, 2 rear right, 3 rear left); slumped: the driver is shot;
   // sat: stopped with somebody still in the seat; mateDown / mateGone: the passenger
-  function mend(v) { v.flat = v.flatT = v.runaway = v.turn = v.pull = 0; v.slumped = v.sat = v.mateDown = v.mateGone = false; }
+  function mend(v) { if (v.bus) { v.burnt = false; v.shotDmg = v.fled = 0; } v.flat = v.flatT = v.runaway = v.turn = v.pull = 0; v.slumped = v.sat = v.mateDown = v.mateGone = false; }
   /** The driver is shot: nobody at the wheel, it veers and rolls to a stop (a bus runs on a way, then stands) */
   function driverShot(v) {
     if (v.slumped) return;
@@ -2259,11 +2261,12 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
 
     // Lofted Bus Body is defined in ground-relative Y (0.35m skirt to 3.23m roof fairing crown)
     dummy.position.set(b.x, b.gy, b.z);
-    dummy.rotation.set(b.pitch + b.slope, rotY, b.roll, 'YXZ');
+    dummy.rotation.set(b.pitch + b.slope, rotY, b.roll - (b.flat ? (b.flat & 10 ? 0.035 : -0.035) : 0), 'YXZ');
     dummy.scale.set(1, 1, 1);
     dummy.updateMatrix();
     busBodyInst.setMatrixAt(i, dummy.matrix);
     busHeaderInst.setMatrixAt(i, dummy.matrix);
+    busBodyInst.setColorAt(i, b.burnt ? BUS_CHAR : BUS_CLEAN); busBodyInst.instanceColor.needsUpdate = true;
     writeLampState(b, busStates.array, i * 4);
     busStates.array[i * 4 + 3] = (b.variant ?? i) + 1;
 

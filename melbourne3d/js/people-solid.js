@@ -9,7 +9,7 @@ import { placedGroups } from './placed-people.js';
 export const PERSON_GAP = 0.56; // m between the player's middle and theirs (two bodies about 0.45 m wide, shoulders overlapping a little)
 const NEAR = PERSON_GAP + 0.2, PRESS = 0.5, SQUEEZE = 0.2; // s pressed against somebody before they give way, and the gap then
 
-export function createPeopleSolid({ cm, traffic, cast, events = null }) {
+export function createPeopleSolid({ cm, traffic, cast, events = null, knockdown = null }) {
   let press = 0, squeeze = false, atX = 0, atZ = 0, near = false, carX = NaN, carZ = NaN;
   const stats = { pushes: 0, carStops: 0, placedHit: 0 };
   let px = 0, py = 0, pz = 0, gap = PERSON_GAP, pushX = 0, pushZ = 0, fwdX = 0, fwdZ = 0;
@@ -92,8 +92,22 @@ export function createPeopleSolid({ cm, traffic, cast, events = null }) {
     carX = P.x; carZ = P.z;
   }
 
+  // on the bicycle: the people of a place and the street's poles are solid too (the cars are js/traffic.js's)
+  function onBike() {
+    const b = cm.entities.cyclist, P = b.position;
+    px = P.x; py = P.y; pz = P.z; pushX = pushZ = 0; fwdX = Math.sin(b.heading); fwdZ = Math.cos(b.heading); gap = 0.9;
+    let hit = false;
+    for (const g of placedGroups) if (g.visible) for (const q of g.userData.people) if (!q.down && touch(q.x, q.y, q.z)) hit = true;
+    const pole = knockdown?.()?.standing(px + fwdX * 0.6, pz + fwdZ * 0.6, 0.35);
+    if (pole) { const dx = px - pole.x, dz = pz - pole.z, d = Math.hypot(dx, dz) || 1; if (d < 1.05) { pushX += (dx / d) * (1.05 - d); pushZ += (dz / d) * (1.05 - d); hit = true; } }
+    if (!hit) return;
+    P.x += pushX; P.z += pushZ; b.speed *= 0.6;
+    cm.resolveHorizontalCollision(P, 0.65, null, b);
+  }
+
   function update(dt) {
-    if (cm.activeMode === 'person') onFoot(dt);
+    if (cm.activeMode === 'cyclist') onBike();
+    else if (cm.activeMode === 'person') onFoot(dt);
     else if (cm.activeMode === 'car') inCar();
   }
   return { update, stats, get press() { return press; } };
