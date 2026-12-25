@@ -1809,6 +1809,9 @@ async function initApp() {
 
   if (elFps) elFps.textContent = '60';
 
+  const peopleSolid = IS_MELBOURNE ? (await import('./people-solid.js')).createPeopleSolid({ cm: controllerManager, traffic: trafficSystem, cast: castSystem, events: cityEvents }) : null;
+  window.__city.peopleSolid = peopleSolid;
+
   renderer.setAnimationLoop((now) => {
     const tFrame0 = performance.now();
     const rawDt = window.__fixedDt || (now - lastTime) * 0.001; // (__fixedDt: the profiling harness, tools/melbourne/profile-drive.cjs)
@@ -1852,6 +1855,7 @@ async function initApp() {
       if (gameplay?.sportsBoxes) boxes.push(...gameplay.sportsBoxes());
       if (!controllerManager.entities.person.ghost) pushOutOfBoxes(pp, 0.4, boxes); // (not while vaulting over a car or standing on it)
     }
+    peopleSolid?.update(dt); // (nor through people)
     if (castSystem && voices) castSystem.setUtterance(voices.utterance, cameraSystem.camera?.position); // (js/lipsync.js)
     try { multiplayer?.update(dt); } catch (e) { if (!multiplayer.failed) { multiplayer.failed = true; console.warn('[multiplayer]', e); } }
     castSystem?.tick(dt);

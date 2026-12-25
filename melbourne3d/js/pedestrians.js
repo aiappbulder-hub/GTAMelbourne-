@@ -593,7 +593,7 @@ function buildPersonGeometry(detail = 1) {
       axis: new THREE.Vector3(0, m[0], m[4])
     });
   });
-  B.loft(torsoRows, PART.BODY, { capEnd: true, flattenBelow: 0.95 });
+  B.loft(torsoRows, PART.BODY, { capStart: true, capEnd: true, flattenBelow: 0.95 }); // (closed at the hem too: someone knocked down can be seen from below)
 
   // Trouser legs
   SIDES.forEach((side, k) => {

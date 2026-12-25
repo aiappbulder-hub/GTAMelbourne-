@@ -318,6 +318,7 @@ export function createCast({ scene, controllerManager, night = null }) {
             if (!LEVEL.normals && m.normalMap && id !== PLAYER) { m.normalMap.dispose(); m.normalMap = null; m.needsUpdate = true; }
             if (night && m.map && !m.emissiveMap) m.emissiveNode = mapTexture(m.map).rgb.mul(vec3(0.85, 0.92, 1.1)).mul(night.mul(NIGHT_FILL));
             if (/opacity/.test(m.name)) { m.alphaTest = 0.45; m.side = THREE.DoubleSide; } // hair and lashes
+            if (ara && m.name === 'Outfit' && /kaz|cons/.test(id)) m.side = THREE.DoubleSide; // a skirt is open underneath: its inside shows, not a hole
             if (ara && m.alphaTest > 0) m.alphaToCoverage = true; // Ara's hair cards: soft strand edges with MSAA, not a hard cut
           }
         });
@@ -1875,6 +1876,13 @@ export function createCast({ scene, controllerManager, night = null }) {
 
   return {
     setActor,
+    /** fn(x, y, z) for everyone of the cast standing about (js/people-solid.js): not the dead, the fallen or those sitting in a car */
+    eachBody(fn, unarmed = false) { // (unarmed: without the gunmen, whom js/combat.js already lets a car run down)
+      const each = (a) => { if (a?.group.visible && !a.dead && !(a.fall > 0.25) && !a.hipsAt) { const p = a.group.position; fn(p.x, p.y, p.z); } };
+      for (const n in story) each(story[n]);
+      for (const a of extras.values()) each(a);
+      if (!unarmed) for (const a of gunmen.values()) each(a);
+    },
     /** A setActor person (js/laneway-life.js dresses them) */
     actor: (key) => extras.get(key) || null,
     /** Start fetching people a scene will want soon (the intro's extras) */
