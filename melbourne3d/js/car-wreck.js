@@ -4,7 +4,7 @@
 import * as THREE from 'three/webgpu';
 import { positionLocal, vec3, mix, sin, smoothstep } from 'three/tsl';
 import { createTumble, boxHull } from './car-tumble.js';
-import { collisionBody, buildingContact } from './building-collision.js';
+import { collisionBody, buildingContact } from './controllers.js';
 import { QUALITY } from './quality.js';
 
 export const WRECK = { max: QUALITY === 'low' ? 5 : 9, life: 60, longest: 72, flames: 11, smoke: 34 };
@@ -14,7 +14,7 @@ const rnd = (a, b) => a + Math.random() * (b - a);
 export function charMaterial() {
   const m = new THREE.MeshStandardNodeMaterial({ roughness: 0.96, metalness: 0.08 }), p = positionLocal;
   const a = sin(p.x.mul(5.1).add(sin(p.z.mul(3.7)).mul(1.8))).mul(sin(p.z.mul(4.3).add(p.y.mul(6.1)))), b = sin(p.z.mul(9.7).add(p.x.mul(7.3))).mul(sin(p.y.mul(11.3).add(p.x.mul(3.1))));
-  m.colorNode = mix(mix(vec3(0.011, 0.01, 0.0095), vec3(0.062, 0.027, 0.013), smoothstep(0.15, 0.85, a)), vec3(0.085, 0.08, 0.075), smoothstep(0.5, 0.95, b).mul(0.55));
+  m.colorNode = mix(mix(vec3(0.011, 0.01, 0.0095), vec3(0.036, 0.018, 0.011), smoothstep(-0.3, 1, a)), vec3(0.05, 0.047, 0.044), smoothstep(0.1, 1, b).mul(0.6));
   return m;
 }
 
@@ -78,7 +78,7 @@ export function createWrecks(env) {
     const side = Math.random() < 0.5 ? -1 : 1, hull = (shape && hullOf(shape)) || boxHull(o.halfW || 0.92, o.halfL || 2.2);
     if (saved) shape.quaternion.copy(saved);
     const e = { v, root: v ? null : o.root, gen: v?.carGen || 0, t: 0, puffT: 0, flameT: 0, soundT: 0, hit: new Set(), hitPlayer: false, key: {},
-      b: createTumble({ x: o.x, y: o.y + 0.05, z: o.z, yaw: o.yaw, hull, vel: [Math.sin(a) * out, rnd(6.6, 8.8) * Math.sqrt(k), Math.cos(a) * out], spin: [rnd(-1.5, 1.5) * k, rnd(-1, 1), side * rnd(2.6, 5.4) * k], ground, walls,
+      b: createTumble({ x: o.x, y: o.y + 0.05, z: o.z, yaw: o.yaw, hull, vel: [Math.sin(a) * out, rnd(7.4, 9.6) * Math.sqrt(k), Math.cos(a) * out], spin: [rnd(-1.5, 1.5) * k, rnd(-1, 1), side * rnd(3, 6) * k], ground, walls,
         onHit: (sp) => { if (sp > 2.4 && e.soundT <= 0) { e.soundT = 0.3; land(e, sp); } } }) };
     const b = e.b;
     e.halfW = o.halfW || b.halfW; e.halfL = o.halfL || b.halfL;

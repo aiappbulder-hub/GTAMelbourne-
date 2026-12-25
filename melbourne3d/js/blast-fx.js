@@ -129,7 +129,7 @@ export function createBlastFx({ scene, smokeTex, camera = () => null, ground = (
       const u = order[i], k = u.k, big = (0.9 + (u.hot ? 2.1 * Math.sqrt(k) : 2.4 * k)) * u.big;
       m4.compose(p.set(u.x, u.y, u.z), q.copy(qc).multiply(q2.setFromAxisAngle(Z, u.a)), s.set(big, big, big)); smoke.mesh.setMatrixAt(i, m4);
       const f = u.hot * Math.max(0, 1 - k / 0.32), c = smoke.col.array, j = i * 4, sh = u.shade;
-      c[j] = sh + f * 1.9; c[j + 1] = sh + f * f * 0.85; c[j + 2] = sh + f * f * f * 0.3;
+      c[j] = sh + f * (0.35 + 1.25 * f); c[j + 1] = sh + f * (0.13 + 0.62 * f); c[j + 2] = sh + f * (0.035 + 0.13 * f);
       c[j + 3] = Math.min(1, k * (u.hot === 1 ? 20 : 8)) * (1 - k) * (0.72 + 0.28 * u.hot);
     }
     show(smoke, order.length);
