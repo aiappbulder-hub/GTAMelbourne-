@@ -723,6 +723,7 @@ async function initApp() {
 
   function selectMode(mode) {
     // Melbourne: getting into and out of cars goes through js/gameplay.js, which keeps taken and parked cars straight
+    if (window.__city?.balloonRide?.holds(mode)) return; // (no stepping out of a balloon in the air)
     if (gameplay && !gameplay.beforeMode(mode)) return;
     controllerManager.setMode(mode);
     touchControls.setMode(controllerManager.activeMode);
@@ -885,6 +886,7 @@ async function initApp() {
   // Flinders St just west of Swanston St, facing east along it (the station on the right)
   const FREE_START = { x: TELEPORT_LOCATIONS.flinders.x - 70, z: TELEPORT_LOCATIONS.flinders.z + 36.5, heading: Math.PI / 2 };
   function teleportTo(x, z, heading = Math.PI) {
+    window.__city?.balloonRide?.abandon();
     const destination = controllerManager.teleportActiveTo(x, z, heading);
     touchControls.reset();
     gamepadControls.reset();
@@ -1180,6 +1182,8 @@ async function initApp() {
   // Melbourne Airport, its planes and the one you can fly (js/airport.js; ?noairport skips)
   const airport = IS_MELBOURNE && !new URLSearchParams(location.search).has('noairport') ? (await import('./airport.js')).createAirport({ scene, controllerManager, mapSystem, selectMode, uNight: lightingSystem.uNightFactor, gameplay: () => gameplay, missionSystem: () => missionSystem }) : null;
   window.__city.airport = airport;
+  // the hot air balloon you can ride, from its park by the Yarra (js/balloon-ride.js)
+  window.__city.balloonRide = IS_MELBOURNE ? (await import('./balloon-ride.js')).createBalloonRide({ scene, controllerManager, mapSystem, selectMode, missionSystem: () => missionSystem }) : null;
   markInit('helipad');
   // the Albert Park Grand Prix
   race = IS_MELBOURNE ? (await import('./race.js')).createRace({ scene, controllerManager, missionSystem, teleportTo, selectMode }) : null;
@@ -1540,7 +1544,12 @@ async function initApp() {
       const key = btn.getAttribute('data-teleport');
       const loc = TELEPORT_LOCATIONS[key];
       if (loc) {
-        teleportTo(loc.x, loc.z, loc.heading);
+        window.__city.balloonRide?.abandon();
+        if (key === 'balloon') window.__city.balloonRide?.park(); // (it is there when you arrive)
+        // (a place with something to walk up to puts you there on foot: the airport's plane)
+        if (loc.foot && controllerManager.activeMode !== 'person') selectMode('person');
+        const at = loc.foot && controllerManager.activeMode === 'person' ? loc.foot : loc;
+        teleportTo(at.x, at.z, at.heading);
       }
       closePopovers();
     });
@@ -1964,6 +1973,7 @@ async function initApp() {
     balloons?.update(dt, cameraSystem.currentPos);
     window.__city.planes?.update(dt, cameraSystem.currentPos);
     window.__city.airport?.update(dt, cameraSystem.currentPos);
+    window.__city.balloonRide?.update(dt, cameraSystem.currentPos);
     riverPath?.update(dt);
     bicycles?.update(dt);
     swim?.update(dt); jetskis?.update(dt);

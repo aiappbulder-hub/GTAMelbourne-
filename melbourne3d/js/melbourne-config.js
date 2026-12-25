@@ -355,7 +355,8 @@ const NYC_LANDMARKS = [
 const swan = avenueX('swanston'), eliz = avenueX('elizabeth'), spencer = avenueX('spencer'), spring = avenueX('spring');
 const zOf = (name) => (G.streets.find((s) => s.name === name) || G.little.find((s) => s.name === name) || { at: 0 }).at;
 const TELEPORT_LOCATIONS = {
-  airport: { x: -2850, z: -3588.5, heading: Math.PI / 2, name: 'Melbourne Airport', sub: 'Airport Dr · planes, and one you can fly' }, // (js/airport-data.js KERB)
+  airport: { x: -2850, z: -3588.5, heading: Math.PI / 2, name: 'Melbourne Airport', sub: 'Airport Dr · planes, and one you can fly', foot: { x: -3304, z: -3701.5, heading: 2.41 } }, // (js/airport-data.js KERB; foot: beside the light plane, STAND)
+  balloon: { x: 925, z: 60, heading: -Math.PI / 2, name: 'Hot Air Balloon', sub: 'Yarra parklands · climb in and float over the city', foot: { x: 924, z: 60, heading: -Math.PI / 2 } }, // (js/balloon-ride.js HOME)
   zoo: { x: 10, z: -3502, heading: -2.703, name: 'Melbourne Zoo', sub: 'Parkville · drive straight in at the gate' }, // (square on to the gate, js/zoo-plan.js GATE)
   flinders: { x: swan + 3.6, z: zOf('Flinders Street') - 40, heading: 0, name: 'Flinders Street Station', sub: 'Swanston St · CBD' },
   bourke: { x: eliz + 3.6, z: zOf('Bourke Street') + 40, heading: Math.PI, name: 'Bourke Street', sub: 'Elizabeth St · CBD' },

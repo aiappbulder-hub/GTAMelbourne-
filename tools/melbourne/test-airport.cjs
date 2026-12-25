@@ -1,12 +1,67 @@
 // Melbourne Airport (melbourne3d/js/airport*.js, light-plane.js) in the game, on Low: PASS/FAIL lines. Needs playwright and the site served.
-//   node tools/melbourne/test-airport.cjs http://localhost:8000
+//   node tools/melbourne/test-airport.cjs http://localhost:8000      (PART=1 the airport and the flight, PART=2 as a phone
+// player with real taps; both without PART. OUT=dir saves pictures)
 // The road out is driven, the GPS routes there, the airliners are run through whole turnarounds, and the light plane is flown: off, round, down, out, and into a wall.
 const { chromium } = require('playwright');
 const base = process.argv[2] || 'http://localhost:8000';
 let failed = 0;
 const check = (ok, name, extra = '') => { if (!ok) failed++; console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${extra ? '  (' + extra + ')' : ''}`); };
+const PART = +(process.env.PART || 0), OUT = process.env.OUT;
+
+// PART 2: Teleport, board, take off, land and get out, every step a tap on what is on the screen
+async function phone(b) {
+  const ctx = await b.newContext({ viewport: { width: 740, height: 360 }, hasTouch: true, isMobile: true }), p = await ctx.newPage(), errs = [];
+  p.on('pageerror', (e) => errs.push(e.message));
+  const shot = (n) => OUT && p.screenshot({ path: `${OUT}/${n}.png` });
+  const cdp = await ctx.newCDPSession(p), touch = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+  const mid = async (s) => { const r = await p.locator(s).boundingBox(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; };
+  const until = (f, t = 120000) => p.waitForFunction(f, null, { timeout: t, polling: 500 });
+  // the prompt button must be on the screen and clear of the stick and the action buttons
+  const clear = () => p.evaluate(() => {
+    const seen = (e) => !e.hidden && e.getBoundingClientRect().width > 0, box = (e) => e.getBoundingClientRect();
+    const q = [...document.querySelectorAll('.in-prompt')].find(seen); if (!q) return 'no prompt';
+    const a = box(q), over = [...document.querySelectorAll('#touch-stick, .touch-action')].filter(seen).filter((e) => { const c = box(e); return a.left < c.right && c.left < a.right && a.top < c.bottom && c.top < a.bottom; });
+    return a.left < 0 || a.right > innerWidth ? 'off screen' : over.map((e) => e.id || e.dataset.touchAction).join() || 'ok';
+  });
+  try {
+    await p.goto(`${base}/melbourne3d/index.html?webgl&quality=low&nogovern&nointro`, { timeout: 200000 });
+    await p.waitForFunction(() => window.__city?.airport && document.getElementById('loading-overlay')?.classList.contains('hidden'), null, { timeout: 250000 });
+    await p.locator('#btn-teleport').tap(); await p.locator('[data-teleport="airport"]').tap();
+    await until(() => window.__city.airport.built && window.__city.airport.plane.near()); await p.waitForTimeout(5000);
+    await shot('airport-arrive');
+    check(await p.evaluate(() => window.__city.controllerManager.activeMode === 'person'), 'phone: Teleport puts you on foot within reach of the plane');
+    let c = await clear(); check(c === 'ok', 'phone, landscape: the board button is clear of the controls', c);
+    await p.setViewportSize({ width: 360, height: 740 }); await p.waitForTimeout(3000); await shot('airport-portrait');
+    c = await clear(); check(c === 'ok', 'phone, portrait: the board button is clear of the controls', c);
+    await p.setViewportSize({ width: 740, height: 360 }); await p.waitForTimeout(3000);
+    await p.locator('.in-prompt:visible', { hasText: 'Fly the plane' }).tap();
+    await until(() => window.__city.controllerManager.activeMode === 'helicopter'); await p.waitForTimeout(2000);
+    await shot('airport-boarded');
+    const labels = await p.evaluate(() => [...document.querySelectorAll('#touch-controls [data-touch-label]')].map((e) => e.textContent).join());
+    check(/Climb/.test(labels) && /Dive/.test(labels), 'phone: the buttons read Climb and Dive', labels);
+    const s = await mid('#touch-stick'), up = await mid('[data-touch-action="up"]'), dn = await mid('[data-touch-action="down"]'), push = { x: s.x, y: s.y - 60, id: 1 };
+    await touch('touchStart', [{ x: s.x, y: s.y, id: 1 }]); await touch('touchMove', [push]); await touch('touchStart', [push, { x: up.x, y: up.y, id: 2 }]);
+    await until(() => window.__city.airport.plane.state.y > 13.9 + 30, 200000); await shot('airport-flying');
+    await touch('touchEnd', []);
+    check(true, 'phone: stick up and Climb takes off');
+    // (set down on a short final over the runway, so the landing does not take all day; Dive is then simply held)
+    await p.evaluate(() => { const A = window.__city.airport.plane; Object.assign(A.state, { x: -2200, y: 45, z: -3895, heading: -Math.PI / 2, speed: 45, vy: 0, pitch: 0, roll: 0, throttle: 0.4, air: true }); A.ent.position.set(-2200, 45, -3895); });
+    await touch('touchStart', [{ x: dn.x, y: dn.y, id: 3 }]);
+    await until(() => !window.__city.airport.plane.state.air, 200000); await touch('touchEnd', []);
+    await until(() => window.__city.airport.plane.state.speed < 0.5, 200000);
+    check(await p.evaluate(() => window.__city.controllerManager.activeMode === 'helicopter' && !window.__city.airport.plane.state.air), 'phone: holding Dive lands it softly and it stops by itself');
+    c = await clear(); check(c === 'ok', 'phone: Get out is clear of the controls', c);
+    await p.locator('.in-prompt:visible', { hasText: 'Get out' }).tap();
+    await until(() => window.__city.controllerManager.activeMode === 'person');
+    check(true, 'phone: one tap gets out');
+  } catch (e) { check(false, 'phone: ran to the end', e.message.slice(0, 300)); await shot('airport-error'); }
+  check(!errs.length, 'phone: no page errors', errs.slice(0, 3).join(' | '));
+  await ctx.close();
+}
+
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  if (PART === 2) { await phone(b); await b.close(); process.exit(failed ? 1 : 0); }
   const p = await b.newPage({ viewport: { width: 480, height: 270 } });
   const errs = []; p.on('pageerror', (e) => errs.push(e.message));
   try {
@@ -84,6 +139,8 @@ const check = (ok, name, extra = '') => { if (!ok) failed++; console.log(`${ok ?
     check(r.dropped, 'the airport is thrown away when you are far');
   } catch (e) { check(false, 'ran to the end', e.message); }
   check(!errs.length, 'no page errors', errs.slice(0, 3).join(' | '));
+  await p.close();
+  if (!PART) await phone(b);
   await b.close();
   process.exit(failed ? 1 : 0);
 })();

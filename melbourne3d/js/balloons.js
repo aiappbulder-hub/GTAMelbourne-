@@ -10,7 +10,7 @@ const WIND = new THREE.Vector2(2.6, 1.1); // m/s, a light northerly-westerly
 
 const COLOURS = [0xd8322b, 0xf2b31b, 0x2a6fd1, 0x2f9e4f, 0x8a3fc2, 0xf06a1d, 0x1fa6b5];
 
-function envelopeGeometry() {
+export function envelopeGeometry() {
   // A teardrop profile (radius, height) from the mouth up to the crown, turned into a lathe.
   const pts = [];
   for (let i = 0; i <= 14; i++) {
