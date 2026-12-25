@@ -10,6 +10,7 @@ const orig = C.rooPlayer.applyCamera;
 C.rooPlayer.applyCamera = () => {
   orig?.();
   if (!cur) return;
+  if (C.renderer.getPixelRatio() !== 1) C.renderer.setPixelRatio(1); // (the game drops its resolution on slow frames)
   cur.tick?.(t, S, dt);
   const c = cur.cam(t, S, t / cur.dur);
   if (!c) return;
@@ -71,11 +72,14 @@ window.SHOTS = {
   beach2: { dur: 3, time: 'golden', setup: async (S) => { C.selectMode('person'); const c = C.beach.centre; C.teleportTo(c.x + 30, c.z, 0); for (let i = 0; i < 80; i++) await raf(); S.ok = true; },
     cam: (t, S, k) => { if (!S.ok) return null; const B = C.beach, L = B.LEN, a = B.P(L * lerp(0.36, 0.4, k), 4), b = B.P(L * 0.52, 16), h = Math.max(0, gy(a.x, a.z)); return [[a.x, h + lerp(3.6, 3, k), a.z], [b.x, 0.8, b.z], 46]; } },
   littleg: { dur: 5, at: [-2168, 500], pre: 40,
-    setup: async (S) => { await C.westgate.prepare(); },
+    setup: async (S) => { await C.westgate.prepare(); S.line = "Look at this traffic. Who are all these people? Don't they have homes?";
+      const L = await import('./js/lipsync.js'), ac = new OfflineAudioContext(1, 1, 48000), buf = await ac.decodeAudioData(await (await fetch('../assets/audio/dialogue/little-g/little_g_014.mp3')).arrayBuffer());
+      S.clock = -1; S.U = L.createUtterance(S.line, 'Little G', buf.duration, () => S.clock).recording(L.analyse(buf.getChannelData(0), buf.sampleRate), () => S.clock);
+      const set = C.cast.setUtterance; S.unset = () => { C.cast.setUtterance = set; }; C.cast.setUtterance = (u, from) => set.call(C.cast, S.U, from); },
     start: (S) => { const r = C.scene.getObjectByName('WestgateScene'); r.traverse((m) => { if (m.isMesh && m.geometry.type === 'CapsuleGeometry') { if (m.isInstancedMesh) m.visible = false; else m.parent.visible = false; } if (m.isInstancedMesh && m.count === 520) m.visible = false; }); },
-    tick: (t, S, dt) => { const wide = t < 1.1; C.westgate.camera(wide ? 0 : 2, wide ? ['You', ''] : ['Little G', 'Look at this traffic. Who are all these people? Don\'t they have homes?'], dt); C.cast.setHand?.('cut_Little G', 'right', null);
+    tick: (t, S, dt) => { S.clock = t - 0.12; const wide = t < 1.1; C.westgate.camera(wide ? 0 : 2, ['Little G', S.line], dt); C.cast.setHand?.('cut_Little G', 'right', null);
       const r = C.scene.getObjectByName('WestgateScene'); r.traverse((m) => { if (m.isMesh && m.geometry.type === 'CapsuleGeometry' && !m.isInstancedMesh) m.parent.visible = false; }); },
-    pretick: true, cam: () => null, end: () => C.westgate.end() },
+    pretick: true, cam: () => null, end: (S) => { S.unset(); C.westgate.end(); } },
   drift: { dur: 1.5, time: 'golden', setup: async () => { await mustang(-5, 60, Math.PI); },
     tick: (t, S) => { const k = t / 1.5, R = 13, cx = -5 + R, cz = 9 + R; // round the corner, Swanston into Collins
       const a = lerp(-0.05, 1.45, k), x = cx - R * Math.cos(a), z = cz - R * Math.sin(a), h = Math.PI - a, slip = 0.65 * Math.sin(Math.min(1, k * 1.4) * Math.PI * 0.8);
