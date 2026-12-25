@@ -3,6 +3,8 @@
 // assets/audio/dialogue/little-g-calls/<story>_<n>.mp3 and are named in that folder's index.json (["emu_1", ...]);
 // a line that isn't listed there is said in the browser's own voice.
 
+import { kidsMode } from './kids-mode.js';
+
 export const STORIES = {
   emu: ["Bro! Don't come over! There is a fucking EMU in the shower!", "He swapped my couch for it! My fucking couch! He goes, it's an investment!",
     "It's eaten my AirPods, bro! I can hear my own music coming out of a fucking emu!"],
@@ -78,7 +80,7 @@ export function createLittleGCalls({ phone, voices = null, subtitle = () => {}, 
         return;
       }
       if (phone.state === 'ringing' && rang !== null && rang === key && phone.from === 'Little G' && (!drive || drive.key !== key || !drive.calm)) phone.end();
-      if (!drive) return;
+      if (!drive || kidsMode()) return;
       if (drive.key !== key) { key = drive.key; t = 0; }
       if (rang === key || !drive.calm || !drive.quiet || phone.busy || since < APART) return;
       t += dt;

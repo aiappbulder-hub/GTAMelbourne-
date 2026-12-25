@@ -1245,11 +1245,25 @@ async function initApp() {
   window.__city.events = cityEvents;
   const pedBrains = IS_MELBOURNE ? (await import('./ped-brains.js')).createPedBrains({ trafficSystem, controllerManager, gameplay, wanted, lightingSystem }) : null;
   window.__city.pedBrains = pedBrains;
-  const laneway = IS_MELBOURNE && gameplay ? (await import('./laneway-life.js')).createLanewayLife({ scene, cm: controllerManager, cameraSystem, trafficSystem, missions: missionSystem, gameplay, wanted, cast: castSystem, clutter: window.__city.cityClutter, night: lightingSystem.uNightFactor }) : null;
+  const laneway = IS_MELBOURNE && gameplay && !settings.get('kidsMode') ? (await import('./laneway-life.js')).createLanewayLife({ scene, cm: controllerManager, cameraSystem, trafficSystem, missions: missionSystem, gameplay, wanted, cast: castSystem, clutter: window.__city.cityClutter, night: lightingSystem.uNightFactor }) : null;
   if (laneway) { gameplay.laneway = laneway; window.__city.laneway = laneway; }
   // a chat the player stands close to: its line shows as an overheard toast (only with the Voices/chatter option on)
   if (cityEvents) trafficSystem.setOverheardListener((line) => { if (settings.get('voices')) cityEvents.overhear(line); });
   markInit('events');
+  // Kids mode (js/kids-mode.js): the card that goes straight to Big Kev, or straight to being a kangaroo
+  const kids = missionSystem ? (await import('./kids-mode.js')).createKidsMode({
+    mission() {
+      const i = missionSystem.missions.findIndex((m) => m.id === 'Z1'), p = missionSystem.jumpTo(i);
+      teleportTo(p.x + 3, p.z + 3, Math.atan2(-3, -3));
+      missionSystem.startNow(i);
+    },
+    kangaroo() {
+      selectMode('person'); teleportTo(13, 264.5, Math.PI);
+      let n = 0;
+      const t = setInterval(() => { if (rooPlayer?.active || rooPlayer?.eat() || ++n > 80) clearInterval(t); }, 250);
+    }
+  }) : null;
+  window.__city.kids = kids;
   // Free roam (the default): the Clubbie on Flinders St by the station at early dusk; no title film, intro or phone call
   function freeRoamStart() {
     if (new URLSearchParams(location.search).has('nointro')) return;
@@ -1417,6 +1431,8 @@ async function initApp() {
       optRows.push(b);
       return b;
     };
+    const kidsBtn = optBtn('kidsMode', 'Kids mode', 'No swearing, no Little G. Tap to turn off (the game reloads)', 'Tap for no swearing and no Little G (the game reloads)');
+    kidsBtn.addEventListener('click', () => { const u = new URL(location.href); u.searchParams.delete('kids'); if (u.href === location.href) location.reload(); else location.replace(u.href); });
     const soundHead = document.createElement('div');
     soundHead.className = 'pop-sub job-progress';
     soundHead.textContent = 'Sounds (the radio is separate)';
@@ -2010,7 +2026,10 @@ async function initApp() {
         setLoadingProgress(1);
         if (loadingOverlay) loadingOverlay.classList.add('hidden');
         window.__loaderDoneResolve?.(); // (js/people.js: the story cast and clips download after this)
-        if (intro) {
+        if (kids) {
+          if (intro) freeRoamStart(); // (not intro.skip(): that starts the first story job)
+          kids.show();
+        } else if (intro) {
           if (intro.shouldAutoplay) intro.prompt();
           else if (missionSystem && !missionSystem.storyMode) freeRoamStart();
           else { intro.skip(); startInClubbie(); }

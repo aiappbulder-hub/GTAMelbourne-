@@ -48,6 +48,7 @@ function silent() {
 
 import { PANNING } from './audio-context.js';
 import { settings } from './settings.js';
+import { hushed } from './kids-mode.js';
 import { createUtterance, analyse } from './lipsync.js';
 export async function createVoiceManager({ audioSystem, cameraSystem, trafficSystem, controllerManager = null, isCinematic = () => false } = {}) {
   if (!audioSystem?.supported) return silent();
@@ -179,6 +180,7 @@ export async function createVoiceManager({ audioSystem, cameraSystem, trafficSys
    */
   function say(line, opts = {}) {
     if (!line) return null;
+    if (hushed(line.text, opts.who || NAME_OF[line.character])) return hush(line.text, opts.who);
     const ch = characters[line.character];
     const cat = line.category;
     const prio = PRIORITY[cat] ?? 0;
@@ -343,7 +345,9 @@ export async function createVoiceManager({ audioSystem, cameraSystem, trafficSys
     return [...all].sort((a, b) => rank(a) - rank(b))[0];
   }
   let lastUtterance = null;
+  function hush(text, who) { utter = createUtterance(text, who || null, 0.4 + text.split(/\s+/).length / 2.7); utter.silent(); return null; } // (kids mode: on screen only)
   function speak(text, who, onEnd = null) {
+    if (hushed(text, who)) return hush(text, who);
     const cfg = SPEECH[who] || { pitch: 1, rate: 1, male: true }, len = 0.4 + text.split(/\s+/).length / (2.7 * cfg.rate);
     const mouth = utter = createUtterance(text, who, len);
     if (typeof speechSynthesis === 'undefined' || typeof SpeechSynthesisUtterance === 'undefined' || volume <= 0) { mouth.silent(); return null; }
