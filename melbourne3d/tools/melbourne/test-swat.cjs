@@ -36,7 +36,7 @@ const t0 = Date.now(), log = (...a) => console.log(`[${((Date.now() - t0) / 1000
     ok(await until(() => __city.policeHeli.debug().dist < 85, null, 120000), 'it circles over the player ' + JSON.stringify(await ev(() => __city.policeHeli.debug())));
     const n = await ev(() => { let n = 0; __city.policeHeli.root.traverse((o) => { if (o.isMesh) n++; }); return n; });
     ok(n <= 11, `few draw calls (${n} meshes)`);
-    await until(() => __city.policeHeli.debug().alt < 32, null, 30000);
+    await until(() => __city.policeHeli.debug().alt < 30 && __city.policeHeli.debug().dist < 85, null, 30000);
     await lookAt('heli'); await p.waitForTimeout(1500); await lookAt('heli'); await p.waitForTimeout(700); await shot('heli-phone-low');
     const s = await ev(() => { const H = __city.policeHeli, h = H.position, was = H.hp; __city.gameplay.testShot([h.x + 14, h.y - 12, h.z], [h.x, h.y, h.z], 'm4'); return { was, now: H.hp }; });
     ok(s.now < s.was, 'it can be shot ' + JSON.stringify(s));

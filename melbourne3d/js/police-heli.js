@@ -14,8 +14,8 @@ import { dispatchFor } from './police-dispatch.js';
 import { settings } from './settings.js';
 
 export const HELI_TUNING = {
-  altitude: 26, // metres over the player (low and wide enough to be on screen from the chase camera, on a phone too)
-  orbitRadius: 65,
+  altitude: 22, // metres over the player (low and wide enough to be on screen from the chase camera, on a phone too)
+  orbitRadius: 75,
   hp: 500, // bullets it takes before it breaks off
   cooldown: 60, // seconds before another comes after one was shot down
   orbitSpeed: 0.32, // rad/s
