@@ -19,14 +19,15 @@ import { createGps } from './gps.js';
 import { createMessages } from './messages.js';
 import { createPhone } from './phone.js';
 import { createLittleGCalls, driveBar } from './little-g-calls.js';
+import { FINALE_JOBS, FINALE_PLACES, FINALE_CHOICE_INFO, clueLines, showEndCard } from './finale.js';
 import { ARBORY_PLACES } from './arbory-afloat.js';
 import { RAVE_PLACES } from './citylink-rave.js';
 import { CASINO_PLACES } from './casino.js';
 
 // the places Act II's side jobs add: Arbory Afloat's deck (js/arbory-afloat.js), and Captain Dazza's spot on the Southbank
 // Promenade, on the river's south bank under Eureka
-Object.assign(CHOICE_INFO, SIDE_CHOICE_INFO, ROO_CHOICE_INFO);
-Object.assign(PLACES, SIDE_PLACES, ROO_PLACES, ARBORY_PLACES, RAVE_PLACES, CASINO_PLACES, { ARB_DAZZA: { x: -262, z: 450, label: 'Southbank Promenade, under Eureka', territory: 'SOUTHBANK' } });
+Object.assign(CHOICE_INFO, SIDE_CHOICE_INFO, ROO_CHOICE_INFO, FINALE_CHOICE_INFO);
+Object.assign(PLACES, FINALE_PLACES, SIDE_PLACES, ROO_PLACES, ARBORY_PLACES, RAVE_PLACES, CASINO_PLACES, { ARB_DAZZA: { x: -262, z: 450, label: 'Southbank Promenade, under Eureka', territory: 'SOUTHBANK' } });
 
 // GTA Melbourne's story: "The Ferryman". Tonight, Callum Reid (the player) comes back to Melbourne by boat, twenty-two years
 // after he left the same way with Vince Lombardo's black book (who paid whom: police, a developer, a minister's office).
@@ -665,6 +666,9 @@ const MISSIONS = [
 ];
 // the other side stories, after S1 (their own files): the rest of the housemate saga, and Tess
 MISSIONS.push(...HOUSEMATE_JOBS, ...GIRLFRIEND_JOBS, ...ZOO_JOBS);
+// Act III, the main story's end (js/finale.js): after B5, ahead of the side stories
+MISSIONS.splice(MISSIONS.findIndex((m) => m.id === 'B5') + 1, 0, ...FINALE_JOBS);
+const C1 = MISSIONS.findIndex((m) => m.id === 'C1'), ACT3 = FINALE_JOBS.length;
 const TOTAL = MISSIONS.filter((m) => !m.retired).length; // (the jobs on offer: the retired ones are last)
 
 
@@ -802,6 +806,8 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
   });
   document.body.append(elSkipJob);
   const fails = {}; // fails per job this session (two fails offer the skip)
+  const resume = {}; // the step a job was failed at: it picks up from the last `retry` step at or before it
+  let skyWas = null; // the weather mode before a job set its own sky
   const skipTarget = () => (mission ? (mission.i === save.progress ? mission.i : -1) : (fails[save.progress] >= 2 && MISSIONS[save.progress] ? save.progress : -1));
   function paintSkipJob() {
     const i = skipTarget(), ok = i >= 0 && !cut && !choiceOpen && !cardUp && !(mission && mission.blackout);
@@ -879,6 +885,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
   const clean = (s) => ({
     version: 2,
     story: 2,
+    act3: 1,
     money: Number.isFinite(s?.money) ? s.money : 500,
     progress: s?.story === 2 && Number.isInteger(s?.progress) ? Math.max(0, Math.min(MISSIONS.length, s.progress)) : 0,
     flags: s && typeof s.flags === 'object' && s.flags && !Array.isArray(s.flags) ? s.flags : {},
@@ -886,7 +893,14 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     done: Array.isArray(s?.done) ? s.done.filter((k) => typeof k === 'string') : [] // side stories passed (their ids)
   });
   const read = (key) => { try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch { return null; } };
-  let save = clean(read(SAVE_KEY) || read(SAVE_KEY_V1));
+  const stored = read(SAVE_KEY) || read(SAVE_KEY_V1);
+  let save = clean(stored);
+  // a save from before Act III that is past B5 (side stories played early move `progress` on): back to C1. The side jobs it had
+  // counted as passed stay passed (they are three places further down the list now)
+  if (stored && !stored.act3 && save.progress > C1) {
+    MISSIONS.forEach((m, i) => { if (m.open && i - ACT3 < save.progress && !save.done.includes(m.id)) save.done.push(m.id); });
+    save.progress = C1;
+  }
   // The job the pink marker and the phone point at: the furthest one reached (save.progress), or an earlier one picked in the Jobs
   // list to play again (which must never wind the saved progress back)
   let focus = null;
@@ -1202,6 +1216,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
   // everything a job set out in the world, put away (on a pass, a fail or a restart)
   function cleanup() {
     casino?.setAlarm(false);
+    if (skyWas !== null) { window.__city?.weather?.set(skyWas, { persist: false }); skyWas = null; }
     if (cut) { // a conversation still playing (the job was left from the Jobs list)
       cut = null;
       elCut.hidden = true;
@@ -1607,6 +1622,10 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     }
     startMarker.visible = false;
     const m = mission;
+    const sky = window.__city?.weather;
+    if (def.weather && sky) { skyWas = sky.mode; sky.set(def.weather, { persist: false }); }
+    const back = def.steps.findLastIndex((s, k) => s.retry && k <= (resume[i] ?? -1) && flagsMatch(s.when));
+    if (back >= 0) { delete resume[i]; return goTo(m, def.steps[back].retry, [def.name, 'Picking up where you were'], () => { m.si = back - 1; nextStep(); }); }
     const open = () => {
       if (mission !== m) return;
       big(def.name, '#ff4fa3', 2.5, `${def.act ? def.act + ' · ' : ''}${def.giver} · ${def.crew}`);
@@ -1647,12 +1666,29 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
       open();
     });
   }
-  function nextStep() {
+  /** A black card while the player is set down at a place, on foot or in a car, then on */
+  function goTo(m, to, card, then) {
+    m.blackout = true;
+    blackCard(card);
+    gameplay?.leaveCarNow?.();
+    const c = resolve({ place: to.at });
+    if (controllerManager.activeMode !== 'person') window.__city?.selectMode?.('person');
+    window.__city?.teleportTo?.(c.x, c.z, 0);
+    Promise.resolve(to.car ? gameplay?.boardCar?.(to.car, c.x, c.z, 0) : null).then(() => later(1.8, () => {
+      if (mission !== m) return;
+      m.blackout = false;
+      elBlack.classList.remove('on');
+      then();
+    }));
+  }
+  function nextStep(arrived = false) {
     const m = mission;
+    if (arrived === true) m.si--;
     m.si++;
     while (m.si < m.def.steps.length && !flagsMatch(m.def.steps[m.si].when)) m.si++; // a branch not taken
     if (m.si >= m.def.steps.length) return pass();
     const s = m.def.steps[m.si];
+    if (s.jump && arrived !== true) { elObjective.textContent = ''; goalMarker.visible = false; return goTo(m, s.jump, s.jump.card, () => nextStep(true)); }
     if (s.time && !(s.keepTime && m.timer > 0)) m.timer = s.time;
     if (s.alarm !== undefined) casino?.setAlarm(s.alarm); // (Crown Casino's alarm: the floor pulses red)
     if (!s.time && !s.keepTime) m.timer = 0;
@@ -1831,6 +1867,8 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
       big('MISSION PASSED', '#ffd23f', 5, `Job ${Math.min(n, TOTAL)} of ${TOTAL} \u00B7 ${rew}`);
       sub('That is every job for now. More of Act II, "The Board", comes in the next update; the city is yours to roam.', 7);
     } else big('MISSION PASSED', '#ffd23f', 3.5, `Job ${Math.min(n, TOTAL)} of ${TOTAL} \u00B7 ${rew}`);
+    delete resume[n - 1];
+    if (def.ending) later(4, () => ending(n - 1));
     // the next job runs on from this one (def.chain): it starts by itself once MISSION PASSED has been read
     const nxt = MISSIONS[n];
     if (storyMode && nxt && nxt.chain && save.progress === n) {
@@ -1840,8 +1878,17 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     // a cheer on passing a job (on foot)
     if (cast && controllerManager.activeMode === 'person') { cast.setPlayerAction('cheer'); later(3.5, () => cast.setPlayerAction(null)); }
   }
+  /** The title card after the last job; its second button goes back to the choice */
+  function ending(i) {
+    const jobs = MISSIONS.map((m, k) => k).filter((k) => !MISSIONS[k].retired);
+    showEndCard({ end: save.flags.davo_end, done: jobs.filter(isDone).length, total: TOTAL, replay: () => {
+      if (mission) return;
+      resume[i] = MISSIONS[i].steps.findIndex((s) => s.choice);
+      api.startNow(i);
+    } });
+  }
   function fail(why, count = true) {
-    if (mission && count) fails[mission.i] = (fails[mission.i] || 0) + 1;
+    if (mission && count) { fails[mission.i] = (fails[mission.i] || 0) + 1; resume[mission.i] = mission.si; }
     cleanup();
     mission = null;
     elObjective.textContent = '';
@@ -2295,6 +2342,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
       done = driving();
     }
     if (done && s.lines && !s.at && m.said < s.lines.length) done = false; // already in a car: the step's lines are still said
+    if (done && s.heard && chain.busy && nowS() < chain.hard) done = false; // and the last one is heard out
     if (done) {
       if (s.say) {
         sub(s.say, 5);
@@ -2355,6 +2403,8 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     collectStash(k) { if (!save.stashes.includes(k)) { save.stashes.push(k); persist(); } },
     resetStashes() { save.stashes = []; persist(); },
     missions: MISSIONS,
+    /** "Who sold you out?": what has been found out so far (shown under the Jobs list) */
+    clues() { return clueLines((id) => isDone(MISSIONS.findIndex((m) => m.id === id))); },
     /** A side story's state for the Jobs list: 'done', 'locked' or 'open' (null for the story's own jobs) */
     openState(i) { return !MISSIONS[i]?.open ? null : isDone(i) ? 'done' : isLocked(i) ? 'locked' : 'open'; },
     messages,
