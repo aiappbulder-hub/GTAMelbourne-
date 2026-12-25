@@ -273,7 +273,7 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
   const things = [], walked = new WeakMap();
   function gather(c, dt) {
     things.length = 0;
-    const px = c.position.x, pz = c.position.z, add = (x, z, half, h, v) => { if (Math.abs(x - px) < 60 && Math.abs(z - pz) < 60) things.push({ x, z, half, h, v }); };
+    const px = c.position.x, pz = c.position.z, add = (x, z, half, h, v) => { if (Math.abs(x - px) < 110 && Math.abs(z - pz) < 110) things.push({ x, z, half, h, v }); };
     for (const list of [trafficSystem.cars, trafficSystem.buses || []]) for (const v of list) if (!v.driven && (v.edge || v.parked)) add(v.x, v.z, v.halfL || v.half || 2.3, v.yaw + (v.yawOffset || 0), v.speed || 0);
     for (const q of trafficSystem.peds) if (q.placed && !q.dead && Math.abs(q.x - px) < 45 && Math.abs(q.z - pz) < 45) {
       add(q.x, q.z, 0.4, 0, 0);
@@ -334,9 +334,19 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
     while (Math.abs(o) > 0.4 && (offRoad(s.x, s.z, 1.2) || standing(s.x, s.z))) { o -= Math.sign(o) * 0.4; s = spot(i, o); }
     return s;
   }
+  // a car alongside, on the side the car would move to (`move`: metres to the right)
+  function beside(c, move) {
+    if (Math.abs(move) < 0.3) return false;
+    const s = Math.sin(c.heading), k = Math.cos(c.heading);
+    return things.some((q) => {
+      if (q.half < 1) return false;
+      const dx = q.x - c.position.x, dz = q.z - c.position.z, along = dx * s + dz * k, right = (dz * s - dx * k) * Math.sign(move);
+      return Math.abs(along) < q.half + 3 && right > 0.6 && right < 3.4;
+    });
+  }
   // somebody who will be across our way when we get there (a car turning or crossing): metres to that place
   function meeting(v) {
-    for (let i = at + 2; i < Math.min(path.length, at + 40); i++) {
+    for (let i = at + 2; i < Math.min(path.length, at + 55); i++) {
       const d = (i - at) * STEP, tm = d / Math.max(v, 6);
       if (tm > 3) break;
       const s = spot(i, off), h = path[i].h;
@@ -383,14 +393,14 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
     if (fast) makeWay(c);
     gather(c, dt);
     const v = Math.max(0, c.speed);
-    const here = ahead(offWant, 70);
+    const here = ahead(offWant, fast ? 110 : 60);
     // held up by something slow: round it if there's room, else wait
     waitT = here.gap < 14 + v * (fast ? 1.8 : 1) && here.v < (fast ? Math.max(6, path[at].v - 4) : 6) ? waitT + dt : Math.max(0, waitT - dt);
     passT -= dt;
     const walkers = crossing(36);
     if (waitT > (fast ? FAST.wait : 1.5) && passT <= 0 && walkers === Infinity) {
       for (const o of [3.2, -2.8, 4.5, -4.5, 6, -6, 0]) {
-        if (Math.abs(o - offWant) < 1) continue;
+        if (Math.abs(o - offWant) < 1 || (Math.abs(o) > 5 && waitT < 4) || beside(c, o - off)) continue;
         let ok = ahead(o, 50).gap > here.gap + (waitT > 4 ? 4 : 14);
         for (let i = 2; ok && i < 16; i += 2) { const s = spot(at + i, o); if (solidAt(s.x, s.z) || offRoad(s.x, s.z, 1.2)) ok = false; }
         if (ok) { offWant = o; passT = fast ? 1.6 : 5; waitT = 0; break; }
@@ -398,11 +408,15 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
       if (passT <= 0) passT = fast ? 0.2 : 0.5;
     } else if (offWant && passT <= 0 && ahead(0, 40).gap > 34) offWant = 0;
     const slew = fast ? FAST.slew : 2.6;
-    off += clamp(offWant - off, -slew * dt, slew * dt);
+    if (cross > 3.5) offWant = 0;
+    // (no moving across into somebody alongside; and what is in front on the way over counts too)
+    if (!beside(c, offWant - off)) off += clamp(offWant - off, -slew * dt, slew * dt);
+    const near = Math.abs(off - offWant) > 0.8 ? ahead(off, 30) : null;
+    const front = near && near.gap < here.gap && near.gap < 12 ? near : here;
 
     const brakes = fast ? 7.5 : BRAKE;
     let want = path[Math.min(path.length - 1, at + 1 + Math.round(v * 0.25 / STEP))].v;
-    if (here.gap < 1e3) want = Math.min(want, Math.max(0, here.v) + Math.sqrt(2 * brakes * Math.max(0, here.gap - 2.5 - (fast ? v * 0.15 : 0))));
+    if (front.gap < 1e3) want = Math.min(want, Math.max(0, front.v) + Math.sqrt(2 * brakes * Math.max(0, front.gap - 2.5 - (fast ? v * 0.2 : v * 0.05))));
     const met = meeting(v);
     if (met < Infinity) want = Math.min(want, Math.sqrt(2 * brakes * Math.max(0, met - 6)));
     if (walkers < Infinity) want = Math.min(want, Math.abs(off) > 1.5 ? Math.sqrt(2 * BRAKE * Math.max(0, walkers - 9)) : (fast ? 4 * FAST.walk : 4) + Math.max(0, walkers - 10) * 0.35 * (fast ? FAST.walk : 1)); // (people crossing: slow, and never past the cars waiting for them)
