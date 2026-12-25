@@ -164,6 +164,7 @@ function field(s) {
     g.strokeRect(X(-25), Y(-25), X(25) - X(-25), Y(25) - Y(-25)); g.beginPath(); g.ellipse(w / 2, w / 2, X(5) - w / 2, Y(5) - w / 2, 0, 0, 7); g.stroke();
     for (const e of [-1, 1]) { const gx = e * (ax - 4.5); g.strokeRect(Math.min(X(gx), X(gx - e * 9)), Y(-3.2), Math.abs(X(9) - X(0)), Y(3.2) - Y(-3.2)); g.beginPath(); g.ellipse(X(gx), w / 2, X(50) - w / 2, Y(50) - w / 2, 0, e > 0 ? 2.07 : -1.07, e > 0 ? 4.21 : 1.07); g.stroke(); }
   }, false);
+  tex.userData.maxCap = 512; // (Low and Potato: mown stripes and white lines need no more)
   const turf = new THREE.MeshStandardNodeMaterial({ map: tex, roughness: 0.95 });
   turf.emissiveNode = texture(tex, uv()).rgb.mul(uNight.mul(0.3)); // (under the lights)
   const m = new THREE.Mesh(drapeGeometry(geo, { maxEdge: 14, lift: 0.27 }), turf);

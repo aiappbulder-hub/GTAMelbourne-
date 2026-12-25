@@ -39,7 +39,7 @@ export function createBlastFx({ scene, smokeTex, camera = () => null, ground = (
   };
   const tint = attribute('tint', 'vec4');
   const smokeMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
-  smokeMat.colorNode = vec4(tint.rgb, texture(smokeTex).a.mul(tint.a));
+  smokeMat.colorNode = vec4(tint.rgb, texture(smokeTex).a.pow(1.7).mul(tint.a));
   const smoke = pool('BlastSmoke', new THREE.PlaneGeometry(1, 1), smokeMat, N.smoke, true); smoke.mesh.renderOrder = 2;
   const sparkMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
   sparkMat.colorNode = vec4(tint.rgb, tint.a);

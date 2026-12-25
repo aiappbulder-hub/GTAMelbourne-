@@ -82,7 +82,7 @@ function drawSheet() {
   inside('sign', (w, h) => { g.fillStyle = '#14251d'; g.fillRect(0, 0, w, h); g.strokeStyle = GILT; g.lineWidth = 6; g.strokeRect(9, 9, w - 18, h - 18); text('YOUNG & JACKSON', w / 2, 66, `700 58px ${SER}`, GILT); text('FRONT BAR  ·  SINCE 1861', w / 2, 120, `600 28px ${SER}`, '#f3e3b4'); });
   inside('dart', (w, h) => { g.fillStyle = '#17120d'; g.fillRect(0, 0, w, h); for (const [R, c] of [[118, 0], [112, 1], [96, 2], [66, 1], [56, 2]]) for (let i = 0; i < 20; i++) { g.fillStyle = [['#0c0c0c', '#0c0c0c'], ['#a5261f', '#1d6a3a'], ['#141414', '#e6d9b8']][c][i % 2]; g.beginPath(); g.moveTo(128, 128); g.arc(128, 128, R, (i * Math.PI) / 10, ((i + 1) * Math.PI) / 10); g.fill(); } g.fillStyle = '#1d6a3a'; g.beginPath(); g.arc(128, 128, 12, 0, 7); g.fill(); g.fillStyle = '#a5261f'; g.beginPath(); g.arc(128, 128, 6, 0, 7); g.fill(); });
   g.fillStyle = '#fff'; g.fillRect(...SHEET.white.map((v, i) => v + [-8, -8, 16, 16][i]));
-  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = POTATO ? 1 : 4; t.name = 'pub-sheet'; t.userData.minCap = POTATO ? 1024 : 2048;
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = POTATO ? 1 : 4; t.name = 'pub-sheet'; t.userData.minCap = 1024; // (Low: 1024 wide, a quarter of the memory)
   return t;
 }
 

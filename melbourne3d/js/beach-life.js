@@ -324,7 +324,7 @@ export function createBeachLife({ scene, cm, trafficSystem, gameplay, night, get
       for (const a of people) {
         if (a.off || Math.hypot(a.x - x, a.z - z) > r + 8) continue;
         a.fear = 7 + hash(a.i, clock) * 4; a.fx = x; a.fz = z;
-        if (a.st !== 'run') { a.st = 'run'; a.wait = hash(a.i, 61) * 0.5; }
+        if (a.st !== 'run') { a.st = 'run'; a.wait = hash(a.i, 61) * 0.5; a.t = 0; }
       }
     }
     /** Along the shore and up or down it: where (x, z) is on the beach */
@@ -342,7 +342,7 @@ export function createBeachLife({ scene, cm, trafficSystem, gameplay, night, get
         }
         go(a, a.gx, a.gz, 3.6 + hash(a.i, 63) * 1.2, dt);
         if (a.fear <= 0) a.st = 'back';
-      } else if (a.st === 'back') { if (go(a, a.hx, a.hz, 1.45, dt)) { a.st = 'home'; a.yaw = a.hyaw; a.t = 0; } }
+      } else if (a.st === 'back') { if (a.walk) { const q = P(a.s, a.d); a.hx = q.x; a.hz = q.z; } if (go(a, a.hx, a.hz, 1.45, dt)) { a.st = 'home'; a.yaw = a.hyaw; a.t = 0; } }
       else if (a.pose) { if (a.up > 0) a.up = Math.max(0, a.up - dt * 0.8); }
       else if (a.walk) {
         a.s += a.dir * a.v * dt; if (a.s < a.walk[0] || a.s > a.walk[1]) { a.dir = -a.dir; a.s = clamp(a.s, ...a.walk); }

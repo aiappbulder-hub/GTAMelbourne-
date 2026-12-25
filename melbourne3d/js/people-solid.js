@@ -7,7 +7,7 @@
 import { placedGroups } from './placed-people.js';
 
 export const PERSON_GAP = 0.56; // m between the player's middle and theirs (two bodies about 0.45 m wide, shoulders overlapping a little)
-const PRESS = 0.5, SQUEEZE = 0.2; // s pressed against somebody before they give way, and the gap then
+const NEAR = PERSON_GAP + 0.2, PRESS = 0.5, SQUEEZE = 0.2; // s pressed against somebody before they give way, and the gap then
 
 export function createPeopleSolid({ cm, traffic, cast, events = null }) {
   let press = 0, squeeze = false, atX = 0, atZ = 0, near = false, carX = NaN, carZ = NaN;
@@ -18,9 +18,9 @@ export function createPeopleSolid({ cm, traffic, cast, events = null }) {
   function touch(x, y, z) {
     const r = gap;
     let dx = px - x, dz = pz - z;
-    if (dx > PERSON_GAP || dx < -PERSON_GAP || dz > PERSON_GAP || dz < -PERSON_GAP || Math.abs(py - y) > 1.2) return false;
+    if (dx > NEAR || dx < -NEAR || dz > NEAR || dz < -NEAR || Math.abs(py - y) > 1.2) return false;
     let d = Math.sqrt(dx * dx + dz * dz);
-    if (d < PERSON_GAP) near = true;
+    if (d < NEAR) near = true; // (a bit further than the push, or being pushed clear would end the squeeze every other frame)
     if (d >= r) return false;
     if (d < 0.02) { dx = fwdZ; dz = -fwdX; d = 1; } // (exactly on top of them: out to the side)
     else {

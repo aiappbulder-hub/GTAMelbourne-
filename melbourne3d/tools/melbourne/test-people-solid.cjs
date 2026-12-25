@@ -39,9 +39,10 @@ const base = `http://localhost:${process.env.PORT || 8765}/melbourne3d/`;
       out.car = await (async () => { cm.setMode('car'); const k = cm.entities.car; k.position.x = free.x; k.position.z = free.z - 9; k.heading = 0; k.speed = 9; k.vx = k.vz = 0; let far = -9; for (let i = 0; i < 30; i++) { await frame(); far = Math.max(far, k.position.z - free.z); } return { nose: +(far + 2.25).toFixed(2), speed: +k.speed.toFixed(1) }; })();
       c.cast.setActor('t', null, null);
       { const g = { x: free.x, y: floor(free.x, free.z), z: free.z, heading: 0 }, off = fake([g]), k = cm.entities.car; k.position.x = free.x; k.position.z = free.z - 7; k.heading = 0; k.speed = 10; await frames(20); out.placedDown = !!g.down; off(); }
+      cm.entities.car.position.x += 30; cm.entities.car.speed = 0; // (not parked on top of the ring)
       cm.setMode('person');
       { const y = floor(free.x, free.z), ring = Array.from({ length: 8 }, (_, i) => ({ x: free.x + Math.sin(i * 0.785) * 0.85, y, z: free.z + Math.cos(i * 0.785) * 0.85 })), off = fake(ring); P.position.x = free.x; P.position.z = free.z; P.heading = 0; let t = 0;
-        for (; t < 120; t++) { cm.keys.forward = 1; await frame(); if (Math.hypot(P.position.x - free.x, P.position.z - free.z) > 1.6) break; } cm.keys.forward = 0; off(); out.ring = +(t * 0.05).toFixed(1); }
+        for (; t < 120; t++) { cm.cameraYaw = 0; cm.keys.forward = 1; await frame(); if (Math.hypot(P.position.x - free.x, P.position.z - free.z) > 1.6) break; } cm.keys.forward = 0; off(); out.ring = +(t * 0.05).toFixed(1); }
       return out;
     });
     console.log(JSON.stringify(R));

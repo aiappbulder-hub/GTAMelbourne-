@@ -2,7 +2,7 @@
 // stopped: solid, smouldering, and towed off once nobody is looking. Traffic cars stay in js/traffic.js's list (`v.blast` tells it how to draw
 // them, v.x / v.z / v.yaw keep them solid); police cars and the player's own leave a charred copy that this file owns. At most MAX lie about.
 import * as THREE from 'three/webgpu';
-import { positionLocal, vec3, mix, sin, smoothstep } from 'three/tsl';
+import { positionLocal, vec3, mix, sin, smoothstep, mx_noise_float } from 'three/tsl';
 import { createTumble, boxHull } from './car-tumble.js';
 import { collisionBody, buildingContact } from './controllers.js';
 import { QUALITY } from './quality.js';
@@ -13,8 +13,9 @@ const rnd = (a, b) => a + Math.random() * (b - a);
 /** Burnt paint: soot, with rust and pale ash in patches */
 export function charMaterial() {
   const m = new THREE.MeshStandardNodeMaterial({ roughness: 0.96, metalness: 0.08 }), p = positionLocal;
-  const a = sin(p.x.mul(5.1).add(sin(p.z.mul(3.7)).mul(1.8))).mul(sin(p.z.mul(4.3).add(p.y.mul(6.1)))), b = sin(p.z.mul(9.7).add(p.x.mul(7.3))).mul(sin(p.y.mul(11.3).add(p.x.mul(3.1))));
-  m.colorNode = mix(mix(vec3(0.011, 0.01, 0.0095), vec3(0.036, 0.018, 0.011), smoothstep(-0.3, 1, a)), vec3(0.05, 0.047, 0.044), smoothstep(0.1, 1, b).mul(0.6));
+  // (uneven noise at two sizes, so it never reads as a pattern)
+  const a = mx_noise_float(p.mul(1.3)), b = mx_noise_float(p.mul(vec3(4.7, 9, 3.9)).add(7.3));
+  m.colorNode = mix(mix(vec3(0.012, 0.011, 0.0105), vec3(0.026, 0.017, 0.012), smoothstep(-0.1, 0.7, a)), vec3(0.036, 0.034, 0.032), smoothstep(0, 0.8, b).mul(0.45));
   return m;
 }
 

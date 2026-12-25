@@ -424,7 +424,7 @@ export function buildYoungJackson(scene) {
   const near = new THREE.Group(), far = new THREE.Group(); root.add(near, far);
   const std = (o) => new THREE.MeshStandardNodeMaterial({ vertexColors: true, ...o }), sheet = signSheet(), lit = [];
   const mats = {
-    render: std({ map: renderTex(), roughness: 0.9 }), brick: std({ map: brickTex(), roughness: 0.95 }), tile: std({ roughness: 0.22 }), paint: std({ roughness: 0.55 }),
+    render: std({ map: Object.assign(renderTex(), { userData: { maxCap: 512 } }), roughness: 0.9 }), brick: std({ map: brickTex(), roughness: 0.95 }), tile: std({ roughness: 0.22 }), paint: std({ roughness: 0.55 }),
     lace: std({ map: laceTex(), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.6 }), sign: std({ map: sheet, emissiveMap: sheet, emissive: 0xffffff, emissiveIntensity: 0.05, roughness: 0.6 }),
     inside: new THREE.MeshBasicNodeMaterial({ vertexColors: true }), bar: new THREE.MeshBasicNodeMaterial({ vertexColors: true }), lamp: new THREE.MeshBasicNodeMaterial({ vertexColors: true }),
     glass: std({ color: 0x8fa6b2, transparent: true, opacity: 0.2, roughness: 0.06, metalness: 0.1, depthWrite: false })
@@ -436,7 +436,8 @@ export function buildYoungJackson(scene) {
         for (const q of bs) for (const [w, y0, y1] of [[q.gw, 0.9, 4.0], [1.25, GF + 0.95, GF + 3.45], [1.25, F1 + 0.75, F1 + 2.95]]) { g.fillStyle = night ? '#ffbe6a' : '#3d342a'; const a = X(q.c - w / 2), b = X(q.c + w / 2); g.beginPath(); g.moveTo(a, V(y0)); g.lineTo(a, V(y1) + (b - a) / 2); g.arc((a + b) / 2, V(y1) + (b - a) / 2, (b - a) / 2, Math.PI, 0); g.lineTo(b, V(y0)); g.fill(); } }); });
     const q = new Parts(), v = (t, y) => 1 - (t + 506 - ((y + 2.4) / (TOP + 2.4)) * 500) / 1024, w = (F, L, a, t) => { const e = 0.03; q.poly('far', [F.P(a, -2.4), F.P(a + L, -2.4), F.P(a + L, TOP), F.P(a, TOP)], F.n, 0xffffff, [[0.001, v(t, -2.4 + e)], [0.999, v(t, -2.4 + e)], [0.999, v(t, TOP - e)], [0.001, v(t, TOP - e)]]); };
     w(S, S.L + CUT, 0, 0); w(E, E.L + CUT, -CUT, 512); const u = [[0.5, 0.004], [0.5, 0.004], [0.5, 0.004], [0.5, 0.004]]; q.poly('far', [[x0, ROOF, z0], [x1, ROOF, z0], [x1, ROOF, z1], [x0, ROOF, z1]], [0, 1, 0], 0x8a8478, u); q.poly('far', [[x0, -3, z0], [x0, -3, z1], [x0, TOP, z1], [x0, TOP, z0]], [-1, 0, 0], 0xb07a5c, u); q.poly('far', [[x0, -3, z0], [x1, -3, z0], [x1, TOP, z0], [x0, TOP, z0]], [0, 0, -1], 0xb07a5c, u); q.box('far', x0, x1 + 2.9, 4.0, 4.3, z1, z1 + 2.9, 0x5f8a74, '+x-x+z+y-y'); q.box('far', x1, x1 + 2.9, 4.0, 4.3, z0, z1, 0x5f8a74, '+x-z+y-y');
-    mats.far = std({ map: draw(false), emissiveMap: draw(true), emissive: 0xffffff, emissiveIntensity: 0.05, roughness: 0.9 }); const o = new THREE.Mesh(q.geometry('far'), mats.far); o.name = 'YoungJackson-far'; o.castShadow = true; far.add(o); far.visible = false; o.userData.nodump = true;
+    const farMaps = [draw(false), draw(true)]; for (const t of farMaps) t.userData.maxCap = 512; // (only seen from down the street)
+    mats.far = std({ map: farMaps[0], emissiveMap: farMaps[1], emissive: 0xffffff, emissiveIntensity: 0.05, roughness: 0.9 }); const o = new THREE.Mesh(q.geometry('far'), mats.far); o.name = 'YoungJackson-far'; o.castShadow = true; far.add(o); far.visible = false; o.userData.nodump = true;
     mats.far.map.userData.maxCap = mats.far.emissiveMap.userData.maxCap = 512; // seen from a block away (js/texture-budget.js)
   }
   const pls = [[x1 - 8, z1 + 1.6, 3.4], [x1 - 18.5, z1 + 1.6, 3.6], [x1 + 1.3, z1 + 1.3, 3.4], [x1 + 1.5, z1 - 9.5, 3.7], [x1 - 6, z1 - 5, ROOF + 2.6]].map(([x, z, y]) => { const l = new THREE.PointLight(0xffd49a, 0, 15, 1.4); l.position.set(x, y, z); near.add(l); return l; }); // under the verandah and over the roof deck
