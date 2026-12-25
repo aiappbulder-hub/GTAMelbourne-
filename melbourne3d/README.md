@@ -62,6 +62,10 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
   Moorabbin and loop over the bay. 2-5 aircraft at a time (3 on low quality); nothing is under 400 m inside the CBD box;
   nav lights and strobes at night. `?noplanes` turns it off; `__city.planes.debug()` lists them.
   `tools/melbourne/test-planes.cjs` checks it.
+- **Flying yourself**: Teleport to Melbourne Airport puts you beside the light plane (tap to board, stick for power, Climb /
+  Dive, soft landings); Teleport to Hot Air Balloon (`js/balloon-ride.js`) is the ride from the Yarra parklands (Burner /
+  Vent, the stick nudges, it rises over buildings). `tools/melbourne/test-airport.cjs` (repo root, PART=1|2) and
+  `tools/melbourne/test-balloon.cjs` (PART=1|2) check them, PART=2 as a phone with real taps.
 - **Suburbs past the map's edge** (`js/outskirts.js`, `?nooutskirts`): the survey stops at `GEO.bounds`; beyond it, and in
   the strip just inside with no kerb blocks, rows of made-up terraces, cottages and shops (verandahs, fences, yard trees,
   lit windows at night) are made a tile at a time round the player, coarser rooftops further out and a painted suburb
