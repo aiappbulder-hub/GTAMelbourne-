@@ -1,5 +1,9 @@
 import { sharedAudioContext } from './audio-context.js';
 import { createCarFire } from './car-fire.js';
+import { createWrecks } from './car-wreck.js';
+import { kidsMode } from './kids-mode.js';
+import { QUALITY } from './quality.js';
+import { LIGHT_AUDIO } from './audio-context.js';
 import * as THREE from 'three/webgpu';
 import { ALBERT_PARK, OPEN_PARK_LAWN_Y } from './race-track.js';
 import { createCarSounds } from './car-sounds.js';
@@ -1034,14 +1038,15 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
   // gunshots: recorded (sound: [recording, loudness, pitch]), or synthesised with Web Audio (a filtered noise burst and a thump)
   const SHOTS = { pistol: ['pistol', 0.5, 1], uzi: ['pistol', 0.42, 1.18], m4: ['m4', 0.5, 1], shotgun: ['shotgun', 0.62, 1], sniper: ['sniper', 0.75, 1] };
   let audio = null, burst = null;
-  function bang(kind, dist = 0) {
+  let boomT = -9;
+  function bang(kind, dist = 0, k = 1) {
     try {
       audio = sharedAudioContext(); // (the game's one context; null until the first gesture)
       if (!audio) return;
       const t = audio.currentTime;
       const att = 1 / (1 + dist / 25);
       // a burst of noise through a filter, fading out
-      const noise = (len, freq, gain, power, type = 'lowpass') => {
+      const noise = (len, freq, gain, power, type = 'lowpass', at = 0) => {
         const buf = audio.createBuffer(1, Math.floor(audio.sampleRate * len), audio.sampleRate);
         const d = buf.getChannelData(0);
         for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, power);
@@ -1053,7 +1058,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
         const g = audio.createGain();
         g.gain.setValueAtTime(gain, t);
         src.connect(filter).connect(g).connect(audio.destination);
-        src.start(t);
+        src.start(t + at);
       };
       // a falling tone (the thump of the shot)
       const thump = (f0, f1, len, gain, at = 0, wave = 'sine') => {
@@ -1071,6 +1076,15 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
       const far = 1 + dist / 60;
       // recorded guns (js/real-sounds.js), duller and quieter with distance; the synthesised ones below play if they aren't loaded
       const out = audio.destination, dull = dist > 12 ? Math.max(700, 14000 / (1 + dist / 18)) : 0, vary = 0.97 + Math.random() * 0.06;
+      if (kind === 'carland') { playReal(audio, out, 'crash', { gain: 0.55 * k * att, rate: 0.72 + Math.random() * 0.12, lowpass: dull || 5200 }); thump(95, 34, 0.22, 0.45 * k * att); return; } // (a wreck comes down on the road)
+      if (kind === 'boom') {
+        if (t - boomT < (LIGHT_AUDIO ? 0.3 : 0.12)) return; // (a street going up at once is one bang, not ten)
+        boomT = t;
+        if (!LIGHT_AUDIO) { // the rumble rolling away down the street, and glass coming down
+          noise(2.4, 190, 0.75 * Math.max(0.15, att), 1.8);
+          if (dist < 45) noise(0.9, 5200, 0.09 * att, 1.4, 'highpass', 0.45);
+        }
+      }
       if (kind === 'boom') { if (playReal(audio, out, 'boom', { gain: 0.85 * Math.max(0.25, Math.min(1, att * 1.4)), rate: 0.9 + Math.random() * 0.15, lowpass: dull })) { thump(70, 24, 0.7, 0.5 * Math.max(0.25, att * 1.4)); return; } }
       else if (kind === 'draw') { if (playReal(audio, out, 'cock', { gain: 0.2 })) return; }
       else if (kind === 'reload') { if (playReal(audio, out, 'reload', { gain: 0.28 })) { playReal(audio, out, 'reload', { gain: 0.3, at: dist * 0.5 }); playReal(audio, out, 'cock', { gain: 0.26, at: Math.max(0.3, dist * 0.8) }); return; } }
@@ -1659,42 +1673,35 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     for (const pf of puffs) if (pf.visible) { pf.userData.t -= dt; pf.scale.setScalar(Math.max(0.05, pf.userData.t / 0.8) * 1.6); if (pf.userData.t <= 0) pf.visible = false; }
   }
   // The blast: a fireball and a scorch mark, the boom, and damage to everyone and everything inside the radius
-  const scorches = [0, 1, 2, 3].map(() => {
-    const mat = new THREE.MeshBasicNodeMaterial({ color: 0x111111, transparent: true, opacity: 0.55, depthWrite: false });
-    const m = new THREE.Mesh(new THREE.CircleGeometry(1, 20).rotateX(-Math.PI / 2), mat);
-    m.visible = false; m.renderOrder = 2; m.userData.t = 0; scene.add(m);
-    return m;
-  });
-  let scorchNext = 0;
   const blastLog = []; // for checks: the blasts so far
   function explode(x, y, z, b, src = null) {
-    cfx.burst(x, y + 0.3, z, b.r); // (fireball burst, flash, debris, black smoke: js/car-fire.js)
-    const sc = scorches[scorchNext++ % scorches.length];
-    sc.position.set(x, (cm.getGroundHeight(x, z, 'person') ?? 0) + 0.04, z);
-    sc.scale.setScalar(b.r * 0.4);
-    sc.visible = true;
-    sc.userData.t = 9;
-    bang('boom', Math.hypot(person.position.x - x, person.position.z - z));
-    shakeAmt = Math.max(shakeAmt, 0.9 * Math.max(0, 1 - Math.hypot(cm.getActiveEntity().position.x - x, cm.getActiveEntity().position.z - z) / 70));
+    const kids = kidsMode(); // (in Kids mode nobody is hurt: they run)
+    cfx.burst(x, y + 0.3, z, b.r, src ? src.paint : null); // (fireball, flash, sparks, flying doors and wheels, smoke, the ring and the scorch: js/car-fire.js, js/blast-fx.js)
+    const at = cm.getActiveEntity().position, near = Math.hypot(at.x - x, at.z - z);
+    bang('boom', near);
+    shakeAmt = Math.max(shakeAmt, 1.7 * Math.max(0, 1 - near / 75) ** 1.4);
     const R = b.r;
     let kills = 0;
     for (const q of trafficSystem.peds) {
-      if (!q.placed || q.dead) continue;
-      if (Math.hypot(q.x - x, q.z - z) < R * 0.85) { trafficSystem.killPed(q, x, z); kills++; }
+      if (!q.placed || q.dead || kids) continue;
+      const d = Math.hypot(q.x - x, q.z - z);
+      if (d < R * (src ? 0.65 : 0.85)) { trafficSystem.killPed(q, x, z); kills++; }
+      else if (d < R * 1.45) trafficSystem.floorPed(q, x, z, 2.2 + Math.random() * 2.5); // (thrown over; up again, and off)
     }
     let cars = blastCars(x, z, R, src);
-    combat.blast(x, y, z, R, Math.max(b.dmg, 340));
+    if (!kids) combat.blast(x, y, z, R, Math.max(b.dmg, 340));
     for (const f of api.friends?.() || []) { const d = Math.hypot(f.sx - x, f.sz - z, f.sy + 1 - y); if (d < R) api.hitFriend?.(f, Math.max(b.dmg * 1.4, 300) * (1 - d / R)); }
     const pd = Math.hypot(person.position.x - x, person.position.z - z);
-    if (cm.activeMode === 'person' && pd < R * 0.75) hurtPlayer((src ? 340 : b.dmg * 0.55) * (1 - pd / (R * 0.75)), x, z);
+    if (cm.activeMode === 'person' && pd < R * 0.75) { const dmg = (src ? 340 : b.dmg * 0.55) * (1 - pd / (R * 0.75)); hurtPlayer(kids ? Math.min(dmg, Math.max(0, hp + shield - 15)) : dmg, x, z); }
+    if (cm.activeMode === 'person' && pd < R * 1.3) person.stumble = Math.max(person.stumble || 0, 0.9);
+    // bins, cones and light poles go over, away from it (js/knockdown.js)
+    const kd = window.__city?.knockdown;
+    if (kd) for (const q of kd.near(x, z, 7.5).slice(0, 7)) { const d = Math.hypot(q.x - x, q.z - z) || 1; if (q.lamp && d > 4.5) continue; const s = 15 - d; kd.kick(q.x, q.z, 0.05, ((q.x - x) / d) * s, ((q.z - z) / d) * s); }
     trafficSystem.scarePeds(x, z, 60, 10);
     if (kills) wanted?.crime('kill', x, z);
     wanted?.crime('shot', x, z);
     missionSystem?.onGunfire?.();
     blastLog.push({ x, y, z, r: R, kills, cars });
-  }
-  function stepBlasts(dt) {
-    for (const s of scorches) if (s.visible) { s.userData.t -= dt; s.material.opacity = Math.max(0, Math.min(0.55, s.userData.t / 9 * 0.8)); if (s.userData.t <= 0) s.visible = false; }
   }
 
   // ------------------------------------------------------------------------------------------------------------------
@@ -1704,7 +1711,12 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
   // Whoever is in a car that blows up dies: the player has the burn time to get out (F). A traffic driver may bail out at the fire stage.
   // Smoke and flames are pooled meshes (js/car-fire.js). The reward car (Snake's) can't be destroyed while it waits for the player.
   // ------------------------------------------------------------------------------------------------------------------
-  const cfx = createCarFire({ scene });
+  const cfx = createCarFire({ scene, camera: () => cameraSystem.camera, ground: (x, z, y) => cm.getGroundHeight(x, z, 'person', y) ?? 0 });
+  // the wreck of each: thrown up, rolling, coming to rest, smouldering, towed off (js/car-wreck.js)
+  const wrecks = createWrecks({ scene, cm, trafficSystem, cfx, camera: () => cameraSystem.camera, gentle: kidsMode, sound: (kind, dist, k) => bang(kind, dist, k),
+    hurt: (v, dmg) => hurtCar('traffic', v, dmg), player: () => { const e = cm.getActiveEntity().position; return { x: e.x, y: e.y, z: e.z, onFoot: cm.activeMode === 'person' }; },
+    hitPlayer: (dmg, x, z) => { hurtPlayer(kidsMode() ? Math.min(dmg, Math.max(0, hp + shield - 15)) : dmg, x, z); person.stumble = 0.9; } });
+  const MAX_BURNING = QUALITY === 'low' ? 3 : 5; // (cars on fire at once: beyond it a blast leaves the next ones smoking)
   const CAR_HP = 220, SMOKE_AT = 0.5, FIRE_AT = 0.2, BURN_TIME = 4, HULK_LIFE = 60;
   const CAR_BLAST = { r: 10, dmg: 340 }; // (deadly to anyone within about 7 m, hurts out to 10)
   const carSubs = new Map(); // car object -> { kind, o, hp, stage (0 fine, 1 smoking, 2 burning, 3 wrecked), burnT, hulkT }
@@ -1729,7 +1741,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
   }
   const playerInside = (s) => cm.activeMode === 'car' && (s.kind === 'traffic' ? (s.o.driven || riding === s.o) : s.kind === 'own' && ownDriven(s.o));
   /** Damage a car. instant: destroyed (after `delay` s); byPlayer: the player did it (a crime, once per car) */
-  function hurtCar(kind, o, dmg, instant = false, delay = 0, byPlayer = false) {
+  function hurtCar(kind, o, dmg, instant = false, delay = 0, byPlayer = false, from = null) {
     if (!o) return;
     if (kind === 'shown' && o.def?.id === 'skyline-snake') return; // (the reward is safe until it is taken)
     if (kind === 'traffic' && o.burnt) return;
@@ -1738,13 +1750,16 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     subPos(s);
     if (!s.hit && byPlayer && kind !== 'police') { s.hit = true; wanted?.crime('hit', s.x, s.z); } // (shooting someone's car: a crime)
     s.hp -= dmg;
+    if (from) s.from = { x: from.x, z: from.z };
+    if (from && !instant && s.stage < 2 && s.hp < CAR_HP * FIRE_AT + 6 && burningNow() >= MAX_BURNING) s.hp = CAR_HP * FIRE_AT + 6;
     if (instant) { s.hp = -1; if (delay <= 0) { detonate(s); } else { s.queued = true; blastQ.push({ t: delay, s }); } return; }
     const f = s.hp / CAR_HP;
     if (s.stage < 1 && f <= SMOKE_AT) s.stage = 1;
     if (s.stage < 2 && (f <= FIRE_AT || s.hp <= 0)) ignite(s);
   }
+  const burningNow = () => { let n = 0; for (const c of carSubs.values()) if (c.stage === 2 || c.queued) n++; return n; };
   function ignite(s) {
-    s.stage = 2; s.burnT = 0;
+    s.stage = 2; s.burnT = s.from ? -Math.random() * 2.4 + 0.8 : 0; // (set off by a blast: they don't all go up on the same beat)
     const o = s.o;
     if (s.kind === 'traffic' && !o.driven) {
       if ((o.edge || o.hasDriver) && !s.bailed) { // the driver bails out
@@ -1756,43 +1771,56 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     }
     if (playerInside(s)) missionSystem?.sub?.('The car is on fire! Get out (F)!', 3);
   }
+  const BODY_PAINT = [0.18, 0.19, 0.2];
   function detonate(s) {
     if (s.stage >= 3 && s.done) return;
     subPos(s);
-    s.stage = 3; s.hulkT = HULK_LIFE; s.queued = false; s.done = true;
-    const o = s.o, inside = playerInside(s);
+    s.stage = 3; s.queued = false; s.done = true;
+    const o = s.o, inside = playerInside(s), kids = kidsMode(), manned = s.kind === 'traffic' && !o.driven && !s.bailed && (o.edge || o.hasDriver);
+    if (kids && manned) { s.bailed = true; try { carjack.spawnVictim(o, { x: o.x, z: o.z, h: o.yaw }, { key: 'bail:' + (++bailN) }); } catch { /* no cast */ } }
+    s.paint = (s.kind === 'traffic' && (o.paint0 || o.paint)) || BODY_PAINT;
+    const from = s.from; // (what set it off: it is thrown away from that)
+    let away = from ? [s.x - from.x, s.z - from.z] : null;
+    if (inside) away = [Math.cos(s.yaw + Math.PI), -Math.sin(s.yaw + Math.PI)]; // (the player goes out one side, the car the other)
     explode(s.x, s.y + 0.6, s.z, CAR_BLAST, s);
-    const crash = () => { if (inside) hurtPlayer(1e4, s.x, s.z); };
+    const crash = () => {
+      if (!inside) return;
+      if (kids) { leaveCarNow(); hurtPlayer(Math.max(0, hp + shield - 25), s.x, s.z); } else hurtPlayer(1e4, s.x, s.z);
+      const h = s.yaw, x = s.x + Math.cos(h) * 5.5, z = s.z - Math.sin(h) * 5.5; // (thrown clear, unless there's a wall there)
+      if (cm.activeMode !== 'person' || !combat.free(x, z, 0.6)) return;
+      person.position.set(x, cm.getGroundHeight(x, z, 'person', s.y + 1) ?? s.y, z);
+      if (dying) { dying.x = x; dying.y = person.position.y; dying.z = z; } else person.stumble = 0.9;
+    };
+    const lie = { x: s.x, y: s.y, z: s.z, yaw: s.yaw, away };
     if (s.kind === 'traffic') {
       crash();
-      o.burnt = true; o.paint0 ||= o.paint; o.paint = [0.015, 0.015, 0.016];
-      o.edge = null; o.driven = false; o.parked = true; o.speed = 0; o.acc = 0;
+      o.blastRoot = trafficSystem.burnCar(o);
+      wrecks.add({ ...lie, v: o, halfL: o.halfL, halfW: o.halfWidth });
+      o.blastRoot = null;
       if (!s.bailed && !inside) wanted?.crime('kill', s.x, s.z); // (someone died in it)
-    } else if (s.kind === 'police') {
-      if (o.root) cfx.hulk(o.root);
+      return;
+    }
+    const root = s.kind === 'police' || s.kind === 'shown' ? o.root : o === sports ? sports.mesh : taxiClone || carMesh;
+    const hulk = root ? cfx.hulk(root) : null;
+    if (s.kind === 'police') {
       const empty = window.__city?.police?.isEmpty(o);
       o.stop?.();
       if (!empty) wanted?.crime('cop', s.x, s.z); // (its officers were in it)
-      carSubs.delete(o);
     } else if (s.kind === 'shown') {
-      cfx.hulk(o.root);
       dropShown(o.root);
       if (o.root.parent) o.root.parent.remove(o.root);
-      carSubs.delete(o);
     } else if (o === sports) {
-      if (sports.mesh) cfx.hulk(sports.mesh);
       crash();
       if (sports.mesh) scene.remove(sports.mesh);
       sports.ready = false;
-      carSubs.delete(o);
     } else {
-      cfx.hulk(taxiClone || carMesh);
       crash();
       if (taxiClone) { scene.remove(taxiClone); taxiClone = null; }
       carMesh.visible = false;
       taxiWreck = HULK_LIFE;
-      carSubs.delete(o);
     }
+    if (hulk) wrecks.add({ ...lie, root: hulk });
+    carSubs.delete(o);
   }
   // the player's own car, shot at (js/combat.js playerCarShot)
   function hurtPlayersCar(dmg) {
@@ -1805,13 +1833,19 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
   // hard enough that the cars alongside catch fire (and go up in their turn)
   function blastCars(x, z, R, src) {
     let n = 0;
+    const from = { x, z };
     const one = (kind, o, cx, cz) => {
       if (src && src.o === o) return;
       const d = Math.hypot(cx - x, cz - z);
       if (d >= R) return;
       n++;
-      if (!src && d < R * 0.45) hurtCar(kind, o, 0, true, d * 0.04);
-      else hurtCar(kind, o, (src ? 400 : 300) * (1 - d / R), false, 0, !src);
+      if (!src && d < R * 0.45) hurtCar(kind, o, 0, true, d * 0.04, false, from);
+      else hurtCar(kind, o, (src ? 400 : 300) * (1 - d / R), false, 0, !src, from);
+      // and it is shoved away, rocking on its springs
+      if (kind === 'traffic' && !o.driven && d > 0.5) {
+        const k = 11 * (1 - d / R); if (k > 1.5) trafficSystem.barge(o, ((cx - x) / d) * k, ((cz - z) / d) * k, (Math.random() - 0.5) * k * 0.35);
+        o.rollVel += (Math.random() < 0.5 ? -1 : 1) * k * 0.28; o.pitchVel += (Math.random() - 0.5) * k * 0.2;
+      } else if (kind === 'own' && ownDriven(o) && d > 0.5) { const k = 6 * (1 - d / R); car.vx = (car.vx || 0) + ((cx - x) / d) * k; car.vz = (car.vz || 0) + ((cz - z) / d) * k; car.rollVel = (car.rollVel || 0) + k * 0.3; }
     };
     for (const v of trafficSystem.cars) if (!v.burnt && (v.driven || v.edge || v.parked)) one('traffic', v, v.x, v.z);
     for (const p of wanted ? wanted.allCars() : []) one('police', p, p.position.x, p.position.z);
@@ -1826,17 +1860,12 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     for (const s of carSubs.values()) {
       const o = s.o;
       if (s.kind === 'traffic' && (o.carGen || 0) !== s.gen) { carSubs.delete(o); continue; } // (recycled into the traffic: whole again)
-      if (s.stage === 3) { // a traffic hulk stays, then is taken off the road
-        s.hulkT -= dt;
-        if (s.hulkT > HULK_LIFE - 30 && (s.puffT -= dt) <= 0) { s.puffT = 0.45; subPos(s); cfx.puff(s.x, s.y + 1.1, s.z, 0.7, 0.8, 2.6); } // (thin smoke rises off the hulk for a while)
-        if (s.hulkT <= 0) { if (!o.driven) { o.parked = false; o.edge = null; o.speed = 0; } carSubs.delete(o); }
-        continue;
-      }
+      if (s.stage === 3) { if (!wrecks.has(o)) carSubs.delete(o); continue; } // (js/car-wreck.js has it)
       if (s.stage < 1) continue;
       subPos(s);
       const fx = Math.sin(s.yaw), fz = Math.cos(s.yaw), bx = s.x + fx * 1.3, bz = s.z + fz * 1.3, by = s.y + 0.95;
       s.puffT -= dt;
-      if (s.puffT <= 0) { s.puffT = s.stage === 2 ? 0.07 : 0.16; cfx.puff(bx, by, bz, s.stage === 2 ? 1.3 : 0.8, s.stage === 2 ? 0.9 : 0.4, s.stage === 2 ? 2.4 : 1.8); }
+      if (s.puffT <= 0) { s.puffT = (s.stage === 2 ? 0.1 : 0.2) * (cfx.fx.low ? 1.4 : 1) * Math.max(1, burningNow() / 2); cfx.puff(bx, by, bz, s.stage === 2 ? 1.3 : 0.8, s.stage === 2 ? 0.9 : 0.4, s.stage === 2 ? 2.4 : 1.8); }
       if (s.stage === 2) {
         s.flameT -= dt;
         if (s.flameT <= 0) { // tongues over the bonnet, the cabin and the boot
@@ -1849,6 +1878,8 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
         if (s.burnT >= BURN_TIME && !s.queued) detonate(s);
       }
     }
+    wrecks.update(dt);
+    const embers = fireNear ? null : wrecks.burning; if (embers) fireNear = { x: embers.b.p[0], y: embers.b.floor, z: embers.b.p[2] };
     if (fireNear) cfx.setFire(fireNear.x, fireNear.y, fireNear.z); else cfx.setFire(null);
     if (taxiWreck > 0) {
       taxiWreck -= dt;
@@ -2212,7 +2243,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     if (shakeAmt > 0.02 && !V.scoped) {
       // (a blast: a few smooth swings that die away, not a new place every frame)
       shakeT += dt;
-      const a = Math.min(1, shakeAmt) * 0.13;
+      const a = Math.min(1.6, shakeAmt) * 0.13;
       cam.position.x += Math.sin(shakeT * 31) * a; cam.position.y += Math.sin(shakeT * 37 + 1) * a; cam.position.z += Math.sin(shakeT * 29 + 2) * a;
     } else shakeT = 0;
     viewmodel.update(dt, { on: V.on && V.first && !V.scoped && armed && !w.melee && looking(), id: w.id, k: V.k, yaw: V.yaw, pitch: V.pitch, speed: Math.abs(person.speed), sprint: !!cm.keys.sprint && Math.abs(person.speed) > 5 && raisedT <= 0,
@@ -2240,7 +2271,6 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     testHooks.pre?.(dt);
     cooldown = Math.max(-0.03, cooldown - dt);
     stepRockets(dt);
-    stepBlasts(dt);
     stepCars(dt);
     if (punchT > 0) punchT = Math.max(0, punchT - dt);
     if (punchPending > 0 && (punchPending -= dt) <= 0) punchLands();
@@ -2532,6 +2562,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
       for (const s of shownCars) if (s.root?.parent) box(s, s.x, s.y, s.z, s.heading, 2.4, 0.98);
       if (taxiClone && taxiClone.visible && taxiClone.parent) box(taxiClone, taxiClone.position.x, taxiClone.position.y, taxiClone.position.z, taxiClone.rotation.y, 2.25, 0.92);
       else if (cm.activeMode !== 'car' && !taxiClone && carMesh.visible) box(carMesh, car.position.x, car.position.y, car.position.z, car.heading, 2.25, 0.92); // (the taxi itself, left standing)
+      out.push(...wrecks.boxes()); // (burnt-out police cars and cars of theirs)
       return out;
     },
     /** The body root drawn for the car being driven (js/car-damage.js hangs its panels on it); null for a car taken from the traffic */
@@ -2610,7 +2641,8 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     // for scripted checks
     carjack,
     get aimSens() { return gun.sens; },
-    carFire: { hurt: hurtCar, hurtPlayersCar, subs: carSubs, cfx, CAR_HP, BURN_TIME, stage: (o) => carSubs.get(o)?.stage ?? 0, hp: (o) => carSubs.get(o)?.hp ?? CAR_HP },
+    wrecks,
+    carFire: { hurt: hurtCar, wrecks, hurtPlayersCar, subs: carSubs, cfx, CAR_HP, BURN_TIME, stage: (o) => carSubs.get(o)?.stage ?? 0, hp: (o) => carSubs.get(o)?.hp ?? CAR_HP },
     /** A friend shot in multiplayer went down (js/multiplayer.js) */
     killMark() { hitMark('kill'); },
     trigger(on) { if (on) pull(); else triggerHeld = false; },

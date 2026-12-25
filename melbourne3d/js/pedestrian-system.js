@@ -931,6 +931,7 @@ function createPedestrianSystem(network, { player, nearEdges, nearSignals, mayCr
     for (let i = 0; i < NUM_PEDS; i++) {
       const p = peds[i];
       if (p.placed) avoidPlayer(p);
+      if (p.dead && p.upAt && clock > p.upAt) { p.upAt = 0; p.dead = false; p.diveStart = -Infinity; if (p.placed) scare(p.upX, p.upZ, Math.hypot(p.x - p.upX, p.z - p.upZ) + 0.1); } // (only knocked down)
       // bodies are cleared away after a while, but only out of sight and not close behind the camera
       if (p.dead && clock - p.diveStart > 45 && hasView && (p.x - focusX) ** 2 + (p.z - focusZ) ** 2 > 900 && !visible(p.x, p.z, 7)) { p.placed = false; p.dead = false; }
     }
@@ -967,13 +968,20 @@ function createPedestrianSystem(network, { player, nearEdges, nearSignals, mayCr
   /** p is shot (or run down): crumples where they stand, leaning at most 0.6 rad from the way they face towards
    *  away from (fromX, fromZ), so no turn comes first, and stays down */
   function kill(p, fromX, fromZ) {
-    if (p.dead) return;
+    if (p.dead) { p.upAt = 0; return; }
+    p.upAt = 0;
     leaveConversation(p);
     p.dead = true;
     p.v = 0;
     p.diveStart = clock;
     const yaw = p.rig.yaw || 0, away = Math.atan2(p.x - fromX, p.z - fromZ) - yaw;
     p.diveHeading = yaw + clamp(away - Math.round(away / (Math.PI * 2)) * Math.PI * 2, -0.6, 0.6);
+  }
+  /** p is thrown to the ground by a blast, and gets up and runs `secs` later (js/gameplay.js explode) */
+  function floorPed(p, fromX, fromZ, secs = 3) {
+    if (p.dead) return;
+    kill(p, fromX, fromZ);
+    p.upAt = clock + secs; p.upX = fromX; p.upZ = fromZ;
   }
   /**
    * A moving car (centre x, z; heading yaw, 0 = +z; signed speed m/s; half width/length; dt) that reaches a living
@@ -1080,7 +1088,7 @@ function createPedestrianSystem(network, { player, nearEdges, nearSignals, mayCr
   peds.crossing = crossing; // (for tests: traffic.js hands on `peds`)
 
   return {
-    peds, meshes: pedCrowd.meshes, update, kill, scare, talk, carContact, setHitListener: (fn) => { hitListener = fn; },
+    peds, meshes: pedCrowd.meshes, update, kill, floorPed, scare, talk, carContact, setHitListener: (fn) => { hitListener = fn; },
     /** fn(ped) runs each time a pedestrian is placed afresh (js/ped-brains.js gives it a type) */
     setSpawnListener: (fn) => { spawnListener = fn; },
     get clock() { return clock; },

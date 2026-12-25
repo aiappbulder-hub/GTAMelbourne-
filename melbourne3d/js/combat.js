@@ -246,7 +246,7 @@ export function createCombat({ cm, cast, trafficSystem, trace, fx, world, nav = 
   }
 
   return {
-    list, spawn, spawnGroup, clear, remove, hurt, blast, update, shootFrom,
+    list, spawn, spawnGroup, clear, remove, hurt, blast, update, shootFrom, free,
     /** Officers keep out of these footprints: fn(x, z, r) -> [{ x, z, yaw, halfL, halfW }] */
     setCarBoxes(fn) { carBoxes = fn; },
     boxesNear: (x, z, r) => (carBoxes ? carBoxes(x, z, r) : []),
