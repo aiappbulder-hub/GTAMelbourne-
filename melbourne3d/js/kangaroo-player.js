@@ -141,6 +141,7 @@ export function createKangarooPlayer({ scene, controllerManager: cm, cameraSyste
 .roo-back{right:14px;top:118px;white-space:nowrap;padding:8px 14px;border-radius:999px}
 .roo-kick{right:22px;bottom:108px;width:74px;height:74px;border-radius:50%;display:none}
 body.touch-enabled .roo-kick{display:block}
+body.roo-on .ad-btn{display:none!important}
 .roo-btn[hidden]{display:none!important}
 .roo-fade{inset:0;background:#000;opacity:0;transition:opacity .9s;z-index:60}
 @media (orientation:portrait){.roo-back{top:228px}.roo-goal{top:272px;max-width:92vw}.roo-darts{left:auto;right:14px;transform:none;top:330px}body.touch-enabled .roo-kick{bottom:210px}.roo-sub{bottom:300px;max-width:86vw}}`;
