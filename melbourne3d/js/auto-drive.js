@@ -15,8 +15,11 @@ import { buildingContact, collisionBody } from './controllers.js';
 const STEP = 2; // metres between path points
 // "Step on it" (mission drives): [normal, fast] for cornering, braking, the street's speed and the car's own pull
 // and, in traffic: how soon it pulls out (s), how quickly it moves across (m/s), how fast it goes by (m/s)
-const FAST = { latG: 2.6, brake: 2.2, cruise: 2.6, boost: 2.8, shot: 0.55, wait: 0.25, slew: 5.5, pass: 21, walk: 2, stuck: 9, wedged: 2.5, yield: 40, kick: 6 };
+const FAST = { cruise: 2.6, boost: 2.8, shot: 0.55, wait: 0.25, slew: 5.5, pass: 21, walk: 2,   yield: 40, kick: 6 };
 const LAT_G = 4.2, BRAKE = 4.5; // m/s2: how hard it corners and slows
+const CORNER = { auto: 4.5, fast: 10 }; // m/s2 round a bend
+const WHEELBASE = 2.76, TURN = WHEELBASE * 17; // the car's own steering lock at speed (js/controllers.js)
+const KEEP = 1.75; // metres kept from the car's middle to a kerb or anything standing
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -54,7 +57,7 @@ body.touch-enabled.auto-film .gm-sub { bottom: calc(7vh + 74px); }
 }
 `;
 
-export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, gameplay = () => null, missions = () => null, teleportTo, trees = null }) {
+export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, gameplay = () => null, missions = () => null, teleportTo, trees = null, props = null }) {
   const style = document.createElement('style'); style.textContent = CSS; document.head.append(style);
   const mk = (tag, cls, parent = document.body, text = '') => { const e = document.createElement(tag); e.className = cls; if (text) e.textContent = text; parent.append(e); return e; };
   const button = (parent, text, fn, main = false) => {
@@ -70,7 +73,7 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
   const bSkip = button(bar, 'Skip drive', () => skip());
   let fast = false;
 
-  let on = false, film = true, token = 0, wedged = 0;
+  let lim = null, on = false, film = true, token = 0, back = 0, backSteer = 0, threes = 0, tries = 0, reached = 0, idle = 0, gone = 0;
   let path = null; // [{ x, z, v, h }]
   let at = 0, key = '', off = 0, offWant = 0, stuck = 0, waitT = 0, passT = 0, held = 0, finalLeg = false, t = 0, gps = null, widths = null;
 
@@ -122,31 +125,80 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
       carry = s - L;
     }
     const e = r.pts[r.pts.length - 1]; P.push({ x: e.x, z: e.z, h: P.length ? P[P.length - 1].h : 0 });
-    // over to the left, the change of side eased along the way
-    // (never onto a kerb: as far left as the carriageway goes with half a car's width to spare, or right if the line itself runs up one)
-    const road = (p, o) => [-1.35, 0, 1.35].every((e) => !blockAt(p.x + Math.cos(p.h) * (o + e), p.z - Math.sin(p.h) * (o + e)));
-    const o = P.map((p) => {
-      const most = leftOf(p.x, p.z, p.h);
-      for (let q = most; q >= 0; q -= 0.4) if (road(p, q)) return q;
-      for (let q = 0.4; q <= 7; q += 0.4) { if (road(p, -q)) return -q; if (q > most && road(p, q)) return q; }
-      return 0;
-    });
-    const mean = (a, n) => { const c = [0]; for (const v of a) c.push(c[c.length - 1] + v); return a.map((_, i) => { const k = Math.min(n, i, a.length - 1 - i); return (c[i + k + 1] - c[i - k]) / (2 * k + 1); }); };
-    const os = mean(o, 6);
-    // (left of heading h, x = sin h, z = cos h, is +cos h, -sin h)
-    let xs = P.map((p, i) => p.x + Math.cos(p.h) * os[i]), zs = P.map((p, i) => p.z - Math.sin(p.h) * os[i]);
-    for (let k = 0; k < 2; k++) { xs = mean(xs, 2); zs = mean(zs, 2); }
-    const Q = xs.map((x, i) => ({ x, z: zs[i], h: 0, v: 0 }));
-    for (let i = 0; i < Q.length; i++) { const a = Q[Math.max(0, i - 1)], b = Q[Math.min(Q.length - 1, i + 1)]; Q[i].h = Math.atan2(b.x - a.x, b.z - a.z); }
+    const Q = fitToRoad(P);
     // speeds: the street's own, slower for the bends, and slowing down for them in time
     for (let i = 0; i < Q.length; i++) {
-      const a = Q[Math.max(0, i - 3)], b = Q[Math.min(Q.length - 1, i + 3)], turn = Math.abs(wrap(b.h - a.h)) / (6 * STEP);
-      const s = i % 10 ? null : gps.snap(P[i].x, P[i].z);
-      Q[i].cruise = s ? (s.link.w >= 13 ? 23 : s.link.w >= 9 ? 18 : 14) : Q[i - 1]?.cruise || 16;
-      Q[i].v = clamp(Math.sqrt(LAT_G * (fast ? FAST.latG : 1) / Math.max(turn, 1e-4)), 5, Q[i].cruise * (fast ? FAST.cruise : 1));
+      const a = Q[Math.max(0, i - 2)], b = Q[Math.min(Q.length - 1, i + 2)], k = Math.max(Math.abs(wrap(b.h - a.h)) / (4 * STEP), 1e-4);
+      const g = i % 10 ? null : gps.snap(Q[i].x, Q[i].z);
+      Q[i].cruise = g ? (g.link.w >= 13 ? 23 : g.link.w >= 9 ? 18 : 14) : Q[i - 1]?.cruise || 16;
+      // (what the tyres will hold, and what the steering can turn at that speed)
+      const v = Math.min(Q[i].cruise * (fast ? FAST.cruise : 1), Math.sqrt((fast ? CORNER.fast : CORNER.auto) / k), (0.65 * 17 / (1.6 * k)) ** (1 / 1.75));
+      Q[i].v = Math.max(4.5, v);
     }
     Q[Q.length - 1].v = 3;
-    for (let i = Q.length - 2; i >= 0; i--) Q[i].v = Math.min(Q[i].v, Math.sqrt(Q[i + 1].v ** 2 + 2 * BRAKE * (fast ? FAST.brake : 1) * STEP));
+    for (let i = Q.length - 2; i >= 0; i--) Q[i].v = Math.min(Q[i].v, Math.sqrt(Q[i + 1].v ** 2 + 2 * (fast ? 7.5 : BRAKE) * STEP));
+    return Q;
+  }
+
+  // ---------------------------------------------------------------- staying on the road
+  // Is (x, z) somewhere a wheel may go: roadway or a deck (not a kerb island, footpath or lawn), and nothing standing there
+  function roadAt(x, z) { return !blockAt(x, z) || (cm.layerHeight ? cm.layerHeight(x, z, terrainHeight(x, z)) !== null : false); }
+  const RING = Array.from({ length: 8 }, (_, i) => [Math.cos(i * Math.PI / 4), Math.sin(i * Math.PI / 4)]);
+  // how many of the eight points round (x, z) are off the road
+  const offRoad = (x, z, r = KEEP) => RING.reduce((n, [c, d]) => n + (roadAt(x + c * r, z + d * r) ? 0 : 1), roadAt(x, z) ? 0 : 4);
+  function standing(x, z) {
+    const y = terrainHeight(x, z);
+    if ((cm.nearColliders?.(x, z, KEEP + 1) || []).some((b) => x > b.minX - KEEP && x < b.maxX + KEEP && z > b.minZ - KEEP && z < b.maxZ + KEEP && !(b.minY > y + 2) && !(b.maxY < y + 0.5) && (!b.polygon || polygonContains(b.polygon, x, z)))) return true;
+    return !!props?.near(x, z, KEEP).length;
+  }
+  const mean = (a, n) => { const c = [0]; for (const v of a) c.push(c[c.length - 1] + v); return a.map((_, i) => { const k = Math.min(n, i, a.length - 1 - i); return (c[i + k + 1] - c[i - k]) / (2 * k + 1); }); };
+  // From the street's centreline to the line to drive: the left lane, corners rounded, never over a kerb. The sideways
+  // place at each point is picked for the whole way at once (cheapest run of places: near the lane, clear, no jinks)
+  function fitToRoad(P) {
+    if (props && !props.hash.size) props.scan();
+    let bx = P.map((p) => p.x), bz = P.map((p) => p.z);
+    for (let k = 0; k < 2; k++) { bx = mean(bx, 3); bz = mean(bz, 3); }
+    const n = P.length, hb = bx.map((_, i) => { const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1); return Math.atan2(bx[b] - bx[a], bz[b] - bz[a]); });
+    const GAP = 0.45, M = 41, lat = (j) => (j - 20) * GAP; // (positive: left of the way)
+    let cost = new Float64Array(M), next = new Float64Array(M);
+    const from = [];
+    for (let i = 0; i < n; i++) {
+      const want = leftOf(P[i].x, P[i].z, P[i].h), back = new Int8Array(M);
+      for (let j = 0; j < M; j++) {
+        const l = lat(j), x = bx[i] + Math.cos(hb[i]) * l, z = bz[i] - Math.sin(hb[i]) * l;
+        let best = i ? 1e18 : 0, bj = j;
+        if (i) for (let q = Math.max(0, j - 3); q <= Math.min(M - 1, j + 3); q++) { const c = cost[q] + 1.6 * (lat(q) - l) ** 2; if (c < best) { best = c; bj = q; } }
+        const off = offRoad(x, z);
+        next[j] = best + 0.12 * (l - want) ** 2 + (l < -0.5 ? 0.4 : 0) + off * 60 + (standing(x, z) ? 400 : 0);
+        back[j] = bj - j;
+      }
+      from.push(back); [cost, next] = [next, cost];
+    }
+    let j = 0; for (let q = 1; q < M; q++) if (cost[q] < cost[j]) j = q;
+    const xs = new Array(n), zs = new Array(n);
+    for (let i = n - 1; i >= 0; i--) { const l = lat(j); xs[i] = bx[i] + Math.cos(hb[i]) * l; zs[i] = bz[i] - Math.sin(hb[i]) * l; j += from[i][j]; }
+    // pulled smooth like a band, and pushed back off the kerbs as it goes
+    for (let pass = 0; pass < 30; pass++) {
+      for (let i = 1; i < n - 1; i++) {
+        const x = xs[i] + ((xs[i - 1] + xs[i + 1]) / 2 - xs[i]) * 0.5, z = zs[i] + ((zs[i - 1] + zs[i + 1]) / 2 - zs[i]) * 0.5;
+        let px = 0, pz = 0;
+        for (const [c, d] of RING) if (!roadAt(x + c * KEEP, z + d * KEEP)) { px -= c; pz -= d; }
+        const m = Math.hypot(px, pz), nx = m ? x + px / m * 0.3 : x, nz = m ? z + pz / m * 0.3 : z;
+        if (!standing(nx, nz)) { xs[i] = nx; zs[i] = nz; }
+      }
+    }
+    // even points again
+    const Q = [];
+    let carry = 0;
+    for (let i = 0; i + 1 < n; i++) {
+      const L = Math.hypot(xs[i + 1] - xs[i], zs[i + 1] - zs[i]);
+      if (L < 1e-6) continue;
+      let d = carry;
+      for (; d < L; d += STEP) Q.push({ x: xs[i] + (xs[i + 1] - xs[i]) * d / L, z: zs[i] + (zs[i + 1] - zs[i]) * d / L, h: 0, v: 0 });
+      carry = d - L;
+    }
+    Q.push({ x: xs[n - 1], z: zs[n - 1], h: 0, v: 0 });
+    for (let i = 0; i < Q.length; i++) { const a = Q[Math.max(0, i - 1)], b = Q[Math.min(Q.length - 1, i + 1)]; Q[i].h = Math.atan2(b.x - a.x, b.z - a.z); }
     return Q;
   }
 
@@ -162,7 +214,7 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
   function replan() {
     if (!on) return;
     const c = car(), p = plan(c.position.x, c.position.z);
-    if (p) { path = p; at = 0; off = offWant = 0; finalLeg = false; shot = null; }
+    if (p) { path = p; at = reached = idle = 0; off = offWant = 0; finalLeg = false; shot = null; }
   }
   function start(quick = false) {
     if (on || busy()) return false;
@@ -173,12 +225,13 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
     const p = plan(e.position.x, e.position.z);
     if (!p) { say('You are already there.'); return false; }
     const inCar = cm.activeMode === 'car';
-    const far = Math.hypot(p[0].x - e.position.x, p[0].z - e.position.z) > 14 || Math.abs(wrap(p[Math.min(6, p.length - 1)].h - e.heading)) > 1.5;
+    const far = Math.hypot(p[0].x - e.position.x, p[0].z - e.position.z) > 14 || Math.abs(wrap(p[Math.min(6, p.length - 1)].h - e.heading)) > 1.5
+      || (offRoad(e.position.x, e.position.z, 0.9) > 0 && Math.hypot(p[0].x - e.position.x, p[0].z - e.position.z) > 2.5); // (left up on the footpath: start from the lane)
     const go = () => {
       if (busy() || !wp()) return;
       if (!inCar) { gameplay()?.beforeMode?.('car'); if (cm.activeMode !== 'car') cm.setMode('car'); }
       if (!inCar || far) teleportTo(p[0].x, p[0].z, p[Math.min(3, p.length - 1)].h);
-      path = p; key = keyOf(wp()); at = 0; off = offWant = 0; stuck = waitT = passT = held = t = 0; finalLeg = false; on = true; shot = null; lastShot = '';
+      path = p; key = keyOf(wp()); at = reached = idle = 0; off = offWant = 0; stuck = waitT = passT = held = t = back = tries = threes = 0; finalLeg = false; on = true; shot = null; lastShot = '';
       say(fast ? 'Stepping on it. Steer at any time to take over.' : 'Auto drive. Steer at any time to take over.', 3);
     };
     if (!inCar || far) fade(go); else go();
@@ -220,7 +273,7 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
   const things = [], walked = new WeakMap();
   function gather(c, dt) {
     things.length = 0;
-    const px = c.position.x, pz = c.position.z, add = (x, z, half, h, v) => { if (Math.abs(x - px) < 60 && Math.abs(z - pz) < 60) things.push({ x, z, half, h, v }); };
+    const px = c.position.x, pz = c.position.z, add = (x, z, half, h, v) => { if (Math.abs(x - px) < 110 && Math.abs(z - pz) < 110) things.push({ x, z, half, h, v }); };
     for (const list of [trafficSystem.cars, trafficSystem.buses || []]) for (const v of list) if (!v.driven && (v.edge || v.parked)) add(v.x, v.z, v.halfL || v.half || 2.3, v.yaw + (v.yawOffset || 0), v.speed || 0);
     for (const q of trafficSystem.peds) if (q.placed && !q.dead && Math.abs(q.x - px) < 45 && Math.abs(q.z - pz) < 45) {
       add(q.x, q.z, 0.4, 0, 0);
@@ -275,6 +328,38 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
   }
   const solidAt = (x, z, r = 1.2) => (cm.nearColliders?.(x, z, r + 1) || []).some((b) => x > b.minX - r && x < b.maxX + r && z > b.minZ - r && z < b.maxZ + r && !(b.minY > car().position.y + 2.5) && !(b.maxY < car().position.y + 0.3) && (!b.polygon || polygonContains(b.polygon, x, z)));
   const spot = (i, o) => { const p = path[Math.min(path.length - 1, i)]; return { x: p.x - Math.cos(p.h) * o, z: p.z + Math.sin(p.h) * o }; };
+  // (`o` metres right of the path, drawn back in where that would put a wheel over a kerb)
+  function roadSpot(i, o) {
+    let s = spot(i, o);
+    while (Math.abs(o) > 0.4 && (offRoad(s.x, s.z, 1.2) || standing(s.x, s.z))) { o -= Math.sign(o) * 0.4; s = spot(i, o); }
+    return s;
+  }
+  // a car alongside, on the side the car would move to (`move`: metres to the right)
+  function beside(c, move) {
+    if (Math.abs(move) < 0.3) return false;
+    const s = Math.sin(c.heading), k = Math.cos(c.heading);
+    return things.some((q) => {
+      if (q.half < 1) return false;
+      const dx = q.x - c.position.x, dz = q.z - c.position.z, along = dx * s + dz * k, right = (dz * s - dx * k) * Math.sign(move);
+      return Math.abs(along) < q.half + 3 && right > 0.6 && right < 3.4;
+    });
+  }
+  // somebody who will be across our way when we get there (a car turning or crossing): metres to that place
+  function meeting(v) {
+    for (let i = at + 2; i < Math.min(path.length, at + 55); i++) {
+      const d = (i - at) * STEP, tm = d / Math.max(v, 6);
+      if (tm > 3) break;
+      const s = spot(i, off), h = path[i].h;
+      for (const q of things) {
+        if (q.half < 1 || Math.abs(q.v) < 1 || Math.cos(q.h - h) > 0.85) continue;
+        const dx = s.x - q.x - Math.sin(q.h) * q.v * tm, dz = s.z - q.z - Math.cos(q.h) * q.v * tm;
+        const al = Math.abs(dx * Math.sin(q.h) + dz * Math.cos(q.h)), ac = Math.abs(dx * Math.cos(q.h) - dz * Math.sin(q.h));
+        const c = Math.abs(Math.cos(q.h - h)), sn = Math.abs(Math.sin(q.h - h));
+        if (al < q.half + 2.2 * c + 0.9 * sn + 0.5 && ac < 1 + 2.2 * sn + 0.9 * c + 0.3) return d;
+      }
+    }
+    return Infinity;
+  }
 
   function preUpdate(dt) {
     if (!on) return;
@@ -285,12 +370,16 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
     if (keyOf(wp()) !== key) { // the job moved on: a new place to go
       const p = plan(c.position.x, c.position.z);
       if (!p || Math.abs(wrap(p[Math.min(6, p.length - 1)].h - c.heading)) > 1.5) { stop(); return; }
-      path = p; key = keyOf(wp()); at = 0; off = offWant = 0; finalLeg = false;
+      path = p; key = keyOf(wp()); at = reached = idle = 0; off = offWant = 0; finalLeg = false;
     }
     // where it is along the path
     let bd = 1e9, bi = at;
-    for (let i = at; i < Math.min(path.length, at + 30); i++) { const d = Math.hypot(path[i].x - c.position.x, path[i].z - c.position.z); if (d < bd) { bd = d; bi = i; } }
+    // (`cross`: how far the car is from the line it means to be on, passing included)
+    for (let i = Math.max(0, at - 3); i < Math.min(path.length, at + 8); i++) { const d = Math.hypot(path[i].x - c.position.x, path[i].z - c.position.z); if (d < bd) { bd = d; bi = i; } }
     at = bi;
+    if (at > reached) { reached = at; idle = 0; } else idle += dt;
+    if (idle > (fast ? 75 : 90)) { idle = 0; hop(10); return; }
+    const q0 = path[at], cross = Math.abs(-(c.position.x - q0.x) * Math.cos(q0.h) + (c.position.z - q0.z) * Math.sin(q0.h) - off);
     if (fast && !plainDrive()) { stepOnIt(false); return; }
     cm.autoBoost = fast ? FAST.boost : 1;
     const left = (path.length - 1 - at) * STEP, w = wp(), toGo = Math.hypot(w.x - c.position.x, w.z - c.position.z);
@@ -299,60 +388,98 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
       if (!finalLeg && toGo > 5 && toGo < 90 && !step()?.foot && step()?.at) {
         finalLeg = true;
         const n = Math.ceil(toGo / STEP), h = Math.atan2(w.x - c.position.x, w.z - c.position.z), x0 = c.position.x, z0 = c.position.z;
-        path = Array.from({ length: n + 1 }, (_, i) => ({ x: x0 + (w.x - x0) * i / n, z: z0 + (w.z - z0) * i / n, h, v: 4, cruise: 4 })); at = 0; return;
+        path = Array.from({ length: n + 1 }, (_, i) => ({ x: x0 + (w.x - x0) * i / n, z: z0 + (w.z - z0) * i / n, h, v: 4, cruise: 4 })); at = reached = idle = 0; return;
       }
       arrive(); return;
     }
-    if (fast) makeWay(c);
+    if (fast || tries > 0) makeWay(c);
     gather(c, dt);
     const v = Math.max(0, c.speed);
-    const here = ahead(offWant, 60);
+    const here = ahead(offWant, fast ? 110 : 60);
     // held up by something slow: round it if there's room, else wait
     waitT = here.gap < 14 + v * (fast ? 1.8 : 1) && here.v < (fast ? Math.max(6, path[at].v - 4) : 6) ? waitT + dt : Math.max(0, waitT - dt);
     passT -= dt;
     const walkers = crossing(36);
-    if (waitT > (fast ? FAST.wait : 2.5) && passT <= 0 && walkers === Infinity) {
-      for (const o of [3.2, -2.8, 6]) {
-        if (Math.abs(o - offWant) < 1) continue;
-        let ok = ahead(o, 50).gap > here.gap + 14;
-        for (let i = 2; ok && i < 16; i += 2) { const s = spot(at + i, o), e = spot(at + i, o + Math.sign(o) * 1.2); if (solidAt(s.x, s.z) || blockAt(s.x, s.z) || blockAt(e.x, e.z)) ok = false; }
+    if (waitT > (fast ? FAST.wait : 1.5) && passT <= 0 && walkers === Infinity) {
+      for (const o of [3.2, -2.8, 4.5, -4.5, 6, -6, 0]) {
+        if (Math.abs(o - offWant) < 1 || (Math.abs(o) > 5 && waitT < 4) || beside(c, o - off)) continue;
+        let ok = ahead(o, 50).gap > here.gap + (waitT > 4 ? 4 : 14);
+        for (let i = 2; ok && i < 16; i += 2) { const s = spot(at + i, o); if (solidAt(s.x, s.z) || offRoad(s.x, s.z, 1.2)) ok = false; }
         if (ok) { offWant = o; passT = fast ? 1.6 : 5; waitT = 0; break; }
       }
       if (passT <= 0) passT = fast ? 0.2 : 0.5;
     } else if (offWant && passT <= 0 && ahead(0, 40).gap > 34) offWant = 0;
     const slew = fast ? FAST.slew : 2.6;
-    off += clamp(offWant - off, -slew * dt, slew * dt);
+    if (cross > 3.5) offWant = 0;
+    // (no moving across into somebody alongside; and what is in front on the way over counts too)
+    if (beside(c, offWant - off)) offWant = off; else off += clamp(offWant - off, -slew * dt, slew * dt);
+    const near = Math.abs(off - offWant) > 0.8 ? ahead(off, 30) : null;
+    const front = near && near.gap < here.gap && near.gap < 12 ? near : here;
 
-    let want = path[Math.min(path.length - 1, at + 1)].v;
-    if (here.gap < 1e3) want = Math.min(want, Math.max(0, here.v) + Math.sqrt(2 * BRAKE * (fast ? FAST.brake : 1) * Math.max(0, here.gap - 3.5)));
+    const brakes = fast ? 7.5 : BRAKE;
+    let want = path[Math.min(path.length - 1, at + 1 + Math.round(v * 0.25 / STEP))].v;
+    if (front.gap < 1e3) want = Math.min(want, Math.max(0, front.v) + Math.sqrt(2 * brakes * Math.max(0, front.gap - 2.5 - (fast ? v * 0.2 : v * 0.05))));
+    const met = meeting(v);
+    if (met < Infinity) want = Math.min(want, Math.sqrt(2 * brakes * Math.max(0, met - 6)));
     if (walkers < Infinity) want = Math.min(want, Math.abs(off) > 1.5 ? Math.sqrt(2 * BRAKE * Math.max(0, walkers - 9)) : (fast ? 4 * FAST.walk : 4) + Math.max(0, walkers - 10) * 0.35 * (fast ? FAST.walk : 1)); // (people crossing: slow, and never past the cars waiting for them)
     if (Math.abs(off) > 1.5) want = Math.min(want, fast ? FAST.pass : 9);
-    // steering: at a point ahead on the path (pure pursuit)
-    const L = clamp(3.5 + v * 0.55, 5, 16), s = spot(at + Math.round(L / STEP), off);
+    if (cross > 1.2) want = Math.min(want, Math.max(5, 16 - cross * 3)); // (off the line: gently back to it)
+    // steering: round the arc to a point ahead on the path (pure pursuit), with the lock the car has at this speed
+    const L = clamp(2 + v * 0.35, 3.8, 16), s = roadSpot(at + Math.max(2, Math.round(L / STEP)), off);
     const a = wrap(Math.atan2(s.x - c.position.x, s.z - c.position.z) - c.heading);
     if (Math.abs(a) > 0.7) want = Math.min(want, 6);
-    const steer = clamp(a * (2.4 - Math.min(1.2, v * 0.05)) - (c.angularVel || 0) * 0.12, -1, 1);
+    const lock = Math.atan(TURN / Math.max(v ** 1.75 * 1.6, TURN / Math.tan(0.62)));
+    const bend = 2 * Math.sin(clamp(a, -1.5, 1.5)) / Math.max(3, Math.hypot(s.x - c.position.x, s.z - c.position.z));
+    const steer = clamp(Math.atan(bend * WHEELBASE) / lock - (c.angularVel - v * bend) * 0.08, -1, 1);
+    lim = { want: +want.toFixed(1), path: +path[at].v.toFixed(1), v: +v.toFixed(1), gap: here.gap < 999 ? +here.gap.toFixed(1) : -1, hv: +here.v.toFixed(1), met: met < Infinity ? met : -1, walk: walkers < Infinity ? walkers : -1, bd: +cross.toFixed(1), off: +off.toFixed(1), stuck: +stuck.toFixed(1), back: +back.toFixed(1) };
     const err = want - v;
-    const gas = want < 0.3 ? 0 : clamp(err * 0.35 + 0.12, 0, fast ? 1 : 0.8), brake = err < -0.6 ? clamp(-err * 0.22, 0.05, 1) : want < 0.3 && v > 0.2 ? 0.4 : 0;
+    const gas = want < 0.3 ? 0 : clamp(err * 0.35 + 0.12, 0, fast ? 1 : 0.8), brake = err < -0.6 ? clamp(-err * 0.3, 0.05, 1) : want < 0.3 && v > 0.2 ? 0.6 : 0;
     const K = cm.keys;
     // (stepping on it: more shove than the engine has, down a clear straight)
-    if (fast && !brake && want - v > 4 && Math.abs(a) < 0.12 && here.gap > 25 && walkers === Infinity && v > 2) c.speed += FAST.kick * dt;
+    const clear = Math.abs(a) < 0.08 && here.gap > 35 && met === Infinity && walkers === Infinity;
+    if (fast && !brake && want - v > 4 && clear && v > 2) c.speed += FAST.kick * dt;
     K.left = steer > 0.01 ? steer : false; K.right = steer < -0.01 ? -steer : false;
     K.forward = brake ? false : gas || false; K.backward = brake || false;
     if (brake && v < 0.4) { K.backward = false; } // (standing: never into reverse)
     K.up = K.nitro = K.sprint = false;
     // stepping on it: nitrous down a clear straight
-    if (fast && !brake && want - v > 7 && Math.abs(a) < 0.1 && !off && here.gap > 55 && walkers === Infinity) K.nitro = true;
-    // stepping on it and crawling with the body against a building: pushing won't help, so on along the way sooner (as
-    // unhurried driving does) rather than sit out the long wait that is meant for queues
-    const pinned = fast && v < 2 && cm.nearColliders?.(c.position.x, c.position.z, 9).some((b) => buildingContact(b, c.position.x, c.position.y, c.position.z, collisionBody('car', 1.35, c.heading, 0.08), {}));
-    wedged = pinned && want > 1.5 ? wedged + dt : 0;
-    if (wedged > FAST.wedged) { wedged = 0; hop(10); return; }
+    if (fast && !brake && want - v > 12 && clear && !off && here.gap > 70) K.nitro = true;
     K.auto = true; // (js/highvale-handling.js: the drive keeps the handling it was tuned on)
 
-    // stuck (wedged, spun round, or a jam that never clears): on along the way in a cut of the film
-    stuck = v < 1 && (want > 1.5 || waitT > 0 || walkers < Infinity) ? stuck + dt : bd > 14 ? stuck + dt * 2 : 0;
-    if (stuck > (want > 1.5 ? (fast ? FAST.stuck : 3.5) : 9)) hop(bd > 14 ? 0 : 10);
+    // wedged (nose against something, or spun round): back out and have another go, not push along the wall
+    gone += v * dt;
+    if (gone > 30) gone = tries = threes = 0;
+    // (a turn tighter than the car's lock, a hairpin back round a median: a three-point turn, not up over the kerb)
+    const nose = (d) => roadAt(c.position.x + Math.sin(c.heading) * d, c.position.z + Math.cos(c.heading) * d);
+    if (back <= 0 && Math.abs(a) > 0.55 && v < 6 && threes < 4 && nose(0) && !nose(3)) { threes++; gone = 0; back = 1.3; backSteer = -Math.sign(a); }
+    if (back > 0) {
+      back -= dt;
+      const behind = (cm.nearColliders?.(c.position.x, c.position.z, 9) || []).some((b) => buildingContact(b, c.position.x - Math.sin(c.heading) * 0.6, c.position.y, c.position.z - Math.cos(c.heading) * 0.6, collisionBody('car', 1.35, c.heading), {}));
+      const kerb = c.speed < 0.5 && nose(0) && !nose(-2.8);
+      K.forward = false; K.backward = behind || kerb || c.speed < -2.5 ? false : 0.6; K.nitro = false;
+      K.left = backSteer > 0 ? backSteer : false; K.right = backSteer < 0 ? -backSteer : false;
+      if (behind || kerb) back = 0;
+      stuck = 0;
+      return;
+    }
+    const blocked = front.gap < 6 || met < 8 || walkers < Infinity; // (somebody in the way: wait for them)
+    stuck = Math.abs(c.speed) < 1 && t > 2 ? stuck + dt : bd > 14 ? stuck + dt * 2 : 0;
+    if (stuck > (blocked ? (walkers < Infinity ? 30 : tries >= 2 ? 14 : fast ? 3 : 5) : 1.2)) { // (backed off twice already: it is a queue, so wait it out)
+      // (boxed in behind something that isn't moving: back off a few metres for the room to get round it)
+      // and go back in on whichever side has the most road clear, holding to it
+      if (blocked && walkers === Infinity) {
+        let best = -1;
+        for (const o of [0, 3.2, -2.8, 4.5, -4.5, 6, -6]) {
+          let ok = true;
+          for (let i = 2; ok && i < 12; i += 2) { const q = spot(at + i, o); if (solidAt(q.x, q.z) || offRoad(q.x, q.z, 1.2)) ok = false; }
+          const gap = ok ? Math.min(60, ahead(o, 60).gap) - Math.abs(o) * 0.3 : -1;
+          if (gap > best) { best = gap; offWant = o; }
+        }
+        passT = 5; waitT = 0;
+      }
+      if (bd < 14 && tries < 5) { tries++; gone = 0; stuck = 0; back = 0.8 + tries * 0.3; backSteer = Math.abs(a) < 0.15 ? (tries % 2 ? 0.6 : -0.6) : -Math.sign(a); }
+      else hop(bd > 14 ? 0 : 10);
+    }
   }
   function hop(m) {
     stuck = waitT = 0;
@@ -500,5 +627,5 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
   window.addEventListener('keydown', (e) => { if (e.code === 'Escape' && on) stop('You have the wheel.'); });
 
   return { start, stop, skip, preUpdate, postUpdate, applyCamera, get on() { return on; }, get fast() { return on && fast; }, get shot() { return shot?.name || null; }, get left() { return path ? (path.length - at) * STEP : 0; },
-    debug: () => ({ at, off, offWant, stuck, waitT, want: path?.[at]?.v, n: path?.length }), setShot(n) { const i = ORDER.indexOf(n); if (i >= 0) { next = i; shot = null; } } };
+    debug: () => ({ at, off, offWant, stuck, waitT, want: path?.[at]?.v, n: path?.length, why: lim, path, get bad() { return path?.filter((p) => offRoad(p.x, p.z, 1.1)).length; } }), setShot(n) { const i = ORDER.indexOf(n); if (i >= 0) { next = i; shot = null; } } };
 }

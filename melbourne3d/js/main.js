@@ -1804,7 +1804,7 @@ async function initApp() {
   const geometryFree = QUALITY === 'low' ? (await import('./free-geometry.js')).createGeometryFree({ scene, renderer }) : null;
   window.__city.geometryFree = geometryFree;
   const potato = POTATO ? (await import('./potato.js')).createPotato({ scene }) : null;
-  const autoDrive = (await import('./auto-drive.js')).createAutoDrive({ cm: controllerManager, cameraSystem, mapSystem, trafficSystem, gameplay: () => gameplay, missions: () => missionSystem, teleportTo, trees: streetDetails.treeField?.sites });
+  const autoDrive = (await import('./auto-drive.js')).createAutoDrive({ cm: controllerManager, cameraSystem, mapSystem, trafficSystem, gameplay: () => gameplay, missions: () => missionSystem, teleportTo, trees: streetDetails.treeField?.sites, props: knockdown });
   window.__city.autoDrive = autoDrive; window.__city.mapSystem = mapSystem;
 
   if (elFps) elFps.textContent = '60';
