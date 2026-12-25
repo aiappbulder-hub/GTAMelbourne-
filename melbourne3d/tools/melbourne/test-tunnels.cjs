@@ -1,10 +1,11 @@
 // tools/melbourne/test-tunnels.cjs: the freeway tunnels and ramps in the running game: auto drive takes a car down real ramps and
 // through both CityLink tunnels, with the game's own car physics and traffic (stepped in code, so it takes seconds, not minutes).
 // It fails on a jump in height, a hop (auto drive giving up and moving the car on), falling off, or a camera outside the tunnel.
+// (The street traffic is not stepped, so the Burnley trip ends at the top of its exit, before the streets.)
 // Every ramp's every lane is checked without a browser by check-ramps.mjs. Serve the repo root; PORT=, OUT=dir for pictures, ONLY=name.
 const { chromium } = require('playwright');
 const TRIPS = [ // from (x, z, heading or a freeway way's name), to, what it must pass
-  { n: 'burnley', way: [114, 3], to: [1650, 1690], kinds: ['tunnel', 'cutting'], secs: 170, snap: 40 },
+  { n: 'burnley', way: [114, 3], to: [1650, 1690], done: [1515, 1625], near: 12, kinds: ['tunnel', 'cutting'], secs: 170, snap: 40 },
   { n: 'domain', way: [126, 5], to: [-7078, -1000], done: [-1382, 1010], kinds: ['tunnel'], secs: 220, snap: 50 },
   { n: 'yarraville-on', way: [155, 0], to: [-4577, 14], kinds: ['deck'], secs: 260, snap: 45 },
   { n: 'todd-to-yarraville', way: [147, 0], to: [-7078, -1000], kinds: ['deck'], secs: 260, snap: 20 }
@@ -47,7 +48,7 @@ const TRIPS = [ // from (x, z, heading or a freeway way's name), to, what it mus
           else if (dy - ds * 0.12 > R.jump) { R.jump = +(dy - ds * 0.12).toFixed(3); R.at = [Math.round(x), +y.toFixed(1), Math.round(z), +e.position.y.toFixed(1)].join(); }
           R.top = Math.max(R.top, e.speed); if (e.speed < 1) R.slow += dt;
           if (k === 'tunnel' && R.kinds.tunnel > 60) { R.camN++; if (F.layerKind(cam.position.x, cam.position.z, cam.position.y) === null) R.cam++; }
-          const G = T.done || T.to, there = T.done && Math.hypot(e.position.x - G[0], e.position.z - G[1]) < 60;
+          const G = T.done || T.to, there = T.done && Math.hypot(e.position.x - G[0], e.position.z - G[1]) < (T.near || 60);
           if (there || !c.autoDrive.on || R.t > T.secs) { R.end = there || !c.autoDrive.on; R.pos = [Math.round(e.position.x), Math.round(e.position.z)]; R.off = Math.round(Math.hypot(e.position.x - G[0], e.position.z - G[1])); return true; }
         }
         return false;
