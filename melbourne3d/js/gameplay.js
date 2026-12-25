@@ -2874,6 +2874,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     killMark() { hitMark('kill'); },
     trigger(on) { if (on) pull(); else triggerHeld = false; },
     reload: startReload,
+    get dead() { return !!dying; },
     fire, testShot, get shotMarks() { return marks.count; }, switchWeapon, selectSlot, talk, tryEnter, exitCar, combat, hurtPlayer, explode, blastLog,
     get health() { return hp; },
     set health(v) { hp = v; },

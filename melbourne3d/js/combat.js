@@ -113,7 +113,7 @@ export function createCombat({ cm, cast, trafficSystem, trace, fx, world, nav = 
     }
     fx.flash(m.x, m.y, m.z);
     fx.bang(w.sound, dist);
-    if (hits) world.hurtPlayer(n.dmg * hits, g.x, g.z);
+    if (hits) world.hurtPlayer(n.dmg * (g.dmgScale ?? 1) * hits, g.x, g.z);
   }
 
   function update(dt) {
@@ -128,7 +128,11 @@ export function createCombat({ cm, cast, trafficSystem, trace, fx, world, nav = 
       if (g.dead) {
         g.deadT += dt;
         if (g.deadT > 45) { cast?.setGunman(g.key, g.model, null); list.splice(i, 1); continue; }
-        g.visible = !!cast?.setGunman(g.key, g.model, { x: g.x, y: g.y, z: g.z, heading: g.heading, dead: true, weapon: g.weapon, vest: g.biker, officer: !!g.cop, tint: g.tint, dt });
+        g.visible = !!cast?.setGunman(g.key, g.model, { x: g.x, y: g.y, z: g.z, heading: g.heading, dead: true, weapon: g.weapon, vest: g.biker, officer: !!g.cop && !g.swat, swat: g.swat, tint: g.tint, dt });
+        continue;
+      }
+      if (g.rope) { // sliding down from the helicopter (js/swat.js moves him)
+        g.visible = !!cast?.setGunman(g.key, g.model, { x: g.x, y: g.y, z: g.z, heading: g.heading, speed: 0, weapon: g.weapon, armed: false, officer: !g.swat, swat: g.swat, dt });
         continue;
       }
       if (g.mounted) { g.fired = false; continue; } // riding a bike: js/bikies.js moves and draws him until he gets off
@@ -229,7 +233,7 @@ export function createCombat({ cm, cast, trafficSystem, trace, fx, world, nav = 
       g.y = groundAt(g.x, g.z);
       const pitch = engaged ? Math.atan2(P.y + 1.1 - (g.y + 1.45), Math.max(1, d)) : 0;
       const r2 = cast?.setGunman(g.key, g.model, { x: g.x, y: g.y, z: g.z, heading: g.heading, speed: g.speed, weapon: g.weapon, armed: g.cop ? !!g.cop.fire : true,
-        aiming: g.aiming && engaged, vest: g.biker, officer: !!g.cop, tint: g.tint, yaw: g.heading, pitch, fire: g.fired, hurt: g.hurtT > 0, dt });
+        aiming: g.aiming && engaged, vest: g.biker, officer: !!g.cop && !g.swat, swat: g.swat, tint: g.tint, yaw: g.heading, pitch, fire: g.fired, hurt: g.hurtT > 0, dt });
       g.visible = !!r2;
       g.held = r2?.held || null;
       g.muzzle = r2?.muzzle ? { x: r2.muzzle.x, y: r2.muzzle.y, z: r2.muzzle.z } : null;

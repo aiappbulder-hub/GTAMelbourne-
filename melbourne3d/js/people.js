@@ -1713,6 +1713,7 @@ export function createCast({ scene, controllerManager, night = null }) {
     tickActor(a, dt);
     if (o.vest) dressBikie(a);
     if (o.officer) dressOfficer(a);
+    if (o.swat) dressSwat(a);
     if (o.tint && !a.tinted) tintBody(a, o.tint);
     faceLife(a, dt, false);
     a.vs = o.speed || 0;
@@ -1833,6 +1834,47 @@ export function createCast({ scene, controllerManager, night = null }) {
       const holster = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.16, 0.09), black);
       holster.position.set(0.2, 0.04, 0.0);
       h.add(belt, holster);
+    }
+  }
+  // ---- SWAT (js/swat.js): black fatigues, a helmet, a plate vest with POLICE front and back ----------------------------
+  let swatKit = null;
+  function swatParts() {
+    const c = document.createElement('canvas');
+    c.width = 128; c.height = 40;
+    const x = c.getContext('2d');
+    x.fillStyle = '#0d0e10'; x.fillRect(0, 0, 128, 40);
+    x.fillStyle = '#f4f6f8'; x.font = 'bold 30px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('POLICE', 64, 21, 120);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return {
+      black: new THREE.MeshStandardNodeMaterial({ color: 0x0c0d0f, roughness: 0.65, metalness: 0.2 }),
+      sign: new THREE.MeshBasicNodeMaterial({ map: t }),
+      helmet: new THREE.SphereGeometry(0.14, 12, 7, 0, Math.PI * 2, 0, Math.PI * 0.58),
+      vest: new THREE.BoxGeometry(0.42, 0.4, 0.29),
+      plate: new THREE.PlaneGeometry(0.3, 0.095)
+    };
+  }
+  function dressSwat(a) {
+    if (a.swatted) return;
+    a.swatted = true;
+    swatKit ||= swatParts();
+    tintBody(a, 0x2a2c33);
+    const head = a.root.getObjectByName('Head'), spine = a.root.getObjectByName('Bip01_Spine1') || a.root.getObjectByName('Spine1') || a.root.getObjectByName('Spine');
+    if (head) {
+      const helmet = new THREE.Mesh(swatKit.helmet, swatKit.black);
+      helmet.position.set(0, (a.ara ? headTop(a, head) : 0.2175) - 0.11, 0.012);
+      boneHolder(a, head).add(helmet);
+    }
+    if (spine) {
+      const h = boneHolder(a, spine);
+      const vest = new THREE.Mesh(swatKit.vest, swatKit.black);
+      vest.position.set(0, 0.04, 0);
+      const front = new THREE.Mesh(swatKit.plate, swatKit.sign);
+      front.position.set(0, 0.11, 0.147);
+      const back = new THREE.Mesh(swatKit.plate, swatKit.sign);
+      back.position.set(0, 0.11, -0.147);
+      back.rotation.y = Math.PI;
+      h.add(vest, front, back);
     }
   }
   // A rider seated on a motorbike (js/bikies.js), drawn each frame: key → one person (model id), o = { parent (the bike's

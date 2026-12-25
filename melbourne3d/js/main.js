@@ -1100,8 +1100,12 @@ async function initApp() {
   // The police helicopter at four stars and up (js/police-heli.js)
   const policeHeli = roadblocks ? (await import('./police-heli.js')).createPoliceHeli({ scene, controllerManager, wanted, lightingSystem, audioSystem }) : null;
   if (policeHeli) { wanted.attachHeli(policeHeli); window.__city.policeHeli = policeHeli; }
+  // the SWAT team that ropes down from it (js/swat.js)
+  const swat = policeHeli && gameplay ? (await import('./swat.js')).createSwat({ scene, controllerManager, wanted, gameplay, heli: policeHeli, missionSystem, cast: castSystem }) : null;
+  if (swat) window.__city.swat = swat;
   // The police cars on the radar and the full map (flashing red and blue, kept on the radar's rim when off it)
   if (wanted) mapSystem.addBlipSource(() => { const c = wanted.searchCircle(); return c ? [{ x: c.x, z: c.z, kind: 'search', radius: c.r }] : []; });
+  if (wanted) mapSystem.addBlipSource(() => (window.__city.policeHeli?.present ? [{ x: window.__city.policeHeli.position.x, z: window.__city.policeHeli.position.z, kind: 'police', edge: true }] : []));
   if (wanted) mapSystem.addBlipSource(() => wanted.units.filter((u) => u.p && u.p.active && u.p.position).map((u) => ({ x: u.p.position.x, z: u.p.position.z, kind: 'police', edge: true })));
   // The Red Clay Chase convertible joins the player's cars (js/rcc-cars.js; the car button cycles to it)
   if (gameplay) {
@@ -1980,6 +1984,7 @@ async function initApp() {
     updateLandmarkKit(lightingSystem.uNightFactor.value); // the MCG, Federation Square and the landmarks' fronts (js/landmark-kit.js)
     if (wanted) wanted.update(dt);
     if (police) police.update(dt);
+    window.__city.swat?.update(dt);
     if (roadblocks) roadblocks.update(dt);
     if (policeHeli) policeHeli.update(dt);
     carDamage?.update(dt);

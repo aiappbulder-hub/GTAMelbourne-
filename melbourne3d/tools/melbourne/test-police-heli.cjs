@@ -1,7 +1,7 @@
 // tools/melbourne/test-police-heli.cjs: the police helicopter (js/police-heli.js, js/police-dispatch.js).
 // Serve the repo root on port 8765, then: node tools/melbourne/test-police-heli.cjs  (SHOTS=dir for screenshots)
 //  1. the dispatch table: cars/roadblocks/heli per star, caps by tier
-//  2. 3 stars: no heli; 4 stars: it spawns and settles about 70 m over you
+//  2. 2 stars: no heli; 3 stars or more: it spawns and settles about 34 m over you (lower while SWAT ropes down)
 //  3. it counts as a sighter: alone in the open, you stay 'active' (never 'searching'); in a tunnel (below ground) it can't see you
 //  4. a searchlight at night; screenshots
 //  5. stars clear: it flies off and despawns
@@ -33,11 +33,11 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   const mod = await p.evaluate(async () => { const m = await import('./js/police-dispatch.js'); return [0, 1, 2, 3, 4, 5].map((s) => m.dispatchFor(s, 'high', false)).concat([m.dispatchFor(5, 'low', true), m.dispatchFor(4, 'medium', false)]); });
   log('dispatch', JSON.stringify(mod.map((r) => [r.cars, r.roadblocks, r.crews, r.heli])));
   ok(mod.slice(0, 6).map((r) => r.cars).join() === '0,1,2,3,4,4', 'chase cars per star 0,1,2,3,4,4');
-  ok(mod.slice(0, 6).map((r) => r.heli).join() === '0,0,0,0,1,1' && mod[6].heli === 0 && mod[6].roadblocks === 1 && mod[6].officersPerBlock === 1, 'heli from 4 stars; Low+phone: no heli, 1 roadblock, 1 officer');
+  ok(mod.slice(0, 6).map((r) => r.heli).join() === '0,0,0,1,1,1' && mod[6].heli === 1 && mod[6].roadblocks === 1 && mod[6].officersPerBlock === 1, 'heli from 3 stars, on Low+phone too; there 1 roadblock, 1 officer');
 
-  await p.evaluate(() => { __city.wanted.tuning.spawnBack = [40, 60]; __city.wanted.setStars(3); });
+  await p.evaluate(() => { __city.wanted.tuning.spawnBack = [40, 60]; __city.wanted.setStars(2); });
   await step(2);
-  ok(!(await H()).h.present, '3 stars: no helicopter');
+  ok(!(await H()).h.present, '2 stars: no helicopter');
   await p.evaluate(() => __city.wanted.alarm(5));
   await step(1);
   let r = await H();
@@ -47,7 +47,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   await step(25);
   r = await H();
   log('hover', JSON.stringify(r.h), r.w.state);
-  ok(r.h.dist < 90 && r.h.alt > 50 && r.h.alt < 95, `hovers near the player (${r.h.dist} m away, ${r.h.alt} m up)`);
+  ok(r.h.dist < 90 && r.h.alt > 10 && r.h.alt < 55, `hovers near the player (${r.h.dist} m away, ${r.h.alt} m up)`);
   ok(r.h.sees && r.w.state === 'active' && !r.w.circle, 'it sees you alone in the open: still active, no search circle (' + r.w.state + ')');
   await step(12);
   r = await H();
