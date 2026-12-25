@@ -92,7 +92,7 @@ export function initVehiclePicker({ gameplay, selectMode, controllerManager, mis
     try {
       if (p.mode) { selectMode(p.mode); return; }
       const m = controllerManager.activeMode;
-      if (m === 'cyclist' || m === 'helicopter') selectMode('person');
+      if (m === 'cyclist' || m === 'helicopter' || m === 'jetski') selectMode('person');
       await gameplay.pickCar(p.id);
     } catch (e) { console.warn('[vehicle-picker]', e); }
   }

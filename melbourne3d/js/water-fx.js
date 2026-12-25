@@ -7,7 +7,7 @@ const DROPS = 220, RINGS = 30;
 const dot = (ring) => {
   const c = document.createElement('canvas'); c.width = c.height = 64;
   const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 31);
-  if (ring) { r.addColorStop(0.5, 'rgba(255,255,255,0)'); r.addColorStop(0.8, 'rgba(255,255,255,.75)'); r.addColorStop(1, 'rgba(255,255,255,0)'); }
+  if (ring) { r.addColorStop(0.74, 'rgba(255,255,255,0)'); r.addColorStop(0.88, 'rgba(255,255,255,.5)'); r.addColorStop(1, 'rgba(255,255,255,0)'); }
   else { r.addColorStop(0, 'rgba(255,255,255,.34)'); r.addColorStop(1, 'rgba(255,255,255,0)'); }
   g.fillStyle = r; g.fillRect(0, 0, 64, 64);
   if (!ring) { // a scatter of drops in a little mist, not one ball

@@ -99,6 +99,14 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
   stars and the helicopter call him off. One car and one gunman; his own update is 0.001-0.05 ms a frame (measured in the test). `?norival`
   turns him off; `window.__city.rival.spawnNow()` brings him at once (`driveByNow()` for the drive-by);
   `tools/melbourne/test-rival.cjs` checks it all.
+- **Swimming** (`js/swim.js`): walk off a quay, bank, bridge or beach and you fall in and swim (Shift = faster, no guns).
+  Swim into the wall or press Jump to climb out; a yellow ladder marks the nearest place with room at the top, and
+  pushing at a wall for 3 s always gets you out. Cars float, sink and leave the driver swimming; the car goes back to dry land.
+- **Water shapes** (`js/waterways.js`): `waterAt(x, z)`, `beachAt(x, z)`, `edgeNear(x, z, r)`: what is water, the bay's sand, the nearest bank.
+- **Splashes, spray and ripples** (`js/water-fx.js`): two pooled instanced draws, hidden when idle.
+- **Jetskis** (`js/jetski.js`, mode `jetski`): pairs moored at Southbank, Birrarung Marr, Docklands and St Kilda Pier (J on the map),
+  F / the prompt / gamepad B to get on from the quay or the water. They hop off chop and boat wakes; two riders loop off
+  St Kilda. `tools/melbourne/test-water.cjs` checks all of the above.
 - **Bikies** (`js/bikies.js`): a pack of 4-6 chopper riders rides the main roads in free roam (one pack at a time, every few
   minutes, never during a job). A virtual leader follows the road network's lanes and each bike follows its trail in a
   staggered formation. Shoot at them, hit one, punch one or ram a bike and the pack turns hostile: they pull up, get off and

@@ -1,10 +1,11 @@
 // Swimming, cars in the water and jetskis (js/swim.js, js/jetski.js, js/waterways.js). PASS/FAIL lines, exit 1 on a failure.
-//   node tools/melbourne/test-water.cjs http://localhost:8804   (needs playwright; SHOTS=dir also saves pictures)
+//   node tools/melbourne/test-water.cjs http://localhost:8804   (needs playwright)
 const { chromium } = require('playwright');
-const base = process.argv[2] || 'http://localhost:8804', shots = process.env.SHOTS, only = process.env.ONLY;
+const base = process.argv[2] || 'http://localhost:8804', shots = process.env.SHOTS;
 let failed = 0;
 const check = (ok, name, extra = '') => { if (!ok) failed++; console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${extra !== '' ? '  (' + JSON.stringify(extra) + ')' : ''}`); };
 (async () => {
+  const T0 = Date.now();
   const br = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const page = await br.newPage({ viewport: shots ? { width: 640, height: 360 } : { width: 320, height: 180 } });
   const errs = [];
@@ -25,14 +26,14 @@ const check = (ok, name, extra = '') => { if (!ok) failed++; console.log(`${ok ?
     };
   });
   const run = (f, a) => page.evaluate(f, a);
-  const shot = async (name, wait = 900) => { if (!shots) return; await page.waitForTimeout(wait); await page.screenshot({ path: `${shots}/${name}.png` }); };
+  const shot = async (name, wait = 900) => { await page.waitForTimeout(wait); await page.screenshot({ path: `${shots}/${name}.png` }); };
+  void shot;
 
   // 1. off the quay at Southbank, a swim, and out again
   let r = await run(() => { const { cm, c, p } = W; W.foot(-260, 441.5, Math.PI); const y0 = p.position.y; const n = W.run(140, { forward: 1 }, Math.PI, () => c.swim.swimming); return { n, y0, at: W.pos(), swim: c.swim.swimming }; });
   check(r.swim && r.at[1] < -5, 'walks off the quay and swims', r);
   r = await run(() => { const a = W.pos(); W.run(50, { forward: 1, sprint: true }, Math.PI); const v = W.p.speed; W.run(60, {}, Math.PI); const b = W.pos(); W.c.gameplay.fire(); return { a, b, v, still: W.p.speed, gun: W.cm.aiming }; });
   check(r.v > 3 && r.v < 5 && r.still < 0.3 && r.a[2] - r.b[2] > 4, 'freestyle, then treads water', r);
-  if (shots) { await shot('tread', 1500); await run(() => { W.c.cameraSystem.orbitYawOffset = 0.9; W.c.cameraSystem.userOrbitTimer = 99; W.cm.setTouchInput('forward', 1); }); await shot('swim', 3500); await run(() => W.cm.setTouchInput('forward', 0)); }
   r = await run(() => { const n = W.run(500, { forward: 1, sprint: true }, 0, () => !W.c.swim.active && !W.p.move && W.p.position.y > -0.5); W.run(20, {}, 0); return { n, at: W.pos() }; });
   check(r.at[1] > -0.1 && r.at[1] < 1 && r.at[2] > 436, 'climbs out over the quay wall', r);
   // 2. banks everywhere: 40 swimmers dropped along the river, the harbour and the lake all get out
@@ -63,6 +64,22 @@ const check = (ok, name, extra = '') => { if (!ok) failed++; console.log(`${ok ?
     return { swim, wade, out, back: W.pos() };
   });
   check(r.swim && r.wade > 2 && r.back[1] > -0.4, 'wades in from the beach, swims, and walks out', r);
+  // nothing that crosses the water is taken for it: the freeways' decks and tunnels, the road bridges, every place the jobs send you
+  r = await run(async () => {
+    const { FREEWAYS } = await import('./js/freeway-data.js'), { ROADS } = await import('./js/city-config.js'), { PLACES } = await import('./js/story/places.js'), { waterAt } = await import('./js/waterways.js');
+    const { cm, c } = W, bad = []; let ways = 0, roads = 0, places = 0;
+    for (const w of FREEWAYS.ways) for (let i = 0; i + 3 < w[4].length; i += 4) {
+      const [x, z, y] = w[4].slice(i, i + 3); if (waterAt(x, z) === null) continue;
+      ways++; const g = cm.getGroundHeight(x, z, 'car', y); if (c.swim.open(x, Math.abs(g - y) < 4 ? g : y, z) !== null) bad.push([w[0], x | 0, z | 0, y, +g.toFixed(1)]);
+    }
+    for (const q of ROADS) for (let i = 0; i + 1 < q.pts.length; i++) for (let k = 0; k < 1; k += 0.1) {
+      const a = q.pts[i], b = q.pts[i + 1], x = a.x + (b.x - a.x) * k, z = a.z + (b.z - a.z) * k; if (waterAt(x, z) === null) continue;
+      roads++; const g = cm.getGroundHeight(x, z, 'car', 0); if (c.swim.open(x, g, z) !== null) bad.push([q.name, x | 0, z | 0, +g.toFixed(1)]);
+    }
+    for (const [k, p] of Object.entries(PLACES)) { places++; if (c.swim.open(p.x, cm.getGroundHeight(p.x, p.z, 'person', 1), p.z) !== null) bad.push([k, p.x, p.z]); }
+    return { ways, roads, places, n: bad.length, bad: bad.slice(0, 12) };
+  });
+  check(r.ways > 20 && r.roads > 5 && !r.n, 'freeways, tunnels, road bridges and job places over the water are dry', r);
   // 4. a car in the river
   r = await run(() => {
     const { cm, c } = W; W.foot(-262, 460, Math.PI); cm.setMode('car'); const car = cm.entities.car; car.position.set(-262, 0, 462); car.heading = Math.PI; car.speed = 0; car.vx = car.vz = 0;
@@ -93,20 +110,8 @@ const check = (ok, name, extra = '') => { if (!ok) failed++; console.log(`${ok ?
     return { x: e.position.x | 0, z: e.position.z | 0, y: +e.position.y.toFixed(2), v: +e.speed.toFixed(1), mode: cm.activeMode };
   });
   check(r.x > 60 && r.mode === 'jetski', 'rides under Princes Bridge', r);
-  if (shots) {
-    const ride = async (name, x, z, h, orbit, keys, ms) => {
-      await run(([x, z, h, orbit, keys]) => { const J = W.c.jetskis, e = J.ent; e.position.set(x, -4.6, z); e.heading = h; e.speed = 20; W.c.cameraSystem.initialized = false; W.c.cameraSystem.orbitYawOffset = orbit; W.c.cameraSystem.userOrbitTimer = 99; W.cm.clearTouchInput(); for (const k in keys) W.cm.setTouchInput(k, keys[k]); }, [x, z, h, orbit, keys]);
-      await shot(name, ms);
-    };
-    await ride('ride-back', -420, 410, Math.PI / 2, 0, { forward: 1 }, 1800);
-    await ride('ride-side', -420, 410, Math.PI / 2, 1.3, { forward: 1 }, 1500);
-    await ride('ride-turn', -400, 405, Math.PI / 2, 2.4, { forward: 1, left: 0.6 }, 900);
-    await run(() => { W.cm.clearTouchInput(); W.c.jetskis.ent.speed = 0; W.c.jetskis.dismount(); const P = W.c.jetskis.pontoons[0], e = P.e; for (const k of W.c.jetskis.skis) [k.x, k.z, k.h] = k.home; W.foot(e.x + e.nx * 2, e.z + e.nz * 2 , 0); W.p.heading = Math.PI + 0.6; W.c.cameraSystem.resetForTeleport?.(); });
-    await shot('mooring', 2500);
-    await run(() => { W.foot(-1700, 5206, 0.2); W.p.heading = 0.2; W.c.cameraSystem.resetForTeleport?.(); });
-    await shot('stkilda', 4000);
-  }
   check(!errs.length, 'no page errors', errs.slice(0, 5));
+  console.log(`${((Date.now() - T0) / 1000).toFixed(0)} s`);
   console.log(await run(() => JSON.stringify({ calls: W.c.renderer.info.render.drawCalls, tris: W.c.renderer.info.render.triangles })));
   await br.close();
   process.exit(failed ? 1 : 0);

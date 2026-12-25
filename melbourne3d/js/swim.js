@@ -37,6 +37,7 @@ export function createSwim({ scene, controllerManager: cm, cameraSystem, getGame
     if (w === null) return null;
     const d = deckAt(x, z, y);
     if (d !== null && d > w - SWIM.wade && !(y < w + 0.6 && d > w + 0.9)) return null; // (a deck overhead is no floor)
+    if (d !== null && y < w - 3) return null; // (in a tunnel under the river)
     if (y > w + 2.5 && y < 3 && d === null && roadOver(ROADS, x, z)) return null;
     return w;
   }
