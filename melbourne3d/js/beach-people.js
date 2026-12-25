@@ -9,7 +9,7 @@ import { PersonCrowd, PersonRig, PERSON_BONES as B } from './pedestrians.js';
 const STRIDE = 31, INFO = (STRIDE - 1) * 4;
 export const OUTFIT = { bikini: 0, onepiece: 1, rashie: 2, boardies: 3, lifeguard: 4, tee: 5 };
 const SKIN = [0xe2b08c, 0xd49c74, 0xc68863, 0xb57d56, 0xa96f4c, 0x8a5535, 0x6b3d24];
-const HAIR = [0x1a1512, 0x3a2a1a, 0x584022, 0xb3aea6, 0x2a2624, 0xa98250, 0x7a3a20, 0x8b857e];
+const HAIR = [0x1a1512, 0x3a2a1a, 0x584022, 0x9c968e, 0x2a2624, 0xb08c56, 0x7a3a20, 0x4a3020, 0xc9a56c];
 const SUIT = [0xc8283c, 0x14508c, 0x101418, 0x0f8a80, 0xe8a21c, 0xe6e2d8, 0x7a2a66, 0x2f6b3a, 0xe0607a];
 const TRIM = [0xf4f0e6, 0xf2c53a, 0x1b2f4a, 0xe05a3c, 0x49b4c4];
 
@@ -63,7 +63,7 @@ function dress(mat, pose) {
     const shortsOn = max(body.mul(below(q.y, 1.005)), leg.mul(above(q.y, mix(0.635, 0.735, female))));
     const shirtOn = max(body.mul(above(q.y, 0.985)).mul(below(q.y, 1.492)), arm.mul(below(vSkin.w, mix(0.44, 0.86, rash))));
     // the cloth's own pattern: plain, stripes round, or a side panel on shorts
-    const stripes = step(0.62, vSuit.w).mul(soft(-0.2, 0.2, sin(q.y.mul(190))));
+    const stripes = step(0.62, vSuit.w).mul(below(q.y, 1.325)).mul(soft(-0.2, 0.2, sin(q.y.mul(190))));
     const suit = mix(vSuit.xyz, vTrim.xyz, stripes.mul(shorts.oneMinus()));
     const side = above(ax, 0.128).mul(vTrim.w), hem = below(q.y, mix(0.652, 0.75, female)).mul(leg);
     const shortsCol = mix(mix(vSuit.xyz, vTrim.xyz, max(side, hem.mul(0.8))), color(0xc01f26), guard);
@@ -140,7 +140,7 @@ export function strike(rig, a, b, k, x, y, z, yaw, slope, breath = 0, look = 0) 
     const side = i ? -1 : 1, H = a.hands[i], I = b.hands[i], F = a.feet[i], G = b.feet[i];
     rig.jointFrom(B.CHEST, UPPER[i], qc, che, sho);
     local(tgt, lerp(H[0], I[0], k), lerp(H[1], I[1], k), lerp(H[2], I[2], k));
-    pole.set(side, 0.1, -0.35).applyQuaternion(root);
+    pole.set(side * (Math.abs(pitch) > 1.1 ? 1 : 0.45), Math.abs(pitch) > 1.1 ? 0.1 : -0.6, -0.35).applyQuaternion(root);
     fr.set(0, 0, 1).applyQuaternion(qc);
     rig.limb(UPPER[i], FORE[i], sho, tgt, 0.3 * s, 0.325 * s, pole, fr, side * 0.14);
     rig.jointFrom(B.PELVIS, THIGH[i], qp, pel, sho);

@@ -24,6 +24,8 @@ const ROWS = [-3, -2.2, -1, 0, 1.2, 2.5, 4, 6, 9, 12, 17, 22, 27, 32, 35, 38, 40
 const EDGE = 43, WADE = WL - 1.15;
 const NEAR = 230, FAR = 290, SEE = 130;
 const hash = (i, k = 0) => { const s = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return s - Math.floor(s); };
+/** A triangle wound so it faces up */
+const up3 = (p, a, b, c) => { const X = (i) => p[i * 3], Z = (i) => p[i * 3 + 2]; return (Z(b) - Z(a)) * (X(c) - X(a)) - (X(b) - X(a)) * (Z(c) - Z(a)) > 0 ? [a, b, c] : [a, c, b]; };
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const profile = (d) => { for (let i = 1; i < PROFILE.length; i++) if (d <= PROFILE[i][0]) { const [a, p] = PROFILE[i - 1], [b, q] = PROFILE[i]; return p + (q - p) * Math.max(0, (d - a) / (b - a)); } return PROFILE.at(-1)[1]; };
@@ -50,12 +52,11 @@ export function createBeachLife({ scene, cm, trafficSystem, gameplay, night, get
     const step = (e) => { const k = P(s, back - e); return top(k.x, k.z); }; // (over the kerb, not into it)
     const y = d <= 0 ? (r === 0 ? top(q.x, q.z) - 0.06 : Math.max(top(q.x, q.z), step(1.1), step(2.2)) + 0.035) : profile(d) + (g0 - 0.22) * (1 - ss(0, 6, d)) + lump;
     pos.push(q.x, y, q.z); sh.push((d - EDGE) * f.w, s);
-    if (c && r) { const a = (c - 1) * NR + r - 1, b = a + 1, e = c * NR + r - 1, h = e + 1; idx.push(a, e, b, b, e, h); }
+    if (c && r) { const a = (c - 1) * NR + r - 1, b = a + 1, e = c * NR + r - 1, h = e + 1; idx.push(...up3(pos, a, e, b), ...up3(pos, b, e, h)); }
   }); });
   const sandGeo = new THREE.BufferGeometry();
   sandGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); sandGeo.setAttribute('shore', new THREE.Float32BufferAttribute(sh, 2)); sandGeo.setIndex(idx);
   sandGeo.computeVertexNormals();
-  if (sandGeo.attributes.normal.getY(5) < 0) { sandGeo.setIndex(idx.map((v, i) => idx[i - (i % 3) + [0, 2, 1][i % 3]])); sandGeo.computeVertexNormals(); }
   sandGeo.computeBoundingSphere();
   // the height grid
   const box = new THREE.Box3().setFromBufferAttribute(sandGeo.attributes.position), GX = Math.floor(box.min.x), GZ = Math.floor(box.min.z), GW = Math.ceil(box.max.x) - GX + 2, GH = Math.ceil(box.max.z) - GZ + 2;
@@ -106,7 +107,7 @@ export function createBeachLife({ scene, cm, trafficSystem, gameplay, night, get
     cols.forEach((s, c) => { const f = frame(s); at.forEach((m, r) => {
       const q = { x: f.x + f.nx * (EDGE * f.w + m), z: f.z + f.nz * (EDGE * f.w + m) };
       fp.push(q.x, Math.max((sandAt(q.x, q.z) ?? -9) + 0.03, WL + 0.035), q.z); fs.push(m, s);
-      if (c && r) { const n = at.length, a = (c - 1) * n + r - 1, b = a + 1, e = c * n + r - 1, h = e + 1; fi.push(a, e, b, b, e, h); }
+      if (c && r) { const n = at.length, a = (c - 1) * n + r - 1, b = a + 1, e = c * n + r - 1, h = e + 1; fi.push(...up3(fp, a, e, b), ...up3(fp, b, e, h)); }
     }); });
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(fp, 3)); g.setAttribute('shore', new THREE.Float32BufferAttribute(fs, 2));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(fp.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); g.setIndex(fi);
@@ -122,7 +123,7 @@ export function createBeachLife({ scene, cm, trafficSystem, gameplay, night, get
       const crest = smoothstep(-0.25, 0.05, b).mul(exp(b.mul(-1.5))).mul(smoothstep(0.35, 0.8, u)).mul(smoothstep(0.32, 0.55, lace.add(fine).mul(0.5)));
       foam = max(foam, crest.mul(smoothstep(1, 0.93, u)));
     }
-    const film = smoothstep(0, 0.3, run).mul(smoothstep(19, 0, x)).mul(0.42);
+    const film = smoothstep(0, 0.3, run).mul(smoothstep(22, 0, x)).mul(0.6);
     m.colorNode = mix(mix(color(0x8fb9a6), color(0x3f8f92), smoothstep(-1, 9, x)), color(0xffffff), min(foam.mul(1.4), 1));
     m.opacityNode = max(film, foam.mul(0.92)).mul(ends);
     const mesh = new THREE.Mesh(g, m); mesh.name = 'BeachFoam'; mesh.renderOrder = 3; mesh.receiveShadow = true; group.add(mesh);
