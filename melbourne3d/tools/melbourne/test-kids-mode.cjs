@@ -37,6 +37,13 @@ const OUT = process.env.OUT || '/tmp', log = (...a) => console.log(new Date().to
   await p.evaluate(() => { window.__fixedDt = 0.05; document.querySelector('[data-kids="kangaroo"]').click(); });
   ok(await until(() => __city.rooPlayer.active), 'a giant kangaroo from the card'); await p.waitForTimeout(4000); await shot('5-kangaroo');
   await p.waitForTimeout(3000); ok(await p.evaluate(() => __city.rooPlayer.active), 'and he stays one');
+  const S = await p.evaluate(async () => { const c = __city, P = c.controllerManager.entities.person, v = c.trafficSystem.cars.find((q) => !q.driven && (q.edge || q.parked)); v.edge = null; v.parked = true; v.speed = 0; v.x = P.position.x + Math.sin(P.heading) * 4; v.z = P.position.z + Math.cos(P.heading) * 4;
+    const dead = c.trafficSystem.peds.filter((q) => q.dead).length, n = c.rooPlayer.kick(); return { n, score: c.rooPlayer.score, hud: document.querySelector('.roo-darts').textContent, dead: c.trafficSystem.peds.filter((q) => q.dead).length - dead }; });
+  ok(S.n >= 1 && S.score === S.n && S.hud.startsWith(`CARS ${S.n} `) && !S.dead, `a kick scores, nobody dies ${JSON.stringify(S)}`);
+  await p.evaluate(() => __city.rooPlayer.end('back')); await p.waitForTimeout(800); await shot('6-over'); ok(await p.evaluate(() => __city.rooPlayer.overShown), 'the score card');
+  await p.evaluate(() => document.querySelector('.roo-over button').click()); ok(await until(() => __city.rooPlayer.active && __city.rooPlayer.score === 0), 'go again');
+  await p.evaluate(() => localStorage.clear()); await p.goto(p.url().replace('nogovern', 'nogovern&kangaroo'), { timeout: 300000 });
+  ok(await until(() => window.__city?.rooPlayer?.active, null, 400000), 'a ?kangaroo link: a kangaroo with no taps'); ok(await p.evaluate(() => !__city.kids.open && !!document.querySelector('[data-roo]')), 'no card; the Jobs list has it too'); await p.waitForTimeout(2500); await shot('7-link');
   ok(!errs.length, `no page errors ${errs.join(' | ')}`);
   await b.close();
 })().catch((e) => { log('FAIL', e.message); process.exit(1); });

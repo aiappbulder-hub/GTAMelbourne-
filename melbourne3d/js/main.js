@@ -1250,6 +1250,13 @@ async function initApp() {
   // a chat the player stands close to: its line shows as an overheard toast (only with the Voices/chatter option on)
   if (cityEvents) trafficSystem.setOverheardListener((line) => { if (settings.get('voices')) cityEvents.overhear(line); });
   markInit('events');
+  // Straight to being the giant kangaroo (js/kangaroo-player.js), in the middle of the city, from the Jobs list or a ?kangaroo link
+  function beKangaroo() {
+    if (missionSystem?.onJob) missionSystem.jumpTo(missionSystem.missions.findIndex((m) => m.id === 'Z1')); // (walks off the job)
+    let n = 0;
+    selectMode('person'); teleportTo(13, 264.5, Math.PI);
+    const t = setInterval(() => { if (rooPlayer?.active || rooPlayer?.begin() || ++n > 80) clearInterval(t); }, 150);
+  }
   // Kids mode (js/kids-mode.js): the card that goes straight to Big Kev, or straight to being a kangaroo
   const kids = missionSystem ? (await import('./kids-mode.js')).createKidsMode({
     mission() {
@@ -1257,11 +1264,7 @@ async function initApp() {
       teleportTo(p.x + 3, p.z + 3, Math.atan2(-3, -3));
       missionSystem.startNow(i);
     },
-    kangaroo() {
-      selectMode('person'); teleportTo(13, 264.5, Math.PI);
-      let n = 0;
-      const t = setInterval(() => { if (rooPlayer?.active || rooPlayer?.eat() || ++n > 80) clearInterval(t); }, 250);
-    }
+    kangaroo: beKangaroo
   }) : null;
   window.__city.kids = kids;
   // Free roam (the default): the Clubbie on Flinders St by the station at early dusk; no title film, intro or phone call
@@ -1462,6 +1465,10 @@ async function initApp() {
     sensRow.append(sensName, sens, sensSub);
     optRows.splice(1, 0, sensRow);
     storyBtn.after(...optRows);
+    const rooBtn = document.createElement('button'); rooBtn.className = 'pop-item tp-btn'; rooBtn.type = 'button'; rooBtn.dataset.roo = '1';
+    { const n = document.createElement('span'), d = document.createElement('span'); n.className = 'pop-name'; d.className = 'pop-sub'; n.textContent = 'Be a giant kangaroo'; d.textContent = 'Straight away: jump, kick cars, dodge the darts'; rooBtn.append(n, d); }
+    rooBtn.addEventListener('click', () => { closePopovers(); beKangaroo(); });
+    storyBtn.before(rooBtn);
     const rows = [];
     missionSystem.missions.forEach((m, i) => {
       const b = document.createElement('button');
@@ -2028,7 +2035,7 @@ async function initApp() {
         window.__loaderDoneResolve?.(); // (js/people.js: the story cast and clips download after this)
         if (kids) {
           if (intro) freeRoamStart(); // (not intro.skip(): that starts the first story job)
-          kids.show();
+          if (new URLSearchParams(location.search).has('kangaroo')) beKangaroo(); else kids.show();
         } else if (intro) {
           if (intro.shouldAutoplay) intro.prompt();
           else if (missionSystem && !missionSystem.storyMode) freeRoamStart();
