@@ -593,7 +593,7 @@ function buildPersonGeometry(detail = 1) {
       axis: new THREE.Vector3(0, m[0], m[4])
     });
   });
-  B.loft(torsoRows, PART.BODY, { capEnd: true, flattenBelow: 0.95 });
+  B.loft(torsoRows, PART.BODY, { capStart: true, capEnd: true, flattenBelow: 0.95 }); // (closed at the hem too: someone knocked down can be seen from below)
 
   // Trouser legs
   SIDES.forEach((side, k) => {
@@ -1064,6 +1064,17 @@ const GAIT = {
 const STYLE_SHARES = [['neutral', 0.45], ['brisk', 0.6], ['proud', 0.72], ['pockets', 0.84], ['old', 0.92], ['phone', 1]];
 const meanOf = (a) => a.reduce((n, v) => n + v, 0) / a.length / 10000;
 for (const st of Object.values(GAIT_STYLES)) for (const k of ['flexL', 'flexR', 'headPitch']) st[`${k}Mean`] = meanOf(st[k]);
+// The hips turn with the leading leg, against the shoulders. In some of the recordings that small turn is lost in the noise (or
+// goes with the shoulders, which makes the trunk swing as one block): those get the plain curve instead, `amp` radians each way
+const counterYaw = (a, amp) => { // (amp < 0 for the hips, > 0 for the shoulders: at phase 0 the left foot leads)
+  let dot = 0, sq = 0;
+  a.forEach((v, i) => { const c = Math.sign(amp) * Math.cos(2 * Math.PI * i / a.length); dot += v * c; sq += v * v; });
+  return dot / Math.sqrt(sq * a.length / 2 || 1) > 0.8 ? a : a.map((_, i) => Math.cos(2 * Math.PI * i / a.length) * amp * 10000);
+};
+for (const [k, st] of Object.entries(GAIT_STYLES)) {
+  st.pelvisYaw = counterYaw(st.pelvisYaw, k === 'run' ? -0.11 : -0.07);
+  st.chestYaw = counterYaw(st.chestYaw, k === 'run' ? 0.11 : 0.06);
+}
 /** A looping curve at `phase` 0..1 (Catmull-Rom between the samples, so no kinks) */
 function cycle(a, phase) {
   const n = a.length, x = (phase - Math.floor(phase)) * n, i = Math.floor(x) % n, t = x - Math.floor(x);
@@ -1365,7 +1376,7 @@ class PersonRig {
     this.headTurn += (0.6 * clampAbs(wrap(heading - this.yaw), 0.9) - this.headTurn) * _e15;
     this.bank += (clampAbs(-0.5 * speed * yawStep / dt / 9.81, GAIT.maxBank) - this.bank) * _e15;
     this.gait += (Math.min(1, speed / 0.9) - this.gait) * _e22;
-    this.run += (smooth(2.3, 3.6, speed) - this.run) * _e30;
+    this.run += (smooth(1.9, 2.7, speed) - this.run) * _e30;
     this.updateLean();
     this.talkAmt += (this.wantTalk - this.talkAmt) * _e10;
     this.phoneAmt += (this.wantPhone - this.phoneAmt) * _e10;
@@ -1423,7 +1434,9 @@ class PersonRig {
     const cosY = Math.cos(this.yaw);
     // Duty factor from rezvivo's AvatarGait: longer double support at a stroll, shorter as the walk quickens
     const dutyWalk = Math.min(0.68, Math.max(GAIT.dutyWalk, 0.68 - speed / s * 0.035));
-    const duty = lerp(dutyWalk, GAIT.dutyRun - 0.07 * smooth(4.5, 8, speed), run);
+    // (running, a foot is down no longer than the leg can follow it, about 0.8 m)
+    const dutyRun = Math.min(GAIT.dutyRun + 0.09 * (1 - smooth(2.2, 4.2, speed)) - 0.07 * smooth(4.5, 8, speed), 0.8 * s * gaitFrequency(speed, s * this.stride, 1) / Math.max(speed, 0.1));
+    const duty = lerp(dutyWalk, dutyRun, run);
     const turning = smooth(0.15, 1.2, Math.abs(yawErr)); // how sharp a turn the body is still making
 
     // Cadence: the walking gait cycle shortens with speed (step length ~0.61 v^0.57 m); running ~1.5 cycles/s jogging,
@@ -1449,13 +1462,15 @@ class PersonRig {
     if (Math.abs(yawErr) > 0.12) f = Math.max(f, GAIT.minCadence * (1 + 0.6 * turning));
     // A planted foot the body has turned or moved away from (round a corner), pulling the hips down further than any
     // stride does, is picked up sooner
-    const reach = this.legLength * 0.997;
+    const reach = this.legLength * 0.997, f0 = f;
     for (const foot of this.feet) {
       if (foot.swing || f === 0) continue;
       const hx = x + cosY * foot.side * HIP_X * s;
       const hz = z - sinY * foot.side * HIP_X * s;
       const drop = this.standY - (reachTop(foot.ax, foot.ay, foot.az, hx, hz, reach) + (PELVIS_Y - HIP_Y) * s);
-      f *= 1 + 2 * smooth(0.06 * s, 0.12 * s, drop);
+      // (only when it is further off than walking straight on would leave it: a long stride alone must not hurry the next step)
+      const behind = Math.sqrt((foot.ax - hx) ** 2 + (foot.az - hz) ** 2) - speed * duty / f0 * 0.62;
+      f *= 1 + 2 * smooth(0.06 * s, 0.12 * s, drop) * smooth(0.08 * s, 0.24 * s, behind);
     }
 
     // Advance the cycle: feet lift off when their phase passes the duty factor, land when it wraps
@@ -1488,7 +1503,7 @@ class PersonRig {
     this.swayBase += (swayTarget - this.swayBase) * _e12;
     // (the recorded sway, hip and shoulder turns follow the stride's phase directly: a lag would put them out of step)
     this.sway = this.swayBase + mix('sway') * this.legLength * g;
-    this.shoulderYaw = mix('chestYaw') * g;
+    this.shoulderYaw = mix('chestYaw') * g * (1 + 0.35 * run);
     this.pelvisYaw = mix('pelvisYaw') * g;
     this.pelvisRoll = mix('pelvisRoll') * g + IDLE.roll * this.lean * idle;
     this.pelvisTilt = 0.035 + 0.02 * g + 0.1 * run;
@@ -1577,7 +1592,7 @@ class PersonRig {
     // or backwards
     const travel = Math.sqrt(this.tvx * this.tvx + this.tvz * this.tvz);
     let pathYaw = travel > 0.3 ? Math.atan2(this.tvx, this.tvz) : yawPred;
-    let lead = travel * tStance * GAIT.landLead * (1 - GAIT.turnShorten * turning);
+    let lead = travel * tStance * (GAIT.landLead + 0.07 * run) * (1 - GAIT.turnShorten * turning);
     if (Math.abs(wrap(pathYaw - yawPred)) > Math.PI / 2) {
       pathYaw += Math.PI;
       lead = -lead;
@@ -1790,7 +1805,7 @@ class PersonRig {
     const stoop = (mix('chestPitch') - 0.035) * g + cycle(STAND_LOOP.chestPitch, sp) * idle;
     _qChest.copy(_qPelvis)
       .multiply(qY(_q, this.shoulderYaw - this.pelvisYaw + cycle(STAND_LOOP.chestYaw, sp) * idle))
-      .multiply(qX(_q, 0.015 + stoop + 0.04 * run + breathe + 0.05 * talk + 0.12 * phone - 0.1 * lounge - 0.1 * laugh + laughShake))
+      .multiply(qX(_q, 0.015 + stoop - 0.06 * run * (1 - smooth(3.5, 7, this.speed)) + breathe + 0.05 * talk + 0.12 * phone - 0.1 * lounge - 0.1 * laugh + laughShake))
       .multiply(qZ(_q, -this.pelvisRoll + mix('chestRoll') * g));
     this.writeBone(BONE.CHEST, _qChest, this.jointFrom(BONE.PELVIS, BONE.CHEST, _qPelvis, _pelvis, _chest));
     const look = Math.sin(this.time * 0.37 + this.seed) * 0.25 * idle * idle * (1 - phone);
@@ -1810,8 +1825,12 @@ class PersonRig {
     for (let i = 0; i < 2; i++) {
       const side = SIDES[i], tag = i ? 'R' : 'L';
       const swing = (D) => D[`flex${tag}Mean`] + (cycle(D[`flex${tag}`], ph) - D[`flex${tag}Mean`]) * this.armSwing
-        * Math.min(1.7, Math.max(0.8, this.speed / D.speed)); // (arms swing wider the faster than the recording they go)
-      const walkFlex = lerp(swing(W), swing(R), run);
+        * Math.min(2, Math.max(0.8, 1.25 * this.speed / D.speed)); // (arms swing wider the faster than the recording they go)
+      // running, the arms pump from the shoulder against the legs (the recorded run is a slow jog that hardly moves them), wider with speed,
+      // the elbow closing as the hand comes up in front and opening behind
+      const beatArm = -side * Math.cos(2 * Math.PI * (ph + 0.04)); // (1: this arm furthest forward, the other side's foot landing)
+      const pump = (0.42 + 0.22 * smooth(2.5, 6.5, this.speed)) * this.armSwing ** 0.5;
+      const walkFlex = lerp(swing(W), -0.12 + pump * beatArm, run);
       // talking: the hands gesture in bursts (each arm on its own beat); a phone in one hand held up, the other arm across
       // the body; leaning: arms folded
       const beat = Math.max(0, Math.sin(this.time * 1.3 + this.seed * 1.7 + i * 2.4));
@@ -1825,7 +1844,7 @@ class PersonRig {
       this.jointFrom(BONE.CHEST, LIMB.upperArm[i], _qChest, _chest, _shoulder);
       _qUpper.copy(_qChest).multiply(qZ(_q, side * (abduction - ARM_BIND_ABDUCTION))).multiply(qX(_q, -flex)).multiply(qY(_q, twist));
       this.writeBone(LIMB.upperArm[i], _qUpper, _shoulder);
-      const walkElbow = lerp(cycle(W[`elbow${tag}`], ph), cycle(R[`elbow${tag}`], ph), run);
+      const walkElbow = lerp(cycle(W[`elbow${tag}`], ph) + 0.14, 1.6 + 0.2 * beatArm, run);
       const elbow = lerp(lerp(lerp(0.2, walkElbow, g) + 0.7 * gest + 1.1 * phoneArm + 0.5 * phone * i + 1.1 * lounge, 0.7, this.handsAmt), 0.12, this.aim);
       this.jointFrom(LIMB.upperArm[i], LIMB.forearm[i], _qUpper, _shoulder, _v);
       this.writeBone(LIMB.forearm[i], _q2.copy(_qUpper).multiply(qX(_q, -elbow)), _v);

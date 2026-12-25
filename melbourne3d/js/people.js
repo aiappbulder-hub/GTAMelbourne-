@@ -318,6 +318,7 @@ export function createCast({ scene, controllerManager, night = null }) {
             if (!LEVEL.normals && m.normalMap && id !== PLAYER) { m.normalMap.dispose(); m.normalMap = null; m.needsUpdate = true; }
             if (night && m.map && !m.emissiveMap) m.emissiveNode = mapTexture(m.map).rgb.mul(vec3(0.85, 0.92, 1.1)).mul(night.mul(NIGHT_FILL));
             if (/opacity/.test(m.name)) { m.alphaTest = 0.45; m.side = THREE.DoubleSide; } // hair and lashes
+            if (ara && m.name === 'Outfit' && /kaz|cons/.test(id)) m.side = THREE.DoubleSide; // a skirt is open underneath: its inside shows, not a hole
             if (ara && m.alphaTest > 0) m.alphaToCoverage = true; // Ara's hair cards: soft strand edges with MSAA, not a hard cut
           }
         });
@@ -513,11 +514,13 @@ export function createCast({ scene, controllerManager, night = null }) {
     L.s = s;
     if (s <= (a.cur === a.acts.walk ? 0.12 : 0.25)) { play(a, has(a, idle) ? idle : 'idle'); return; }
     L.want = 1;
-    const t1 = smoothK((s - 1.9) / 1.2), t2 = a.acts.jog ? smoothK((s - 3.6) / 1.7) : 0, t3 = a.acts.sprint_ual ? smoothK((s - 6.0) / 2.0) : 0;
+    const t1 = smoothK((s - 1.9) / 1.2), t2 = a.acts.jog ? smoothK((s - 3.4) / 3.7) : 0, t3 = a.acts.sprint_ual ? smoothK((s - 6.0) / 2.0) : 0;
+    // (the jog clip is a bounding one, 5 m a cycle: at the player's usual 5.4 m/s about half of it, over the shorter run, steps at a
+    // runner's pace, near 170 a minute, not in long floating leaps)
     L.t = t1; // 0 = all walk, 1 = all run
     L.w.run = (1 - t3) * (1 - t2) * t1; L.w.jog = (1 - t3) * t2; L.w.sprint_ual = t3;
     const sRun = WALK_STRIDE + (RUN_STRIDE - WALK_STRIDE) * t1;
-    const stride = (1 - t3) * ((1 - t2) * sRun + t2 * JOG_STRIDE) + t3 * SPRINT_STRIDE;
+    const stride = ((1 - t3) * ((1 - t2) * sRun + t2 * JOG_STRIDE) + t3 * SPRINT_STRIDE) * (1 + 0.16 * t2 * (1 - t2)); // (two poses blended reach a little further than their strides' mean)
     L.f = THREE.MathUtils.clamp(s / stride, 0.3, 3.2); // cycles per second
     play(a, 'walk', 1);
   }
@@ -1873,6 +1876,13 @@ export function createCast({ scene, controllerManager, night = null }) {
 
   return {
     setActor,
+    /** fn(x, y, z) for everyone of the cast standing about (js/people-solid.js): not the dead, the fallen or those sitting in a car */
+    eachBody(fn, unarmed = false) { // (unarmed: without the gunmen, whom js/combat.js already lets a car run down)
+      const each = (a) => { if (a?.group.visible && !a.dead && !(a.fall > 0.25) && !a.hipsAt) { const p = a.group.position; fn(p.x, p.y, p.z); } };
+      for (const n in story) each(story[n]);
+      for (const a of extras.values()) each(a);
+      if (!unarmed) for (const a of gunmen.values()) each(a);
+    },
     /** A setActor person (js/laneway-life.js dresses them) */
     actor: (key) => extras.get(key) || null,
     /** Start fetching people a scene will want soon (the intro's extras) */

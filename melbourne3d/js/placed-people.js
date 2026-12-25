@@ -6,6 +6,9 @@
 import * as THREE from 'three/webgpu';
 import { PersonCrowd, PersonRig } from './pedestrians.js';
 
+/** Every group made, for js/people-solid.js (each one's userData.people: x, y, z, and down: seconds since a car hit them) */
+export const placedGroups = new Set();
+
 export function createPlacedPeople(parent, people, ground, { range = 70, seed = 1, name = 'PlacedPeople' } = {}) {
   const hash = (i, k) => { const s = Math.sin((i + seed) * 127.1 + k * 311.7) * 43758.5453; return s - Math.floor(s); };
   const crowd = new PersonCrowd(people.length, { farDistance: 22, castShadow: false });
@@ -13,6 +16,7 @@ export function createPlacedPeople(parent, people, ground, { range = 70, seed = 
   group.name = name;
   crowd.meshes.forEach((m) => { m.name = name + '-people'; group.add(m); });
   parent.add(group);
+  placedGroups.add(group);
   const at = (o, x, z) => ground(x, z);
   const list = people.map((p, i) => {
     const female = p.female ?? hash(i, 1) < 0.5;
@@ -37,9 +41,15 @@ export function createPlacedPeople(parent, people, ground, { range = 70, seed = 
   function update(dt, cam) {
     const near = !!cam && list.some((q) => (q.x - cam.x) ** 2 + (q.z - cam.z) ** 2 < range * range);
     group.visible = near;
-    if (!near) return;
+    if (!near) { for (const q of list) q.down = 0; return; } // (up and about again once out of sight)
     crowd.begin();
     for (const q of list) {
+      if (q.down) { // run down by a car: they crumple the way it went and lie there
+        q.down += dt;
+        q.rig.update(dt, q.x, q.z, q.fallHeading ?? q.heading, at, { dead: true }, 0, true, Math.min(q.down, 0.9));
+        crowd.add(q.rig, Math.hypot(q.x - cam.x, q.z - cam.z));
+        continue;
+      }
       step(q, dt);
       q.y = ground(q.x, q.z);
       const still = !q.walk || q.wait > 0;
