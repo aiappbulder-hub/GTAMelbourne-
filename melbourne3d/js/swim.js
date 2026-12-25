@@ -161,6 +161,13 @@ export function createSwim({ scene, controllerManager: cm, cameraSystem, getGame
       const w = open(P.x, P.y, P.z);
       if (w === null) {
         falling = 0;
+        const lv = P.y < -0.9 ? waterAt(P.x, P.z) : null, e = lv !== null ? edgeNear(P.x, P.z, 1.1) : null; // (on a pontoon below the quay: up its ladder)
+        if (e && beachAt(P.x, P.z) === null) {
+          const K = cm.keys, cy = cm.cameraYaw ?? p.heading, f = (K.forward || 0) - (K.backward || 0), s = (K.right || 0) - (K.left || 0);
+          const mx = Math.sin(cy) * f - Math.cos(cy) * s, mz = Math.cos(cy) * f + Math.sin(cy) * s, o = mx * e.nx + mz * e.nz > 0.3 ? landing(e) : null;
+          if (e.d < 0.5) { P.x = e.x - e.nx * 0.5; P.z = e.z - e.nz * 0.5; }
+          if (o && e.d < 0.8) { level = lv; climb(o); return true; }
+        }
         const b = P.y < -2 ? beachAt(P.x, P.z) : null; // wading: slower the deeper it is
         if (b !== null && b < WL) {
           const depth = WL - b;
@@ -298,6 +305,7 @@ export function createSwim({ scene, controllerManager: cm, cameraSystem, getGame
     return true;
   }
   cm.waterPose = pose;
+  setTimeout(() => roadOver(ROADS, 0, 0), 6000); // (its list, before it's needed)
 
   // --- cars ------------------------------------------------------------------------------------------------------------------------
   function carStep(dt) {

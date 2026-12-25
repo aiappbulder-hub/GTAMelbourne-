@@ -12,18 +12,18 @@ import { getIslandBoundsAtZ } from './city-config.js';
 import { poseBikeRider, rigOf, releaseBikeRider } from './bicycle-rider.js';
 import { settings } from './settings.js';
 
-export const JETSKI = { top: 31, reverse: 4, accel: 13, turn: 1.75, reach: 4.6, quayReach: 7, show: 260 };
+export const JETSKI = { top: 31, reverse: 4, accel: 13, turn: 1.75, reach: 4.6, quayReach: 8.5, show: 260 };
 // (a point on the bank near which the pontoon floats, the nearest edge is found from it; or `at`, out on the water)
 export const SPOTS = [
   { id: 'southbank', name: 'Southbank', x: -330, z: 440 },
   { id: 'birrarung', name: 'Birrarung Marr', x: 190, z: 440 },
   { id: 'docklands', name: 'Docklands', x: -1830, z: -260 },
-  { id: 'stkilda', name: 'St Kilda Pier', at: [-1700, 5216], heading: -1.72 }
+  { id: 'stkilda', name: 'St Kilda Pier', at: [-1700.7, 5212.5], heading: -1.726, sign: [-1700.45, 1.1, 5210.9, 2.986] }
 ];
 const PAINTS = [[0xe8481c, 0xf4f5f5], [0x1386d8, 0xf4f5f5], [0xb7e01d, 0x1b1d20], [0xf2c21a, 0x1b1d20]];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 /** The chop: what the hull rides over (the drawn water is flat). Small on the river, a proper swell out in the bay */
-const chop = (x, z, t, bay) => (bay ? 0.3 : 0.085) * (Math.sin(x * 0.19 + t * 1.3) * 0.5 + Math.sin(z * 0.27 - t * 1.7 + x * 0.05) * 0.35 + Math.sin((x + z) * 0.55 + t * 2.3) * 0.15);
+const chop = (x, z, t, bay) => (bay ? 0.32 : 0.12) * (Math.sin(x * 0.19 + t * 1.3) * 0.5 + Math.sin(z * 0.27 - t * 1.7 + x * 0.05) * 0.35 + Math.sin((x + z) * 0.55 + t * 2.3) * 0.15);
 
 // --- the model ---------------------------------------------------------------------------------------------------------------
 // Lofts: cross sections (x, y) of the right half, mirrored; `bands` colours runs of the profile, each smooth in itself
@@ -155,7 +155,7 @@ export function createJetskis({ scene, controllerManager: cm, swim, selectMode, 
       if (!e) continue;
       x = e.x - e.nx * 1.9; z = e.z - e.nz * 1.9; h = Math.atan2(-e.nz, e.nx); // (along the bank)
     }
-    const fxd = Math.sin(h), fzd = Math.cos(h), P = { id: s.id, name: s.name, x, z, h, e, mesh: null, sx: fxd, sz: fzd, half: [1.1, 4.4] };
+    const fxd = Math.sin(h), fzd = Math.cos(h), P = { id: s.id, name: s.name, x, z, h, e, sign: s.sign, mesh: null, sx: fxd, sz: fzd, half: [1.1, 4.4] };
     pontoons.push(P);
     // a pair on the river side of the pontoon, bows along it
     const rx = e ? -e.nx : Math.cos(h), rz = e ? -e.nz : -Math.sin(h);
@@ -203,7 +203,7 @@ export function createJetskis({ scene, controllerManager: cm, swim, selectMode, 
     const sx = L ? L.x + L.nx * 0.45 : p.x + p.sx * 4.1, sz = L ? L.z + L.nz * 0.45 : p.z + p.sz * 4.1, yaw = L ? Math.atan2(L.nx, L.nz) : p.h + Math.PI / 2;
     const post = new THREE.Mesh(mergeGeometries([bar([0, 0, 0], [0, 1.4, 0], 0.045, GREY), box(1.6, 0.85, 0.04, 0, 1.75, -0.03, 0x20252a)]), material());
     face.position.y = 1.75;
-    const sign = new THREE.Group(); sign.add(post, face); sign.position.set(sx, sy, sz); sign.rotation.y = yaw;
+    const sign = new THREE.Group(), G = p.sign || [sx, sy, sz, yaw]; sign.add(post, face); sign.position.set(G[0], G[1], G[2]); sign.rotation.y = G[3];
     const root = new THREE.Group(); root.name = 'JetskiMooring'; root.add(g, sign);
     scene.add(root); root.updateMatrixWorld(true);
     return root;
@@ -363,16 +363,16 @@ export function createJetskis({ scene, controllerManager: cm, swim, selectMode, 
       ent.heading = wrap(ent.heading + yaw * d);
       if (wet) { S.slip += -yaw * ent.speed * 0.5 * d; S.slip *= Math.exp(-d * 2.6); ent.speed *= 1 - Math.min(0.02, Math.abs(yaw) * 0.16 * d); } // (it skids out in a hard turn)
       const s = Math.sin(ent.heading), c = Math.cos(ent.heading);
-      ent.vx = c * S.slip * -1; ent.vz = -s * S.slip * -1;
+      ent.vx = c * S.slip; ent.vz = -s * S.slip;
       P.x += (s * ent.speed + ent.vx) * d; P.z += (c * ent.speed + ent.vz) * d;
       // up and down: buoyancy over the chop; fast enough, it leaves the top of a wave
       const bay = P.z > 4300 && P.x < -1400, hgt = S.level + chop(P.x, P.z, clock, bay) + clamp(a / 18, 0, 1) * 0.12;
-      if (S.air) { S.vy -= 9.8 * d; S.airT += d; } else S.vy += ((hgt - S.y) * 60 - S.vy * 9) * d;
+      if (S.air) { S.vy -= 9.8 * d; S.airT += d; } else S.vy += (S.y > hgt + 0.03 && a > 10 ? -9.8 : (hgt - S.y) * 60 - S.vy * 9) * d; // (fast, the hull drops back rather than being held down)
       const kick = wet ? wakeKick(P.x, P.z, a) : 0;
       if (kick) { S.vy = kick; S.air = true; S.airT = 0; S.wakeT = 1.1; swim.plop(1, 900); for (let q = 0; q < 14; q++) fx.drop(P.x, S.level, P.z, (Math.random() - 0.5) * 4, 2 + Math.random() * 2, (Math.random() - 0.5) * 4, 0.35, 0.6, S.level); }
       S.wakeT = Math.max(0, S.wakeT - d);
       S.y += S.vy * d;
-      if (!S.air && S.y > hgt + 0.16 && S.vy > 0.7 && a > 12) { S.air = true; S.airT = 0; }
+      if (!S.air && S.y > hgt + 0.14 && a > 12) { S.air = true; S.airT = 0; }
       if (S.air && S.y <= hgt) {
         const hit = -S.vy; S.air = false; S.vy *= 0.25;
         if (hit > 1.2) { const n = clamp(hit / 3, 0.5, 1.8); fx.splash(P.x, S.level, P.z, n); swim.plop(n, 750); S.stand = 1; ent.speed *= 0.96; }
@@ -387,7 +387,7 @@ export function createJetskis({ scene, controllerManager: cm, swim, selectMode, 
         const vx = s * ent.speed + ent.vx, vz = c * ent.speed + ent.vz, vn = vx * nx + vz * nz;
         if (vn < 0) {
           const k = beachAt(x, z) !== null ? 1.02 : 1.35, ax = vx - nx * vn * k, az = vz - nz * vn * k;
-          ent.speed = ax * s + az * c; S.slip = -(ax * c - az * s);
+          ent.speed = ax * s + az * c; S.slip = ax * c - az * s;
           ent.heading = wrap(ent.heading + clamp((s * nz - c * nx) * -Math.min(0.5, -vn * 0.05) * (along > 0 ? 1 : -0.4), -0.4, 0.4) * (ent.speed >= 0 ? 1 : 0.3)); // (the bow slides off along it)
           if (vn < -3 && S.hitT <= 0) { S.hitT = 0.5; fx.splash(x, S.level, z, clamp(-vn / 9, 0.5, 1.6)); swim.plop(clamp(-vn / 7, 0.6, 2.2), 420); if (vn < -17) getGameplay()?.hurtPlayer?.(Math.min(24, (-vn - 15) * 1.6)); }
         }
