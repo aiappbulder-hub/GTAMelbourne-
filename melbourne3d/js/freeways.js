@@ -47,6 +47,7 @@ const BIG_SPANS = Object.values(BIG_BRIDGES).map((b) => ({ ...fromLonLat(b.lon, 
 const inBigSpan = (x, z) => BIG_SPANS.some((b) => Math.hypot(x - b.x, z - b.z) < b.r);
 const LAMP_EVERY = 6; // samples (about 48 m)
 const TUNNEL_SEEN = 260;
+const FOOT = 26, FOOT_LIFT = 0.03; // m over which a road's loose end takes the ground's cross-slope, and how far above it
 
 const C = {
   asphalt: [0.25, 0.255, 0.265], paint: [0.9, 0.885, 0.84], concrete: [0.62, 0.61, 0.58], concreteDark: [0.42, 0.41, 0.39],
@@ -175,7 +176,7 @@ export function createFreeways({ scene }) {
       const dx = b.x - a.x, dz = b.z - a.z, L = Math.hypot(dx, dz);
       if (L < 0.01) continue;
       const seg = { w: w.wi, ax: a.x, az: a.z, ux: dx / L, uz: dz / L, L, hw: Math.max(a.hw, b.hw), ha: a.hw, hb: b.hw, ya: a.y, yb: b.y, ga: a.g * L, gb: b.g * L, uax: a.ux, uaz: a.uz, ubx: b.ux, ubz: b.uz, bx: b.x, bz: b.z, ta: a.t, tb: b.t,
-        cov: a.cov && b.cov, ceilA: ceilingAt(a), ceilB: ceilingAt(b), capA: i > 0 || j0, capB: i + 2 < w.S.length || j1 };
+        sa: a, sb: b, cov: a.cov && b.cov, ceilA: ceilingAt(a), ceilB: ceilingAt(b), capA: i > 0 || j0, capB: i + 2 < w.S.length || j1 };
       segs.push(seg);
       const r = Math.max(a.hw, b.hw) + 1;
       for (let ix = Math.floor((Math.min(a.x, b.x) - r) / INDEX); ix <= Math.floor((Math.max(a.x, b.x) + r) / INDEX); ix++)
@@ -195,10 +196,10 @@ export function createFreeways({ scene }) {
     // no segment does, and carries its segment's slope on rather than holding its end's height: held flat, the next
     // segment's start cap lifted the road a step ahead of every sample on a ramp, and the car jolted up each one)
     let best = null, bestSeg = null, cap = null, capSeg = null;
-    // (the highest within a kerb's height above y; failing that within 1 m, a step up; failing that the lowest: on a deck that
+    // (the highest within 0.25 m above y, its own road's rise; failing that within a kerb's height, or 1 m, a step up; failing that the lowest: on a deck that
     // another one crosses a little higher, the car stays on its own instead of being thrown up onto the other)
-    const rank = (v) => (v <= y + 0.45 ? 0 : v <= y + 1.0 ? 1 : 2);
-    const better = (cur, surf) => { if (cur === null) return true; const r = rank(surf), q = rank(cur); return r !== q ? r < q : r === 2 ? surf < cur : surf > cur; };
+    const rank = (v) => (v <= y + 0.25 ? 0 : v <= y + 0.45 ? 1 : v <= y + 1.0 ? 2 : 3);
+    const better = (cur, surf) => { if (cur === null) return true; const r = rank(surf), q = rank(cur); return r !== q ? r < q : r === 3 ? surf < cur : surf > cur; };
     for (const s of list) {
       if (s.w === skipWay) continue;
       const dx = x - s.ax, dz = z - s.az;
@@ -217,8 +218,9 @@ export function createFreeways({ scene }) {
       if (s.ha !== s.hb && Math.abs(off) > s.ha + (s.hb - s.ha) * f + 0.25) continue; // (a flaring stretch)
       // (the height between two samples follows their grades, so the slope under a car never jumps; the drawn deck is the
       // chord of it, a few mm off at most; past an end the slope carries on)
-      const surf = !onSeg ? (f ? s.yb - (s.gb * db) / s.L : s.ya + (s.ga * da) / s.L)
+      let surf = !onSeg ? (f ? s.yb - (s.gb * db) / s.L : s.ya + (s.ga * da) / s.L)
         : s.ya + f * (s.ga + f * (3 * (s.yb - s.ya) - 2 * s.ga - s.gb + f * (s.ga + s.gb - 2 * (s.yb - s.ya))));
+      if (s.sa.foot || s.sb.foot) { const k = (s.sa.foot || 0) + ((s.sb.foot || 0) - (s.sa.foot || 0)) * f; surf += (terrainHeight(x, z) + FOOT_LIFT - surf) * k; } // (see `foot`)
       if (s.cov) {
         const ceil = s.ceilA + (s.ceilB - s.ceilA) * f;
         if (!(y < ceil - 0.8)) continue; // on the ground above the tunnel
@@ -234,6 +236,19 @@ export function createFreeways({ scene }) {
     if (best === null) { best = cap; bestSeg = capSeg; }
     if (out) out.seg = bestSeg;
     return best;
+  }
+  // A road's loose end at the ground (a ramp's foot at its street): over its last FOOT m the flat road takes the ground's
+  // own cross-slope, so its corners neither stand proud of the street nor dip under it
+  for (const w of ways) for (const e of [0, 1]) {
+    const S = w.S, s = S[e ? S.length - 1 : 0];
+    if (S.length < 2 || s.cov || Math.abs(s.h) > 1 || joined(s, w.wi) || surfaceAt(s.x, s.z, s.y, w.wi) !== null) continue;
+    let d = 0;
+    for (let i = e ? S.length - 1 : 0, p = s; S[i] && d < FOOT; i += e ? -1 : 1) {
+      d += Math.hypot(S[i].x - p.x, S[i].z - p.z); p = S[i];
+      if (d >= FOOT || S[i].cov) break;
+      const t = 1 - d / FOOT;
+      S[i].foot = Math.max(S[i].foot || 0, t * t * (3 - 2 * t));
+    }
   }
   function groundHeight(x, z, mode, y) {
     if (y === undefined || y === null) return null;
@@ -356,7 +371,7 @@ export function createFreeways({ scene }) {
       const y2 = surfaceAt(s.x + s.nx * o, s.z + s.nz * o, s.y, w.wi, out);
       return y2 !== null && out.seg && ranked(out.seg.w) && Math.abs(y2 - s.y) < 0.8 ? y2 - 0.04 : null;
     };
-    const RE = (s, o) => { const y = roadY(s, o); return y === null ? E(s, o) : [s.x + s.nx * o, y, s.z + s.nz * o]; };
+    const RE = (s, o) => { const y = roadY(s, o); if (y === null && s.foot) { const p = E(s, o); p[1] += (terrainHeight(p[0], p[2]) + FOOT_LIFT - p[1]) * s.foot; return p; } return y === null ? E(s, o) : [s.x + s.nx * o, y, s.z + s.nz * o]; };
     for (let i = 0; i + 1 < S.length; i++) {
       const a = S[i], b = S[i + 1];
       const cell = cellOf((a.x + b.x) / 2, (a.z + b.z) / 2);

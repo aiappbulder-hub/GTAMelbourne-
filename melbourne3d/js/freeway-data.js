@@ -17,6 +17,7 @@
 // river comes down to the ground there instead.
 import { FREEWAYS as RAW } from './melbourne-freeways.js';
 import { BLOCK_PATCHES } from './freeway-block-patches.js';
+import { FREEWAY_LINKS } from './freeway-links.js';
 
 const GRADE = 0.06; // the steepest grade on the network (tools/melbourne/refine-freeways.mjs)
 const COVERED = -2.7; // deeper than this under the ground a way is cut-and-cover (refine-freeways.mjs)
@@ -206,5 +207,37 @@ function separateBolte(raw) {
 // The refine pass's kerb-island patches, before the ones cut round the cuttings changed here (tools/melbourne/
 // patch-cuttings.mjs, js/freeway-block-patches.js), which replace them block by block
 export const RAW_PATCHES = RAW.blockPatches || {};
-const patched = separateBolte(shapeDomainCutting(patch(closeWestGateTunnel(RAW))));
-export const FREEWAYS = { ...patched, blockPatches: { ...RAW_PATCHES, ...BLOCK_PATCHES } };
+// CityLink's outbound entry from Footscray Road (way 46) and the West Gate Tunnel's (42) come together at one point, 25 m up,
+// but the first climbed to it only over its last 100 m, so for 30 m the two roads overlapped with a step of up to 1.3 m between
+// them: it now climbs from further back and is level with the other where they meet.
+function easeEntry(raw) {
+  const wi = raw.ways.findIndex((w) => Math.hypot(w[4][0] + 2529, w[4][1] + 1634) < 2 && /Onramp/i.test(w[0]));
+  if (wi < 0) return raw;
+  const w = raw.ways[wi], f = w[4].slice(), n = f.length / 4, d = [0];
+  for (let i = n - 1, r = 0; i > 0; i--) { r += Math.hypot(f[i * 4] - f[i * 4 - 4], f[i * 4 + 1] - f[i * 4 - 3]); d[n - i] = r; }
+  const top = f[(n - 1) * 4 + 2];
+  for (let i = 0; i < n; i++) { const t = Math.max(0, Math.min(1, (d[n - 1 - i] - 45) / 150)); f[i * 4 + 2] = Math.round(Math.max(f[i * 4 + 2], 19 + (top - 19) * (1 - t * t * (3 - 2 * t))) * 10) / 10; }
+  const ways = raw.ways.slice(); ways[wi] = [w[0], w[1], w[2], w[3], f, w[5]];
+  return { ...raw, ways };
+}
+const patched = easeEntry(separateBolte(shapeDomainCutting(patch(closeWestGateTunnel(RAW)))));
+// (the mapped ways alone: what tools/melbourne/build-freeway-links.mjs builds the links from)
+export const FREEWAYS_BASE = { ...patched, blockPatches: { ...RAW_PATCHES, ...BLOCK_PATCHES } };
+// The links that join the loose ends (js/freeway-links.js), after the mapped ways so the chains' indices stay valid, and the
+// traffic's routes over them: each a run of way indices, a string for a link by its name (`Name#2`: the second of that name)
+const ROUTES = [
+  [0, 'West Gate Freeway', 13], // over the West Gate Bridge, inbound
+  ['CityLink', 92], [91, 'Flemington Road Exit'], ['Flemington Road Entry', 'CityLink'],
+  ['Footscray Road Exit', 28, 31, 10], ['Footscray Road Exit', 45, 58, 94, 95],
+  [52, 64, 53, 57, 46, 'CityLink Entry'], [9, 30, 63, 'Footscray Road City Ramp'],
+  [117, 'Power Street Entry'], ['Batman Avenue Exit', 125], [110, 105, 'Montague Street Entry'],
+  ['Williamstown Road Entry', 4, 8, 11], [12, 7, 3, 'Williamstown Road Exit'], [36, 38, 'Cook Street Entry'], [18, 23, 'Cook Street Entry#2'], ['Cook Street Exit', 16]
+];
+const linkIndex = (id) => {
+  if (typeof id === 'number') return id;
+  const [name, k = 1] = id.split('#');
+  let n = 0;
+  for (let i = 0; i < FREEWAY_LINKS.length; i++) if (FREEWAY_LINKS[i][0] === name && ++n === +k) return FREEWAYS_BASE.ways.length + i;
+  return -1;
+};
+export const FREEWAYS = { ...FREEWAYS_BASE, ways: [...FREEWAYS_BASE.ways, ...FREEWAY_LINKS], linkRoutes: ROUTES.map((r) => r.map(linkIndex)).filter((r) => !r.includes(-1)) };
