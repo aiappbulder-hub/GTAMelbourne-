@@ -8,7 +8,7 @@ const FINGERS = ['Index', 'Middle', 'Ring', 'Pinky', 'Thumb'];
 const ROCKETBOX = { Hips: 'Pelvis', Spine: 'Spine', Spine1: 'Spine1', Spine2: 'Spine2', Neck: 'Neck', Head: 'Head',
   Arm: 'UpperArm', ForeArm: 'Forearm', Hand: 'Hand', UpLeg: 'Thigh', Leg: 'Calf', Foot: 'Foot', ToeBase: 'Toe0' };
 
-function rigOf(a) {
+export function rigOf(a) {
   if (a.bikeRig) return a.bikeRig;
   const find = (n) => a.root.getObjectByName(n);
   const get = (n) => find(n) || find(`Bip01_${ROCKETBOX[n] || n}`);
@@ -39,7 +39,7 @@ export function releaseBikeRider(a) {
 
 const _q = new THREE.Quaternion(), _qp = new THREE.Quaternion(), _qw = new THREE.Quaternion();
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3();
-const at = (o) => o.getWorldPosition(new THREE.Vector3());
+export const at = (o) => o.getWorldPosition(new THREE.Vector3());
 /** Turn a bone by a world rotation */
 function turn(bone, q) {
   bone.updateWorldMatrix(true, false);
@@ -49,9 +49,9 @@ function turn(bone, q) {
   bone.quaternion.copy(_qp.invert().multiply(_qw));
   bone.updateWorldMatrix(false, true);
 }
-const turnAbout = (bone, axis, angle) => bone && turn(bone, _q.setFromAxisAngle(axis, angle));
+export const turnAbout = (bone, axis, angle) => bone && turn(bone, _q.setFromAxisAngle(axis, angle));
 /** Point the line from `bone` to `child` along `dir` (world) */
-function aim(bone, child, dir) {
+export function aim(bone, child, dir) {
   bone.updateWorldMatrix(true, true);
   bone.getWorldPosition(_a);
   child.getWorldPosition(_b);

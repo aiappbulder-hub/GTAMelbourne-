@@ -1376,6 +1376,11 @@ export function createCast({ scene, controllerManager, night = null }) {
       hideGuns(weapon);
       return;
     }
+    if (controllerManager.waterPose?.(playerActor, dt, { play, tickActor, faceLife, setHand, applyHands })) { // (swimming, or on a jetski: js/swim.js, js/jetski.js)
+      p.castModel = controllerManager.activeMode === 'person';
+      hideGuns(weapon);
+      return;
+    }
     if (controllerManager.activeMode !== 'person') {
       // (out of sight: they start afresh when they're back, not fading from whatever they were doing before)
       const x = playerActor;

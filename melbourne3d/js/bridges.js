@@ -220,6 +220,7 @@ function buildFootbridge(L, F, gaps, railRuns) {
   const piers = (n, key, T, bottom) => {
     for (let k = 1; k < n; k++) {
       const z = w0 + ((w1 - w0) * k) / n;
+      (F.pierAt ||= []).push([z, T]);
       L.slab(key, half * 2 - T, T, WL - 1.2, bottom, 0, z);
       for (const side of [-1, 1]) L.cyl(key, T / 2, WL - 1.2, bottom, side * (half - T / 2), z, 12);
       L.slab('shadow', half * 2 + 0.04, T + 0.04, WL - 0.3, WL + 0.5, 0, z);
@@ -284,7 +285,7 @@ function buildFootbridge(L, F, gaps, railRuns) {
     const face = new THREE.ExtrudeGeometry(shape, { depth: 0.3, bevelEnabled: false, curveSegments: 1 });
     face.rotateY(-Math.PI / 2);
     for (const side of [-1, 1]) L.add(key, face.clone().translate(side > 0 ? half + 0.3 : -half, 0, 0));
-    for (const z of piersAt) { L.slab('stone', half * 2 + 0.6, T, WL - 1.2, under, 0, z); L.slab('shadow', half * 2 + 0.64, T + 0.04, WL - 0.3, WL + 0.5, 0, z); }
+    for (const z of piersAt) { (F.pierAt ||= []).push([z, T]); L.slab('stone', half * 2 + 0.6, T, WL - 1.2, under, 0, z); L.slab('shadow', half * 2 + 0.64, T + 0.04, WL - 0.3, WL + 0.5, 0, z); }
     rails(key === 'concrete' ? 'iron' : 'steel', key === 'concrete' ? 0.3 : 1.2);
     // lamps at the ends
     for (const z of [w0 + 1.5, w1 - 1.5]) for (const side of [-1, 1]) lamp(L, side * (half - 0.35), y, z, key === 'concrete');
@@ -473,6 +474,7 @@ function buildBridge(F, others, C) {
       gaps.push([z - w / 2 - 0.05, z + w / 2 + 0.05]);
     };
     for (const z of piers) {
+      (F.pierAt ||= []).push([z, T]);
       local.slab('stone', half * 2 + 1.0, T, WL - 1.2, -0.3, 0, z);
       for (const side of [-1, 1]) local.cyl('stone', T / 2, WL - 1.2, yt, side * (half + 0.5), z, 16);
       pedestal(z, 2.6);
@@ -518,6 +520,7 @@ function buildBridge(F, others, C) {
     const T = queens ? 2.4 : 1.8;
     for (let k = 1; k < n; k++) {
       const z = w0 + ((w1 - w0) * k) / n;
+      (F.pierAt ||= []).push([z, T]);
       local.slab(pierKey, half * 2 - T, T, WL - 1.2, bottom - 0.6, 0, z);
       for (const side of [-1, 1]) local.cyl(pierKey, T / 2, WL - 1.2, bottom - 0.6, side * (half - T / 2), z, 14);
       // the pier's cap under the girders, a little wider than the pier, and a dark tide band at the water line
@@ -564,6 +567,11 @@ function buildBridge(F, others, C) {
       // controllers.js buildingContact: local x = dx*cs - dz*sn (across), local z = dx*sn + dz*cs (along)
       obb: { cx: c.x, cz: c.z, hx, hz, cs: uz, sn: ux }, bridge: spec.name
     });
+  }
+  // the piers in the river, for boats, jetskis and swimmers (their tops are under the deck, so nobody up there meets them)
+  for (const [z, T] of F.pierAt || []) {
+    const c = toWorld(0, z), hx = half + (spec.style === 'princes' ? 2.2 : 0.3), hz = T / 2, ex = Math.abs(uz) * hx + Math.abs(ux) * hz, ez = Math.abs(ux) * hx + Math.abs(uz) * hz;
+    colliders.push({ minX: c.x - ex, maxX: c.x + ex, minZ: c.z - ez, maxZ: c.z + ez, minY: WL - 3, maxY: DECK_Y - 1.2, obb: { cx: c.x, cz: c.z, hx, hz, cs: uz, sn: ux }, bridge: spec.name, pier: true });
   }
   F.colliders = colliders;
   return F;

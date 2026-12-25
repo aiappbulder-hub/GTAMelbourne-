@@ -146,9 +146,10 @@ class GamepadControls {
     if (cycleCamera) this.callbacks.onCycleCamera?.(1);
     if (revision !== this.revision) return;
     if (recenter) this.camera.resetOrbit();
+    if (closeMap) window.__city?.gameplay?.useAct?.(); // B / Circle: what the prompt offers (get in, get out, get on)
 
     const mode = this.controller.activeMode;
-    const driving = mode === 'car' || mode === 'cyclist';
+    const driving = mode === 'car' || mode === 'cyclist' || mode === 'jetski';
     const movement = driving ? { x: steeringAxis(pad.axes?.[0]), y: 0 } : stick(pad, 0);
     const look = stick(pad, 2);
     let drive = -movement.y;
