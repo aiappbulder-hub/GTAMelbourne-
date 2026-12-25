@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { Q } from './quality.js';
+import { NumList } from './num-list.js';
 
 // Spatial culling for the island-wide static geometry. Most of Manhattan's street furniture and building massing is
 // built as a handful of instanced meshes spanning the whole island (bounding spheres ~7 km across), which three.js can
@@ -142,16 +143,17 @@ function chunkPlainMesh(mesh, cell) {
     const i0 = ia ? ia[t] : t, i1 = ia ? ia[t + 1] : t + 1, i2 = ia ? ia[t + 2] : t + 2;
     const key = (Math.floor((wx(i0) + wx(i1) + wx(i2)) / 3 / cell) + 65536) * 131072 + Math.floor((wz(i0) + wz(i1) + wz(i2)) / 3 / cell) + 65536;
     let list = cells.get(key);
-    if (!list) cells.set(key, (list = []));
+    if (!list) cells.set(key, (list = new NumList(Uint32Array)));
     list.push(i0, i1, i2);
   }
   const attrs = Object.entries(geo0.attributes);
   const chunks = [];
   const remapAll = new Int32Array(pos.count).fill(-1);
-  for (const list of cells.values()) {
+  for (const cell0 of cells.values()) {
+    const list = cell0.take();
     const remap = { get: (k) => { const v = remapAll[k]; return v < 0 ? undefined : v; }, set: (k, v) => { remapAll[k] = v; } };
     const order = [];
-    const index = new Array(list.length);
+    const index = new Uint32Array(list.length);
     for (let k = 0; k < list.length; k++) {
       let m = remap.get(list[k]);
       if (m === undefined) { m = order.length; remap.set(list[k], m); order.push(list[k]); }

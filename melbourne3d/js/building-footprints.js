@@ -1,3 +1,4 @@
+import { NumList, indexArray } from './num-list.js';
 import * as THREE from 'three/webgpu';
 import { WALL_KINDS } from './tsl-materials.js';
 import { polygonContains } from './building-collision.js';
@@ -46,7 +47,7 @@ function createBuildingFootprints(material, records, getNeighbours) {
     if (!(record.height > 0)) return;
     const key = Math.floor(record.cx / 1000) + ',' + Math.floor(record.cz / 1000);
     let cell = cells.get(key);
-    if (!cell) cells.set(key, (cell = { positions: [], normals: [], indices: [], boxes: [], walls: [] }));
+    if (!cell) cells.set(key, (cell = { positions: new NumList(), normals: new NumList(), indices: new NumList(Uint32Array), boxes: new NumList(), walls: new NumList() }));
     const base = record.baseY || 0; // lifted rigidly on a hill, with a skirt down to the ground on the low side
     const height = record.height, top = height + 0.22 + base, y0 = 0.22 + base;
     const seed = Math.floor(record.seed ?? index * 29) % 1000 + 0.1 + 0.8 * (record.tone ?? 0.5);
@@ -112,12 +113,12 @@ function createBuildingFootprints(material, records, getNeighbours) {
   let first;
   for (const cell of cells.values()) {
     if (cell.indices.length === 0) continue;
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.Float32BufferAttribute(cell.positions, 3));
-    geometry.setAttribute('normal', new THREE.Float32BufferAttribute(cell.normals, 3));
-    geometry.setAttribute('box', new THREE.Float32BufferAttribute(cell.boxes, 4));
-    geometry.setAttribute('facadeWall', new THREE.Float32BufferAttribute(cell.walls, 3));
-    geometry.setIndex(cell.indices);
+    const geometry = new THREE.BufferGeometry(), vertices = cell.positions.length / 3;
+    geometry.setAttribute('position', new THREE.BufferAttribute(cell.positions.take(), 3));
+    geometry.setAttribute('normal', new THREE.BufferAttribute(cell.normals.take(), 3));
+    geometry.setAttribute('box', new THREE.BufferAttribute(cell.boxes.take(), 4));
+    geometry.setAttribute('facadeWall', new THREE.BufferAttribute(cell.walls.take(), 3));
+    geometry.setIndex(new THREE.BufferAttribute(indexArray(cell.indices, vertices), 1));
     geometry.computeBoundingSphere();
     const mesh = new THREE.Mesh(geometry, material);
     mesh.name = 'SurveyedBuildingChunk';

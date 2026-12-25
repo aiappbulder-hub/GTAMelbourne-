@@ -1,3 +1,4 @@
+import { NumList, indexArray } from './num-list.js';
 import * as THREE from 'three/webgpu';
 import { drapeGeometry, terrainBreaks } from './terrain.js';
 import { CROSSWALK } from './road-network.js';
@@ -31,7 +32,7 @@ function createRoadPaintChunkBuilder(name, { cellSize = PAINT_CELL_SIZE, cullDis
     const mz = (az + bz) * 0.5;
     const key = (Math.floor(mx / cellSize) << 16) ^ (Math.floor(mz / cellSize) & 0xffff);
     let cell = cells.get(key);
-    if (!cell) cells.set(key, (cell = { position: [], side: [], paint: [], colors: [], index: [] }));
+    if (!cell) cells.set(key, (cell = { position: new NumList(), side: new NumList(), paint: new NumList(), colors: new NumList(), index: new NumList(Uint32Array) }));
     const i = cell.position.length / 3;
     for (const [x, y, z, s, u] of [[ax, ay, az, -1, u0], [ax, ay, az, 1, u0], [bx, by, bz, 1, u1], [bx, by, bz, -1, u1]]) {
       cell.position.push(x + sx * s, y, z + sz * s);
@@ -92,16 +93,12 @@ function createRoadPaintChunkBuilder(name, { cellSize = PAINT_CELL_SIZE, cullDis
       for (let i = 1; i < normal.length; i += 3) normal[i] = 1;
 
       const geometry = new THREE.BufferGeometry();
-      geometry.setAttribute('position', new THREE.Float32BufferAttribute(cell.position, 3));
+      geometry.setAttribute('position', new THREE.BufferAttribute(cell.position.take(), 3));
       geometry.setAttribute('normal', new THREE.BufferAttribute(normal, 3));
-      geometry.setAttribute('color', new THREE.Float32BufferAttribute(cell.colors, 3));
-      geometry.setAttribute('side', new THREE.Float32BufferAttribute(cell.side, 2));
-      geometry.setAttribute('paint', new THREE.Float32BufferAttribute(cell.paint, 3));
-      geometry.setIndex(
-        vertCount <= 65535
-          ? new THREE.Uint16BufferAttribute(cell.index, 1)
-          : new THREE.Uint32BufferAttribute(cell.index, 1)
-      );
+      geometry.setAttribute('color', new THREE.BufferAttribute(cell.colors.take(), 3));
+      geometry.setAttribute('side', new THREE.BufferAttribute(cell.side.take(), 2));
+      geometry.setAttribute('paint', new THREE.BufferAttribute(cell.paint.take(), 3));
+      geometry.setIndex(new THREE.BufferAttribute(indexArray(cell.index, vertCount), 1));
       drapeGeometry(geometry, { maxEdge: 6, lift: 0.03 }); // follow the hills (js/terrain.js), within ~6 mm of the ground
       geometry.computeBoundingSphere();
       if (geometry.boundingSphere) geometry.boundingSphere.radius += WIDEN_SPHERE_PAD;

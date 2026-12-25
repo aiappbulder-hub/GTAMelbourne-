@@ -6,7 +6,7 @@ import * as THREE from 'three/webgpu';
 
 const GROUPS = ['ManhattanCityBlocks', 'MelbourneCityGrid', 'RoadMarkings', 'MelbourneLandmarks', 'RailOverpasses', 'Freeways'];
 
-export function compactGeometry(scene) {
+export function compactGeometry(scene, groups = GROUPS) {
   const made = new Map(); // old attribute -> new (meshes share them)
   let saved = 0;
 
@@ -37,7 +37,7 @@ export function compactGeometry(scene) {
   }
 
   for (const root of scene.children) {
-    if (!GROUPS.includes(root.name)) continue;
+    if (!groups.includes(root.name)) continue;
     root.traverse((o) => {
       const g = o.geometry;
       if (!o.isMesh || o.isSkinnedMesh || !g?.attributes.position) return;

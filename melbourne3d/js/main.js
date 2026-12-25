@@ -98,6 +98,7 @@ async function initApp() {
   }
 
   async function showLoadingStage(message, name, glide) {
+    await window.__memStage?.(message); // (memory measuring only: tools/melbourne/test-memory.cjs)
     beginLoadingStage(message, name, glide);
     if (document.hidden) return;
     // Let the label paint before synchronous work. The timeout also lets hidden tabs keep loading.
@@ -177,6 +178,8 @@ async function initApp() {
   await showLoadingStage('Generating building footprints and facades...', 'blocks');
   const cityBlocks = buildCityBlocks(scene, landmarkColliders);
   markInit('blocks');
+  // (packed at once rather than with the rest, so the float copies don't sit through the steps that follow)
+  if (QUALITY === 'low') (await import('./compact.js')).compactGeometry(scene, ['ManhattanCityBlocks']);
   const allColliders = [...landmarkColliders, ...cityBlocks.colliders, ...(cityGrid.colliders || [])];
 
   // Grass on the parks that are otherwise paved (js/park-lawns.js; its trees join the city's), and the suburbs past the

@@ -6,7 +6,7 @@ const fs = require('fs');
 const PORT = process.env.PORT || 8765;
 const TARGET = { low: 200, potato: 110 }; // MB of textures and renderbuffers
 // MB of JavaScript heap plus typed arrays: settled, and the highest seen while loading (a phone dies at the peak)
-const PAGE = { low: 1500, potato: 1250 }, PEAK = { low: 2400, potato: 2100 };
+const PAGE = { low: 1100, potato: 1100 }, PEAK = { low: 1700, potato: 1500 };
 const WAIT = +(process.env.WAIT || 60);
 const ok = (c, what) => { console.log(c ? 'PASS' : 'FAIL', what); if (!c) process.exitCode = 1; };
 
@@ -146,6 +146,8 @@ function collect() {
         await new Promise((f) => setTimeout(f, 300));
       }
     })();
+    // Live memory (after a forced collection) as each loading step begins
+    await p.exposeFunction('__memStage', async (label) => { if (!loading) return; await cdp.send('HeapProfiler.collectGarbage'); console.log(`  ${level} live ${await use()} MB at: ${label}`); });
     await p.goto(`http://localhost:${PORT}/melbourne3d/index.html?webgl&quality=${level}&nogovern&nointro&nofilm&freeroam`, { timeout: 300000 });
     await p.waitForFunction(() => window.__city && __city.gameplay && document.querySelector('.hidden#loading-overlay, #loading-overlay.hidden, .loading-overlay.hidden'), null, { timeout: 480000, polling: 1000 });
     const spots = await p.evaluate(async () => { const tl = (await import('./js/melbourne-config.js')).TELEPORT_LOCATIONS; return { swanston: [tl.flinders.x, tl.flinders.z, 0], bourke: [tl.bourke.x - 30, tl.bourke.z - 40, Math.PI / 2] }; });
