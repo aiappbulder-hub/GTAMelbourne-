@@ -117,6 +117,8 @@ them; the rest of the game is GPL-3.0).
 
 ## Young & Jackson and Flinders Street Station's hall
 
+- `js/pub-interior.js` (the front bar): modelled and painted in code for this game; the portrait of a woman in a hat is an original, the beer, the footy
+  teams and the pictures are made up, and the murmur is synthesised (`js/pub.js`).
 - `js/young-jackson.js` and `js/flinders-concourse.js` are modelled and painted in code for this game; the advertisers and
   shops on their signs are invented. *Chloé* is a drawing after Jules Lefebvre's painting (1875, public domain).
 

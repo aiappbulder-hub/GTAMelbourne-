@@ -2,6 +2,7 @@
 // hall): the street crowd's own figures (js/pedestrians.js), standing about, talking, on their phones, or walking a set
 // round. Their feet go through `ground(x, z)`, the same surface the player walks on there, so none of them can hang in
 // the air. Drawn only within `range` of the camera.
+//   (sit: the seat's height, for someone on a bench with their hands on a table; waitFace: which way a walker turns to stand)
 //   people: [{ x, z, face: [x, z] | heading, pose: 'talk' | 'phone' | 'lean' | null, walk: [[x, z], ...], speed }]
 import * as THREE from 'three/webgpu';
 import { PersonCrowd, PersonRig } from './pedestrians.js';
@@ -18,18 +19,20 @@ export function createPlacedPeople(parent, people, ground, { range = 70, seed = 
   parent.add(group);
   placedGroups.add(group);
   const at = (o, x, z) => ground(x, z);
+  const SIT = { bars: { y: 0.77, z: 0.52 }, bracket: { y: 0.035, z: 0.42 }, gripHalf: 0.16, crankLength: 0.01 };
   const list = people.map((p, i) => {
     const female = p.female ?? hash(i, 1) < 0.5;
     const rig = new PersonRig({ seed: seed * 17.3 + i * 5.77 + 0.4, female, scale: (female ? 0.92 : 0.98) + hash(i, 2) * 0.09, girth: 0.92 + hash(i, 3) * 0.2, hair: female ? 0.5 + hash(i, 4) * 0.5 : hash(i, 4) * 0.3 });
     const q = { ...p, rig, i, leg: 0, dir: 1, wait: 0, y: ground(p.x, p.z) };
     q.heading = p.face ? Math.atan2(p.face[0] - p.x, p.face[1] - p.z) : p.heading ?? hash(i, 5) * 6.28;
+    if (q.sit) { q.root = new THREE.Object3D(); q.root.position.set(q.x, q.y, q.z); q.root.rotation.y = q.heading; q.seat = { ...SIT, seat: { y: q.sit + 0.03, z: 0 } }; }
     return q;
   });
   group.userData.people = list; // (tools/melbourne/test-floating-people.cjs measures them)
   group.visible = false;
   function step(q, dt) {
     if (!q.walk) return;
-    if (q.wait > 0) { q.wait -= dt; return; }
+    if (q.wait > 0) { q.wait -= dt; if (q.waitFace !== undefined) q.heading = q.facing ?? q.waitFace; return; }
     const next = q.walk[q.leg], dx = next[0] - q.x, dz = next[1] - q.z, d = Math.hypot(dx, dz), v = (q.speed || 1.25) * dt;
     if (d <= v + 0.05) {
       if (q.leg + q.dir >= q.walk.length || q.leg + q.dir < 0) { q.dir = -q.dir; q.wait = 3 + hash(q.i, q.leg) * 9; }
@@ -50,6 +53,7 @@ export function createPlacedPeople(parent, people, ground, { range = 70, seed = 
         crowd.add(q.rig, Math.hypot(q.x - cam.x, q.z - cam.z));
         continue;
       }
+      if (q.sit) { q.rig.ride(q.root, 0, q.seat); crowd.add(q.rig, Math.hypot(q.x - cam.x, q.z - cam.z)); continue; }
       step(q, dt);
       q.y = ground(q.x, q.z);
       const still = !q.walk || q.wait > 0;

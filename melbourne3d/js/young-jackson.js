@@ -16,6 +16,7 @@ import * as THREE from 'three/webgpu';
 import { LANDMARK_SITES } from './city-config.js';
 import { terrainHeight, terrainRange } from './terrain.js';
 import { createPlacedPeople } from './placed-people.js';
+import { pubLayout } from './pub-layout.js';
 
 const SITE = 'Young and Jackson';
 const FAR = 170;
@@ -99,7 +100,7 @@ function chloeTex() {
   });
 }
 // every sign on one sheet, 2048 x 2048: name → [x, y, w, h] in pixels
-const SHEET = { name: [0, 0, 2048, 150], fascia: [0, 150, 2048, 90], hotel: [0, 240, 180, 560], bar: [180, 240, 180, 560], year: [360, 240, 400, 260], chloeBar: [360, 500, 512, 90], plaque: [360, 590, 256, 60], menu: [872, 240, 220, 300], chloe: [1100, 240, 384, 576], ad1: [0, 816, 1024, 420], ad2: [1024, 816, 1024, 420], ad3: [0, 1236, 1024, 420], mat: [1500, 240, 300, 150], pot: [1500, 400, 300, 90], dial: [1500, 500, 300, 300] };
+const SHEET = { name: [0, 0, 2048, 150], fascia: [0, 150, 2048, 90], hotel: [0, 240, 180, 560], bar: [180, 240, 180, 560], year: [360, 240, 400, 260], chloeBar: [360, 500, 512, 90], plaque: [360, 590, 256, 60], menu: [872, 240, 220, 300], chloe: [1100, 240, 384, 576], ad1: [0, 816, 1024, 420], ad2: [1024, 816, 1024, 420], ad3: [0, 1236, 1024, 420], mat: [1500, 240, 300, 150], pot: [1500, 400, 300, 90], dial: [1500, 500, 300, 300], comein: [0, 1664, 1024, 130] };
 function signSheet() {
   const chloe = chloeTex().image;
   return canvasTex(2048, 2048, (g) => {
@@ -120,6 +121,7 @@ function signSheet() {
     { const [, , x, y, w, h] = board('ad2', '#f3b6c8', null); g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.fillStyle = '#e27a9c'; for (let i = 0; i < 9; i++) { g.beginPath(); g.moveTo(x + 240, y + 210); g.arc(x + 240, y + 210, 520, i * 0.698, i * 0.698 + 0.34); g.fill(); } g.fillStyle = '#8f8f9a'; g.beginPath(); g.ellipse(x + 235, y + 285, 85, 125, 0.25, 0, 7); g.fill(); g.fillStyle = '#f05f8a'; g.beginPath(); g.ellipse(x + 262, y + 270, 60, 110, 0.2, 0, 7); g.fill(); g.beginPath(); g.arc(x + 275, y + 130, 62, 0, 7); g.fill(); g.fillStyle = '#ffe3ec'; g.beginPath(); g.ellipse(x + 262, y + 82, 60, 26, -0.3, 0, 7); g.fill(); g.fillStyle = '#efe6d8'; g.beginPath(); g.moveTo(x + 325, y + 112); g.quadraticCurveTo(x + 368, y + 134, x + 330, y + 168); g.lineTo(x + 318, y + 140); g.fill(); g.fillStyle = '#111'; g.beginPath(); g.arc(x + 296, y + 120, 9, 0, 7); g.fill(); g.restore(); T('GALAH GIN', x + 670, y + 170, `700 104px ${SER}`, '#5c1533'); T('Loud. Pink. Everywhere by five.', x + 670, y + 284, `italic 600 38px ${SER}`, '#5c1533'); }
     { const [, , x, y] = board('ad3', '#16325c', null); g.fillStyle = '#f4c430'; g.beginPath(); g.arc(x + 210, y + 250, 150, Math.PI, 0); g.fill(); g.fillStyle = '#b5651d'; g.fillRect(x + 48, y + 250, 324, 90); g.fillStyle = '#d98a3a'; g.beginPath(); g.ellipse(x + 210, y + 250, 172, 46, 0, 0, 7); g.fill(); g.fillStyle = '#c0281c'; g.beginPath(); g.ellipse(x + 214, y + 240, 62, 20, 0.2, 0, 7); g.fill(); T('TRAMLINE PIES', x + 690, y + 165, `700 82px ${SER}`, '#fff'); T('Stop. Eat. Mind the sauce.', x + 690, y + 275, `italic 600 44px ${SER}`, '#f4c430'); }
     { const [cx, cy] = board('mat', '#efe6cf', '#6d1a1c', 6, 6); T('Y & J', cx, cy + 4, `700 74px ${SER}`, '#6d1a1c'); }
+    { const [cx, cy] = board('comein', '#6d1a1c', GILT, 6, 8); T('FRONT BAR  ·  COME ON IN', cx, cy + 4, `700 62px ${SER}`, '#fbe6a6'); }
     { const [cx, cy] = board('pot', '#e9b23a', null); T('POTS $7', cx, cy + 3, `700 58px ${SER}`, '#5a1414'); }
   });
 }
@@ -242,6 +244,16 @@ export function buildYoungJackson(scene) {
     const cloth = [0x7a2226, 0x2f4a3c, 0xcbb890][Math.floor(rnd() * 3)]; // (in three folds)
     for (const e of [-1, 1]) for (let f = 0; f < 3; f++) { const q0 = c + e * (w / 2 + 0.06 - f * 0.1), q1 = c + e * (w / 2 - 0.04 - f * 0.1), oo = i - 0.1 - (f % 2) * 0.07, o2 = i - 0.1 - ((f + 1) % 2) * 0.07; B.poly('inside', [F.P(q0, h0, oo), F.P(q1, h0, o2), F.P(q1, h1, o2), F.P(q0, h1, oo)], F.n, T(cloth, (lit ? 0.9 : 0.5) * (f % 2 ? 0.72 : 1))); }
   }
+  // the corner doors, folded back against the sides of the way in: panelled, glass in the upper half, brass at the foot; the
+  // fanlight stays over them, and the date is on it in gold
+  function openDoors(F, c, w, pts, o) {
+    for (const e of [-1, 1]) {
+      const p = c + e * (w / 2 - 0.012), n = F.dir(-e, 0, 0), leaf = (a, b, y0, y1, t, tone, k = 'paint') => { const q = p - e * t; B.poly(k, [F.P(q, y0, a), F.P(q, y0, b), F.P(q, y1, b), F.P(q, y1, a)], n, tone); if (t > 0.03) B.poly(k, [F.P(p, y0, b), F.P(q, y0, b), F.P(q, y1, b), F.P(p, y1, b)], F.n, tone); };
+      const a = -0.72, b = -0.02; leaf(a, b, 0.32, 2.72, 0.045, WOOD); leaf(a + 0.1, b - 0.1, 0.5, 1.12, 0.055, 0x6d4428); leaf(a + 0.1, b - 0.1, 1.3, 2.58, 0.055, 0x9fb4a8); leaf(a + 0.1, b - 0.1, 1.98, 2.02, 0.06, WOOD); leaf(a + 0.02, b - 0.02, 0.33, 0.46, 0.058, GILT); leaf(b - 0.12, b - 0.07, 1.1, 1.55, 0.085, GILT);
+    }
+    const top = pts.filter((q) => q[1] > 2.8), m = [[c - w / 2, 2.87], ...top, [c + w / 2, 2.87]]; fill(F, 'glass', m, o - 0.03, 0xffffff);
+    for (const k of [-0.55, 0, 0.55]) bar(F, c + k - 0.02, c + k + 0.02, 2.87, 3.95 - k * k * 0.5, o + 0.02, DARK, 0.05);
+  }
   // the bays: { F, c (middle), w (bay width), sill }
   const bays = (F, n, m0, m1) => Array.from({ length: n }, (_, i) => { const w = (F.L - m0 - m1) / n; return { F, i, c: m0 + w * (i + 0.5), w, a: m0 + w * i, b: m0 + w * (i + 1) }; });
   const SB = bays(S, 7, 0.5, 0.35), EB = bays(E, 5, 0.35, 0.5), CB = [{ F: C, i: 0, c: C.L / 2, w: C.L, a: 0, b: C.L }];
@@ -262,9 +274,13 @@ export function buildYoungJackson(scene) {
       // gold lettering's band on the glass, and leadlights over the transom
       for (let k = 0; k < 9; k++) bar(F, c - w / 2 + 0.12 + (k * (w - 0.24)) / 8 - 0.008, c - w / 2 + 0.12 + (k * (w - 0.24)) / 8 + 0.008, 3.12, y1 - 0.02 - (Math.abs(k - 4) / 4) ** 2 * rise, o - 0.03, 0x2a2a2a, 0.01);
     } else { // a pair of panelled doors with glass in their upper halves, a fanlight over them
-      const o = -0.72; band(F, 'paint', pts, -0.1, o + 0.04, o - 0.08, DARK, true); bar(F, c - w / 2, c + w / 2, 2.75, 2.87, o + 0.05, DARK, 0.1);
+      const o = -0.72; bar(F, c - w / 2, c + w / 2, 2.75, 2.87, o + 0.05, DARK, 0.1);
+      if (corner) openDoors(F, c, w, pts, o);
+      else {
+      band(F, 'paint', pts, -0.1, o + 0.04, o - 0.08, DARK, true);
       for (const e of [-1, 1]) { const p = c + (e * w) / 4, h = w / 4 - 0.06; bar(F, p - h, p + h, 0.03, 1.15, o, WOOD); bar(F, p - h, p + h, 2.5, 2.75, o, WOOD); bar(F, p - h, p - h + 0.12, 1.15, 2.5, o, WOOD); bar(F, p + h - 0.12, p + h, 1.15, 2.5, o, WOOD); bar(F, p - h + 0.14, p + h - 0.14, 0.2, 0.98, o + 0.02, 0x6d4428, 0.02); bar(F, c + e * 0.07 - 0.015, c + e * 0.07 + 0.015, 1.1, 1.6, o + 0.07, GILT, 0.03); bar(F, p - h, p + h, 0.03, 0.18, o + 0.025, GILT, 0.02); }
       fill(F, 'glass', pts, o - 0.03, 0xffffff);
+      }
       block(F, 'tile', c - w / 2 - 0.25, c + w / 2 + 0.25, -0.6, -0.005, 0.32, 0x6f7276);
     }
     // the tiled dado between the openings, up to the sills
@@ -296,12 +312,13 @@ export function buildYoungJackson(scene) {
   { const c = C.L / 2; block(C, 'render', 0.12, C.L - 0.12, TOP, TOP + 0.95, 0.12, TRIM, -0.3); const a = [[0.0, TOP + 0.95], [C.L, TOP + 0.95], [c, TOP + 1.85]]; B.poly('render', a.map((q) => C.P(...q, 0.2)), C.n, TRIM, a.map((q) => [q[0] / 4, 0.4])); B.poly('render', a.map((q) => C.P(...q, -0.35)), C.dir(0, 0, -1), TRIM); for (const [p, q] of [[a[0], a[2]], [a[1], a[2]], [a[0], a[1]]]) { const l = Math.hypot(q[0] - p[0], q[1] - p[1]), sg = p === a[0] && q === a[1] ? [0, -1] : [((q[1] - p[1]) / l) * (p === a[0] ? -1 : 1), Math.abs(q[0] - p[0]) / l]; B.poly('render', [C.P(...p, 0.2), C.P(...q, 0.2), C.P(...q, -0.35), C.P(...p, -0.35)], C.dir(sg[0], sg[1], 0), TRIM); } }
   for (const [F, q] of [[S, 0.5], [S, SB[3].a], [S, SB[3].b], [S, S.L - 0.35], [E, 0.35], [E, E.L - 0.5]]) { const [x, , z] = F.P(q, 0, -0.08), y = TOP + 0.08; B.lathe('render', x, z, [[0.17, y], [0.17, y + 0.12], [0.07, y + 0.2], [0.09, y + 0.3], [0.23, y + 0.55], [0.25, y + 0.68], [0.1, y + 0.76], [0.06, y + 0.9], [0.005, y + 0.98]], TRIM, 10); }
 
+  // (part "bar": the cheap room seen through the windows from down the street; close up js/pub-interior.js takes its place)
   // ---- the front bar: one room 4 m deep along both streets, seen through the windows ------------------------------------------------
   const iz = z1 - DEEP - 0.02, ix = x1 - DEEP - 0.02, bz = iz - 4.1, bx = ix - 4.1, H = 4.35, fl = 0.0;
   const lamps = []; for (let x = x0 + 2.4; x < bx; x += 3.3) lamps.push([x, iz - 1.4]); for (let z = z0 + 2; z < bz; z += 3.2) lamps.push([ix - 1.4, z]); lamps.push([ix - 2.1, iz - 2.1]);
   const glow = (p, n, tone, amb = 0.5) => { let k = amb; for (const [x, z] of lamps) { const d = [x - p[0], 2.75 - p[1], z - p[2]], l = Math.hypot(...d) || 1; if (l < 4.6) k += 0.95 * (1 - l / 4.6) ** 2 * (0.35 + 0.65 * Math.max(0, (d[0] * n[0] + d[1] * n[1] + d[2] * n[2]) / l)); } return new THREE.Color(tone).multiply(new THREE.Color(k, k * 0.86, k * 0.62)); };
   const inWall = (ax, az, bx_, bz_, y0, y1, n, tone) => { const L = Math.hypot(bx_ - ax, bz_ - az), m = Math.max(1, Math.round(L / 1.1)), v = Math.max(1, Math.round((y1 - y0) / 1.1)); for (let i = 0; i < m; i++) for (let j = 0; j < v; j++) { const q = (t, w) => [ax + (bx_ - ax) * t, y0 + (y1 - y0) * w, az + (bz_ - az) * t], P4 = [q(i / m, j / v), q((i + 1) / m, j / v), q((i + 1) / m, (j + 1) / v), q(i / m, (j + 1) / v)]; quad(P4, n, tone); } };
-  const quad = (P4, n, tone) => { const q = B.part('inside'), b = q.pos.length / 3; B.poly('inside', P4, n, 0xffffff); P4.forEach((p, i) => { const c = glow(p, n, tone); q.col.splice((b + i) * 3, 3, c.r, c.g, c.b); }); };
+  const quad = (P4, n, tone) => { const q = B.part('bar'), b = q.pos.length / 3; B.poly('bar', P4, n, 0xffffff); P4.forEach((p, i) => { const c = glow(p, n, tone); q.col.splice((b + i) * 3, 3, c.r, c.g, c.b); }); };
   const slab = (ax, bx_, az, bz_, y, n, tone, chk = null) => { const m = Math.max(1, Math.round((bx_ - ax) / 0.9)), v = Math.max(1, Math.round((bz_ - az) / 0.9)); for (let i = 0; i < m; i++) for (let j = 0; j < v; j++) { const X = (t) => ax + ((bx_ - ax) * t) / m, Z = (t) => az + ((bz_ - az) * t) / v; quad([[X(i), y, Z(j)], [X(i + 1), y, Z(j)], [X(i + 1), y, Z(j + 1)], [X(i), y, Z(j + 1)]], n, chk && (i + j) % 2 ? chk : tone); } };
   const boxIn = (a, b, y0, y1, c, d, tone, k = 1) => { const e = (n, P4) => quad(P4, n, tone); e([1, 0, 0], [[b, y0, c], [b, y0, d], [b, y1, d], [b, y1, c]]); e([-1, 0, 0], [[a, y0, c], [a, y0, d], [a, y1, d], [a, y1, c]]); e([0, 0, 1], [[a, y0, d], [b, y0, d], [b, y1, d], [a, y1, d]]); e([0, 0, -1], [[a, y0, c], [b, y0, c], [b, y1, c], [a, y1, c]]); e([0, 1, 0], [[a, y1, c], [b, y1, c], [b, y1, d], [a, y1, d]]); };
   // the street rises to the north and west, so the boards lie in steps, each clear of the paving under the building
@@ -309,7 +326,7 @@ export function buildYoungJackson(scene) {
   const levels = Array.from({ length: ZN }, (_, i) => Math.max(FB, g0(bx, bz - (i + 1) * zStep) + 0.04)), barFloor = (x, z) => (z >= bz ? FB : levels[zone(z)]);
   slab(x0 + 0.1, ix, bz, iz, FB, [0, 1, 0], 0x7a5232, 0x6a4528);
   levels.forEach((y, i) => { slab(bx, ix, bz - (i + 1) * zStep, bz - i * zStep, y, [0, 1, 0], 0x7a5232, 0x6a4528); const y0 = i ? levels[i - 1] : FB; if (y > y0 + 0.01) quad([[bx, y0, bz - i * zStep], [ix, y0, bz - i * zStep], [ix, y, bz - i * zStep], [bx, y, bz - i * zStep]], [0, 0, 1], 0x4a2c18); });
-  const lift = (from, dy) => { const q = B.part('inside').pos; for (let i = from + 1; i < q.length; i += 3) q[i] += dy; }, mark = () => B.part('inside').pos.length; slab(x0 + 0.1, ix, bz, iz, H, [0, -1, 0], 0xf2e3bd); slab(bx, ix, z0 + 0.1, bz, H, [0, -1, 0], 0xf2e3bd);
+  const lift = (from, dy) => { const q = B.part('bar').pos; for (let i = from + 1; i < q.length; i += 3) q[i] += dy; }, mark = () => B.part('bar').pos.length; slab(x0 + 0.1, ix, bz, iz, H, [0, -1, 0], 0xf2e3bd); slab(bx, ix, z0 + 0.1, bz, H, [0, -1, 0], 0xf2e3bd);
   for (const [a, b, c, d, n] of [[x0 + 0.1, bz, bx, bz, [0, 0, 1]], [bx, bz, bx, z0 + 0.1, [1, 0, 0]], [x0 + 0.1, bz, x0 + 0.1, iz, [1, 0, 0]], [bx, z0 + 0.1, ix, z0 + 0.1, [0, 0, 1]]]) { inWall(a, b, c, d, fl, 1.35, n, 0x5a3420); inWall(a, b, c, d, 1.35, H, n, 0xc9a56a); inWall(a + n[0] * 0.03, b + n[2] * 0.03, c + n[0] * 0.03, d + n[2] * 0.03, 1.3, 1.4, n, 0x3a2012); }
   for (const F of [S, E]) { // (the street walls' inner faces, between the windows, so the room is closed)
     for (const q of F === S ? SB : EB) { const o = -DEEP - 0.02, n = F.dir(0, 0, -1); for (const [a, b, y0, y1] of [[q.a, q.c - q.gw / 2, 0, H], [q.c + q.gw / 2, q.b, 0, H], [q.c - q.gw / 2, q.c + q.gw / 2, 0, q.door ? 0.001 : q.low]]) if (b - a > 0.01 && y1 - y0 > 0.01) quad([F.P(a, y0, o), F.P(b, y0, o), F.P(b, y1, o), F.P(a, y1, o)], n, 0xb8935a); }
@@ -317,16 +334,16 @@ export function buildYoungJackson(scene) {
   // the bar itself along the Flinders St side's back wall, bottles on lit shelves, stools; high tables on the Swanston St side
   { const m0 = mark(), a = SB[1].c - 0.6, b = SB[5].c - 1.0, X = (q) => S.P(q, 0)[0], A = X(a), D = X(b);
     boxIn(A, D, fl, 1.08, bz + 1.2, bz + 1.75, 0x4a2614); boxIn(A - 0.08, D + 0.08, 1.08, 1.15, bz + 1.1, bz + 1.88, 0xb5763a); boxIn(A, D, 0, 1.0, bz + 0.02, bz + 0.45, 0x3a2012);
-    B.poly('inside', [[A, 1.1, bz + 0.05], [D, 1.1, bz + 0.05], [D, 3.4, bz + 0.05], [A, 3.4, bz + 0.05]], [0, 0, 1], new THREE.Color(0xffc877)); // the mirror, lit
+    B.poly('bar', [[A, 1.1, bz + 0.05], [D, 1.1, bz + 0.05], [D, 3.4, bz + 0.05], [A, 3.4, bz + 0.05]], [0, 0, 1], new THREE.Color(0xffc877)); // the mirror, lit
     const G = [0x2f6b3a, 0xb8742a, 0x9a1f24, 0xd8c98a, 0x3b5a96, 0xe9e2c8]; let k = 0;
-    for (const y of [1.55, 2.1, 2.65]) { boxIn(A, D, y - 0.05, y, bz + 0.05, bz + 0.34, 0x6a4020); for (let x = A + 0.2; x < D - 0.1; x += 0.23, k++) { const h = 0.22 + ((k * 7) % 5) * 0.025, c = new THREE.Color(G[(k * 5) % 6]).multiplyScalar(1.15); B.lathe('inside', x, bz + 0.2, [[0.045, y], [0.045, y + h], [0.016, y + h + 0.05], [0.016, y + h + 0.13]], c, 6); } }
-    for (let x = A + 0.5; x < D; x += 1.15) { B.lathe('inside', x, bz + 2.35, [[0.2, 0.01], [0.04, 0.05], [0.04, 0.7], [0.19, 0.74], [0.2, 0.8], [0.01, 0.82]], glow([x, 0.7, bz + 2.3], [0, 1, 0], 0x7a2226), 8); }
-    for (let x = A + 1; x < D; x += 2.2) for (const e of [-0.14, 0, 0.14]) B.lathe('inside', x + e, bz + 1.45, [[0.03, 1.15], [0.022, 1.5], [0.035, 1.52], [0.03, 1.66], [0.01, 1.68]], new THREE.Color([0xd9b45a, 0x9a1f24, 0x2f6b3a][Math.round(e * 7) + 1]), 6); // the taps
+    for (const y of [1.55, 2.1, 2.65]) { boxIn(A, D, y - 0.05, y, bz + 0.05, bz + 0.34, 0x6a4020); for (let x = A + 0.2; x < D - 0.1; x += 0.23, k++) { const h = 0.22 + ((k * 7) % 5) * 0.025, c = new THREE.Color(G[(k * 5) % 6]).multiplyScalar(1.15); B.lathe('bar', x, bz + 0.2, [[0.045, y], [0.045, y + h], [0.016, y + h + 0.05], [0.016, y + h + 0.13]], c, 6); } }
+    for (let x = A + 0.5; x < D; x += 1.15) { B.lathe('bar', x, bz + 2.35, [[0.2, 0.01], [0.04, 0.05], [0.04, 0.7], [0.19, 0.74], [0.2, 0.8], [0.01, 0.82]], glow([x, 0.7, bz + 2.3], [0, 1, 0], 0x7a2226), 8); }
+    for (let x = A + 1; x < D; x += 2.2) for (const e of [-0.14, 0, 0.14]) B.lathe('bar', x + e, bz + 1.45, [[0.03, 1.15], [0.022, 1.5], [0.035, 1.52], [0.03, 1.66], [0.01, 1.68]], new THREE.Color([0xd9b45a, 0x9a1f24, 0x2f6b3a][Math.round(e * 7) + 1]), 6); // the taps
     lift(m0, FB);
   }
   const barTables = [[ix - 1.2, z0 + 3], [ix - 1.2, z0 + 6.4], [ix - 1.3, z0 + 9.8]];
-  for (const [x, z] of barTables) { const m0 = mark(); B.lathe('inside', x, z, [[0.24, 0.01], [0.04, 0.05], [0.04, 1.02], [0.36, 1.03], [0.36, 1.08], [0.005, 1.085]], glow([x, 1, z], [0, 1, 0], 0x8a5a30), 10); for (const [e, f] of [[0.12, 0.1], [-0.14, -0.05]]) { B.lathe('inside', x + e, z + f, [[0.03, 1.085], [0.036, 1.2]], new THREE.Color(0xe59a1f), 7); B.lathe('inside', x + e, z + f, [[0.037, 1.2], [0.037, 1.225], [0.002, 1.23]], new THREE.Color(0xfffbea), 7); } lift(m0, barFloor(x, z)); }
-  for (const [x, z] of lamps) { B.lathe('inside', x, z, [[0.012, 2.95], [0.012, H]], 0x2a1a10, 4); B.lathe('inside', x, z, [[0.24, 2.7], [0.22, 2.78], [0.05, 2.98]], new THREE.Color(0x1f5a3a), 10); B.lathe('inside', x, z, [[0.01, 2.62], [0.09, 2.66], [0.1, 2.74]], new THREE.Color(2.0, 1.7, 1.15), 8); }
+  for (const [x, z] of barTables) { const m0 = mark(); B.lathe('bar', x, z, [[0.24, 0.01], [0.04, 0.05], [0.04, 1.02], [0.36, 1.03], [0.36, 1.08], [0.005, 1.085]], glow([x, 1, z], [0, 1, 0], 0x8a5a30), 10); for (const [e, f] of [[0.12, 0.1], [-0.14, -0.05]]) { B.lathe('bar', x + e, z + f, [[0.03, 1.085], [0.036, 1.2]], new THREE.Color(0xe59a1f), 7); B.lathe('bar', x + e, z + f, [[0.037, 1.2], [0.037, 1.225], [0.002, 1.23]], new THREE.Color(0xfffbea), 7); } lift(m0, barFloor(x, z)); }
+  for (const [x, z] of lamps) { B.lathe('bar', x, z, [[0.012, 2.95], [0.012, H]], 0x2a1a10, 4); B.lathe('bar', x, z, [[0.24, 2.7], [0.22, 2.78], [0.05, 2.98]], new THREE.Color(0x1f5a3a), 10); B.lathe('bar', x, z, [[0.01, 2.62], [0.09, 2.66], [0.1, 2.74]], new THREE.Color(2.0, 1.7, 1.15), 8); }
   for (const [x, z, n] of [[x0 + 6, bz, 0], [x0 + 20.0, bz, 0]]) { boxIn(x - 0.6, x + 0.6, 1.9, 2.8, z + 0.01, z + 0.06, 0xd9b45a); boxIn(x - 0.5, x + 0.5, 2.0, 2.7, z + 0.03, z + 0.075, 0x3b5548); }
 
   // ---- signs: a picture from the sheet on a wall, or freestanding -----------------------------------------------------------------------
@@ -361,7 +378,8 @@ export function buildYoungJackson(scene) {
     // the gutter and signboard along its edge, the beam on the posts, the lace under it
     const [a, b] = ends(F, VER), edge = vy(VER); block(F, 'paint', a, b, edge - 0.02, edge + 0.12, VER + 0.08, 0x14231c, VER - 0.02);
     const [pa, pb] = ends(F, POST), beam = vy(POST) - 0.06; block(F, 'paint', pa, pb, beam - 0.12, beam, POST + 0.05, IRON, POST - 0.05);
-    { const fw = Math.min(b - a - 0.8, 13), m = (a + b) / 2; if (F !== C) { block(F, 'paint', m - fw / 2 - 0.04, m + fw / 2 + 0.04, edge + 0.12, edge + 0.12 + fw * 0.046 + 0.06, VER + 0.1, 0x3a0f10, VER + 0.02); onWall(F, 'fascia', m, edge + 0.15 + (fw * 0.044) / 2, fw, fw * 0.044, VER + 0.106); } }
+    { const fw = Math.min(b - a - 0.8, 13), m = (a + b) / 2; if (F !== C) { block(F, 'paint', m - fw / 2 - 0.04, m + fw / 2 + 0.04, edge + 0.12, edge + 0.12 + fw * 0.046 + 0.06, VER + 0.1, 0x3a0f10, VER + 0.02); onWall(F, 'fascia', m, edge + 0.15 + (fw * 0.044) / 2, fw, fw * 0.044, VER + 0.106); }
+      else { block(F, 'paint', m - 2.24, m + 2.24, edge + 0.12, edge + 0.74, VER + 0.1, 0x3a0f10, VER + 0.02); onWall(F, 'comein', m, edge + 0.43, 4.4, 0.56, VER + 0.106); } } // over the corner doors, seen from the crossing
     const n = F === S ? 7 : F === E ? 5 : 1, cs = Array.from({ length: n + 1 }, (_, i) => pa + (F === C ? 0 : F === S ? 0.25 : 0) + ((pb - pa - (F === C ? 0 : 0.25)) * i) / n);
     const lace = (s0, s1, y0, y1, u0, u1, v0, v1) => B.poly('lace', [F.P(s0, y0, POST), F.P(s1, y0, POST), F.P(s1, y1, POST), F.P(s0, y1, POST)], F.n, IRON, [[u0, v0], [u1, v0], [u1, v1], [u0, v1]]);
     cs.forEach((q, i) => {
@@ -408,10 +426,10 @@ export function buildYoungJackson(scene) {
   const mats = {
     render: std({ map: renderTex(), roughness: 0.9 }), brick: std({ map: brickTex(), roughness: 0.95 }), tile: std({ roughness: 0.22 }), paint: std({ roughness: 0.55 }),
     lace: std({ map: laceTex(), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.6 }), sign: std({ map: sheet, emissiveMap: sheet, emissive: 0xffffff, emissiveIntensity: 0.05, roughness: 0.6 }),
-    inside: new THREE.MeshBasicNodeMaterial({ vertexColors: true }), lamp: new THREE.MeshBasicNodeMaterial({ vertexColors: true }),
+    inside: new THREE.MeshBasicNodeMaterial({ vertexColors: true }), bar: new THREE.MeshBasicNodeMaterial({ vertexColors: true }), lamp: new THREE.MeshBasicNodeMaterial({ vertexColors: true }),
     glass: std({ color: 0x8fa6b2, transparent: true, opacity: 0.2, roughness: 0.06, metalness: 0.1, depthWrite: false })
   };
-  for (const [k, m] of Object.entries(mats)) { const o = new THREE.Mesh(B.geometry(k), m); o.name = 'YoungJackson-' + k; o.castShadow = k === 'render' || k === 'brick' || k === 'paint'; o.receiveShadow = k !== 'glass' && k !== 'inside' && k !== 'lamp'; (k === 'sign' ? root : near).add(o); }
+  for (const [k, m] of Object.entries(mats)) { const o = new THREE.Mesh(B.geometry(k), m); o.name = 'YoungJackson-' + k; o.castShadow = k === 'render' || k === 'brick' || k === 'paint'; o.receiveShadow = k !== 'glass' && k !== 'inside' && k !== 'bar' && k !== 'lamp'; (k === 'sign' ? root : near).add(o); }
   { // from far off: the block with its fronts drawn on
     const px = 24, tw = Math.ceil((S.L + CUT) * px), th = Math.ceil((TOP + 2.4) * px), draw = (night) => canvasTex(1024, 1024, (g) => { g.fillStyle = night ? '#000' : '#8f8878'; g.fillRect(0, 0, 1024, 1024);
       [[SB, S.L + CUT, 0, 0], [EB, E.L + CUT, CUT, 512]].forEach(([bs, L, m, top]) => { const X = (v) => ((v + m) / (L)) * 1024, V = (v) => top + 506 - ((v + 2.4) / (TOP + 2.4)) * 500; if (!night) { g.fillStyle = '#d6ccb4'; g.fillRect(0, V(TOP), 1024, V(-2.4) - V(TOP)); g.fillStyle = '#1f3f30'; g.fillRect(0, V(0.95), 1024, V(-2.4) - V(0.95)); g.fillStyle = '#efe7d3'; for (const y of [GF, F1, F2 + 0.4, TOP]) g.fillRect(0, V(y), 1024, 9); g.fillStyle = 'rgba(40,34,26,.4)'; for (const y of [GF - 0.35, F1 - 0.3, F2 - 0.05]) g.fillRect(0, V(y), 1024, 7); }
@@ -426,9 +444,7 @@ export function buildYoungJackson(scene) {
   // ---- the drinkers: on the footpath, in the bar, up on the roof --------------------------------------------------------------------------------------
   const inBar = (x, z) => x < x1 && z < z1 && x > x0 && z > z0, floorOf = (up) => (x, z) => (up ? Y + D : inBar(x, z) ? Y + barFloor(x, z) : path(x, z));
   const by = (t, a, d = 0.62, pose = 'talk') => ({ x: t[0] + Math.cos(a) * d, z: t[1] + Math.sin(a) * d, face: t, pose });
-  const X = (i) => S.P(SB[i].c, 0)[0];
-  const street = createPlacedPeople(root, [by(tables[0], 0.15), by(tables[0], 2.9), by(tables[1], 1.2, 0.66, null), by(tables[2], 0.3), by(tables[2], 1.6), by(tables[2], 2.8, 0.62, null), by(tables[3], 2.6, 0.62, 'phone'),
-    { x: X(2) - 0.4, z: bz + 2.3, heading: Math.PI, pose: null }, { x: X(4), z: bz + 2.35, heading: 2.6, pose: 'talk' }, { x: X(4) + 0.85, z: bz + 2.5, heading: -2.2, pose: 'talk' }, by(barTables[1], 0.6, 0.6), by(barTables[1], 3.6, 0.6), by(barTables[2], 2.2, 0.6, null), { x: X(3) - 0.6, z: bz + 0.8, heading: 0, pose: null }], floorOf(false), { range: 55, seed: 7, name: 'YoungJacksonStreet' });
+  const street = createPlacedPeople(root, [by(tables[0], 0.15), by(tables[0], 2.9), by(tables[1], 1.2, 0.66, null), by(tables[2], 0.3), by(tables[2], 1.6), by(tables[2], 2.8, 0.62, null), by(tables[3], 2.6, 0.62, 'phone')], floorOf(false), { range: 55, seed: 7, name: 'YoungJacksonStreet' });
   const roof = createPlacedPeople(root, [by(roofT[0], 0.7), by(roofT[0], 3.4), by(roofT[1], 2.4, 0.66), by(roofT[1], 5.4, 0.66), by(roofT[2], 1.2, 0.66), by(roofT[3], 0.4, 0.66), { x: DX0 + 2.4, z: DZ0 + 2.2, heading: Math.PI, pose: null }], floorOf(true), { range: 85, seed: 9, name: 'YoungJacksonRoof' });
   for (const p of [street, roof]) p.group.position.y = -Y; // (their heights are the world's)
 
@@ -450,8 +466,8 @@ export function buildYoungJackson(scene) {
       lastNight = night;
       const k = Math.min(1, night * 1.6), mix = (a, b) => a + (b - a) * k;
       mats.sign.emissiveIntensity = mix(0.06, 0.95); mats.far.emissiveIntensity = mix(0.03, 1);
-      mats.inside.color.setScalar(mix(0.72, 1.12)); mats.lamp.color.setScalar(mix(0.85, 2.2));
-      for (const l of pls) l.intensity = k * 24;
+      mats.inside.color.setScalar(mix(0.72, 1.12)); mats.bar.color.setScalar(mix(0.85, 1.12)); mats.lamp.color.setScalar(mix(0.85, 2.2));
+      for (const l of pls) l.intensity = l.userData.in ? 20 : k * 24;
     }
     if (cam) {
       const isNear = Math.hypot(cam.x - cx, cam.z - cz) < FAR;
@@ -463,8 +479,13 @@ export function buildYoungJackson(scene) {
     const d = Math.hypot(pos.x - cx, pos.z - cz) - 8; // roughly from the facade
     if (onFoot && d < 25 && armed) { armed = false; toast(); } else if (d > 60) armed = true;
   }
-  const colliders = [{ minX: x0, maxX: x1, minZ: z0, maxZ: z1, minY: lo - 3, groundY: lo - 3, maxY: Y + ROOF, landmark: 'youngjackson', polygon: { outer: [[x0, z0], [x1, z0], [x1, z1 - CUT], [x1 - CUT, z1], [x0, z1]].map(([x, z]) => ({ x, z })), holes: [] } }];
+  // Walls: from the ground floor's ceiling up a plain block; below it the same outline with the front bar and the corner doors
+  // cut into it like a keyhole (js/pub-layout.js), so the only way in is the corner. Cars are too wide for the doors.
+  const ring = [[x0, z0], [x1, z0], [x1, z1 - CUT], [x1 - CUT, z1], [x0, z1]], plan = { x0, x1, z0, z1, Y, CUT, DEEP, S, C, E, SB, EB, path, outline }, layout = pubLayout(plan);
+  const wall = (pts, minY, maxY) => ({ minX: x0, maxX: x1, minZ: z0, maxZ: z1, minY, groundY: lo - 3, maxY, landmark: 'youngjackson', polygon: { outer: pts.map(([x, z]) => ({ x, z })), holes: [] } });
+  const colliders = [wall(ring, Y + 4.45, Y + ROOF), wall(layout.walls, lo - 3, Y + 4.45), ...layout.furniture.map((f) => ({ ...f, groundY: lo - 3, landmark: 'youngjackson' }))];
   for (const [x, z, r, h] of [...posts.map(([x, , z]) => [x, z, 0.12, 4]), ...tables.map(([x, z]) => [x, z, 0.3, 1.08])]) colliders.push({ minX: x - r, maxX: x + r, minZ: z - r, maxZ: z + r, minY: lo - 3, groundY: lo - 3, maxY: path(x, z) + h, landmark: 'youngjackson' });
   console.info('[young-jackson] placed at', cx.toFixed(1), cz.toFixed(1));
-  return { colliders, update, group: root };
+  const barMesh = near.children.find((o) => o.name === 'YoungJackson-bar');
+  return { colliders, update, group: root, plan, layout, /** two of the street's lamps stand in the front bar while the player is in it (no extra lights) */ indoor(v) { [[-33, 3.6, 215.2], [-22.6, 3.8, 212.6]].forEach(([x, y, z], i) => { const l = pls[i]; l.userData.out ||= l.position.clone(); l.userData.in = v; if (v) l.position.set(x, y, z); else l.position.copy(l.userData.out); }); lastNight = -1; }, /** the cheap room, off while the detailed one is up */ showBar(v) { barMesh.visible = v; } };
 }

@@ -273,6 +273,7 @@ async function initApp() {
   let helipad = null; // js/helipad.js
   let interiors = null; // js/interiors.js: the Quiet Room
   let shops = null; // js/shops.js: stores, gun shop, chop shop, respray
+  let pub = null; // js/pub.js: Young & Jackson's front bar
   let casino = null; // js/casino.js: Crown Casino's gaming floor
   let penthouse = null; // js/penthouse.js: the Eureka Tower penthouse
   let race = null; // js/race.js, the Albert Park Grand Prix
@@ -1018,6 +1019,9 @@ async function initApp() {
   interiors = IS_MELBOURNE ? (await import('./interiors.js')).createInteriors({ scene, controllerManager, cameraSystem, lightingSystem, cast: castSystem, voices, doorScene }) : null;
   window.__city.interiors = interiors;
   markInit('interiors');
+  // Young & Jackson's front bar (js/pub.js): walk in through the corner doors
+  pub = IS_MELBOURNE ? (await import('./pub.js')).createPub({ scene, yj: youngJackson, controllerManager, audioSystem }) : null;
+  window.__city.pub = pub;
   // Crown Casino (js/casino.js): walk in from the Southbank promenade; the tables and pokies can be played
   casino = IS_MELBOURNE ? (await import('./casino.js')).createCasino({ scene, controllerManager, cameraSystem, lightingSystem, cast: castSystem, doorScene }) : null;
   window.__city.casino = casino;
@@ -1061,6 +1065,7 @@ async function initApp() {
   if (gameplay) { vehiclePicker = initVehiclePicker({ gameplay, selectMode, controllerManager, missionSystem }); window.__city.vehiclePicker = vehiclePicker; }
   window.__city.carjack = gameplay?.carjack; // (debugNpcJack(), victims, the NPC carjacker's state)
   shops?.attach({ missionSystem, wanted, gameplay });
+  pub?.attach({ missionSystem, wanted, gameplay });
   casino?.attach({ gameplay }); // (the Lucky Wheel's rare car)
   markInit('gameplay');
   // Victoria Police up close: light bars, the siren, officers on foot (js/police.js)
@@ -1895,6 +1900,7 @@ async function initApp() {
     interiors?.postCamera(cameraSystem.camera); // (and in the bar, the camera stays inside it)
     casino?.postCamera(cameraSystem.camera);
     penthouse?.postCamera(cameraSystem.camera);
+    if (cameraSystem.getActivePreset().category === 'follow') pub?.postCamera(cameraSystem.camera, cameraSystem.currentLookAt);
     rooPlayer?.applyCamera();
     if (IS_MELBOURNE && cameraSystem.getActivePreset().category === 'follow') keepOutOfEureka(cameraSystem.camera, cameraSystem.currentLookAt);
     if (cameraSystem.getActivePreset().category === 'follow' && controllerManager.activeMode === 'person') concourse?.postCamera(cameraSystem.camera, controllerManager.entities.person.position, cameraSystem.currentLookAt);
@@ -1947,6 +1953,7 @@ async function initApp() {
     concourse?.update(dt, cameraSystem.camera.position);
     window.__city.laneway?.update(dt, cameraSystem.camera.position);
     beach?.update(dt, cameraSystem.camera.position);
+    pub?.update(dt, cameraSystem.camera.position);
     youngJackson.update(dt, { cam: cameraSystem.camera.position, night: lightingSystem.uNightFactor.value, onFoot: controllerManager.activeMode === 'person', pos: controllerManager.entities.person?.position });
     mapSystem.update();
     helipad?.update(dt);
@@ -1993,7 +2000,7 @@ async function initApp() {
     streetRace?.update(dt);
     if (!interiors?.inside && !casino?.inside && !penthouse?.inside) solids?.update(dt);
     audioSystem.update(dt, elapsed, cameraSystem.camera, lightingSystem.activePresetId === 'midnight');
-    streetSounds.update(dt, controllerManager.activeMode === 'car');
+    streetSounds.update(dt, controllerManager.activeMode === 'car' || pub?.inside);
     voices?.update(dt);
     if (warmedUp) updateSceneCulling(cameraSystem.camera.position); // the warm-up frame draws every chunk
     if (warmedUp && freeways) freeways.update(cameraSystem.camera.position, dt);
