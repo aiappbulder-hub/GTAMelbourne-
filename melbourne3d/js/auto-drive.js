@@ -73,7 +73,7 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
   const bSkip = button(bar, 'Skip drive', () => skip());
   let fast = false;
 
-  let lim = null, on = false, film = true, token = 0, back = 0, backSteer = 0, threes = 0, tries = 0, gone = 0;
+  let lim = null, on = false, film = true, token = 0, back = 0, backSteer = 0, threes = 0, tries = 0, reached = 0, idle = 0, gone = 0;
   let path = null; // [{ x, z, v, h }]
   let at = 0, key = '', off = 0, offWant = 0, stuck = 0, waitT = 0, passT = 0, held = 0, finalLeg = false, t = 0, gps = null, widths = null;
 
@@ -214,7 +214,7 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
   function replan() {
     if (!on) return;
     const c = car(), p = plan(c.position.x, c.position.z);
-    if (p) { path = p; at = 0; off = offWant = 0; finalLeg = false; shot = null; }
+    if (p) { path = p; at = reached = idle = 0; off = offWant = 0; finalLeg = false; shot = null; }
   }
   function start(quick = false) {
     if (on || busy()) return false;
@@ -231,7 +231,7 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
       if (busy() || !wp()) return;
       if (!inCar) { gameplay()?.beforeMode?.('car'); if (cm.activeMode !== 'car') cm.setMode('car'); }
       if (!inCar || far) teleportTo(p[0].x, p[0].z, p[Math.min(3, p.length - 1)].h);
-      path = p; key = keyOf(wp()); at = 0; off = offWant = 0; stuck = waitT = passT = held = t = back = tries = threes = 0; finalLeg = false; on = true; shot = null; lastShot = '';
+      path = p; key = keyOf(wp()); at = reached = idle = 0; off = offWant = 0; stuck = waitT = passT = held = t = back = tries = threes = 0; finalLeg = false; on = true; shot = null; lastShot = '';
       say(fast ? 'Stepping on it. Steer at any time to take over.' : 'Auto drive. Steer at any time to take over.', 3);
     };
     if (!inCar || far) fade(go); else go();
@@ -370,13 +370,15 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
     if (keyOf(wp()) !== key) { // the job moved on: a new place to go
       const p = plan(c.position.x, c.position.z);
       if (!p || Math.abs(wrap(p[Math.min(6, p.length - 1)].h - c.heading)) > 1.5) { stop(); return; }
-      path = p; key = keyOf(wp()); at = 0; off = offWant = 0; finalLeg = false;
+      path = p; key = keyOf(wp()); at = reached = idle = 0; off = offWant = 0; finalLeg = false;
     }
     // where it is along the path
     let bd = 1e9, bi = at;
     // (`cross`: how far the car is from the line it means to be on, passing included)
     for (let i = Math.max(0, at - 3); i < Math.min(path.length, at + 8); i++) { const d = Math.hypot(path[i].x - c.position.x, path[i].z - c.position.z); if (d < bd) { bd = d; bi = i; } }
     at = bi;
+    if (at > reached) { reached = at; idle = 0; } else idle += dt;
+    if (idle > (fast ? 25 : 45)) { idle = 0; hop(10); return; }
     const q0 = path[at], cross = Math.abs(-(c.position.x - q0.x) * Math.cos(q0.h) + (c.position.z - q0.z) * Math.sin(q0.h) - off);
     if (fast && !plainDrive()) { stepOnIt(false); return; }
     cm.autoBoost = fast ? FAST.boost : 1;
@@ -386,7 +388,7 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
       if (!finalLeg && toGo > 5 && toGo < 90 && !step()?.foot && step()?.at) {
         finalLeg = true;
         const n = Math.ceil(toGo / STEP), h = Math.atan2(w.x - c.position.x, w.z - c.position.z), x0 = c.position.x, z0 = c.position.z;
-        path = Array.from({ length: n + 1 }, (_, i) => ({ x: x0 + (w.x - x0) * i / n, z: z0 + (w.z - z0) * i / n, h, v: 4, cruise: 4 })); at = 0; return;
+        path = Array.from({ length: n + 1 }, (_, i) => ({ x: x0 + (w.x - x0) * i / n, z: z0 + (w.z - z0) * i / n, h, v: 4, cruise: 4 })); at = reached = idle = 0; return;
       }
       arrive(); return;
     }
@@ -449,11 +451,11 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
     if (gone > 30) gone = tries = threes = 0;
     // (a turn tighter than the car's lock, a hairpin back round a median: a three-point turn, not up over the kerb)
     const nose = (d) => roadAt(c.position.x + Math.sin(c.heading) * d, c.position.z + Math.cos(c.heading) * d);
-    if (back <= 0 && Math.abs(a) > 0.55 && v < 6 && threes < 4 && !nose(3)) { threes++; gone = 0; back = 1.3; backSteer = -Math.sign(a); }
+    if (back <= 0 && Math.abs(a) > 0.55 && v < 6 && threes < 4 && nose(0) && !nose(3)) { threes++; gone = 0; back = 1.3; backSteer = -Math.sign(a); }
     if (back > 0) {
       back -= dt;
       const behind = (cm.nearColliders?.(c.position.x, c.position.z, 9) || []).some((b) => buildingContact(b, c.position.x - Math.sin(c.heading) * 0.6, c.position.y, c.position.z - Math.cos(c.heading) * 0.6, collisionBody('car', 1.35, c.heading), {}));
-      const kerb = c.speed < 0.5 && !nose(-2.8);
+      const kerb = c.speed < 0.5 && nose(0) && !nose(-2.8);
       K.forward = false; K.backward = behind || kerb ? false : 0.7; K.nitro = false;
       K.left = backSteer > 0 ? backSteer : false; K.right = backSteer < 0 ? -backSteer : false;
       if (behind || kerb) back = 0;
