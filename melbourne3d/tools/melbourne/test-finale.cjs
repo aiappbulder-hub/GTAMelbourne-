@@ -78,6 +78,7 @@ const FIRSTS = { diary: 'given', davo_end: 'forgive' };
         continue;
       }
       if (s.talk) { await p.waitForTimeout(400); continue; }
+      if (await p.evaluate(() => !!__city.missions.step?.enter)) { await p.evaluate(() => __city.interiors.enter()); await p.waitForTimeout(1200); continue; }
       if (await p.evaluate(() => !!__city.missions.step?.targets)) {
         await p.evaluate(() => __city.gameplay.combat.list.length);
         await p.waitForTimeout(1500);

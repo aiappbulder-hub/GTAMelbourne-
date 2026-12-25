@@ -9,10 +9,10 @@ export const FINALE_PLACES = {
   C_DOCK: { x: -1796, z: 19, label: 'Harbour Esplanade at Collins St, by the water' },
   C_DOCK_CAR: { x: -1786, z: 45, label: 'Harbour Esplanade' },
   C_DROP: { x: -938, z: -221, label: 'King St at Bourke St' },
-  C_SHRINE_WALK: { x: -110, z: 1558, label: 'The Shrine forecourt' },
-  C_SHRINE_STEPS: { x: -110, z: 1597, label: 'The Shrine steps' },
-  C_SHRINE_DAVO: { x: -110, z: 1600.5, label: 'The Shrine steps' },
-  C_SHRINE_CAR: { x: -78, z: 1562, label: 'Beside the forecourt' }
+  C_SHRINE_WALK: { x: 25, z: 1690, label: 'The Shrine forecourt' },
+  C_SHRINE_STEPS: { x: 25, z: 1731, label: 'The Shrine steps' },
+  C_SHRINE_DAVO: { x: 25, z: 1733.8, label: 'The Shrine steps' },
+  C_SHRINE_CAR: { x: 52, z: 1700, label: 'Beside the forecourt' }
 };
 
 export const FINALE_CHOICE_INFO = {

@@ -1666,10 +1666,12 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
       open();
     });
   }
+  const arrivedSky = (m) => skyWas !== null && !!m.def.steps[m.si]?.jump;
   /** A black card while the player is set down at a place, on foot or in a car, then on */
   function goTo(m, to, card, then) {
     m.blackout = true;
     blackCard(card);
+    if (arrivedSky(m)) { window.__city?.weather?.set(skyWas, { persist: false }); skyWas = null; } // (a later scene: the job's own sky is over)
     gameplay?.leaveCarNow?.();
     const c = resolve({ place: to.at });
     if (controllerManager.activeMode !== 'person') window.__city?.selectMode?.('person');
