@@ -38,7 +38,10 @@ const LINKS = [
   { name: 'West Gate Freeway', kind: 0, w: 16.5, n: 4, a: { way: 0, e: 1 }, b: { way: 13, e: 0 }, beside: [14, 15, 5, 6] },
   { name: 'CityLink', kind: 0, w: 16.5, n: 4, a: { free: 91, off: 17.4 }, b: { way: 92, e: 0 }, beside: [48, 93, 91] },
   { name: 'Flemington Road Exit', w: 9.5, n: 2, a: { way: 91, e: 1 }, via: [[-1290, -3650, 0.98, 0.2]], b: { at: [-1060, -3440], dir: [0.45, 0.89] } },
-  { name: 'Flemington Road Entry', w: 9.5, n: 2, a: { at: [-1144, -3287], dir: [-0.45, -0.89] }, via: [[-1262, -3555, -0.8, -0.6]], b: { link: 'N', e: 0 } }
+  { name: 'Flemington Road Entry', w: 9.5, n: 2, a: { at: [-1144, -3287], dir: [-0.45, -0.89] }, via: [[-1262, -3555, -0.8, -0.6]], b: { link: 'N', e: 0 } },
+  // the West Gate Bridge's west end: off to Melbourne Road, and on from under the freeway round a loop
+  { name: 'Melbourne Road Exit', w: 6.5, n: 1, a: { on: 5, near: [-6746, -1133], side: -1 }, via: [{ on: 5, near: [-6805, -1173], side: -1, gap: 0.8, h: 25.5 }, { on: 6, near: [-6962, -1260], side: -1, gap: 3, h: 13 }], b: { at: [-7054, -1120], dir: [-0.55, 0.83] } },
+  { name: 'West Gate Entry', w: 6.5, n: 1, a: { at: [-6944, -1239], dir: [0.47, -0.88] }, via: [[-6914, -1318, 0, -1], [-6958, -1378, -0.97, -0.25], [-7070, -1401, -1, 0], [-7105, -1368, 0.05, 1], { on: 2, near: [-7070, -1321], side: -1, gap: 0.8 }], b: { on: 2, near: [-6992, -1290], side: -1 } }
 ];
 const endOf = (w, e) => { const s = w.S[e ? w.S.length - 1 : 0]; return { x: s.x, z: s.z, ux: s.ux, uz: s.uz, h: s.h, g: s.g, tied: true }; };
 const built = {};
@@ -76,7 +79,7 @@ for (const l of LINKS) {
   } else {
     A = place(l.a, l.w); B = place(l.b, l.w);
     const keys = [];
-    const pts = [A, ...(l.via || []).map((v) => { if (!Array.isArray(v)) return place(v, l.w); const [x, z, ux, uz] = v; const L = Math.hypot(ux, uz); return { x, z, ux: ux / L, uz: uz / L }; }), B], fine = [];
+    const pts = [A, ...(l.via || []).map((v) => { if (!Array.isArray(v)) { const q = place(v, l.w); if (v.h !== undefined) { q.h = v.h; q.g = -0.06; } return q; } const [x, z, ux, uz] = v; const L = Math.hypot(ux, uz); return { x, z, ux: ux / L, uz: uz / L }; }), B], fine = [];
     for (let i = 0; i + 1 < pts.length; i++) { if (pts[i].h !== undefined) keys.push([fine.length ? fine.length - 1 : 0, pts[i]]); herm(pts[i], pts[i + 1], fine); }
     keys.push([fine.length - 1, B]);
     const cum = [0]; for (let i = 1; i < fine.length; i++) cum.push(cum[i - 1] + Math.hypot(fine[i][0] - fine[i - 1][0], fine[i][1] - fine[i - 1][1]));

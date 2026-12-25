@@ -255,7 +255,7 @@ const ROUTES = [
   // the ramps
   [56, 59], ['Flemington Road Entry'], ['Footscray Road Exit', 28], [45, 58, 94, 95], [42, 'CityLink Entry'],
   [52, 64, 53, 57, 46], [117, 'Power Street Entry'], ['Batman Avenue Exit', 125], [110, 105, 'Montague Street Entry'],
-  [36, 38, 'Cook Street Entry'], [18, 23, 'Cook Street Entry#2'], ['Cook Street Exit', 16], [20, 24, 'Prohasky Street Entry', 27, 'Todd Road Entry'], [21, 22]
+  [36, 38, 'Cook Street Entry'], [18, 23, 'Cook Street Entry#2'], ['Cook Street Exit', 16], ['Melbourne Road Exit'], ['West Gate Entry'], [20, 24, 'Prohasky Street Entry', 27, 'Todd Road Entry'], [21, 22]
 ];
 const linkIndex = (id) => {
   if (typeof id === 'number') return id;
