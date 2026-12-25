@@ -6,6 +6,7 @@
 //  - The sand is walkable: a 1 m height grid read by controllerManager.extraGround and the cameras' floor (js/terrain.js groundHooks).
 //  - People get up and run from shots, blasts and crashes (they hear what trafficSystem.scarePeds hears) and from cars on the sand, and
 //    come back to their towels. After dark only a few walkers are left.
+import { peopleSources } from './shootables.js';
 import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { attribute, color, exp, float, fract, max, min, mix, positionWorld, sin, smoothstep, texture, time, uniform, uv, vec2, vec3 } from 'three/tsl';
@@ -152,6 +153,11 @@ export function createBeachLife({ scene, cm, trafficSystem, gameplay, night, get
   const streetScare = trafficSystem?.scarePeds;
   if (streetScare) trafficSystem.scarePeds = (x, z, r, ...a) => { scare(x, z, r); return streetScare(x, z, r, ...a); };
   function scare(x, z, r = 40) { if (life && shown) life.scare(x, z, r); }
+  peopleSources.add({ // they can be shot (js/shootables.js); the others already run at gunfire (scarePeds above)
+    each(cb) { if (life && shown) for (const a of life.people) if (!a.dead && !a.off) cb(a, a.x, top(a.x, a.z), a.z, a.pose && a.up < 1 ? (['sit', 'chair'].includes(a.pose) ? 0.5 : 1.2) : 0); },
+    hit(a, fromX, fromZ) { a.dead = 1e-3; a.lay = a.pose && a.up < 0.5; if (!a.lay) a.yaw = Math.atan2(a.x - fromX, a.z - fromZ); a.st = 'dead'; },
+    scare(x, z) { scare(x, z, 30); }
+  });
 
   function update(dt, cam) {
     if (!cam) return;
@@ -323,6 +329,7 @@ export function createBeachLife({ scene, cm, trafficSystem, gameplay, night, get
     function scareAll(x, z, r) {
       for (const a of people) {
         if (a.off || Math.hypot(a.x - x, a.z - z) > r + 8) continue;
+        if (a.dead) continue;
         a.fear = 7 + hash(a.i, clock) * 4; a.fx = x; a.fz = z;
         if (a.st !== 'run') { a.st = 'run'; a.wait = hash(a.i, 61) * 0.5; a.t = 0; }
       }
@@ -331,6 +338,7 @@ export function createBeachLife({ scene, cm, trafficSystem, gameplay, night, get
     function where(x, z) { let best = 0, bd = 1e9; for (let i = 0; i < NC; i += 2) { const f = frame(cols[i]), dx = x - f.x, dz = z - f.z, dn = dx * f.nx + dz * f.nz, q = Math.abs(dx * f.nz - dz * f.nx); if (q < bd) { bd = q; best = i; api._d = dn / f.w; } } return { s: cols[best], d: api._d }; }
     const go = (a, tx, tz, v, dt) => { const dx = tx - a.x, dz = tz - a.z, d = Math.hypot(dx, dz), m = Math.min(d, v * dt); if (d < 0.05) return true; a.x += (dx / d) * m; a.z += (dz / d) * m; a.yaw = Math.atan2(dx, dz); return d - m < 0.06; };
     function step(a, dt) {
+      if (a.dead) return;
       const lying = a.pose && a.up < 1;
       if (a.st === 'run') {
         if (a.wait > 0) { a.wait -= dt; return; }
@@ -379,18 +387,20 @@ export function createBeachLife({ scene, cm, trafficSystem, gameplay, night, get
       clock += dt; frameN++;
       const L = ss(0.75, 0.25, dark); uShade.value = L * 0.95 + 0.05;
       const e = cm.getActiveEntity?.(), driving = e && cm.activeMode !== 'person' && cm.activeMode !== 'helicopter' && Math.abs(e.speed || 0) > 2.5 && sandAt(e.position.x, e.position.z) !== null;
-      if (driving) for (const a of people) if (a.st !== 'run' && Math.hypot(a.x - e.position.x, a.z - e.position.z) < 16) { a.st = 'run'; a.wait = 0; a.fear = 6; a.fx = e.position.x; a.fz = e.position.z; }
+      if (driving) for (const a of people) if (!a.dead && a.st !== 'run' && Math.hypot(a.x - e.position.x, a.z - e.position.z) < 16) { a.st = 'run'; a.wait = 0; a.fear = 6; a.fx = e.position.x; a.fz = e.position.z; }
       const lens = window.__city?.cameraSystem?.camera; if (lens) frustum.setFromProjectionMatrix(PM.multiplyMatrices(lens.projectionMatrix, lens.matrixWorldInverse));
       cricket(dt);
       let nb = fixed.length, nh = 0; crowd.begin();
       for (const a of people) {
         a.off = dark > 0.6 && a.st === 'home' && !(a.walk && a.i % 2); if (a.off) continue;
         step(a, dt);
-        const far = Math.hypot(a.x - cam.x, a.z - cam.z); if (far > SEE) continue;
+        const far = Math.hypot(a.x - cam.x, a.z - cam.z); if (far > SEE) { if (a.dead) { a.dead = 0; a.st = 'back'; } continue; }
         const y = ground(a.x, a.z), r = a.rig, down = a.pose && a.up < 1;
         const seen = !lens || frustum.intersectsSphere(_s.set(VP.set(a.x, y + 0.9, a.z), 1.6));
         r.wantTalk = a.talk && a.st === 'home' ? 1 : 0;
-        if (down) {
+        if (a.dead && !a.lay) { // shot on their feet: they crumple and lie there (one shot lying down just stays put)
+          a.dead += dt; r.update(dt, a.x, a.z, a.yaw, groundOf, { dead: true }, 0, true, Math.min(a.dead, 0.9));
+        } else if (down) {
           if (seen && (a.up > 0 || !a.struck || (frameN + a.i) % (far < 25 ? 2 : 8) === 0)) { // lying still costs next to nothing
             a.struck = true; const f = Math.sin(a.yaw), h = Math.cos(a.yaw), slope = Math.atan((ground(a.x - f * 0.8, a.z - h * 0.8) - ground(a.x + f * 0.8, a.z + h * 0.8)) / 1.6), home = POSES[a.pose], k = a.up;
             const breath = Math.sin(clock * 1.6 + a.i) * 0.012 * (1 - k), look = Math.sin(clock * 0.23 + a.i * 2) * (a.pose === 'chair' || a.pose === 'sit' || a.pose === 'prop' ? 0.45 : 0.06) * (1 - k);

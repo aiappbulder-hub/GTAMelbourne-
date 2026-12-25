@@ -108,6 +108,7 @@ export function createPub({ scene, yj, controllerManager: cm, audioSystem }) {
     if (inside !== was) yj.indoor(inside);
     // (indoors: no getting into cars through the wall, no passers-by; but a wanted player is not safe in here)
     const flag = inside && !(ref.wanted?.stars > 0); if (flag !== flagged) { flagged = flag; cls.toggle('in-room', flag); }
+    if (inside !== was) cls.toggle('in-pub', inside); // (the one room a gun may be drawn and fired in: js/gameplay.js freeOnFoot)
     if (!room) {
       if (!making && d < NEAR) make();
       else if (making?.next) { if (d > FAR) drop(); else { const s = making.next(); if (s.done) { making = null; room = s.value; scene.add(room.group); yj.showBar(false); if (!people) people = createPlacedPeople(scene, PEOPLE, (x, z) => floorAt(x, z) ?? plan.path(x, z), { range: 60, seed: 12, name: 'PubPeople' }); } } }

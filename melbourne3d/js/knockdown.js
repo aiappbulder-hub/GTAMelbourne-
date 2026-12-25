@@ -265,5 +265,10 @@ export function createKnockdown({ scene, lamps = [], cm, ground }) {
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const p of hash.get(key(x + i * CELL, z + j * CELL)) || []) if (!p.gone && Math.hypot(p.x - x, p.z - z) < r) out.push(p);
     return out;
   }
-  return { update, moving, down, hash, scan, kick, near };
+  /** The first thing still standing within r of (x, z), or null (no allocation: asked every frame by js/people-solid.js) */
+  function standing(x, z, r) {
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const list = hash.get(key(x + i * CELL, z + j * CELL)); if (list) for (const p of list) if (!p.gone && Math.hypot(p.x - x, p.z - z) < r) return p; }
+    return null;
+  }
+  return { update, moving, down, hash, scan, kick, near, standing };
 }

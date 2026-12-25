@@ -109,6 +109,7 @@ export function createPursuer({ scene, controllerManager, traffic = () => null, 
   async function start({ x, z, heading: h = 0, file = 'comodo', color = 0x2b2f33, speed = 30, wait = false, stopGap = STOP, seed = null }) {
     const my = ++token;
     lat = 0; stuckT = 0; searching = false;
+    flat = flatT = 0; doom = disabled = false;
     active = true;
     leaving = 0;
     parked = wait;
@@ -237,6 +238,11 @@ export function createPursuer({ scene, controllerManager, traffic = () => null, 
   function release(seed = null) { if (disabled) return; parked = false; seats(); leaving = 0; trail = seed ? seed.map((q) => ({ x: q.x, y: q.y ?? terrainHeight(q.x, q.z), z: q.z })) : []; v = 0; }
   /** Stop where it is and wait (its officers are out: js/police.js), solid */
   function park() { parked = true; seats(); leaving = 0; v = 0; }
+  // shot tyres (bits: 0 front right, 1 front left, 2 rear right, 3 rear left) slow it down and in the end stop it: still a
+  // chase, but one that can be won. A driver shot at the wheel spins it out for good.
+  let flat = 0, flatT = 0, doom = false;
+  function blowTyre(wheel) { if (flat & (1 << wheel)) return false; flat |= 1 << wheel; return true; }
+  function driverShot() { if (doom || disabled) return; doom = true; if (v > 2) knock(Math.sin(heading) * v, Math.cos(heading) * v, (Math.random() < 0.5 ? -1 : 1) * 1.6); }
   let disabled = false; // shot to bits: it stops where it is for good (js/car-damage.js)
   function disable() { disabled = true; parked = true; seats(); leaving = 0; v = 0; }
   /** Pull away along its heading and be gone: the unit has finished here (js/police.js) */
@@ -272,6 +278,13 @@ export function createPursuer({ scene, controllerManager, traffic = () => null, 
   function update(dt) {
     if (!active) return;
     if (spinT > 0 && !parked && leaving === 0) { stepSpin(dt); return; }
+    if (doom && !disabled) { disable(); return; }
+    if (flat && !disabled) {
+      flatT += dt;
+      const cap = Math.max(0, flatT < 20 ? 10 : 10 - (flatT - 20) * 2);
+      v = Math.min(v, cap);
+      if (cap === 0) disable();
+    }
     if (leaving > 0) {
       leaving += dt;
       v = Math.min(16, v + 4.5 * dt);
@@ -425,6 +438,10 @@ export function createPursuer({ scene, controllerManager, traffic = () => null, 
     const P = latPos(), fx = Math.sin(heading) * 2, fz = Math.cos(heading) * 2, hF = terrainHeight(P.x + fx, P.z + fz), hB = terrainHeight(P.x - fx, P.z - fz);
     car.root.position.set(P.x, Math.max((hF + hB) / 2, pos.y || 0), P.z);
     car.root.rotation.set(-Math.atan2(hF - hB, 4), heading, 0); // (nose up on a rise)
+    if (flat) { // (down on the burst corner)
+      car.root.position.y -= 0.045; car.root.rotation.x += (((flat & 3) ? 1 : 0) - ((flat & 12) ? 1 : 0)) * 0.025;
+      car.root.rotation.z -= (((flat & 10) ? 1 : 0) - ((flat & 5) ? 1 : 0)) * 0.055;
+    }
     for (const w of car.wheels) w.rotation.x += (v * dt) / 0.33;
   }
 
@@ -460,6 +477,9 @@ export function createPursuer({ scene, controllerManager, traffic = () => null, 
     get roleFree() { return roleState.free; },
     park,
     disable,
+    blowTyre,
+    driverShot,
+    get flat() { return flat; },
     knock,
     setGhost,
     get spinning() { return spinT > 0; },
