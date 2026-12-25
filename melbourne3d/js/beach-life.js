@@ -69,6 +69,14 @@ export function createBeachLife({ scene, cm, trafficSystem, gameplay, night, get
       if (u > -1e-3 && v > -1e-3 && w > -1e-3) grid[z * GW + x] = u * a[1] + v * b[1] + w * c[1];
     }
   }
+  { // at both ends this sand runs down under the plain strip along the shore (js/city-grid.js: 26 m wide, to 0.7 m under water)
+    const C = [[-1516, 5296], ...COAST.slice(0, -1), [-1370, 5527]];
+    for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) {
+      const o = j * GW + i; if (grid[o] !== grid[o]) continue; let d = 26;
+      for (let k = 1; k < C.length; k++) { const [ax, az] = C[k - 1], dx = C[k][0] - ax, dz = C[k][1] - az, t = clamp(((i + GX - ax) * dx + (j + GZ - az) * dz) / (dx * dx + dz * dz), 0, 1); d = Math.min(d, Math.hypot(i + GX - ax - dx * t, j + GZ - az - dz * t)); }
+      if (d < 26) grid[o] = Math.max(grid[o], 0.02 + ((WL - 0.72) * d) / 26);
+    }
+  }
   /** The sand's height at (x, z), or null off it */
   function sandAt(x, z) {
     x -= GX; z -= GZ; if (!(x >= 0 && z >= 0 && x < GW - 1 && z < GH - 1)) return null;
@@ -76,8 +84,8 @@ export function createBeachLife({ scene, cm, trafficSystem, gameplay, night, get
     const h = (grid[o] * (1 - u) + grid[o + 1] * u) * (1 - v) + (grid[o + GW] * (1 - u) + grid[o + GW + 1] * u) * v;
     return h === h ? h : null;
   }
-  // (past wading depth it is the sea's again)
-  (cm.extraGround ||= []).push((x, z) => { const h = sandAt(x, z); return h !== null && h > WADE ? h : null; });
+  // (first in the list: this sand lies over the plain strip others may stand people on; past wading depth it is the sea's again)
+  (cm.extraGround ||= []).unshift((x, z) => { const h = sandAt(x, z); return h !== null && h > WADE ? h : null; });
   const under = groundHooks.under;
   groundHooks.under = (x, z, y) => { const h = sandAt(x, z); return h !== null ? Math.max(h, WL) : under ? under(x, z, y) : null; };
   const ground = (x, z) => sandAt(x, z) ?? top(x, z);
