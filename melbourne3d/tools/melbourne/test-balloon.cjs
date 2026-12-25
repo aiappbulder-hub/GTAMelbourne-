@@ -82,6 +82,7 @@ async function part2(b) {
   const up = await mid('[data-touch-action="up"]'), dn = await mid('[data-touch-action="down"]');
   await touch('touchStart', [{ ...up, id: 1 }]);
   await until(() => window.__city.balloonRide.state.y > 55); await shot('balloon-air'); await touch('touchEnd', []);
+  if (OUT) { await p.setViewportSize({ width: 360, height: 740 }); await p.waitForTimeout(2500); await shot('balloon-air-portrait'); await p.setViewportSize({ width: 740, height: 360 }); await p.waitForTimeout(1500); }
   check(true, 'phone: holding Burner rises');
   const y = await p.evaluate(() => window.__city.balloonRide.state.y);
   await touch('touchStart', [{ ...dn, id: 2 }]);
