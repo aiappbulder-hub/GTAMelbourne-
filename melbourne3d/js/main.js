@@ -1255,6 +1255,9 @@ async function initApp() {
   window.__city.pedBrains = pedBrains;
   const laneway = IS_MELBOURNE && gameplay && !settings.get('kidsMode') ? (await import('./laneway-life.js')).createLanewayLife({ scene, cm: controllerManager, cameraSystem, trafficSystem, missions: missionSystem, gameplay, wanted, cast: castSystem, clutter: window.__city.cityClutter, night: lightingSystem.uNightFactor }) : null;
   if (laneway) { gameplay.laneway = laneway; window.__city.laneway = laneway; }
+  // St Kilda beach: the sand, swimmers and sunbathers, the lifesavers and the ice cream van (js/beach-life.js)
+  const beach = IS_MELBOURNE ? (await import('./beach-life.js')).createBeachLife({ scene, cm: controllerManager, trafficSystem, gameplay, night: lightingSystem.uNightFactor, getAudio: () => window.__city.audio }) : null;
+  window.__city.beach = beach;
   // a chat the player stands close to: its line shows as an overheard toast (only with the Voices/chatter option on)
   if (cityEvents) trafficSystem.setOverheardListener((line) => { if (settings.get('voices')) cityEvents.overhear(line); });
   markInit('events');
@@ -1943,6 +1946,7 @@ async function initApp() {
     musicBowl.update(dt, { night: lightingSystem.uNightFactor.value });
     concourse?.update(dt, cameraSystem.camera.position);
     window.__city.laneway?.update(dt, cameraSystem.camera.position);
+    beach?.update(dt, cameraSystem.camera.position);
     youngJackson.update(dt, { cam: cameraSystem.camera.position, night: lightingSystem.uNightFactor.value, onFoot: controllerManager.activeMode === 'person', pos: controllerManager.entities.person?.position });
     mapSystem.update();
     helipad?.update(dt);
