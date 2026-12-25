@@ -12,7 +12,7 @@
 //   cabins.sit(id, matrix, seat): a driver alone (a car with a cabin of its own: js/eo-cars.js)
 //   makeCabin(kind, { driver }): the same for one car that is not an instance (the player's taxi, the police cruiser)
 import * as THREE from 'three/webgpu';
-import { attribute, float, mix, pow, clamp, dot, vec3, color, smoothstep, normalView, positionViewDirection, positionView, uniform } from 'three/tsl';
+import { attribute, float, mix, pow, clamp, dot, vec3, color, smoothstep, normalView, positionViewDirection, positionView } from 'three/tsl';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BODY_SPECS, carLayout } from './cars.js';
 import { rccCabin } from './rcc-cars.js';
@@ -32,11 +32,35 @@ function shapeOf(kind) {
 const seatCache = new Map();
 /** Where the driver's head is in a body kind (the passenger's: x mirrored) */
 export function seatOf(kind) {
-  if (!seatCache.has(kind)) {
-    const s = shapeOf(kind), z = s.roofFront - 0.2, c = s.at(z);
-    seatCache.set(kind, { x: -SEAT_X, y: Math.min(c.railY + c.h - 0.17, s.floor + 1.04), z });
-  }
+  if (!seatCache.has(kind)) seatCache.set(kind, seatIn(shapeOf(kind)));
   return seatCache.get(kind);
+}
+export function seatIn(s) {
+  const z = Math.min(s.roofFront - 0.2, s.cowl - 0.9), c = s.at(z);
+  return { x: -Math.min(SEAT_X, c.railX - 0.2), y: Math.min(c.railY + c.h - 0.17, s.floor + 1.04), z };
+}
+
+/** The glasshouse of a car model, measured from its glass (geometries already in the car's space); null if there is none to speak of */
+export function shapeFromGlass(geometries, { floor = 0.34, inset = 0.03 } = {}) {
+  const pts = [], v = new THREE.Vector3();
+  for (const g of geometries) { const a = g.attributes.position, ix = g.index; for (let i = 0, n = ix ? ix.count : a.count; i < n; i++) pts.push(v.fromBufferAttribute(a, ix ? ix.getX(i) : i).toArray()); }
+  if (pts.length < 12) return null;
+  const span = (list, k) => list.reduce((r, p) => [Math.min(r[0], p[k]), Math.max(r[1], p[k])], [Infinity, -Infinity]);
+  const [, top] = span(pts, 1), side = pts.filter((p) => Math.abs(p[0]) > 0.5), low = span(side.length ? side : pts, 1)[0];
+  const high = pts.filter((p) => p[1] > top - 0.07), [roofRear, roofFront] = span(high, 2), [deck, cowl] = span(pts, 2);
+  const railX = high.reduce((r, p) => Math.max(r, Math.abs(p[0])), 0) - inset, beltX = pts.reduce((r, p) => Math.max(r, Math.abs(p[0])), 0) - inset;
+  if (!(cowl - roofFront > 0.05) || top - low < 0.15) return null;
+  const at = (z) => {
+    const t = z > roofFront ? (cowl - z) / (cowl - roofFront) : z < roofRear ? (z - deck) / Math.max(0.01, roofRear - deck) : 1, k = Math.max(0, Math.min(1, t));
+    return { z, beltX, beltY: low, railX: beltX + (Math.min(railX, beltX) - beltX) * k, railY: low + (top - 0.075 - low) * k, h: 0.004 + 0.03 * k, bulge: 0 };
+  };
+  return { fitted: true, cowl, roofFront, roofRear, deck, at, floor: Math.max(floor, low - 0.62), back: deck, rear: roofFront - roofRear > 0.7, bulkhead: false, pillars: [], glassEnd: deck };
+}
+/** A cabin (no panes: the model has its own glass) and its driver's seat for a car model, fitted to its glass */
+export function fitCabin(shape, trim = 0x4b4d52) {
+  const g = buildCabin(shape, seatIn(shape), trim, false);
+  const mesh = new THREE.Mesh(g, solidMaterial()); mesh.name = 'FittedCabin';
+  return { mesh, seat: seatIn(shape) };
 }
 
 const tmp = new THREE.Color();
@@ -62,8 +86,11 @@ function sheet(rows, hex, glass = 0) {
 
 const geoCache = new Map();
 export function cabinGeometry(kind) {
-  if (geoCache.has(kind)) return geoCache.get(kind);
-  const S = shapeOf(kind), seat = seatOf(kind), trim = TRIM[kind] ?? 0x4b4d52, dark = 0x1b1d21, mid = 0x2b2e33, parts = [], panes = [];
+  if (!geoCache.has(kind)) geoCache.set(kind, buildCabin(shapeOf(kind), seatOf(kind), TRIM[kind] ?? 0x4b4d52, true));
+  return geoCache.get(kind);
+}
+function buildCabin(S, seat, trim, glazed) {
+  const dark = 0x1b1d21, mid = 0x2b2e33, sx = -seat.x, parts = [], panes = [];
   const lerp = (a, b, t) => a + (b - a) * t;
   const box = (w, h, d, x, y, z, hex, rx = 0) => parts.push(dress(new THREE.BoxGeometry(w, h, d).rotateX(rx).translate(x, y, z), hex, 0));
   const belt = S.at(seat.z), wide = belt.beltX - 0.05, f = S.floor, dashZ = Math.min(S.cowl - 0.12, seat.z + 0.74);
@@ -91,7 +118,7 @@ export function cabinGeometry(kind) {
     box(w * 0.62, 0.5, 0.02, x, y + 0.33, z - 0.105, mid, -0.16);
   };
   const cushion = seat.y - 0.74;
-  for (const s of [-1, 1]) { chair(s * SEAT_X, seat.z, 0.48, cushion); box(0.25, 0.17, 0.08, s * SEAT_X, seat.y - 0.02, seat.z - 0.235, trim, -0.1); }
+  for (const s of [-1, 1]) { chair(s * sx, seat.z, 0.48, cushion); box(0.25, 0.17, 0.08, s * sx, seat.y - 0.02, seat.z - 0.235, trim, -0.1); }
   if (S.rear) {
     const z = Math.max(S.roofRear - 0.02, seat.z - 0.92), low = Math.min(cushion, S.at(z - 0.2).beltY - 0.5);
     box(wide * 1.7, 0.15, 0.48, 0, low, z + 0.12, trim); box(wide * 1.7, 0.56, 0.13, 0, low + 0.32, z - 0.17, trim, -0.2);
@@ -103,7 +130,7 @@ export function cabinGeometry(kind) {
     parts.push(sheet([[[-wide, f, S.back + 0.02], [wide, f, S.back + 0.02]], [[-wide, y, S.back + 0.02], [wide, y, S.back + 0.02]]], mid));
   }
   // the headliner and the pillars' trims: the insides of the body panels, which are not drawn from behind
-  const hl = 0xa7a49c, roof = [0, 0.33, 0.66, 1].map((t) => lerp(S.roofFront + 0.02, Math.max(S.roofRear, S.back) - 0.02, t));
+  const hl = S.fitted ? 0x4c4a47 : 0xa7a49c, roof = [0, 0.33, 0.66, 1].map((t) => lerp(S.roofFront + 0.02, Math.max(S.roofRear, S.back) - 0.02, t));
   parts.push(sheet(roof.map((z) => { const c = S.at(z), x = c.railX - 0.02; return [[-x, c.railY - 0.045, z], [-x, c.railY, z], [-x * 0.75, top(c, x * 0.75, 0.03), z], [0, top(c, 0, 0.03), z], [x * 0.75, top(c, x * 0.75, 0.03), z], [x, c.railY, z], [x, c.railY - 0.045, z]]; }), hl));
   const post = (z0, z1, dir) => { // along a raked screen's edge: a strip down the side and one across the screen
     for (const s of [-1, 1]) {
@@ -127,14 +154,19 @@ export function cabinGeometry(kind) {
   const screen = (z0, z1, tint) => panes.push(sheet(Array.from({ length: 5 }, (_, i) => { const z = lerp(z0, z1, i / 4), c = S.at(z); return Array.from({ length: n }, (_, j) => { const x = lerp(-1, 1, j / (n - 1)) * c.railX * 0.985; return [x, top(c, x, 0.008), z]; }); }), 0xffffff, tint));
   screen(S.cowl, S.roofFront - 0.02, 1);
   if (!S.bulkhead) screen(S.roofRear + 0.02, S.back, 2);
-  const g = mergeVertices(mergeGeometries([...parts, ...panes]));
+  const g = mergeVertices(mergeGeometries(glazed ? [...parts, ...panes] : parts));
   g.computeBoundingSphere();
-  geoCache.set(kind, g);
   return g;
 }
 
+let solidMat = null;
+function solidMaterial() {
+  if (solidMat) return solidMat;
+  solidMat = new THREE.MeshStandardNodeMaterial({ name: 'FittedCabin', side: THREE.DoubleSide, vertexColors: true, roughness: 0.88 });
+  solidMat.emissiveNode = attribute('color', 'vec3').mul(0.1);
+  return solidMat;
+}
 let cabinMat = null, bodyMat = null;
-const uDim = uniform(1);
 function cabinMaterial() {
   if (cabinMat) return cabinMat;
   const m = cabinMat = new THREE.MeshStandardNodeMaterial({ name: 'CarCabin', side: THREE.DoubleSide, transparent: true });
@@ -142,12 +174,12 @@ function cabinMaterial() {
   const pane = attribute('pane', 'float'), glass = clamp(pane, 0, 1), base = attribute('color', 'vec3');
   const ndv = clamp(dot(normalView, positionViewDirection).abs(), 0, 1), rim = pow(float(1).sub(ndv), 3.2);
   const far = smoothstep(CABIN_REACH * 0.62, CABIN_REACH - 2, positionView.length());
-  const tint = mix(float(0.2), float(0.5), clamp(pane.sub(1), 0, 1)).add(rim.mul(0.45));
+  const tint = mix(float(0.26), float(0.5), clamp(pane.sub(1), 0, 1)).add(rim.mul(0.45));
   m.colorNode = mix(base, mix(color(0x0a1016), color(0x1a2632), rim.mul(0.55)), glass);
   m.opacityNode = mix(float(1), mix(tint, float(1), far), glass);
   m.roughnessNode = mix(float(0.88), float(0.08), glass);
   m.metalnessNode = mix(float(0), float(0.16), glass);
-  m.emissiveNode = base.mul(float(1).sub(glass)).mul(0.1).mul(uDim); // (a shaded cabin is all but black on Low, which has no bounce light)
+  m.emissiveNode = base.mul(float(1).sub(glass)).mul(0.1); // (a shaded cabin is all but black on Low, which has no bounce light)
   m.envMapIntensity = 1.35;
   return m;
 }
@@ -184,9 +216,13 @@ function figures(driver, n, instanced) {
   return mesh;
 }
 /** One person, not instanced (their looks from `id`), the origin at the middle of the head */
+const figureCache = new Map();
 export function makeFigure(id = 0, driver = true) {
+  const key = `${id}${driver}`, had = figureCache.get(key);
+  if (had) return Object.assign(new THREE.Mesh(had, figureMaterial()), { name: driver ? 'CabinDriver' : 'CabinPassenger' });
   const m = figures(driver, 1, false), n = m.geometry.attributes.position.count;
   for (let i = 0; i < n; i++) tone(m.geometry, i, id);
+  figureCache.set(key, m.geometry);
   m.name = driver ? 'CabinDriver' : 'CabinPassenger';
   return m;
 }
@@ -214,7 +250,7 @@ export function createCarCabins({ parent, kinds, max = 10 }) {
   }
   let cx = 0, cy = 0, cz = 0, reach = CABIN_REACH, asked = [], given = 0, nDrive = 0, nMate = 0, frames = 0, sat = 0;
   const flag = (a, n) => { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; };
-  const seatIn = (mesh, slot, matrix, x, y, z, id) => { mesh.setMatrixAt(slot, M.multiplyMatrices(matrix, seatM.makeTranslation(x, y, z))); tone(mesh.geometry, slot, id); };
+  const place = (mesh, slot, matrix, x, y, z, id) => { mesh.setMatrixAt(slot, M.multiplyMatrices(matrix, seatM.makeTranslation(x, y, z))); tone(mesh.geometry, slot, id); };
   const api = {
     /** cars with a cabin in the last frame, for checks */
     stats: { cabins: 0, people: 0, draws: 0 },
@@ -229,14 +265,14 @@ export function createCarCabins({ parent, kinds, max = 10 }) {
       given++;
       lot.list.push({ d, m: matrix.clone() });
       const s = seatOf(kind);
-      if (people > 0) seatIn(drivers, nDrive++, matrix, s.x, s.y, s.z, id);
-      if (people > 1) seatIn(mates, nMate++, matrix, -s.x, s.y - 0.02, s.z, id + 501);
+      if (people > 0) place(drivers, nDrive++, matrix, s.x, s.y, s.z, id);
+      if (people > 1) place(mates, nMate++, matrix, -s.x, s.y - 0.02, s.z, id + 501);
       return true;
     },
     /** a driver in a car that has its own cabin; seat: { x, y, z } the middle of the head in the car's space */
     sit(id, matrix, p, seat) {
       if (sat >= max || api.distance(p) > CABIN_REACH) return false;
-      sat++; seatIn(drivers, nDrive++, matrix, seat.x, seat.y, seat.z, id);
+      sat++; place(drivers, nDrive++, matrix, seat.x, seat.y, seat.z, id);
       return true;
     },
     end() {

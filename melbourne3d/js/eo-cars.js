@@ -12,6 +12,8 @@ import * as THREE from 'three/webgpu';
 import { attribute } from 'three/tsl';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { QUALITY } from './quality.js';
+import { fitCabin, shapeFromGlass } from './car-cabins.js';
+import { BODY_SPECS, buildSteerableWheelGeo, carStyleCode, createCarWheelMaterial } from './cars.js';
 
 const BASE = new URL('../assets/vehicles/eo/', import.meta.url).href;
 // ?eolod=1|2 forces a detail level; otherwise the Low tier takes the lighter LOD2 (about 6k triangles against 20k)
@@ -253,7 +255,9 @@ function addArchLiners(root) {
 async function build(def, opts = {}) {
   const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
   const gltf = await new GLTFLoader().loadAsync(`${BASE}${def.file}-lod${opts.traffic ? 2 : def.police || def.livery === 'police' ? 1 : LOD}.glb`);
-  const root = gltf.scene;
+  const root = gltf.scene, light = opts.traffic || (LOD === 2 && !def.police && def.livery !== 'police');
+  // the light models have a black lining close behind the glass where a cabin should be: it comes out, a cabin goes in (openUp)
+  if (light) { const off = []; root.traverse((o) => { if (o.isMesh && o.material.name === 'VehicleInterior' && !/_Spin$/.test(o.parent?.name || '')) off.push(o); }); for (const o of off) o.removeFromParent(); }
   root.name = 'EoCar_' + def.id;
   const flat = new Map();
   root.traverse((o) => {
@@ -268,6 +272,8 @@ async function build(def, opts = {}) {
     if (def.paint !== undefined && o.material.name === 'VehiclePaint') o.material.color.setHex(def.paint);
   });
   const merged = mergeByMaterial(root);
+  if (light) openUp(root, merged);
+  if (light && !opts.traffic) realWheels(root);
   addArchLiners(root);
   const fit = typeof def.fit === 'object' ? def.fit : POLICE_FIT;
   if (def.police || def.livery === 'police') policeLivery(merged, root, fit);
@@ -277,6 +283,44 @@ async function build(def, opts = {}) {
   const bar = def.bar ? addLightBar(root, def.bar, def.lights) : [];
   if (def.lights) flashBar([...merged, ...bar], root, opts.always ? () => true : () => lightsAreOn(def.id));
   return { root, wheels: wheelsOf(root) };
+}
+/** Clear glass over a fitted cabin (js/car-cabins.js), and the driver's seat in root.userData.seat */
+function openUp(root, merged) {
+  const panes = merged.filter((o) => /^VehicleGlass/.test(o.material.name) && !/Lens/.test(o.material.name));
+  if (!panes.length) return;
+  for (const o of panes) Object.assign(o.material, { transparent: true, opacity: 0.4, depthWrite: false }), o.material.color.setHex(0x121b22), o.castShadow = false;
+  const shape = shapeFromGlass(panes.map((o) => o.geometry), { floor: 0.42 });
+  if (!shape) return;
+  const { mesh, seat } = fitCabin(shape);
+  root.add(mesh);
+  root.userData.seat = seat;
+}
+/** Each wheel's { r, x, y, z, side } in the car's space, measured from its tyre */
+function wheelSizes(root) {
+  const out = {}, b = new THREE.Box3(), c = new THREE.Vector3(), s = new THREE.Vector3();
+  root.updateMatrixWorld(true);
+  for (const id of ['FL', 'FR', 'RL', 'RR']) {
+    const w = root.getObjectByName(`Wheel_${id}_Spin`);
+    if (!w) continue;
+    b.setFromObject(w).getCenter(c); b.getSize(s); root.worldToLocal(c);
+    out[id] = { r: s.y / 2, x: c.x, y: c.y, z: c.z, side: c.x > 0 ? 1 : -1 };
+  }
+  return out;
+}
+/** The light models' wheels are flat discs: the street cars' lathe-turned tyres and spoked rims instead */
+let rimMat = null;
+const rimGeo = new Map();
+function realWheels(root) {
+  rimMat ||= createCarWheelMaterial({ style: carStyleCode({ wheel: 2 }) });
+  for (const [id, w] of Object.entries(wheelSizes(root))) {
+    const spin = root.getObjectByName(`Wheel_${id}_Spin`), old = [];
+    spin.traverse((o) => { if (o.isMesh) old.push(o); });
+    for (const o of old) o.removeFromParent();
+    if (!rimGeo.has(w.side)) rimGeo.set(w.side, buildSteerableWheelGeo(BODY_SPECS.sedan, w.side));
+    const m = new THREE.Mesh(rimGeo.get(w.side), rimMat);
+    m.name = 'eo-rim'; m.scale.setScalar(w.r / BODY_SPECS.sedan.wheelRadius); m.position.copy(spin.worldToLocal(root.localToWorld(new THREE.Vector3(w.x, w.y, w.z))));
+    spin.add(m);
+  }
 }
 /** gameplay.js's wheel entries for a car root: the steer node (Wheel_FL) and the spin node under it */
 function wheelsOf(root) {
@@ -322,7 +366,8 @@ function bakeGeometry(list, frame) {
     g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
     e.copy(m.emissive).multiplyScalar(m.emissiveIntensity);
     const n = g.attributes.position.count, color = new Float32Array(n * 3), surf = new Float32Array(n * 2), emit = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) { color.set([m.color.r * k, m.color.g * k, m.color.b * k], i * 3); surf.set([m.roughness, m.metalness], i * 2); emit.set([e.r, e.g, e.b], i * 3); }
+    const own = m.vertexColors ? src.attributes.color : null; // (the fitted cabin)
+    for (let i = 0; i < n; i++) { if (own) { color.set([own.getX(i), own.getY(i), own.getZ(i)], i * 3); surf.set([0.88, 0], i * 2); emit.set([own.getX(i) * 0.1, own.getY(i) * 0.1, own.getZ(i) * 0.1], i * 3); continue; } color.set([m.color.r * k, m.color.g * k, m.color.b * k], i * 3); surf.set([m.roughness, m.metalness], i * 2); emit.set([e.r, e.g, e.b], i * 3); }
     g.setAttribute('color', new THREE.BufferAttribute(color, 3));
     g.setAttribute('surf', new THREE.BufferAttribute(surf, 2));
     g.setAttribute('emit', new THREE.BufferAttribute(emit, 3));
@@ -330,15 +375,11 @@ function bakeGeometry(list, frame) {
   }
   return mergeVertices(mergeGeometries(geos));
 }
-/** Mirrors a mesh left to right (baked geometry in the car's frame): the models' cabins are left-hand drive */
-function mirrorX(g) {
-  g.scale(-1, 1, 1);
-  for (const a of Object.values(g.attributes)) for (let i = 0; i + 2 < a.count; i += 3) for (let c = 0; c < a.itemSize; c++) { const t = a.getComponent(i + 1, c); a.setComponent(i + 1, c, a.getComponent(i + 2, c)); a.setComponent(i + 2, c, t); }
-}
 function bakeForTraffic(root) {
   root.updateMatrixWorld(true);
   const mat = bakedMaterial(), add = (parent, g, name, shadow) => { const m = new THREE.Mesh(g, mat); m.name = name; m.castShadow = shadow; m.receiveShadow = true; parent.add(m); };
-  // wheels: one mesh under each spin node (the brake calipers are left off)
+  // wheels: none here. js/traffic.js draws them with every other street car's, instanced, from these sizes
+  root.userData.wheelSizes = wheelSizes(root);
   for (const id of ['FL', 'FR', 'RL', 'RR']) {
     const steer = root.getObjectByName('Wheel_' + id), spin = root.getObjectByName(`Wheel_${id}_Spin`);
     if (!steer || !spin) continue;
@@ -346,9 +387,7 @@ function bakeForTraffic(root) {
     spin.traverse((o) => { if (o.isMesh) list.push(o); });
     steer.traverse((o) => { if (o.isMesh) all.push(o); });
     if (!list.length) continue;
-    const g = bakeGeometry(list, spin);
     for (const o of all) o.removeFromParent();
-    add(spin, g, 'eo-wheel', false);
   }
   const rest = [], glass = [];
   let glassMat = null;
@@ -362,8 +401,6 @@ function bakeForTraffic(root) {
     }
     rest.push(o);
   }
-  const interior = rest.filter((o) => o.material.name === 'VehicleInterior');
-  for (const o of interior) { const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); mirrorX(g); o.geometry = g; }
   if (rest.length) { const g = bakeGeometry(rest, root); for (const o of rest) o.removeFromParent(); add(root, g, 'eo-rest', true); }
   if (glass.length > 1) {
     const g = mergeVertices(mergeGeometries(glass.map((o) => o.geometry)));
@@ -390,5 +427,5 @@ export async function spawnEoTraffic(id, k = 0) {
       o.material = paints.get(key);
     });
   }
-  return { root, wheels: wheelsOf(root) };
+  return { root, wheels: wheelsOf(root), seat: tpl.root.userData.seat, wheelSizes: tpl.root.userData.wheelSizes };
 }

@@ -17,9 +17,10 @@ const cam = new THREE.PerspectiveCamera(36, innerWidth / innerHeight, 0.1, 300);
 const wheelsOf = (spec, root) => { const mat = C.createCarWheelMaterial({ wheelRadius: spec.wheelRadius }); for (const s of [-1, 1]) for (const z of [-1, 1]) { const w = new THREE.Mesh(C.buildSteerableWheelGeo(spec, s), mat); w.position.set(s * spec.wheelX, spec.wheelRadius, z * spec.wheelZ); root.add(w); } };
 const PAINT = [0xe6eaef, 0x1d3b6c, 0x741d22, 0xf2b705, 0x2d5a42, 0x9aa2ac, 0x285086, 0xf4f5f6, 0x363b42];
 const items = [];
-if (q.get('set') === 'eo') { const E = await import(J + 'eo-cars.js'); for (const id of Object.keys(E.EO_TRAFFIC)) items.push(async (i, m) => { const c = await E.spawnEoTraffic(id, i); m(c.root); if (c.seat) seat(c.root, c.seat, i); return id; }); }
-else if (q.get('set') === 'sky') { const S = await import(J + 'skyline-cars.js'); for (const d of S.SKYLINE_CARS) items.push(async (i, m) => { const c = await S.buildSkylineCar(d.id); m(c.root); return d.id; }); }
-else if (q.get('set') === 'eop') { const E = await import(J + 'eo-cars.js'); for (const d of E.EO_CARS) items.push(async (i, m) => { const c = await E.loadEoCar(d); m(c.root); return d.id; }); }
+if (q.get('set') === 'eo') { const E = await import(J + 'eo-cars.js'); for (const id of Object.keys(E.EO_TRAFFIC)) items.push(async (i, m) => { const c = await E.spawnEoTraffic(id, i); m(c.root);
+  if (c.wheelSizes) for (const w of Object.values(c.wheelSizes)) { const o = new THREE.Mesh(C.buildSteerableWheelGeo(C.BODY_SPECS.sedan, w.side), C.createCarWheelMaterial({ style: C.carStyleCode({ wheel: i % 4 }) })); o.scale.setScalar(w.r / 0.35); o.position.set(w.x, w.y, w.z); c.root.add(o); } if (c.seat) seat(c.root, c.seat, i); return id; }); }
+else if (q.get('set') === 'sky') { const S = await import(J + 'skyline-cars.js'); for (const d of S.SKYLINE_CARS) items.push(async (i, m) => { const c = await S.buildSkylineCar(d.id); m(c.root); const O = await import(J + 'occupants.js'), t = O.furnish(c.root, { glassName: /glass/i, cabin: !!q.get('fit'), opacity: 0.4, floor: 0.25 }); if (t) seat(c.root, t, i); return d.id; }); }
+else if (q.get('set') === 'eop') { const E = await import(J + 'eo-cars.js'); for (const d of E.EO_CARS) items.push(async (i, m) => { const c = await E.loadEoCar(d); m(c.root); if (c.root.userData.seat) seat(c.root, c.root.userData.seat, i); return d.id; }); }
 else if (q.get('set') === 'own') {
   const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js'), O = await import(J + 'occupants.js'), P = await import(J + 'rcc-police.js'), R = await import(J + 'rcc-cars.js');
   items.push(async (i, m) => { const c = P.buildPoliceCruiser(); c.root.add(K.makeCabin('sedan', [5, 9])); c.root.userData.setWindows(true); m(c.root); return 'police'; });

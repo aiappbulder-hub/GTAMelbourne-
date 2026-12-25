@@ -5,6 +5,7 @@
 import * as THREE from 'three/webgpu';
 import { attribute } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { fitCabin, makeFigure, seatIn, shapeFromGlass } from './car-cabins.js';
 
 const LOOKS = [ // driver, front passenger
   { skin: 0xe0a67e, hair: 0x2a180c, top: 0x3f86d0 },
@@ -64,20 +65,48 @@ export function makeOccupants(n = 2) {
   return mesh;
 }
 
-/** Puts `n` people into a car body and clears its glass. Returns the mesh: hide it when they get out */
-export function addOccupants(body, n = 2) {
+/** The Blender cars (models/custom/*.json) are bare shells: seen through their glass they were hollow. A cabin fitted to the glass
+ *  (js/car-cabins.js) goes in, and their glass becomes a light tint. Returns the seat (the driver's head), or null for a car with no glass */
+export function furnish(body, { glassName = /^glass$/i, cabin = true, opacity = 0.34, tint = 0x1a2632, floor = 0.34 } = {}) {
   body.updateMatrixWorld(true);
-  const box = new THREE.Box3().setFromObject(body), panes = new THREE.Box3();
+  const inv = body.matrixWorld.clone().invert(), list = [], m = new THREE.Matrix4();
   let glass = null;
   body.traverse((o) => {
-    if (!o.isMesh || !/^glass$/i.test(o.material?.name || '')) return;
-    panes.expandByObject(o);
-    if (!glass) { glass = o.material.clone(); glass.color.setHex(0xa9c4d6); glass.opacity = 0.2; glass.transparent = true; glass.depthWrite = false; }
-    o.material = glass;
+    if (!o.isMesh || !glassName.test(o.material?.name || '')) return;
+    list.push(o.geometry.clone().applyMatrix4(m.multiplyMatrices(inv, o.matrixWorld)));
+    if (!glass) { glass = o.material.clone(); glass.color.setHex(tint); glass.opacity = opacity; glass.transparent = true; glass.depthWrite = false; glass.roughness = 0.08; }
+    o.material = glass; o.castShadow = false;
   });
-  const people = makeOccupants(n);
-  // under the roof lining, and a little ahead of the middle of the glass (the front seats)
-  people.position.set(0, box.max.y - 0.24, panes.isEmpty() ? -0.25 : (panes.min.z + panes.max.z) / 2 + 0.24);
+  const shape = shapeFromGlass(list, { floor });
+  if (!shape) return null;
+  if (!cabin) return seatIn(shape);
+  const { mesh, seat } = fitCabin(shape);
+  body.add(mesh);
+  return seat;
+}
+
+/** One of the player's cars, furnished: a cabin if the model has none, glass to see through and a driver in root.userData.atWheel, shown
+ *  while the car is driven (js/gameplay.js) */
+export function furnishPlayerCar(root, model) {
+  const u = model.userData;
+  if (u.driver || u.ride) return; // (an open car or a bike: the player's own figure sits in it)
+  const sky = /^SkylineCar_/.test(model.name);
+  const seat = u.seat || (sky ? furnish(model, { glassName: /^Skyline_glass$/, cabin: false, opacity: 0.45, tint: 0x0b1116 }) : furnish(model));
+  if (!seat || !(seat.y > 0.6)) return;
+  const me = makeFigure(4);
+  me.position.set(seat.x, seat.y, seat.z); me.visible = false;
+  model.add(me); root.userData.atWheel = me;
+}
+
+/** Puts `n` people and a cabin into a car body. Returns the people: hide them when they get out */
+export function addOccupants(body, n = 2) {
+  const box = new THREE.Box3().setFromObject(body), seat = furnish(body), people = new THREE.Group();
+  people.name = 'Occupants';
+  for (let i = 0; i < n; i++) {
+    const p = makeFigure(3 + i * 5, i === 0);
+    if (seat) p.position.set(i ? -seat.x : seat.x, seat.y, seat.z); else p.position.set(i ? SIDE : -SIDE, box.max.y - 0.24, 0);
+    people.add(p);
+  }
   body.add(people);
   return people;
 }

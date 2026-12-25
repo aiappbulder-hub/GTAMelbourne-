@@ -7,6 +7,7 @@
 //    driver a touch different. They pull out to pass a slower car ahead and tuck in behind one they can't.
 //  - HUD: lap, position, time. Places pay: 1st $5,000, 2nd $2,500, 3rd $1,000. Leaving the car or the circuit ends it.
 import * as THREE from 'three/webgpu';
+import { addOccupants } from './occupants.js';
 import { terrainHeight } from './terrain.js';
 import { CIRCUIT } from './albert-park-circuit.js';
 import { circuitPoint, trackHeight } from './race-track.js';
@@ -100,6 +101,7 @@ export function createRace({ scene, controllerManager, missionSystem, teleportTo
       o.castShadow = true;
       if (o.material && o.material.name === 'Body') { o.material = o.material.clone(); o.material.color.setHex(def.color); }
     });
+    addOccupants(body, 1);
     root.add(body);
     const wheels = ['wheel-front-left', 'wheel-front-right', 'wheel-back-left', 'wheel-back-right'].map((n) => body.getObjectByName(n)).filter(Boolean);
     root.visible = false;

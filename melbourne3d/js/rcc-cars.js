@@ -381,7 +381,7 @@ export function buildRccTrafficGeometry(type, axleZ, wheelRadius) {
     }
   }
   const trim = [crease(black, 0.9), box(1.24, 0.16, zf - zr + 0.4, 0, fBt(0) + 0.1, 0)];
-  for (const sx of [-1, 1]) trim.push(box(0.1, 0.06, 0.15, sx * (fWd(gr.z1) + 0.06), fBl(gr.z1) + 0.07, gr.z1, 0, sx * 0.2, 0)); // mirrors
+  for (const sx of [-1, 1]) trim.push(box(0.17, 0.025, 0.05, sx * (fWd(gr.z1) - 0.02), fBl(gr.z1) + 0.05, gr.z1 - 0.02), box(0.1, 0.09, 0.15, sx * (fWd(gr.z1) + 0.06), fBl(gr.z1) + 0.07, gr.z1, 0, sx * 0.2, 0)); // mirrors
   const mk = (g, id) => {
     const o = plain(g), n = o.attributes.position.count;
     o.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(n * 2), 2));

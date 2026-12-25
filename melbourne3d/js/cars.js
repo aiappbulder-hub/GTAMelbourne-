@@ -1063,7 +1063,7 @@ function buildCarGeometry(spec, includeWheels = true) {
     }
   }
   if (spec.rails) parts.push(...buildRoofRails(spec));
-  if (spec.bedCover) parts.push(...buildBedCover(spec));
+  if (spec.bedCover && !spec.rcc) parts.push(...buildBedCover(spec));
   if (spec.sign) parts.push(...buildTaxiSign(spec));
   return mergeGeometries(parts);
 }
@@ -1523,6 +1523,8 @@ function createLoftedCarMaterial(spec, fixedColorHex = null) {
 
   // Shared glasshouse polygon evaluation (used by colorNode, roughnessNode & metalnessNode on CAR_PARTS.WINDOW only)
   const evalWindowGlass = () => {
+    // (Red Clay Chase's shapes: the panes are their own triangles, the pillars and roof are body)
+    if (spec.rcc) { const fore = step((cab.cowl + cab.deck) / 2, p.z); return { glass: one, frontGlass: fore, rearGlass: one.sub(fore), seal: float(0.0) }; }
     const side = polygonEdge(p.z, p.y, sideGlassPlanes, 0.065, fwZ, fwY);
     let dSideG = side.d;
     let wSideG = side.w;

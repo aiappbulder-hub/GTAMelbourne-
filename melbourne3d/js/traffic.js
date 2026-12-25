@@ -2012,6 +2012,18 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
     }
   }
 
+  // The same for a car with its own axles (js/eo-cars.js), or one kicked or blown into the air: there the wheels go with the body
+  const wheelM = new THREE.Matrix4(), bodyM = new THREE.Matrix4(), wheelE = new THREE.Euler(0, 0, 0, 'YXZ'), wheelQ = new THREE.Quaternion(), wheelP = new THREE.Vector3(), wheelS = new THREE.Vector3(), WHEEL_IDS = [['FL', 0, 1], ['RL', 1, 1], ['FR', 0, -1], ['RR', 1, -1]];
+  function wheelsOnBody(c, i, own, spec, rotY, flung) {
+    bodyM.compose(wheelP.set(c.x, c.gy, c.z), wheelQ.setFromEuler(wheelE.set((flung ? c.pitch : 0) + c.slope, rotY, flung ? c.roll + (c.tumble || 0) : 0)), wheelS.set(1, 1, 1));
+    for (const [id, w, side] of WHEEL_IDS) {
+      const o = own ? own[id] : null, r = o ? o.r : spec.wheelRadius;
+      wheelQ.setFromEuler(wheelE.set(c.wheelSpin + w * 0.55, w ? 0 : c.steer || 0, 0));
+      wheelM.compose(o ? wheelP.set(o.x, o.y, o.z) : wheelP.set(side * spec.wheelX, r, w ? -spec.wheelZ : spec.wheelZ), wheelQ, wheelS.setScalar(r / 0.35));
+      (side > 0 ? carWheelRightInst : carWheelLeftInst).setMatrixAt(i * 2 + w, wheelM.premultiply(bodyM));
+    }
+  }
+
   // Lamp state for the car & bus materials: brake lights while slowing down or standing, the turn signal on the side
   // v is heading for (left = +x)
   function writeLampState(v, array, o) {
@@ -2158,14 +2170,16 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
       }
     }
 
-    if (near && !glb) {
+    if (near && (!glb || c.sp?.wheelSizes)) {
       const wi = wheelCars * 2;
       const ws = carWheelStyles.array;
       if (ws[wi] !== c.style || ws[wi + 1] !== c.style) {
         ws[wi] = ws[wi + 1] = c.style;
         dirtyWheelStyles = true;
       }
-      placeWheels(c, wheelCars++, rotY, c.roll + (c.tumble || 0), spec.wheelRadius, spec.wheelX, spec.wheelZ, carWheelLeftInst, carWheelRightInst);
+      const own = glb && c.sp?.wheelSizes, flung = Math.abs(c.tumble || 0) > 0.05 || (c.air || 0) > 0.05;
+      if (own || flung) wheelsOnBody(c, wheelCars++, own, spec, rotY, flung);
+      else placeWheels(c, wheelCars++, rotY, c.roll, spec.wheelRadius, spec.wheelX, spec.wheelZ, carWheelLeftInst, carWheelRightInst);
     }
   }
 
