@@ -21,7 +21,7 @@ export const CONFIG = {
 };
 // Kirra once; the other two are other bodies in the same uniform (js/ranger.js dresses any '#ranger' body)
 const RANGERS = [STORY_CAST.Kirra, 'Male_Adult_05#ranger', 'Male_Adult_14#ranger'];
-const HINT_KEY = 'gm-roll-hint';
+const HINT_KEY = 'gm-roll-hint', BEST_KEY = 'gm-roo-best';
 const LINES = {
   start: 'Kirra: Tell me you did not eat the roll. You ate the roll.',
   rangers: 'Kirra: Ranger here. Nobody panic. Especially not the four metre one.',
@@ -80,7 +80,7 @@ export function createKangarooPlayer({ scene, controllerManager: cm, cameraSyste
   let speed = 0, vy = 0, air = 0, darts = 0, kickAt = -9, fireAt = 0, rang = false, hintT = 0, subT = 0, last = { x: 0, z: 0 };
   let roll = null, rollT = 0, done = false, checkT = 0;
   const flying = [], rangers = [], tumbling = [];
-  let kicks = 0;
+  let kicks = 0, score = 0; // (score: cars kicked this go)
   /** A kicked car goes up, rolls once over and lands on its wheels (traffic.js draws `air` and `tumble`) */
   function stepCars(dt) {
     for (let i = tumbling.length - 1; i >= 0; i--) {
@@ -111,7 +111,9 @@ export function createKangarooPlayer({ scene, controllerManager: cm, cameraSyste
   function makeUi() {
     const css = document.createElement('style');
     css.textContent = `.roo-ui{position:fixed;z-index:45;font:800 14px Inter,sans-serif;color:#fff;pointer-events:none}
-.roo-darts{left:50%;top:78px;transform:translateX(-50%);background:rgba(10,12,16,.7);padding:5px 12px;border-radius:999px;letter-spacing:.08em}
+.roo-over{position:fixed;inset:0;z-index:66;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:rgba(8,14,22,.66);color:#fff;font:600 16px/1.3 Inter,system-ui,sans-serif;text-align:center}.roo-over[hidden]{display:none}.roo-over b{font-size:26px}
+.roo-over button{width:min(320px,84vw);min-height:52px;border:0;border-radius:14px;background:#ffcf4a;color:#1b1300;font:700 18px Inter,system-ui,sans-serif;cursor:pointer}.roo-over button+button{background:rgba(255,255,255,.18);color:#fff;min-height:44px;font-size:15px}
+.roo-darts{white-space:nowrap;left:50%;top:78px;transform:translateX(-50%);background:rgba(10,12,16,.7);padding:5px 12px;border-radius:999px;letter-spacing:.08em}
 .roo-sub{left:50%;bottom:22px;transform:translateX(-50%);width:max-content;max-width:min(560px,52vw);text-align:center;text-shadow:0 1px 3px #000,0 0 8px #000}
 .roo-btn{pointer-events:auto;border:2px solid rgba(255,255,255,.7);background:rgba(10,12,16,.65);touch-action:none;cursor:pointer}
 .roo-back{right:14px;top:118px;white-space:nowrap;padding:8px 14px;border-radius:999px}
@@ -169,16 +171,35 @@ body.touch-enabled .roo-kick{display:block}
     if (puffT <= 0) built.puff.visible = false;
   }
 
-  const eligible = () => !!missionSystem && (kidsMode() || missionSystem.openState(missionSystem.missions.findIndex((m) => m.id === 'Z1')) === 'done');
+  const eligible = () => !!missionSystem && (missionSystem.openState(missionSystem.missions.findIndex((m) => m.id === 'Z1')) === 'done');
   /** What the game's prompt shows (gameplay.js), or null */
   function offer() {
     if (active || !done || !roll?.visible || cm.activeMode !== 'person' || missionSystem.onJob || missionSystem.busy || wanted?.stars > 0) return null;
     const p = person().position;
     return Math.hypot(p.x - CONFIG.roll.x, p.z - CONFIG.roll.z) < CONFIG.reach ? { label: 'Eat Kev\'s bread roll', run: eat } : null;
   }
-  function eat() {
-    if (!offer()) return false;
-    build();
+  const eat = () => !!offer() && begin();
+  const hud = () => { ui.darts.textContent = `CARS ${score} · DARTS ${darts} / ${CONFIG.darts}`; };
+  let over = null;
+  /** The end of a go: how many cars, the best so far, and again */
+  function showOver() {
+    let best = 0;
+    try { best = Math.max(score, +localStorage.getItem(BEST_KEY) || 0); localStorage.setItem(BEST_KEY, String(best)); } catch { /* storage unavailable */ }
+    if (!over) {
+      over = document.createElement('div'); over.className = 'roo-over'; over.innerHTML = '<b></b><span></span>';
+      const go = document.createElement('button'), no = document.createElement('button');
+      go.type = no.type = 'button'; go.textContent = 'Go again'; no.textContent = 'Be a person';
+      go.addEventListener('click', () => { over.hidden = true; begin(); }); no.addEventListener('click', () => { over.hidden = true; });
+      over.append(go, no); document.body.append(over);
+    }
+    over.children[0].textContent = `You kicked ${score} car${score === 1 ? '' : 's'}!`;
+    over.children[1].textContent = score && score >= best ? 'Your best yet' : `Your best: ${best}`;
+    over.hidden = false;
+  }
+  /** Turn into the kangaroo here and now (the roll, the Jobs list, a ?kangaroo link). False if this is no time for it */
+  function begin() {
+    if (active || cm.activeMode !== 'person' || missionSystem?.onJob || missionSystem?.busy) return false;
+    build(); score = 0; if (over) over.hidden = true;
     if (!ui) makeUi();
     const p = person(), roo = built.roo;
     localStorage.setItem(HINT_KEY, '1');
@@ -192,9 +213,9 @@ body.touch-enabled .roo-kick{display:block}
     roo.group.scale.setScalar(CONFIG.scale * 0.25);
     if (p.mesh) p.mesh.visible = false;
     ui.back.hidden = ui.kick.hidden = ui.darts.hidden = false;
-    ui.darts.textContent = `DARTS 0 / ${CONFIG.darts}`;
+    hud();
     document.body.classList.add('roo-on');
-    roll.visible = false;
+    if (roll) roll.visible = false;
     poof(); say(LINES.start);
     return true;
   }
@@ -216,6 +237,7 @@ body.touch-enabled .roo-kick{display:block}
     ui.back.hidden = ui.kick.hidden = ui.darts.hidden = true;
     document.body.classList.remove('roo-on');
     say(why === 'sleep' ? LINES.wake : why === 'back' ? LINES.back : '', 6);
+    if (why === 'sleep' || why === 'back' && score) showOver();
   }
 
   // --- moving (controllers.js calls this in place of updatePerson) --------------------------------------------------------
@@ -286,11 +308,11 @@ body.touch-enabled .roo-kick{display:block}
       }
     }
     for (const r of rangers) { const q = r.car.position; if (inFront(q.x, q.z, CONFIG.kickReach + 2)) r.car.box()?.knock(fx * 12, fz * 12, 3); }
-    for (const q of trafficSystem.peds) if (q.placed && !q.dead && !q.actor && inFront(q.x, q.z, CONFIG.kickReach)) trafficSystem.killPed(q, P.x, P.z);
+    if (!kidsMode()) for (const q of trafficSystem.peds) if (q.placed && !q.dead && !q.actor && inFront(q.x, q.z, CONFIG.kickReach)) trafficSystem.killPed(q, P.x, P.z);
     knockdown?.kick(P.x + fx * 3, P.z + fz * 3, 4, fx * 14, fz * 14);
     trafficSystem.scarePeds?.(P.x, P.z, 24);
     thump();
-    if (cars) cameraSystem.shake?.(0.5);
+    if (cars) { cameraSystem.shake?.(0.5); score += cars; hud(); }
     return cars;
   }
   function thump() {
@@ -376,7 +398,7 @@ body.touch-enabled .roo-kick{display:block}
     stuck.scale.setScalar(0.62 / CONFIG.scale); stuck.position.set(x, y, z - 0.06);
     stuck.rotation.set(x && bone.startsWith('thigh') ? 0 : 1.1, bone.startsWith('thigh') ? -Math.sign(x) * 1.57 : 0, 0);
     b.add(stuck); built.stuck.push(stuck);
-    ui.darts.textContent = `DARTS ${darts} / ${CONFIG.darts}`;
+    hud();
     cameraSystem.shake?.(0.3);
     if (darts >= CONFIG.darts) { phase = 'woozy'; phaseT = 0; built.roo.setState('stunned', { restart: true }); say(LINES.woozy); }
     else say(LINES.hit[darts - 1], 4);
@@ -463,7 +485,7 @@ body.touch-enabled .roo-kick{display:block}
   }
 
   return {
-    update, applyCamera, offer, eat, end, kick, dartHit, blocked: (x, z, y = groundAt(x, z)) => blocked(x, z, y), wet,
+    update, applyCamera, offer, eat, begin, get score() { return score; }, get overShown() { return !!over && !over.hidden; }, end, kick, dartHit, blocked: (x, z, y = groundAt(x, z)) => blocked(x, z, y), wet,
     get active() { return active; }, get phase() { return phase; }, get darts() { return darts; }, get speed() { return speed; }, get air() { return air; }, get kicks() { return kicks; }, get stuck() { return built?.stuck.length || 0; },
     get kangaroo() { return built?.roo || null; }, get roll() { return roll; }, get rangers() { return rangers; }, get flying() { return flying; }
   };

@@ -3,11 +3,12 @@
 //   - Little G and Brayden make no sound, they don't ring, and their jobs don't start (js/voice-manager.js, little-g-calls.js, missions.js)
 //   - no line with swearing in it is said by anyone, and swear words never reach the screen (the text is changed before it is drawn)
 //   - the laneway people and their dealer aren't there (js/main.js)
-//   - a start card goes straight to the kangaroos
+//   - a start card goes straight to the kangaroos; a link ending ?kangaroo skips even that and starts as the kangaroo
 import { settings } from './settings.js';
 
 try {
   const q = new URLSearchParams(location.search);
+  if (q.has('kangaroo') && !q.has('kids')) settings.set('kidsMode', true);
   if (q.has('kids')) settings.set('kidsMode', q.get('kids') !== '0');
 } catch { /* no url */ }
 
@@ -56,8 +57,8 @@ export function createKidsMode(go) {
   const card = document.createElement('div'); card.className = 'kids-card'; card.hidden = true;
   const h = document.createElement('h2'); h.textContent = 'Kangaroo time!'; card.append(h);
   const btn = (text, run, plain) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; if (plain) b.className = 'plain'; b.addEventListener('click', () => { card.hidden = true; run?.(); }); card.append(b); return b; };
-  btn('Chase Big Kev the kangaroo', go.mission).dataset.kids = 'mission';
   btn('Be a giant kangaroo', go.kangaroo).dataset.kids = 'kangaroo';
+  btn('Chase Big Kev (a long mission)', go.mission, true).dataset.kids = 'mission';
   btn('Just drive around', null, true).dataset.kids = 'drive';
   const p = document.createElement('p'); p.textContent = 'Kids mode is on: no swearing.'; card.append(p);
   document.body.append(card);
