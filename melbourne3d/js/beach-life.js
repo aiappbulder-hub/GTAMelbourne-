@@ -47,7 +47,8 @@ export function createBeachLife({ scene, cm, trafficSystem, gameplay, night, get
   const NC = cols.length, NR = ROWS.length, pos = [], sh = [], idx = [];
   cols.forEach((s, c) => { const f = frame(s), g0 = top(f.x, f.z); ROWS.forEach((d, r) => {
     const back = d < 0 && r < 2 ? d - 1.6 * hash(c, 3) : d, q = P(s, back), lump = d > 3 && d < 38 ? (hash(c, r) - 0.5) * 0.13 : 0;
-    const y = d <= 0 ? top(q.x, q.z) + (r === 0 ? -0.06 : 0.035) : profile(d) + (g0 - 0.22) * (1 - ss(0, 6, d)) + lump;
+    const step = (e) => { const k = P(s, back - e); return top(k.x, k.z); }; // (over the kerb, not into it)
+    const y = d <= 0 ? (r === 0 ? top(q.x, q.z) - 0.06 : Math.max(top(q.x, q.z), step(1.1), step(2.2)) + 0.035) : profile(d) + (g0 - 0.22) * (1 - ss(0, 6, d)) + lump;
     pos.push(q.x, y, q.z); sh.push((d - EDGE) * f.w, s);
     if (c && r) { const a = (c - 1) * NR + r - 1, b = a + 1, e = c * NR + r - 1, h = e + 1; idx.push(a, e, b, b, e, h); }
   }); });
@@ -90,9 +91,9 @@ export function createBeachLife({ scene, cm, trafficSystem, gameplay, night, get
   const reachUp = sin(time.mul(0.62).add(shore.y.mul(0.05))).mul(1.1).add(sin(shore.y.mul(0.21).add(time.mul(0.17))).mul(0.45)).sub(1.5);
   const sandMat = new THREE.MeshStandardNodeMaterial({ roughness: 0.95 });
   {
-    const n = texture(noiseTex, XZ.div(2.6)), big = texture(noiseTex, XZ.div(31)).g;
+    const n = texture(noiseTex, XZ.div(3.4)), big = texture(noiseTex, XZ.div(31)).g, mid2 = texture(noiseTex, XZ.div(11)).g;
     const wet = smoothstep(-6.2, -3.2, shore.x.add(big.mul(2.4)).sub(0.8)), weed = smoothstep(0.62, 0.74, n.g).mul(smoothstep(1.1, 0, shore.x.add(7.2).add(big.mul(3)).abs())).mul(0.55);
-    const dry = mix(color(0xcdb389), color(0xe3cda3), big).mul(n.r.mul(0.2).add(0.86)).mul(smoothstep(0.35, 0.6, n.g).mul(0.1).add(0.92));
+    const dry = mix(color(0xbf9f6c), color(0xdcbf8c), smoothstep(0.3, 0.7, big.add(mid2).mul(0.5))).mul(n.r.mul(0.28).add(0.8)).mul(smoothstep(0.38, 0.56, n.g).mul(0.24).add(0.82));
     sandMat.colorNode = mix(mix(dry, color(0x8f7650), wet), color(0x4a3f28), weed);
     sandMat.roughnessNode = mix(float(0.97), float(0.38), wet);
   }
@@ -195,10 +196,10 @@ export function createBeachLife({ scene, cm, trafficSystem, gameplay, night, get
     const esky = (s, d, hex) => { const q = P(s, d), m = spot(q.x, ground(q.x, q.z), q.z, s * 2.1); put(m, bx(0.52, 0.3, 0.32), hex, 0, 0.16, 0); put(m, bx(0.55, 0.07, 0.35), 0xf4f2ec, 0, 0.345, 0); put(m, bx(0.03, 0.03, 0.38), 0xd8d6d0, 0.2, 0.42, 0); put(m, bx(0.03, 0.03, 0.38), 0xd8d6d0, -0.2, 0.42, 0); shadows.push([q.x, m.elements[13], q.z, 0.75, 0.55, 0, 0.4]); };
     const bag = (s, d, hex) => { const q = P(s, d), m = spot(q.x, ground(q.x, q.z), q.z, s); put(m, cyl(0.2, 0.16, 0.3, 7).scale(1.2, 1, 0.7), hex, 0, 0.15, 0); put(m, new THREE.TorusGeometry(0.11, 0.012, 4, 8, Math.PI), hex, 0, 0.3, 0); for (const x of [0, 0.12]) put(m, bx(0.09, 0.02, 0.25), 0x1c2024, 0.45 + x, 0.012, 0.1 + x, 0, 0.3); };
     const chair = (s, d, yaw, hex) => { const q = P(s, d), m = spot(q.x, ground(q.x, q.z), q.z, yaw); put(m, bx(0.52, 0.03, 0.46), hex, 0, 0.27, 0.05, -0.12); put(m, bx(0.52, 0.62, 0.03), hex, 0, 0.55, -0.32, -0.42); for (const x of [-0.29, 0.29]) { put(m, bx(0.05, 0.03, 0.5), 0xe8e6e0, x, 0.47, 0.02); for (const [z, r] of [[-0.15, 0.4], [0.2, -0.35]]) put(m, bx(0.025, 0.5, 0.025), 0xc8ccd0, x, 0.23, z, r); } shadows.push([q.x, m.elements[13], q.z, 0.9, 0.9, yaw, 0.35]); };
-    const groups = small ? 9 : 13; let made = 0;
+    const groups = small ? 12 : 16; let made = 0;
     for (let k = 0; k < 400 && made < groups; k++) {
-      const s = 24 + hash(k, 1) * (LEN - 48), d = 7 + hash(k, 2) * 24, pair = hash(k, 4) < 0.62;
-      if (!free(s, d, 8.5) || !free(s + 1.4, d, 5)) continue;
+      const s = mid + (hash(k, 1) - 0.5) * 142, d = 7 + hash(k, 2) * 24, pair = hash(k, 4) < 0.62;
+      if (!free(s, d, 6.8) || !free(s + 1.4, d, 5)) continue;
       taken.push([s, d]); const yaw = seaYaw(s) + (hash(k, 5) - 0.5) * 0.5, n = made++;
       for (let j = 0; j < (pair ? 2 : 1); j++) {
         const a = person(s + j * 1.45, d + (hash(k, 6 + j) - 0.5) * 0.7, { pose: LIE[(n * 3 + j * 5) % LIE.length], yaw: 0 }), flip = a.pose === 'front' || a.pose === 'read';
@@ -393,12 +394,11 @@ export function createBeachLife({ scene, cm, trafficSystem, gameplay, night, get
             reach(r, 0, hx, hy + 0.05, hz); reach(r, 1, hx, hy - 0.05, hz);
             kit.setMatrixAt(0, out.compose(VP.set(hx, hy + 0.08, hz), QW.setFromEuler(EU.set(-0.25 - 0.7 * k, a.yaw, (0.5 * (1 - k) - 1.5 * ss(0.3, 1, k)) * -1)), VS.setScalar(1))); kit.count = 1; kit.instanceMatrix.needsUpdate = true;
           } else if (seen && a === game.bowler && game.arm > 0) reach(r, 1, a.x + Math.sin(a.yaw) * (0.5 * game.arm - 0.2), y + 0.8 + Math.sin(game.arm * Math.PI * 0.75) * 1.3, a.z + Math.cos(a.yaw) * (0.5 * game.arm - 0.2));
-          else if (seen && a.eat) reach(r, 1, a.x, y + 1.2, a.z);
         }
         if (!seen) continue;
         crowd.add(r, far);
         if (a.hat && far < 70) hats.setMatrixAt(nh++, headMatrix(r, out));
-        if (y > WL - 0.05) { const fl = down ? 1 - a.up : 0, long = fl > 0 && ['back', 'front', 'read', 'knee', 'prop'].includes(a.pose), o = long ? (a.pose === 'front' || a.pose === 'read' ? 0 : 0) : 0; blobs.setMatrixAt(nb++, out.compose(VP.set(a.x + Math.sin(a.yaw) * o, y + 0.05, a.z + Math.cos(a.yaw) * o), QW.setFromEuler(EU.set(0.1 * Math.cos(a.yaw - seaYaw(a.s)), a.yaw, 0.1 * Math.sin(a.yaw - seaYaw(a.s)))), VS.set(long ? 1.05 : 0.85, 1, long ? 2.2 : 0.85))); }
+        if (y > WL - 0.05) { const long = down && !['sit', 'chair'].includes(a.pose); blobs.setMatrixAt(nb++, out.compose(VP.set(a.x, y + 0.05, a.z), QW.setFromEuler(EU.set(0.1 * Math.cos(a.yaw - seaYaw(a.s)), a.yaw, 0.1 * Math.sin(a.yaw - seaYaw(a.s)))), VS.set(long ? 1.05 : 0.85, 1, long ? 2.2 : 0.85))); }
       }
       crowd.end();
       hats.count = nh; hats.instanceMatrix.needsUpdate = true;

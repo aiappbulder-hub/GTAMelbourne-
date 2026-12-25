@@ -582,6 +582,10 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
   - The park itself is open grass right up to the kerb: no paved walks and no lamp posts. Lakes inside park blocks are
     cut out of the lawn.
   - Hot Lap is one clockwise lap of it, with five checkpoints.
+- **St Kilda beach** (`js/beach-life.js`, people in `js/beach-people.js`): the sand south of the pier, sloping down into the bay with a wet edge and
+  small waves (always there, 2 draws); near it, about 50 adults in swimwear sunbathing, sitting, chatting, paddling, walking the water line and playing
+  beach cricket, towels and umbrellas, lifesavers with their tower and flags, an ice cream van, palms, and gulls after the chips. They run from trouble and
+  come back. The people are the street crowd's bodies with a swimwear material and lying/sitting poses. Test: `tools/melbourne/test-beach.cjs`.
 - **St Kilda** (`js/stkilda.js`): the job "Short Black" (after Westside Bikies).
   - Kaz and her fence, Mick, sit at the front table of the Short Black café on Acland Street's café strip. The
     café has parasols, cups and an A-frame board.
