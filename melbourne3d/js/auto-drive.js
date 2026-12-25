@@ -412,7 +412,7 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
     const slew = fast ? FAST.slew : 2.6;
     if (cross > 3.5) offWant = 0;
     // (no moving across into somebody alongside; and what is in front on the way over counts too)
-    if (!beside(c, offWant - off)) off += clamp(offWant - off, -slew * dt, slew * dt);
+    if (beside(c, offWant - off)) offWant = off; else off += clamp(offWant - off, -slew * dt, slew * dt);
     const near = Math.abs(off - offWant) > 0.8 ? ahead(off, 30) : null;
     const front = near && near.gap < here.gap && near.gap < 12 ? near : here;
 
@@ -462,11 +462,21 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
       stuck = 0;
       return;
     }
-    const blocked = here.gap < 6 || met < 8 || walkers < Infinity; // (somebody in the way: wait for them)
-    stuck = Math.abs(c.speed) < 1 && (want > 1.5 || waitT > 0 || walkers < Infinity) ? stuck + dt : bd > 14 ? stuck + dt * 2 : 0;
+    const blocked = front.gap < 6 || met < 8 || walkers < Infinity; // (somebody in the way: wait for them)
+    stuck = Math.abs(c.speed) < 1 && t > 2 ? stuck + dt : bd > 14 ? stuck + dt * 2 : 0;
     if (stuck > (blocked ? (walkers < Infinity ? 30 : fast ? 3 : 5) : 1.2)) {
       // (boxed in behind something that isn't moving: back off a few metres for the room to get round it)
-      if (blocked) passT = 0;
+      // and go back in on whichever side has the most road clear, holding to it
+      if (blocked && walkers === Infinity) {
+        let best = -1;
+        for (const o of [0, 3.2, -2.8, 4.5, -4.5, 6, -6]) {
+          let ok = true;
+          for (let i = 2; ok && i < 12; i += 2) { const q = spot(at + i, o); if (solidAt(q.x, q.z) || offRoad(q.x, q.z, 1.2)) ok = false; }
+          const gap = ok ? Math.min(60, ahead(o, 60).gap) - Math.abs(o) * 0.3 : -1;
+          if (gap > best) { best = gap; offWant = o; }
+        }
+        passT = 5; waitT = 0;
+      }
       if (bd < 14 && tries < 5) { tries++; gone = 0; stuck = 0; back = 0.8 + tries * 0.3; backSteer = Math.abs(a) < 0.15 ? (tries % 2 ? 0.6 : -0.6) : -Math.sign(a); }
       else hop(bd > 14 ? 0 : 10);
     }

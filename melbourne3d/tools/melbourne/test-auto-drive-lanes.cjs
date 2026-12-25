@@ -15,7 +15,7 @@ const ROUTES = {
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const p = await (await b.newContext({ viewport: { width: 320, height: 200 } })).newPage();
-  await p.addInitScript(() => { let s = 12345; Math.random = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; });
+  await p.addInitScript((seed) => { let s = seed; Math.random = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }, +(process.env.SEED || 12345));
   const errs = [];
   p.on('pageerror', (e) => errs.push(e.message.slice(0, 200)));
   await p.goto(`${BASE}?webgl&quality=potato&nogovern&nointro&nofilm&freeroam`, { timeout: 180000 });
@@ -94,7 +94,7 @@ const ROUTES = {
     while (!S.done && S.t < 600 && Date.now() - wall < 240000) S = await p.evaluate((S) => window.__run(1 / 30, 10, S), S);
     const end = await p.evaluate(() => { const c = __city.controllerManager.entities.car.position; return [c.x, c.z]; });
     S.short = Math.hypot(end[0] - to[0], end[1] - to[1]);
-    out[`${mode} ${name}`] = S;
+    out[`${mode} ${name}${out[`${mode} ${name}`] ? ' #' + Object.keys(out).length : ''}`] = S;
     console.log(`${mode.padEnd(4)} ${name.padEnd(9)} ${S.dist.toFixed(0).padStart(5)} m ${S.t.toFixed(0).padStart(4)} s ${(S.dist / S.t * 3.6).toFixed(1).padStart(5)} km/h  wheels on path ${(100 * S.wheelT / S.t).toFixed(1)}% (body ${(100 * S.cornerT / S.t).toFixed(1)}%)  solid ${S.bumps.solid.length} vehicle ${S.bumps.vehicle.length} person ${S.bumps.person.length} jumps ${S.jumps.length}  ${S.done ? 'arrived' : 'UNFINISHED'} ${S.short.toFixed(0)} m off${S.where.length ? '  e.g. ' + JSON.stringify(S.where.filter((_, i) => i % Math.ceil(S.where.length / 4) === 0)) : ''}`);
     if (process.env.VERBOSE) console.log('   ', JSON.stringify(S.bumps), 'jumps', JSON.stringify(S.jumps));
   }
