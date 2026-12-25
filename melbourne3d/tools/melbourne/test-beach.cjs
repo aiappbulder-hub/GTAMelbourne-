@@ -29,8 +29,12 @@ const URL_ = `http://localhost:${process.env.PORT || 8765}/melbourne3d/index.htm
     await p.waitForTimeout(500);
     const ran = await p.waitForFunction(() => { const L = __city.beach.life, m = L.people.filter((a) => a.st === 'run' && Math.hypot(a.x - a.hx, a.z - a.hz) > 5); return m.length > 12 && m.some((a) => a.pose); }, null, { timeout: 60000 }).then(() => true, () => false);
     ok(ran, 'they get up and run from a shot');
-    await p.evaluate(() => { const r = __city.renderer; r.render = () => {}; r.renderAsync = async () => {}; window.__fixedDt = 0.1; });
-    ok(await p.waitForFunction(() => __city.beach.life.people.every((a) => a.st === 'home' && (!a.pose || a.up === 0)), null, { timeout: 60000 }).then(() => true, () => false), 'and settle down again afterwards');
+    const back = await p.evaluate(() => { // (stepped here, not drawn: they walk back at 1.45 m/s)
+      const B = __city.beach, cam = __city.cameraSystem.camera.position, busy = () => B.life.people.filter((a) => a.st !== 'home' || (a.pose && a.up > 0)); let t = 0;
+      while (busy().length && t < 90) { B.update(0.1, cam); t += 0.1; }
+      return { t: Math.round(t), left: busy().map((a) => `${a.i} ${a.st} ${a.up}`) };
+    });
+    ok(!back.left.length, `and are settled again ${back.t} s later ${back.left.slice(0, 4).join(', ')}`);
     await p.evaluate(() => __city.teleportTo(13, 264, 0));
     ok(await p.waitForFunction(() => !__city.beach.life.group.visible, null, { timeout: 30000 }).then(() => true, () => false), 'hidden again from the city');
     ok(!errs.length, `no page errors ${errs.slice(0, 2).join(' | ')}`);
