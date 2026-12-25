@@ -378,7 +378,7 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
     for (let i = Math.max(0, at - 3); i < Math.min(path.length, at + 8); i++) { const d = Math.hypot(path[i].x - c.position.x, path[i].z - c.position.z); if (d < bd) { bd = d; bi = i; } }
     at = bi;
     if (at > reached) { reached = at; idle = 0; } else idle += dt;
-    if (idle > (fast ? 25 : 45)) { idle = 0; hop(10); return; }
+    if (idle > (fast ? 40 : 60)) { idle = 0; hop(10); return; }
     const q0 = path[at], cross = Math.abs(-(c.position.x - q0.x) * Math.cos(q0.h) + (c.position.z - q0.z) * Math.sin(q0.h) - off);
     if (fast && !plainDrive()) { stepOnIt(false); return; }
     cm.autoBoost = fast ? FAST.boost : 1;
@@ -462,11 +462,11 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
       stuck = 0;
       return;
     }
-    const held = here.gap < 6 || met < 8 || walkers < Infinity; // (somebody in the way: wait for them)
+    const blocked = here.gap < 6 || met < 8 || walkers < Infinity; // (somebody in the way: wait for them)
     stuck = Math.abs(c.speed) < 1 && (want > 1.5 || waitT > 0 || walkers < Infinity) ? stuck + dt : bd > 14 ? stuck + dt * 2 : 0;
-    if (stuck > (held ? (walkers < Infinity ? 30 : fast ? 3 : 5) : 1.2)) {
+    if (stuck > (blocked ? (walkers < Infinity ? 30 : fast ? 3 : 5) : 1.2)) {
       // (boxed in behind something that isn't moving: back off a few metres for the room to get round it)
-      if (held) passT = 0;
+      if (blocked) passT = 0;
       if (bd < 14 && tries < 5) { tries++; gone = 0; stuck = 0; back = 0.8 + tries * 0.3; backSteer = Math.abs(a) < 0.15 ? (tries % 2 ? 0.6 : -0.6) : -Math.sign(a); }
       else hop(bd > 14 ? 0 : 10);
     }
@@ -617,5 +617,5 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
   window.addEventListener('keydown', (e) => { if (e.code === 'Escape' && on) stop('You have the wheel.'); });
 
   return { start, stop, skip, preUpdate, postUpdate, applyCamera, get on() { return on; }, get fast() { return on && fast; }, get shot() { return shot?.name || null; }, get left() { return path ? (path.length - at) * STEP : 0; },
-    debug: () => ({ at, off, offWant, stuck, waitT, want: path?.[at]?.v, n: path?.length, why: lim, path, bad: path?.filter((p) => offRoad(p.x, p.z, 1.1)).map((p) => [Math.round(p.x), Math.round(p.z), offRoad(p.x, p.z, 1.1), standing(p.x, p.z) ? 1 : 0]) }), setShot(n) { const i = ORDER.indexOf(n); if (i >= 0) { next = i; shot = null; } } };
+    debug: () => ({ at, off, offWant, stuck, waitT, want: path?.[at]?.v, n: path?.length, why: lim, path, get bad() { return path?.filter((p) => offRoad(p.x, p.z, 1.1)).length; } }), setShot(n) { const i = ORDER.indexOf(n); if (i >= 0) { next = i; shot = null; } } };
 }
