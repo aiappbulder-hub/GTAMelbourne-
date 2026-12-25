@@ -10,15 +10,17 @@ export const PERSON_GAP = 0.56; // m between the player's middle and theirs (two
 const PRESS = 0.5, SQUEEZE = 0.2; // s pressed against somebody before they give way, and the gap then
 
 export function createPeopleSolid({ cm, traffic, cast, events = null }) {
-  let press = 0, lastX = NaN, lastZ = NaN, carX = NaN, carZ = NaN;
+  let press = 0, squeeze = false, atX = 0, atZ = 0, near = false, carX = NaN, carZ = NaN;
   const stats = { pushes: 0, carStops: 0, placedHit: 0 };
   let px = 0, py = 0, pz = 0, gap = PERSON_GAP, pushX = 0, pushZ = 0, fwdX = 0, fwdZ = 0;
 
   /** One person against the player: adds the push that parts them; true if they touch */
-  function touch(x, y, z, r = gap) {
+  function touch(x, y, z) {
+    const r = gap;
     let dx = px - x, dz = pz - z;
-    if (dx > r || dx < -r || dz > r || dz < -r || Math.abs(py - y) > 1.2) return false;
+    if (dx > PERSON_GAP || dx < -PERSON_GAP || dz > PERSON_GAP || dz < -PERSON_GAP || Math.abs(py - y) > 1.2) return false;
     let d = Math.sqrt(dx * dx + dz * dz);
+    if (d < PERSON_GAP) near = true;
     if (d >= r) return false;
     if (d < 0.02) { dx = fwdZ; dz = -fwdX; d = 1; } // (exactly on top of them: out to the side)
     else {
@@ -33,10 +35,11 @@ export function createPeopleSolid({ cm, traffic, cast, events = null }) {
 
   function onFoot(dt) {
     const p = cm.entities.person, P = p.position;
-    if (cm.beast || p.ghost || p.move || cm.jumpBlocked()) { press = 0; return; } // (a kangaroo, a vault, a cut scene or a sequence places the player itself)
+    if (cm.beast || p.ghost || p.move || cm.jumpBlocked()) { press = 0; squeeze = false; return; } // (a kangaroo, a vault, a cut scene or a sequence places the player itself)
     px = P.x; py = P.y; pz = P.z; pushX = pushZ = 0; fwdX = Math.sin(p.heading); fwdZ = Math.cos(p.heading);
-    gap = press > PRESS ? SQUEEZE : PERSON_GAP;
+    gap = squeeze ? SQUEEZE : PERSON_GAP;
     let hit = false;
+    near = false;
     for (const q of traffic.peds) {
       if (!q.placed || q.dead) continue;
       const dx = q.x - px, dz = q.z - pz;
@@ -57,10 +60,12 @@ export function createPeopleSolid({ cm, traffic, cast, events = null }) {
       cm.resolveHorizontalCollision(P, 0.42); // (never through a wall)
     }
     // held up: moving the keys but getting nowhere
-    const want = Math.abs(p.speed) > 0.5, went = Math.hypot(P.x - lastX, P.z - lastZ);
-    if (hit && want && went < Math.abs(p.speed) * dt * 0.45) press += dt;
-    else if (!hit) press = Math.max(0, press - dt * 2);
-    lastX = P.x; lastZ = P.z;
+    // (within a metre of where they first ran into somebody); then everyone gives way until they are clear of them all
+    if (press === 0 || Math.hypot(P.x - atX, P.z - atZ) > 1) { atX = P.x; atZ = P.z; press = 0; }
+    if (hit && Math.abs(p.speed) > 0.5) press += dt;
+    else if (!near) press = Math.max(0, press - dt);
+    if (press > PRESS) squeeze = true;
+    if (!near) squeeze = false;
   }
 
   function inCar() {

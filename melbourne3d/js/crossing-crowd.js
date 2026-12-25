@@ -6,12 +6,12 @@
 // A crosswalk track (js/pedestrian-routes.js) starts 2 m behind one kerb and ends 2 m behind the other. `s` is metres
 // along a walker's way over (the kerb is at s = 2), and a lateral is measured from the middle of the crosswalk.
 const FRONT = 1.6;          // s of the front row: 0.4 m behind the kerb's edge
-const ROW = 0.95, COL = 0.95; // (an arm's length apart: they stood shoulder to shoulder in one clump)
+const ROW = 0.95, COL = 1.1; // (an arm's length apart: they stood shoulder to shoulder in one clump)
 const COLS = [0, -1, 1, -2, 2];
 const ROWS = 4;
 const CLEAR = 0.85;         // m, nobody's place nearer than this to another's (nor to anyone standing there)
 const NEED = 0.48;          // m between two people stepping out
-const SHARE = 0.22;         // of everyone about, no more than this in bunches
+const SHARE = 0.14;         // of everyone about, no more than this in bunches
 const CORNERS = 3;          // busy intersections round the player at once
 const CORNER_RANGE = 150;   // m
 const UNSEEN = 70;          // m: beyond this a person moved to (or from) a corner is too small to be noticed
@@ -53,7 +53,7 @@ function createCrossingCrowd({ peds, routes, walkOn, visible, onSidewalk, walkab
     return ends;
   }
 
-  const bunchSize = () => 2 + Math.floor(Math.random() * 5);
+  const bunchSize = () => 1 + Math.floor(Math.random() * 4);
 
   function leave(p) {
     const w = p.wait;
@@ -102,7 +102,7 @@ function createCrossingCrowd({ peds, routes, walkOn, visible, onSidewalk, walkab
     const s = p.dir > 0 ? p.t : p.len - p.t;
     if (s > FRONT + 0.01 || !busy.includes(p.node) || count >= cap) return;
     const end = endsOf(p.node).find((e) => e.side === p.side && e.dir === p.dir);
-    if (!end || walkOn(p.side)) return;
+    if (!end || walkOn(p.side) || end.have >= Math.max(2, end.want)) return; // (no more than a few to a kerb)
     if (p.cameOver === p.node && p.cameSide === p.side && clock < p.cameUntil) return; // (not straight back again)
     for (const slot of end.slots) {
       if (slot.s < s - 0.1 || !free(slot, p)) continue;
@@ -176,7 +176,7 @@ function createCrossingCrowd({ peds, routes, walkOn, visible, onSidewalk, walkab
       }
       // some of those walking about nearby head this way
       for (const p of peds) {
-        if (usable(p) && !p.node && (p.index & 3) === 0 && (p.x - node.x) ** 2 + (p.z - node.z) ** 2 < 3600) {
+        if (usable(p) && !p.node && (p.index & 7) === 0 && (p.x - node.x) ** 2 + (p.z - node.z) ** 2 < 3600) {
           p.goalX = node.x;
           p.goalZ = node.z;
           p.goalTime = clock + 30;

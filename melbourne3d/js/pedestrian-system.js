@@ -56,7 +56,7 @@ function createPedestrianSystem(network, { player, nearEdges, nearSignals, mayCr
       role,
       castId,
       female: isFemale(castId), // for the voice that answers (js/voice-manager.js)
-      crossesStreets: i % 6 === 0, // some start near crossings; everyone can use them along their route
+      crossesStreets: i % 14 === 0, // some start near crossings; everyone can use them along their route
       x: 0,
       z: 0,
       ax: 0, // track: start, direction, length; position along it and walking direction
@@ -147,7 +147,7 @@ function createPedestrianSystem(network, { player, nearEdges, nearSignals, mayCr
   });
 
   // Who is at (or just past) the curbs of each intersection's crosswalks, for whoever comes up behind to queue
-  const QUEUE_GAP = 0.62; // m from one person standing in a queue to the next
+  const QUEUE_GAP = 0.85; // m from one person standing in a queue to the next
   const curbNodes = [];
   const curbProgress = (p) => (p.dir > 0 ? p.t : p.len - p.t); // m along its way over (the curb it waits at is KERB)
   function nextCrossingLeg(p) {
