@@ -1857,7 +1857,8 @@ export function createCast({ scene, controllerManager, night = null }) {
       dome: new THREE.SphereGeometry(0.15, 14, 7, 0, Math.PI * 2, 0, Math.PI * 0.54),
       nape: new THREE.SphereGeometry(0.149, 10, 3, Math.PI * 0.9, Math.PI * 1.2, Math.PI * 0.52, Math.PI * 0.22), // (down over the ears and neck)
       goggles: new THREE.BoxGeometry(0.17, 0.045, 0.04),
-      body: new THREE.BoxGeometry(0.42, 0.4, 0.31),
+      body: new THREE.BoxGeometry(0.37, 0.37, 0.29),
+      backPlate: new THREE.BoxGeometry(0.36, 0.22, 0.07),
       pouch: new THREE.BoxGeometry(0.09, 0.1, 0.05),
       plate: new THREE.PlaneGeometry(0.36, 0.115)
     };
@@ -1882,11 +1883,12 @@ export function createCast({ scene, controllerManager, night = null }) {
       piece(h, swatKit.goggles, swatKit.vest, 0, y + 0.045, 0.14); // (pushed up on the front of the helmet)
     }
     if (spine) {
-      const h = boneHolder(a, spine);
-      piece(h, swatKit.body, swatKit.vest, 0, 0.04, 0);
-      piece(h, swatKit.plate, swatKit.sign, 0, 0.12, 0.158);
-      piece(h, swatKit.plate, swatKit.sign, 0, 0.12, -0.158).rotation.y = Math.PI;
-      for (const x of [-0.11, 0, 0.11]) piece(h, swatKit.pouch, swatKit.black, x, -0.07, 0.17);
+      const h = boneHolder(a, spine), z = 0.05; // (the spine bone runs near the back: the chest is mostly in front of it)
+      piece(h, swatKit.body, swatKit.vest, 0, 0.04, z);
+      piece(h, swatKit.backPlate, swatKit.vest, 0, 0.12, -0.11);
+      piece(h, swatKit.plate, swatKit.sign, 0, 0.12, z + 0.147);
+      piece(h, swatKit.plate, swatKit.sign, 0, 0.12, -0.147).rotation.y = Math.PI;
+      for (const x of [-0.11, 0, 0.11]) piece(h, swatKit.pouch, swatKit.black, x, -0.07, z + 0.155);
     }
   }
   // A rider seated on a motorbike (js/bikies.js), drawn each frame: key → one person (model id), o = { parent (the bike's

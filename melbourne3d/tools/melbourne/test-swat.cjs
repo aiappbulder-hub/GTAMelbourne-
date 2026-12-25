@@ -65,10 +65,19 @@ const t0 = Date.now(), log = (...a) => console.log(`[${((Date.now() - t0) / 1000
       cm.placePerson(x, cm.getGroundHeight(x, z, 'person'), z, g.heading + Math.PI);
     });
     await lookAt('team'); await p.waitForTimeout(1200); await lookAt('team'); await p.waitForTimeout(500); await shot('swat-close');
-    if (OUT) { // a long lens on the same view, for the kit
-      await ev(() => { const c = __city.cameraSystem.camera; window.__fov = c.fov; window.__zoom = setInterval(() => { c.fov = 17; c.updateProjectionMatrix(); }, 5); });
-      await p.waitForTimeout(900); await lookAt('team'); await p.waitForTimeout(900); await shot('swat-zoom');
-      await ev(() => { clearInterval(__zoom); const c = __city.cameraSystem.camera; c.fov = __fov; c.updateProjectionMatrix(); });
+    if (OUT) { // the same view, magnified on the nearest officer, for the kit
+      await ev(() => {
+        window.__zoom = setInterval(() => {
+          const c = __city.cameraSystem.camera, P = __city.controllerManager.entities.person.position, W = innerWidth, H = innerHeight;
+          const g = __city.swat.team.filter((g) => !g.dead).sort((a, b) => Math.hypot(a.x - P.x, a.z - P.z) - Math.hypot(b.x - P.x, b.z - P.z))[0];
+          if (!g) return;
+          c.clearViewOffset();
+          const v = c.position.clone().set(g.x, g.y + 1.15, g.z).project(c);
+          c.setViewOffset(W, H, ((v.x + 1) / 2) * W - W / 8, ((1 - v.y) / 2) * H - H / 8, W / 4, H / 4);
+        }, 5);
+      });
+      await p.waitForTimeout(1500); await shot('swat-zoom');
+      await ev(() => { clearInterval(__zoom); __city.cameraSystem.camera.clearViewOffset(); });
     }
     await ev(() => { clearInterval(__keep); __city.wanted.reset(); });
     await p.waitForTimeout(3000);
