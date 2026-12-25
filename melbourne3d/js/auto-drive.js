@@ -378,7 +378,7 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
     for (let i = Math.max(0, at - 3); i < Math.min(path.length, at + 8); i++) { const d = Math.hypot(path[i].x - c.position.x, path[i].z - c.position.z); if (d < bd) { bd = d; bi = i; } }
     at = bi;
     if (at > reached) { reached = at; idle = 0; } else idle += dt;
-    if (idle > (fast ? 40 : 60)) { idle = 0; hop(10); return; }
+    if (idle > (fast ? 75 : 90)) { idle = 0; hop(10); return; }
     const q0 = path[at], cross = Math.abs(-(c.position.x - q0.x) * Math.cos(q0.h) + (c.position.z - q0.z) * Math.sin(q0.h) - off);
     if (fast && !plainDrive()) { stepOnIt(false); return; }
     cm.autoBoost = fast ? FAST.boost : 1;
@@ -464,7 +464,7 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
     }
     const blocked = front.gap < 6 || met < 8 || walkers < Infinity; // (somebody in the way: wait for them)
     stuck = Math.abs(c.speed) < 1 && t > 2 ? stuck + dt : bd > 14 ? stuck + dt * 2 : 0;
-    if (stuck > (blocked ? (walkers < Infinity ? 30 : fast ? 3 : 5) : 1.2)) {
+    if (stuck > (blocked ? (walkers < Infinity ? 30 : tries >= 2 ? 14 : fast ? 3 : 5) : 1.2)) { // (backed off twice already: it is a queue, so wait it out)
       // (boxed in behind something that isn't moving: back off a few metres for the room to get round it)
       // and go back in on whichever side has the most road clear, holding to it
       if (blocked && walkers === Infinity) {
