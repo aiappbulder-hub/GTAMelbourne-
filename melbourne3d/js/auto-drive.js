@@ -184,7 +184,7 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
     for (let pass = 0; pass < 30; pass++) {
       for (let i = 1; i < n - 1; i++) {
         const x = xs[i] + ((xs[i - 1] + xs[i + 1]) / 2 - xs[i]) * 0.5, z = zs[i] + ((zs[i - 1] + zs[i + 1]) / 2 - zs[i]) * 0.5;
-        if (P[i].y !== undefined) { xs[i] = x; zs[i] = z; continue; }
+        if (P[i].y !== undefined) { if (P[Math.min(n - 1, i + 12)].y !== undefined && P[Math.max(0, i - 12)].y !== undefined) { xs[i] = x; zs[i] = z; } continue; } // (a ramp's foot is not cut across: its walls)
         let px = 0, pz = 0;
         for (const [c, d] of RING) if (!roadAt(x + c * KEEP, z + d * KEEP)) { px -= c; pz -= d; }
         const m = Math.hypot(px, pz), nx = m ? x + px / m * 0.3 : x, nz = m ? z + pz / m * 0.3 : z;

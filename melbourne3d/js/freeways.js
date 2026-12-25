@@ -246,11 +246,13 @@ export function createFreeways({ scene }) {
   for (const w of ways) for (const e of [0, 1]) {
     const S = w.S, s = S[e ? S.length - 1 : 0];
     if (S.length < 2 || s.cov || Math.abs(s.h) > 1 || joined(s, w.wi) || surfaceAt(s.x, s.z, s.y, w.wi) !== null) continue;
-    let d = 0;
-    for (let i = e ? S.length - 1 : 0, p = s; S[i] && d < FOOT; i += e ? -1 : 1) {
+    let d = 0, flat = 0; // (a foot that runs on at the ground, over a cross street, takes its shape all that way)
+    for (let i = e ? S.length - 1 : 0, p = s; S[i] && flat < 44 && Math.abs(S[i].h) < 0.32; i += e ? -1 : 1) { flat += Math.hypot(S[i].x - p.x, S[i].z - p.z); p = S[i]; }
+    flat = flat > 30 ? flat : 0;
+    for (let i = e ? S.length - 1 : 0, p = s; S[i] && d < FOOT + flat; i += e ? -1 : 1) {
       d += Math.hypot(S[i].x - p.x, S[i].z - p.z); p = S[i];
-      if (d >= FOOT || S[i].cov) break;
-      const t = 1 - d / FOOT;
+      if (d >= FOOT + flat || S[i].cov) break;
+      const t = 1 - Math.max(0, d - flat) / FOOT;
       S[i].foot = Math.max(S[i].foot || 0, t * t * (3 - 2 * t));
     }
   }

@@ -20,6 +20,8 @@ import { BLOCK_PATCHES } from './freeway-block-patches.js';
 import { FREEWAY_LINKS } from './freeway-links.js';
 
 const GRADE = 0.06; // the steepest grade on the network (tools/melbourne/refine-freeways.mjs)
+const EXIT_FLAT = 42; // m before the Burnley exit's end where it is already at the ground: it crosses both sides of Punt Road there
+const CREST = 36;
 const COVERED = -4.95; // deeper than this the Burnley exit is roofed over (room for a 4.6 m ceiling under the ground: a bus fits)
 const BURNLEY_START = [-247.9, 1125.7]; // the Burnley Tunnel's first sample (way 37)
 const BURNLEY_EXIT = [1521.5, 1632.4]; // where it now comes up (a street, clear of the kerb islands either side)
@@ -85,7 +87,7 @@ function patch(raw) {
   let run = 0;
   for (let i = k; i >= 0; i--) {
     if (i < k) run += Math.hypot(f[i * 4 + 4] - f[i * 4], f[i * 4 + 5] - f[i * 4 + 1]);
-    const h = -GRADE * run;
+    const r = Math.max(0, run - EXIT_FLAT), h = -GRADE * (r < CREST ? (r * r) / (2 * CREST) : r - CREST / 2); // (rounded over at the top)
     if (h <= f[i * 4 + 2]) break;
     f[i * 4 + 2] = Math.round(h * 10) / 10;
     f[i * 4 + 3] = h < COVERED ? 1 : 0;
@@ -96,7 +98,7 @@ function patch(raw) {
   const open = [];
   for (let i = 0; i <= k; i++) if (f[i * 4 + 3] === 0 && f[i * 4 + 2] < -0.3) open.push(i);
   if (open.length) {
-    const i0 = Math.max(0, open[0] - 1), i1 = k, left = [], right = [], o = width / 2 + 1.6;
+    const i0 = Math.max(0, open[0] - 1), i1 = Math.min(k, open[open.length - 1] + 1), left = [], right = [], o = width / 2 + 1.6;
     for (let i = i0; i <= i1; i++) {
       const a = Math.max(0, i - 1), b = Math.min(k, i + 1);
       const dx = f[b * 4] - f[a * 4], dz = f[b * 4 + 1] - f[a * 4 + 1], L = Math.hypot(dx, dz) || 1, nx = -dz / L, nz = dx / L;

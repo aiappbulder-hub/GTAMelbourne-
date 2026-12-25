@@ -55,7 +55,7 @@ const TRIPS = [ // from (x, z, heading or a freeway way's name), to, what it mus
       if (process.env.OUT && part * 6 < T.snap && (part + 1) * 6 >= T.snap) { await p.waitForTimeout(1500); await p.screenshot({ path: `${process.env.OUT}/${T.n}.png`, timeout: 60000 }).catch(() => {}); }
     }
     const R = await p.evaluate(() => window.__R);
-    ok(R.end && R.off < 60 && !R.hops.length && R.jump < 0.12 && T.kinds.every((k) => R.kinds[k] > 20) && R.cam < R.camN * 0.02, `${T.n}: ${JSON.stringify(R)}`);
+    ok(R.end && R.off < 60 && !R.hops.length && R.jump < 0.12 && T.kinds.every((k) => R.kinds[k] > 20) && R.cam <= R.camN * 0.02, `${T.n}: ${JSON.stringify(R)}`);
   }
   ok(!errs.length, `no page errors ${[...new Set(errs)].slice(0, 4).join(' | ')}`);
   await b.close();
