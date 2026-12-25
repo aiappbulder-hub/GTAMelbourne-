@@ -24,6 +24,7 @@ import {
   createLightbarMaterial
 } from './cars.js';
 import { wireRamps } from './freeway-merge.js';
+import { createCarCabins } from './car-cabins.js';
 import { EO_TRAFFIC, EO_CIVILIAN_MIX, EO_EMERGENCY_MIX, eoSize } from './eo-cars.js';
 import {
   BUS_SPEC,
@@ -370,6 +371,7 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
   }
   const bodyMeshes = Object.values(bodies).flatMap((b) => [b.near, b.far]);
   for (const m of bodyMeshes) m.userData.used = new Uint8Array(m.instanceMatrix.count);
+  const cabins = createCarCabins({ parent: group, kinds: Object.keys(CAR_KINDS), max: QUALITY === 'low' ? 8 : 14 }); // (see-through windows near the camera)
 
   const carWheelLeftInst = new THREE.InstancedMesh(carWheelLeftGeo, carWheelMat, NUM_CARS * 2);
   const carWheelRightInst = new THREE.InstancedMesh(carWheelRightGeo, carWheelMat, NUM_CARS * 2);
@@ -2011,6 +2013,18 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
     }
   }
 
+  // The same for a car with its own axles (js/eo-cars.js), or one kicked or blown into the air: there the wheels go with the body
+  const wheelM = new THREE.Matrix4(), bodyM = new THREE.Matrix4(), wheelE = new THREE.Euler(0, 0, 0, 'YXZ'), wheelQ = new THREE.Quaternion(), wheelP = new THREE.Vector3(), wheelS = new THREE.Vector3(), WHEEL_IDS = [['FL', 0, 1], ['RL', 1, 1], ['FR', 0, -1], ['RR', 1, -1]];
+  function wheelsOnBody(c, i, own, spec, rotY, flung) {
+    bodyM.compose(wheelP.set(c.x, c.gy, c.z), wheelQ.setFromEuler(wheelE.set((flung ? c.pitch : 0) + c.slope, rotY, flung ? c.roll + (c.tumble || 0) : 0)), wheelS.set(1, 1, 1));
+    for (const [id, w, side] of WHEEL_IDS) {
+      const o = own ? own[id] : null, r = o ? o.r : spec.wheelRadius;
+      wheelQ.setFromEuler(wheelE.set(c.wheelSpin + w * 0.55, w ? 0 : c.steer || 0, 0));
+      wheelM.compose(o ? wheelP.set(o.x, o.y, o.z) : wheelP.set(side * spec.wheelX, r, w ? -spec.wheelZ : spec.wheelZ), wheelQ, wheelS.setScalar(r / 0.35));
+      (side > 0 ? carWheelRightInst : carWheelLeftInst).setMatrixAt(i * 2 + w, wheelM.premultiply(bodyM));
+    }
+  }
+
   // Lamp state for the car & bus materials: brake lights while slowing down or standing, the turn signal on the side
   // v is heading for (left = +x)
   function writeLampState(v, array, o) {
@@ -2091,6 +2105,13 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
     dummy.scale.set(1, 1, 1);
     dummy.updateMatrix();
     bodyInst.setMatrixAt(slot, dummy.matrix);
+    // near the camera: windows to look through, a cabin and the people in it (js/car-cabins.js); nobody in a parked car
+    let cut = 0;
+    if (near && seen && hasView && !c.burnt) {
+      const people = c.parked && !c.driven ? 0 : c.ci % 3 === 1 ? 2 : 1;
+      if (!glb) cut = cabins.add(c.bodyType, c.isPolice && !c.driven ? -1 - c.ci : c.ci, dummy.matrix, dummy.position, people) ? 2 : 0;
+      else if (people && c.sp?.seat) cabins.sit(c.ci, dummy.matrix, dummy.position, c.sp.seat);
+    }
     if (c.isPolice) {
       const lb = policeLightbars[c.bodyType];
       if (lb) lb.setMatrixAt(policeDrawn[c.bodyType]++, dummy.matrix);
@@ -2112,8 +2133,8 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
     const b1 = blinkOn && c.blink < 0 ? 1 : 0;
     const b2 = blinkOn && c.blink > 0 ? 1 : 0;
     const b3 = c.style;
-    if (state[o4] !== b0 || state[o4 + 1] !== b1 || state[o4 + 2] !== b2 || state[o4 + 3] !== b3) {
-      state[o4] = b0;
+    if (state[o4] !== b0 + cut || state[o4 + 1] !== b1 || state[o4 + 2] !== b2 || state[o4 + 3] !== b3) {
+      state[o4] = b0 + cut;
       state[o4 + 1] = b1;
       state[o4 + 2] = b2;
       state[o4 + 3] = b3;
@@ -2150,14 +2171,16 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
       }
     }
 
-    if (near && !glb) {
+    if (near && (!glb || c.sp?.wheelSizes)) {
       const wi = wheelCars * 2;
       const ws = carWheelStyles.array;
       if (ws[wi] !== c.style || ws[wi + 1] !== c.style) {
         ws[wi] = ws[wi + 1] = c.style;
         dirtyWheelStyles = true;
       }
-      placeWheels(c, wheelCars++, rotY, c.roll + (c.tumble || 0), spec.wheelRadius, spec.wheelX, spec.wheelZ, carWheelLeftInst, carWheelRightInst);
+      const own = glb && c.sp?.wheelSizes, flung = Math.abs(c.tumble || 0) > 0.05 || (c.air || 0) > 0.05;
+      if (own || flung) wheelsOnBody(c, wheelCars++, own, spec, rotY, flung);
+      else placeWheels(c, wheelCars++, rotY, c.roll, spec.wheelRadius, spec.wheelX, spec.wheelZ, carWheelLeftInst, carWheelRightInst);
     }
   }
 
@@ -2459,11 +2482,13 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
     if (activeMode === 'car' && playerEntity && Math.abs(playerEntity.speed || 0) > 3 && !cars.some((v) => v.driven)) {
       pedestrianSystem.carContact(playerEntity.position.x, playerEntity.position.z, playerEntity.heading || 0, playerEntity.speed, player.halfW, player.halfL, dt, true);
     }
+    cabins.begin(camX, camY, camZ);
     for (const v of vehicles) {
       if (!v.edge && !v.driven && !v.parked) continue;
       if (v.bus) renderBus(v);
       else renderCar(v);
     }
+    cabins.end();
     const hideEmpty = ++updates > 2;
     for (const m of bodyMeshes) {
       const n = m.count;
@@ -2545,6 +2570,7 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
     group,
     update,
     setSpecialModels,
+    cabins,
     setCollisionListener,
     cars,
     buses,
@@ -2735,6 +2761,8 @@ function createHighwayTraffic(scene, lanes) {
       return mesh;
     });
   }
+
+  const cabins = createCarCabins({ parent: group, kinds: KINDS.slice(), max: QUALITY === 'low' ? 5 : 8 }); // (see-through windows and drivers near the camera, as in the streets)
 
   // Skyline Run's cars (js/skyline-fleet.js): once its models have loaded, half of the sedans, SUVs and minivans on the
   // freeways change into them (the cars keep their lane, speed and paint). A failed load leaves the procedural cars.
@@ -3052,6 +3080,7 @@ function createHighwayTraffic(scene, lanes) {
     camera.getWorldDirection(fwd);
     fwdPrev.copy(fwd);
     for (const kind of KINDS) for (const mesh of meshes[kind]) mesh.count = 0;
+    cabins.begin(cam.x, cam.y, cam.z);
     const flaresOn = cityUniforms.uInteriorGlow.value > 0.65;
     const pxAt1m = (2 * Math.tan(((camera.fov || 55) * Math.PI) / 360)) / Math.max(360, window.innerHeight || 800);
     flareCount = 0;
@@ -3116,8 +3145,9 @@ function createHighwayTraffic(scene, lanes) {
       const brake = c.acc < -1.2 ? 1 : 0; // brake lights
       const state = attrs.carState.array;
       const o4 = slot * 4;
-      if (state[o4] !== brake || state[o4 + 3] !== c.style) {
-        state[o4] = brake;
+      const x0 = brake + (lod === 0 && c.seen && !c.wreck && cabins.add(c.kind, 1000 + Math.round(c.v0 * 1e4) % 9973, m4, pos, 1) ? 2 : 0); // (+ 2: windows cut)
+      if (state[o4] !== x0 || state[o4 + 3] !== c.style) {
+        state[o4] = x0;
         state[o4 + 3] = c.style;
         dirtyState.add(mesh);
       }
@@ -3158,6 +3188,7 @@ function createHighwayTraffic(scene, lanes) {
         }
       }
     }
+    cabins.end();
     // Upload just the instances in use (the buffers hold every car of the kind), and nothing for empty meshes, which
     // are hidden too (an empty instanced mesh still costs a render object update in every pass). They stay visible
     // for the first couple of frames so that the shader precompile & warm-up frame (main.js) see all of them.

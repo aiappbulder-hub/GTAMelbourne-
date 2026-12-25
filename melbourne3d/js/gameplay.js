@@ -1,4 +1,5 @@
 import { sharedAudioContext } from './audio-context.js';
+import { furnishPlayerCar } from './occupants.js';
 import { createCarFire } from './car-fire.js';
 import * as THREE from 'three/webgpu';
 import { ALBERT_PARK, OPEN_PARK_LAWN_Y } from './race-track.js';
@@ -34,6 +35,7 @@ const drive = (speed0, acceleration0, grip0, extra = {}) => {
 async function loadCruiser() {
   const { root, wheels } = (await import('./rcc-police.js')).buildPoliceCruiser();
   window.__city?.police?.dress({ root });
+  { const { makeCabin, seatOf } = await import('./car-cabins.js'); root.userData.setWindows(true); root.add(makeCabin('sedan')); root.userData.seat = seatOf('sedan'); }
   return { root, wheels: Object.fromEntries(['wheel-front-left', 'wheel-front-right', 'wheel-back-left', 'wheel-back-right'].map((n, i) => [n, wheels[i]])) };
 }
 const CUSTOM_CARS = [
@@ -364,6 +366,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
       root.userData.panels = def.root.userData.panels || null; // (js/car-damage.js uses a car's own hood and door groups)
       root.userData.drive = def.root.userData.drive || null; // (js/skyline-mustang.js: brake lamps)
       root.userData.ride = def.root.userData.ride || null; // (js/motorbike.js: lean and wheelie)
+      furnishPlayerCar(root, def.root);
       const entry = { root, wheels: def.wheels || {} };
       modelCache.set(def.id, entry);
       return entry;
@@ -378,6 +381,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
       if (def.color && o.material && o.material.name === 'Body') o.material.color.setHex(def.color);
     });
     root.add(gltf.scene);
+    furnishPlayerCar(root, gltf.scene);
     const wheels = {};
     for (const n of ['wheel-front-left', 'wheel-front-right', 'wheel-back-left', 'wheel-back-right']) {
       const w = gltf.scene.getObjectByName(n);
@@ -453,6 +457,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
   function parkTaxiCopy() {
     if (taxiClone) return;
     taxiClone = carMesh.clone(true);
+    { const d = taxiClone.getObjectByName('CabinDriver'); if (d) d.visible = false; } // (nobody in it)
     taxiClone.traverse((o) => { if (o.isLight) o.visible = false; });
     taxiClone.position.copy(car.position);
     taxiClone.rotation.order = 'YXZ';
@@ -2338,10 +2343,11 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
       }
       m.userData.ride?.(car, dt, cm.keys);
       // a car with its own lamps (js/skyline-mustang.js): brake lights on the footbrake or the handbrake
-      m.userData.drive?.({ brake: Math.max(car.carState?.value.x || 0, cm.keys.up ? 1 : 0), reverse: car.speed < -0.2 ? 1 : 0 });
+      m.userData.drive?.({ brake: Math.max((car.carState?.value.x || 0) % 2, cm.keys.up ? 1 : 0), reverse: car.speed < -0.2 ? 1 : 0 });
       sports.x = car.position.x; sports.z = car.position.z; sports.heading = car.heading;
     }
     // an open-topped car (js/rcc-cars.js: root.userData.driver) shows the player's own rig at the wheel, hands on it
+    { const me = sports.mesh?.userData.atWheel; if (me) me.visible = riding === 'sports' && cm.activeMode === 'car' && !seq; } // (a closed car: a figure at the wheel, js/occupants.js)
     const dv = riding === 'sports' && cm.activeMode === 'car' && sports.mesh && !seq && sports.mesh.userData.driver;
     if (dv && cast?.setRider) {
       dv.spin.rotation.z = -(car.steerAngle || 0) * 4;

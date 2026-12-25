@@ -11,6 +11,7 @@
 //    traffic adds a little heat (js/wanted.js). Leaving the car for 10 s or the route for 12 s ends it.
 //  - Zero cost when no race is running (update returns after a marker check).
 import * as THREE from 'three/webgpu';
+import { addOccupants } from './occupants.js';
 import { terrainHeight } from './terrain.js';
 import { createGps } from './gps.js';
 import { BLOCKS } from './melbourne-config.js';
@@ -143,6 +144,7 @@ export function createStreetRace({ scene, controllerManager, missionSystem, tele
     for (const w of wheels) w.rotation.order = 'YXZ'; // (turned, then rolling)
     const shell = body.getObjectByName('body') || body;
     shell.rotation.order = 'YXZ';
+    addOccupants(shell, 1); // (its driver, and a cabin behind clear glass)
     root.visible = false;
     scene.add(root);
     return { root, wheels, lamps, shell, roll: 0, pitch: 0 };

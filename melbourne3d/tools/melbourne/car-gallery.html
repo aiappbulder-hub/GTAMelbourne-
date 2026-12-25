@@ -1,0 +1,41 @@
+<!doctype html><meta charset="utf-8"><title>Car gallery</title><style>body{margin:0;background:#9db4c6}</style>
+<!-- The cars side by side without the city, to look at bodies, cabins and glass: ?set=traffic|eo|sky|own&row=0&side=1. Used by test-cars.cjs -->
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.webgpu.js","three/webgpu":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.webgpu.js","three/tsl":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.tsl.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three/webgpu';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+const q = new URLSearchParams(location.search), J = '../../js/';
+const C = await import(J + 'cars.js'), K = await import(J + 'car-cabins.js');
+const r = new THREE.WebGPURenderer({ forceWebGL: true, antialias: true });
+r.setSize(innerWidth, innerHeight); r.toneMapping = THREE.ACESFilmicToneMapping; document.body.append(r.domElement); await r.init();
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0xa9c0d2);
+const pm = new THREE.PMREMGenerator(r); scene.environment = (await pm.fromSceneAsync(new RoomEnvironment(), 0.04)).texture; scene.environmentIntensity = 0.6;
+const sun = new THREE.DirectionalLight(0xfff2dd, 3); sun.position.set(4, 8, 5); scene.add(sun, new THREE.HemisphereLight(0xcfe2ff, 0x6b6660, 1.2));
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(200, 200).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x77797b })); scene.add(ground);
+for (let i = 0; i < 12; i++) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.4, 3, 0.4), new THREE.MeshStandardMaterial({ color: i % 2 ? 0xe8d9a0 : 0x5a8f5a })); m.position.set(-14 + i * 2.5, 1.5, -7); scene.add(m); }
+const cam = new THREE.PerspectiveCamera(36, innerWidth / innerHeight, 0.1, 300);
+const wheelsOf = (spec, root) => { const mat = C.createCarWheelMaterial({ wheelRadius: spec.wheelRadius }); for (const s of [-1, 1]) for (const z of [-1, 1]) { const w = new THREE.Mesh(C.buildSteerableWheelGeo(spec, s), mat); w.position.set(s * spec.wheelX, spec.wheelRadius, z * spec.wheelZ); root.add(w); } };
+const PAINT = [0xe6eaef, 0x1d3b6c, 0x741d22, 0xf2b705, 0x2d5a42, 0x9aa2ac, 0x285086, 0xf4f5f6, 0x363b42];
+const items = [];
+if (q.get('set') === 'eo') { const E = await import(J + 'eo-cars.js'); for (const id of Object.keys(E.EO_TRAFFIC)) items.push(async (i, m) => { const c = await E.spawnEoTraffic(id, i); m(c.root);
+  if (c.wheelSizes) for (const w of Object.values(c.wheelSizes)) { const o = new THREE.Mesh(C.buildSteerableWheelGeo(C.BODY_SPECS.sedan, w.side), C.createCarWheelMaterial({ style: C.carStyleCode({ wheel: i % 4 }) })); o.scale.setScalar(w.r / 0.35); o.position.set(w.x, w.y, w.z); c.root.add(o); } if (c.seat) seat(c.root, c.seat, i); return id; }); }
+else if (q.get('set') === 'sky') { const S = await import(J + 'skyline-cars.js'); for (const d of S.SKYLINE_CARS) items.push(async (i, m) => { const c = await S.buildSkylineCar(d.id); m(c.root); const O = await import(J + 'occupants.js'), t = O.furnish(c.root, { glassName: /glass/i, cabin: !!q.get('fit'), opacity: 0.4, floor: 0.25 }); if (t) seat(c.root, t, i); return d.id; }); }
+else if (q.get('set') === 'eop') { const E = await import(J + 'eo-cars.js'); for (const d of E.EO_CARS) items.push(async (i, m) => { const c = await E.loadEoCar(d); m(c.root); if (c.root.userData.seat) seat(c.root, c.root.userData.seat, i); return d.id; }); }
+else if (q.get('set') === 'own') {
+  if (q.get('me')) for (const f of ['clubbie', 'strainger', 'barrina', 'territorial']) items.push(async (i, m) => { const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js'), g = (await new GLTFLoader().loadAsync(new URL(`../../../models/custom/${f}.json`, location.href).href)).scene, h = new THREE.Group(); h.add(g); (await import(J + 'occupants.js')).furnishPlayerCar(h, g); const w = h.userData.atWheel; if (w) w.visible = true; m(h); return [f, w?.position.toArray().map((v) => +v.toFixed(2))]; });
+  const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js'), O = await import(J + 'occupants.js'), P = await import(J + 'rcc-police.js'), R = await import(J + 'rcc-cars.js');
+  items.push(async (i, m) => { const c = P.buildPoliceCruiser(); c.root.add(K.makeCabin('sedan', [-5, -9])); c.root.userData.setWindows(true); m(c.root); return 'police'; });
+  items.push(async (i, m) => { const c = R.buildConvertible(); m(c.root); return 'convertible'; });
+  for (const f of ['comodo', 'clubbie', 'oldcar', 'barrina', 'strainger', 'territorial', 'taxi', 'police']) items.push(async (i, m) => { const g = (await new GLTFLoader().loadAsync(new URL(`../../../models/custom/${f}.json`, location.href).href)).scene; const h = new THREE.Group(); h.add(g); if (i % 2 === 0) O.addOccupants(g); m(h); return f; });
+} else for (const kind of Object.keys(C.BODY_SPECS)) items.push(async (i, m) => { // the traffic's bodies: windows cut, cabin and people in
+  const spec = C.BODY_SPECS[kind], g = C.buildCarGeometry(spec, false), n = g.attributes.position.count, p = new THREE.Color(PAINT[i % 9]), a = new Float32Array(n * 3), s = new Float32Array(n * 4), root = new THREE.Group();
+  for (let k = 0; k < n; k++) { p.toArray(a, k * 3); s[k * 4] = q.get('shut') ? 0 : 2; s[k * 4 + 3] = C.carStyleCode({ metallic: 1, trim: i % 3, wheel: i % 4 }); }
+  g.setAttribute('paintColor', new THREE.BufferAttribute(a, 3)); g.setAttribute('carState', new THREE.BufferAttribute(s, 4));
+  root.add(new THREE.Mesh(g, C.createLoftedCarMaterial(spec))); if (!q.get('shut')) root.add(K.makeCabin(kind, i % 2 ? [i] : [i, i + 40])); wheelsOf(spec, root); m(root); return kind; });
+function seat(root, s, i) { const f = K.makeFigure(i); f.position.set(s.x, s.y, s.z); root.add(f); }
+const per = +(q.get('per') || 3), from = +(q.get('row') || 0) * per, yaw = +(q.get('yaw') || 0.9), names = [];
+for (let k = 0; k < per && items[from + k]; k++) names.push(await items[from + k](from + k, (o) => { o.position.x = (k - (per - 1) / 2) * (+(q.get('gap') || 4.6)); o.rotation.y = yaw; scene.add(o); }));
+cam.position.set(0, +(q.get('h') || 1.9), +(q.get('d') || 11)); cam.lookAt(0, 0.9, 0);
+r.render(scene, cam); await new Promise((f) => setTimeout(f, 300)); r.info.reset?.(); r.render(scene, cam);
+window.__gallery = { names, total: items.length, calls: r.info.render.drawCalls, tris: r.info.render.triangles, K, C, THREE };
+</script>

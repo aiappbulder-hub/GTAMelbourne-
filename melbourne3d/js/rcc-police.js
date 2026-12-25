@@ -2,7 +2,7 @@
 // patrol sedan (js/cars.js: lofted body with lamps, grille, plates, opaque tinted glass, wheel-arch liners, chequer band and
 // POLICE lettering), as one car of its own instead of an instance.
 //
-// It is solid all the way round: no blended glass, no single-sided shell to look through. (The first version was a bare
+// It is solid all the way round: dark glass while it stands empty, a full cabin (js/car-cabins.js) behind cut windows with a crew in it. (The first version was a bare
 // lofted shell with no lamps or grille, whose windows took on the colour of the ground, so the car looked hollow.)
 // The traffic's material reads its paint and its lamp state from attributes, so they are baked into the geometry here and
 // the material (and its compiled shader) is shared with the traffic. 6 draw calls: body, bar and four wheels.
@@ -33,9 +33,15 @@ function build() {
   for (let i = 0; i < n; i++) { WHITE.toArray(paint, i * 3); state[i * 4 + 3] = STYLE; }
   body.setAttribute('paintColor', new THREE.BufferAttribute(paint, 3));
   body.setAttribute('carState', new THREE.BufferAttribute(state, 4));
+  // the same body with its windows cut out (carState.x + 2), worn over a cabin while there are officers in it
+  const cut = new THREE.BufferGeometry(), open = state.slice();
+  for (let i = 0; i < n; i++) open[i * 4] = 2;
+  cut.setIndex(body.index);
+  for (const [k, a] of Object.entries(body.attributes)) cut.setAttribute(k, a);
+  cut.setAttribute('carState', new THREE.BufferAttribute(open, 4));
   const z = SPEC.cabin.roofFront + (SPEC.cabin.roofRear - SPEC.cabin.roofFront) * 0.32, c = carLayout(SPEC).cabin(z);
   return {
-    body, bodyM: createLoftedCarMaterial(SPEC), clearM: createLoftedCarMaterial(SPEC, null, 0.3), seats: { y: c.railY + c.h - 0.24, z: SPEC.cabin.roofFront - 0.14 },
+    body, cut, bodyM: createLoftedCarMaterial(SPEC),
     wheelL: buildSteerableWheelGeo(SPEC, -1), wheelR: buildSteerableWheelGeo(SPEC, 1),
     wheelM: createCarWheelMaterial({ style: STYLE, wheelRadius: SPEC.wheelRadius }),
     roof: { y: c.railY + c.h + 0.015, z },
@@ -61,8 +67,7 @@ export function buildPoliceCruiser() {
   }
   root.userData.policeRoof = { ...s.roof };
   root.userData.halos = s.halos;
-  root.userData.policeSeats = s.seats;
-  root.userData.glassShut = s.bodyM; root.userData.glassClear = s.clearM; // (js/pursuit.js, with its officers aboard)
+  root.userData.setWindows = (clear) => { root.getObjectByName('police-body').geometry = clear ? s.cut : s.body; }; // (js/pursuit.js, with its officers aboard)
   return { root, wheels };
 }
 

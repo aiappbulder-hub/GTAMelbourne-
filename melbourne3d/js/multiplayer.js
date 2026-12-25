@@ -135,6 +135,7 @@ export function createMultiplayer({ scene, controllerManager: cm, gameplay, cast
       if (!GLTFLoaderCtor) GLTFLoaderCtor = (await import('three/addons/loaders/GLTFLoader.js')).GLTFLoader;
       const g = await new GLTFLoaderCtor().loadAsync(new URL(`../../models/custom/${id}.json`, import.meta.url).href);
       g.scene.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+      (await import('./occupants.js')).addOccupants(g.scene, 1);
       return g.scene;
     })().catch((e) => { console.warn('[multiplayer] no model for', id, e); carTemplates.delete(id); return null; });
     carTemplates.set(id, p);
