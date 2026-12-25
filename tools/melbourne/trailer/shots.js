@@ -33,7 +33,7 @@ window.__film = async (name, full) => {
   cur = shot; t = 0; dt = 1 / 24;
   for (let i = 0; i < (shot.pre ?? 30); i++) { window.__fixedDt = shot.preDt || 0.03; await raf(); }
   if (shot.start) await shot.start(S);
-  const fps = full ? 24 : 20, n = Math.round(shot.dur * fps), keep = full ? null : [0, n >> 1, n - 1], wait = [];
+  const fps = full ? 24 : 20, n = Math.round(shot.dur * fps), keep = full ? null : shot.stills ? shot.stills.map((k) => Math.round(k * (n - 1))) : [0, n >> 1, n - 1], wait = [];
   dt = 1 / fps; t = 0; window.__fixedDt = dt;
   await new Promise((done) => {
     let i = -1;
@@ -112,19 +112,19 @@ window.SHOTS = {
     tick: (t, S) => { const x = -640 + t * 26; S.p = [x, 95 + t * 3, 515]; put(S.e, x, 515, Math.PI / 2 - 0.15, S.p[1], 0.14, -0.08); S.e.mesh.visible = true; S.l.position.set(x + 7, S.p[1] + 4, 523);
       S.e.mesh.traverse((o) => { if (/rotor/i.test(o.name)) { if (/tail/i.test(o.name)) o.rotation.x += 1.3; else o.rotation.y += 1.3; } }); },
     cam: (t, S) => S.p ? [[S.p[0] + 9 - t * 3, S.p[1] + 1.5, S.p[2] + 9.5], [S.p[0] - 1, S.p[1] + 0.8, S.p[2] - 2], 52] : null, end: (S) => C.scene.remove(S.l) },
-  roo: { dur: 3.5, time: 'golden',
+  roo: { dur: 3.5, time: 'golden', stills: [0.5, 0.71, 0.8],
     // quiet street; he hops at the lens, boots a police car, and it sails over the top
     setup: async (S) => { C.selectMode('person'); C.teleportTo(-238, -100, 0); C.rooPlayer.begin(); for (let i = 0; i < 40; i++) { window.__fixedDt = 0.04; await raf(); }
       for (let i = 0; i < 60 && !C.rooPlayer.active; i++) { C.rooPlayer.begin(); await raf(); }
       { const r = C.rooPlayer.kangaroo, q = cm.entities.person.position; console.log('kick', C.rooPlayer.active, C.rooPlayer.phase, cm.activeMode, JSON.stringify([q, r?.group.position, r?.group.visible, r?.group.scale.x])); }
-      const q = cm.entities.person.position; S.x = q.x; S.z0 = q.z - 6; S.z1 = S.z0 + 20; S.car = await cruiser(); },
+      const q = cm.entities.person.position; S.x = q.x; S.y = q.y; S.z0 = q.z - 6; S.z1 = S.z0 + 20; S.car = await cruiser(); },
     tick: (t, S) => { if (!S.car) return; const me = cm.entities.person, k = Math.max(0, Math.min(1, (t - 0.5) / 1.5)), z = lerp(S.z0, S.z1, k), hop = k > 0 && k < 1 ? Math.abs(Math.sin(k * Math.PI * 3)) * 1.6 : 0;
-      me.heading = 0; C.rooPlayer.place(S.x, z); me.position.y = gy(S.x, z) + hop; const roo = C.rooPlayer.kangaroo;
-      if (roo) { roo.pos.copy(me.position); roo.group.position.copy(me.position); roo.group.rotation.y = 0; roo.setVisible(true); if (((S.n = (S.n || 0) + 1) % 30) === 1) console.log('kick', t.toFixed(2), C.rooPlayer.active, C.rooPlayer.phase, roo.group.visible, roo.group.scale.x, JSON.stringify([me.position, cam.position])); }
-      const u = Math.max(0, t - 2.3), cz = S.z1 + 3 + u * 9.5, cy = gy(S.x, S.z1 + 3) + u * 8.5 - u * u * 3.2;
+      me.heading = 0; C.rooPlayer.place(S.x, z); me.position.y = S.y + hop; const roo = C.rooPlayer.kangaroo;
+      if (roo) { roo.pos.copy(me.position); roo.group.position.copy(me.position); roo.group.rotation.y = 0; roo.setVisible(true); roo.group.scale.setScalar(2.8); }
+      const u = Math.max(0, t - 2.3), cz = S.z1 + 2.8 + u * 7, cy = S.y + u * 8.5 - u * u * 3.2;
       S.car.position.set(S.x + u * 0.4, cy, cz); S.car.rotation.set(-u * 3.3, Math.PI / 2, u * 1.4, 'YXZ'); S.u = u;
       if (t >= 2.2 && !S.kicked) { S.kicked = true; roo?.setState?.('kick', { restart: true }); } },
-    cam: (t, S) => { if (!S.car) return null; const z = S.z1 + 11, y = gy(S.x, z); return [[S.x + 1.4, y + 0.7, z], [S.x, y + 2.6 + Math.min(1.6, (S.u || 0) * 2.2), S.z1], 52]; }, end: (S) => { C.scene.remove(S.car); C.rooPlayer.end('teleport'); } },
+    cam: (t, S) => { if (!S.car) return null; const z = S.z1 + 7.2, y = S.y; return [[S.x + 1.1, y + 0.55, z], [S.x, y + 2.9 + Math.min(1.4, (S.u || 0) * 2.4), S.z1], 58]; }, end: (S) => { C.scene.remove(S.car); C.rooPlayer.end('teleport'); } },
   night: { dur: 3, time: 'twilight', at: [200, 420], cam: path([330, 30, 470], [230, 40, 455], [-420, 45, 360], [-420, 65, 360], 50) },
 };
 window.TRAILER = { lerp, ease, mix, gy, path, C };
