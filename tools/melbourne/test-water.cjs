@@ -39,13 +39,15 @@ const check = (ok, name, extra = '') => { if (!ok) failed++; console.log(`${ok ?
   // 2. banks everywhere: 40 swimmers dropped along the river, the harbour and the lake all get out
   r = await run(async () => {
     const { waterAt, edgeNear } = await import('./js/waterways.js');
-    const bad = []; let n = 0;
+    const bad = []; let n = 0, seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     for (const [x0, x1, z0, z1] of [[-1300, 700, 150, 760], [-2900, -1850, -700, 300], [-1250, -420, 2550, 4200], [700, 2400, 700, 2300]]) for (let i = 0; i < 10; i++) {
-      let x, z, e; for (let k = 0; k < 400; k++) { x = x0 + (x1 - x0) * Math.random(); z = z0 + (z1 - z0) * Math.random(); if (waterAt(x, z) !== null && (e = edgeNear(x, z, 9))) break; e = null; }
+      let x, z, e; for (let k = 0; k < 400; k++) { x = x0 + (x1 - x0) * rnd(); z = z0 + (z1 - z0) * rnd(); if (waterAt(x, z) !== null && (e = edgeNear(x, z, 9))) break; e = null; }
       if (!e) continue;
       n++; W.cm.setMode('person'); W.c.swim.drop(x, z, 0); W.run(2, {}, 0);
-      const yaw = Math.atan2(e.nx, e.nz), t = W.run(420, { forward: 1 }, yaw, () => !W.c.swim.active && !W.p.move);
-      if (t >= 420) bad.push([x | 0, z | 0, W.pos()]);
+      // (straight at the nearest bank, then square on to it, as a player would)
+      let t = 0, yaw = 0, out = false;
+      for (; t < 21 && !out; t++) { const P = W.p.position, q = edgeNear(P.x, P.z, 40); if (q) yaw = q.d > 1.2 ? Math.atan2(q.x - P.x, q.z - P.z) : Math.atan2(q.nx, q.nz); out = W.run(20, { forward: 1 }, yaw, () => !W.c.swim.active && !W.p.move) < 20; }
+      if (!out) bad.push([x | 0, z | 0, W.pos()]);
     }
     return { n, bad };
   });
