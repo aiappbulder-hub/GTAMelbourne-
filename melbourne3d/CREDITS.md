@@ -425,6 +425,7 @@ CreativeML Open RAIL++-M licence), an SDXL model, run with Hugging Face diffuser
 
 ## Little G's phone calls (assets/audio/dialogue/little-g-calls/)
 
+(Also his mission lines `little_g_040` to `little_g_104`, marked `"take": "clone"` in `data/character-voices.json`.)
 AI-generated in the voice of the person who recorded Little G, with their agreement as confirmed by the game's owner. Made offline
 with Chatterbox by Resemble AI (https://github.com/resemble-ai/chatterbox, MIT), tuned on the takes in `little-g/`. The clips carry
 Chatterbox's inaudible Perth watermark.

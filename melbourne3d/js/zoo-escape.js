@@ -46,7 +46,7 @@ export const ZOO_JOBS = [{
       lines: [[2, K, 'There he goes. South, down the parkway. Stay on him, and do not hit him, he holds grudges.', 'talk_nervous'],
         [16, K, 'You drive like a man who has never chased a marsupial. Faster.'],
         [34, K, 'Police scanner says a kangaroo has just overtaken a tram on Royal Parade. The tram is upset.'],
-        [55, 'Little G', 'Bro. There is a kangaroo on the news and it is winning. Are you in that ute? Do not answer that.'],
+        [55, 'Little G', 'Bro. There\'s a kangaroo on the news and it\'s winning. Are you in that ute? Don\'t answer that.'],
         [80, K, 'Straight on for the Haymarket. He likes a roundabout. He has no idea how they work.']],
       say: 'Kirra: "Haymarket. He has stopped to yell at a tradie\'s ute. Honestly, fair."' },
     { text: 'Follow him down Elizabeth Street.', roo: { chase: true, route: 'ELIZABETH', speed: 13 },

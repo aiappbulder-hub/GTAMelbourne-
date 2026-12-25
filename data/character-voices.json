@@ -4243,6 +4243,646 @@
       "file": "dialogue/little-g/little_g_039.mp3",
       "duration": 2.01,
       "take": "039"
+    },
+    {
+      "id": "little_g_049",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "Home. All of it. Except one cushion. It belongs to the Mall now.",
+      "file": "dialogue/little-g/little_g_049.mp3",
+      "duration": 3.45,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_040",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "His name is Terry. The plant. He's had one leaf since May.",
+      "file": "dialogue/little-g/little_g_040.mp3",
+      "duration": 4.99,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_041",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "Terry! Look at you. You've got two leaves.",
+      "file": "dialogue/little-g/little_g_041.mp3",
+      "duration": 2.64,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_042",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "If he sees me coming he'll run. I have that effect on people with my stuff.",
+      "file": "dialogue/little-g/little_g_042.mp3",
+      "duration": 3.63,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_046",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "He's pulled up. Get out. Be gentle. He's a Hamish.",
+      "file": "dialogue/little-g/little_g_046.mp3",
+      "duration": 3.79,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_043",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "He's doing the speed limit. He's a criminal with manners.",
+      "file": "dialogue/little-g/little_g_043.mp3",
+      "duration": 2.85,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_044",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "My save game, bro. Seventy hours.",
+      "file": "dialogue/little-g/little_g_044.mp3",
+      "duration": 2.27,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_045",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "Dudley Street. Nobody escapes on Dudley Street.",
+      "file": "dialogue/little-g/little_g_045.mp3",
+      "duration": 2.93,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_047",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "It wasn't his to sell.",
+      "file": "dialogue/little-g/little_g_047.mp3",
+      "duration": 1.23,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_048",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "He listed the front door. Somebody has put a deposit on the front door.",
+      "file": "dialogue/little-g/little_g_048.mp3",
+      "duration": 3.79,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_050",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "He's holding an inspection. Of my flat. With a lanyard. Clarendon Street, now.",
+      "file": "dialogue/little-g/little_g_050.mp3",
+      "duration": 5.04,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_051",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "Forty strangers in my lounge. One of them is opening my cupboards and going \"hmm\".",
+      "file": "dialogue/little-g/little_g_051.mp3",
+      "duration": 4.36,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_052",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "Off a conference about drainage. He's wearing it like it means something.",
+      "file": "dialogue/little-g/little_g_052.mp3",
+      "duration": 3.37,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_053",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "And he's showing people the air fryer. As a feature. \"Comes with.\"",
+      "file": "dialogue/little-g/little_g_053.mp3",
+      "duration": 3.63,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_078",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "Chips. Real ones. In my own fryer, in my own house. I might cry into them.",
+      "file": "dialogue/little-g/little_g_078.mp3",
+      "duration": 4.83,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_054",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "If he says \"great natural light\", I'll lose it. It faces a wall.",
+      "file": "dialogue/little-g/little_g_054.mp3",
+      "duration": 3.6,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_055",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "That's the Easter pan.",
+      "file": "dialogue/little-g/little_g_055.mp3",
+      "duration": 1.23,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_056",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "Where is my six hundred dollars?",
+      "file": "dialogue/little-g/little_g_056.mp3",
+      "duration": 1.72,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_058",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "They're running. One has taken a photo of the pan.",
+      "file": "dialogue/little-g/little_g_058.mp3",
+      "duration": 2.69,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_057",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "Tell them it's black mould. Tell them it has a name.",
+      "file": "dialogue/little-g/little_g_057.mp3",
+      "duration": 3.68,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_061",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "He's stalled it. Course he has. He never put petrol in anything.",
+      "file": "dialogue/little-g/little_g_061.mp3",
+      "duration": 3.19,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_059",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "He's put a seatbelt on it. The air fryer. Not himself.",
+      "file": "dialogue/little-g/little_g_059.mp3",
+      "duration": 3.6,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_060",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "He's indicating. Bro indicated on the way to rob me.",
+      "file": "dialogue/little-g/little_g_060.mp3",
+      "duration": 2.85,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_062",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "You gave it back and then you took it back.",
+      "file": "dialogue/little-g/little_g_062.mp3",
+      "duration": 2.12,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_063",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "Some would call the police.",
+      "file": "dialogue/little-g/little_g_063.mp3",
+      "duration": 1.52,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_064",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "That's not how any of those words work.",
+      "file": "dialogue/little-g/little_g_064.mp3",
+      "duration": 2.17,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_065",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "I've got the fryer on my lap like a child. Drive!",
+      "file": "dialogue/little-g/little_g_065.mp3",
+      "duration": 3.03,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_066",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "If they ask, it's a medical air fryer.",
+      "file": "dialogue/little-g/little_g_066.mp3",
+      "duration": 2.25,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_067",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "Brayden is in the boot. By choice. He says it's the first room he's had to himself.",
+      "file": "dialogue/little-g/little_g_067.mp3",
+      "duration": 5.07,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_069",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "Clause one: the pan. Clause two: the pan. He's signing with the pan.",
+      "file": "dialogue/little-g/little_g_069.mp3",
+      "duration": 3.32,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_070",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "He has to be home by nine. He's thirty-one. It's beautiful.",
+      "file": "dialogue/little-g/little_g_070.mp3",
+      "duration": 3.37,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_071",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "He waved from the window. He owes the conductor money already.",
+      "file": "dialogue/little-g/little_g_071.mp3",
+      "duration": 3.08,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_068",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "Okay, final answer. What do we do with him? Don't say anything with a roster unless you mean it.",
+      "file": "dialogue/little-g/little_g_068.mp3",
+      "duration": 4.88,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_072",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "Say it.",
+      "file": "dialogue/little-g/little_g_072.mp3",
+      "duration": 0.73,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_073",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "Oh my God. Money. From his hand. I need a chair.",
+      "file": "dialogue/little-g/little_g_073.mp3",
+      "duration": 3.92,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_074",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "That's not money.",
+      "file": "dialogue/little-g/little_g_074.mp3",
+      "duration": 1.07,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_075",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "You know what? Fine. Fine. I'm going to bingo.",
+      "file": "dialogue/little-g/little_g_075.mp3",
+      "duration": 2.72,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_076",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "If it's the pan I'm ringing the police again.",
+      "file": "dialogue/little-g/little_g_076.mp3",
+      "duration": 1.83,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_077",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "...Get on the train, Brayden. Get on it before I feel something.",
+      "file": "dialogue/little-g/little_g_077.mp3",
+      "duration": 3.4,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_079",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "Bro. There's a kangaroo on the news and it's winning. Are you in that ute? Don't answer that.",
+      "file": "dialogue/little-g/little_g_079.mp3",
+      "duration": 4.75,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_100",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "He borrowed forty bucks to pay me back thirty.",
+      "file": "dialogue/little-g/little_g_100.mp3",
+      "duration": 2.77,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_101",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "When the gas got cut off he said we were trying a raw diet.",
+      "file": "dialogue/little-g/little_g_101.mp3",
+      "duration": 2.87,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_102",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "He put a lock on the fridge. My fridge. And lost the key.",
+      "file": "dialogue/little-g/little_g_102.mp3",
+      "duration": 3.0,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_103",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "He once cooked fish in the kettle. I haven't had tea since.",
+      "file": "dialogue/little-g/little_g_103.mp3",
+      "duration": 2.85,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_104",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "He asked if I could do him a favour, then moved a whole couch into my room.",
+      "file": "dialogue/little-g/little_g_104.mp3",
+      "duration": 3.76,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_081",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "He ate my birthday cake. The night before my birthday. Then sang to me.",
+      "file": "dialogue/little-g/little_g_081.mp3",
+      "duration": 3.6,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_082",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "He used my towel as a bath mat. I found out because it had footprints.",
+      "file": "dialogue/little-g/little_g_082.mp3",
+      "duration": 3.84,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_083",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "One month he paid rent in scratchies. None of them won.",
+      "file": "dialogue/little-g/little_g_083.mp3",
+      "duration": 3.11,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_084",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "He had a \"system\" for the bins. The system was me.",
+      "file": "dialogue/little-g/little_g_084.mp3",
+      "duration": 2.95,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_085",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "He borrowed my charger in June. I saw it last week on his ankle monitor cable.",
+      "file": "dialogue/little-g/little_g_085.mp3",
+      "duration": 3.84,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_086",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "He got a parcel from China, addressed to me, that I paid for. It was slippers. For him.",
+      "file": "dialogue/little-g/little_g_086.mp3",
+      "duration": 5.49,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_087",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "He put a traffic cone in the lounge and called it a lamp.",
+      "file": "dialogue/little-g/little_g_087.mp3",
+      "duration": 2.77,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_088",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "Once he did the dishes. In the bath. With me waiting to get in it.",
+      "file": "dialogue/little-g/little_g_088.mp3",
+      "duration": 3.47,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_089",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "He kept a yabby in the sink for a week. Said it was self-cleaning.",
+      "file": "dialogue/little-g/little_g_089.mp3",
+      "duration": 3.32,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_090",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "He told the landlord I was subletting. To him. From him.",
+      "file": "dialogue/little-g/little_g_090.mp3",
+      "duration": 3.79,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_091",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "He microwaved a sock to dry it. The microwave still smells like a foot.",
+      "file": "dialogue/little-g/little_g_091.mp3",
+      "duration": 3.68,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_092",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "His girlfriend moved in for a weekend. That was eighteen months ago. She left. He kept her chair.",
+      "file": "dialogue/little-g/little_g_092.mp3",
+      "duration": 5.07,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_093",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "He drank the oat milk and filled it with water. Twice. He thinks I can't tell.",
+      "file": "dialogue/little-g/little_g_093.mp3",
+      "duration": 4.83,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_094",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "He did a podcast from the toilet. Eleven episodes. All long.",
+      "file": "dialogue/little-g/little_g_094.mp3",
+      "duration": 3.97,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_095",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "He had a sourdough starter. He named it. He let it starve. He cried at it.",
+      "file": "dialogue/little-g/little_g_095.mp3",
+      "duration": 4.13,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_096",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "He said he'd fix the fly screen. He removed the fly screen.",
+      "file": "dialogue/little-g/little_g_096.mp3",
+      "duration": 2.95,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_097",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "My Netflix is now in Portuguese and I'm too proud to change it.",
+      "file": "dialogue/little-g/little_g_097.mp3",
+      "duration": 3.92,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_098",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "He used my good pan for a candle. For \"ambience\". There's no ambience. There's wax.",
+      "file": "dialogue/little-g/little_g_098.mp3",
+      "duration": 4.65,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_099",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "He does his own haircuts in my bathroom and leaves them there like a nest.",
+      "file": "dialogue/little-g/little_g_099.mp3",
+      "duration": 3.32,
+      "take": "clone"
     }
   ]
 }
