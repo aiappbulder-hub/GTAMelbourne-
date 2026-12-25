@@ -139,6 +139,65 @@ const t0 = Date.now(), log = (...a) => console.log(`[${((Date.now() - t0) / 1000
       ok(await ev(() => __q.speed < 11), 'and it is slowed, still beatable');
     }
   };
+  parts[4] = async () => {
+    await road();
+    ok(await until(() => __city.trafficSystem.buses.some((b) => b.edge), null, 120000), 'a bus about');
+    const R = await ev(async () => {
+      const c = __city, P = c.controllerManager.entities.person.position;
+      const b = c.trafficSystem.buses.filter((b) => b.edge).sort((a, q) => Math.hypot(a.x - P.x, a.z - P.z) - Math.hypot(q.x - P.x, q.z - P.z))[0];
+      window.__v = b; __crimes.length = 0;
+      window.__bus = (x, y, z) => __shootCar(b, x, y, z);
+      const win = __bus(1.28, 2.0, -1), body = __bus(1.28, 0.9, 0);
+      return { win: win.kind, body: body.kind, mark: win.mark, crimes: __crimes.join() };
+    });
+    ok(R.win === 'bus' && R.body === 'bus' && !!R.mark && /hit/.test(R.crimes), 'bullets hit a bus and stop there ' + JSON.stringify(R));
+    await frames(5); await look('p4-bus', 1, 9);
+    const D = await ev(() => { __bus(-1.28, 2.0, 4.6); return !!__v.slumped; });
+    ok(D, 'the bus driver is shot');
+    await frames(90);
+    ok(await ev(() => __v.speed < 0.5), 'the bus stops');
+    await ev(() => { for (let i = 0; i < 40 && !__v.burnt; i++) __bus(1.28, 0.9, 1); });
+    await frames(25);
+    ok(await ev(() => !!__v.burnt && __city.gameplay.blastLog.length > 0), 'enough shots and it is a wreck');
+    await look('p4-bus-wreck', 1, 16);
+    const T = await ev(() => { const t = __city.trams?.trams.find((t) => t.active && t.cx !== undefined); if (!t) return null;
+      const fx = Math.sin(t.yaw), fz = Math.cos(t.yaw), y = t.m.elements[13] + 1.8;
+      const r = __city.gameplay.testShot([t.cx + fz * 4, y, t.cz - fx * 4], [t.cx, y, t.cz]); window.__t = t; return { kind: r.kind, v: t.v, dwell: t.dwell }; });
+    ok(T && T.kind === 'tram' && T.v === 0 && T.dwell > 10, 'a tram takes the hit and stands ' + JSON.stringify(T));
+  };
+  parts[5] = async () => {
+    await road();
+    ok(await until(() => __city.deliveryScooters?.nearest(), null, 120000), 'a scooter about');
+    const R = await ev(async () => {
+      const c = __city, cm = c.controllerManager, P = cm.entities.person, frame = () => new Promise((r) => requestAnimationFrame(r));
+      P.ghost = false;
+      const { meetPlayer, roomAhead } = await import('./js/two-wheels.js');
+      // on foot, the car and the bicycle against a bike at a spot
+      const x = P.position.x, z = P.position.z, out = {};
+      P.position.x = x + 0.2; meetPlayer(cm, x, z); out.foot = +Math.hypot(P.position.x - x, P.position.z - z).toFixed(2);
+      out.brake = roomAhead(0, 0, 0, 1, [], [{ placed: true, x: 0, z: 2 }]);
+      out.clear = roomAhead(0, 0, 0, 1, [], []) === Infinity;
+      // driven into at speed: a scooter goes over
+      const S = c.deliveryScooters.scooters.filter((s) => s.parts.group.visible)[0];
+      cm.setMode('car'); const k = cm.entities.car;
+      for (let i = 0; i < 6 && !(S.down > 0); i++) { k.position.x = S.x; k.position.z = S.z; k.heading = S.heading; k.speed = 12; await frame(); }
+      out.down = S.down > 0;
+      const ext = []; c.deliveryScooters.footprints(ext); out.boxes = ext.length;
+      return out;
+    });
+    ok(R.foot > 0.7 && R.brake === 0 && R.clear, 'a bike keeps the player off and brakes for people ' + JSON.stringify(R));
+    ok(R.down && R.boxes > 0, 'run into, a scooter goes over; the traffic is told where they are');
+    await frames(20); await shot('p5-scooter');
+    const B = await ev(async () => {
+      const c = __city, cm = c.controllerManager, frame = () => new Promise((r) => requestAnimationFrame(r));
+      const lamp = [...c.knockdown.hash.values()].flatMap((l) => [...l]).filter((p) => !p.gone).sort((a, b) => Math.hypot(a.x - cm.entities.car.position.x, a.z - cm.entities.car.position.z) - Math.hypot(b.x - cm.entities.car.position.x, b.z - cm.entities.car.position.z))[0];
+      cm.setMode('cyclist'); const b = cm.entities.cyclist; let min = 9;
+      b.position.x = lamp.x; b.position.z = lamp.z - 4; b.position.y = cm.getGroundHeight(b.position.x, b.position.z, 'person'); b.heading = 0; b.speed = 0;
+      for (let i = 0; i < 60; i++) { cm.keys.forward = 1; b.heading = 0; await frame(); min = Math.min(min, Math.hypot(b.position.x - lamp.x, b.position.z - lamp.z)); }
+      cm.keys.forward = 0; return +min.toFixed(2);
+    });
+    ok(B > 0.3, `the bicycle does not ride through a pole (${B} m)`);
+  };
   await parts[PART]();
   ok(!errs.length, 'no page errors ' + JSON.stringify(errs.slice(0, 3)));
   await b.close();
