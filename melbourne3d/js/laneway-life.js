@@ -1,6 +1,7 @@
 // Laneway life: a few scruffy adults hanging about in real Melbourne lanes, one dealer a lane, and a $20 "buy weed" joke
 // with a mild 40 s haze (no gameplay bonus). Owner's request. Made within 120 m of a lane, removed beyond it.
 // The figures are the street crowd's own (js/pedestrians.js); props are one merged mesh a lane.
+import { peopleSources } from './shootables.js';
 import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { attribute, mix, smoothstep, abs, fract, positionLocal, normalLocal, texture, vec3, float } from 'three/tsl';
@@ -210,7 +211,7 @@ export function createLanewayLife({ scene, cm, cameraSystem, trafficSystem, miss
   }
   function flee(l, x, z) {
     l.fled = 25;
-    for (const a of l.actors) { const dir = a.z >= z ? 1 : -1; a.after = null; a.away = false; go(a, l.s.x, l.s.z + dir * 30, 4.2, () => { a.gone = true; }); }
+    for (const a of l.actors) { if (a.dead) continue; const dir = a.z >= z ? 1 : -1; a.after = null; a.away = false; go(a, l.s.x, l.s.z + dir * 30, 4.2, () => { a.gone = true; }); }
   }
 
   // the cast (js/people.js) draws and animates them: idle, walk, run, talk, sit
@@ -219,6 +220,10 @@ export function createLanewayLife({ scene, cm, cameraSystem, trafficSystem, miss
     for (const a of l.actors) {
       const seen = !a.gone && (!cam || Math.hypot(a.x - cam.x, a.z - cam.z) < CFG.range);
       if (a.chatting > 0) a.chatting -= dt;
+      if (a.dead) { // shot: they go down where they stood and lie there
+        cast?.setActor(a.key, a.look.id, seen ? { x: a.x, y: ground(a.x, a.z), z: a.z, heading: a.heading, fall: Math.min(1, (a.dead += dt) / 0.55) } : null, 'die');
+        continue;
+      }
       const sit = a.role === 'sit' && a.st === 'stay' && !a.after && Math.hypot(a.x - a.hx, a.z - a.hz) < 0.2;
       const walking = a.st === 'walk', g = ground(a.x, a.z);
       const anim = sit ? (a.chatting > 0 ? 'sit_talk' : 'sit') : a.role === 'chat' || a.chatting > 0 ? (a.role === 'chat' && (Math.floor(clock / 5) + a.i) % 2 ? 'listen' : 'talk') : 'idle';
@@ -238,7 +243,7 @@ export function createLanewayLife({ scene, cm, cameraSystem, trafficSystem, miss
     const p = cm.entities.person.position;
     let best = null, bd = CFG.talk;
     for (const l of active.values()) for (const a of l.actors) {
-      if (a.gone || l.fled > 0 || a.away) continue;
+      if (a.gone || a.dead || l.fled > 0 || a.away) continue;
       const d = Math.hypot(a.x - p.x, a.z - p.z) - (a.role === 'dealer' ? 0.6 : 0);
       if (d < bd) { bd = d; best = { l, a }; }
     }
@@ -290,6 +295,13 @@ export function createLanewayLife({ scene, cm, cameraSystem, trafficSystem, miss
     c.rotateZ(Math.sin(clock * 0.9) * 0.022 * k); c.rotateY(Math.sin(clock * 0.55) * 0.012 * k);
   }
 
+  peopleSources.add({ // they can be shot (js/shootables.js)
+    each(cb) { for (const l of active.values()) for (const a of l.actors) if (!a.gone && !a.dead) cb(a, a.x, ground(a.x, a.z), a.z, a.role === 'sit' && a.st === 'stay' ? 0.4 : 0); },
+    hit(a, fromX, fromZ) {
+      a.dead = 1e-3; a.after = null; a.st = 'stay'; a.heading = Math.atan2(fromX - a.x, fromZ - a.z); // (facing the shot: over backwards, away from it)
+      for (const l of active.values()) if (l.actors.includes(a)) { flee(l, fromX, fromZ); return; }
+    }
+  });
   let seenShot = null, sweep = 0;
   function update(dt, cam) {
     clock += dt;
@@ -308,12 +320,12 @@ export function createLanewayLife({ scene, cm, cameraSystem, trafficSystem, miss
       const d = l.actors[0];
       if (d.hand > 0 && (d.hand -= dt) <= 0) d.back();
       if (d.away && d.gone && (d.t -= dt) <= 0) { d.away = d.gone = false; d.x = d.hx; d.z = d.hz; d.heading = d.h0; d.st = 'stay'; }
-      if (l.fled <= 0 && !d.away && (l.clock -= dt) <= 0) {
+      if (l.fled <= 0 && !d.away && !d.dead && (l.clock -= dt) <= 0) {
         l.clock = 18 + hash(clock) * 15;
         const c = l.actors.find((a) => (a.role === 'chat' || a.role === 'pace') && a.st === 'stay' && !a.after);
         if (c) go(c, d.x - l.s.side * 0.85, d.z, 0.8, () => { c.st = d.st = 'shake'; c.t = 2.2; d.hand = 2.2; l.partner = c; const h = d.h0; d.back = () => { d.st = 'stay'; d.heading = h; }; c.heading = l.s.side * Math.PI / 2; d.heading = -l.s.side * Math.PI / 2; });
       }
-      for (const a of l.actors) if (!a.gone && !(a.role === 'dealer' && a.st === 'shake')) step(l, a, dt);
+      for (const a of l.actors) if (!a.gone && !a.dead && !(a.role === 'dealer' && a.st === 'shake')) step(l, a, dt);
       draw(l, dt, cam);
     }
     if (high > 0) {

@@ -3,6 +3,7 @@ import { furnishPlayerCar } from './occupants.js';
 import { createCarFire } from './car-fire.js';
 import { createWrecks } from './car-wreck.js';
 import { kidsMode } from './kids-mode.js';
+import { peopleSources, scarePeople } from './shootables.js';
 import { QUALITY } from './quality.js';
 import { LIGHT_AUDIO } from './audio-context.js';
 import * as THREE from 'three/webgpu';
@@ -965,7 +966,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
   let touchDrag = null;
   // the player may look and shoot: on foot, nothing else going on (a cut scene, a choice, a menu, getting into a car)
   const freeOnFoot = () => cm.activeMode === 'person' && !seq && !dying && !stepOut && !missionSystem?.busy && !streetTalk?.active &&
-    !body.contains('cutscene') && !body.contains('cinematic') && !body.contains('in-room');
+    !body.contains('cutscene') && !body.contains('cinematic') && (!body.contains('in-room') || body.contains('in-pub'));
   const menuUp = () => body.contains('vehicle-picker-open') || !!document.querySelector('.popover:popover-open, .fullmap-modal:not(.hidden), .sh-panel:not([hidden])');
   const looking = () => freeOnFoot() && (cameraSystem.activePresetId === 'chase' || cameraSystem.activePresetId === 'pov');
   const gun = createGunAim({
@@ -1218,6 +1219,12 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
         const b = rayBody(g.x, g.y, g.z, ox, oy, oz, dx, dy, dz, s0, best);
         if (b) { best = b.t; hit = { kind: 'gunman', g, part: b.part }; }
       }
+      // people who belong to a place (js/shootables.js): the pub, the beach, the laneways, the airport
+      for (const src of peopleSources) src.each((o, x, y, z, low = 0) => {
+        if (!near(x, z, 0.7)) return;
+        const b = rayBody(x, y - low, z, ox, oy, oz, dx, dy, dz, s0, best);
+        if (b) { best = b.t; hit = { kind: 'local', src, o, part: b.part }; }
+      });
       // the kangaroo on the loose (js/zoo-escape.js)
       const beast = missionSystem?.beast?.rayHit({ x: ox, y: oy, z: oz }, { x: dx, y: dy, z: dz }, best);
       if (beast && beast.t > s0 && beast.t < best) { best = beast.t; hit = { kind: 'beast' }; }
@@ -1498,7 +1505,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     let assist = null;
     if (assistCone > 0) {
       const h = trace(_so.x, _so.y, _so.z, _sd.x, _sd.y, _sd.z, w.range + from, from);
-      if (h.kind !== 'ped' && h.kind !== 'gunman' && h.kind !== 'player' && (assist = assistTarget(_so, _sd, from, w.range + from))) _sd.subVectors(assist.point, _so).normalize();
+      if (h.kind !== 'ped' && h.kind !== 'gunman' && h.kind !== 'player' && h.kind !== 'local' && (assist = assistTarget(_so, _sd, from, w.range + from))) _sd.subVectors(assist.point, _so).normalize();
     }
     const spread = w.id === 'rocket' ? 0 : spreadNow();
     if (w.bloom) bloom = Math.min(w.bloom.max, bloom + w.bloom.inc); // (this shot's bloom shows in the next one)
@@ -1536,8 +1543,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
       if (ammo[wi] <= 0) startReload();
       return;
     }
-    let hitKind = null, killed = false, headHit = false;
-    const shotAt = new Set(), friendHits = new Map();
+    const tally = { hitKind: null, killed: false, headHit: false, shotAt: new Set(), friendHits: new Map() };
     for (let k = 0; k < w.pellets; k++) {
       // (one bullet falls nearer the middle more often than not; a shotgun's pattern fills its circle)
       const hit = shot(spread * (w.pellets > 1 ? Math.sqrt((k + Math.random()) / w.pellets) : Math.random()), w.pellets > 1 ? k * 2.4 + Math.random() : Math.random() * Math.PI * 2);
@@ -1547,49 +1553,68 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
       else if (w.pellets === 1 || k % 2 === 0) fx.tracer(mx, my, mz, hit.x, hit.y, hit.z);
       if (hit.kind === 'wall' || hit.kind === 'ground') { const pf = puffs[puffNext++ % puffs.length]; pf.position.set(hit.x - _sd.x * 0.05, hit.y - _sd.y * 0.05, hit.z - _sd.z * 0.05); pf.visible = true; pf.scale.setScalar(0.5); pf.userData.t = 0.3; } // (dust)
       if (hit.kind !== 'none' && !w.dart) fx.spark(hit.x, hit.y, hit.z);
-      if (hit.kind === 'ped') {
-        hitKind = 'ped';
-        if (!hit.p.dead) { trafficSystem.killPed(hit.p, pp.x, pp.z); wanted?.crime(w.dart ? 'hit' : 'kill', hit.p.x, hit.p.z); }
-        killed = true;
-        if (hit.part === 'head') { headshot(); headHit = true; }
-      } else if (hit.kind === 'gunman') {
-        hitKind = 'ped';
-        const head = hit.part === 'head';
-        // a head hit is lethal with every gun, unless the story marks the gunman noHeadKill (a boss that must live by script)
-        combat.hurt(hit.g, head && !hit.g.noHeadKill ? Math.max(w.dmg, hit.g.hp + 1) : w.dmg * (hit.part === 'legs' ? 0.75 : 1), pp.x, pp.z);
-        if (hit.g.dead || hit.g.hp <= 0) killed = true;
-        if (head) { headshot(); headHit = true; }
-      } else if (hit.kind === 'beast') {
-        if (missionSystem.beast?.hit(w.id)) hitKind = 'ped';
-      } else if (hit.kind === 'player') {
-        // (their own game takes the damage off them and says if it killed them)
-        hitKind = 'ped';
-        const head = hit.part === 'head';
-        friendHits.set(hit.f, Math.max(friendHits.get(hit.f) || 0, 0) + (head ? 200 : w.dmg * (hit.part === 'legs' ? 0.75 : 1)));
-        if (head) { headshot(); headHit = true; }
-      } else if (w.dart) { // (a dart does nothing to a car)
-      } else if (hit.kind === 'car') {
-        hitKind = hitKind || 'car';
-        if (w.pellets === 1 || !shotAt.has(hit.v)) trafficSystem.shootCar(hit.v);
-        shotAt.add(hit.v);
-        hurtCar('traffic', hit.v, w.dmg, false, 0, true);
-        api.carHit?.({ v: hit.v, x: hit.x, y: hit.y, z: hit.z });
-      } else if (hit.kind === 'pcar') {
-        hitKind = hitKind || 'car';
-        hurtCar('police', hit.p, w.dmg, false, 0, true);
-        api.carHit?.({ root: hit.p.root, pos: hit.p.position, heading: hit.p.heading, p: hit.p, x: hit.x, y: hit.y, z: hit.z });
-      } else if (hit.kind === 'owncar') {
-        hitKind = hitKind || 'car';
-        const src = hit.sb.src;
-        if (src === 'sports') hurtCar('own', sports, w.dmg, false, 0, true); else if (src === 'taxi') hurtCar('own', taxiKey, w.dmg, false, 0, true); else if (src) hurtCar('shown', src, w.dmg, false, 0, true);
-        const root = sports.mesh && sports.mesh.parent && sports.mesh.visible ? sports.mesh : taxiClone;
-        if (root) api.carHit?.({ root, pos: { x: hit.sb.x, z: hit.sb.z }, heading: hit.sb.yaw, own: true, x: hit.x, y: hit.y, z: hit.z });
-      }
+      applyHit(hit, w, pp, tally);
     }
-    for (const [f, dmg] of friendHits) api.hitFriend?.(f, dmg);
-    if (hitKind) hitMark(headHit ? 'head' : killed ? 'kill' : 'hit');
-    if (!w.dart) trafficSystem.scarePeds(pp.x, pp.z, 40, 10);
+    for (const [f, dmg] of tally.friendHits) api.hitFriend?.(f, dmg);
+    if (tally.hitKind) hitMark(tally.headHit ? 'head' : tally.killed ? 'kill' : 'hit');
+    if (!w.dart) { trafficSystem.scarePeds(pp.x, pp.z, 40, 10); scarePeople(pp.x, pp.z); }
     if (ammo[wi] <= 0) startReload();
+  }
+  // What one bullet does where it stops (fire() above; testShot for checks). t: what the whole shot has hit so far
+  function applyHit(hit, w, pp, t) {
+    if (hit.kind === 'ped') {
+      t.hitKind = 'ped';
+      if (!hit.p.dead) { trafficSystem.killPed(hit.p, pp.x, pp.z); wanted?.crime(w.dart ? 'hit' : 'kill', hit.p.x, hit.p.z); }
+      t.killed = true;
+      if (hit.part === 'head') { headshot(); t.headHit = true; }
+    } else if (hit.kind === 'local') {
+      t.hitKind = 'ped';
+      if (!t.shotAt.has(hit.o)) { t.shotAt.add(hit.o); hit.src.hit(hit.o, pp.x, pp.z); wanted?.crime(w.dart ? 'hit' : 'kill', hit.x, hit.z); }
+      t.killed = true;
+      if (hit.part === 'head') { headshot(); t.headHit = true; }
+    } else if (hit.kind === 'gunman') {
+      t.hitKind = 'ped';
+      const head = hit.part === 'head';
+      // a head hit is lethal with every gun, unless the story marks the gunman noHeadKill (a boss that must live by script)
+      combat.hurt(hit.g, head && !hit.g.noHeadKill ? Math.max(w.dmg, hit.g.hp + 1) : w.dmg * (hit.part === 'legs' ? 0.75 : 1), pp.x, pp.z);
+      if (hit.g.dead || hit.g.hp <= 0) t.killed = true;
+      if (head) { headshot(); t.headHit = true; }
+    } else if (hit.kind === 'beast') {
+      if (missionSystem.beast?.hit(w.id)) t.hitKind = 'ped';
+    } else if (hit.kind === 'player') {
+      // (their own game takes the damage off them and says if it killed them)
+      t.hitKind = 'ped';
+      const head = hit.part === 'head';
+      t.friendHits.set(hit.f, Math.max(t.friendHits.get(hit.f) || 0, 0) + (head ? 200 : w.dmg * (hit.part === 'legs' ? 0.75 : 1)));
+      if (head) { headshot(); t.headHit = true; }
+    } else if (w.dart) { // (a dart does nothing to a car)
+    } else if (hit.kind === 'car') {
+      t.hitKind = t.hitKind || 'car';
+      if (w.pellets === 1 || !t.shotAt.has(hit.v)) trafficSystem.shootCar(hit.v);
+      t.shotAt.add(hit.v);
+      hurtCar('traffic', hit.v, w.dmg, false, 0, true);
+      api.carHit?.({ v: hit.v, x: hit.x, y: hit.y, z: hit.z });
+    } else if (hit.kind === 'pcar') {
+      t.hitKind = t.hitKind || 'car';
+      hurtCar('police', hit.p, w.dmg, false, 0, true);
+      api.carHit?.({ root: hit.p.root, pos: hit.p.position, heading: hit.p.heading, p: hit.p, x: hit.x, y: hit.y, z: hit.z });
+    } else if (hit.kind === 'owncar') {
+      t.hitKind = t.hitKind || 'car';
+      const src = hit.sb.src;
+      if (src === 'sports') hurtCar('own', sports, w.dmg, false, 0, true); else if (src === 'taxi') hurtCar('own', taxiKey, w.dmg, false, 0, true); else if (src) hurtCar('shown', src, w.dmg, false, 0, true);
+      const root = sports.mesh && sports.mesh.parent && sports.mesh.visible ? sports.mesh : taxiClone;
+      if (root) api.carHit?.({ root, pos: { x: hit.sb.x, z: hit.sb.z }, heading: hit.sb.yaw, own: true, x: hit.x, y: hit.y, z: hit.z });
+    }
+  }
+  // checks only: one bullet of `id` from a point to a point, as if the player had fired it from there
+  function testShot(o, at, id = 'pistol') {
+    const w = WEAPON_BY_ID[id], d = new THREE.Vector3(at[0] - o[0], at[1] - o[1], at[2] - o[2]).normalize();
+    const hit = trace(o[0], o[1], o[2], d.x, d.y, d.z, w.range, 0.05), t = { hitKind: null, killed: false, headHit: false, shotAt: new Set(), friendHits: new Map() };
+    lastShot = { kind: hit.kind, part: hit.part, x: hit.x, y: hit.y, z: hit.z, from: [o[0], o[1], o[2]], weapon: id };
+    applyHit(hit, w, { x: o[0], y: o[1], z: o[2] }, t);
+    if (t.hitKind) hitMark(t.headHit ? 'head' : t.killed ? 'kill' : 'hit');
+    trafficSystem.scarePeds(o[0], o[2], 40, 10); scarePeople(o[0], o[2]);
+    return { kind: hit.kind, part: hit.part, x: hit.x, y: hit.y, z: hit.z, mark: t.headHit ? 'head' : t.killed ? 'kill' : t.hitKind ? 'hit' : null };
   }
   function startReload() {
     const w = WEAPONS[wi];
@@ -1620,13 +1645,19 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     for (const q of trafficSystem.peds) if (q.placed && !q.dead) consider(q, 'ped');
     for (const g of combat.list) if (!g.dead) consider(g, 'gunman');
     for (const f of api.friends?.() || []) consider({ x: f.sx, z: f.sz, f }, 'player');
+    for (const src of peopleSources) src.each((o, x, y, z) => { if (Math.abs(y - p.y) < 1.6) consider({ x, z, o, src }, 'local'); });
     wanted?.crime('hit', p.x, p.z);
     if (!best) return;
     hitMark('hit');
-    lastShot = { kind: best.kind === 'gunman' ? 'gunman' : 'ped', x: best.o.x, y: p.y + 1.2, z: best.o.z, aim: null, from: [p.x, p.y + 1.2, p.z], weapon: 'fists' };
+    lastShot = { kind: best.kind === 'gunman' ? 'gunman' : best.kind === 'local' ? 'local' : 'ped', x: best.o.x, y: p.y + 1.2, z: best.o.z, aim: null, from: [p.x, p.y + 1.2, p.z], weapon: 'fists' };
     if (best.kind === 'gunman') combat.hurt(best.o, w.dmg, p.x, p.z);
     else if (best.kind === 'player') api.hitFriend?.(best.o.f, w.dmg);
-    else {
+    else if (best.kind === 'local') { // (two punches, as for the street crowd)
+      const { o, src, x, z } = best.o;
+      o.punches = (o.punches || 0) + 1;
+      if (o.punches >= 2) { src.hit(o, p.x, p.z); wanted?.crime('kill', x, z); }
+      scarePeople(x, z);
+    } else {
       best.o.punches = (best.o.punches || 0) + 1;
       if (best.o.punches >= 2) { trafficSystem.killPed(best.o, p.x, p.z); wanted?.crime('kill', best.o.x, best.o.z); }
       else trafficSystem.scarePeds(best.o.x, best.o.z, 12, 10);
@@ -1699,6 +1730,10 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
       if (d < R * (src ? 0.65 : 0.85)) { trafficSystem.killPed(q, x, z); kills++; }
       else if (d < R * 1.45) trafficSystem.floorPed(q, x, z, 2.2 + Math.random() * 2.5); // (thrown over; up again, and off)
     }
+    if (!kids) for (const s of peopleSources) s.each((o, px, py, pz) => {
+      if (Math.hypot(px - x, pz - z) < R * 1.1 && Math.abs(py - y) < 4) { s.hit(o, x, z); kills++; }
+    });
+    scarePeople(x, z);
     let cars = blastCars(x, z, R, src);
     if (!kids) combat.blast(x, y, z, R, Math.max(b.dmg, 340));
     for (const f of api.friends?.() || []) { const d = Math.hypot(f.sx - x, f.sz - z, f.sy + 1 - y); if (d < R) api.hitFriend?.(f, Math.max(b.dmg * 1.4, 300) * (1 - d / R)); }
@@ -2663,7 +2698,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     killMark() { hitMark('kill'); },
     trigger(on) { if (on) pull(); else triggerHeld = false; },
     reload: startReload,
-    fire, switchWeapon, selectSlot, talk, tryEnter, exitCar, combat, hurtPlayer, explode, blastLog,
+    fire, testShot, switchWeapon, selectSlot, talk, tryEnter, exitCar, combat, hurtPlayer, explode, blastLog,
     get health() { return hp; },
     set health(v) { hp = v; },
     get shield() { return shield; },

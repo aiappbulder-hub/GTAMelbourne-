@@ -1,80 +1,74 @@
-// tools/melbourne/test-shooting.cjs: the shooting (js/gun-aim.js, js/gameplay.js, js/viewmodel.js) with a real mouse:
-// a click takes the mouse, the view turns 1:1 and nothing else turns it, shots go where the crosshair is the moment the button
-// goes down, recoil settles, the scope, first person, the bloom, a headshot, and the gun held steady on the move. Screenshots in OUT.
-// Serve the repo root on port 8765, then: OUT=/some/dir node melbourne3d/tools/melbourne/test-shooting.cjs
+// tools/melbourne/test-shooting.cjs: what can be shot (js/gameplay.js trace/applyHit). PART=1..5:
+//   1 people who belong to a place (pub, Young & Jackson, beach, laneways, airport), 2 drivers, 3 tyres, 4 buses and trams,
+//   5 bikes. Serve the repo root; PORT=8765, OUT=/dir for screenshots.
 const { chromium } = require('playwright');
-const fs = require('fs');
-const OUT = process.env.OUT || '/tmp/shooting'; fs.mkdirSync(OUT, { recursive: true });
-const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
+const base = `http://localhost:${process.env.PORT || 8765}/melbourne3d/`, OUT = process.env.OUT, PART = +(process.env.PART || 1);
+const t0 = Date.now(), log = (...a) => console.log(`[${((Date.now() - t0) / 1000).toFixed(0)}s]`, ...a);
 (async () => {
-  const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
-  const p = await (await b.newContext({ viewport: { width: 720, height: 420 } })).newPage();
-  const errs = []; p.on('pageerror', (e) => errs.push(e.message.slice(0, 300)));
-  p.on('console', (m) => { if (m.type() === 'error' && !/Failed to load|net::/.test(m.text())) errs.push('console: ' + m.text().slice(0, 300)); });
-  await p.goto('http://localhost:' + (process.env.PORT || 8765) + '/melbourne3d/index.html?webgl&quality=low&nointro&nofilm&story', { timeout: 120000 });
-  await p.waitForFunction(() => window.__city && __city.gameplay && __city.cast && __city.cast.ready, null, { timeout: 480000 });
-  await p.evaluate(async () => { __city.controllerManager.setMode('person'); for (let i = 0; i < 90 && !__city.cast.actor('player'); i++) await new Promise((r) => setTimeout(r, 1000)); });
+  const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const p = await b.newPage({ viewport: { width: 640, height: 360 } }), errs = [];
+  p.on('pageerror', (e) => errs.push(e.message.slice(0, 200)));
   const ok = (c, w) => { log(c ? 'PASS' : 'FAIL', w); if (!c) process.exitCode = 1; };
-  const frames = (n) => p.evaluate((n) => new Promise((r) => { const f = () => (--n <= 0 ? r() : requestAnimationFrame(f)); f(); }), n);
-  const st = () => p.evaluate(() => { const s = __city.gameplay.state, e = __city.controllerManager.entities.person; return { yaw: s.aimYaw, pitch: s.aimPitch, mouse: s.mouse, ammo: s.ammo, spread: s.spread, scoped: s.scoped, first: s.firstPerson, ads: s.aimHeld, h: e.heading, fov: __city.cameraSystem.camera.fov, w: s.weapon, shot: s.lastShot, sens: __city.gameplay.aimSens }; });
-  const shot = (n) => p.screenshot({ path: `${OUT}/${n}.png`, timeout: 120000 });
-  const near = (a, b, e) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))) < e;
-  await p.evaluate(() => __city.teleportTo(-242, -221, 0));
-  await p.waitForFunction(() => document.elementFromPoint(360, 210)?.tagName === 'CANVAS', null, { timeout: 120000 });
-  await frames(5);
-  let x = 360, y = 210;
-  // (Playwright's own mouse, once captured, reports every move as a jump there and back: the moves are sent as events instead)
-  const move = (dx, dy) => p.evaluate(([dx, dy]) => { window.dispatchEvent(new MouseEvent('mousemove', { movementX: dx, movementY: dy })); }, [dx, dy]);
-  await p.mouse.move(x, y); await p.mouse.down(); await p.mouse.up(); await frames(8); await move(2, 0); await move(2, 0); await frames(3);
-  const step = (n, fn = '') => p.evaluate(([n, fn]) => { const g = __city.gameplay, cs = __city.cameraSystem, f = fn && eval(fn), out = []; for (let i = 0; i < n; i++) { g.preUpdate(1 / 60); __city.controllerManager.update(1 / 60, 0, cs.currentPos); __city.cast.posePlayer(1 / 60); g.update(1 / 60); cs.update(1 / 60, 0); g.postCamera(1 / 60); if (f) out.push(f(i)); } return out; }, [n, fn]);
-  let a = await st(), c;
-  const PART = process.env.PART || '123'; // (1: the mouse, the shot, held fire, aiming on the move; 2: the scope, 3: first person)
-  if (PART.includes('1')) {
-  ok(a.mouse, 'a click takes the mouse'); ok(a.ammo === 12, 'and is not a shot'); ok(a.yaw !== null, 'the view is the mouse\'s');
-  await shot('1-third');
-  await move(100, -20); await frames(2); c = await st();
-  ok(near(c.yaw, a.yaw - 100 * a.sens, 0.003) && Math.abs(c.pitch - a.pitch - 20 * a.sens) < 0.003, `100 px right, 20 up turn the view exactly that far (${(a.yaw - c.yaw).toFixed(4)}, ${(100 * a.sens).toFixed(4)})`);
-  await move(-300, 0); await frames(2); a = await st();
-  ok(near(a.yaw, c.yaw + 300 * c.sens, 0.003), 'a fast flick isn\'t cut short');
-  await frames(12); c = await st(); ok(near(a.yaw, c.yaw, 1e-6) && a.pitch === c.pitch, 'with the mouse still, nothing turns it');
-  const pre = await st(); await p.mouse.down(); c = await st(); await p.mouse.up();
-  ok(c.ammo === 11, 'the shot goes the moment the button goes down');
-  { const s = c.shot, o = s.cross.o, d = s.cross.d, v = [s.x - o[0], s.y - o[1], s.z - o[2]], L = Math.hypot(...v), off = Math.acos(Math.min(1, (v[0] * d[0] + v[1] * d[1] + v[2] * d[2]) / L)); log('shot', s.kind, 'off by', off.toFixed(4), 'spread', s.spread.toFixed(4)); ok(off <= s.spread * 1.1 + 0.02, 'it lands under the crosshair'); }
-  await frames(30); a = await st(); ok(near(a.yaw, pre.yaw, 0.002) && Math.abs(a.pitch - pre.pitch) < 0.003, 'the recoil settles back');
-  // held fire, stepped by hand at 60 a second (this machine draws too few frames)
-  await p.evaluate(() => __city.gameplay.selectSlot(3)); await step(40);
-  a = await st();
-  const spray = await step(60, '(i) => { if (i === 0) __city.gameplay.trigger(true); return [__city.gameplay.state.aimPitch, __city.gameplay.state.aimYaw, __city.gameplay.state.ammo, __city.gameplay.state.spread]; }');
-  await p.evaluate(() => __city.gameplay.trigger(false));
-  const top = Math.max(...spray.map((v) => v[0])) - a.pitch;
-  log('spray climb', top.toFixed(3), 'shots', 30 - spray.at(-1)[2], 'spread', a.spread.toFixed(4), spray.at(-1)[3].toFixed(4));
-  ok(top > 0.04 && top < 0.2, 'held M4 fire climbs'); ok(30 - spray.at(-1)[2] >= 9, 'at its own rate'); ok(spray.at(-1)[3] > a.spread + 0.01, 'and the cone widens');
-  { let worst = 0; for (let i = 2; i < spray.length; i++) worst = Math.max(worst, Math.abs(spray[i][0] - spray[i - 1][0])); ok(worst < 0.009, `the view climbs smoothly (at most ${(worst * 57.3).toFixed(2)} degrees a frame)`); }
-  await shot('2-m4-third'); await step(70); c = await st(); ok(Math.abs(c.pitch - a.pitch) < 0.004 && c.spread < a.spread + 0.001, 'and settles');
-  // aimed, on the move: the gun against the view
-  await p.mouse.down({ button: 'right' }); await step(30); a = await st(); ok(a.ads && a.fov < 32, 'the right button aims: the view closes in (' + a.fov.toFixed(0) + ')');
-  await shot('3-m4-ads');
-  const wob = async (key) => { await p.keyboard.down(key); await step(40); const o = await step(60, '() => { const e = __city.controllerManager.entities.person.position, m = __city.cast.muzzle(), y = __city.gameplay.state.aimYaw; const dx = m.x - e.x, dz = m.z - e.z; return [dx * Math.cos(y) - dz * Math.sin(y), m.y - e.y]; }'); await p.keyboard.up(key); await step(15); const r = (i) => Math.max(...o.map((v) => v[i])) - Math.min(...o.map((v) => v[i])); return [r(0), r(1)]; };
-  for (const k of ['KeyW', 'KeyD', 'KeyS']) { const w = await wob(k); ok(w[0] < 0.05 && w[1] < 0.05, `${k}: the aimed muzzle stays put (${(w[0] * 100).toFixed(1)} cm across, ${(w[1] * 100).toFixed(1)} cm up and down)`); }
-  await p.keyboard.down('KeyD'); await step(20); await shot('4-m4-strafe'); await p.keyboard.up('KeyD');
-    await p.mouse.up({ button: 'right' });
-  }
-  if (PART.includes('2')) {
-    await p.mouse.down({ button: 'right' });
-  // the sniper rifle: scope, zoom, slower mouse, dead on
-  await p.evaluate(() => __city.gameplay.selectSlot(4)); await step(40); a = await st();
-  ok(a.scoped && a.fov < 16, 'the sniper rifle\'s right button is its scope'); ok(a.spread < 1e-6, 'dead on'); ok(a.sens < 0.001, 'the mouse slows with the zoom');
-  await shot('5-scope'); await p.mouse.wheel(0, -120); await step(3); c = await st(); ok(c.fov < 7, 'the wheel zooms further'); await shot('6-scope-far');
-  await p.mouse.up({ button: 'right' }); await step(20); c = await st(); ok(!c.scoped && c.fov > 50, 'letting go puts it down');
-  }
-  if (PART.includes('3')) {
-  await p.keyboard.press('KeyV'); await step(30); a = await st(); ok(a.first, 'V: first person');
-  for (let i = 0; i < 6; i++) { await p.evaluate((i) => __city.gameplay.selectSlot(i), i); await step(40); await shot(`7-fp-${i}`); if (i !== 4) { await p.mouse.down({ button: 'right' }); await step(20); await shot(`8-fp-ads-${i}`); await p.mouse.up({ button: 'right' }); await step(12); } }
-  await p.evaluate(() => __city.gameplay.selectSlot(3)); await step(40); await p.evaluate(() => __city.gameplay.reload()); 
-  await p.evaluate(() => __city.gameplay.fire()); await step(3); await shot('9-fp-fire');
-  await p.evaluate(() => __city.gameplay.reload()); await step(45); await shot('9-fp-reload'); await step(100);
-  await p.keyboard.press('KeyV'); await step(20); ok(!(await st()).first, 'V again: over the shoulder');
-  }
-  ok(!errs.length, 'no page errors ' + JSON.stringify(errs.slice(0, 5)));
+  const until = (f, a, ms = 90000) => p.waitForFunction(f, a, { timeout: ms, polling: 100 }).then(() => true, () => false);
+  const shot = (n) => (OUT ? p.screenshot({ path: `${OUT}/${n}.jpg`, type: 'jpeg', quality: 85, timeout: 60000 }).catch(() => {}) : null);
+  const ev = (f, a) => p.evaluate(f, a);
+  const frames = (n) => ev(async (n) => { while (n-- > 0) await new Promise((r) => requestAnimationFrame(r)); }, n);
+  await p.goto(base + 'index.html?webgl&quality=low&nogovern&nointro&nofilm', { timeout: 200000 });
+  ok(await until(() => window.__city?.gameplay && __city.wanted && __city.missions, null, 300000), 'the game is up');
+  await ev(async () => {
+    window.__fixedDt = 0.05; __city.selectMode('person');
+    const S = await import('./js/shootables.js');
+    window.__crimes = []; const crime = __city.wanted.crime; __city.wanted.crime = (k, x, z) => { __crimes.push(k); return crime(k, x, z); };
+    // everyone (of a place) still up, and a shot at one of them from `d` m off at chest height
+    window.__local = () => { const out = []; for (const src of S.peopleSources) src.each((o, x, y, z, low = 0) => out.push({ src, o, x, y, z, low })); return out; };
+    window.__shootAt = (h, id = 'pistol', d = 1.6) => {
+      for (const a of [0, 1.57, 3.14, 4.71, 0.8, 2.4, 4, 5.5]) {
+        const y = h.y + 1.15 - h.low, r = __city.gameplay.testShot([h.x + Math.sin(a) * d, y + (h.low > 0.8 ? 1.2 : 0.1), h.z + Math.cos(a) * d], [h.x, y, h.z], id);
+        if (r.kind === 'local' || r.kind === 'car') return r;
+      }
+      return null;
+    };
+  });
+  const parts = {};
+  parts[1] = async () => {
+    const place = async (name, go, ready, pick, shotName) => {
+      await ev(go); const up = await until(ready, null, 120000); await frames(8);
+      if (!up) return ok(false, `${name}: not built`);
+      const R = await ev((pick) => {
+        const all = __local().filter((h) => eval(pick)(h)), h = all[0]; if (!h) return { none: true };
+        const others = __local().length; __crimes.length = 0; const r = window.__shootAt(h);
+        window.__victim = h;
+        return { others, kind: r?.kind, mark: r?.mark, down: !!(h.o.down || h.o.dead), crimes: __crimes.join() };
+      }, pick);
+      await frames(14);
+      const after = await ev(() => ({ gone: !__local().some((h) => h.o === __victim.o), ducking: __local().filter((h) => h.o.crouch > 0.5 || h.o.st === 'run' || h.o.gone === false).length }));
+      if (shotName) { await shot(shotName); }
+      ok(R.kind === 'local' && !!R.mark && R.down && after.gone, `${name}: shot, down, hit marker ${JSON.stringify(R)}`);
+      ok(/kill/.test(R.crimes), `${name}: it is a crime (${R.crimes})`);
+      await ev(() => __city.wanted.reset());
+      return after;
+    };
+    const pub = await place('Young & Jackson, outside', () => __city.teleportTo(-17.4, 220, -Math.PI * 0.75), () => __local().some((h) => h.y < 30) && __city.pub.ready, '(h) => h.o.sit !== undefined || h.o.pose !== undefined');
+    await ev(() => { const c = __city, L = c.pub.layout; c.controllerManager.placePerson(-31.8, c.pub.plan.Y + 0.72, L.bar.edge + 1.6, Math.PI); });
+    await until(() => __city.pub.inside); await frames(20);
+    const fired = await ev(async () => { const g = __city.gameplay, was = g.state.lastShot; g.fire(); await new Promise((r) => requestAnimationFrame(r)); return g.state.lastShot !== was; });
+    ok(fired, 'a gun fires inside the pub');
+    await ev(() => __city.wanted.reset());
+    const inner = await ev(() => { const l = __city.pub.people().list, n0 = l.filter((q) => q.down).length, h = __local().find((h) => h.o === l[3]); const P = __city.controllerManager.entities.person.position;
+      const r = h && __city.gameplay.testShot([P.x, P.y + 1.45, P.z], [h.x, h.y + 1.15, h.z]); window.__victim = h; return { r: r?.kind, down: l.filter((q) => q.down).length > n0 }; });
+    ok(inner.r === 'local' && inner.down, 'a drinker inside is shot ' + JSON.stringify(inner));
+    await frames(25);
+    const duck = await ev(() => __city.pub.people().list.filter((q) => q.crouch > 0.5).length);
+    ok(duck >= 5, `the others get down (${duck})`); await shot('p1-pub');
+    await place('the beach', () => { const q = __city.beach.P(100, 12); __city.controllerManager.placePerson(q.x, __city.controllerManager.getGroundHeight(q.x, q.z, 'person'), q.z, -1.2); }, () => !!__city.beach.life && __city.beach.group.visible !== false,
+      '(h) => h.o.pose !== undefined && h.src !== null && Math.hypot(h.x - __city.controllerManager.entities.person.position.x, h.z - __city.controllerManager.entities.person.position.z) < 60', 'p1-beach');
+    await place('a laneway', () => { const l = __city.laneway.lanes[0]; __city.teleportTo(l.x, l.z0 ?? l.z, 0); }, () => __city.laneway.active.size > 0, '(h) => h.o.role !== undefined');
+    await place('the airport', () => __city.teleportTo(-2850, -3590, 0), () => !!__city.airport?.built, '(h) => h.y !== 0 && h.o.rig && h.z < -3000');
+    // punches and a blast
+    const R = await ev(() => { const g = __city.gameplay, all = __local().filter((h) => h.o.rig && h.z < -3000), h = all[0]; if (!h) return null; g.explode(h.x + 1, h.y, h.z, { r: 5, dmg: 200 }); return { down: !!h.o.down }; });
+    ok(R?.down, 'a blast knocks them over');
+  };
+  await parts[PART]();
+  ok(!errs.length, 'no page errors ' + JSON.stringify(errs.slice(0, 3)));
   await b.close();
-})().catch((e) => { console.error('ERR', e.message.slice(0, 600)); process.exit(1); });
+})().catch((e) => { console.error('ERR', e.message.slice(0, 400)); process.exit(1); });

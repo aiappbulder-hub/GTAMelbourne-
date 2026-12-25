@@ -6,9 +6,18 @@
 //   people: [{ x, z, face: [x, z] | heading, pose: 'talk' | 'phone' | 'lean' | null, walk: [[x, z], ...], speed }]
 import * as THREE from 'three/webgpu';
 import { PersonCrowd, PersonRig } from './pedestrians.js';
+import { strike, POSES } from './beach-people.js';
+import { peopleSources } from './shootables.js';
 
 /** Every group made, for js/people-solid.js (each one's userData.people: x, y, z, and down: seconds since a car hit them) */
 export const placedGroups = new Set();
+
+const DUCK = 16; // m: a shot this near and they get down behind their hands
+peopleSources.add({
+  each(cb) { for (const g of placedGroups) if (g.visible) for (const q of g.userData.people) if (!q.down) cb(q, q.x, q.y, q.z, q.sit ? 0.4 : 0); },
+  hit(q, fromX, fromZ) { q.down = 1e-3; q.fallHeading = Math.atan2(q.x - fromX, q.z - fromZ); },
+  scare(x, z) { for (const g of placedGroups) if (g.visible) for (const q of g.userData.people) if (!q.down && Math.abs(q.x - x) < DUCK && Math.abs(q.z - z) < DUCK) q.duck = 5 + (q.i % 4); }
+});
 
 export function createPlacedPeople(parent, people, ground, { range = 70, seed = 1, name = 'PlacedPeople' } = {}) {
   const hash = (i, k) => { const s = Math.sin((i + seed) * 127.1 + k * 311.7) * 43758.5453; return s - Math.floor(s); };
@@ -44,12 +53,19 @@ export function createPlacedPeople(parent, people, ground, { range = 70, seed = 
   function update(dt, cam) {
     const near = !!cam && list.some((q) => (q.x - cam.x) ** 2 + (q.z - cam.z) ** 2 < range * range);
     group.visible = near;
-    if (!near) { for (const q of list) q.down = 0; return; } // (up and about again once out of sight)
+    if (!near) { for (const q of list) q.down = q.duck = q.crouch = q.punches = 0; return; } // (up and about again once out of sight)
     crowd.begin();
     for (const q of list) {
       if (q.down) { // run down by a car: they crumple the way it went and lie there
         q.down += dt;
         q.rig.update(dt, q.x, q.z, q.fallHeading ?? q.heading, at, { dead: true }, 0, true, Math.min(q.down, 0.9));
+        crowd.add(q.rig, Math.hypot(q.x - cam.x, q.z - cam.z));
+        continue;
+      }
+      if (q.duck > 0 || q.crouch > 0) { // gunfire: down they go, and up again when it is quiet
+        q.duck = Math.max(0, q.duck - dt);
+        q.crouch = Math.max(0, Math.min(1, (q.crouch || 0) + (q.duck > 0 ? dt * 3.5 : -dt * 1.5)));
+        strike(q.rig, POSES.stand, POSES.crouch, q.crouch, q.x, q.y + 0.02, q.z, q.heading, 0);
         crowd.add(q.rig, Math.hypot(q.x - cam.x, q.z - cam.z));
         continue;
       }
