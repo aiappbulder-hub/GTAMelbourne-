@@ -336,7 +336,7 @@ body.touch-enabled .roo-kick{display:block}
   }
 
   // --- the rangers --------------------------------------------------------------------------------------------------------
-  function sendRanger() {
+  function sendRanger(held = null) {
     const P = person().position, h = person().heading, gps = mapSystem?.gps || createGps();
     // the shortest way in from any side: some starts are only reached the long way round (a kilometre from the roll, by the river)
     let pts = null, best = CONFIG.spawnBack * 2.5;
@@ -347,19 +347,30 @@ body.touch-enabled .roo-kick{display:block}
       if (len < best) { best = len; pts = r; }
     }
     if (!pts) pts = [{ x: P.x - Math.sin(h) * 30, z: P.z - Math.cos(h) * 30 }, { x: P.x, z: P.z }];
+    if (held) { // (jammed out of range: the same ute comes in again from the last 42 m of the way)
+      const near = [pts[pts.length - 1]];
+      for (let i = pts.length - 1, left = 42; i > 0 && left > 0; i--) {
+        const a = pts[i], b = pts[i - 1], n = Math.hypot(b.x - a.x, b.z - a.z), k = Math.min(1, left / (n || 1));
+        near.unshift({ x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k }); left -= n;
+      }
+      pts = near; held.car.stop(); rangers.splice(rangers.indexOf(held), 1);
+    }
     const car = createPursuer({ scene, controllerManager: cm, traffic: () => trafficSystem });
     car.start({ x: pts[0].x, z: pts[0].z, file: 'strainger', color: 0xe9ece6, speed: 20, stopGap: CONFIG.stopGap + rangers.length * 7, seed: pts.map((q) => ({ x: q.x, z: q.z })) });
-    rangers.push({ car, key: `roo-ranger-${rangers.length}`, id: RANGERS[rangers.length], out: false, next: t + 2, muzzle: null, fire: false });
-    say([LINES.rangers, LINES.second, LINES.third][rangers.length - 1]);
+    rangers.push({ car, key: held?.key || `roo-ranger-${rangers.length}`, id: held?.id || RANGERS[rangers.length], out: false, next: t + 2, muzzle: null, fire: false });
+    if (!held) say([LINES.rangers, LINES.second, LINES.third][rangers.length - 1]);
   }
   function stepRangers(dt) {
     if (phase === 'on' && t > CONFIG.rangersAfter + rangers.length * CONFIG.secondAfter && rangers.length < CONFIG.rangers) sendRanger();
     const P = person().position;
+    const jammed = phase === 'on' && rangers.find((r) => !r.out && r.stale > 9);
+    if (jammed) sendRanger(jammed);
     for (const r of rangers) {
       r.car.update(dt);
       if (!r.car.root) continue;
       if (r.car.people) r.car.people.visible = !r.out; // (got out: not also still sitting in the cab)
       const q = r.car.position, d = Math.hypot(P.x - q.x, P.z - q.z);
+      if (r.out || d < 45 || d < (r.near ?? 1e9) - 3) { r.near = d; r.stale = 0; } else r.stale = (r.stale || 0) + dt; // (no closer for a while)
       r.still = !r.out && r.car.speed < 1 ? (r.still || 0) + dt : 0;
       // (out within 25 m, or where the traffic has held the ute up, if that is still in range)
       if (!r.out && ((d < 25 && r.car.speed < 4) || (r.still > 3 && d < 45))) { r.out = true; r.outAt = d; r.car.park(); }
