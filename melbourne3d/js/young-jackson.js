@@ -465,7 +465,7 @@ export function buildYoungJackson(scene) {
       const k = Math.min(1, night * 1.6), mix = (a, b) => a + (b - a) * k;
       mats.sign.emissiveIntensity = mix(0.06, 0.95); mats.far.emissiveIntensity = mix(0.03, 1);
       mats.inside.color.setScalar(mix(0.72, 1.12)); mats.bar.color.setScalar(mix(0.85, 1.12)); mats.lamp.color.setScalar(mix(0.85, 2.2));
-      for (const l of pls) l.intensity = k * 24;
+      for (const l of pls) l.intensity = l.userData.in ? 20 : k * 24;
     }
     if (cam) {
       const isNear = Math.hypot(cam.x - cx, cam.z - cz) < FAR;
@@ -485,5 +485,5 @@ export function buildYoungJackson(scene) {
   for (const [x, z, r, h] of [...posts.map(([x, , z]) => [x, z, 0.12, 4]), ...tables.map(([x, z]) => [x, z, 0.3, 1.08])]) colliders.push({ minX: x - r, maxX: x + r, minZ: z - r, maxZ: z + r, minY: lo - 3, groundY: lo - 3, maxY: path(x, z) + h, landmark: 'youngjackson' });
   console.info('[young-jackson] placed at', cx.toFixed(1), cz.toFixed(1));
   const barMesh = near.children.find((o) => o.name === 'YoungJackson-bar');
-  return { colliders, update, group: root, plan, layout, lights: pls, /** the cheap room, off while the detailed one is up */ showBar(v) { barMesh.visible = v; } };
+  return { colliders, update, group: root, plan, layout, /** two of the street's lamps stand in the front bar while the player is in it (no extra lights) */ indoor(v) { [[-33, 3.6, 215.2], [-22.6, 3.8, 212.6]].forEach(([x, y, z], i) => { const l = pls[i]; l.userData.out ||= l.position.clone(); l.userData.in = v; if (v) l.position.set(x, y, z); else l.position.copy(l.userData.out); }); lastNight = -1; }, /** the cheap room, off while the detailed one is up */ showBar(v) { barMesh.visible = v; } };
 }
