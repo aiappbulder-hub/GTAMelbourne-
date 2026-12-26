@@ -90,6 +90,11 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
     }
     const money = await p.evaluate(() => __city.missions.money);
     await p.evaluate((i) => __city.missions.startNow(i), i);
+    if (await p.waitForFunction(() => document.body.classList.contains('gm-titling'), null, { timeout: 120000, polling: 100 }).then(() => true, () => false)) {
+      await snap(part, `${id}-title`);
+      const piled = await p.evaluate(() => [...document.querySelectorAll('#potato-hint, .gp-name, .gm-objective, .gm-sub, .gm-skipjob, .gm-pointer')].filter((e) => document.body.classList.contains('gm-titling') && e.textContent && getComputedStyle(e).display !== 'none').map((e) => e.className || e.id));
+      ok(!piled.length, `${id} the title has the screen to itself ${piled}`);
+    }
     const t0 = Date.now(), bad = new Set(), inShot = {}, listed = {}, done = new Set(), failed = [];
     let last = -2, n = 0;
     while (Date.now() - t0 < 900000) {
