@@ -228,14 +228,14 @@ const AFTER = scene(cuts(PAIR, [
     }, lines: [['Snake', 'So. Who do I work for now?', 3.6]] }
 ]));
 
-const TABLE_FOOT = out(0, 0.9);
+const TABLE_FOOT = out(0, 2.6);
 export const JOBS = [{
   id: 'R8', act: '2026', name: 'Peace Talks', giver: 'Vince', crew: 'Callum', start: { place: 'R8_START' }, reward: 5000, chain: true, weather: 'midday',
   call: ['Vince', 'Lygon Street. Come hungry.'],
   begin: { card: ['PEACE TALKS', 'Lygon Street'], quick: true, car: { id: 'comodo', place: 'R8_START', heading: 0 } },
   steps: [
     { text: "Drive to Vince's on Lygon Street, with Davo.", at: { place: 'R8_VINCE' }, r: 30, car: true, passenger: 'Davo' },
-    { text: 'Walk to the table.', at: TABLE_FOOT, r: 4, foot: true, retry: { at: 'R8_VINCE' } },
+    { text: 'Walk to the table.', at: TABLE_FOOT, r: 5, foot: true, retry: { at: 'R8_VINCE' } },
     { text: "Vince's table.", shots: TABLE },
     { text: 'In your ear.', shots: EARS },
     { text: 'The money.', shots: WALK },
