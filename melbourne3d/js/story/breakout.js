@@ -23,32 +23,6 @@ function fill(cast, key, k) {
     o.material = k ? m : o.userData.unlit;
   });
 }
-/** Prison greens on an actor's clothes: their body's picture redrawn dark green, skin left as it is (false puts their own back) */
-function greens(cast, key, on) {
-  const a = cast.actor(key);
-  if (!a || !!a.greens === on) return;
-  a.greens = on;
-  a.root.traverse((o) => {
-    if (!o.isMesh) return;
-    if (!on) { if (o.userData.own) { o.material = o.userData.own; delete o.userData.own; delete o.userData.unlit; } return; }
-    const m = o.userData.unlit || o.material, img = m.map?.image;
-    if (!img || !/body|outfit|cloth/i.test(m.name || '')) return;
-    const c = document.createElement('canvas'); c.width = c.height = 512;
-    const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0, 512, 512);
-    const d = g.getImageData(0, 0, 512, 512), q = d.data;
-    for (let i = 0; i < q.length; i += 4) {
-      const r = q[i], gr = q[i + 1], b = q[i + 2];
-      if (r > 70 && r > gr * 1.08 && gr > b * 1.02 && r - b > 25 && r - b < 130) continue; // (skin: hands and neck)
-      const l = 0.3 * r + 0.55 * gr + 0.15 * b;
-      q[i] = 14 + l * 0.14; q[i + 1] = 34 + l * 0.3; q[i + 2] = 20 + l * 0.17;
-    }
-    g.putImageData(d, 0, 0);
-    const t = new THREE.CanvasTexture(c);
-    t.flipY = m.map.flipY; t.colorSpace = m.map.colorSpace; t.wrapS = m.map.wrapS; t.wrapT = m.map.wrapT;
-    const n = m.clone(); n.map = t; n.color?.set(0xffffff);
-    o.userData.own = m; o.material = n; delete o.userData.unlit; a.fillK = 0;
-  });
-}
 /** A round soft glow, for pools of light and steam */
 function soft() {
   const c = document.createElement('canvas'); c.width = c.height = 64;
@@ -266,7 +240,7 @@ const SCENES = {
       m.y = ctx.controllerManager.getGroundHeight(m.x, m.z, 'person');
       act(cast, ME, cast.playerModel, { ...m, speed, reach: mReach }, 'idle');
       act(cast, S, STORY_CAST.Snake, { ...s, fall, reach: sReach }, 'idle');
-      greens(cast, S, true); fill(cast, ME, 0.42); fill(cast, S, 0.36);
+      fill(cast, ME, 0.42); fill(cast, S, 0.36);
       if (ctx.cutting()) talk(ctx, q.lines, ctx.cutting().k, q.lt, (w) => (w === 'Snake' ? 'You' : 'Snake'));
     },
     camera(ctx, q, cut) {
@@ -341,8 +315,8 @@ const SCENES = {
     camera(ctx, q, cut) {
       const W = world;
       let e, l;
-      if (q.phase === 'talk' && !(cut?.k > 0)) { e = W.at(42.75, 10.45, 1.33); l = W.at(44.1, 10.12, 1.13); } // Brayden and his belt
-      else if (q.phase === 'talk') { e = W.at(41.95, 8.75, 1.5); l = W.at(43.55, 9.3, 1.15); } // Little G out of the window
+      if (q.phase === 'talk' && !(cut?.k > 0)) { e = W.at(42.95, 10.45, 1.3); l = W.at(44.1, 10.12, 0.98); } // Brayden and his belt
+      else if (q.phase === 'talk') { e = W.at(42.6, 8.85, 1.42); l = W.at(43.85, 9.3, 1.08); } // Little G out of the window
       else if (q.phase === 'in') { e = W.at(39.6, 3.6, 2.4); l = W.at(44.5, 10, 1); }
       else { e = W.at(41.8, 3.4, 2.6); l = W.at(44.5, Math.min(33, q.z), 0.9); }
       return shoot(ctx, e, l);
@@ -374,7 +348,7 @@ function crew(ctx, q, z, waiting) {
     { x: a.x - 0.34 + tug * 0.18, y: a.y + 0.66 - tug * 0.14, z: a.z + 0.42 },
     { x: a.x - 0.62, y: a.y + 0.8 + tug * 0.08, z: a.z + 0.24, left: true }] : null }, 'sit');
   const lg = { x: a.x - 0.6, y: a.y + 0.68, z: a.z - 0.72, heading: -Math.PI / 2, hips: true, upright: 0.35 };
-  fill(cast, B, 1.1); fill(cast, G, 0.85);
+  fill(cast, B, 1.5); fill(cast, G, 2.2);
   giveProp(G, waiting ? 'vape' : null, 'left');
   act(cast, G, STORY_CAST['Little G'], { ...lg, reach: waiting ? [ // beckoning
     { x: a.x - 1.35, y: a.y + 1.3 + Math.max(0, tug) * 0.25, z: a.z - 0.95 - tug * 0.15 }] : null }, 'sit');
@@ -412,7 +386,6 @@ export function breakout(name, lines = null) {
       on = false;
       scene.stop(ctx, q, next);
       for (const k of [ME, S, B, G, 'r6_walker', 'r6_smoker']) fill(ctx.cast, k, 0);
-      greens(ctx.cast, S, false);
       if (!next) { clean(false); world.lights.root.visible = false; }
     }
   };
