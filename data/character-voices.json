@@ -5143,6 +5143,126 @@
       "file": "dialogue/player/player_p009.mp3",
       "duration": 1.25,
       "take": "designed"
+    },
+    {
+      "id": "little_g_201",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "It's my car, bro.",
+      "file": "dialogue/little-g/little_g_201.mp3",
+      "duration": 1.23,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_202",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "Bro. You know how Brayden bought a car at a police auction? Grey Comodo.",
+      "file": "dialogue/little-g/little_g_202.mp3",
+      "duration": 4.13,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_203",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "There's a diary in the glovebox. It's not Brayden's. Brayden can't spell Wednesday.",
+      "file": "dialogue/little-g/little_g_203.mp3",
+      "duration": 4.68,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_204",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "I've touched heaps of it, bro. Get here.",
+      "file": "dialogue/little-g/little_g_204.mp3",
+      "duration": 2.01,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_205",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "Look. Dates. Money. Dates. Money. Bloke had beautiful handwriting.",
+      "file": "dialogue/little-g/little_g_205.mp3",
+      "duration": 4.96,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_206",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "D. Just D. First one is March, 2004.",
+      "file": "dialogue/little-g/little_g_206.mp3",
+      "duration": 4.21,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_207",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "Two big blokes who reckon that's their diary. It's not their car any more, fellas!",
+      "file": "dialogue/little-g/little_g_207.mp3",
+      "duration": 4.31,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_208",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "They're on us, bro! That's a cop car with no cop in it!",
+      "file": "dialogue/little-g/little_g_208.mp3",
+      "duration": 3.08,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_209",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "Left! Or right! I don't know, you're the criminal!",
+      "file": "dialogue/little-g/little_g_209.mp3",
+      "duration": 3.08,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_210",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "I've got the diary down my pants. Nobody's going in there.",
+      "file": "dialogue/little-g/little_g_210.mp3",
+      "duration": 3.0,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_211",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "Still behind us! Who puts this much effort into reading?",
+      "file": "dialogue/little-g/little_g_211.mp3",
+      "duration": 2.77,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_212",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "Bro. You know a Davo.",
+      "file": "dialogue/little-g/little_g_212.mp3",
+      "duration": 1.8,
+      "take": "clone"
     }
   ]
 }
