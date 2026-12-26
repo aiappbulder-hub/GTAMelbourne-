@@ -844,6 +844,7 @@ async function initApp() {
   const placeNames = new Set(NYC_LANDMARKS.map((l) => l.name));
   let locationText = '';
   function renderLocation(label) {
+    if (casino?.inside) label = 'The Casino';
     if (!elLocation || label === locationText) return;
     locationText = label;
     let place = '';
