@@ -3,8 +3,8 @@ import * as THREE from 'three/webgpu';
 
 const found = new Map();
 /** A spot near (cx, cz) with a building's wall behind it and footpath in front: { x, z (on the wall), turn (deg, out from the wall) } */
-export function findDoorstep(cx, cz) {
-  const key = `${cx},${cz}`;
+export function findDoorstep(cx, cz, { left = -1.6, right = 1.6, out = 4 } = {}) {
+  const key = `${cx},${cz},${left},${right},${out}`;
   if (found.has(key)) return found.get(key);
   const staging = window.__city.missions.staging;
   let best = null;
@@ -17,7 +17,10 @@ export function findDoorstep(cx, cz) {
         const t = j * 10, nx = Math.sin((t * Math.PI) / 180), nz = Math.cos((t * Math.PI) / 180), rx = nz, rz = -nx;
         const at = (side, out) => [x + rx * side + nx * out, z + rz * side + nz * out];
         // a wall right behind across its width, and room in front
-        if (![-1.1, 0, 1.1].every((s) => !A.clear(...at(s, -0.9), 0) && [0.15, 1, 2, 3, 4].every((o) => A.clear(...at(s * 1.6, o), 0.2)))) continue;
+        if (![-1.1, 0, 1.1].every((s) => !A.clear(...at(s, -0.9), 0))) continue;
+        let free = true;
+        for (let s = left; free && s <= right + 0.01; s += 0.8) for (let o = 0.35; o <= out; o += 0.9) if (!A.clear(...at(s, o), 0.2)) { free = false; break; }
+        if (!free) continue;
         best = { x, z, turn: t };
       }
     }
@@ -39,3 +42,5 @@ export function handToMouth(who, period = 3, dip = null) {
     return { x: mouth.x, y: mouth.y - 0.06, z: mouth.z, w: Math.min(1, Math.sin(u * Math.PI) * 1.5), left: false };
   };
 }
+/** What stands about a front door: a wheelie bin, a couch left on the nature strip and a bit of hedge (props for a scene) */
+export const FRONT_YARD = [{ key: 'bin', kind: 'bin', at: [-1.75, 0, 0.45] }, { key: 'couch', kind: 'couch', at: [-3.1, 0, 0.75], turn: 12 }, { key: 'hedge', kind: 'hedge', at: [2.1, 0, 0.25] }];

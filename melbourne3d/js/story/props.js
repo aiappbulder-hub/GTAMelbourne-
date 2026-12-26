@@ -44,6 +44,9 @@ const KINDS = {
   // somebody's dark sedan, lights off
   darkcar(g) { const car = buildPoliceCruiser(); car.traverse((o) => { if (o.isMesh) o.material = /glass/i.test(o.material?.name || o.name) ? mat(0x05070a, { roughness: 0.15, metalness: 0.4 }) : mat(0x15171c, { roughness: 0.35, metalness: 0.45 }); }); g.add(car); },
   stream(g) { const o = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.13, 5), glow(0xe0a020)); g.add(o); },
+  bin(g) { box(g, 0.52, 0.95, 0.55, mat(0x1f3d2a), 0, 0.55, 0); box(g, 0.56, 0.09, 0.62, mat(0xc2a21a), 0, 1.07, 0.02); for (const x of [-0.2, 0.2]) cyl(g, 0.09, 0.09, 0.07, mat(0x111214), x, 0.09, -0.24).rotation.z = Math.PI / 2; },
+  couch(g) { const c = mat(0x7a6648), d = mat(0x655338); box(g, 1.5, 0.28, 0.7, d, 0, 0.22, 0); for (const x of [-0.36, 0.36]) box(g, 0.68, 0.16, 0.58, c, x, 0.43, 0.04); box(g, 1.5, 0.55, 0.2, c, 0, 0.65, -0.28).rotation.x = -0.12; for (const x of [-0.82, 0.82]) box(g, 0.18, 0.58, 0.72, d, x, 0.37, 0); },
+  hedge(g) { const greens = [0x2f5a2a, 0x3c6b30, 0x27491f]; for (let i = 0; i < 14; i++) { const o = new THREE.Mesh(new THREE.IcosahedronGeometry(0.26, 0), mat(greens[i % 3], { roughness: 0.95 })); o.position.set((i % 5) * 0.3 - 0.6 + (i > 9 ? 0.15 : 0), 0.24 + Math.floor(i / 5) * 0.3, ((i * 7) % 3) * 0.05); o.rotation.set(i, i * 2, i * 3); g.add(o); } },
   stool(g) { cyl(g, 0.17, 0.17, 0.06, mat(0x6a1f1c), 0, 0.72, 0); for (const x of [-0.11, 0.11]) for (const z of [-0.11, 0.11]) box(g, 0.035, 0.7, 0.035, mat(0x2a1a10), x, 0.35, z); },
   // a bar: 2.4 m of counter, origin on the floor under its middle, the customers at +z
   bar(g) { box(g, 2.4, 1.02, 0.42, mat(0x3a2314), 0, 0.51, 0); box(g, 2.5, 0.06, 0.54, mat(0x7a5232, { roughness: 0.3 }), 0, 1.05, 0.02); box(g, 2.4, 0.03, 0.03, mat(0xc9a24a, { metalness: 0.8 }), 0, 0.18, 0.26); },

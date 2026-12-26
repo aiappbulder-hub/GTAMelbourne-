@@ -5,7 +5,7 @@ import { handToMouth } from './stage.js';
 import { makeProp } from './props.js';
 
 export const PLACES = {
-  R4_PARK: { x: -800, z: 517, label: 'Southbank, by the casino' },
+  R4_PARK: { x: -800, z: 485, label: 'Southbank, by the casino' },
   R4_CLEAR: { x: -1150, z: 700, label: 'Clarendon Street, South Melbourne' }
 };
 export const ROUTES = {};
@@ -17,7 +17,7 @@ const MEET = {
   shots: [
     { seconds: 3.5, cam: { from: [-2.4, 1.7, 3.8], look: [0, 1.15, 0], to: [-1.4, 1.65, 3.6] },
       people: meet(), lines: [] },
-    { seconds: 6.5, cam: { from: [1.1, 1.65, 2.9], look: [0, 1.15, 0.1], to: [0.8, 1.5, 2.4], lookTo: [0, 0.9, 0.2] },
+    { seconds: 6.5, cam: { from: [1.1, 1.65, 2.9], look: [0, 1.15, 0.1], to: [0.8, 1.5, 2.4], lookTo: [0, 0.9, 0.2], close: true },
       props: [{ key: 'list', kind: 'list', at: [0.05, -5, 0.5] }],
       people: meet(true), lines: [['Brayden', `I've got a list of what could go wrong. It's just the word "me".`]],
       update: (t, api) => { // it slips out of his fingers and see-saws down
@@ -82,7 +82,7 @@ function notes() {
   return {
     at: { place: 'R4_CLEAR' }, end: clear,
     shots: [
-      { seconds: 4.5, cam: { from: [0.3, 1.5, 4.2], look: [0, 1.35, 0], to: [0, 1.4, 3.6] }, enter: make, update: fly,
+      { seconds: 4.5, cam: { from: [-0.9, 1.5, 4.0], look: [0.2, 1.35, 0], to: [-0.8, 1.4, 3.5] }, enter: make, update: fly,
         people: [{ who: 'Davo', at: [0, 0], face: 0, reach: [throwUp(false), throwUp(true)].reduce((a, b) => (t, api) => [a(t, api), b(t, api)].filter(Boolean)) },
           { who: 'You', at: [1.35, 0.3], face: 'Davo' }],
         lines: [['Davo', "Two hundred grand each. I'm going to buy Mum a recliner."]] },

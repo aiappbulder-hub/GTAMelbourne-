@@ -21,9 +21,10 @@
 import * as THREE from 'three/webgpu';
 import { STORY_CAST } from '../people.js';
 import { makeProp, giveProp, dropProps } from './props.js';
+import { dress } from './uniform.js';
 
 const CSS = `
-body.cutscene .gp-name { display: none !important; }
+body.cutscene .gp-name, body.cutscene .gm-sub { display: none !important; }
 body.cutscene .gm-cut.shot-line { background: rgba(10,10,14,.86); border: 1px solid rgba(255,255,255,.16); border-radius: 12px; box-sizing: border-box; height: auto; line-height: 1.35; }`;
 // a soft fill on whoever is in a scene: their own colours glow a little (no light added: it costs nothing on Low)
 const FILL = 0.2;
@@ -143,6 +144,8 @@ export function createShots({ scene, cast, cameraSystem, controllerManager, voic
     }
     const s = run.def.shots[run.k];
     run.t += dt;
+    const time = s.time || run.def.time;
+    if (time && window.__city?.timeId?.() !== time) window.__city?.selectTime?.(time);
     for (const q of peds() || []) if (q.placed && !q.dead && Math.hypot(q.x - run.origin.x, q.z - run.origin.z) < 14) q.placed = false;
     // the lines, one after another
     const lines = s.lines || [];
@@ -185,6 +188,7 @@ export function createShots({ scene, cast, cameraSystem, controllerManager, voic
       if (c.hips !== undefined) { pose.hips = true; pose.y = world(0, c.hips, 0).y; } // (sitting: where the hips go)
       if (speed) pose.speed = speed;
       const actor = cast.actor(keyOf(n));
+      if (actor && /^ara:(sgt|cons)/.test(c.id || STORY_CAST[c.who] || '')) dress(actor);
       if (actor?.root) { fill(actor.root, true); filled.add(actor.root); }
       if (n === 'You') { playerIn = true; cast.setPlayerPose({ ...pose, anim, speed: speed || undefined }); } else cast.setActor(keyOf(n), c.id || STORY_CAST[c.who], pose, anim);
       const hands = { right: null, left: null };

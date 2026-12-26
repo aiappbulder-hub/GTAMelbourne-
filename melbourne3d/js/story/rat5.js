@@ -2,7 +2,7 @@
 // controls (Vince and his screens, Tess's bar, Brayden's walk home, the front door from across the road); the drive to Docklands;
 // Marsh on the gangway. Also exports DOOR_SCENE, the front door, which part 7 shows again with its words.
 import * as THREE from 'three/webgpu';
-import { findDoorstep, handToMouth } from './stage.js';
+import { findDoorstep, handToMouth, FRONT_YARD } from './stage.js';
 import { pour } from './props.js';
 
 export const PLACES = {
@@ -11,7 +11,7 @@ export const PLACES = {
 export const ROUTES = {};
 
 const NAN = { x: 560, z: -1470 }; // a street of terraces in Carlton
-const nan = () => findDoorstep(NAN.x, NAN.z);
+const nan = () => findDoorstep(NAN.x, NAN.z, { left: -5.6, right: 3, out: 6.4 });
 const v = new THREE.Vector3();
 const city = () => window.__city;
 
@@ -93,10 +93,10 @@ function walkHome() {
   const at0 = () => ({ x: d().x, z: d().z });
   const weave = [[-4, 1.7], [-3, 2.5], [-2, 1.5], [-1, 2.4], [0, 1.8], [1.2, 2.3]];
   return [
-    { get at() { return at0(); }, get turn() { return d().turn; }, seconds: 4.5, cam: { from: [2.6, 1.7, 2.1], look: [-3.2, 1.0, 2.6], lookTo: [-1.6, 1.0, 2.6] },
+    { get at() { return at0(); }, get turn() { return d().turn; }, time: 'night', seconds: 4.5, cam: { from: [2.6, 1.7, 2.1], look: [-3.2, 1.0, 2.6], lookTo: [-1.6, 1.0, 2.6] },
       props: [{ key: 'car', kind: 'darkcar', at: [-11, 0, 4.9] }], update: car(-10), enter: () => room(null),
       people: [{ who: 'Brayden', at: [-5, 1.9], path: weave, speed: 0.75 }] },
-    { get at() { return at0(); }, get turn() { return d().turn; }, seconds: 4, cam: { from: [-5.4, 2.2, 6.2], look: [0, 1.0, 2.6], to: [-4.6, 2.0, 6] },
+    { get at() { return at0(); }, get turn() { return d().turn; }, time: 'night', seconds: 4, cam: { from: [-5.4, 2.2, 6.2], look: [0, 1.0, 2.6], to: [-4.6, 2.0, 6] },
       props: [{ key: 'car', kind: 'darkcar', at: [-6.5, 0, 4.9] }], update: car(-6.6),
       people: [{ who: 'Brayden', at: [-1.6, 1.8], path: [[-0.6, 2.2]], speed: 0.8, do: [[1.6, { face: -90, anim: 'wave' }]] }] }
   ];
@@ -107,9 +107,9 @@ export function DOOR_SCENE() {
   const d = nan();
   const open = (t, api) => api.prop('door').userData.open(Math.min(1, Math.max(0, (t - 0.8) / 0.9)));
   return {
-    at: { x: d.x, z: d.z }, turn: d.turn, seconds: 6.5,
+    at: { x: d.x, z: d.z }, turn: d.turn, time: 'night', seconds: 6.5,
     cam: { from: [2.2, 1.8, 7.6], look: [0, 1.25, 0.4], to: [1.5, 1.7, 5.6], fov: 34 },
-    props: [{ key: 'door', kind: 'door', at: [0, 0, 0] }],
+    props: [{ key: 'door', kind: 'door', at: [0, 0, 0] }, ...FRONT_YARD],
     update: (t, api) => { open(t, api); if (t > 4.2) api.cast.setExpression(api.key('Little G'), 'surprised'); },
     people: [
       { who: 'Little G', at: [-0.12, 0.3], face: 'Marsh', hold: 'vape', reach: handToMouth('Little G', 2.2), do: [[4.2, { reach: null, bow: 0.3 }]] },
@@ -119,11 +119,14 @@ export function DOOR_SCENE() {
   };
 }
 
-const FOUR = () => ({
+const FOUR = () => {
+  const was = { ...city().controllerManager.getActiveEntity().position };
+  return {
   time: 'night', at: VINCE_AT,
   shots: [...vince(), ...pub(), ...walkHome(), (() => { const s = DOOR_SCENE(); return { ...s, at: s.at, turn: s.turn, enter: () => room(null) }; })()],
-  end: () => room(null)
-});
+  end: () => { room(null); city().teleportTo(was.x, was.z, 0); } // (back to the street they were on when Davo rang)
+  };
+};
 // ---- the gangway ----------------------------------------------------------------------------------------------------
 const FOOT = { x: -1809.6, z: -551 };
 const MAN = { x: -1819.3, z: -553.2 }; // on the rear deck
@@ -140,10 +143,10 @@ const cuffed = (t, api) => { // the cuffs ride on your wrists
   o.position.copy(a).add(b).multiplyScalar(0.5); o.rotation.y = q.h;
 };
 const coppers = (first) => [
-  { who: 'copper', as: 'cop1', id: 'ara:cons', at: first ? [12, 6] : undefined, path: first ? [[3.4, 1.9]] : undefined, speed: 3, face: 'You' },
-  { who: 'copper', as: 'cop2', id: 'ara:sgt', at: first ? [13, 4] : undefined, path: first ? [[3.4, -1.9]] : undefined, speed: 3, face: 'You' }
+  { who: 'copper', as: 'cop1', id: 'ara:cons', at: first ? [8, 4.4] : undefined, path: first ? [[3.4, 1.9]] : undefined, speed: 3, face: 'You' },
+  { who: 'copper', as: 'cop2', id: 'ara:sgt', at: first ? [10, -2.6] : undefined, path: first ? [[3.4, -1.9]] : undefined, speed: 3, face: 'You' }
 ];
-const CAR = [{ key: 'car', kind: 'policecar', at: [13.5, 0, 6], turn: -70 }];
+const CAR = [{ key: 'car', kind: 'policecar', at: [8.5, 0, 2.6], turn: -20 }];
 const me = { who: 'You', at: [0, 0] };
 const EVIDENCE = `<div style="transform:rotate(-4deg);padding:26px 30px 18px;background:linear-gradient(135deg,rgba(255,255,255,.16),rgba(255,255,255,.05));border:2px solid rgba(255,255,255,.45);border-radius:8px;font-family:Inter,system-ui,sans-serif;text-align:center;color:#fff">
 <div style="background:#d7332f;font:800 12px Inter,sans-serif;letter-spacing:.3em;padding:4px 0;margin-bottom:14px">EVIDENCE</div>
@@ -155,10 +158,10 @@ const ARREST = {
   at: FOOT,
   shots: [
     { seconds: 2.5, cam: { from: [-5.6, 2.4, -0.4], look: [-9.6, 2.0, -2.2], to: [-6.4, 2.3, -0.8] }, people: [man, { ...me, face: -90 }] },
-    { seconds: 6, cam: { from: [-2.6, 1.9, 1.4], look: [2.5, 1.2, 0], to: [-2.0, 1.8, 1.2] }, props: CAR,
+    { seconds: 6, cam: { from: [-2.6, 1.9, 2.2], look: [3, 1.2, 0.3], to: [-2.0, 1.8, 2.0] }, props: CAR,
       people: [{ ...me, face: 90, reach: hands(true) }, { who: 'Marsh', at: [10, 0], path: [[1.7, 0]], speed: 2.1, face: 'You' }, ...coppers(true)],
       lines: [['Marsh', "Callum Reid! Hands where I can see them. Not the water. I've got new shoes.", 0.6]] },
-    { seconds: 7, cam: { from: [0.3, 1.75, 2.9], look: [0.6, 1.25, 0], to: [0.5, 1.7, 2.5] }, props: [...CAR, { key: 'cuffs', kind: 'cuffs', at: [0, -4, 0] }],
+    { seconds: 7, cam: { from: [0.3, 1.75, 2.9], look: [0.6, 1.25, 0], to: [0.5, 1.7, 2.5], close: true }, props: [...CAR, { key: 'cuffs', kind: 'cuffs', at: [0, -4, 0] }],
       update: cuffed,
       people: [{ ...me, face: 90, reach: hands(false) }, { who: 'Marsh', path: [[0.75, 0.15], [1.25, 0]], speed: 0.5, face: 'You' }, ...coppers()],
       lines: [['Marsh', 'Who was with you?'], ['You', 'Nobody.'], ['Marsh', "It's not you I want. Give me Vince, and you're home by breakfast."], ['You', 'Never heard of him.']] },
