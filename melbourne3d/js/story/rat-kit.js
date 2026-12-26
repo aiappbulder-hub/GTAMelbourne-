@@ -74,7 +74,7 @@ export function kit() {
     },
     get: (key) => made.get(key),
     once(key, fn) { let o = made.get(key); if (!o) { o = fn(); made.set(key, o); } if (!o.parent) k.add(o); return o; },
-    hold(n, prop, side = 'right', pose = 'fist', opts = {}) { hands.add(`${who(n)}|${side}`); city().cast.setHand(who(n), side, pose, { prop, ...opts }); },
+    hold(n, prop, side = 'right', pose = 'fist', opts = {}) { hands.add(`${who(n)}|${side}`); city().cast.setHand(who(n), side, pose, { prop, ...opts }); prop.visible = true; /* (shots.js empties the hand just before) */ },
     /** each frame of a shot: the dials away, the faces lit */
     frame(hemi, sun) {
       if (!styled) { styled = true; if (!document.getElementById('rat-kit-css')) { const s = document.createElement('style'); s.id = 'rat-kit-css'; s.textContent = CSS; document.head.append(s); } }

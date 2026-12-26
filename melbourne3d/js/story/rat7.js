@@ -45,7 +45,7 @@ const PACE = { path: [[1.35, -0.1]], loop: [[1.35, 0.9], [1.35, -0.1]], speed: 0
 
 const WIDE = { from: [1.75, 1.75, 2.05], look: [-0.45, 0.95, -0.15], to: [1.45, 1.65, 1.8], fov: 60 };
 const ON_NAN = { from: [0.55, 1.55, 0.85], look: [-1.15, 1.35, 0.0], fov: 46 };
-const ON_BRAY = { from: [-0.75, 1.55, 0.75], look: [0.35, 1.0, -0.5], fov: 52 };
+const ON_BRAY = { from: [1.7, 1.75, 0.95], look: [-0.35, 1.0, -0.4], fov: 52 };
 const ON_YOU = { from: [0.55, 1.45, -0.55], look: [-0.42, 1.12, 0.7], to: [0.42, 1.4, -0.4], fov: 44 };
 const ON_G = { from: [-0.3, 1.55, -0.15], look: [1.35, 1.4, 0.45], fov: 46 };
 
@@ -72,10 +72,10 @@ function doorFlash() {
   const LG = { at: [-0.1, 0.3], face: 'Marsh', hold: 'vape', reach: handToMouth('Little G', 2.6) };
   const both = { from: [1.7, 1.65, 3.3], look: [0.2, 1.3, 0.6], to: [1.45, 1.62, 2.9], fov: 42 };
   const onMarsh = { from: [-0.9, 1.65, -0.0], look: [0.6, 1.45, 1.35], fov: 46 };
-  const onG = { from: [0.95, 1.6, 1.9], look: [-0.15, 1.42, 0.25], fov: 40 };
+  const onG = { from: [-1.35, 1.62, 1.75], look: [-0.02, 1.42, 0.35], fov: 40 };
   const line = (cam, who, text, extra = {}) => ({ seconds: 2, cam, html: sepia, props: s.props, update: (t, api) => { open(t, api); gx(t, api); }, lines: [[who, text]], ...extra });
   const phone = (n) => `${sepia}<div style="position:absolute;left:50%;top:14%;transform:translateX(-50%);font:800 15px Inter,sans-serif;color:#fff;background:rgba(10,12,16,.8);padding:8px 16px;border-radius:999px">CALLING CALLUM\u2026 ${n}</div>`;
-  const ear = (t, api) => { const h = api.cast.mouthAt(api.key('Little G'), new THREE.Vector3()), q = api.person('Little G'); return h ? { x: h.x - Math.cos(q.h) * 0.1, y: h.y + 0.02, z: h.z + Math.sin(q.h) * 0.1, w: 1, left: false } : null; };
+  const ear = (t, api) => { const h = api.cast.mouthAt(api.key('Little G'), new THREE.Vector3()), q = api.person('Little G'); return h ? { x: h.x - Math.cos(q.h) * 0.14 - Math.sin(q.h) * 0.08, y: h.y, z: h.z + Math.sin(q.h) * 0.14 - Math.cos(q.h) * 0.08, w: 1, left: false } : null; };
   return {
     at: s.at, turn: s.turn,
     end: () => K.end(),
