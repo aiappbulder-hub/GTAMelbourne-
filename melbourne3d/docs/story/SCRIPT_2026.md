@@ -212,6 +212,14 @@ In every cut scene people do something while they talk. Nobody just stands there
 | 8 | Tess pours and slides the glass across. Vince folds his napkin. Out of the window behind him, Brayden is seen carrying the bag across the road, giving it a seatbelt. Tess reloads while she talks about Christmas |
 | 9 | Tess shakes a drink, Nan knits or dusts, Brayden opens every cupboard looking for a dishwasher, Snake eats an olive at the door. You pick up the phone and walk to the window |
 
+Wherever it fits they talk while driving, or while a drink is poured:
+- 1: Davo's advice about the bread is said in the car or walking up to Vince. Vince pours red wine for himself and then, at the end, a glass for you.
+- 2: Davo's "Everyone in that pub just asked me your name" is said driving away. Tess pours you a beer at "When you can afford the stool".
+- 4: "Who owns this place?" and Brayden's list are said in the car on the way there; the recliner talk in the getaway car.
+- 5: Vince pours a whisky without taking his eyes off the screens. Tess is pulling Brayden's beer.
+- 7: Callum's suspicion of Davo is said in the car, Little G staring out of the window. Nan pours tea.
+- 8: Tess pours Callum's drink while she warns him; Vince pours his own. 9: Tess pours the whisky, Nan pours the tea.
+
 ## Why he can walk free
 Callum served his ten years for the casino and was due out on Friday. Vince couldn't let him walk out, so Snake was sent in on Monday to kill him; the breakout was to stay alive, four days early. With Vince dead, Marsh writes it up as an early release.
 
