@@ -187,7 +187,8 @@ export const JOBS = [{
     { text: 'Davo is ringing.', shots: CALL },
     { text: 'Meanwhile.', shots: FOUR, retry: { at: 'R5_START' } },
     { text: 'Get to Docklands before the boat sails (F to get in).', at: { place: 'YT_DOCK_START' }, r: 12, car: true, time: 200, retry: { at: 'R5_START', car: 'comodo' } },
-    { text: 'Walk along the dock to the yacht.', at: { place: 'YT_GANGWAY_FOOT' }, r: 2.2, foot: true },
+    { text: 'Walk along the dock to the yacht.', at: { place: 'YT_GANGWAY_FOOT' }, r: 2.2, foot: true,
+      actors: [{ key: 'm_wait', model: 'Male_Adult_05', at: MAN, face: 'player' }] }, // (a man waiting aboard)
     { text: 'The gangway.', shots: ARREST }
   ]
 }];
