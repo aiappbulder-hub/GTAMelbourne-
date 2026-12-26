@@ -967,7 +967,7 @@
   {"id": "PR_TOWER_SE", "x": -32.0, "z": -4274.0, "label": "Pentridge: south-east tower", "territory": "NORTH"},
   {"id": "YT_DOCK_START", "x": -1797, "z": -551, "label": "Harbour Esplanade, the dock by the yacht", "territory": "DOCK", "heading": -1.571},
   {"id": "YT_GANGWAY_FOOT", "x": -1810.4, "z": -551, "label": "The yacht gangway, foot", "territory": "DOCK", "heading": -1.571},
-  {"id": "YT_GANGWAY_TOP", "x": -1814.8, "z": -551, "label": "The yacht gangway, top", "territory": "DOCK", "heading": -1.571},
+  {"id": "YT_GANGWAY_TOP", "x": -1814.8, "z": -551, "label": "The yacht gangway, top", "territory": "DOCK", "heading": -1.571, "onWater": true},
   {"id": "YT_DECK", "x": -1817.8, "z": -549, "label": "Nonna's Share, the rear deck", "territory": "DOCK", "heading": 0, "onWater": true},
   {"id": "YT_POLICE", "x": -1797, "z": -535, "label": "Harbour Esplanade, where the police cars stop", "territory": "DOCK", "heading": 3.142}
  ]
