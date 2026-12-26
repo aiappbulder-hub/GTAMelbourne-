@@ -19,7 +19,7 @@ Callum's share is under her floor, every dollar. Vince offers peace for the mone
 | Davo | Best mate. Worrier. Worked for Vince first. Looks guilty, isn't |
 | Little G | Vapes, yells, loves his nan. Made the call that put you away, to keep you alive |
 | Brayden | Useless, cheerful, can't shut up. His big mouth starts it; he comes good twice |
-| Marsh | Detective Helen Marsh. Straight, tired, very dry. Got an anonymous tip and never knew why |
+| Marsh | A sergeant, then an inspector. A bloke in his fifties. Straight, tired, very dry. Got an anonymous tip and never knew why |
 | Vince | The old king. Polite. Owns the restaurant, the casino and the yacht |
 | Snake | Vince's hit man. Few words. Works for whoever is winning |
 | Nan | Little G's nan. Washes dishes for Vince. Hears everything |
@@ -145,5 +145,5 @@ Pull back over the city. Title. End card: "You run Melbourne now. The pan is sti
 
 ## Looks (owner's notes)
 - Marsh wears a Victoria Police style uniform, not plain clothes: navy shirt and trousers, POLICE on the vest, blue and white checked cap band,
-  duty belt. Built from the game's own police officers (js/people.js 'ara:sgt' / 'ara:cons'), which the owner likes, with her own face and hair.
-  In 2016 she is a sergeant; in 2026 the same uniform with an inspector's shoulder boards and greyer hair.
+  duty belt. Built from the game's own police officers (js/people.js 'ara:sgt' / 'ara:cons'), which the owner likes, with his own face and hair (a man: start from 'ara:sgt').
+  In 2016 he is a sergeant; in 2026 the same uniform with an inspector's shoulder boards and greyer hair.
