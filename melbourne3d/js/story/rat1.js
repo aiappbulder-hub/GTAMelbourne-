@@ -115,7 +115,7 @@ function meet() {
         people: [{ who: 'You' }, { who: 'Davo', reach: null }, vince({ bow: 0.45, hold: [['bread', 'left'], ['bread', 'right']], reach: tear })],
         lines: [['Vince', "So this is the one who doesn't talk."]] },
       // and pours himself a red while you answer
-      { seconds: 4, cam: { from: [1.4, 1.5, 2.85], look: [-0.25, 1.1, 0.9], to: [1.15, 1.45, 2.55] }, props: set('bottle'),
+      { seconds: 4, cam: { from: [1.8, 1.65, 4.0], look: [-0.55, 1.1, 1.2], to: [1.55, 1.6, 3.7] }, props: set('bottle'),
         update: lunch.update,
         people: [{ who: 'You' }, { who: 'Davo', face: 'You' }, vince({ bow: 0.35, hold: 'bottle', reach: lunch.reach })],
         lines: [['You', "I talk. I just don't rat."]] },
