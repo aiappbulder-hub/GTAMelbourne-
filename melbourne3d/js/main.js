@@ -30,6 +30,7 @@ import { createWeatherController } from './weather-presets.js';
 import { NYCMapSystem } from './nyc-map.js';
 import { setupSceneCulling, updateSceneCulling, cullStats } from './scene-culling.js';
 import { settings } from './settings.js';
+import { RAT, RAT_JOBS } from './story/rat.js';
 import { createStreetSounds } from './real-sounds.js';
 import { CityAudioSystem } from './audio-system.js';
 import { groundHooks, terrainHeight } from './terrain.js';
@@ -1515,6 +1516,20 @@ async function initApp() {
     { const n = document.createElement('span'), d = document.createElement('span'); n.className = 'pop-name'; d.className = 'pop-sub'; n.textContent = 'Big Kev'; d.textContent = 'Be a giant kangaroo: kick cars, grab the roll, get away'; rooBtn.append(n, d); }
     rooBtn.addEventListener('click', () => { closePopovers(); beKangaroo(); });
     storyBtn.before(rooBtn);
+    // the new story (js/story/rat.js), part by part, above everything else; it runs on a save of its own, so choosing one reloads the page into it
+    if (!kids) {
+      const row = (name, sub, part) => {
+        const b = document.createElement('button'), n = document.createElement('span'), d = document.createElement('span');
+        b.className = 'pop-item tp-btn'; b.type = 'button'; b.dataset.rat = part ?? '';
+        n.className = 'pop-name'; d.className = 'pop-sub'; n.textContent = name; d.textContent = sub; b.append(n, d);
+        b.addEventListener('click', () => { const u = new URL(location.href); if (part) u.searchParams.set('rat', part); else u.searchParams.delete('rat'); if (u.href === location.href) location.reload(); else location.href = u.href; });
+        return b;
+      };
+      const lazy = { R3: 'The Tip', R4: 'The Casino' }; // (these two are only filled in when the new story is on)
+      const parts = RAT_JOBS.map((j) => { const k = j.id.slice(1); return row(`New story ${k}: ${j.name || lazy[j.id]}`, `${j.act || '2016'} \u00B7 early version, not all the voices yet`, k); });
+      if (RAT) parts.push(row('Back to the normal game', 'Your own save, as you left it', null));
+      rooBtn.before(...parts);
+    }
     const rows = [];
     missionSystem.missions.forEach((m, i) => {
       if (m.retired) return; // (Big Kev's old chase: the kangaroo row above is Big Kev now)

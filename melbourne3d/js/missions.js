@@ -1748,6 +1748,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
       const st = resolve(def.start), tp = window.__city?.teleportTo, pp = playerPos();
       if (tp && (opts?.chain || Math.hypot(pp.x - st.x, pp.z - st.z) > 40)) tp(st.x, st.z, 0);
     }
+    if (RAT && b.car && def.steps[0].car) { const c = resolve({ place: b.car.place }); Promise.resolve(gameplay?.boardCar?.(b.car.id, c.x, c.z, b.car.heading || 0)).catch(() => {}); } // (a job that opens with a drive opens at the wheel)
     later(opts?.fromIntro ? 1.5 : b.quick ? 1.6 : 3.2, () => { // (straight from the intro: a beat of black, not a second title card)
       if (mission !== m) return;
       m.blackout = false;
