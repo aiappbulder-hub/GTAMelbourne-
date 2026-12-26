@@ -2,6 +2,7 @@
 // the table (Tess pours, Vince folds his napkin, Brayden takes the bag over the road behind him), Snake and the bag, the argument
 // in your ear, Vince's black car going up, his last men (Tess fighting beside you: js/story/ally.js), and Snake out of the smoke.
 import * as THREE from 'three/webgpu';
+import { color, mix, smoothstep, mx_noise_float, positionLocal } from 'three/tsl';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { findDoorstep, handToMouth } from './stage.js';
 import { pour, makeProp } from './props.js';
@@ -71,10 +72,19 @@ function shatter(k) { // k: seconds since the bang; < 0 puts the glass back
     s.rotation.set(t * v.x * 6, t * 5, y > 0.02 ? t * v.z * 4 : 0);
   }
 }
-const BLACK = () => mat(0x0b0b0c, { roughness: 1 });
+// burnt out: dark greys and rust in patches, a dull heat left in it, no glass
+let burnt_;
+function burntPaint() {
+  if (burnt_) return burnt_;
+  burnt_ = new THREE.MeshStandardNodeMaterial({ roughness: 0.85, metalness: 0.25 });
+  const n = mx_noise_float(positionLocal.mul(2.3));
+  burnt_.colorNode = mix(mix(color(0x55514c), color(0x221f1d), smoothstep(-0.25, 0.1, n)), color(0x8a4320), smoothstep(0.12, 0.34, n));
+  burnt_.emissive.set(0x120a06);
+  return burnt_;
+}
 // the game's own sedan (models/custom/comodo.json), repainted: Vince's black, yours dark red
 let model = null;
-function sedan(color) {
+function sedan(tone) {
   const g = new THREE.Group();
   g.name = 'Prop:sedan';
   model ||= new GLTFLoader().loadAsync(new URL('../../../models/custom/comodo.json', import.meta.url).href);
@@ -82,18 +92,18 @@ function sedan(color) {
     const body = gltf.scene.clone(true);
     body.traverse((o) => {
       if (!o.isMesh) return;
-      if (color === null) o.material = BLACK();
-      else if (o.material?.name === 'Body') { o.material = o.material.clone(); o.material.color.setHex(color); }
+      if (tone === null) { if (/glass|lens/i.test(o.material?.name)) o.visible = false; else o.material = /tyre/i.test(o.material?.name) ? mat(0x0c0b0a, { roughness: 1 }) : burntPaint(); }
+      else if (o.material?.name === 'Body') { o.material = o.material.clone(); o.material.color.setHex(tone); }
     });
     g.add(body);
   }, () => {});
   return g;
 }
 function cars(api, burnt = false) {
-  for (const [key, [x, z], color] of [['vcar', CAR, 0x08080a], ['mcar', MINE, 0x6a1c16]]) {
+  for (const [key, [x, z], tone] of [['vcar', CAR, 0x08080a], ['mcar', MINE, 0x6a1c16]]) {
     const wreck = burnt && key === 'vcar';
     const o = K.once(`${key}${wreck ? '-burnt' : ''}`, () => {
-      const c = sedan(wreck ? null : color);
+      const c = sedan(wreck ? null : tone);
       c.position.copy(api.world(x, 0, z)); c.rotation.y = ((spot().turn + 90) * Math.PI) / 180;
       return c;
     });
@@ -218,7 +228,28 @@ const WALK = scene(cuts({ You: { ...YOU, hold: 'glass' }, Vince: VIN, Tess: { at
 ]));
 
 // ---- after ------------------------------------------------------------------------------------------------------------
-const wreck = (t, api) => { set(t, api, { burnt: true, glass: 9 }); smoke(t, api); };
+// what's still burning inside it
+function embers(t, api) {
+  for (let i = 0; i < 6; i++) {
+    const e = K.once(`ember${i}`, () => new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.5, 6), new THREE.MeshBasicNodeMaterial({ color: i % 2 ? 0xff7a18 : 0xffb02e, transparent: true, opacity: 0.85, depthWrite: false })));
+    e.position.copy(api.world(CAR[0] - 1.1 + i * 0.44, 1.05 + (i % 3) * 0.12, CAR[1] + Math.sin(i * 2.1) * 0.35));
+    e.scale.setScalar(0.7 + 0.45 * Math.abs(Math.sin(t * (7 + i) + i)));
+  }
+}
+// thin smoke hanging round Snake, mostly behind him so his face reads
+function haze(t, api) {
+  const q = api.person('Snake');
+  if (!q) return;
+  const from = api.world(-1.6, 0, 0.9), dx = q.x - from.x, dz = q.z - from.z, d = Math.hypot(dx, dz) || 1, ax = dx / d, az = dz / d;
+  for (let i = 0; i < 16; i++) {
+    const s = K.once(`haze${i}`, () => new THREE.Mesh(new THREE.SphereGeometry(0.5, 7, 6), new THREE.MeshBasicNodeMaterial({ color: 0x8a8a90, transparent: true, opacity: 0.2, depthWrite: false })));
+    const k = (t * 0.12 + i / 16) % 1, side = (i % 2 ? 1 : -1) * (0.25 + ((i * 5) % 9) * 0.13), back = 0.35 + ((i * 3) % 7) * 0.2;
+    s.position.set(q.x + ax * back + az * side, q.y + 0.25 + k * 2.1, q.z + az * back - ax * side);
+    s.scale.setScalar(0.55 + k * 0.8);
+    s.material.opacity = 0.34 * Math.sin(k * Math.PI);
+  }
+}
+const wreck = (t, api) => { set(t, api, { burnt: true, glass: 9 }); smoke(t, api); embers(t, api); };
 const reload = (t, api) => {
   const k = (t % 2) / 2;
   K.hold('Tess', K.thing('gun', 'pistol'), 'right', 'fist');
@@ -238,6 +269,7 @@ const AFTER = scene(cuts(PAIR, [
   { seconds: 6.5, cam: { from: [-1.6, 1.6, 0.9], look: [2.2, 1.2, 4.0], to: [-1.3, 1.55, 1.0], fov: 46 }, set: { You: { at: [-0.55, 1.0], face: 'Snake' }, Tess: { face: 'Snake', reach: (t, api) => by(api, 'Tess', 0.05, 1.3, 0.5) }, Snake: { at: [3.8, 5.4], path: [[0.9, 2.6]], speed: 0.8, face: 'You', reach: (t, api) => by(api, 'Snake', 0.3, t < 3.8 ? 1.1 : 0.9, 0.25, t < 4.6 ? 1 : 0) } },
     update: (t, api) => {
       wreck(t, api);
+      haze(t, api);
       K.hold('Tess', K.thing('gun', 'pistol'), 'right', 'fist');
       const d = K.thing('det', 'detonator');
       if (t < 3.9) K.hold('Snake', d, 'right', 'fist');

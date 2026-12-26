@@ -1,7 +1,8 @@
-// tools/melbourne/test-rat7.cjs: parts 7, 8 and 9 of the new story ("Nan's Place", "Peace Talks", "The End": js/story/rat7.js
+// melbourne3d/tools/melbourne/test-rat7.cjs: parts 7, 8 and 9 of the new story ("Nan's Place", "Peace Talks", "The End": js/story/rat7.js
 // to rat9.js). Each job from start to passed (moves by teleporting, gunmen taken down through the combat system), no page
 // errors, the fights' men on clear ground, two or three pictures of every shot.
-// Serve the repo root: python3 -m http.server 8814. PORT=, OUT=/dir, PART=7|8|9 (one job), SHOTS=Act7 step filter (FROM=n: start at step n).
+// Serve the repo root: python3 -m http.server 8814. PORT=, OUT=/dir, PART=7|8|9 (one job), SHOTS=Act7 step filter (FROM=n: start at step n, AT=x,z: stand there first).
+// A job fails after 240 s with no progress (step, shot and shot time unchanged), or after 2400 s in all.
 const { chromium } = require('playwright');
 const fs = require('fs');
 const OUT = process.env.OUT || '/tmp', PART = +process.env.PART || 0, FROM = +process.env.FROM || 0;
@@ -29,11 +30,15 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
     fs.mkdirSync(dir, { recursive: true });
     const i = await p.evaluate((id) => __city.missions.missions.findIndex((m) => m.id === id), id);
     await p.evaluate((i) => __city.missions.startNow(i), i);
+    if (FROM && process.env.AT) { const [x, z] = process.env.AT.split(',').map(Number); await go(x, z, 'person'); await p.waitForTimeout(8000); }
     if (FROM) { await p.waitForFunction(() => __city.missions.debug().step >= 0 && !__city.missions.debug().blackout, null, { timeout: 120000 }); await p.evaluate((n) => __city.missions.debugGotoStep(n), FROM); }
     const t0 = Date.now(), pics = new Set();
     let last = -2;
-    while (Date.now() - t0 < 900000) {
+    let moved = Date.now(), was = '';
+    while (Date.now() - t0 < 2400000 && Date.now() - moved < 240000) {
       const d = await state();
+      const now = `${d.step} ${d.shot} ${d.at}`;
+      if (now !== was) { was = now; moved = Date.now(); }
       if (d.name === null) return true;
       if (d.shot !== null) {
         const key = `${d.step}-${d.shot}`;
