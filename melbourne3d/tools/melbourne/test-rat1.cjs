@@ -81,6 +81,7 @@ const check = (ok, name, extra = '') => { if (!ok) failed++; console.log(`${ok ?
   // be in a car at a named place
   const drive = (id, far) => page.evaluate(async ([id, far]) => {
     const C = window.__city, { RAT_PLACES } = await import('/melbourne3d/js/story/rat.js'), p = RAT_PLACES[id];
+    C.gameplay.leaveCarNow(); // (the car is brought on foot: moved while driving, the step would end before boardCar does)
     C.teleportTo(p.x + (far || 0), p.z, 0);
     await C.gameplay.boardCar('comodo', p.x + (far || 0), p.z, 2.67);
   }, [id, far]);
