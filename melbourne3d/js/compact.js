@@ -4,6 +4,8 @@
 // ask for the same vec3 / vec2 as before; getX() and friends still give the real values.
 import * as THREE from 'three/webgpu';
 
+// Smaller groups, some made after the big ones: packed just before the first compile (js/main.js)
+export const LATE_GROUPS = ['Artworks', 'Trams', 'RailYards', 'YarraBridges', 'ParkLawns', 'ZooAnimals'];
 const GROUPS = ['ManhattanCityBlocks', 'MelbourneCityGrid', 'RoadMarkings', 'MelbourneLandmarks', 'RailOverpasses', 'Freeways'];
 
 export function compactGeometry(scene, groups = GROUPS) {

@@ -2,6 +2,12 @@
 // their edges, so a test only looks at the edges near the point: the road network's set-up spent ~0.6 s scanning whole
 // rings. Same answers (the same edges that could matter are tested); small outlines are scanned as before.
 const ACC_MIN = 40, ACC_CELL = 6;
+const gridded = new Set();
+/** Loading asks about almost every outline; afterwards a few grids come back where they are asked for (~14 MB) */
+export function dropEdgeGrids() {
+  for (const p of gridded) delete p._edgeGrid;
+  gridded.clear();
+}
 function edgeGrid(polygon) {
   let n = polygon.outer.length;
   for (const h of polygon.holes) n += h.length;
@@ -35,6 +41,7 @@ function edgeGrid(polygon) {
       }
     }
   }
+  gridded.add(polygon);
   return (polygon._edgeGrid = { n, outer: polygon.outer, rows, cells, edges, gx0, gx1, gz0, gz1, stamp: new Uint32Array(edges.length / 2), tick: 0 });
 }
 

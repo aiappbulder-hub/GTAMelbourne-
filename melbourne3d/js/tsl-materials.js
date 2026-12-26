@@ -484,9 +484,9 @@ function facadeCell(windowWidth, floorHeight, boxLocal, cornerPier = 0, footprin
   if (boxLocal) {
     const box = attribute('box', 'vec4'); // width, height, depth (exposed height for footprints), seed + tone
     // Merged footprints carry normalized distance along each wall, metres below its top, and its WALL_KINDS treatment.
-    const wall = footprintLocal ? attribute('facadeWall', 'vec3') : null;
+    const wall = footprintLocal ? attribute('facadeWall', 'vec4') : null; // bytes: see js/building-footprints.js
     const wallWidth = footprintLocal ? box.x : mix(box.x, box.z, alongZ);
-    if (footprintLocal) kind = wall.z;
+    if (footprintLocal) kind = floor(wall.z.mul(255.0).add(0.5));
     // The seed's fraction (0.1..0.9, never near an integer so floor() is stable on inexact varyings) is the tone
     tone = fract(box.w).sub(0.1).div(0.8);
     boxSeed = floor(box.w);
@@ -499,7 +499,7 @@ function facadeCell(windowWidth, floorHeight, boxLocal, cornerPier = 0, footprin
     wallS = mix(along, float(1.0).sub(along), flip).mul(wallWidth);
     wallH = box.y;
     exposedHeight = footprintLocal ? box.z : box.y;
-    fromTop = footprintLocal ? wall.y : float(0.5).sub(positionGeometry.y).mul(box.y);
+    fromTop = footprintLocal ? wall.y.mul(box.y) : float(0.5).sub(positionGeometry.y).mul(box.y);
     if (cornerPier > 0) {
       const pier = min(float(cornerPier), wallWidth.mul(0.2));
       const inner = wallWidth.sub(pier.mul(2.0));
@@ -556,7 +556,7 @@ function softTop(normal, footprintLocal) {
   if (!footprintLocal) return normal;
   const wallFace = clamp(float(1.0).sub(abs(normalWorldGeometry.y).mul(4.0)), 0.0, 1.0);
   const reach = clamp(length(positionWorld.sub(cameraPosition)).mul(0.0022), 0.4, 1.5);
-  const bend = pow(clamp(float(1.0).sub(attribute('facadeWall', 'vec3').y.div(reach)), 0.0, 1.0), 1.5).mul(wallFace);
+  const bend = pow(clamp(float(1.0).sub(attribute('facadeWall', 'vec4').y.mul(attribute('box', 'vec4').y).div(reach)), 0.0, 1.0), 1.5).mul(wallFace);
   return normalize(normal.add(cameraViewMatrix.transformDirection(vec3(0.0, 1.0, 0.0)).mul(bend.mul(0.9))));
 }
 
