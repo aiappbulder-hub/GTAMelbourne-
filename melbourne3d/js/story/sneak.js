@@ -53,7 +53,7 @@ export function createSneak({ scene, cast, controllerManager, pentridge, sub, vo
   const W = (x, z) => ({ x: C.x + x, z: C.z + z });
   // the guards' rounds (local to the prison): the north end, across the middle of the yard, and in front of the laundry
   const ROUNDS = [[[-3, -26], [8, -26], [8, -17], [-3, -17]], [[-10, 1.6], [5, 1.6]], [[10, -13], [10, -1]]];
-  const MODELS = ['ara:cons', 'ara:sgt', 'ara:cons'];
+  const MODELS = ['Police_Male_01', 'Police_Male_03', 'Police_Male_01']; // (uniforms: the game's police bodies)
   const guards = ROUNDS.map((r, i) => ({ key: `r6_guard${i}`, pts: r.map(([x, z]) => W(x, z)), id: MODELS[i], x: 0, z: 0, h: 0, leg: 1, pause: 0, sees: false }));
   const fanMat = () => new THREE.MeshBasicNodeMaterial({ color: 0xfff0b0, vertexColors: true, transparent: true, opacity: 0.34, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
   for (const g of guards) {

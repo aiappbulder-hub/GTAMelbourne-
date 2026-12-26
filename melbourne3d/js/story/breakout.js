@@ -18,7 +18,7 @@ function fill(cast, key, k) {
     if (!o.isMesh || !o.material?.emissive) return;
     if (!o.userData.unlit) { o.userData.unlit = o.material; o.userData.lit = o.material.clone(); }
     const m = o.userData.lit;
-    m.emissiveMap = m.map; m.emissive.setRGB(k, k * 0.92, k * 0.82); m.needsUpdate = true;
+    m.emissiveMap = m.map; m.emissive.copy(m.color).multiplyScalar(k); // (tinted as the material is: black hair stays black) m.needsUpdate = true;
     o.material = k ? m : o.userData.unlit;
   });
 }
@@ -147,11 +147,11 @@ const SCENES = {
       // one guard strolls by behind him, torch swinging; one stands further off having a smoke
       const walk = Math.min(1, q.t / 22), a = W.at(-16.7, -24), b = W.at(-16.7, -16);
       const g = { x: a.x + (b.x - a.x) * walk, y: a.y, z: a.z + (b.z - a.z) * walk, heading: face(a, b) };
-      act(cast, 'r6_walker', 'ara:sgt', { ...g, speed: walk < 1 ? 0.5 : 0, reach: [by(g, 0.45, 0.2 + Math.sin(q.t * 1.7) * 0.35, 1.1)] }, 'idle');
+      act(cast, 'r6_walker', 'Police_Male_01', { ...g, speed: walk < 1 ? 0.5 : 0, reach: [by(g, 0.45, 0.2 + Math.sin(q.t * 1.7) * 0.35, 1.1)] }, 'idle');
       giveProp('r6_walker', 'torch');
       const s = { ...W.at(-16.4, -20.9), heading: 1.1 };
       const puff = Math.max(0, Math.sin(q.t * 1.5));
-      act(cast, 'r6_smoker', 'ara:cons', { ...s, reach: [{ ...by(s, 0.22, -0.06, 1.0 + puff * 0.52), left: true }, by(s, 0.4, 0.22, 1.05)] }, 'look');
+      act(cast, 'r6_smoker', 'Police_Male_03', { ...s, reach: [{ ...by(s, 0.22, -0.06, 1.0 + puff * 0.52), left: true }, by(s, 0.4, 0.22, 1.05)] }, 'look');
       giveProp('r6_smoker', 'torch'); giveProp('r6_smoker', 'cigarette', 'left');
       if (ctx.cutting()) talk(ctx, q.lines, ctx.cutting().k, q.lt, () => 'Little G');
     },
