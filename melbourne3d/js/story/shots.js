@@ -199,6 +199,8 @@ export function createShots({ scene, cast, cameraSystem, controllerManager, voic
       for (const side of ['right', 'left']) giveProp(keyOf(n), hands[side], side);
     }
     if (!playerIn) { const o = run.origin; cast.setPlayerPose({ x: o.x, y: (o.y ?? 0) - 60, z: o.z, heading: 0, anim: 'idle' }); } // (not in this shot)
+    // the player is only drawn on foot: out of any car they are still in, or have just got back into
+    if (playerIn && controllerManager.activeMode === 'car') window.__city?.gameplay?.leaveCarNow?.();
     // heads to whoever speaks
     const sp = run.busy ? run.line?.who : null;
     const other = run.people.find((p) => p.n !== sp);
