@@ -159,7 +159,7 @@ function payday() {
   return {
     at: AT, turn: R1_TURN,
     shots: [
-      { seconds: 5, cam: { from: [-1.75, 1.6, 2.5], look: [-0.1, 0.95, 1.05], to: [-1.45, 1.55, 2.2] }, props: [...set(), env], update: carry,
+      { seconds: 5, cam: { from: [1.95, 1.75, 2.5], look: [-0.15, 0.95, 1.0], to: [1.6, 1.65, 2.2] }, props: [...set(), env], update: carry,
         people: [{ who: 'You', at: [0.15, 2.0], face: 'Vince', reach: (t, api) => (t < 1.8 ? [P(api, -0.06, 0.86, 1.3, false, ramp(t, 0.4, 1.1) * (1 - ramp(t, 1.4, 1.8)))] : null) },
           { who: 'Davo', at: [-1.0, 1.55], face: 'Vince', reach: collar },
           snake(), vince({ bow: 0.3, reach: (t, api) => (t > 2.4 ? [P(api, -0.06, 0.82, 1.2 - 0.3 * ramp(t, 3, 4), false, ramp(t, 2.4, 3) * (1 - ramp(t, 4.3, 4.9)))] : null) })],
