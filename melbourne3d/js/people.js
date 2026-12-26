@@ -77,7 +77,8 @@ const ACT1_CAST = { Gus: 'Male_Adult_07', Ruby: 'Business_Female_01', Nico: 'Mal
   // the zoo's kangaroo keeper (js/zoo-escape.js)
   Kirra: 'Female_Adult_04#ranger' };
 // The new story's looks (tools/people/restyle.py: these people's own bodies, repainted), worn with ?newcast (js/missions.js)
-export const NEW_CAST = { Brayden: 'New_Male_Brayden', Tess: 'New_Female_Tess' };
+export const NEW_CAST = { Brayden: 'New_Male_Brayden', Tess: 'New_Female_Tess', Nan: 'New_Female_Nan', Davo: 'New_Male_Davo',
+  Vince: 'New_Male_Vince', Snake: 'New_Male_Snake' };
 // Resolves when js/main.js hides the loading screen (at once outside the game, e.g. tools)
 function loaderDone() {
   if (typeof window === 'undefined' || !document.getElementById('loading-overlay') || document.getElementById('loading-overlay').classList.contains('hidden')) return Promise.resolve();

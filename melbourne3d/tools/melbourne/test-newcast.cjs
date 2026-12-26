@@ -1,9 +1,9 @@
-// tools/melbourne/test-newcast.cjs: the new cast (tools/people/newcast.py) beside the one they replace, in the game on Low, in the
+// tools/melbourne/test-newcast.cjs: the new cast (tools/people/restyle.py) beside the one they replace, in the game on Low, in the
 // same light: standing near and at 4 m, walking, talking, sitting and holding a cup. Serve the repo root on PORT (python3 -m
-// http.server). PORT=, OUT=/dir, WHO=Female_Adult_04:New_Female_Tess
+// http.server). PORT=, OUT=/dir, WHO=Female_Adult_04,New_Female_Tess (old,new)
 const { chromium } = require('playwright');
 const OUT = process.env.OUT || '/tmp';
-const [OLD, NEW] = (process.env.WHO || 'Female_Adult_04:New_Female_Tess').split(':');
+const [OLD, NEW] = (process.env.WHO || 'Female_Adult_04,New_Female_Tess').split(',');
 const URL_ = `http://localhost:${process.env.PORT || 8765}/melbourne3d/index.html?webgl&quality=low&nogovern&nointro&nofilm&nopolice`;
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });

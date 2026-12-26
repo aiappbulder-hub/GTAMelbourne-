@@ -45,7 +45,9 @@ class Person:
         for i, m in enumerate(self.j['materials']):
             t = m['pbrMetallicRoughness']['baseColorTexture']['index']
             v = self.j['images'][self.j['textures'][t]['source']]['bufferView']
-            self.tex[m['name'].rsplit('_', 1)[-1]] = [v, np.asarray(Image.open(io.BytesIO(self.views[v])).convert('RGBA'), np.float32) / 255]
+            im = Image.open(io.BytesIO(self.views[v])).convert('RGBA')
+            if im.width < 1024 and not m['name'].endswith('opacity'): im = im.resize((1024, 1024), Image.BICUBIC)
+            self.tex[m['name'].rsplit('_', 1)[-1]] = [v, np.asarray(im, np.float32) / 255]
         self.normal = {}
         for m in self.j['materials']:
             if 'normalTexture' in m:
@@ -139,12 +141,14 @@ class Person:
             views[acc['bufferView']] = a.astype(np.float32).tobytes(); j['bufferViews'][acc['bufferView']].pop('byteStride', None); acc['byteOffset'] = 0
             if 'min' in acc: acc['min'] = a.min(0).tolist(); acc['max'] = a.max(0).tolist()
         prims = j['meshes'][0]['primitives']; at = prims[0]['attributes']
-        moved = np.linalg.norm(self.P - self.P0, axis=1) > .02
-        if moved.any():
-            body = np.concatenate([T for _, T in self.tris])
-            _, weld = np.unique(np.round(self.P0, 3), axis=0, return_inverse=True)
-            touched = np.isin(weld, weld[moved])
-            self.N[touched] = self.normals_of(self.P, body)[touched]
+        # the artists' normals, turned only as far as the surface under them was turned
+        body = np.concatenate([T for _, T in self.tris])
+        _, weld = np.unique(np.round(self.P0, 3), axis=0, return_inverse=True)
+        def geo(pos):
+            n = np.zeros_like(pos); f = np.cross(pos[body[:, 1]] - pos[body[:, 0]], pos[body[:, 2]] - pos[body[:, 0]])
+            for k in range(3): np.add.at(n, weld[body[:, k]], f)
+            return unit(n[weld])
+        self.N = unit(self.N + geo(self.P) - geo(self.P0))
         replace(at['POSITION'], self.P); replace(at['NORMAL'], self.N)
         for p, (_, T) in zip(prims, self.tris):
             p['indices'] = accessor(T.astype(np.uint16).ravel(), 5123, 'SCALAR')
@@ -488,6 +492,400 @@ def brayden():
     m.write('New_Male_Brayden', ('Male_Adult_17', 'New_Brayden'))
 
 
+def apron(m, name, colour, waist, length, check=False):
+    """a half apron and its tie, lying over whatever is under it and moving with the hips and thighs"""
+    P, JP = m.P, m.JP
+    ids = np.flatnonzero(of_material(m, 'body') & (np.abs(P[:, 0]) < 24) & (P[:, 2] > 60) & (P[:, 2] < waist + 8))
+    tris = np.concatenate([T for mm, T in m.tris if mm == 'body'])
+    tris = tris[np.isin(tris, ids).all(1)]
+    bary = np.array([(a, b_, 1 - a - b_) for a in np.linspace(0, 1, 7) for b_ in np.linspace(0, 1 - a, 7)])
+    cloud = np.einsum('kc,tcd->tkd', bary, P[tris]).reshape(-1, 3)
+    body_tree = cKDTree(P[ids])
+    cy = JP['Pelvis'][1] + 1.5
+    ang = np.arctan2(cloud[:, 0], -(cloud[:, 1] - cy)); rad = np.hypot(cloud[:, 0], cloud[:, 1] - cy)
+    def radius(a, z):
+        near = (np.abs(np.arctan2(np.sin(ang - a), np.cos(ang - a))) < .13) & (np.abs(cloud[:, 2] - z) < 2.2)
+        return rad[near].max() if near.any() else 0
+    def weights_at(p):
+        d, i = body_tree.query(p, 6)
+        acc = {}
+        for dd, ii in zip(d, ids[i]):
+            for j, w in zip(m.J[ii], m.W[ii]):
+                if w > 0: acc[m.names[j]] = acc.get(m.names[j], 0) + w / (dd + 1)
+        total = sum(acc.values())
+        out = {k: v / total * .7 for k, v in acc.items()}
+        out['Pelvis'] = out.get('Pelvis', 0) + .3
+        return out
+    z1, z0 = waist + .5, waist + .5 - length
+    NA, NZ = 17, 8
+    angs = np.linspace(-1.25, 1.25, NA); zs = np.linspace(z1, z0, NZ)
+    R = np.array([[radius(a, z) for a in angs] for z in zs])
+    for k in range(NZ): # hangs straight across the gap between the legs, and doesn't tuck back in
+        R[k] = np.maximum(R[k], np.convolve(np.pad(R[k], 2, mode='edge'), np.ones(5) / 5, 'valid'))
+        if k: R[k] = np.maximum(R[k], R[k - 1] - .7)
+    pos_, uv, ws, tr = [], [], [], []
+    for k, z in enumerate(zs):
+        for i, a in enumerate(angs):
+            r = R[k, i] + 1.1 + .22 * math.sin(i * 1.9) * k / NZ
+            p = np.array([math.sin(a) * r, cy - math.cos(a) * r, z])
+            pos_.append(p); uv.append((.04 + .92 * i / (NA - 1), .03 + .84 * k / (NZ - 1))); ws.append(weights_at(p))
+    for k in range(NZ - 1):
+        for i in range(NA - 1):
+            q = k * NA + i
+            tr += [(q, q + NA, q + NA + 1), (q, q + NA + 1, q + 1)]
+    NT = 28; base = len(pos_)
+    for k, z in enumerate((z1 + 1.8, z1 - 1.2)):
+        for i in range(NT + 1):
+            a = 2 * math.pi * i / NT - math.pi
+            r = radius(a, z) + 1.35
+            p = np.array([math.sin(a) * r, cy - math.cos(a) * r, z])
+            pos_.append(p); uv.append((i / NT, .91 + .07 * k)); ws.append(weights_at(p))
+    for i in range(NT):
+        q = base + i
+        tr += [(q, q + NT + 1, q + NT + 2), (q, q + NT + 2, q + 1)]
+    W_, H_ = 512, 256
+    canvas = np.array(colour, np.float32) * (1 + (rng.random((H_, W_)) - .5) * .18 + (gaussian_filter(rng.random((H_, W_)), 9) - .5) * 3.2)[..., None]
+    canvas[int(H_ * .84):int(H_ * .875), :] *= .7 # (the bottom hem)
+    canvas[int(H_ * .36):int(H_ * .385), int(W_ * .16):int(W_ * .84)] *= .55 # (the pocket's mouth)
+    for cx_ in (.16, .5, .835): canvas[int(H_ * .37):int(H_ * .7), int(W_ * cx_):int(W_ * cx_) + 4] *= .68
+    canvas[int(H_ * .7):int(H_ * .715), int(W_ * .16):int(W_ * .84)] *= .68
+    canvas[int(H_ * .9):, :] *= .72 # (the tie round the waist)
+    if check:
+        yy_, xx_ = np.mgrid[0:H_, 0:W_]
+        canvas = canvas * (1 - .22 * (((xx_ // 14) % 2) + ((yy_ // 14) % 2)))[..., None] + .08
+    m.add(name, pos_, uv, ws, tr, np.clip(canvas, 0, 1))
+
+
+def recolour(m, where, colour, keep=1.0, smooth_px=2.0, mat='body'):
+    """cloth in a new colour, its own creases and shading kept"""
+    lum = m.tex[mat][1][..., :3].mean(-1)
+    folds = np.clip(1 + (gaussian_filter(lum, smooth_px) / (gaussian_filter(lum, 24) + .02) - 1) * keep, .6, 1.45)
+    m.paint(mat, where * 1.0, np.array(colour, np.float32) * folds[..., None] if np.ndim(colour) == 1 else colour * folds[..., None])
+
+
+def rehair(a, amount, colour, contrast=1.1):
+    """hair (or anything) in a new colour, strand by strand"""
+    l = a[..., :3].mean(-1)
+    base = max(.05, float((l * amount).sum() / max(1, amount.sum())))
+    new = np.clip(np.array(colour, np.float32) * ((l / base) ** contrast)[..., None], 0, 1)
+    k = amount[..., None]
+    a[..., :3] = a[..., :3] * (1 - k) + new * k
+
+
+class Head:
+    """the head's texels by where they are: hair, brows, face"""
+    def __init__(self, m):
+        JP = m.JP
+        self.eye = (JP['LEye'] + JP['REye']) / 2
+        self.mouth = (JP['MUpperLip'] + JP['MBottomLip']) / 2
+        self.mask, self.pos, self.nrm, _ = m.maps('head')
+        self.tex = m.tex['head'][1]
+        x, y, z = self.pos[..., 0], self.pos[..., 1], self.pos[..., 2]
+        self.x, self.y, self.z = x, y, z
+        e = self.eye
+        cheek = self.mask & (np.abs(z - e[2] + 3) < 1) & (np.abs(np.abs(x) - 4) < 1.2) & (y < e[1] + 3)
+        self.skin = np.median(self.tex[cheek][:, :3], axis=0)
+
+    def hair(self, front=6.4):
+        """how hairy each texel is: above and behind the hairline, and unlike the skin"""
+        e = self.eye; x, y, z = np.abs(self.x), self.y - e[1], self.z - e[2]
+        line = np.where(y < 8, np.interp(x, [0, 4, 6, 8], [front, front - .6, 2.5, -1]), np.interp(y, [8, 11, 14, 30], [-1, -2, -7, -9]))
+        unlike = smooth(.05, .16, np.linalg.norm(self.tex[..., :3] - self.skin, axis=-1))
+        return self.mask * np.clip(smooth(1.0, 2.6, z - line) + unlike * smooth(-4, -.5, z - line) * ((x > 5) | (z > front - 1.5)), 0, 1)
+
+    def brows(self):
+        e = self.eye
+        dark = smooth(.02, .14, float(self.skin.mean()) - self.tex[..., :3].mean(-1))
+        return self.mask * np.exp(-(((np.abs(self.x) - 3.2) / 2.3) ** 4 + ((self.z - e[2] - 1.9) / .75) ** 4)) * (self.y < e[1] + 2) * dark
+
+    def face(self):
+        e = self.eye
+        return self.mask * (self.z > e[2] - 9) * (self.z < e[2] + 7) * (self.y < e[1] + 7)
+
+
+def stubble(m, h, strength, colour, seed=13):
+    e, mouth = h.eye, h.mouth
+    x, y, z = h.x, h.y, h.z
+    face = h.mask & (y < e[1] + 7.0) & (z < e[2] - 2.0) & (z > mouth[2] - 6.5)
+    lips = np.exp(-((x / 2.7) ** 2 + ((z - mouth[2]) / 1.05) ** 2) ** 3)
+    jaw = face * smooth(-2.0, 1.2, (mouth[2] + .6 + np.minimum(np.abs(x), 7) ** 2 * .07) - z)
+    lip_top = face * np.exp(-((x / 3.4) ** 4 + ((z - mouth[2] - 1.5) / .75) ** 4))
+    area = np.clip(np.maximum(jaw, lip_top) - lips, 0, 1) * (smooth(.2, .7, noise3(h.pos, 1.3, seed - 1)) * .5 + .5) * smooth(mouth[2] - 6.6, mouth[2] - 4.2, z)
+    c = np.array(colour, np.float32)
+    m.paint('head', area * .26 * strength, c * 1.3)
+    m.paint('head', area * smooth(.56, .80, noise3(h.pos, (.13, .13, .3), seed)) * .9 * strength, c)
+
+
+def age(m, h, amount):
+    """lines: forehead, between the brows, beside the eyes and mouth; bags; a little mottling"""
+    e, mouth = h.eye, h.mouth
+    x, y, z = h.x, h.y, h.z
+    f = h.face() * (y < e[1] + 4)
+    wob = (noise3(h.pos, 1.1, 21) - .5) * .5
+    dark = h.skin * np.array([.66, .55, .52])
+    def line(d, w=.11): return np.exp(-(d / w) ** 2)
+    lines = 0
+    for dz, wide in ((3.6, 3.6), (4.5, 3.9), (5.3, 3.0)):
+        lines = lines + line(z - e[2] - dz - wob - x * x * -.02) * smooth(wide + .6, wide - .6, np.abs(x)) * .8
+    for sx in (1, -1):
+        for dz, slope in ((.15, .35), (-.5, -.1), (.7, .7)):
+            lines = lines + line(z - e[2] - dz - (x * sx - 4.9) * slope, .09) * smooth(4.5, 4.9, x * sx) * smooth(6.4, 5.8, x * sx)
+        nx = 1.9 + (mouth[2] + 2.6 - z) * .34 # (nose to mouth corner and on down)
+        lines = lines + line(x * sx - nx - wob * .3, .17) * smooth(mouth[2] - 1.8, mouth[2], z) * smooth(e[2] - 2.4, e[2] - 3.4, z)
+        lines = lines + line(np.hypot((x * sx - abs(e[0])) / 1.5, (z - e[2] + .35) / 1.15) - 1.0, .09) * (z < e[2] - .9) * .9
+        lines = lines + line(x * sx - .55 - (z - e[2] - 1.5) * .12, .09) * smooth(.8, 1.4, z - e[2]) * smooth(3.0, 2.2, z - e[2]) * .7
+    m.paint('head', f * np.clip(lines, 0, 1) * .5 * amount, dark)
+    m.paint('head', f * smooth(.6, .85, noise3(h.pos, .45, 22)) * .16 * amount, dark)
+
+
+def curl(tubes, root, n, length, r, turns, coil, sway=None):
+    """one corkscrew lock out of the scalp"""
+    a = unit(np.cross(n, [0, 0, 1.0] if abs(n[2]) < .9 else [1.0, 0, 0])); b = np.cross(n, a)
+    ph = rng.random() * 6.28
+    path = []
+    for k in range(7):
+        f = k / 6; an = ph + f * turns * 6.28
+        path.append(root + n * (length * f * .55) + np.array([0, 0, -length * .55 * f * f]) + (a * math.cos(an) + b * math.sin(an)) * coil * min(1, f * 3))
+    tubes.add(np.array(path), [r * (1 - .5 * k / 6) for k in range(7)], [{'Head': 1}] * 7, sides=3, tip=False)
+
+
+def scalp_points(m, h, count, front=5.8, spread=0.0):
+    """points (and normals) well spread over the hairy part of the head"""
+    ids = np.flatnonzero(of_material(m, 'head'))
+    e = h.eye; q = m.P[ids] - e
+    line = np.where(q[:, 1] < 8, np.interp(np.abs(q[:, 0]), [0, 4, 6, 8], [front, front - .5, 2.8, 1]), np.interp(q[:, 1], [8, 11, 14, 30], [1, -.5, -5, -6]))
+    ids = ids[(q[:, 2] > line + .3) & (q[:, 1] > 0)]
+    chosen = [ids[rng.integers(len(ids))]]
+    d = np.linalg.norm(m.P[ids] - m.P[chosen[0]], axis=1)
+    while len(chosen) < count:
+        i = int(np.argmax(d * (1 + rng.random(len(ids)) * .3)))
+        chosen.append(ids[i]); d = np.minimum(d, np.linalg.norm(m.P[ids] - m.P[ids[i]], axis=1))
+    centre = np.array([0, e[1] + 9, e[2] + 1])
+    out = []
+    for i in chosen:
+        n = unit(m.N[i]); n = n if np.dot(n, m.P[i] - centre) > 0 else -n
+        out.append((m.P[i].copy(), n))
+    return out
+
+
+def glasses(m, name, colour):
+    e = (m.JP['LEye'] + m.JP['REye']) / 2
+    ids = np.flatnonzero(of_material(m, 'head'))
+    near = m.P[ids][(np.abs(np.abs(m.P[ids, 0]) - 3.2) < 2.6) & (np.abs(m.P[ids, 2] - e[2]) < 2.4)]
+    yf = np.percentile(near[:, 1], 2) - .45
+    side_x = np.abs(m.P[ids][(np.abs(m.P[ids, 2] - e[2]) < 1.2) & (np.abs(m.P[ids, 1] - e[1] - 7) < 2.5), 0]).max()
+    t = Tubes(); hw = {'Head': 1}
+    def wire(path, r=.17): t.add(np.array(path), [r] * len(path), [hw] * len(path), sides=4, tip=False)
+    cz = e[2] - .45
+    for sx in (1, -1):
+        cx = sx * 3.15
+        ring = []
+        for k in range(17):
+            a = 2 * math.pi * k / 16; c, sn = math.cos(a), math.sin(a)
+            ring.append(np.array([cx + math.copysign(abs(c) ** .7, c) * 2.25, yf + abs(c) * abs(c) * .45 * (c * sx > 0), cz + math.copysign(abs(sn) ** .7, sn) * 1.45]))
+        wire(ring)
+        wire([np.array([sx * 5.4, yf + .45, cz + .6]), np.array([sx * (side_x + .25), e[1] + 2.5, cz + .7]), np.array([sx * (side_x + .35), e[1] + 8, cz + .6]), np.array([sx * (side_x - .2), e[1] + 10.2, cz - 1.6])], .14)
+    wire([np.array([-.9, yf, cz + .5]), np.array([0, yf - .25, cz + .85]), np.array([.9, yf, cz + .5])], .14)
+    m.add(name, t.pos, t.uv, t.w, t.tri, np.ones((8, 8, 3)) * np.array(colour))
+
+
+def body_maps(m):
+    mask, pos, nrm, (hand_w,) = m.maps('body', attrs=(m.share('Hand', 'Finger'),))
+    return mask & (hand_w < .5), pos, nrm, mask & (hand_w >= .5)
+
+
+# ---------------------------------------------------------------------------------------------------------------- Nan
+def nan():
+    m = Person('Female_Adult_09')
+    P, JP = m.P, m.JP
+    e = (JP['LEye'] + JP['REye']) / 2
+    grey = (.68, .67, .66)
+    # her pinned-back locks and side strands off: short curls instead
+    def tail(T):
+        uv = m.U[T]; u, v = uv[..., 0], uv[..., 1]
+        return ((u > .66) & (v < .3)).all(1) & (P[T][..., 1].mean(1) > e[1] + 13) & (P[T][..., 2].mean(1) < e[2] + 3)
+    m.drop('head', tail)
+    m.drop('opacity', lambda T: (P[T][..., 1].mean(1) > e[1] + 2.5) | ((np.abs(P[T][..., 0]).mean(1) > 4.6)))
+    h = Head(m)
+    hair = h.hair(5.8)
+    brows = h.brows()
+    rehair(h.tex, hair, grey, .8)
+    m.paint('head', brows * .8, np.array([.52, .5, .48]))
+    age(m, h, 1.25)
+    op = m.tex['opacity'][1]
+    om, opos, _, _ = m.maps('opacity')
+    rehair(op, (om & (op[..., 3] > .02) & ~((opos[..., 1] < e[1] + 1.5) & (np.abs(opos[..., 2] - e[2]) < 1.3))) * 1.0, grey, .8)
+    m.paint('head', h.face() * (1 - hair) * .12, h.tex[..., :3].mean(-1, keepdims=True) * np.array([1.06, .99, .95])) # (paler)
+    t = Tubes()
+    for p, n in scalp_points(m, h, 85):
+        curl(t, p - n * .3, n, rng.uniform(1.8, 3.0), rng.uniform(.45, .62), rng.uniform(.9, 1.3), rng.uniform(.5, .75))
+    y, x = np.mgrid[0:128, 0:64]
+    tex = np.clip(np.array(grey) * (.78 + .5 * gaussian_filter(rng.random((128, 64)), (4, .6)) ** 2 + .12 * np.sin(y / 5))[..., None], 0, 1)
+    m.add('new_nan_curls', t.pos, t.uv, t.w, t.tri, tex)
+    glasses(m, 'new_nan_glasses', (.24, .08, .07))
+    # the cardigan in a soft knitted blue, buttoned; a floral-check apron to the knee
+    on, pos, nrm, hands = body_maps(m)
+    x, y, z = pos[..., 0], pos[..., 1], pos[..., 2]
+    waist = JP['Pelvis'][2] + 9
+    tex = m.tex['body'][1]
+    cardi = on & (z > waist - 22) & (np.abs(x) > 2.0) & ~((tex[..., 0] > .6) & (tex[..., 2] > .55))
+    cardi &= (tex[..., :3].mean(-1) < .66)
+    knit = 1 + .09 * np.sin((x + np.abs(((z / 1.3) % 2) - 1) * .5) * 2 * math.pi / .8) + (noise3(pos, .35, 31) - .5) * .22
+    recolour(m, cardi, np.array([.36, .46, .60], np.float32) * knit[..., None], .8, 3)
+    skirt = on & (z <= waist - 3) & (z > 12) & (np.abs(x) < 24) & ~cardi
+    recolour(m, skirt, (.24, .20, .22), .8)
+    m.flatten('body', cardi * .3)
+    apron(m, 'new_nan_apron', (.72, .66, .55), JP['Pelvis'][2] + 11, 46, check=True)
+    m.write('New_Female_Nan', ('Female_Adult_09', 'New_Nan'))
+
+
+# ---------------------------------------------------------------------------------------------------------------- Davo
+def davo():
+    m = Person('Male_Adult_07')
+    P, JP = m.P, m.JP
+    e = (JP['LEye'] + JP['REye']) / 2
+    # the quiff pressed flat
+    crown = e[2] + 8.2
+    for mat in ('head', 'opacity'):
+        ids = np.flatnonzero(of_material(m, mat) & (P[:, 2] > crown))
+        P[ids, 2] = crown + (P[ids, 2] - crown) * .34
+    m.drop('opacity', lambda T: P[T][..., 2].mean(1) > e[2] + 5)
+    h = Head(m)
+    hair = h.hair(6.0)
+    brows = h.brows()
+    brown = (.27, .20, .14)
+    rehair(h.tex, hair, brown, 1.0)
+    # thinning: the scalp shows through on top and at the temples
+    thin = np.exp(-(((h.x / 5.2) ** 2) + ((h.y - e[1] - 6) / 6.5) ** 2) ** 2) * (h.z > e[2] + 4) + .45 * np.exp(-(((np.abs(h.x) - 4.2) / 1.4) ** 2 + ((h.z - e[2] - 6.8) / 1.3) ** 2)) * (h.y < e[1] + 6)
+    wisps = smooth(.45, .75, noise3(h.pos, (.16, 1.1, .5), 41))
+    brow_skin = np.median(h.tex[h.mask & (np.abs(h.z - e[2] - 4) < .8) & (np.abs(h.x) < 2.5) & (h.y < e[1] + 3)][:, :3], axis=0)
+    m.paint('head', hair * np.clip(thin, 0, 1) * (.85 - .6 * wisps), brow_skin * np.array([.95, .92, .9]) * (1 + (noise3(h.pos, .7, 42) - .5) * .12)[..., None])
+    stubble(m, h, .85, (.17, .13, .11))
+    age(m, h, .7)
+    t = Tubes()
+    for p, n in scalp_points(m, h, 60, front=7.6):
+        if p[1] < e[1] + 6.5: continue
+        side = 1 if p[0] > 0 else -1
+        d = unit(np.array([side * rng.uniform(0, 1), rng.uniform(-.8, .6), rng.uniform(-.3, .3)]))
+        d = unit(d - n * np.dot(d, n))
+        L = rng.uniform(1.4, 2.8)
+        path = [p - n * .2 + d * (L * k / 4) + n * (math.sin(k / 4 * 2.6) * rng.uniform(.3, .6)) for k in range(5)]
+        t.add(np.array(path), [.12, .11, .09, .06, .015], [{'Head': 1}] * 5, sides=3, flat=.5, tip=False)
+    m.add('new_davo_hair', t.pos, t.uv, t.w, t.tri, np.clip(np.array(brown) * (.55 + 1.5 * gaussian_filter(rng.random((128, 32)), (5, .5)) ** 2)[..., None], 0, 1))
+    # a worn canvas work jacket over a washed-out grey tee, old jeans
+    on, pos, nrm, hands = body_maps(m)
+    x, y, z = pos[..., 0], pos[..., 1], pos[..., 2]
+    tex = m.tex['body'][1]
+    r, g, b = tex[..., 0], tex[..., 1], tex[..., 2]
+    waist = JP['Pelvis'][2] + 2
+    upper = on & (z > waist)
+    shirt = upper & (r > g * 1.22) & (np.abs(x) < 12)
+    jacket = upper & ~shirt & (b - r < .08) & ~((r > g * 1.22) & (np.abs(x) > 30))
+    worn = smooth(.35, .85, noise3(pos, 8, 51)) * .3 + (noise3(pos, .3, 52) - .5) * .55
+    edge = np.maximum(smooth(3.0, 0, np.abs(z - JP['L_UpperArm'][2] - 2)), smooth(3, 0, np.abs(z - waist - 1)))
+    olive = np.array([.30, .27, .18]) + np.array([.17, .15, .11]) * np.clip(worn + edge * .5, 0, 1)[..., None]
+    olive = olive * (1 - .3 * (1 - smooth(.6, 1.15, np.hypot((x - 7) / 3.0, (z - 118) / 4.0) + (noise3(pos, 1.2, 53) - .5) * .8)) * (y < 0))[..., None]
+    recolour(m, jacket, olive, .9, 1.5)
+    recolour(m, shirt, np.array([.47, .47, .46]) * (1 + (noise3(pos, .25, 54) - .5) * .2)[..., None], .7)
+    legs = on & (z <= waist) & (z > 11) & (np.abs(x) < 26)
+    wear = np.exp(-(((np.abs(x) - 10) / 5) ** 2 + ((z - 54) / 10) ** 2)) * (y < 0)
+    tex[..., :3] = np.where((legs & (wear > .05))[..., None], np.clip(tex[..., :3] * (1 + .8 * wear[..., None]), 0, 1), tex[..., :3])
+    m.write('New_Male_Davo', ('Male_Adult_07', 'New_Davo'))
+
+
+# ---------------------------------------------------------------------------------------------------------------- Vince
+def vince():
+    m = Person('Male_Adult_03')
+    P, JP = m.P, m.JP
+    e = (JP['LEye'] + JP['REye']) / 2
+    h = Head(m)
+    hair = h.hair(6.2)
+    brows = h.brows()
+    silver = (.56, .56, .59)
+    rehair(h.tex, hair, silver, .9)
+    comb = noise3(h.pos, (.22, 2.6, .5), 61)
+    m.paint('head', hair * smooth(.55, .8, comb) * .35, np.array([.76, .76, .79]))
+    m.paint('head', hair * smooth(.45, .2, comb) * .35, np.array([.42, .42, .45]))
+    m.paint('head', brows * .6, np.array([.5, .5, .52]))
+    age(m, h, .55)
+    # a warm tan, clean shaven
+    m.paint('head', h.face() * (1 - hair) * .2, h.tex[..., :3] * np.array([.96, .83, .72]))
+    op = m.tex['opacity'][1]
+    rehair(op, (op[..., 3] > .02).astype(np.float32), silver, .9)
+    on, pos, nrm, hands = body_maps(m)
+    x, y, z = pos[..., 0], pos[..., 1], pos[..., 2]
+    ax = np.abs(x)
+    tex = m.tex['body'][1]
+    r, g, b = tex[..., 0].copy(), tex[..., 1].copy(), tex[..., 2].copy()
+    lum = (r + g + b) / 3
+    sr, sg, sb = (gaussian_filter(c, 2.5) for c in (r, g, b))
+    red = (sr > sg * 1.3) & (sr > sb * 1.15)
+    shirt = on & red & (z > 90) & (ax < 30)
+    cuff = on & red & (ax > 30)
+    shoes = on & (z < 10)
+    suit = on & ~shirt & ~cuff & ~shoes
+    weave = 1 + (noise3(pos, .2, 62) - .5) * .16
+    navy = np.array([.085, .095, .135]) * weave[..., None]
+    recolour(m, suit, navy, .6, 6)
+    recolour(m, shirt | cuff, (.86, .87, .88), .5, 1.5)
+    top = JP['Neck'][2] - 4
+    tie = shirt & (y < 0) & (ax < np.interp(z, [110, top - 3, top], [2.3, 1.1, 1.5]) ) & (z < top)
+    recolour(m, tie, np.array([.33, .04, .07]) * (1 + .25 * (((x + z) / 1.2) % 1 < .25))[..., None], .5, 1.5)
+    square = suit & (y < 0) & (x > 7.5) & (x < 11.5) & (z > 130) & (z < 131.6 + .6 * np.sin(x * 2.2))
+    m.paint('body', square * 1.0, np.array([.9, .9, .88]))
+    recolour(m, shoes, (.05, .045, .045), 1.0)
+    m.flatten('body', suit * .25)
+    m.write('New_Male_Vince', ('Male_Adult_03', 'New_Vince'))
+
+
+# ---------------------------------------------------------------------------------------------------------------- Snake
+def snake():
+    m = Person('Male_Adult_14')
+    P, JP = m.P, m.JP
+    e = (JP['LEye'] + JP['REye']) / 2
+    h = Head(m)
+    hair = h.hair(5.0)
+    brows = h.brows()
+    # shaved to the skin: a blue-grey shadow where the hair was
+    skin = h.skin * np.array([1.0, .96, .93]) * (1 + (noise3(h.pos, 1.6, 71) - .5) * .14)[..., None]
+    m.paint('head', hair, skin)
+    m.paint('head', hair * .36, np.array([.27, .26, .28]))
+    m.paint('head', hair * smooth(.68, .9, noise3(h.pos, .16, 72)) * .35, np.array([.13, .11, .10]))
+    stubble(m, h, .7, (.14, .11, .10))
+    age(m, h, .45)
+    for sx in (1, -1): # hollow cheeks, deep-set eyes
+        cheek = np.exp(-(((h.x * sx - 4.6) / 1.5) ** 2 + ((h.z - e[2] + 4.6 - (h.x * sx - 4.6) * .5) / 1.2) ** 2))
+        m.paint('head', h.face() * cheek * .28, h.skin * .55)
+        sock = np.exp(-(((h.x * sx - 3.1) / 1.9) ** 4 + ((h.z - e[2] - .2) / 1.5) ** 4)) * (h.y < e[1] + 1.5)
+        m.paint('head', h.face() * sock * .14, np.array([.22, .14, .16]))
+    m.paint('head', brows * .5, np.array([.09, .07, .06]))
+    # thin
+    body = of_material(m, 'body')
+    arms = m.share('UpperArm', 'Forearm', 'Hand', 'Finger')
+    k = np.interp(P[:, 2], [0, 12, 40, 90, 105, 125, 145, 155], [1, 1, .93, .92, .88, .91, .95, 1])
+    cy = JP['Pelvis'][1]
+    for sx in (1, -1):
+        leg = body & (P[:, 0] * sx > 0) & (P[:, 2] < 80) & (arms < .3)
+        cx = np.interp(P[leg, 2], [JP['L_Foot'][2], JP['L_Calf'][2], JP['L_Thigh'][2]], [abs(JP['L_Foot'][0]), abs(JP['L_Calf'][0]), abs(JP['L_Thigh'][0])]) * sx
+        P[leg, 0] = cx + (P[leg, 0] - cx) * k[leg]
+    trunk = body & (P[:, 2] >= 80) & (arms < .3) & (np.abs(P[:, 0]) < abs(JP['L_UpperArm'][0]))
+    P[trunk, 0] *= k[trunk]
+    P[body & (arms < .3), 1] = cy + (P[body & (arms < .3), 1] - cy) * k[body & (arms < .3)]
+    slim_arms(m, body, (.95, .88, .25), (.9, .92, 0))
+    on, pos, nrm, hands = body_maps(m)
+    x, y, z = pos[..., 0], pos[..., 1], pos[..., 2]
+    waist = JP['Pelvis'][2] + 9
+    weave = (1 + (noise3(pos, .25, 73) - .5) * .25)[..., None]
+    recolour(m, on & (z > waist), np.array([.075, .072, .078]) * weave, .9, 1.5)
+    recolour(m, on & (z <= waist) & (z > 9), np.array([.05, .048, .05]) * weave, .9, 1.5)
+    recolour(m, on & (z <= 9), (.035, .033, .033), 1.0)
+    cuffs = (np.abs(x) > 40) & (z > 80) & (m.tex['body'][1][..., :3].mean(-1) > .12) & (np.abs(x) < abs(JP['L_Hand'][0]) + .5)
+    recolour(m, cuffs, (.075, .072, .078), .5)
+    recolour(m, on & (np.abs(z - waist + 1) < 1.8) & (np.abs(x) < 20), (.10, .08, .07), .6)
+    m.paint('body', (on & (np.abs(x) < 2.2) & (np.abs(z - waist + 1) < 1.5) & (y < 0)) * 1.0, np.array([.55, .53, .48]))
+    m.write('New_Male_Snake', ('Male_Adult_14', 'New_Snake'))
+
+
 # ---------------------------------------------------------------------------------------------------------------- Tess
 def tess():
     m = Person('Female_Adult_04')
@@ -620,66 +1018,10 @@ def tess():
     strands = np.clip(hair_col * (.5 + 1.6 * gaussian_filter(rng.random((256, 64)), (6, .5)) ** 2)[..., None], 0, 1)
     m.add('new_tess_strands', tubes.pos, tubes.uv, tubes.w, tubes.tri, strands)
 
-    # --- a short bar apron over the jeans
-    ids = np.flatnonzero(of_material(m, 'body') & (np.abs(P[:, 0]) < 24) & (P[:, 2] > 60) & (P[:, 2] < waist + 8))
-    tris = np.concatenate([T for mm, T in m.tris if mm == 'body'])
-    tris = tris[np.isin(tris, ids).all(1)]
-    bary = np.array([(a, b_, 1 - a - b_) for a in np.linspace(0, 1, 7) for b_ in np.linspace(0, 1 - a, 7)])
-    cloud = np.einsum('kc,tcd->tkd', bary, P[tris]).reshape(-1, 3)
-    body_tree = cKDTree(P[ids])
-    cy = JP['Pelvis'][1] + 1.5
-    ang = np.arctan2(cloud[:, 0], -(cloud[:, 1] - cy)); rad = np.hypot(cloud[:, 0], cloud[:, 1] - cy)
-    def radius(a, z):
-        near = (np.abs(np.arctan2(np.sin(ang - a), np.cos(ang - a))) < .13) & (np.abs(cloud[:, 2] - z) < 2.2)
-        return rad[near].max() if near.any() else 0
-    def weights_at(p):
-        d, i = body_tree.query(p, 6)
-        acc = {}
-        for dd, ii in zip(d, ids[i]):
-            for j, w in zip(m.J[ii], m.W[ii]):
-                if w > 0: acc[m.names[j]] = acc.get(m.names[j], 0) + w / (dd + 1)
-        total = sum(acc.values())
-        out = {k: v / total * .7 for k, v in acc.items()}
-        out['Pelvis'] = out.get('Pelvis', 0) + .3
-        return out
-    z1, z0 = waist + .5, waist - 27
-    NA, NZ = 17, 8
-    angs = np.linspace(-1.25, 1.25, NA); zs = np.linspace(z1, z0, NZ)
-    R = np.array([[radius(a, z) for a in angs] for z in zs])
-    for k in range(NZ): # hangs straight across the gap between the legs, and doesn't tuck back in
-        R[k] = np.maximum(R[k], np.convolve(np.pad(R[k], 2, mode='edge'), np.ones(5) / 5, 'valid'))
-        if k: R[k] = np.maximum(R[k], R[k - 1] - .7)
-    pos_, uv, ws, tr = [], [], [], []
-    for k, z in enumerate(zs):
-        for i, a in enumerate(angs):
-            r = R[k, i] + 1.1 + .22 * math.sin(i * 1.9) * k / NZ
-            p = np.array([math.sin(a) * r, cy - math.cos(a) * r, z])
-            pos_.append(p); uv.append((.04 + .92 * i / (NA - 1), .03 + .84 * k / (NZ - 1))); ws.append(weights_at(p))
-    for k in range(NZ - 1):
-        for i in range(NA - 1):
-            q = k * NA + i
-            tr += [(q, q + NA, q + NA + 1), (q, q + NA + 1, q + 1)]
-    NT = 28; base = len(pos_)
-    for k, z in enumerate((z1 + 1.8, z1 - 1.2)):
-        for i in range(NT + 1):
-            a = 2 * math.pi * i / NT - math.pi
-            r = radius(a, z) + 1.35
-            p = np.array([math.sin(a) * r, cy - math.cos(a) * r, z])
-            pos_.append(p); uv.append((i / NT, .91 + .07 * k)); ws.append(weights_at(p))
-    for i in range(NT):
-        q = base + i
-        tr += [(q, q + NT + 1, q + NT + 2), (q, q + NT + 2, q + 1)]
-    W_, H_ = 512, 256
-    canvas = np.array([.40, .29, .19], np.float32) * (1 + (rng.random((H_, W_)) - .5) * .18 + (gaussian_filter(rng.random((H_, W_)), 9) - .5) * 3.2)[..., None]
-    canvas[int(H_ * .84):int(H_ * .875), :] *= .7 # (the bottom hem)
-    canvas[int(H_ * .36):int(H_ * .385), int(W_ * .16):int(W_ * .84)] *= .55 # (the pocket's mouth)
-    for cx_ in (.16, .5, .835): canvas[int(H_ * .37):int(H_ * .7), int(W_ * cx_):int(W_ * cx_) + 4] *= .68
-    canvas[int(H_ * .7):int(H_ * .715), int(W_ * .16):int(W_ * .84)] *= .68
-    canvas[int(H_ * .9):, :] *= .72 # (the tie round the waist)
-    m.add('new_tess_apron', pos_, uv, ws, tr, np.clip(canvas, 0, 1))
+    apron(m, 'new_tess_apron', (.40, .29, .19), JP['Pelvis'][2] + 10, 27.5)
     m.write('New_Female_Tess', ('Female_Adult_04', 'New_Tess'))
 
 
 if __name__ == '__main__':
     for who in sys.argv[1:] or ['brayden']:
-        {'brayden': brayden, 'tess': tess}[who]()
+        {'brayden': brayden, 'tess': tess, 'nan': nan, 'davo': davo, 'vince': vince, 'snake': snake}[who]()
