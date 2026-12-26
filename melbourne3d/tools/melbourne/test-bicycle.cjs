@@ -25,8 +25,8 @@ const { chromium } = require('playwright'); const OUT = process.env.OUT || '';
   // held W rides it (the real keyboard)
   const a = await st(); await p.keyboard.down('KeyW'); await p.waitForTimeout(5000); const mid = await st(); await shot('t3-riding'); await p.keyboard.up('KeyW');
   ok(mid.v > 0.3 && Math.hypot(mid.x - a.x, mid.z - a.z) > 0.05, 'W pedals away ' + JSON.stringify([a, mid]));
-  ok(await p.evaluate(() => __city.cameraSystem.activePresetId === 'pov'), 'V: over the handlebars');
-  ok(await p.evaluate(() => __city.cameraSystem.activePresetId === 'chase'), 'V again: behind');
+  await p.keyboard.press('KeyV'); await p.waitForTimeout(400); // (one camera only, owner 2026-12-26: V no longer changes it)
+  ok(await p.evaluate(() => __city.cameraSystem.activePresetId === 'chase'), 'the camera stays behind, V or not');
 
   // the figures, on open flat ground (walls and hills left out)
   const r = await p.evaluate(() => {
