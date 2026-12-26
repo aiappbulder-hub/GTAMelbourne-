@@ -22,6 +22,7 @@ import { createLittleGCalls, driveBar } from './little-g-calls.js';
 import { settings } from './settings.js';
 import { FINALE_JOBS, FINALE_PLACES, FINALE_CHOICE_INFO, clueLines, showEndCard } from './finale.js';
 import { RAT, RAT_CAST, RAT_JOBS, RAT_PLACES, RAT_ROUTES } from './story/rat.js';
+import { createStage } from './story/stage7.js';
 import { ARBORY_PLACES } from './arbory-afloat.js';
 import { RAVE_PLACES } from './citylink-rave.js';
 import { CASINO_PLACES } from './casino.js';
@@ -1269,6 +1270,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
   }, true);
   // everything a job set out in the world, put away (on a pass, a fail or a restart)
   function cleanup() {
+    stage.stop();
     casino?.setAlarm(false);
     if (skyWas !== null) { window.__city?.weather?.set(skyWas, { persist: false }); skyWas = null; }
     if (cut) { // a conversation still playing (the job was left from the Jobs list)
@@ -1378,6 +1380,8 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
   const driving = () => controllerManager.activeMode === 'car';
 
   const staging = createStaging({ controllerManager, combat: () => gameplay?.combat });
+  // directed scenes (a step's `stage`, js/story/stage7.js: parts 7 to 9 of the main story)
+  const stage = createStage({ scene, controllerManager, cameraSystem, voices, cast, gameplay: () => gameplay, traffic: () => traffic });
   let held = null; // the people of a talk that has just ended, kept in place (and in the picture) for the choice that follows it
   let mission = null; // { def, i, si, timer, data }
   // seconds from one line being said to the next one starting (a little longer after a question)
@@ -1531,6 +1535,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
       return true;
     }
     if (!cut && held && choiceOpen && cameraSystem) return choiceCamera(dt);
+    if (stage.active) return stage.camera(dt);
     if (!cut || !cut.giver || !cameraSystem) return false;
     controllerManager.resetInput();
     const me = controllerManager.getActiveEntity().position;
@@ -1625,7 +1630,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     cut.auto = Math.max(cut.auto, hold);
   }
   function advanceCut(skip = false) {
-    if (!cut) return;
+    if (!cut) { if (skip) stage.skip(); return; }
     cut.k++;
     if (skip || cut.k >= cut.lines.length) {
       const done = cut.done, cut0 = cut;
@@ -1857,6 +1862,8 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     }
     // a conversation part-way through the job: played like the opening cut scene, then on to the next step
     if (s.talk) showCut(s.talk.lines, () => { if (mission === m) nextStep(); }, s.talk);
+    if (s.stage) stage.play(s.stage, () => { if (mission === m) nextStep(); });
+    if (!s.ally) stage.stopAlly();
   }
   // a black card between chapters (2004, 2026) with the Ferryman's voice over it; no job starts under it
   const phone = createPhone({ audio: () => window.__city?.audio, controllerManager, cast, voices });
@@ -2118,6 +2125,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
       }
       if (held && !cut && (!mission || !mission.def.steps[mission.si]?.choice)) { held = null; cast.setPlayerAction(null); }
       if (!cut && !held && cutExtras.size) hideCutExtras();
+      stage.update(dt); // (after the lines above, which clear the conversation when no cut scene is on)
       // Davo on the kerb outside the pub (the first job), waving the player down; picked up, he's in the car
       const step = mission && !cut && mission.si >= 0 ? mission.def.steps[mission.si] : null;
       if (step && step.at && /Pick up Davo/.test(step.text)) {
@@ -2321,7 +2329,8 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
       return;
     }
     if (m.replyT > 0) { m.replyT -= dt; if (m.replyT <= 0) nextStep(); return; }
-    if (s.choice || s.talk) return;
+    if (s.choice || s.talk || s.stage) return;
+    if (s.ally) stage.startAlly(s.ally, () => m.targets);
     leader.update(dt);
     if (s.ride) return stepRide(m, s, dt);
     if (s.roo?.chase && roo?.active) {
@@ -2527,7 +2536,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     debug() {
       return { mission: mission ? mission.def.name : null, step: mission ? mission.si : -1, seen: mission ? mission.seen || 0 : 0,
         clear: mission ? mission.clear || 0 : 0, ride: ride.said, tail: pursuer.active ? { ...pursuer.position, parked: pursuer.parked, dist: pursuer.distance() } : null,
-        choice: !!choiceOpen, inCut: !!cut, cutLine: cut ? cut.k : -1, blackout: !!(mission && mission.blackout), lost: mission ? mission.lost || 0 : 0,
+        choice: !!choiceOpen, inCut: !!cut || stage.active, cutLine: cut ? cut.k : -1, blackout: !!(mission && mission.blackout), lost: mission ? mission.lost || 0 : 0,
         lead: leader.active ? { ...leader.position, moving: leader.moving, arrived: leader.arrived, dist: leader.distance() } : null,
         goal: goalMarker.visible ? { x: goalMarker.position.x, y: goalMarker.position.y - 0.2, z: goalMarker.position.z } : null };
     },
@@ -2538,13 +2547,14 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     /** Pick option i of the open choice (scripted checks; players use the buttons or 1-3) */
     choose(i) { choiceOpen?.pick(i); },
     /** Skip the cut scene that's playing (scripted checks) */
-    skipCut() { if (cut) advanceCut(true); },
+    skipCut() { if (cut) advanceCut(true); else stage.skip(); },
     /** Next line of the cut scene (scripted checks) */
-    nextCutLine() { if (cut) advanceCut(); },
+    nextCutLine() { if (cut) advanceCut(); else stage.next(); },
+    get stageScene() { return stage.debug(); },
     get money() { return save.money; },
     start,
     applyCamera,
-    get inCut() { return !!cut; },
+    get inCut() { return !!cut || stage.active; },
     staging,
     /** For checks: where the people of the scene stand and which shot is on */
     get stage() { const q = cut || held; return q?.giver ? { giver: q.giver, spots: q.spots, shot: (cut ? q.at : q.shot)?.kind, held: !cut } : null; },
@@ -2564,7 +2574,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     /** The name of the job under way (or null) */
     get jobName() { return mission ? mission.def.name : null; },
     /** No shooting, aiming, talking to people or getting into cars: a cut scene, a choice or a black card is up */
-    get busy() { return !!cut || !!choiceOpen || cardUp || !!(mission && mission.blackout); },
+    get busy() { return !!cut || stage.active || !!choiceOpen || cardUp || !!(mission && mission.blackout); },
     /** Start a job now, wherever the player is (the Jobs list) */
     startNow(i) {
       if (mission) fail('You walked off the job.', false);
