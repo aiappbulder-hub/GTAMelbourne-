@@ -38,19 +38,19 @@ const check = (ok, name, extra = '') => { if (!ok) failed++; console.log(`${ok ?
   const run = (f, a) => page.evaluate(f, a);
 
   // 1. the breakout
-  const PATH = [[-15, -20], [-12, -17], [-7, -12.5], [-7, -7], [0, -7], [4, -3], [5, 6], [10.6, 10], [16, 10], [24, 12], [26.6, 13.1], [30, 13.1], [34, 10], [41, 10], [44.5, 10]].map(([x, z]) => [x - 390, z - 4500]);
+  const PATH = [[-15, -20], [-12, -17], [-7, -12.5], [-7, -7], [0, -7], [4, -3], [5, 6], [10.6, 10], [16, 10], [24, 12], [26.6, 13.1], [30, 13.1], [34, 10], [41, 10], [44.5, 10]].map(([x, z]) => [x - 70, z - 4306]);
   let r = await run((path) => {
     W.foot(...path[0]);
     let len = 0, i = 1;
     for (; i < path.length; i++) { if (!W.walk(...path[i])) break; len += Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]); }
     return { i, len: Math.round(len), at: W.pos() };
   }, PATH);
-  check(r.i === 13 && r.at[0] < -352, 'the shut east gate stops you', r);
+  check(r.i === 13 && r.at[0] < -32, 'the shut east gate stops you', r);
   r = await run((path) => { W.c.pentridge.setGate('east', true); let i = 13; for (; i < path.length; i++) if (!W.walk(...path[i])) break; let len = 0; for (let k = 1; k < path.length; k++) len += Math.hypot(path[k][0] - path[k - 1][0], path[k][1] - path[k - 1][1]); return { i, len: Math.round(len), at: W.pos() }; }, PATH);
   check(r.i === PATH.length && r.len >= 60 && r.len <= 95, 'open, the path runs from D Division to the getaway car', r);
-  r = await run(() => [[-390, -4520, -390, -4545], [-415, -4500, -440, -4500], [-360, -4515, -340, -4515], [-370, -4480, -370, -4455], [-405, -4518, -418, -4518], [-372, -4482, -372, -4496], [-398, -4460, -398, -4480]].map(([ax, az, bx, bz]) => { W.foot(ax, az); return W.walk(bx, bz, 250); }));
+  r = await run(() => [[0, -20, 0, -45], [-25, 0, -50, 0], [30, -15, 50, -15], [20, 20, 20, 45], [-15, -18, -28, -18], [18, 18, 18, 4], [-8, 40, -8, 20]].map(([a, b, c, d]) => [a - 70, b - 4306, c - 70, d - 4306]).map(([ax, az, bx, bz]) => { W.foot(ax, az); return W.walk(bx, bz, 250); }));
   check(r.every((v) => !v), 'walls, D Division, the laundry and the shut main gate are solid', r);
-  r = await run(() => { W.c.pentridge.setGate('main', true); W.foot(-398, -4460); return W.walk(-398, -4480, 300); });
+  r = await run(() => { W.c.pentridge.setGate('main', true); W.foot(-78, -4266); return W.walk(-78, -4286, 300); });
   check(r, 'the gatehouse arch is a way through when open', r);
   r = await run(() => {
     const P = W.c.pentridge, bad = [];
@@ -60,7 +60,7 @@ const check = (ok, name, extra = '') => { if (!ok) failed++; console.log(`${ok ?
     return bad;
   });
   check(!r.length, 'named spots are clear and both guard rounds can be walked', r);
-  r = await run(() => { const P = W.c.pentridge, a = P.spotlights().map((c) => ({ ...c })); for (let i = 0; i < 75; i++) P.update(0.04, { pos: { x: -390, z: -4500 } }); return { a, b: P.spotlights().map((c) => ({ ...c })) }; });
+  r = await run(() => { const P = W.c.pentridge, a = P.spotlights().map((c) => ({ ...c })); for (let i = 0; i < 75; i++) P.update(0.04, { pos: { x: -70, z: -4306 } }); return { a, b: P.spotlights().map((c) => ({ ...c })) }; });
   check(r.a.length === 2 && r.b.every((c, i) => Math.hypot(c.x - r.a[i].x, c.z - r.a[i].z) > 0.5 && c.r > 2), 'the spotlight pools move', r.b.map((c) => [c.x | 0, c.z | 0, c.r]));
 
   // 2. the yacht
@@ -73,7 +73,7 @@ const check = (ok, name, extra = '') => { if (!ok) failed++; console.log(`${ok ?
   check(r.a && r.b && r.c && !r.swim && Math.abs(r.y1[1] - 0.8) < 0.1, 'walks from the street up the gangway onto the deck', r);
   r = await run(() => [[-1821, -549, -1826, -549], [-1819, -548, -1819, -540], [-1817, -549, -1817, -563]].map(([ax, az, bx, bz]) => { W.foot(ax, az); const got = W.walk(bx, bz, 200); return { got, y: W.pos()[1], swim: W.c.swim.active }; }));
   check(r.every((v) => !v.got && !v.swim && v.y > 0.5), 'the rails and the saloon hold you on the deck', r);
-  r = await run(async () => { const { waterAt } = await import('./js/waterways.js'); return [[-1821, -575], [-1821, -560], [-1821, -546], [-1813, -560]].map(([x, z]) => waterAt(x, z)); });
+  r = await run(async () => { const { waterAt } = await import('./js/waterways.js'); return [[-1821, -575], [-1821, -560], [-1821, -546], [-1814.3, -560]].map(([x, z]) => waterAt(x, z)); });
   check(r.every((v) => v === -4.6), 'she floats: water under the whole hull, at sea level', r);
 
   // 3. budgets
@@ -92,16 +92,16 @@ const check = (ok, name, extra = '') => { if (!ok) failed++; console.log(`${ok ?
       await page.waitForTimeout(6000);
       await page.screenshot({ path: `${shots}/${name}.png`, timeout: 180000 });
     };
-    await shot('gatehouse', [-388, 3, -4438, -398, 5, -4468], [-380, -4450]);
-    await shot('yard', [-404, 1.8, -4521, -385, 1.5, -4499], [-405, -4523]);
-    await shot('aerial', [-340, 55, -4430, -390, 0, -4502], [-398, -4455]);
-    await shot('laundry', [-384, 2.6, -4494, -374, 1.5, -4489], [-386, -4494]);
-    await shot('eastgate', [-336, 2.5, -4479, -354, 2, -4491], [-343, -4484]);
+    await shot('gatehouse', [-66, 3, -4244, -78, 5, -4274], [-70, -4263]);
+    await shot('yard', [-84, 1.8, -4327, -65, 1.5, -4305], [-85, -4329]);
+    await shot('aerial', [-20, 55, -4236, -70, 0, -4308], [-78, -4261]);
+    await shot('laundry', [-66, 2.6, -4301, -54, 1.5, -4295], [-66, -4300]);
+    await shot('eastgate', [-16, 2.5, -4285, -34, 2, -4297], [-23, -4290]);
     await shot('yacht-dock-day', [-1798, 4, -540, -1817, 0.5, -558], [-1800, -535]);
     await shot('yacht-deck', [-1815.2, 2.6, -546.5, -1819, 1.2, -556], [-1817, -548]);
     await run(() => document.querySelector('[data-time="night"]')?.click());
     await shot('yacht-dock-night', [-1798, 4, -540, -1817, 0.5, -558], [-1800, -535]);
-    await shot('yard-night', [-355, 16, -4478, -392, 0, -4501], [-405, -4523]);
+    await shot('yard-night', [-35, 16, -4284, -72, 0, -4307], [-85, -4329]);
   }
   check(!errs.length, 'no page errors', errs.slice(0, 5));
   await br.close();

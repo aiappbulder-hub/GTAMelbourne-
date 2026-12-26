@@ -1,6 +1,7 @@
 // js/pentridge.js: Pentridge Prison, which in this game never closed (story mission 6, "Breakout"). The real one stands in
-// Coburg, past the north edge of the map (z = -4573), so it is on the open flat ground just north of Poplar Road, the
-// last empty land before the edge, with a gravel drive to the road from the gatehouse and one from the east service gate.
+// Coburg, past the north edge of the map (z = -4573, and only a narrow point of the map reaches that far), so it stands
+// on flat open ground east of Poplar Road near that edge, with a gravel drive to the road from the gatehouse and the
+// east service gate.
 // Dark bluestone walls 6 m high, a gatehouse with two octagonal towers, corner watch towers, D Division, the exercise
 // yard, the laundry and the east gate. Nothing is built until somebody is within BUILD_AT metres or ensure() is called.
 // Eight draw calls: stone, painted things, the laundry roof, lit glass, razor wire, the gate leaves, spot pools, beams.
@@ -8,7 +9,7 @@ import * as THREE from 'three/webgpu';
 import { terrainHeight } from './terrain.js';
 import { Kit, solid, addColliders } from './place-kit.js';
 
-export const PENTRIDGE_CENTRE = { x: -390, z: -4500 };
+export const PENTRIDGE_CENTRE = { x: -70, z: -4306 };
 const CX = PENTRIDGE_CENTRE.x, CZ = PENTRIDGE_CENTRE.z;
 const HW = 38, HD = 32, WALL = 6, THICK = 1.2;
 const BUILD_AT = 380, HIDE_AT = 600, ANIMATE_AT = 260;
@@ -96,18 +97,9 @@ export function createPentridge({ scene, controllerManager, night = null }) {
 
     // ---- ground, drives -----------------------------------------------------------------------------------------------
     flat(-HW, HW, -HD, HD, 0.03, GROUND);
-    // the drives down to Poplar Road (its line here: z = -4449.3 + (x + 434) * 0.5313)
-    const roadZ = (x) => -4449.3 + (CX + x + 434) * 0.5313 - CZ;
-    const drive = (xa, za, xb, w) => { // from (xa, za) south to the road at xb
-      const zb = roadZ(xb) - 3;
-      for (let i = 0; i < 8; i++) {
-        const a = i / 8, b = (i + 1) / 8, x0 = xa + (xb - xa) * a, x1 = xa + (xb - xa) * b, z0 = za + (zb - za) * a, z1 = za + (zb - za) * b;
-        const h = (x, z) => terrainHeight(X(x), Z(z)) + 0.05;
-        P.quad([X(x1 - w), h(x1 - w, z1), Z(z1)], [X(x1 + w), h(x1 + w, z1), Z(z1)], [X(x0 + w), h(x0 + w, z0), Z(z0)], [X(x0 - w), h(x0 - w, z0), Z(z0)], GRAVEL);
-      }
-    };
-    drive(-8, HD, -8, 3.4);
-    drive(44.5, 0, 44.5, 3.6);
+    // one gravel drive: out of the gatehouse and west to Poplar Road, and round from the east service gate to meet it
+    const gravel = (x0, x1, z0, z1) => flat(x0, x1, z0, z1, 0.05, GRAVEL);
+    gravel(-11.4, -4.6, HD, 37); gravel(-63, 48.1, 37, 44); gravel(41, 48.1, 20, 37);
     flat(HW, 48.1, 0, 20, 0.04, GRAVEL);
 
     // ---- the walls ----------------------------------------------------------------------------------------------------
