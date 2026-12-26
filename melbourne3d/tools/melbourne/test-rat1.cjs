@@ -41,6 +41,9 @@ const check = (ok, name, extra = '') => { if (!ok) failed++; console.log(`${ok ?
     for (const n of S.people) {
       const q = S.api.person(n);
       if (!q) continue;
+      const a = C.cast.actor(S.api.key(n)), at = a?.group.position;
+      if (!a?.group.visible) out.unseen.push(`${n} not drawn (${C.controllerManager.activeMode})`);
+      else if (Math.hypot(at.x - q.x, at.z - q.z) > 1) out.unseen.push(`${n} drawn ${Math.hypot(at.x - q.x, at.z - q.z).toFixed(1)} m from their mark (${C.controllerManager.activeMode})`);
       if (!C.missions.staging.around(q.x, q.z, 3).clear(q.x, q.z, 0.12)) out.blocked.push(`${n} ${q.x.toFixed(1)},${q.z.toFixed(1)}`);
       if (n === speaker) { const v = S.api.pos(n); v.y += q.cfg.hips !== undefined ? 0.7 : 1.55; v.project(cam); if (Math.abs(v.x) > 0.95 || Math.abs(v.y) > 0.95 || v.z > 1) out.unseen.push(`${n} ${v.x.toFixed(2)},${v.y.toFixed(2)}`); }
     }
@@ -59,7 +62,7 @@ const check = (ok, name, extra = '') => { if (!ok) failed++; console.log(`${ok ?
           taken[s.shot]++;
           const r = await look();
           r.blocked.forEach((b) => bad.add(`shot ${s.shot + 1}: ${b} not on clear ground`));
-          r.unseen.forEach((b) => bad.add(`shot ${s.shot + 1}: ${b} speaking out of the picture`));
+          r.unseen.forEach((b) => bad.add(`shot ${s.shot + 1}: ${b} (unseen)`));
         }
       }
       // (software drawing is a few frames a second: the scene's clock is nudged on between pictures)
@@ -67,7 +70,7 @@ const check = (ok, name, extra = '') => { if (!ok) failed++; console.log(`${ok ?
       await page.waitForTimeout(400);
     }
     check(!(await state()).shots, `${label}: the scene ends by itself`);
-    check(!bad.size, `${label}: everyone on clear ground, the speaker in view`, [...bad].join('; '));
+    check(!bad.size, `${label}: everyone drawn on clear ground, the speaker in view`, [...bad].join('; '));
     log(`${label} filmed (${Object.keys(taken).length} shots)`);
   }
   const until = async (what, fn, secs = 240) => {
