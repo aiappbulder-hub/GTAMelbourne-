@@ -1,7 +1,7 @@
 // js/story/shots.js: a short filmed scene from data: the camera is placed, people walk between marks and do things, lines are
 // said, with no controls. A mission step switches it on with `shots: scene`, and the next step follows when the last shot ends.
 //
-// scene = { at: PLACE, turn: deg, time: 'night', shots: [shot, ...] }        (shot.at, shot.turn override; `scene` may be a function)
+// scene = { at: PLACE, turn: deg, time: 'midnight' (a sky preset of js/lighting.js), shots: [shot, ...] }        (shot.at, shot.turn override; `scene` may be a function)
 // PLACE: anything a step's `at` takes ({ place: 'ID' }, { cross: [..] }, { x, z, y? }). Every [x, z] below is in metres from it
 // (turned by `turn`), every height from the ground there (or from PLACE's own y, indoors).
 // shot = {

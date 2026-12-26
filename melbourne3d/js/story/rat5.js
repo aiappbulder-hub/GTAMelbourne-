@@ -93,10 +93,10 @@ function walkHome() {
   const at0 = () => ({ x: d().x, z: d().z });
   const weave = [[-4, 1.7], [-3, 2.5], [-2, 1.5], [-1, 2.4], [0, 1.8], [1.2, 2.3]];
   return [
-    { get at() { return at0(); }, get turn() { return d().turn; }, time: 'night', seconds: 4.5, cam: { from: [1.0, 1.55, 2.4], look: [-3.6, 1.0, 2.9], lookTo: [-2.4, 1.0, 2.7] },
+    { get at() { return at0(); }, get turn() { return d().turn; }, time: 'midnight', seconds: 4.5, cam: { from: [1.0, 1.55, 2.4], look: [-3.6, 1.0, 2.9], lookTo: [-2.4, 1.0, 2.7] },
       props: [{ key: 'car', kind: 'darkcar', at: [-11, 0, 4.9] }], update: car(-10), enter: () => room(null),
       people: [{ who: 'Brayden', at: [-5, 1.9], path: weave, speed: 0.75 }] },
-    { get at() { return at0(); }, get turn() { return d().turn; }, time: 'night', seconds: 4, cam: { from: [-3.0, 1.75, 6.3], look: [-1.8, 0.9, 2.4], to: [-2.6, 1.7, 6] },
+    { get at() { return at0(); }, get turn() { return d().turn; }, time: 'midnight', seconds: 4, cam: { from: [-3.0, 1.75, 6.3], look: [-1.8, 0.9, 2.4], to: [-2.6, 1.7, 6] },
       props: [{ key: 'car', kind: 'darkcar', at: [-6.5, 0, 4.9] }], update: car(-6.6),
       people: [{ who: 'Brayden', at: [-1.6, 1.8], path: [[-0.6, 2.2]], speed: 0.8, do: [[1.6, { face: -90, anim: 'wave' }]] }] }
   ];
@@ -107,7 +107,7 @@ export function DOOR_SCENE() {
   const d = nan();
   const open = (t, api) => api.prop('door').userData.open(Math.min(1, Math.max(0, (t - 0.8) / 0.9)));
   return {
-    at: { x: d.x, z: d.z }, turn: d.turn, time: 'night', seconds: 6.5,
+    at: { x: d.x, z: d.z }, turn: d.turn, time: 'midnight', seconds: 6.5,
     cam: { from: [2.2, 1.8, 7.6], look: [0, 1.25, 0.4], to: [1.5, 1.7, 5.6], fov: 34 },
     props: [{ key: 'door', kind: 'door', at: [0, 0, 0] }, ...FRONT_YARD],
     update: (t, api) => { open(t, api); if (t > 4.2) api.cast.setExpression(api.key('Little G'), 'surprised'); },
@@ -122,7 +122,7 @@ export function DOOR_SCENE() {
 const FOUR = () => {
   const was = { ...city().controllerManager.getActiveEntity().position };
   return {
-  time: 'night', at: VINCE_AT,
+  time: 'midnight', at: VINCE_AT,
   shots: [...vince(), ...pub(), ...walkHome(), (() => { const s = DOOR_SCENE(); return { ...s, at: s.at, turn: s.turn, enter: () => room(null) }; })()],
   end: () => { room(null); city().teleportTo(was.x, was.z, 0); } // (back to the street they were on when Davo rang)
   };

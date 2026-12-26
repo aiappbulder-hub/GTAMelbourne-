@@ -29,17 +29,17 @@ function doorstep(talk, fryer, last) {
     return {
       at: { x: d.x, z: d.z }, turn: d.turn,
       shots: [
-        { seconds: 4, cam: { from: [2.6, 1.65, 3.8], look: [-0.45, 1.1, 0.8], to: [2.3, 1.6, 3.5], close: true }, props: set,
+        { seconds: 4, cam: { from: [2.25, 1.65, 1.95], look: [0, 1.2, 1.5], to: [2.0, 1.63, 1.8], fov: 50 }, props: set,
           enter: (api) => api.prop('door').userData.open(0),
           update: (t, api) => api.prop('door').userData.open(Math.min(1, t / 0.8)),
           people: [brayden, { who: 'Little G', at: [-0.95, 1.7], face: 'Brayden', hold: 'vape', reach: puff }, me], lines: talk },
-        { seconds: 5, cam: { from: [-0.9, 1.65, 2.9], look: [0.45, 1.15, 0.6], to: [-0.6, 1.6, 2.5], close: true }, props: set,
+        { seconds: 5, cam: { from: [2.3, 1.66, 1.9], look: [0, 1.15, 1.25], to: [2.1, 1.62, 1.75], fov: 50 }, props: set,
           enter: (api) => api.prop('door').userData.open(1),
           people: [brayden, { who: 'Little G', at: [-0.95, 1.7], face: 'Brayden', hold: 'vape', reach: puff, do: [[3.2, { path: [[0.2, 1.3], [0.55, 1.2]], face: 45, hold: null, reach: null }]] }, me], lines: fryer },
-        { seconds: 6, cam: { from: [0.7, 1.6, 3.9], look: [-0.15, 1.15, 0.9], to: [0.5, 1.55, 3.4], close: true }, props: set,
+        { seconds: 6, cam: { from: [0.7, 1.6, 3.9], look: [-0.1, 1.15, 0.9], to: [0.55, 1.57, 3.5] }, props: set,
           enter: (api) => api.prop('door').userData.open(1),
           update: carried,
-          people: [brayden, { who: 'Little G', at: [-0.65, 1.3], face: 55, reach: hug }, { ...me, at: [1.45, 1.7] }], lines: last }
+          people: [brayden, { who: 'Little G', at: [-0.65, 1.3], face: 55, reach: hug }, { ...me, at: [0.95, 1.9] }], lines: last }
       ]
     };
   };
