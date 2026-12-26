@@ -1279,6 +1279,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     casino?.setAlarm(false);
     shots?.stop();
     ally.stop();
+    mission?.def.tidy?.();
     if (skyWas !== null) { window.__city?.weather?.set(skyWas, { persist: false }); skyWas = null; }
     if (cut) { // a conversation still playing (the job was left from the Jobs list)
       cut = null;
@@ -1799,6 +1800,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
       // armed hostiles round the player (js/combat.js: they notice, aim and shoot back); if none could be placed, the people nearest
       // (s.bikies: they arrive as a pack of bikies on motorbikes who ride up, get off and fight: js/bikies.js)
       let armed = s.bikies && gameplay?.bikies ? gameplay.bikies.spawnPack({ n: s.targets, hostile: true, job: true, weapons: s.weapons, range: [90, 150], hidden: false }) : null;
+      if (s.spawn && gameplay) armed = s.spawn(gameplay); // (a story's own gunmen, where it wants them)
       if (s.bikies && gameplay?.bikies) { // never on foot beside the player: a wider road search, then hidden, then a far ring
         const pack = (range, hidden) => gameplay.bikies.spawnPack({ n: s.targets, hostile: true, job: true, weapons: s.weapons, range, hidden });
         if (!armed?.length) armed = pack([70, 220], false);
@@ -2215,6 +2217,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
       return;
     }
     if (mission.blackout) return;
+    mission.def.steps[mission.si]?.tick?.(dt, { cast, leader, gameplay }); // (a story step's own scenery and riders)
     { const run = mission.si >= 0 ? mission.def.steps[mission.si]?.run : null;
       if (run) { if (!cut) showActors([]); if (run.update(dt)) nextStep(); return; } }
     controllerManager.missionBoost = isPlainDrive() ? 1.3 : 1;
@@ -2482,6 +2485,9 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     /** gameplay.js and the traffic, once they exist; gameplay reports talks and hold-ups here */
     attach(g, t) {
       gameplay = g; traffic = t;
+      if (RAT && MISSIONS[0].opener && save.progress === 0 && !new URLSearchParams(location.search).get('rat')) { // (?rat=N starts its own part: js/main.js)
+        storyMode = true; chainJob = { n: 0, t: 2 }; } // (the new story opens by itself)
+      else if (RAT) storyMode = true;
       // a new game was asked for (below): on foot at the story's first spot, whatever the last game left behind
       let fresh = false;
       try { fresh = sessionStorage.getItem(NEW_KEY) === '1'; sessionStorage.removeItem(NEW_KEY); } catch { /* storage unavailable */ }

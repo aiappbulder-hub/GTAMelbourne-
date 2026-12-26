@@ -16,4 +16,4 @@ export const RAT_JOBS = parts.flatMap((p) => p.JOBS);
 export const RAT_PLACES = Object.assign({}, ...parts.map((p) => p.PLACES));
 export const RAT_ROUTES = Object.assign({}, ...parts.map((p) => p.ROUTES));
 // who plays whom in it (js/people.js): Marsh is a man in police uniform here
-export const RAT_CAST = { Marsh: 'ara:sgt', Snake: 'Male_Adult_17', Nan: 'Business_Female_02' };
+export const RAT_CAST = { Vince: 'Male_Adult_03', Marsh: 'ara:sgt', Snake: 'Male_Adult_17', Nan: 'Business_Female_02' };

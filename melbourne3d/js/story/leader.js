@@ -8,6 +8,11 @@ import { addOccupants, makeOccupants } from '../occupants.js';
 export function createLeader({ scene, controllerManager, cast = null, traffic = () => null, parked = () => [] }) {
   const models = new Map();
   async function loadModel(file, color) {
+    if (file === 'chopper') { // (a bikie's bike: js/bikies.js; the story sits its rider on `mesh`)
+      const bike = (await import('../bikies.js')).buildBike(2), root = new THREE.Group();
+      root.rotation.order = 'YXZ'; root.add(bike.group); bike.stand.visible = false; root.userData.grips = bike.grips;
+      return { root, wheels: [], people: null };
+    }
     if (!models.has(file)) {
       models.set(file, (async () => {
         const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
@@ -213,6 +218,7 @@ export function createLeader({ scene, controllerManager, cast = null, traffic = 
     get arrived() { return arrived; },
     get position() { return latPos(); },
     get speed() { return v; },
+    get mesh() { return active && !person ? car?.root : null; },
     /** A car's footprint (for the player to bump into), or null */
     box() {
       const q = latPos();

@@ -25,7 +25,7 @@ import { makeProp, giveProp, dropProps } from './props.js';
 import { dress } from './uniform.js';
 
 const CSS = `
-body.cutscene .gp-name, body.cutscene .gm-sub, body.cutscene #potato-hint { display: none !important; }
+body.cutscene .gp-hp, body.cutscene .gp-name, body.cutscene .gm-sub, body.cutscene #potato-hint { display: none !important; }
 body.gm-titling :is(#potato-hint, .gp-name, .gm-objective, .gm-sub, .gm-skipjob, .gm-pointer) { display: none !important; }
 body.cutscene .gm-cut.shot-line { background: rgba(10,10,14,.86); border: 1px solid rgba(255,255,255,.16); border-radius: 12px; box-sizing: border-box; height: auto; line-height: 1.35; }`;
 // a soft fill on whoever is in a scene: their own colours glow a little (no light added: it costs nothing on Low)
@@ -201,6 +201,8 @@ export function createShots({ scene, cast, cameraSystem, controllerManager, voic
       for (const side of ['right', 'left']) giveProp(keyOf(n), hands[side], side);
     }
     if (!playerIn) { const o = run.origin; cast.setPlayerPose({ x: o.x, y: (o.y ?? 0) - 60, z: o.z, heading: 0, anim: 'idle' }); } // (not in this shot)
+    // the player is only drawn on foot: out of any car they are still in, or have just got back into
+    if (playerIn && controllerManager.activeMode === 'car') window.__city?.gameplay?.leaveCarNow?.();
     // heads to whoever speaks
     const sp = run.busy ? run.line?.who : null;
     const other = run.people.find((p) => p.n !== sp);
