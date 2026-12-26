@@ -69,6 +69,7 @@ import { IS_MELBOURNE } from './city.js';
 import { Q, HEAVY_FX } from './quality.js';
 import { planPark } from './park-plan.js';
 import { REAL_TREES as PARK_REAL } from './city-trees.js';
+import { onPentridge } from './pentridge.js';
 import { buildRaceTrack, trackHeight, ALBERT_PARK, OPEN_PARK_LAWN_Y } from './race-track.js';
 
 // Live construction data consumed by the building and street-detail builders after buildCityGrid().
@@ -1720,7 +1721,7 @@ function buildCityGrid(scene) {
     benchMatrices.push(dummy.matrix.clone());
   }
   function addLamp(x, y, z) {
-    lampMatrices.push(new THREE.Matrix4().makeTranslation(x, y, z));
+    if (!onPentridge(x, z)) lampMatrices.push(new THREE.Matrix4().makeTranslation(x, y, z));
   }
 
   // Broadway's pedestrian plazas on the real street grid (city-config.js GEO.plazas: the Broadway roadbed between the
@@ -3903,7 +3904,7 @@ function buildMelbourneGrid(scene) {
   const parkLawnGeos = [], parkWalkGeos = [], parkEdgeGeos = [], parkCurbGeos = [];
   const lampM = new THREE.Matrix4();
   // (none under a freeway's open deck or in its cutting, js/freeway-footprint.js, where it would stand through the deck)
-  const addLamp = (x, y, z) => { if (freewayClearance(x, z, 1) > 6) lampMatrices.push(lampM.clone().makeTranslation(x, y, z)); };
+  const addLamp = (x, y, z) => { if (freewayClearance(x, z, 1) > 6 && !onPentridge(x, z)) lampMatrices.push(lampM.clone().makeTranslation(x, y, z)); };
   for (const b of visualBlocks(BLOCKS)) {
     if (!(b.park > 0.6 && !b.median && b.area > 250)) continue;
     const slab = offsetPolygonInward(b.poly, 0.1) || b.poly;

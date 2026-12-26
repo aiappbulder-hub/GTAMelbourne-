@@ -5,6 +5,7 @@
 // to the fog. Nothing is placed on a road, rail, freeway, building, kerb block, park or water. Rows are laid out in frames
 // along each edge of the map (u along it, v outwards), made a tile at a time as the player comes near and drawn from a
 // handful of instanced meshes. Only the few houses inside the map are solid (the player can't cross the edge).
+import { onPentridge } from './pentridge.js';
 import * as THREE from 'three/webgpu';
 import { uv, texture, attribute, instanceIndex, hash, step, float } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -331,6 +332,7 @@ export function createOutskirts({ scene, surroundings, night, level = 'low' }) {
 
   const WHITE = new THREE.Color(1, 1, 1), SHADE = new THREE.Color();
   function detail(l) {
+    if (onPentridge(l.x, l.z)) return; // (the prison's ground, js/pentridge.js)
     l.y ??= terrainHeight(l.x, l.z);
     // the slope along the lot's own x and z
     const f = l.front, bx = l.s.nx * f, bz = l.s.nz * f;
@@ -354,7 +356,7 @@ export function createOutskirts({ scene, surroundings, night, level = 'low' }) {
   }
   // further out a lot is just its house's roofline, three lots to one block
   function coarse(l, i) {
-    if (i % 3 !== 1) return;
+    if (i % 3 !== 1 || onPentridge(l.x, l.z)) return;
     l.y ??= terrainHeight(l.x, l.z);
     const tall = l.r(30) > 0.97;
     put('far', l, 0, -0.3, l.park ? 0 : 3, l.park ? 9 : LOT * 3.1, tall ? 14 + l.r(31) * 12 : 4 + l.r(31) * 3.5, l.park ? 9 : 11, l.park ? LEAVES[(l.r(32) * 4) | 0] : ROOFS[(l.r(33) * ROOFS.length) | 0]);
