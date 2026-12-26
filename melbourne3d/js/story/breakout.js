@@ -341,7 +341,7 @@ const SCENES = {
     camera(ctx, q, cut) {
       const W = world;
       let e, l;
-      if (q.phase === 'talk' && !(cut?.k > 0)) { e = W.at(42.75, 10.85, 1.34); l = W.at(44.1, 10.14, 1.08); } // Brayden and his belt
+      if (q.phase === 'talk' && !(cut?.k > 0)) { e = W.at(42.75, 10.45, 1.33); l = W.at(44.1, 10.12, 1.13); } // Brayden and his belt
       else if (q.phase === 'talk') { e = W.at(41.95, 8.75, 1.5); l = W.at(43.55, 9.3, 1.15); } // Little G out of the window
       else if (q.phase === 'in') { e = W.at(39.6, 3.6, 2.4); l = W.at(44.5, 10, 1); }
       else { e = W.at(41.8, 3.4, 2.6); l = W.at(44.5, Math.min(33, q.z), 0.9); }
@@ -374,7 +374,7 @@ function crew(ctx, q, z, waiting) {
     { x: a.x - 0.34 + tug * 0.18, y: a.y + 0.66 - tug * 0.14, z: a.z + 0.42 },
     { x: a.x - 0.62, y: a.y + 0.8 + tug * 0.08, z: a.z + 0.24, left: true }] : null }, 'sit');
   const lg = { x: a.x - 0.6, y: a.y + 0.68, z: a.z - 0.72, heading: -Math.PI / 2, hips: true, upright: 0.35 };
-  fill(cast, B, 0.5); fill(cast, G, 0.4);
+  fill(cast, B, 1.1); fill(cast, G, 0.85);
   giveProp(G, waiting ? 'vape' : null, 'left');
   act(cast, G, STORY_CAST['Little G'], { ...lg, reach: waiting ? [ // beckoning
     { x: a.x - 1.35, y: a.y + 1.3 + Math.max(0, tug) * 0.25, z: a.z - 0.95 - tug * 0.15 }] : null }, 'sit');
