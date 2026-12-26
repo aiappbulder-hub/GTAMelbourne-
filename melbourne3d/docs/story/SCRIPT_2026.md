@@ -150,20 +150,24 @@ Little G lifts a floorboard.
 - Callum: Davo. Get me a meeting with Vince.
 
 ## 8. Peace Talks (Lygon Street) - about 3 min
-The bag is full of newspaper. Drive it to Vince's restaurant with Davo; Little G and Brayden watch the cars.
+The bag in Callum's car is full of newspaper; the real money stays under Brayden's bed. Only Callum, Davo and Little G know: nobody has told Brayden. Drive to Vince's restaurant with Davo; Little G and Brayden watch the cars.
+While Callum is inside, Snake, on Vince's orders, slips a bomb into the bag so Callum's car blows up on the way home (the player sees his hand and a red light). Brayden, trying to be useful, has already carried "the money" over to Vince's car.
 - Vince: You know my niece. She'll fix you a drink.
 - Tess (quietly, pouring): He's got six men out the back. I can count.
 - Vince: Ten years. You got old.
 - Callum: You were already old.
 - Vince: The money, and it's finished. My word.
-- Callum: Count it. Most people do.
-- Little G (ear): Bro. BRO. Snake's under your car. He's not a fucking mechanic!
-- Brayden (ear): It's fine, I moved it.
-- Little G (ear): Moved what?
-- Brayden (ear): The beepy thing. I stuck it on that nice black one.
-- Vince: You brought me a newspaper.
+- Callum: It's in the car.
+- Little G (ear): Bro. BRO. Snake just put something in our bag. It's fucking beeping!
+- Brayden (ear): What, the money? I already dropped it off.
+- Little G (ear): Dropped it off WHERE?
+- Brayden (ear): In Vince's car. You said it was for Vince!
+- Little G (ear): That's not the money, Brayden! It's newspaper! And a fucking BOMB!
+- Brayden (ear): ...So I shouldn't have put the seatbelt on it?
+Vince sees the bag sitting in his own black car, smiles, and goes out to it. He gets in and unzips it.
+- Vince: Newspaper?
 - Callum: Read the obituaries.
-Vince runs for his black car with the bag. It goes up with him in it. The restaurant windows go. Vince's last men open fire: a short shoot-out.
+The car goes up with Vince in it, killed by his own bomb. The restaurant windows go. His last men open fire: a short shoot-out.
 Tess, who Vince had called in to pour the drinks, takes a handgun out of her apron and fights beside Callum. She only shoots Vince's men, never Vince.
 - Callum: He's your uncle.
 - Tess: He told me he had nothing to do with it. Looked me in the eye at Christmas, ten years running.

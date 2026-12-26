@@ -4,7 +4,10 @@ import * as THREE from 'three/webgpu';
 import { DEAD_ENDS } from './freeway-turnrounds.js';
 import { terrainHeight } from './terrain.js';
 
+const boards = new Map(); // one texture for each kind of board
 function board(lines, w, h, bg, fg) {
+  const key = lines.join() + w.toFixed(1), had = boards.get(key);
+  if (had) return new THREE.Mesh(had.geometry, had.material);
   const c = document.createElement('canvas'); c.width = 512; c.height = Math.round((512 * h) / w);
   const g = c.getContext('2d');
   g.fillStyle = bg; g.fillRect(0, 0, c.width, c.height);
@@ -12,13 +15,17 @@ function board(lines, w, h, bg, fg) {
   g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `bold ${Math.round((c.height / lines.length) * 0.62)}px sans-serif`;
   lines.forEach((s, i) => g.fillText(s, c.width / 2, (c.height * (i + 0.5)) / lines.length + 4, c.width - 44));
   const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace;
-  return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicNodeMaterial({ map, side: THREE.DoubleSide }));
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicNodeMaterial({ map, side: THREE.DoubleSide }));
+  boards.set(key, mesh);
+  return mesh;
 }
 
 export function createFreewayEnds({ scene, controllerManager: cm }) {
   const group = new THREE.Group(); group.name = 'FreewayEnds';
-  for (const d of DEAD_ENDS) {
-    d.top ??= terrainHeight(d.x, d.z) + d.y; // (the data's heights are above the ground)
+  for (const d of DEAD_ENDS) d.top ??= terrainHeight(d.x, d.z) + d.y; // (the data's heights are above the ground)
+  // the boards are made when the player first comes near: elsewhere they cost a phone nothing
+  const build = (d) => {
+    d.built = true;
     const rx = -d.dz, rz = d.dx; // across the road
     const put = (m, along, side, up) => { m.position.set(d.x + d.dx * along + rx * side, d.top + up, d.z + d.dz * along + rz * side); m.rotation.y = Math.atan2(-d.dx, -d.dz); group.add(m); };
     if (d.kind === 'loop') {
@@ -28,12 +35,18 @@ export function createFreewayEnds({ scene, controllerManager: cm }) {
       for (let s = -2; s <= 2; s++) put(board(['\u2571\u2571\u2571\u2571'], (d.hw * 2) / 5, 1.1, '#d8261c', '#ffffff'), -1.5, (s * d.hw * 2) / 5, 0.65);
       put(board(['ROAD CLOSED', 'DETOUR \u21ba'], 7, 3, '#f4c20d', '#111111'), -1.6, 0, 3);
     }
-  }
+  };
   scene.add(group);
 
   const closed = DEAD_ENDS.filter((d) => d.kind === 'closed');
   /** A car coming up to a closed end is slowed and turned round */
+  let look = 0;
   function update(dt) {
+    if ((look -= dt) < 0) {
+      look = 0.5;
+      const p = cm.getActiveEntity().position;
+      for (const d of DEAD_ENDS) if (!d.built && Math.hypot(p.x - d.x, p.z - d.z) < 800) build(d);
+    }
     const car = cm.entities.car;
     if (cm.activeMode !== 'car') return;
     for (const d of closed) {
