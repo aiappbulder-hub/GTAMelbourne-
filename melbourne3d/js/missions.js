@@ -2570,6 +2570,10 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     /** A job is under way */
     get onJob() { return !!mission; },
     /** The name of the job under way (or null) */
+    /** ?rat: a job's title is on the screen (pop-up notes wait for it) */
+    get titling() { return RAT && (bigT > 0 || !!mission?.blackout); },
+    /** A passing note (the car's name): held back, with ?rat, while a title shows */
+    note(text, secs) { if (RAT && (bigT > 0 || mission?.blackout)) return later(Math.max(0.3, bigT + 0.1), () => api.note(text, secs)); sub(text, secs); },
     get jobName() { return mission ? mission.def.name : null; },
     /** No shooting, aiming, talking to people or getting into cars: a cut scene, a choice or a black card is up */
     get busy() { return !!cut || !!choiceOpen || cardUp || !!(mission && mission.blackout); },

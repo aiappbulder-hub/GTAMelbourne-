@@ -14,6 +14,7 @@
 //   props: [{ key, kind (js/story/props.js), at: [x, y, z], turn: deg }]
 //   lines: [[who, text, t?]]   said one after another (not before t)
 //   bow: rad (in a person, head down)
+//   glow: 0xrrggbb (in a person: lit by a screen or a lamp of that colour)
 //   hips (in a person): sitting with the hips that high; phone: the lines come down a phone; scene.end(api): tidy up
 //   card: ['TITLE', 'small'] (a black card), html: an overlay, update(t, api, dt), enter(api)
 // }
@@ -28,15 +29,17 @@ body.cutscene .gp-name, body.cutscene .gm-sub { display: none !important; }
 body.cutscene .gm-cut.shot-line { background: rgba(10,10,14,.86); border: 1px solid rgba(255,255,255,.16); border-radius: 12px; box-sizing: border-box; height: auto; line-height: 1.35; }`;
 // a soft fill on whoever is in a scene: their own colours glow a little (no light added: it costs nothing on Low)
 const FILL = 0.2;
-const lit = new WeakMap();
-function fill(root, on) {
+const lit = new Map(); // tint -> (material -> its lit copy)
+function fill(root, on, tint = 0) {
   if (!root) return;
   root.traverse((o) => {
     if (!o.isMesh || !o.material || Array.isArray(o.material)) return;
     if (!on) { if (o.userData.unlit) { o.material = o.userData.unlit; o.userData.unlit = null; } return; }
     if (o.userData.unlit || !o.material.map || !o.material.emissive) return;
-    let m = lit.get(o.material);
-    if (!m) { m = o.material.clone(); m.emissive.setScalar(FILL); m.emissiveMap = o.material.map; m.emissiveIntensity = 1; lit.set(o.material, m); }
+    let by = lit.get(tint);
+    if (!by) lit.set(tint, by = new WeakMap());
+    let m = by.get(o.material);
+    if (!m) { m = o.material.clone(); if (tint) m.emissive.setHex(tint); else m.emissive.setScalar(FILL); m.emissiveMap = o.material.map; m.emissiveIntensity = 1; by.set(o.material, m); }
     o.userData.unlit = o.material;
     o.material = m;
   });
@@ -189,7 +192,7 @@ export function createShots({ scene, cast, cameraSystem, controllerManager, voic
       if (speed) pose.speed = speed;
       const actor = cast.actor(keyOf(n));
       if (actor && /^ara:(sgt|cons)/.test(c.id || STORY_CAST[c.who] || '')) dress(actor);
-      if (actor?.root) { fill(actor.root, true); filled.add(actor.root); }
+      if (actor?.root) { fill(actor.root, true, c.glow); filled.add(actor.root); }
       if (n === 'You') { playerIn = true; cast.setPlayerPose({ ...pose, anim, speed: speed || undefined }); } else cast.setActor(keyOf(n), c.id || STORY_CAST[c.who], pose, anim);
       const hands = { right: null, left: null };
       if (c.hold) for (const [kind, side] of Array.isArray(c.hold[0]) ? c.hold : [Array.isArray(c.hold) ? c.hold : [c.hold, 'right']]) hands[side || 'right'] = kind;
