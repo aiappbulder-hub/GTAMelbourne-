@@ -105,7 +105,7 @@ window.SHOTS = {
     tick: (t) => { clock = t - 0.15; fillAt(1.2); }, cam: () => null, end: () => { U = null; fillAt(0); } },
   car: { dur: 2.1, pre: 1, setup: async () => { await startJob('R6'); await addLight(); C.missions.debugGotoStep(4); await wait(60);
       C.missions.nextCutLine(); await wait(4, 0.02); await mouth('n049'); clock = -9; },
-    tick: (t) => { clock = t - 0.1; fillAt(2.5); C.cast.setConversation?.({ k: 1, speaker: 'Little G', addressee: 'You', mood: 'angry', lineT: t, left: 3 - t }); }, cam: () => { const c = C.pentridge.ensure().centre, at = (x, z, up) => [c.x + x, cm.getGroundHeight(c.x + x, c.z + z, 'person') + up, c.z + z]; return [at(43.1, 8.25, 1.6), at(43.9, 9.35, 1.1), 50]; }, end: () => { U = null; fillAt(0); } },
+    tick: (t) => { clock = t - 0.1; fillAt(2.5); C.cast.setConversation?.({ k: 1, speaker: 'Little G', addressee: 'You', mood: 'angry', lineT: t, left: 3 - t }); }, cam: () => null, end: () => { U = null; fillAt(0); } },
   drone: { ...O.drone, dur: 0.9 }, drift: { ...O.drift, dur: 1.2 }, police: { ...O.police, dur: 1.2 }, night: { ...O.night, dur: 2.1, time: 'midnight' }
 };
 // loading and settling in a small picture, filming in the big one
