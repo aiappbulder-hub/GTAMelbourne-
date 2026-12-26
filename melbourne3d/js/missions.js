@@ -1426,6 +1426,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     }
     elBig.style.opacity = '1';
     bigT = secs;
+    if (RAT) document.body.classList.add('gm-titling');
   }
   function sub(text, secs = 4) {
     text = String(text).replace(/^([\w ]+): "(.*)"$/, '$1: $2'); // (no quote marks round a said line)
@@ -2073,7 +2074,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     const scene3 = mission?.def.act === 'Act III' && (cut || held); // (nobody wanders through the last three jobs' scenes)
     if (scene3?.giver) for (const q of traffic?.peds || []) if (q.placed && !q.dead && Math.hypot(q.x - scene3.giver.x, q.z - scene3.giver.z) < 9) q.placed = false;
     if (cut && cut.auto > 0) { cut.auto -= dt; if (cut.auto <= 0) advanceCut(); }
-    if (bigT > 0) { bigT -= dt; if (bigT <= 0) elBig.style.opacity = '0'; }
+    if (bigT > 0) { bigT -= dt; if (bigT <= 0) { elBig.style.opacity = '0'; document.body.classList.remove('gm-titling'); } }
     if (subT > 0) { subT -= dt; if (subT <= 0) elSub.textContent = ''; }
     { // a short screen (a phone on its side): the spoken line goes under the job's box, not over it
       const box = innerHeight <= 520 && elSub.textContent && elObjective.textContent ? elObjective.getBoundingClientRect() : null;
@@ -2571,6 +2572,10 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     /** A job is under way */
     get onJob() { return !!mission; },
     /** The name of the job under way (or null) */
+    /** ?rat: a job's title is on the screen (pop-up notes wait for it) */
+    get titling() { return RAT && (bigT > 0 || !!mission?.blackout); },
+    /** A passing note (the car's name): held back, with ?rat, while a title shows */
+    note(text, secs) { if (RAT && (bigT > 0 || mission?.blackout)) return later(Math.max(0.3, bigT + 0.8), () => api.note(text, secs)); sub(text, secs); },
     get jobName() { return mission ? mission.def.name : null; },
     /** No shooting, aiming, talking to people or getting into cars: a cut scene, a choice or a black card is up */
     get busy() { return !!cut || !!choiceOpen || cardUp || !!(mission && mission.blackout); },

@@ -503,6 +503,7 @@ async function initApp() {
   // Auto step-down (auto mode only): applied live where possible, a reload only for what needs a rebuild
   let curTier = QUALITY, slowToasted = false;
   const qToast = (text) => {
+    if (window.__city?.missions?.titling) return void setTimeout(() => qToast(text), 800); // (?rat: not over a job's title)
     const t = document.createElement('div');
     t.textContent = text; t.setAttribute('role', 'status');
     t.style.cssText = 'position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:120;font:600 13px system-ui,sans-serif;color:#fff;background:#000c;border:1px solid #f5c518;padding:8px 14px;border-radius:8px;pointer-events:none';
