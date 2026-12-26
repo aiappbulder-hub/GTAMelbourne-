@@ -2047,6 +2047,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
   // to the next job's marker once their call has been and whoever is in the car has finished
   function driveNow() {
     if (!driving() || cut || mission?.blackout) return null;
+    if (RAT) return null; // (the new story: he is in the car, or hasn't met you yet, or is where you're going)
     const s = mission && mission.si >= 0 ? mission.def.steps[mission.si] : null;
     let key, g, lines;
     if (s) {
