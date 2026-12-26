@@ -2094,6 +2094,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     const pulse = 0.45 + Math.sin(elapsed * 3) * 0.12;
     startMarker.children[0].material.opacity = pulse;
     goalMarker.children[0].material.opacity = pulse;
+    if (RAT) { const q = playerPos(); goalMarker.children[0].visible = Math.hypot(q.x - goalMarker.position.x, q.z - goalMarker.position.z) > goalMarker.scale.x + 5; } // (close up, only the ring: the beam filled the screen)
     const p = playerPos();
     // the job's giver (Vince or Kaz) waits at the next job's marker and talks through its cut scene
     if (cast) {
