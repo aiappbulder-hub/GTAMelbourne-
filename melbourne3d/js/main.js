@@ -1296,6 +1296,14 @@ async function initApp() {
     selectMode('person'); teleportTo(13, 264.5, Math.PI);
     const t = setInterval(() => { if (rooPlayer?.active || rooPlayer?.begin() || ++n > 80) clearInterval(t); }, 150);
   }
+  // ?rat=6: straight into that part of the new story (js/story/rat.js), at its start
+  const ratPart = new URLSearchParams(location.search).get('rat');
+  const ratJob = ratPart && missionSystem ? missionSystem.missions.findIndex((m) => m.id === `R${ratPart}`) : -1;
+  function playRat() {
+    const at = missionSystem.jumpTo(ratJob);
+    selectMode('person'); teleportTo(at.x, at.z, at.heading ?? 0);
+    missionSystem.startNow(ratJob);
+  }
   // Kids mode (js/kids-mode.js): the card that goes straight to being Big Kev
   const kids = missionSystem ? (await import('./kids-mode.js')).createKidsMode({ kangaroo: beKangaroo }) : null;
   window.__city.kids = kids;
@@ -2099,7 +2107,8 @@ async function initApp() {
         setLoadingProgress(1);
         if (loadingOverlay) loadingOverlay.classList.add('hidden');
         window.__loaderDoneResolve?.(); // (js/people.js: the story cast and clips download after this)
-        if (kids) {
+        if (ratJob >= 0) setTimeout(playRat, 600);
+        else if (kids) {
           if (intro) freeRoamStart(); // (not intro.skip(): that starts the first story job)
           if (new URLSearchParams(location.search).has('kangaroo')) beKangaroo(); else kids.show();
         } else if (intro) {
