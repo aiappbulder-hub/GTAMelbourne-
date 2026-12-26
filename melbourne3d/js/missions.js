@@ -1782,6 +1782,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     if (m.si >= m.def.steps.length) return pass();
     const s = m.def.steps[m.si];
     if (s.jump && arrived !== true) { elObjective.textContent = ''; goalMarker.visible = false; return goTo(m, s.jump, s.jump.card, () => nextStep(true)); }
+    if (!s.ally) ally.stop(); // (or two of them: the one who fought, and the one in the film after)
     if (s.time && !(s.keepTime && m.timer > 0)) m.timer = s.time;
     if (s.alarm !== undefined) casino?.setAlarm(s.alarm); // (Crown Casino's alarm: the floor pulses red)
     if (!s.time && !s.keepTime) m.timer = 0;
