@@ -33,7 +33,7 @@ const check = (ok, what) => { if (!ok) { failed++; console.log('  FAIL', what); 
     }
     // the pop-ups, the vehicle window, the book and the map
     const MENUS = [['btn-teleport', '#teleport-popover'], ['btn-weather', '#weather-popover'], ['btn-multiplayer', '#mp-popover'],
-      ['btn-quality', '#quality-popover'], ['cam-menu-btn', '#camera-popover'], ['btn-car-cycle', '.vp-panel'], ['btn-open-map', '#fullmap-modal']];
+      ['btn-quality', '#quality-popover'], ['btn-car-cycle', '.vp-panel'], ['btn-open-map', '#fullmap-modal']];
     for (const [id, sel] of MENUS) {
       await p.evaluate((i) => document.getElementById(i).click(), id);
       await p.waitForTimeout(900);

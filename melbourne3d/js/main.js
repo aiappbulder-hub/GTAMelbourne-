@@ -24,7 +24,7 @@ import { ThirdPersonControllerManager } from './controllers.js';
 import { DISPLAY_DIV } from './travel-scale.js';
 import { TouchControls } from './touch-controls.js';
 import { GamepadControls } from './gamepad-controls.js';
-import { CameraSystem, CAMERA_PRESETS } from './cameras.js';
+import { CameraSystem } from './cameras.js';
 import { LightingSystem } from './lighting.js';
 import { createWeatherController } from './weather-presets.js';
 import { NYCMapSystem } from './nyc-map.js';
@@ -688,7 +688,6 @@ async function initApp() {
       const modes = ['person', 'car', 'cyclist', 'helicopter'];
       selectMode(modes[(modes.indexOf(controllerManager.activeMode) + step + modes.length) % modes.length]);
     },
-    onCycleCamera: cycleCamera,
     onToggleMap: () => mapSystem.toggleFullMap(!mapSystem.isFullMapOpen),
     onCloseMap: () => mapSystem.toggleFullMap(false)
   });
@@ -696,12 +695,12 @@ async function initApp() {
   // Keyboard guide for each mode: [keys, action]
   const controlHints = {
     person: IS_MELBOURNE
-      ? [[['WASD'], 'Move'], [['Shift'], 'Sprint'], [['F'], 'Get in'], [['Shift', '1-4'], 'Mode'], [['V'], 'First person'], [['Click'], 'Take the mouse, shoot'], [['RMB', 'Q'], 'Aim / scope'], [['R'], 'Reload'], [['T'], 'Talk']]
+      ? [[['WASD'], 'Move'], [['Shift'], 'Sprint'], [['F'], 'Get in'], [['Shift', '1-4'], 'Mode'], [['Click'], 'Take the mouse, shoot'], [['RMB', 'Q'], 'Aim / scope'], [['R'], 'Reload'], [['T'], 'Talk']]
       : [[['W', 'S'], 'Walk / Run'], [['A', 'D'], 'Turn'], [['Space'], 'Jump'], [['Drag'], 'Orbit']],
     car: IS_MELBOURNE
       ? [[['W', 'S'], 'Drive / Reverse'], [['A', 'D'], 'Steer'], [['Space'], 'Handbrake'], [['Shift'], 'Nitrous (N₂O)'], [['F'], 'Get out'], [['B'], 'Horn'], [['P'], 'Rideshare shift']]
       : [[['W', 'S'], 'Drive / Reverse'], [['A', 'D'], 'Steer'], [['B'], 'Horn'], [['Drag'], 'Orbit']],
-    cyclist: [[['W', 'S'], 'Pedal / Brake'], [['A', 'D'], 'Lean & Turn'], [['Shift'], 'Sprint'], [['F'], 'Get off'], [['V'], 'First person'], [['Drag'], 'Orbit']],
+    cyclist: [[['W', 'S'], 'Pedal / Brake'], [['A', 'D'], 'Lean & Turn'], [['Shift'], 'Sprint'], [['F'], 'Get off'], [['Drag'], 'Orbit']],
     jetski: [[['W', 'S'], 'Throttle / Reverse'], [['A', 'D'], 'Lean & Turn'], [['F'], 'Get off'], [['Drag'], 'Orbit']],
     helicopter: [[['W', 'S'], 'Pitch'], [['A', 'D'], 'Yaw'], [['Space', 'E'], 'Ascend'], [['Q', 'C'], 'Descend']]
   };
@@ -750,6 +749,7 @@ async function initApp() {
     }
   }
 
+  // (one camera to play with: behind the player. The other presets in js/cameras.js are for films and scripted pictures)
   function selectCamera(camId, snap = false) {
     cameraSystem.setCameraPreset(camId, snap);
     cameraButtons.forEach((btn) => {
@@ -757,13 +757,6 @@ async function initApp() {
     });
     const preset = cameraSystem.getActivePreset();
     if (elCamera) elCamera.textContent = preset.name;
-  }
-
-  // Steps through CAMERA_PRESETS (V / Shift+V, and the arrows either side of the camera name)
-  function cycleCamera(step) {
-    const n = CAMERA_PRESETS.length;
-    const idx = CAMERA_PRESETS.findIndex((p) => p.id === cameraSystem.activePresetId);
-    selectCamera(CAMERA_PRESETS[(idx + step + n) % n].id, true);
   }
 
   function selectTime(timeId) {
@@ -825,10 +818,7 @@ async function initApp() {
     });
   });
 
-  const camPrevBtn = document.getElementById('cam-prev');
-  const camNextBtn = document.getElementById('cam-next');
-  if (camPrevBtn) camPrevBtn.addEventListener('click', () => cycleCamera(-1));
-  if (camNextBtn) camNextBtn.addEventListener('click', () => cycleCamera(1));
+
 
   timeButtons.forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -1606,7 +1596,7 @@ async function initApp() {
     });
   }
 
-  // Global keyboard shortcuts for modes (1-4; Shift+1-4 on foot, where 1-6 are weapons), cameras (V / 5-0; Shift+5-0 on foot), and HUD (H)
+  // Global keyboard shortcuts for modes (1-4; Shift+1-4 on foot, where 1-6 are weapons), and HUD (H). One camera only, behind the player (owner's rule)
   window.addEventListener('keydown', (e) => {
     if (isTypingInField(e)) return;
     switch (e.code) {
@@ -1621,37 +1611,6 @@ async function initApp() {
         break;
       case 'Digit4':
         selectMode('helicopter');
-        break;
-      case 'Digit5':
-        selectCamera('chase', true);
-        break;
-      case 'Digit6':
-        selectCamera('action', true);
-        break;
-      case 'Digit7':
-        selectCamera('pov', true);
-        break;
-      case 'Digit8':
-        selectCamera('fifthAve', true);
-        break;
-      case 'Digit9':
-        selectCamera('timesSquare', true);
-        break;
-      case 'Digit0':
-        selectCamera('chryslerGCT', true);
-        break;
-      case 'KeyV':
-        // on foot V is over the shoulder / through the eyes; Shift+V, and V anywhere else, steps through the cameras
-        if (gameplay && controllerManager.activeMode === 'person' && !e.shiftKey) {
-          if (e.repeat) break;
-          if (cameraSystem.activePresetId !== 'chase') selectCamera('chase', false); else { const on = gameplay.toggleFirstPerson(); if (elCamera) elCamera.textContent = on ? 'First Person' : cameraSystem.getActivePreset().name; }
-          break;
-        }
-        if (controllerManager.activeMode === 'cyclist' && !e.shiftKey) { // on the bicycle V is over the handlebars and back
-          if (!e.repeat) selectCamera(cameraSystem.activePresetId === 'pov' ? 'chase' : 'pov', true);
-          break;
-        }
-        cycleCamera(e.shiftKey ? -1 : 1);
         break;
       case 'KeyH':
         if (hudToggleBtn) hudToggleBtn.click();

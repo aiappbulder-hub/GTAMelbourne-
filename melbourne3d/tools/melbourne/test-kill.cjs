@@ -20,7 +20,6 @@ const { chromium } = require('playwright'); const OUT = process.env.OUT || '/tmp
   for (const c of [{ w: 0, d: 8 }, { w: 0, d: 25, ads: 1 }, { w: 3, d: 15 }, { w: 3, d: 40, ads: 1 }, { w: 1, d: 10 }, { w: 2, d: 6 }, { w: 4, d: 60, ads: 1 }, { w: 0, d: 10, fp: 1 }, { w: 3, d: 25, fp: 1, ads: 1 }]) {
     const r = await p.evaluate(async (c) => {
       const g = __city.gameplay, e = __city.controllerManager.entities.person, C = g.combat; C.clear(); g.health = 1e6;
-      if (g.state.firstPerson !== !!c.fp) g.toggleFirstPerson();
       e.position.x = -242; e.position.z = -221; e.speed = 0; g.selectSlot(c.w); g.gun.setHeading(0, 0); g.gun.held.key = !!c.ads; step(40);
       const m = C.spawn({ x: -242, z: -221 + c.d, weapon: 'pistol', heading: Math.PI, sight: 0.1 });
       for (let i = 0; i < 40 && !m.visible; i++) { step(2); await new Promise((r) => setTimeout(r, 150)); }

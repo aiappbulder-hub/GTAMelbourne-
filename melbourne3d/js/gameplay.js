@@ -2385,7 +2385,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
   // (the mouse itself, aiming and firing with it: js/gun-aim.js)
   // Touch: drag anywhere on the view (not on a button or the stick) to look and aim; the FIRE button shoots
   canvas.addEventListener('pointerdown', (e) => {
-    if (e.pointerType !== 'touch' || !looking() || touchDrag || !(armed || settings.get('firstPerson'))) return;
+    if (e.pointerType !== 'touch' || !looking() || touchDrag || !armed) return;
     touchDrag = { id: e.pointerId, x: e.clientX, y: e.clientY };
     assistCone = 0.06; // a finger is rough: a gentle magnet (about 3 degrees), only when nobody is under the crosshair
   }, true);
@@ -2435,7 +2435,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
   // shots of held fire. Everything after it, the body, the arms and the camera, uses this frame's aim
   function preUpdate(dt) {
     lookDone = true;
-    const w = WEAPONS[wi], first = settings.get('firstPerson'), can = looking(), menu = can && menuUp();
+    const w = WEAPONS[wi], first = false, can = looking(), menu = can && menuUp();
     // a menu, a car or a cut scene gets the mouse; it's taken back afterwards if the player hadn't let go of it with Esc
     if (gun.locked && (!can || menu)) gun.release();
     else if (can && !menu && !gun.locked && gun.wantsMouse) gun.recapture();
@@ -2759,7 +2759,6 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     hurtCar, // (kind, car, damage, at once): for scripted checks
     tracer: (...a) => fx.tracer(...a), // (a friend's shot, js/multiplayer.js)
     /** Over the shoulder or through the eyes, on foot (V); remembered */
-    toggleFirstPerson() { settings.set('firstPerson', !settings.get('firstPerson')); return settings.get('firstPerson'); },
     weapons: WEAPONS,
     /** The street conversation's camera (main.js, after the follow camera) and its state (tests) */
     streetTalkCamera: (dt) => streetTalk?.applyCamera(dt) || false,
