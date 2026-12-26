@@ -100,6 +100,8 @@ Play: drive to Docklands before it sails, walk along the dock to the yacht. A ma
 - Marsh: Callum Reid! Hands where I can see them. Not the water. I've got new shoes.
 - Marsh: Who was with you?
 - Callum: Nobody.
+- Marsh: It's not you I want. Give me Vince, and you're home by breakfast.
+- Callum: Never heard of him.
 - Marsh: Your mate at the pub's got a big mouth. But he didn't know the berth. Somebody else did.
 Card: TEN YEARS. A phone lights up in an evidence bag: 11 missed calls, LITTLE G.
 
@@ -180,7 +182,9 @@ Snake walks out of the smoke and drops the detonator.
 Tess behind the bar, Davo, Little G, Brayden and Nan about the room, Snake at the door. A phone rings.
 - Marsh (call): Vince Lombardo's car blew up and nobody saw a thing. Funny street.
 - Callum: Am I still wanted?
-- Marsh (call): I got a statement today. Somebody's nan. Fourteen pages. Turns out I arrested the right bloke for the wrong reasons. Don't leave town.
+- Marsh (call): I was never after you, mate. Twenty years I've been after Vince. I thought ten in Pentridge would make you give him up.
+- Callum: I don't repeat.
+- Marsh (call): No. You don't. Somebody's nan sent me fourteen pages about Vince. Funny thing, none of you are in it. Don't leave town.
 - Little G: Hang on. Are you two...? Since fucking WHEN?
 - Tess: Since ten o'clock.
 - Tess: Whisky, or are we doing Nan's tea?
@@ -188,6 +192,9 @@ Tess behind the bar, Davo, Little G, Brayden and Nan about the room, Snake at th
 - Brayden: Has this place got a dishwasher?
 - Little G: IT'S YOU, BRAYDEN! YOU'RE THE FUCKING DISHWASHER!
 Callum and Tess on the balcony, his arm round her. Pull back over the city. Title. End card: "You run Melbourne now. The pan is still soaking."
+
+## Marsh (owner's rule)
+Marsh was after Vince all along. Callum and the crew were only ever his way to Vince: that is why he offers Callum a deal at the docks, and why he lets everybody go once Vince is dead.
 
 ## Looks (owner's notes)
 - Marsh wears a Victoria Police style uniform, not plain clothes: navy shirt and trousers, POLICE on the vest, blue and white checked cap band,
