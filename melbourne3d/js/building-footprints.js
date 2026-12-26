@@ -40,6 +40,8 @@ function roundCorners(ring, joined) {
   return out;
 }
 
+// box (width, height, exposed height, seed + tone) in sixty-fourths, 8 bytes a corner instead of 16: good to 1023 m
+const boxVertex = (list, ...values) => list.push(...values.map((v) => Math.min(65535, Math.round(v * 64))));
 // facadeWall in four bytes a corner (12 bytes as floats): along the wall (0 or 1), whether this corner is the building's
 // full height below the top (the shader multiplies by box.y), and the wall kind (read back as value * 255)
 const wallVertex = (list, along, full, kind) => list.push(along * 255, full ? 255 : 0, kind, 0);
@@ -51,7 +53,7 @@ function createBuildingFootprints(material, records, getNeighbours) {
     if (!(record.height > 0)) return;
     const key = Math.floor(record.cx / 1000) + ',' + Math.floor(record.cz / 1000);
     let cell = cells.get(key);
-    if (!cell) cells.set(key, (cell = { positions: new NumList(), normals: new NumList(), indices: new NumList(Uint32Array), boxes: new NumList(), walls: new NumList(Uint8Array) }));
+    if (!cell) cells.set(key, (cell = { positions: new NumList(), normals: new NumList(), indices: new NumList(Uint32Array), boxes: new NumList(Uint16Array), walls: new NumList(Uint8Array) }));
     const base = record.baseY || 0; // lifted rigidly on a hill, with a skirt down to the ground on the low side
     const height = record.height, top = height + 0.22 + base, y0 = 0.22 + base;
     const seed = Math.floor(record.seed ?? index * 29) % 1000 + 0.1 + 0.8 * (record.tone ?? 0.5);
@@ -82,7 +84,7 @@ function createBuildingFootprints(material, records, getNeighbours) {
           for (let k = 0; k < 4; k++) {
             if (a.arc) cell.normals.push(a.arc[k % 2 * 2], 0, a.arc[k % 2 * 2 + 1]); else cell.normals.push(-dz / width, 0, dx / width);
             // Footprint walls use the box's unused depth for the exposed height above adjoining roofs.
-            cell.boxes.push(width, height, exposedHeight, seed);
+            boxVertex(cell.boxes, width, height, exposedHeight, seed);
             wallVertex(cell.walls, reverse ? 1 - k % 2 : k % 2, k < 2, kind);
           }
           cell.indices.push(offset, offset + 1, offset + 2, offset + 2, offset + 1, offset + 3);
@@ -93,7 +95,7 @@ function createBuildingFootprints(material, records, getNeighbours) {
             cell.positions.push(a.x, Math.min(ga, y0), a.y, b.x, Math.min(gb, y0), b.y, a.x, y0, a.y, b.x, y0, b.y);
             for (let k = 0; k < 4; k++) {
               cell.normals.push(-dz / width, 0, dx / width);
-              cell.boxes.push(width, height, 0, seed);
+              boxVertex(cell.boxes, width, height, 0, seed);
               wallVertex(cell.walls, reverse ? 1 - k % 2 : k % 2, true, WALL_KINDS.lotLine);
             }
             cell.indices.push(so, so + 1, so + 2, so + 2, so + 1, so + 3);
@@ -105,7 +107,7 @@ function createBuildingFootprints(material, records, getNeighbours) {
       for (const p of points) {
         cell.positions.push(p.x, top, p.y);
         cell.normals.push(0, 1, 0);
-        cell.boxes.push(1, height, height, seed);
+        boxVertex(cell.boxes, 1, height, height, seed);
         wallVertex(cell.walls, 0, false, WALL_KINDS.front);
       }
       for (const [a, b, c] of triangles) cell.indices.push(offset + a, offset + c, offset + b);
@@ -120,7 +122,7 @@ function createBuildingFootprints(material, records, getNeighbours) {
     const geometry = new THREE.BufferGeometry(), vertices = cell.positions.length / 3;
     geometry.setAttribute('position', new THREE.BufferAttribute(cell.positions.take(), 3));
     geometry.setAttribute('normal', new THREE.BufferAttribute(cell.normals.take(), 3));
-    geometry.setAttribute('box', new THREE.BufferAttribute(cell.boxes.take(), 4));
+    geometry.setAttribute('box', new THREE.BufferAttribute(cell.boxes.take(), 4, true));
     geometry.setAttribute('facadeWall', new THREE.BufferAttribute(cell.walls.take(), 4, true));
     geometry.setIndex(new THREE.BufferAttribute(indexArray(cell.indices, vertices), 1));
     geometry.computeBoundingSphere();

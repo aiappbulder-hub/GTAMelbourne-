@@ -456,6 +456,8 @@ function apartmentInteriorBehind(coverage, uCoord, vCoord, winUV, cellId, winW, 
 
 // Street fronts may have shops; courtyard walls have windows and shared lot-line walls are solid masonry.
 const WALL_KINDS = { shop: 0, front: 1, rear: 2, lotLine: 3 };
+// (merged footprints store theirs as 16-bit sixty-fourths, js/building-footprints.js)
+const footprintBox = () => attribute('box', 'vec4').mul(65535 / 64);
 
 /**
  * Shared facade coordinates and masks. World-space by default; createFacadeBoxes and createBuildingFootprints
@@ -482,7 +484,8 @@ function facadeCell(windowWidth, floorHeight, boxLocal, cornerPier = 0, footprin
   let boxSeed = float(0.0);
 
   if (boxLocal) {
-    const box = attribute('box', 'vec4'); // width, height, depth (exposed height for footprints), seed + tone
+    // width, height, depth (exposed height for footprints), seed + tone
+    const box = footprintLocal ? footprintBox() : attribute('box', 'vec4');
     // Merged footprints carry normalized distance along each wall, metres below its top, and its WALL_KINDS treatment.
     const wall = footprintLocal ? attribute('facadeWall', 'vec4') : null; // bytes: see js/building-footprints.js
     const wallWidth = footprintLocal ? box.x : mix(box.x, box.z, alongZ);
@@ -556,7 +559,7 @@ function softTop(normal, footprintLocal) {
   if (!footprintLocal) return normal;
   const wallFace = clamp(float(1.0).sub(abs(normalWorldGeometry.y).mul(4.0)), 0.0, 1.0);
   const reach = clamp(length(positionWorld.sub(cameraPosition)).mul(0.0022), 0.4, 1.5);
-  const bend = pow(clamp(float(1.0).sub(attribute('facadeWall', 'vec4').y.mul(attribute('box', 'vec4').y).div(reach)), 0.0, 1.0), 1.5).mul(wallFace);
+  const bend = pow(clamp(float(1.0).sub(attribute('facadeWall', 'vec4').y.mul(footprintBox().y).div(reach)), 0.0, 1.0), 1.5).mul(wallFace);
   return normalize(normal.add(cameraViewMatrix.transformDirection(vec3(0.0, 1.0, 0.0)).mul(bend.mul(0.9))));
 }
 
