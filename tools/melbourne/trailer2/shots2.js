@@ -81,7 +81,8 @@ function gunInFist(shot) {
     tick?.(t, S, dt);
     const q = C.shots.api.person('Tess'), k = C.scene.getObjectByName('Prop:pistol');
     if (!q || !k) return;
-    C.scene.traverse((o) => { if (o.name === 'Prop:pistol') o.visible = false; });
+    // (every other copy of the gun's two boxes: what the hand itself holds sits askew)
+    C.scene.traverse((o) => { const p = o.geometry?.parameters; if (p && ((p.width === 0.03 && p.height === 0.1 && p.depth === 0.045) || (p.width === 0.034 && p.depth === 0.18))) { let h = o; while (h && h.name !== 'held') h = h.parent; if (!h) o.visible = false; } });
     if (!gun) { gun = k.clone(true); gun.name = 'held'; C.scene.add(gun); }
     const h = C.shots.api.hand('Tess');
     gun.visible = true; gun.position.set(h.x + Math.sin(q.h) * 0.075, h.y + 0.005, h.z + Math.cos(q.h) * 0.075); gun.rotation.set(0, q.h, 0);
