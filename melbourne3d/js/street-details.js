@@ -22,6 +22,7 @@ import { createLowTreeField } from './trees-low.js';
 import { QUALITY } from './quality.js';
 import { terrainHeight, liftInstances } from './terrain.js';
 import { REAL_TREES } from './city-trees.js';
+import { onPentridge } from './pentridge.js';
 import { freewayClearance } from './freeway-footprint.js';
 import { placeStreetTrees } from './tree-placements.js';
 import { createCafeProps } from './cafe-props.js';
@@ -911,10 +912,11 @@ function buildStreetDetails(scene, colliders = []) {
     (x, z) => !inPlaza(x, z, 1.5) && isClearOfPoles(x, z, 2.2));
   for (const tree of sidewalkTreePositions) treePositions.push(tree);
   // The council's surveyed trees replace ours wherever it has any: light models on Low, the detailed species above
-  const surveyed = IS_MELBOURNE ? councilTrees(createTreeClearance(colliders)) : [];
+  const surveyed = IS_MELBOURNE ? councilTrees(createTreeClearance(colliders)).filter((t) => !onPentridge(t.x, t.z)) : [];
   const low = QUALITY === 'low' && surveyed.length > 0;
   let planted = outsideSurvey(treePositions, surveyed);
   if (!low) planted = planted.concat(detailedSites(surveyed));
+  planted = planted.filter((t) => !(IS_MELBOURNE && onPentridge(t.x, t.z))); // (none inside Pentridge's walls)
   const kept = new Set(planted);
   sidewalkTreePositions = sidewalkTreePositions.filter((t) => kept.has(t));
   const treeField = createTreeField(scene, planted, [...colliders]);
@@ -996,7 +998,7 @@ function buildStreetDetails(scene, colliders = []) {
   // =========================================================================
   // 8. CLUSTERED STREETLIGHTS & STREET FURNITURE LIGHT POOLS
   // =========================================================================
-  for (const s of parkLampSites || []) {
+  for (const s of (parkLampSites || []).filter((l) => !(IS_MELBOURNE && onPentridge(l.x, l.z)))) {
     streetPointSites.push({ x: s.x, y: s.y, z: s.z, color: 0xffe4b4, intensity: 32, dist: 14.0 });
   }
 
