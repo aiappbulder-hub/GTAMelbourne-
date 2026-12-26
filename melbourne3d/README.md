@@ -6,6 +6,15 @@ Melbourne instead of Manhattan. It runs on three.js r187's WebGPU renderer (fall
 materials: procedural facades with lit interiors, road and pavement shaders, a physical sky with clouds, two-cascade sun
 shadows, screen-space reflections, bloom and a filmic grade.
 
+## Road line, Step on it and freeway poles
+
+With a waypoint set, `js/road-line.js` paints a racing line on the road ahead of the car: left lane, chevrons flowing forward,
+green where the speed can be held and yellow then red before a bend. It is one mesh (one draw call), follows the map's GPS
+route as it re-routes, and has a switch ("Road line" in the options). "Step on it" (`js/auto-drive.js`) waits at no lights,
+goes round slower cars and queues, and brakes later. The freeways' lamp poles and small signs (`posts` from
+`js/freeways.js`, instanced) break and fall when a car hits them; the overhead gantries stay solid. Tests:
+`tools/melbourne/test-road-line.cjs`, `test-freeway-poles.cjs`, `test-auto-drive-lanes.cjs`.
+
 ## Plan
 
 1. **Data in Melbourne, in the engine's formats.** *(done: see below)*

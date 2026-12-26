@@ -16,9 +16,9 @@ const STEP = 2; // metres between path points
 // "Step on it" (mission drives): [normal, fast] for cornering, braking, the street's speed and the car's own pull
 // and, in traffic: how soon it pulls out (s), how quickly it moves across (m/s), how fast it goes by (m/s)
 // and what it brakes at (m/s2). No traffic light is waited at: a queue is something to drive round
-const FAST = { cruise: 4.5, boost: 5.5, shot: 0.55, wait: 0.1, slew: 7.5, pass: 40, walk: 2.8, yield: 70, kick: 22, brake: 14 };
+const FAST = { cruise: 4, boost: 4.5, shot: 0.55, wait: 0.1, slew: 7.5, pass: 40, walk: 2.8, yield: 70, kick: 16, brake: 14 };
 const LAT_G = 4.2, BRAKE = 4.5; // m/s2: how hard it corners and slows
-const CORNER = { auto: 4.5, fast: 19 }; // m/s2 round a bend
+const CORNER = { auto: 4.5, fast: 14 }; // m/s2 round a bend
 const WHEELBASE = 2.76, TURN = WHEELBASE * 17; // the car's own steering lock at speed (js/controllers.js)
 const KEEP = 1.75; // metres kept from the car's middle to a kerb or anything standing
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -418,7 +418,8 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
         const there = ahead(o, fast ? 120 : 50);
         let ok = there.gap > here.gap + (waitT > 4 ? 4 : 14);
         if (fast && there.v < -1) ok = ok && there.gap > (v - there.v) * 3.5; // (out on the oncoming side only with time to get past and back)
-        for (let i = 2; ok && i < 16; i += 2) { const s = spot(at + i, o); if (solidAt(s.x, s.z) || (path[at].y === undefined && offRoad(s.x, s.z, 1.2))) ok = false; }
+        for (let i = 2; ok && i < (fast ? 32 : 16); i += 2) { const s = spot(at + i, o); // (at speed the clear run has to be longer)
+          if (solidAt(s.x, s.z) || (path[at].y === undefined && offRoad(s.x, s.z, 1.2))) ok = false; }
         if (ok) { offWant = o; passT = fast ? 1.1 : 5; waitT = 0; break; }
       }
       if (passT <= 0) passT = fast ? 0.2 : 0.5;
@@ -430,11 +431,11 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
     // (no moving across into somebody alongside; and what is in front on the way over counts too)
     if (beside(c, offWant - off)) offWant = off; else off += clamp(offWant - off, -slew * dt, slew * dt);
     const near = Math.abs(off - offWant) > 0.8 ? ahead(off, 30) : null;
-    const front = near && near.gap < here.gap && near.gap < 12 ? near : here;
+    const front = near && near.gap < here.gap && near.gap < (fast ? 24 : 12) ? near : here;
 
-    const brakes = fast ? FAST.brake - 1 : BRAKE;
+    const brakes = fast ? FAST.brake - 5 : BRAKE; // (for what is in front: what the car can really do)
     let want = path[Math.min(path.length - 1, at + 1 + Math.round(v * 0.25 / STEP))].v;
-    if (front.gap < 1e3) want = Math.min(want, Math.max(0, front.v) + Math.sqrt(2 * brakes * Math.max(0, front.gap - 2.5 - (fast ? v * 0.25 : v * 0.05))));
+    if (front.gap < 1e3) want = Math.min(want, Math.max(0, front.v) + Math.sqrt(2 * brakes * Math.max(0, front.gap - 2.5 - (fast ? v * 0.35 : v * 0.05))));
     const met = meeting(v);
     if (met < Infinity) want = Math.min(want, Math.sqrt(2 * brakes * Math.max(0, met - 6)));
     if (walkers < Infinity) want = Math.min(want, Math.abs(off) > 1.5 ? Math.sqrt(2 * BRAKE * Math.max(0, walkers - 9)) : (fast ? 4 * FAST.walk : 4) + Math.max(0, walkers - 10) * 0.35 * (fast ? FAST.walk : 1)); // (people crossing: slow, and never past the cars waiting for them)

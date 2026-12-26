@@ -71,6 +71,7 @@ const BASE = process.env.URL || `http://localhost:${process.env.PORT || 8790}/me
         for (let i = 0; i < 45; i++) { cm.keys.forward = true; car.heading = aim; cm.update(1 / 30, 200 + i / 30, C.cameraSystem.currentPos); C.knockdown.update(1 / 30); near = Math.min(near, Math.hypot(car.position.x - q.x, car.position.z - q.z)); }
         log.push([+near.toFixed(2), +(car.position.y - post.y).toFixed(1), Math.round(car.speed), q.gone === true]);
         cm.keys.forward = false;
+        if (near > 5) { log.pop(); continue; } // (the run-up went off the road: not a try)
         tries++; if (q.gone) hits++;
         break;
       }

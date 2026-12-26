@@ -535,7 +535,7 @@ export function createFreeways({ scene }) {
       if (lamp) {
         const { side, px, pz, hx, hz } = lamp;
         // (an instance, so a car can bring it down: js/knockdown.js; the arm reaches over the road)
-        posts.push({ kind: 'lamp', x: px, z: pz, y: a.y, base: a.y + BARRIER_H, turn: Math.atan2(a.nz * side, -a.nx * side), r: 0.6 });
+        posts.push({ kind: 'lamp', x: px, z: pz, y: a.y, base: a.y + BARRIER_H, turn: Math.atan2(a.nz * side, -a.nx * side), r: 0.75 }); // (reached by a car scraping the barrier it stands on)
       }
     }
   }
