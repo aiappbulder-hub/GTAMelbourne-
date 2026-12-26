@@ -13,7 +13,7 @@ const URL_ = `http://localhost:${process.env.PORT || 8765}/melbourne3d/index.htm
   p.on('console', (m) => { if (/could not load|no ".*" clip/.test(m.text())) errs.push(m.text().slice(0, 200)); });
   await p.goto(URL_);
   await p.waitForFunction(() => window.__city?.cast?.ready && window.__city.missions && document.getElementById('loading-overlay')?.classList.contains('hidden') !== false, null, { timeout: 420000, polling: 500 });
-  await p.addStyleTag({ content: 'body > *:not(canvas):not(#canvas-container):not(:has(canvas)) { display: none !important }' });
+  await p.addStyleTag({ content: 'body * { visibility: hidden !important } canvas { visibility: visible !important }' });
   await p.evaluate(async ([OLD, NEW]) => {
     const THREE = await import('three/webgpu');
     const C = window.__city, cast = C.cast, S = C.missions.staging, me = C.controllerManager.getActiveEntity().position;
@@ -31,7 +31,7 @@ const URL_ = `http://localhost:${process.env.PORT || 8765}/melbourne3d/index.htm
     const cup = () => { const m = new THREE.Mesh(new THREE.CylinderGeometry(.04, .033, .11, 10), new THREE.MeshStandardMaterial({ color: 0xd8d4c8 })); C.scene.add(m); return m; };
     const cups = [cup(), cup()];
     const cs = C.cameraSystem, up = cs.update.bind(cs);
-    cs.update = (...a) => { up(...a); const [d, h, look] = T.cam; cs.camera.position.set(spot.x + (T.side || 0), y + h, spot.z + d); cs.camera.lookAt(spot.x, y + look, spot.z); cs.camera.fov = 40; cs.camera.updateProjectionMatrix(); cs.camera.updateMatrixWorld(); };
+    cs.update = (...a) => { up(...a); const [d, h, look] = T.cam, face = d < 1; cs.camera.position.set(spot.x + (T.side || 0), y + h, spot.z + d); cs.camera.lookAt(spot.x + (face ? T.side : 0), y + look, spot.z); cs.camera.fov = 40; cs.camera.updateProjectionMatrix(); cs.camera.updateMatrixWorld(); };
     const tick = () => {
       const t = (performance.now() - T.t0) / 1000;
       [OLD, NEW].forEach((id, i) => {
@@ -50,7 +50,7 @@ const URL_ = `http://localhost:${process.env.PORT || 8765}/melbourne3d/index.htm
     tick();
   }, [OLD, NEW]);
   await p.waitForFunction(() => window.__city.cast.actor('cmp0') && window.__city.cast.actor('cmp1'), null, { timeout: 200000, polling: 500 });
-  const shots = [['stand4', 'stand', [4, 1.25, .9]], ['face', 'stand', [1.5, 1.62, 1.45]], ['walkA', 'walk', [4.2, 1.2, .9]], ['walkB', 'walk', [4.2, 1.2, .9]], ['talk', 'talk', [2.3, 1.45, 1.2]], ['sit', 'sit', [3, 1.2, .7]], ['hold', 'hold', [1.9, 1.35, 1.1]], ['holdside', 'hold', [1.3, 1.4, 1.1], 1.3], ['back', 'stand', [-2.6, 1.4, 1.1]]];
+  const shots = [['stand4', 'stand', [4, 1.25, .9]], ['near', 'stand', [2, 1.45, 1.25]], ['faceOld', 'stand', [.85, 1.68, 1.6], -.5], ['faceNew', 'stand', [.85, 1.68, 1.6], .5], ['walkA', 'walk', [4.2, 1.2, .9]], ['walkB', 'walk', [4.2, 1.2, .9]], ['talk', 'talk', [2.3, 1.45, 1.2]], ['sit', 'sit', [3, 1.2, .7]], ['hold', 'hold', [1.9, 1.35, 1.1]], ['holdside', 'hold', [1.3, 1.4, 1.1], 1.3], ['back', 'stand', [-2.6, 1.4, 1.1]]];
   for (const [name, mode, cam, side] of shots) {
     await p.evaluate(([m, c, s]) => { const T = window.__T; T.mode = m; T.cam = c; T.side = s; T.t0 = performance.now(); }, [mode, cam, side || 0]);
     await p.waitForTimeout(name === 'walkB' ? 2600 : 4000);

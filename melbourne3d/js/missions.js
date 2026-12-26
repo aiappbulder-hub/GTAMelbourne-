@@ -3,7 +3,7 @@ import { getLocationLabel, ROADS, ALL_AVENUES, ALL_STREETS } from './city-config
 import { circuitPoint } from './race-track.js';
 import { blockAt } from './city-config.js';
 import { createStaging } from './staging.js';
-import { STORY_CAST } from './people.js';
+import { STORY_CAST, NEW_CAST } from './people.js';
 import { PLACES } from './story/places.js';
 import { createPursuer } from './pursuit.js';
 import { createLeader } from './story/leader.js';
@@ -33,6 +33,7 @@ Object.assign(PLACES, FINALE_PLACES, SIDE_PLACES, ROO_PLACES, ARBORY_PLACES, RAV
 
 // the new main story (js/story/rat.js), with ?rat for now
 if (RAT) { Object.assign(PLACES, RAT_PLACES); Object.assign(ROUTES, RAT_ROUTES); Object.assign(STORY_CAST, RAT_CAST); }
+if (typeof location !== 'undefined' && new URLSearchParams(location.search).has('newcast')) Object.assign(STORY_CAST, NEW_CAST);
 
 // GTA Melbourne's story: "The Ferryman". Tonight, Callum Reid (the player) comes back to Melbourne by boat, twenty-two years
 // after he left the same way with Vince Lombardo's black book (who paid whom: police, a developer, a minister's office).

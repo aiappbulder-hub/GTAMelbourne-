@@ -381,6 +381,8 @@ Animal models and calls are original and procedural (low-poly geometry built in 
 ## Little G and Brayden up close (assets/people/Little_G.glb, Brayden.glb)
 
 - Microsoft Rocketbox Avatar Library (https://github.com/microsoft/Microsoft-Rocketbox), MIT licence: Male_Adult_07 and Male_Adult_17 with their original 2048 px textures. Changes: roughness maps and stubble (`tools/people/detail.py`), curls made in code (`js/curls.js`).
+- The same library, for the new story's cast (`?newcast`): Male_Adult_17 (Brayden: hoodie, trackies and thongs repainted, dreadlocks made in code) and Female_Adult_04 (Tess: dark red hair, flannel shirt, jeans, apron), by `tools/people/restyle.py`.
+- MakeHuman / MPFB system assets (CC0): used by the experimental `tools/people/newcast.py`; nothing built with it is shipped.
 
 ## Little G's voice
 
