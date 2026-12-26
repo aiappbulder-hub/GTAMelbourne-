@@ -18,6 +18,7 @@
 import { FREEWAYS as RAW } from './melbourne-freeways.js';
 import { BLOCK_PATCHES } from './freeway-block-patches.js';
 import { FREEWAY_LINKS } from './freeway-links.js';
+import { turnRounds } from './freeway-turnrounds.js';
 
 const GRADE = 0.06; // the steepest grade on the network (tools/melbourne/refine-freeways.mjs)
 const EXIT_FLAT = 42; // m before the Burnley exit's end where it is already at the ground: it crosses both sides of Punt Road there
@@ -247,7 +248,8 @@ function deepenPortals(raw) {
 }
 const patched = easeEntry(separateBolte(shapeDomainCutting(deepenPortals(patch(closeWestGateTunnel(RAW))))));
 // (the mapped ways alone: what tools/melbourne/build-freeway-links.mjs builds the links from)
-export const FREEWAYS_BASE = { ...patched, blockPatches: { ...RAW_PATCHES, ...BLOCK_PATCHES } };
+const turned = turnRounds(patched); // (no freeway runs off the edge of the map in mid air)
+export const FREEWAYS_BASE = { ...turned.fw, blockPatches: { ...RAW_PATCHES, ...BLOCK_PATCHES } };
 // The links that join the loose ends (js/freeway-links.js), after the mapped ways so the chains' indices stay valid, and the
 // traffic's routes over them: each a run of way indices, a string for a link by its name (`Name#2`: the second of that name)
 const ROUTES = [
@@ -266,6 +268,6 @@ const linkIndex = (id) => {
   for (let i = 0; i < FREEWAY_LINKS.length; i++) if (FREEWAY_LINKS[i][0] === name && ++n === +k) return FREEWAYS_BASE.ways.length + i;
   return -1;
 };
-export const FREEWAYS = { ...FREEWAYS_BASE, ways: [...FREEWAYS_BASE.ways, ...FREEWAY_LINKS], linkRoutes: ROUTES.map((r) => r.map(linkIndex)).filter((r) => !r.includes(-1)) };
+export const FREEWAYS = { ...FREEWAYS_BASE, ways: [...FREEWAYS_BASE.ways, ...FREEWAY_LINKS, ...turned.loops], linkRoutes: ROUTES.map((r) => r.map(linkIndex)).filter((r) => !r.includes(-1)) };
 // (the mapped chains that a longer route now carries give way to it)
 FREEWAYS.chains = FREEWAYS.chains.filter((c) => !FREEWAYS.linkRoutes.some((r) => r.includes(c[0]) && c.every((i) => r.includes(i)))).concat(FREEWAYS.linkRoutes);
