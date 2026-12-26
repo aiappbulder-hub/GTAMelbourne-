@@ -21,7 +21,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   const dark = []; // filmed shots that came out all but black
   const snap = async (dir, n, filmed = false) => {
     const buf = await p.screenshot({ path: `${OUT}/part${dir}/${n}.jpg`, type: 'jpeg', quality: 70, timeout: 90000 }).catch((e) => { log('no shot', n, e.message.slice(0, 80)); return null; });
-    if (!buf || !filmed) return;
+    if (!buf || !filmed || await p.evaluate(() => !!document.querySelector('.gm-black.on'))) return; // (a black card came up as it was taken)
     // the middle of the picture (inside the bars, above the line's box): the share of it that is as good as black
     const black = await p.evaluate(async (b64) => {
       const im = await createImageBitmap(await (await fetch(`data:image/jpeg;base64,${b64}`)).blob());
@@ -59,13 +59,42 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
     else if (mode === 'car') { if (c.activeMode !== 'car') return __city.gameplay.boardCar('territorial', x, z, 0); __city.teleportTo(x, z, 0); }
   }, [x, z, mode]);
 
+  // can the player walk it? a flood over the casino's floor, round its own walls and tables, through each place in turn
+  const walk = (ids) => p.evaluate(async (ids) => {
+    const { CASINO_PLACES: P, CASINO: R } = await import('./js/casino.js');
+    __city.casino.enter();
+    const boxes = __city.controllerManager.colliders.filter((c) => c.minX > R.x0 - 3 && c.maxX < R.x1 + 3 && c.minZ > R.z0 - 3 && c.maxZ < R.z1 + 3 && c.maxY > R.y + 0.4 && c.minY < R.y + 1.5);
+    const S = 0.2, M = 0.25, free = (x, z) => x > R.x0 + M && x < R.x1 - M && z > R.z0 + M && z < R.z1 - M && !boxes.some((c) => x > c.minX - M && x < c.maxX + M && z > c.minZ - M && z < c.maxZ + M);
+    const bad = [];
+    for (let i = 0; i + 1 < ids.length; i++) {
+      const a = P[ids[i]], b = P[ids[i + 1]], seen = new Set(), todo = [[a.x, a.z]];
+      let got = false;
+      while (todo.length && !got) {
+        const [x, z] = todo.shift();
+        if (Math.hypot(x - b.x, z - b.z) < 1) got = true;
+        for (const [dx, dz] of [[S, 0], [-S, 0], [0, S], [0, -S]]) { const nx = x + dx, nz = z + dz, k = `${Math.round(nx / S)},${Math.round(nz / S)}`; if (!seen.has(k) && free(nx, nz)) { seen.add(k); todo.push([nx, nz]); } }
+      }
+      if (!got) bad.push(`${ids[i]} to ${ids[i + 1]}`);
+    }
+    __city.casino.leave();
+    return { bad, boxes: boxes.length };
+  }, ids);
   async function play(part) {
     const id = `R${part}`;
     fs.mkdirSync(`${OUT}/part${part}`, { recursive: true });
     const i = await p.evaluate((id) => __city.missions.missions.findIndex((m) => m.id === id), id);
     ok(i >= 0, `${id} is in the list`);
+    if (part === 4) {
+      const w = await walk(['CZ_EXIT', 'CZ_BAR', 'CZ_CAGEDOOR', 'CZ_CAGE', 'CZ_CORRIDOR', 'CZ_FRIDGE', 'CZ_EXIT']);
+      ok(!w.bad.length && w.boxes > 20, `the casino can be walked (${w.boxes} boxes) ${w.bad.join(', ')}`);
+    }
     const money = await p.evaluate(() => __city.missions.money);
     await p.evaluate((i) => __city.missions.startNow(i), i);
+    if (await p.waitForFunction(() => document.body.classList.contains('gm-titling'), null, { timeout: 120000, polling: 100 }).then(() => true, () => false)) {
+      await snap(part, `${id}-title`);
+      const piled = await p.evaluate(() => [...document.querySelectorAll('#potato-hint, .gp-name, .gm-objective, .gm-sub, .gm-skipjob, .gm-pointer')].filter((e) => document.body.classList.contains('gm-titling') && e.textContent && getComputedStyle(e).display !== 'none').map((e) => e.className || e.id));
+      ok(!piled.length, `${id} the title has the screen to itself ${piled}`);
+    }
     const t0 = Date.now(), bad = new Set(), inShot = {}, listed = {}, done = new Set(), failed = [];
     let last = -2, n = 0;
     while (Date.now() - t0 < 900000) {

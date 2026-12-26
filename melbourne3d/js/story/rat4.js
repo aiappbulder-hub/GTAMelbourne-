@@ -44,6 +44,29 @@ function meet(drop = false) {
   ];
 }
 
+// the staff kitchen: G has the fridge open and comes out of it hugging THE ham
+const atFridge = { place: 'CZ_FRIDGE' };
+const HAM = [{ key: 'ham', kind: 'ham', at: [0, -4, 0] }];
+const withHam = (t, api) => {
+  const g = api.person('Little G'), o = api.prop('ham');
+  if (!g || !o) return;
+  o.position.set(g.x + Math.sin(g.h) * 0.3, g.y + 1.1, g.z + Math.cos(g.h) * 0.3);
+  o.rotation.y = g.h;
+};
+const armsFull = (t, api) => [false, true].map((left) => { const g = api.person('Little G'), s = left ? 1 : -1; return { x: g.x + Math.sin(g.h) * 0.3 + Math.cos(g.h) * 0.15 * s, y: g.y + 1.08, z: g.z + Math.cos(g.h) * 0.3 - Math.sin(g.h) * 0.15 * s, w: 1, left }; });
+const inFridge = (t, api) => ({ x: api.world(-1.25, 1.25, -0.3).x, y: api.world(-1.25, 1.25, -0.3).y, z: api.world(-1.25, 1.25, -0.3).z, w: Math.min(1, t), left: false });
+const HAM_SCENE = {
+  at: atFridge,
+  shots: [
+    { seconds: 2.2, cam: { from: [1.7, 1.7, 1.6], look: [-0.9, 1.2, -0.2], to: [1.3, 1.65, 1.5] },
+      enter: () => window.__city.controllerManager.placePerson(-989.4, 1600, 594.2, 0), // (the fridge opens for whoever is at it)
+      people: [{ who: 'Little G', at: [-0.55, -0.15], face: -100, reach: inFridge }, { who: 'You', at: [1.1, 0.2], face: 'Little G' }] },
+    { seconds: 4.5, cam: { from: [1.9, 1.72, 1.2], look: [-0.4, 1.2, -0.05], to: [1.7, 1.68, 1.15], fov: 46 }, props: HAM, update: withHam,
+      people: [{ who: 'Little G', face: 'You', reach: armsFull }, { who: 'You', face: 'Little G' }],
+      lines: [['Little G', "Bro, there's a fucking ham in the staff fridge. Do we want a ham?"]] }
+  ]
+};
+
 // at the clear: Davo flings the money about, then has to pick every bit of it up again
 function notes() {
   const flock = [];
@@ -110,8 +133,11 @@ export const JOBS = [{
         { text: 'Meet Little G and Brayden on the promenade.', at: { place: 'CZ_MEET' }, r: 6, foot: true },
         { text: 'The promenade.', shots: MEET },
         { ...enter, retry: { at: 'CZ_MEET' }, lines: [] },
-        { ...sit, lines: [] },
-        { ...cage, lines: [[1.5, 'Little G', "Bro, there's a fucking ham in the staff fridge. Do we want a ham?"]] },
+        { ...sit, text: 'Order a drink at the bar and look like money while the cameras swing.', at: { place: 'CZ_BAR' }, r: 1.6, lines: [] },
+        { text: "The cashier's cage: that door at its east end never shuts.", at: { place: 'CZ_CAGEDOOR' }, r: 1.1, foot: true, inside: true, room: 'casino', lines: [] },
+        { ...cage, text: 'Open box forty-one. Stay in the marker.', lines: [] },
+        { text: 'Little G has wandered off: through to the staff fridge.', at: { place: 'CZ_FRIDGE' }, r: 1.4, foot: true, inside: true, room: 'casino', lines: [] },
+        { text: 'The ham.', shots: HAM_SCENE },
         { ...alarm, lines: [[0.4, 'Davo', "That's the alarm. Is that the alarm? Callum, that's the alarm!"]] },
         { ...out, lines: [] },
         { ...car, text: 'A police car is coming down Southbank. Get a car, any car (F by one).', lines: [] },

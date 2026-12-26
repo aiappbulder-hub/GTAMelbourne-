@@ -1,7 +1,7 @@
 // js/story/shots.js: a short filmed scene from data: the camera is placed, people walk between marks and do things, lines are
 // said, with no controls. A mission step switches it on with `shots: scene`, and the next step follows when the last shot ends.
 //
-// scene = { at: PLACE, turn: deg, time: 'night', shots: [shot, ...] }        (shot.at, shot.turn override; `scene` may be a function)
+// scene = { at: PLACE, turn: deg, time: 'midnight' (a sky preset of js/lighting.js), shots: [shot, ...] }        (shot.at, shot.turn override; `scene` may be a function)
 // PLACE: anything a step's `at` takes ({ place: 'ID' }, { cross: [..] }, { x, z, y? }). Every [x, z] below is in metres from it
 // (turned by `turn`), every height from the ground there (or from PLACE's own y, indoors).
 // shot = {
@@ -25,7 +25,8 @@ import { makeProp, giveProp, dropProps } from './props.js';
 import { dress } from './uniform.js';
 
 const CSS = `
-body.cutscene .gp-name, body.cutscene .gm-sub, body.cutscene #potato-hint, body.gm-titling #potato-hint, body.gm-titling .gp-name { display: none !important; }
+body.cutscene .gp-name, body.cutscene .gm-sub, body.cutscene #potato-hint { display: none !important; }
+body.gm-titling :is(#potato-hint, .gp-name, .gm-objective, .gm-sub, .gm-skipjob, .gm-pointer) { display: none !important; }
 body.cutscene .gm-cut.shot-line { background: rgba(10,10,14,.86); border: 1px solid rgba(255,255,255,.16); border-radius: 12px; box-sizing: border-box; height: auto; line-height: 1.35; }`;
 // a soft fill on whoever is in a scene: their own colours glow a little (no light added: it costs nothing on Low)
 const FILL = 0.2;
@@ -48,7 +49,6 @@ function fill(root, on, tint = 0) {
 export function createShots({ scene, cast, cameraSystem, controllerManager, voices, resolve, peds = () => null }) {
   const style = document.createElement('style');
   style.textContent = CSS;
-  document.head.append(style);
   const filled = new Set();
   let run = null;
   const el = (cls) => { const e = document.createElement('div'); e.className = cls; document.body.append(e); return e; };
@@ -77,6 +77,7 @@ export function createShots({ scene, cast, cameraSystem, controllerManager, voic
 
   function play(data, done) {
     stop();
+    if (!style.parentNode) document.head.append(style); // (only once a scene is played: without ?rat the page is untouched)
     const def = typeof data === 'function' ? data() : data;
     const names = new Set();
     for (const s of def.shots) for (const p of s.people || []) if (p.who !== 'You') names.add(p.id || STORY_CAST[p.who]);
@@ -148,7 +149,8 @@ export function createShots({ scene, cast, cameraSystem, controllerManager, voic
     const s = run.def.shots[run.k];
     run.t += dt;
     const time = s.time || run.def.time;
-    if (time && window.__city?.timeId?.() !== time) window.__city?.selectTime?.(time);
+    // (and once more shortly after: a room just left puts back the light it found, under the same name)
+    if (time && (window.__city?.timeId?.() !== time || (run.relit !== run.k && run.t > 0.4))) { window.__city?.selectTime?.(time); if (run.t > 0.4) run.relit = run.k; }
     for (const q of peds() || []) if (q.placed && !q.dead && Math.hypot(q.x - run.origin.x, q.z - run.origin.z) < 14) q.placed = false;
     // the lines, one after another
     const lines = s.lines || [];
