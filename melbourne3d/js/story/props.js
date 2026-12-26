@@ -1,175 +1,203 @@
-// js/story/props.js: the things people handle in the new story's cut scenes (a few triangles each), shared by every part.
-//   giveProp(person, name, opts)  a prop in a hand: person is a cast actor (cast.actor(key)); returns the prop (or null).
-//                                 opts: { side: 'right' | 'left', grip (m up the prop), lean, pose (js/hand-poses.js) }
-//   giveProp(person, null, opts)  takes it away again
-//   pour(person, name, glass, seconds, opts) -> { step(dt), stop(), done }: a bottle or teapot tipped over `glass` (a
-//                                 propMesh('wine' | 'beer' | 'tumbler' | 'cup') standing in the scene): a stream, the level
-//                                 rising. step(dt) returns the reach target to put in that person's setActor pose.
-//   propMesh(name)                a loose prop to stand on a table; its origin is at its base, +y up
+// js/story/props.js: the small things people hold in the story's scenes, a few triangles each, made when first asked for.
+//   giveProp(person, kind, side = 'right')   person: 'player' or a cast actor key ('cut_Vince'); null kind: empty hand
+//   pour(person, vessel, glass, seconds)     a bottle or teapot in their hand tipped over `glass` (an Object3D from makeProp('glass'));
+//                                            returns step(dt): call it each frame, true when the glass is full
+// A held prop's middle is its origin and +y is up out of the grip (js/hand-poses.js placeProp).
+//   giveProp also takes (person, kind, { side, pose, lean, grip }); person may be the actor object itself (cast.actor(key))
+//   pour's step(dt) also leaves the arm's reach target on step.reach (for that person's pose) and can be stopped: step.stop()
+//   propMesh(kind) is makeProp(kind). A glass, wine, tumbler or cup has userData.level(0..1)
 import * as THREE from 'three/webgpu';
+import { buildPoliceCruiser, addParkedBar } from '../rcc-police.js';
 import { setHand } from '../hand-poses.js';
 
 const mats = new Map();
-function mat(color, rough = 0.6, metal = 0, opacity = 1) {
-  const k = `${color}:${rough}:${metal}:${opacity}`;
-  if (!mats.has(k)) mats.set(k, new THREE.MeshStandardNodeMaterial({ color, roughness: rough, metalness: metal, transparent: opacity < 1, opacity, depthWrite: opacity === 1, side: opacity < 1 ? THREE.DoubleSide : THREE.FrontSide }));
-  return mats.get(k);
-}
-const mesh = (geo, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = !m.transparent; return o; };
-const cyl = (r0, r1, h, m, y = 0, open = false, n = 12) => mesh(new THREE.CylinderGeometry(r1, r0, h, n, 1, open), m, 0, y + h / 2, 0);
-const box = (w, h, d, m, x = 0, y = 0, z = 0) => mesh(new THREE.BoxGeometry(w, h, d), m, x, y, z);
+const mat = (color, o) => { const k = color + JSON.stringify(o || ''); if (!mats.has(k)) mats.set(k, new THREE.MeshStandardNodeMaterial({ color, roughness: 0.55, metalness: 0.05, ...o })); return mats.get(k); };
+const glow = (color) => { const k = 'g' + color; if (!mats.has(k)) mats.set(k, new THREE.MeshBasicNodeMaterial({ color })); return mats.get(k); };
+const box = (g, w, h, d, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); g.add(o); return o; };
+const cyl = (g, r0, r1, h, m, x = 0, y = 0, z = 0, open = false) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, h, 10, 1, open), m); o.position.set(x, y, z); g.add(o); return o; };
 
-// a glass or a cup: walls, a base and the drink in it, whose height `fill` sets (0..1)
-function vessel(g, r0, r1, h, wall, drink, froth = false) {
-  g.add(cyl(r0, r1, h, wall, 0, true), cyl(r0, r0, 0.006, wall));
-  const liquid = cyl(r0 * 0.92, r0 * 0.92 + (r1 - r0) * 0.8, 1, drink);
-  const head = froth ? cyl(r1 * 0.9, r1 * 0.93, 0.018, mat(0xf4ead2, 0.9)) : null;
-  g.add(liquid); if (head) g.add(head);
-  g.userData.fill = (k) => {
-    const v = Math.max(0, Math.min(1, k)), y = Math.max(0.001, v * h * 0.86);
-    g.userData.level = v;
-    liquid.scale.y = y; liquid.position.y = y / 2 + 0.006; liquid.visible = v > 0.01;
-    if (head) { head.position.y = y + 0.012; head.visible = v > 0.3; }
-  };
-  g.userData.top = h;
-  g.userData.fill(0);
+// the drink inside a see-through vessel: its height set by userData.level(0..1) (r0 top, r1 bottom, h full, y0 the floor of it)
+function vessel(g, color, r0, r1, h, y0) {
+  const d = cyl(g, r0, r1, h, mat(color, { roughness: 0.3 }));
+  g.userData.level = (k) => { d.visible = k > 0.02; d.scale.y = Math.max(0.02, Math.min(1, k)); d.position.y = y0 + (h * d.scale.y) / 2; };
 }
 
-const MAKERS = {
-  wine(g) { // a stemmed glass
-    const w = mat(0xdfeef2, 0.1, 0, 0.35), bowl = new THREE.Group();
-    vessel(bowl, 0.02, 0.042, 0.09, w, mat(0x5c0a14, 0.3));
-    bowl.position.y = 0.075;
-    g.add(cyl(0.036, 0.034, 0.005, w), cyl(0.005, 0.005, 0.072, w, 0.004), bowl);
-    g.userData = { fill: (k) => { bowl.userData.fill(k * 0.6); g.userData.level = k; }, top: 0.165, level: 0 };
+const KINDS = {
+  glass(g) { cyl(g, 0.038, 0.032, 0.13, mat(0xcfe6ee, { transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false }), 0, 0, 0, true); const beer = cyl(g, 0.033, 0.029, 0.11, mat(0xd8941c), 0, 0, 0); const head = cyl(g, 0.034, 0.034, 0.015, mat(0xf4ecd8)); g.userData.level = (k) => { beer.visible = head.visible = k > 0.02; beer.scale.y = Math.max(0.02, k); beer.position.y = -0.055 + 0.055 * k; head.position.y = -0.055 + 0.11 * k; }; g.userData.level(0.7); },
+  cup(g) { cyl(g, 0.038, 0.032, 0.085, mat(0xf0ece2)); box(g, 0.012, 0.045, 0.028, mat(0xf0ece2), 0, 0, 0.048); },
+  bottle(g) { cyl(g, 0.034, 0.034, 0.2, mat(0x2c5a34), 0, -0.04, 0); cyl(g, 0.012, 0.032, 0.05, mat(0x2c5a34), 0, 0.085, 0); cyl(g, 0.012, 0.012, 0.06, mat(0x2c5a34), 0, 0.14, 0); box(g, 0.07, 0.07, 0.07, mat(0xe8dfc4), 0, -0.05, 0); g.userData.mouth = 0.17; },
+  tap(g) { cyl(g, 0.018, 0.022, 0.32, mat(0xb8bcc2, { metalness: 0.8, roughness: 0.3 }), 0, 0.16, 0); box(g, 0.026, 0.09, 0.026, mat(0x8a2a20), 0, 0.36, 0); box(g, 0.02, 0.02, 0.09, mat(0xb8bcc2, { metalness: 0.8, roughness: 0.3 }), 0, 0.28, 0.05); },
+  phone(g) { box(g, 0.072, 0.145, 0.01, mat(0x0c0d10)); box(g, 0.062, 0.128, 0.002, glow(0x7fb4ff), 0, 0, 0.0062); },
+  vape(g) { box(g, 0.022, 0.1, 0.014, mat(0xe0b63c)); box(g, 0.012, 0.02, 0.012, mat(0x2b2b2e), 0, 0.058, 0); },
+  notes(g) { box(g, 0.16, 0.022, 0.075, mat(0x4f9a78)); box(g, 0.035, 0.024, 0.077, mat(0xf2efe4)); },
+  note(g) { const o = new THREE.Mesh(new THREE.PlaneGeometry(0.15, 0.072), mat(0x63ab86, { side: THREE.DoubleSide })); g.add(o); },
+  paper(g) { const o = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.38), mat(0xe6e2d6, { side: THREE.DoubleSide })); g.add(o); for (let i = 0; i < 6; i++) for (const s of [0.002, -0.002]) box(g, 0.24 - (i % 3) * 0.03, 0.012, 0.001, mat(0x3a3a3a), 0, 0.14 - i * 0.055, s); },
+  list(g) { const o = new THREE.Mesh(new THREE.PlaneGeometry(0.11, 0.16), mat(0xf6f4ea, { side: THREE.DoubleSide })); g.add(o); for (const s of [0.002, -0.002]) box(g, 0.05, 0.012, 0.001, mat(0x20242c), -0.015, 0.05, s); },
+  cloth(g) { box(g, 0.14, 0.02, 0.1, mat(0xd9d4c4)); box(g, 0.05, 0.022, 0.1, mat(0x8fa8c8), 0.02, 0.001, 0); },
+  notebook(g) { box(g, 0.1, 0.15, 0.02, mat(0x14181f)); box(g, 0.092, 0.142, 0.022, mat(0xf2efe4), 0.006, 0, -0.001); box(g, 0.1, 0.15, 0.003, mat(0x14181f), 0, 0, 0.0125); },
+  nugget(g) { box(g, 0.045, 0.032, 0.036, mat(0xc98a32)); },
+  cuffs(g) { for (const x of [-0.035, 0.035]) { const o = new THREE.Mesh(new THREE.TorusGeometry(0.034, 0.007, 6, 12), mat(0xc8ccd2, { metalness: 0.9, roughness: 0.3 })); o.position.x = x; g.add(o); } },
+  airfryer(g) { const black = mat(0x2a2c30, { metalness: 0.4, roughness: 0.35 }); cyl(g, 0.15, 0.17, 0.32, black, 0, 0.16, 0); cyl(g, 0.1, 0.15, 0.06, black, 0, 0.35, 0); box(g, 0.2, 0.11, 0.06, mat(0x17181a), 0, 0.14, 0.16); box(g, 0.1, 0.035, 0.09, mat(0xb8bcc2, { metalness: 0.7 }), 0, 0.15, 0.23); box(g, 0.08, 0.03, 0.005, glow(0xff8a2a), 0, 0.3, 0.158); },
+  // a high round table (or a stand for something): origin at the floor
+  table(g) { const wood = mat(0x5a3b24); cyl(g, 0.34, 0.34, 0.04, wood, 0, 1.0, 0); cyl(g, 0.04, 0.04, 1.0, mat(0x33363a, { metalness: 0.6 }), 0, 0.5, 0); cyl(g, 0.22, 0.24, 0.04, mat(0x33363a), 0, 0.02, 0); },
+  // a front door in a brick frame: origin at the foot of the doorway, facing +z; userData.open(0..1) swings it in
+  door(g) {
+    const brick = mat(0x8a4a38), trim = mat(0xe8e0cc);
+    for (const x of [-0.86, 0.86]) box(g, 0.66, 2.7, 0.24, brick, x, 1.35, -0.14); box(g, 1.06, 0.5, 0.24, brick, 0, 2.45, -0.14); box(g, 2.5, 0.12, 0.36, trim, 0, 2.76, -0.12);
+    box(g, 1.06, 2.2, 0.02, glow(0x6b4a22), 0, 1.1, -0.25); box(g, 1.2, 0.08, 0.4, mat(0x6d6a66), 0, 0.04, 0.02);
+    for (const x of [-0.52, 0.52]) box(g, 0.07, 2.2, 0.1, trim, x, 1.1, -0.03);
+    const leaf = new THREE.Group(); leaf.position.set(-0.49, 0, -0.06); g.add(leaf);
+    box(leaf, 0.96, 2.14, 0.05, mat(0x1f4a44), 0.48, 1.08, 0); for (const y of [0.55, 1.55]) box(leaf, 0.62, 0.7, 0.07, mat(0x2a5c55), 0.48, y, 0); box(leaf, 0.05, 0.05, 0.12, mat(0xc9a24a, { metalness: 0.8 }), 0.86, 1.05, 0);
+    g.userData.open = (k) => { leaf.rotation.y = k * 1.7; };
   },
-  beer(g) { vessel(g, 0.03, 0.04, 0.14, mat(0xdfeef2, 0.1, 0, 0.32), mat(0xc8861a, 0.3), true); },
-  tumbler(g) { vessel(g, 0.033, 0.037, 0.085, mat(0xdfeef2, 0.1, 0, 0.32), mat(0xa85a10, 0.3)); },
-  cup(g) {
-    vessel(g, 0.032, 0.04, 0.085, mat(0xe9e6df, 0.4), mat(0x6a3a14, 0.5));
-    g.add(mesh(new THREE.TorusGeometry(0.022, 0.006, 6, 10), mat(0xe9e6df, 0.4), 0.044, 0.045, 0));
+  policecar(g) { const car = buildPoliceCruiser(); addParkedBar(car); g.add(car); },
+  // somebody's dark sedan, lights off
+  darkcar(g) { const car = buildPoliceCruiser(); car.traverse((o) => { if (o.isMesh) o.material = /glass/i.test(o.material?.name || o.name) ? mat(0x05070a, { roughness: 0.15, metalness: 0.4 }) : mat(0x15171c, { roughness: 0.35, metalness: 0.45 }); }); g.add(car); },
+  stream(g) { const o = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.13, 5), glow(0xe0a020)); g.add(o); },
+  // part 1 and 2's things: a drink in a vessel is `vessel(...)` below
+  wine(g) { // a stemmed glass of red
+    const w = mat(0xdfeef2, { transparent: true, opacity: 0.34, side: THREE.DoubleSide, depthWrite: false });
+    cyl(g, 0.036, 0.038, 0.005, w, 0, -0.082, 0); cyl(g, 0.005, 0.005, 0.075, w, 0, -0.043, 0);
+    cyl(g, 0.042, 0.022, 0.085, w, 0, 0.037, 0, true);
+    vessel(g, 0x5c0a14, 0.036, 0.022, 0.055, 0.0);
+    g.userData.top = 0.08; g.userData.stream = 0x6e0d18; g.userData.level(0);
   },
-  bottle(g) { // tip of the neck at y 0.32
-    const glass = mat(0x14301c, 0.15, 0.1);
-    g.add(cyl(0.037, 0.037, 0.2, glass), cyl(0.037, 0.013, 0.045, glass, 0.2), cyl(0.013, 0.012, 0.075, glass, 0.245), cyl(0.038, 0.038, 0.07, mat(0xeadfc2, 0.8), 0.06));
-    g.userData.spout = new THREE.Vector3(0, 0.32, 0);
-  },
+  tumbler(g) { cyl(g, 0.037, 0.033, 0.085, mat(0xdfeef2, { transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false }), 0, 0, 0, true); vessel(g, 0xa85a10, 0.033, 0.031, 0.06, -0.038); g.userData.top = 0.043; g.userData.level(0); },
   teapot(g) {
-    const t = mat(0x9fb8c4, 0.3);
-    g.add(mesh(new THREE.SphereGeometry(0.085, 14, 10), t, 0, 0.085, 0), cyl(0.04, 0.035, 0.022, t, 0.16));
-    const spout = cyl(0.016, 0.009, 0.11, t);
-    spout.position.set(0, 0.16, 0.085); spout.rotation.x = 0.8;
-    g.add(spout, mesh(new THREE.TorusGeometry(0.045, 0.009, 6, 12), t, 0, 0.1, -0.095));
-    g.userData.spout = new THREE.Vector3(0, 0.2, 0.12);
+    const t = mat(0x9fb8c4, { roughness: 0.3 }), body = new THREE.Mesh(new THREE.SphereGeometry(0.085, 14, 10), t); g.add(body);
+    cyl(g, 0.035, 0.04, 0.022, t, 0, 0.085, 0);
+    const spout = cyl(g, 0.009, 0.016, 0.11, t, 0, 0.06, 0.095); spout.rotation.x = 0.8;
+    const h = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.009, 6, 12), t); h.position.z = -0.095; h.rotation.y = Math.PI / 2; g.add(h);
+    g.userData.mouth = 0.1; g.userData.spout = new THREE.Vector3(0, 0.1, 0.13); g.userData.stream = 0x8a4a18;
   },
-  phone(g) { g.add(box(0.072, 0.145, 0.009, mat(0x101216, 0.3, 0.4), 0, 0.07, 0), box(0.064, 0.132, 0.002, mat(0x3a5a8a, 0.2), 0, 0.07, 0.006)); },
-  envelope(g) { g.add(box(0.22, 0.012, 0.11, mat(0xc9a86a, 0.9), 0, 0.006, 0), box(0.03, 0.002, 0.03, mat(0xa3231f, 0.6), 0, 0.013, 0)); },
-  bag(g) { g.add(box(0.34, 0.2, 0.16, mat(0x23262b, 0.8), 0, 0.1, 0), mesh(new THREE.TorusGeometry(0.07, 0.01, 6, 12, Math.PI), mat(0x23262b, 0.8), 0, 0.2, 0)); },
-  bread(g) { // half a round loaf
-    const b = mesh(new THREE.SphereGeometry(0.065, 12, 8), mat(0xb9772f, 0.9), 0, 0.035, 0);
-    b.scale.set(1, 0.6, 0.75);
-    g.add(b, box(0.012, 0.055, 0.075, mat(0xecd9a8, 0.95), 0.06, 0.035, 0));
-  },
-  plate(g) { g.add(cyl(0.09, 0.125, 0.016, mat(0xf0eee8, 0.3)), cyl(0.085, 0.085, 0.002, mat(0xdcd8ce, 0.4), 0.016)); },
-  cigarette(g) { g.add(cyl(0.004, 0.004, 0.075, mat(0xf2efe6, 0.9)), cyl(0.0045, 0.0045, 0.012, mat(0xd8702a, 0.5), 0.075)); },
-  broom(g) { g.add(cyl(0.014, 0.014, 1.15, mat(0x8a5a2c, 0.8), 0.1), box(0.3, 0.12, 0.05, mat(0xc9a44a, 0.95), 0, 0.06, 0), box(0.3, 0.035, 0.065, mat(0x6a2020, 0.8), 0, 0.125, 0)); },
-  stool(g) { // a bar stool; userData.legs[0] is the one that bends
-    const chrome = mat(0xb9bec6, 0.25, 0.9), legs = [];
-    g.add(cyl(0.17, 0.17, 0.06, mat(0x7a1f1f, 0.6), 0.72, false, 16));
+  envelope(g) { box(g, 0.22, 0.012, 0.115, mat(0xc9a86a, { roughness: 0.9 })); box(g, 0.032, 0.002, 0.032, mat(0xa3231f), 0, 0.007, 0); },
+  bag(g) { box(g, 0.34, 0.2, 0.16, mat(0x23262b, { roughness: 0.8 })); const h = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.01, 6, 12, Math.PI), mat(0x23262b)); h.position.y = 0.1; g.add(h); },
+  bread(g) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.065, 12, 8), mat(0xb9772f, { roughness: 0.9 })); b.scale.set(1, 0.6, 0.75); g.add(b); box(g, 0.012, 0.055, 0.075, mat(0xecd9a8), 0.06, 0, 0); },
+  plate(g) { cyl(g, 0.125, 0.09, 0.016, mat(0xf0eee8, { roughness: 0.3 })); cyl(g, 0.085, 0.085, 0.002, mat(0xdcd8ce), 0, 0.009, 0); },
+  cigarette(g) { cyl(g, 0.004, 0.004, 0.075, mat(0xf2efe6)); cyl(g, 0.0045, 0.0045, 0.012, glow(0xd8702a), 0, 0.042, 0); },
+  broom(g) { cyl(g, 0.014, 0.014, 1.15, mat(0x8a5a2c), 0, -0.3, 0); box(g, 0.3, 0.12, 0.05, mat(0xc9a44a), 0, -0.93, 0); box(g, 0.3, 0.035, 0.065, mat(0x6a2020), 0, -0.86, 0); },
+  glassbits(g) { const m = mat(0xbfe3ea, { roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.8 }); for (let i = 0; i < 22; i++) { const s = new THREE.Mesh(new THREE.TetrahedronGeometry(0.018 + (i % 4) * 0.006), m); s.position.set(Math.cos(i * 2.4) * (0.04 + (i % 7) * 0.035), 0.008, Math.sin(i * 2.4) * (0.04 + (i % 5) * 0.04)); s.scale.y = 0.3; g.add(s); } },
+  // a bar stool: origin at the floor, seat at 0.75 m; userData.legs are its four, hinged under the seat (bend one)
+  stool(g) {
+    const chrome = mat(0xb9bec6, { roughness: 0.25, metalness: 0.9 }), legs = [];
+    cyl(g, 0.17, 0.17, 0.06, mat(0x7a1f1f), 0, 0.72, 0);
     for (let i = 0; i < 4; i++) {
       const a = (i / 4) * Math.PI * 2 + Math.PI / 4, hip = new THREE.Group();
       hip.position.set(Math.cos(a) * 0.1, 0.72, Math.sin(a) * 0.1);
-      const leg = cyl(0.018, 0.018, 0.73, chrome, -0.73);
-      hip.add(leg); hip.rotation.set(-Math.sin(a) * 0.12, 0, Math.cos(a) * 0.12);
+      cyl(hip, 0.018, 0.018, 0.73, chrome, 0, -0.365, 0); hip.rotation.set(-Math.sin(a) * 0.12, 0, Math.cos(a) * 0.12);
       g.add(hip); legs.push(hip);
     }
-    const ring = mesh(new THREE.TorusGeometry(0.15, 0.012, 6, 20), chrome, 0, 0.28, 0);
-    ring.rotation.x = Math.PI / 2;
-    g.add(ring);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.012, 6, 20), chrome); ring.position.y = 0.28; ring.rotation.x = Math.PI / 2; g.add(ring);
     g.userData.legs = legs;
   },
-  glassbits(g) { // broken glass on the footpath
-    const m = mat(0xbfe3ea, 0.05, 0.2, 0.75);
-    for (let i = 0; i < 22; i++) {
-      const s = mesh(new THREE.TetrahedronGeometry(0.018 + (i % 4) * 0.006), m, Math.cos(i * 2.4) * (0.04 + (i % 7) * 0.035), 0.008, Math.sin(i * 2.4) * (0.04 + (i % 5) * 0.04));
-      s.scale.y = 0.3; g.add(s);
-    }
+  // a footpath restaurant table: origin at the floor, the cloth's top at 0.75 m
+  cafetable(g) { cyl(g, 0.42, 0.42, 0.03, mat(0xf2efe6, { roughness: 0.9 }), 0, 0.735, 0); cyl(g, 0.43, 0.46, 0.14, mat(0xb4202a, { roughness: 0.9 }), 0, 0.65, 0, true); cyl(g, 0.03, 0.03, 0.72, mat(0x33363a, { metalness: 0.6 }), 0, 0.36, 0); cyl(g, 0.22, 0.24, 0.03, mat(0x33363a), 0, 0.015, 0); },
+  // a chair: origin at the floor, the seat at 0.45 m, its back at -z
+  chair(g) { const w = mat(0x4a2e1a); box(g, 0.42, 0.04, 0.42, w, 0, 0.45, 0); box(g, 0.42, 0.42, 0.04, w, 0, 0.72, -0.2); for (const x of [-0.18, 0.18]) for (const z of [-0.18, 0.18]) box(g, 0.035, 0.45, 0.035, w, x, 0.225, z); },
+  // a hanging pub sign, facing +z
+  sign(g) {
+    const c = document.createElement('canvas'); c.width = 512; c.height = 96; const k = c.getContext('2d');
+    k.fillStyle = '#14241c'; k.fillRect(0, 0, 512, 96); k.strokeStyle = '#d8b45a'; k.lineWidth = 6; k.strokeRect(8, 8, 496, 80);
+    k.fillStyle = '#f1dca0'; k.font = 'bold 50px Georgia, serif'; k.textAlign = 'center'; k.textBaseline = 'middle'; k.fillText(g.userData.text || "VINCE'S HOTEL", 256, 50);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.49), new THREE.MeshBasicNodeMaterial({ map: t })); face.position.z = 0.031; g.add(face);
+    box(g, 2.66, 0.55, 0.06, mat(0x14241c));
+    g.userData.paint = (text) => { k.fillStyle = '#14241c'; k.fillRect(14, 14, 484, 68); k.fillStyle = '#f1dca0'; k.fillText(text, 256, 50); t.needsUpdate = true; };
+  },
+  // a bar: 2.4 m of counter, origin on the floor under its middle, the customers at +z
+  bar(g) { box(g, 2.4, 1.02, 0.42, mat(0x3a2314), 0, 0.51, 0); box(g, 2.5, 0.06, 0.54, mat(0x7a5232, { roughness: 0.3 }), 0, 1.05, 0.02); box(g, 2.4, 0.03, 0.03, mat(0xc9a24a, { metalness: 0.8 }), 0, 0.18, 0.26); },
+  // Vince's screens: a desk with a bank of security monitors, origin on the floor, he stands at +z
+  screens(g) {
+    box(g, 1.9, 0.05, 0.6, mat(0x241a14), 0, 0.82, 0); for (const x of [-0.88, 0.88]) box(g, 0.06, 0.82, 0.55, mat(0x17100c), x, 0.41, 0);
+    const c = document.createElement('canvas'); c.width = 256; c.height = 160; const k = c.getContext('2d');
+    const paint = (face) => { k.fillStyle = '#10201c'; k.fillRect(0, 0, 256, 160); k.strokeStyle = '#2d6a58'; for (let i = 0; i < 9; i++) { k.beginPath(); k.moveTo(128, 30); k.lineTo(i * 32, 160); k.stroke(); } k.fillStyle = '#9fb8ae';
+      if (face) { k.beginPath(); k.arc(128, 62, 30, 0, 7); k.fill(); k.fillRect(82, 94, 92, 66); k.fillStyle = '#2b3b36'; k.fillRect(98, 33, 60, 15); k.fillRect(112, 56, 9, 5); k.fillRect(136, 56, 9, 5); k.fillRect(116, 77, 24, 4); k.strokeStyle = '#ff3b3b'; k.lineWidth = 4; k.strokeRect(84, 24, 88, 80); k.lineWidth = 1; }
+      else for (const [x, y] of [[60, 90], [180, 70], [130, 120]]) { k.beginPath(); k.arc(x, y, 9, 0, 7); k.fill(); k.fillRect(x - 10, y + 9, 20, 30); }
+      k.fillStyle = '#e8fff4'; k.font = 'bold 14px monospace'; k.fillText('CAM 4  23:41', 8, 18); };
+    paint(true); const big = new THREE.CanvasTexture(c); big.colorSpace = THREE.SRGBColorSpace;
+    const c2 = document.createElement('canvas'); c2.width = 256; c2.height = 160; const k2 = c2.getContext('2d'); paint(false); k2.drawImage(c, 0, 0); paint(true); big.needsUpdate = true;
+    const small = new THREE.CanvasTexture(c2); small.colorSpace = THREE.SRGBColorSpace;
+    const screen = (tex, w, h, x, y, z, turn) => { const s = new THREE.Group(); box(s, w + 0.04, h + 0.04, 0.035, mat(0x0c0d10), 0, 0, -0.02); const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicNodeMaterial({ map: tex })); s.add(p); s.position.set(x, y, z); s.rotation.y = turn; g.add(s); };
+    screen(big, 0.72, 0.45, 0, 1.3, -0.1, 0); for (const sx of [-1, 1]) { screen(small, 0.5, 0.31, sx * 0.66, 1.2, -0.02, -sx * 0.45); screen(small, 0.5, 0.31, sx * 0.64, 1.56, -0.04, -sx * 0.45); }
   }
 };
-
-export function propMesh(name) {
+export function makeProp(kind) {
   const g = new THREE.Group();
-  g.name = name;
-  MAKERS[name]?.(g);
+  g.name = `Prop:${kind}`;
+  (KINDS[kind] || KINDS.notes)(g);
   return g;
 }
+export const propMesh = makeProp;
 
-// how each is held: how far up it the fingers close, and the hand's shape
-const HOLD = { wine: [0.04, 'pinch'], beer: [0.07, 'cup'], tumbler: [0.045, 'cup'], cup: [0.045, 'cup'], bottle: [0.11, 'cup'], teapot: [0.1, 'fist'], phone: [0.05, 'phone'], envelope: [0, 'pinch'],
-  bag: [0.26, 'fist'], bread: [0.035, 'cup'], plate: [0, 'pinch'], cigarette: [0.02, 'vape'], broom: [0.9, 'fist'], stool: [0.74, 'fist'] };
-
-export function giveProp(person, name, opts = {}) {
-  if (!person?.group) return null;
-  const side = opts.side || 'right', held = (person.storyProps ||= {});
-  if (held[side] && held[side].name !== name) { held[side].removeFromParent(); held[side] = null; setHand(person, side, null); }
-  if (!name) return null;
-  if (!held[side]) {
-    held[side] = propMesh(name);
-    held[side].userData.fill?.(0.6);
-    person.group.parent?.add(held[side]); // (placed in the world each frame by js/hand-poses.js placeProps)
-  }
-  const [grip, pose] = HOLD[name] || [0, 'fist'];
-  setHand(person, side, opts.pose || pose, { prop: held[side], grip: opts.grip ?? grip, lean: opts.lean || 0 });
-  return held[side];
+const held = new Map(); // 'person:side' (or the actor's uuid) -> { kind, obj, person, side }
+const POSE = { glass: 'cup', wine: 'pinch', tumbler: 'cup', cup: 'cup', bottle: 'cup', teapot: 'fist', bag: 'fist', broom: 'fist', stool: 'fist', phone: 'phone', vape: 'vape', cigarette: 'vape', nugget: 'pinch', note: 'pinch', list: 'pinch', paper: 'pinch', envelope: 'pinch', plate: 'pinch', bread: 'cup' };
+// how far up from its origin the fingers close (0: at the origin)
+const GRIP = { bottle: -0.01, wine: -0.04, broom: -0.1, stool: 0.74, bag: 0.14 };
+const setOn = (person, side, pose, opts) => {
+  if (typeof person !== 'string') { setHand(person, side, pose, opts); return true; }
+  return !!window.__city?.cast?.setHand(person, side, pose, opts);
+};
+/** A thing in someone's hand (asked every frame is fine). The same object is handed back. */
+export function giveProp(person, kind, opts = 'right') {
+  const o = typeof opts === 'string' ? { side: opts } : opts || {}, side = o.side || 'right';
+  if (!person) return null;
+  const key = `${typeof person === 'string' ? person : person.group.uuid}:${side}`;
+  let h = held.get(key);
+  if (h && h.kind !== kind) { h.obj.visible = false; h.obj.removeFromParent(); held.delete(key); h = null; }
+  if (!kind) { setOn(person, side, null); return null; }
+  if (!h) held.set(key, h = { kind, obj: makeProp(kind), person, side });
+  if (!h.obj.parent) (typeof person === 'string' ? window.__city?.scene : person.group.parent)?.add(h.obj);
+  if (!setOn(person, side, o.pose || POSE[kind] || 'cup', { prop: h.obj, lean: o.lean || 0, grip: o.grip ?? GRIP[kind] ?? null })) h.obj.visible = false;
+  return h.obj;
+}
+export function dropProps() {
+  for (const h of held.values()) { setOn(h.person, h.side, null); h.obj.removeFromParent(); }
+  held.clear();
 }
 
-const _s = new THREE.Vector3(), _a = new THREE.Vector3(), _d = new THREE.Vector3(), _UP = new THREE.Vector3(0, 1, 0);
 const smooth = (k) => { const v = Math.max(0, Math.min(1, k)); return v * v * (3 - 2 * v); };
-
-export function pour(person, name, glass, seconds = 2.5, { side = 'right', from = 0, to = 0.85 } = {}) {
-  if (!person?.group || !glass) return { step: () => null, stop() {}, done: true };
-  const prop = giveProp(person, name, { side });
-  const spout = prop.userData.spout || new THREE.Vector3(0, 0.32, 0), grip = HOLD[name]?.[0] ?? 0.1;
-  const stream = mesh(new THREE.CylinderGeometry(0.004, 0.004, 1, 6), mat(name === 'teapot' ? 0x8a4a18 : glass.name === 'wine' ? 0x6e0d18 : glass.name === 'beer' ? 0xd99a22 : 0xb8661a, 0.2));
+export function pour(person, vesselKind, glass, seconds = 3, { side = 'right', from = 0, to = 0.85 } = {}) {
+  const actor = () => (typeof person === 'string' ? window.__city?.cast?.actor(person) : person);
+  const stream = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 1, 5), glow(vesselKind === 'teapot' ? 0x7a4a1c : glass.userData.stream || 0xd8941c));
   stream.visible = false;
-  person.group.parent.add(stream);
-  const f = new THREE.Vector3(), p = new THREE.Vector3(), along = new THREE.Vector3(), at = new THREE.Vector3();
-  let t = 0;
-  const out = {
-    done: false,
-    stop() { out.done = true; stream.removeFromParent(); },
-    step(dt) {
-      if (out.done) return null;
-      t += dt;
-      const w = smooth(t / 0.45) * smooth((seconds + 0.9 - t) / 0.45), tip = smooth((t - 0.35) / 0.4) * smooth((seconds + 0.45 - t) / 0.35);
-      const h = person.heading, left = side === 'left';
-      glass.getWorldPosition(at);
-      at.y += (glass.userData.top || 0.1) + 0.06;
-      // the way from this person to the glass, flat: what the bottle leans
-      _d.set(at.x - person.group.position.x, 0, at.z - person.group.position.z).normalize();
-      const tilt = tip * (name === 'teapot' ? 0.75 : 1.75);
-      along.set(_d.x * Math.sin(tilt), Math.cos(tilt), _d.z * Math.sin(tilt));
-      // where the grip has to be for the spout to hang just over the glass
-      const rise = spout.y - grip;
-      if (name === 'teapot') at.addScaledVector(_d, -spout.z).y -= rise - 0.06;
-      else at.addScaledVector(along, -rise);
-      f.set(Math.sin(h), 0, Math.cos(h));
-      p.set(Math.cos(h), 0, -Math.sin(h)).multiplyScalar(left ? -1 : 1);
-      const flowing = t > 0.75 && t < seconds + 0.2;
-      stream.visible = flowing;
-      if (flowing) {
-        _s.copy(spout).sub(_a.set(0, grip, 0)).applyQuaternion(prop.quaternion).add(_a.copy(prop.position).addScaledVector(_d.set(0, 1, 0).applyQuaternion(prop.quaternion), grip));
-        glass.getWorldPosition(_a); _a.y += (glass.userData.top || 0.1) * 0.6;
-        _d.subVectors(_s, _a);
-        const len = Math.max(0.01, _d.length());
-        stream.position.copy(_a).addScaledVector(_d, 0.5);
-        stream.scale.set(1, len, 1);
-        stream.quaternion.setFromUnitVectors(_UP, _d.normalize());
-        glass.userData.fill?.(from + (to - from) * smooth((t - 0.75) / (seconds - 0.55)));
-      }
-      if (t > seconds + 0.9) { out.stop(); return null; }
-      return { x: at.x, y: at.y, z: at.z, w, left, f, p, along, grip: 'pinch' };
+  window.__city?.scene?.add(stream);
+  let t = 0, done = false;
+  const at = new THREE.Vector3(), tip = new THREE.Vector3(), d = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+  const along = new THREE.Vector3(), f = new THREE.Vector3(), p = new THREE.Vector3(), target = { x: 0, y: 0, z: 0, w: 0, left: side === 'left', f, p, along, grip: 'pinch' };
+  glass.userData.level?.(from);
+  const step = (dt) => {
+    if (done) return true;
+    const b = giveProp(person, vesselKind, side), a = actor();
+    t += dt;
+    const tilt = smooth((t - 0.35) / 0.4) * smooth((seconds + 0.45 - t) / 0.35);
+    if (a && b) { // where the hand has to be for the mouth of it to hang over the glass
+      glass.getWorldPosition(at); at.y += (glass.userData.top ?? 0.065) + 0.05;
+      d.set(at.x - a.group.position.x, 0, at.z - a.group.position.z).normalize();
+      const ang = tilt * (vesselKind === 'teapot' ? 0.7 : 1.75);
+      along.set(d.x * Math.sin(ang), Math.cos(ang), d.z * Math.sin(ang));
+      const mouth = b.userData.mouth || 0.17, grip = GRIP[vesselKind] || 0;
+      if (vesselKind === 'teapot') { at.addScaledVector(d, -0.13); at.y -= 0.04; } else at.addScaledVector(along, -(mouth - grip));
+      const h = a.heading ?? a.group.rotation.y;
+      f.set(Math.sin(h), 0, Math.cos(h)); p.set(Math.cos(h), 0, -Math.sin(h)).multiplyScalar(side === 'left' ? -1 : 1);
+      target.x = at.x; target.y = at.y; target.z = at.z;
+      target.w = smooth(t / 0.45) * smooth((seconds + 0.9 - t) / 0.45);
+      step.reach = target;
     }
+    const k = smooth((t - 0.75) / Math.max(0.3, seconds - 0.55));
+    glass.userData.level?.(from + (to - from) * k);
+    stream.visible = !!b?.visible && t > 0.75 && t < seconds + 0.2;
+    if (stream.visible) {
+      if (b.userData.spout) tip.copy(b.userData.spout); else tip.set(0, b.userData.mouth || 0.17, 0);
+      tip.applyQuaternion(b.quaternion).add(b.position);
+      glass.getWorldPosition(at); at.y += 0.02;
+      stream.position.copy(tip).add(at).multiplyScalar(0.5);
+      stream.scale.y = tip.distanceTo(at);
+      stream.quaternion.setFromUnitVectors(up, d.subVectors(tip, at).normalize());
+    }
+    if (t > seconds + 0.9) step.stop();
+    return done;
   };
-  return out;
+  step.reach = null;
+  step.stop = () => { done = true; step.reach = null; stream.removeFromParent(); };
+  return step;
 }
