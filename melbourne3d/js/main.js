@@ -520,7 +520,7 @@ async function initApp() {
     renderer.shadowMap.enabled = Q.shadows;
     lightingSystem.sunLight.castShadow = Q.shadows;
     cameraSystem.camera.far = Q.cameraFar; cameraSystem.camera.updateProjectionMatrix();
-    pixelRatio = Q.pixelRatio; renderer.setPixelRatio(pixelRatio);
+    pixelRatio = Q.pixelRatio; scaleDue = true;
     if (next === 'low') {
       renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
       colorGrade = { applyPreset: setFilmLook };
@@ -576,10 +576,14 @@ async function initApp() {
   const GOV_DOWN_FPS = 45, GOV_UP_FPS = 57;
   const govFrames = [];
   let govClock = 0, govWindowT = 0, goodWindows = 0, upNeed = 3, lastUpAt = -1e9, govLastFps = 0;
+  // Resizing the canvas wipes it. The governor runs after the frame is drawn, so a new scale waits for the next frame's draw:
+  // set on the spot, the screen showed one blank (black) frame at every step up or down.
+  let scaleDue = false;
+  const applyScale = () => { if (scaleDue) { scaleDue = false; renderer.setPixelRatio(pixelRatio); } };
   const median = (a) => { a.sort((x, y) => x - y); return a[a.length >> 1]; };
   const stepDown = () => {
     if (manualOnlyScale || notch >= govMax) {
-      if (pixelRatio > Q.minPixelRatio + 0.01) { pixelRatio = Math.max(Q.minPixelRatio, pixelRatio * 0.85); renderer.setPixelRatio(pixelRatio); return true; }
+      if (pixelRatio > Q.minPixelRatio + 0.01) { pixelRatio = Math.max(Q.minPixelRatio, pixelRatio * 0.85); scaleDue = true; return true; }
       return false;
     }
     if (notch < govSteps.length) {
@@ -588,11 +592,11 @@ async function initApp() {
       return true;
     }
     notch = govMax; // render scale, from the next window on
-    if (pixelRatio > Q.minPixelRatio + 0.01) { pixelRatio = Math.max(Q.minPixelRatio, pixelRatio * 0.85); renderer.setPixelRatio(pixelRatio); }
+    if (pixelRatio > Q.minPixelRatio + 0.01) { pixelRatio = Math.max(Q.minPixelRatio, pixelRatio * 0.85); scaleDue = true; }
     return true;
   };
   const stepUp = () => {
-    if (pixelRatio < Q.pixelRatio - 0.01) { pixelRatio = Math.min(Q.pixelRatio, pixelRatio * 1.1); renderer.setPixelRatio(pixelRatio); return true; }
+    if (pixelRatio < Q.pixelRatio - 0.01) { pixelRatio = Math.min(Q.pixelRatio, pixelRatio * 1.1); scaleDue = true; return true; }
     if (manualOnlyScale || notch === 0) return false;
     if (notch === govMax) notch = govSteps.length;
     else { notch--; govSteps[notch].up(); }
@@ -655,7 +659,7 @@ async function initApp() {
     govFrames.length = 0; govWindowT = 0; govLastFps = fps;
     if (fps < GOV_DOWN_FPS) {
       goodWindows = 0;
-      if (govClock - lastUpAt < 30) upNeed = Math.min(24, upNeed * 2);
+      if (govClock - lastUpAt < 30) upNeed = Math.min(150, upNeed * 4); // (a step up that didn't hold: 24 s, 96 s, then 5 min before trying again)
       stepDown();
     } else if (fps > GOV_UP_FPS) {
       if (++goodWindows >= upNeed) { goodWindows = 0; if (stepUp()) lastUpAt = govClock; }
@@ -2068,6 +2072,7 @@ async function initApp() {
       markInit('warmup');
     }
     const tRender0 = performance.now();
+    applyScale();
     renderPipeline.render();
     perfUpdateMs = tRender0 - tFrame0; perfRenderMs = performance.now() - tRender0;
     if (window.__perfHook) window.__perfHook(perfUpdateMs, perfRenderMs);
