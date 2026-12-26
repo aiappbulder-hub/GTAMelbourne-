@@ -62,7 +62,7 @@ function dress(scene, at) {
   return { root, tick(t, cam) { for (const m of steam) { const k = (t * 0.25 + m.userData.p) % 1; m.position.y = low + k * 1.6; m.scale.setScalar(0.6 + k); m.material.opacity = 0.18 * Math.sin(k * Math.PI); m.lookAt(cam.position); } } };
 }
 /** No toast, skip-mission button or speed box over the picture while sneaking and filming */
-const clean = (yes) => document.body.classList.toggle('r6-clean', yes);
+const clean = (yes, film = false) => { document.body.classList.toggle('r6-clean', yes); document.body.classList.toggle('r6-film', yes && film); };
 
 function makeWorld(ctx) {
   const { scene, controllerManager } = ctx;
@@ -79,7 +79,8 @@ function makeWorld(ctx) {
   mop.visible = sheet.visible = false;
   scene.add(mop, sheet);
   const lights = dress(scene, at);
-  const style = document.createElement('style'); style.textContent = 'body.r6-clean :is(#potato-hint, .gm-skipjob, .gp-speedo, .gp-prompt, .gp-horn) { display: none !important; }'; document.head.append(style);
+  const style = document.createElement('style'); style.textContent = 'body.r6-clean :is(#potato-hint, .gm-skipjob, #hud-cluster, .gp-speedo, .gp-prompt, .gp-horn) { display: none !important; }'
+    + ' body.r6-film :is(.hud, .gm-objective, .gm-money, .gm-pointer, .gp-weapon, #minimap-card, #touch-controls, .mu-touch) { visibility: hidden !important; }'; document.head.append(style);
   return { P, C, at, gy, mop, sheet, lights, sneak: createSneak({ ...ctx, pentridge: P }), car: null };
 }
 
@@ -125,12 +126,13 @@ const SCENES = {
       const W = world;
       q.me = { ...W.at(-14.5, -20), heading: 1.9 };
       movePlayer(ctx, q.me, q.me.heading);
-      hideMe(ctx, true);
+      ctx.gameplay?.equip?.('fists');
       W.mop.visible = true;
       ctx.cut(q.lines, () => { q.done = true; });
     },
     update(ctx, q, dt) {
       const W = world, cast = ctx.cast, o = q.me;
+      if (q.t > 0.4 && !q.hidden) { hideMe(ctx, true); q.hidden = true; }
       const sway = Math.sin(q.t * 2.6);
       const low = by(o, 0.42 + sway * 0.06, -0.05 + sway * 0.1, 0.92), head = by(o, 0.02, 0.14, 1.56);
       act(cast, ME, cast.playerModel, { ...o, heading: o.heading + sway * 0.05, reach: [head, { ...low, left: true }] }, 'idle');
@@ -143,11 +145,11 @@ const SCENES = {
       W.mop.children[0].quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
       W.mop.children[1].rotation.y = o.heading;
       // one guard strolls by behind him, torch swinging; one stands further off having a smoke
-      const walk = Math.min(1, q.t / 24), a = W.at(-10.5, -27), b = W.at(-11, -16);
+      const walk = Math.min(1, q.t / 22), a = W.at(-16.7, -24), b = W.at(-16.7, -16);
       const g = { x: a.x + (b.x - a.x) * walk, y: a.y, z: a.z + (b.z - a.z) * walk, heading: face(a, b) };
       act(cast, 'r6_walker', 'ara:sgt', { ...g, speed: walk < 1 ? 0.5 : 0, reach: [by(g, 0.45, 0.2 + Math.sin(q.t * 1.7) * 0.35, 1.1)] }, 'idle');
       giveProp('r6_walker', 'torch');
-      const s = { ...W.at(-7.6, -21.5), heading: -1.2 };
+      const s = { ...W.at(-16.4, -20.9), heading: 1.1 };
       const puff = Math.max(0, Math.sin(q.t * 1.5));
       act(cast, 'r6_smoker', 'ara:cons', { ...s, reach: [{ ...by(s, 0.22, -0.06, 1.0 + puff * 0.52), left: true }, by(s, 0.4, 0.22, 1.05)] }, 'look');
       giveProp('r6_smoker', 'torch'); giveProp('r6_smoker', 'cigarette', 'left');
@@ -237,16 +239,16 @@ const SCENES = {
       m.y = ctx.controllerManager.getGroundHeight(m.x, m.z, 'person');
       act(cast, ME, cast.playerModel, { ...m, speed, reach: mReach }, 'idle');
       act(cast, S, STORY_CAST.Snake, { ...s, fall, reach: sReach }, 'idle');
-      fill(cast, ME, 0.28); fill(cast, S, 0.32);
+      fill(cast, ME, 0.42); fill(cast, S, 0.36);
       if (ctx.cutting()) talk(ctx, q.lines, ctx.cutting().k, q.lt, (w) => (w === 'Snake' ? 'You' : 'Snake'));
     },
     camera(ctx, q, cut) {
       const W = world, s = q.snake, m = q.me;
       let e, l;
-      if (q.phase === 'in') { e = W.at(16.1, 11.6 - Math.min(0.6, q.pt * 0.2), 1.95); l = W.at(18.6, 14.8, 0.85); }
+      if (q.phase === 'in') { e = W.at(17, 12.3 - Math.min(0.5, q.pt * 0.2), 1.75); l = W.at(18.5, 14.7, 1.05); }
       else if (q.phase === 'talk' && cut?.k === 0) { e = by(s, 1.25, 0.45, 1.66); l = by(s, 0, 0, 1.45); }
       else if (q.phase === 'talk') { e = by(m, 1.15, -0.55, 1.7); l = by(m, 0, 0, 1.48); }
-      else { e = W.at(19, 10.4, 1.8); l = W.at(17.8, 13.8, 0.8); }
+      else { e = W.at(18.9, 11.7, 1.7); l = W.at(17.7, 14, 1.05); }
       return shoot(ctx, new THREE.Vector3(e.x, e.y, e.z), new THREE.Vector3(l.x, l.y, l.z));
     },
     stop(ctx) {
@@ -312,7 +314,7 @@ const SCENES = {
     camera(ctx, q, cut) {
       const W = world;
       let e, l;
-      if (q.phase === 'talk' && !(cut?.k > 0)) { e = W.at(43.55, 12.25, 1.38); l = W.at(44.1, 10.15, 1.02); } // Brayden and his belt
+      if (q.phase === 'talk' && !(cut?.k > 0)) { e = W.at(43.75, 11.6, 1.36); l = W.at(44.1, 10.15, 1.04); } // Brayden and his belt
       else if (q.phase === 'talk') { e = W.at(41.95, 8.75, 1.5); l = W.at(43.55, 9.3, 1.15); } // Little G out of the window
       else if (q.phase === 'in') { e = W.at(39.6, 3.6, 2.4); l = W.at(44.5, 10, 1); }
       else { e = W.at(41.8, 3.4, 2.6); l = W.at(44.5, Math.min(33, q.z), 0.9); }
@@ -344,7 +346,7 @@ function crew(ctx, q, z, waiting) {
   act(cast, B, STORY_CAST.Brayden, { ...bray, reach: waiting ? [ // the belt: from over his shoulder across to the buckle, and again
     { x: a.x - 0.34 + tug * 0.18, y: a.y + 0.78 - tug * 0.2, z: a.z + 0.42 },
     { x: a.x - 0.62, y: a.y + 1.02 + tug * 0.08, z: a.z + 0.24, left: true }] : null }, 'sit');
-  const lg = { x: a.x - 0.72, y: a.y + 0.62, z: a.z - 0.72, heading: -Math.PI / 2, hips: true, upright: 0.35 };
+  const lg = { x: a.x - 0.6, y: a.y + 0.68, z: a.z - 0.72, heading: -Math.PI / 2, hips: true, upright: 0.35 };
   fill(cast, B, 0.5); fill(cast, G, 0.4);
   giveProp(G, waiting ? 'vape' : null, 'left');
   act(cast, G, STORY_CAST['Little G'], { ...lg, reach: waiting ? [ // beckoning
@@ -363,7 +365,7 @@ export function breakout(name, lines = null) {
       ctx = c; on = true;
       world ||= makeWorld(c);
       world.lights.root.visible = true;
-      Object.assign(q, { t: 0, lt: 0, k: -1, done: false, leg: 0 });
+      Object.assign(q, { t: 0, lt: 0, k: -1, done: false, leg: 0, hidden: false });
       scene.start(ctx, q);
     },
     update(dt) {
@@ -371,7 +373,7 @@ export function breakout(name, lines = null) {
       const cut = ctx.cutting();
       q.t += dt; q.lt += dt;
       if (cut && cut.k !== q.k) { q.k = cut.k; q.lt = 0; }
-      clean(true); // (every step of this job is a scene or the sneak)
+      clean(true, name !== 'sneak' && name !== 'gate'); // (every step of this job is a scene or the sneak)
       world.lights.tick(q.t, ctx.cameraSystem.camera);
       const over = scene.update(ctx, q, dt) === true || (q.done && !cut);
       if (over) q.done = true;
