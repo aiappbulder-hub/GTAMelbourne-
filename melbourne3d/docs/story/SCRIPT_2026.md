@@ -31,6 +31,7 @@ Callum's share is under her floor, every dollar. Vince offers peace for the mone
 - Why break out now? Tess overheard her uncle paying Snake.
 - Why did nobody else get done? Callum never said a word.
 - How did Vince know who did it? His own security cameras. Tess never told him a thing.
+- Is Tess innocent? Yes, all the way through (owner's rule). She doesn't know the mates robbed anything, tells Brayden to shut up, tells Vince and Marsh nothing, and believes her uncle until she hears him paying Snake. Then she warns Little G straight away.
 - How did Marsh get to Little G? He tailed Brayden home from the pub. He ran Little G's name, and up came an old drug charge from Hosier Lane.
 - Why did Little G talk? Marsh had him on the old charge and he panicked. Nobody tipped him off about the trap. He finds out he saved Callum at the same moment Callum does.
 - How do they find out about the trap? Davo. He asked for the boat; years later one of Vince's men got drunk and told him who had been waiting on it.
