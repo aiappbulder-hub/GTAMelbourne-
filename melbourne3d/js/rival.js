@@ -110,6 +110,7 @@ export function createRival({ scene, controllerManager: cm, trafficSystem, gamep
   const history = [];
   function record() {
     const p = player().position, last = history[history.length - 1];
+    if (cm.water?.wet(p.x, p.z, p.y)) return; // (his route stays on dry land)
     if (!last) { if (!onFoot() || onRoad(p.x, p.z)) history.push({ x: p.x, y: p.y, z: p.z }); return; }
     const d = Math.hypot(p.x - last.x, p.z - last.z);
     if (d < 4) return;

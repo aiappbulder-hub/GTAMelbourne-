@@ -41,6 +41,24 @@ export function createSwim({ scene, controllerManager: cm, cameraSystem, getGame
     if (y > w + 2.5 && y < 3 && d === null && roadOver(ROADS, x, z)) return null;
     return w;
   }
+  /** The sand under a car (it follows the beach down instead of riding out over the bay at road level), or null */
+  const sand = (x, z, y) => (y < 0.5 ? beachAt(x, z) : null);
+  /** Under something that is already below road level, past the end of the sand: no floor at all (not the flat land's 0) */
+  const bed = (x, z, y) => { if (!(y < -2)) return null; const w = waterAt(x, z); return w === null ? null : w - 3; };
+  /** Is (x, z) water for something on the ground at height y (nobody walks or drives there: js/combat.js, js/pursuit.js)? */
+  function wet(x, z, y = 0) {
+    if (open(x, y, z) !== null) return true;
+    const b = y < WL + 1.5 ? beachAt(x, z) : null;
+    return b !== null && b < WL - 0.05;
+  }
+  /** The nearest dry spot to (x, z), a step back from the edge: { x, z } or null */
+  function bank(x, z) {
+    for (let r = 1; r < 320; r += r < 40 ? 1 : 4) for (let i = 0; i < 24; i++) {
+      const a = i * 0.2618, X = x + Math.cos(a) * r, Z = z + Math.sin(a) * r, y = cm.getGroundHeight(X, Z, 'person');
+      if (!wet(X, Z, y) && !wet(X + Math.cos(a) * 0.8, Z + Math.sin(a) * 0.8, y)) return { x: X + Math.cos(a) * 0.8, z: Z + Math.sin(a) * 0.8 };
+    }
+    return null;
+  }
   // the cameras stay above the water, not above the land's level, down on the river
   const under = groundHooks.under;
   groundHooks.under = (x, z, y) => {
@@ -311,7 +329,8 @@ export function createSwim({ scene, controllerManager: cm, cameraSystem, getGame
   // --- cars ------------------------------------------------------------------------------------------------------------------------
   function carStep(dt) {
     const c = car.position;
-    const w = cinematic() ? null : open(c.x, c.y, c.z);
+    let w = cinematic() ? null : open(c.x, c.y, c.z);
+    if (w === null && !cinematic() && c.y < WL + 0.3) { const b = beachAt(c.x, c.z); if (b !== null && b < WL - 0.15) w = WL; } // (off the sand, out of its depth)
     if (w === null) {
       if ((dryT -= dt) <= 0 && waterAt(c.x, c.z) === null) { dryT = 0.5; dry.push([c.x, c.z, car.heading]); if (dry.length > 9) dry.shift(); }
       return;
@@ -410,7 +429,7 @@ export function createSwim({ scene, controllerManager: cm, cameraSystem, getGame
     enter(w, 2);
     return true;
   }
-  return cm.water = { person: step, car: carStep, sinking, bail, bike, update, drop, open, deckAt, roomAt, landing, fx, plop,
+  return cm.water = { person: step, sand, bed, wet, bank, car: carStep, sinking, bail, bike, update, drop, open, deckAt, roomAt, landing, fx, plop,
     get swimming() { return on; }, get falling() { return !!falling; }, get active() { return on || !!falling || !!sunk || cm.activeMode === 'jetski'; }, get sunk() { return !!sunk; }, get exit() { return exit; },
     setRider(f) { other = f; } };
 }

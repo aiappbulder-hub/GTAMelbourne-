@@ -783,6 +783,8 @@ class ThirdPersonControllerManager {
     // whose footpaths are raised for people only, hence the mode; the freeways' decks and tunnels, js/freeways.js, which
     // are layered and need the height `y` of whoever asks: without it they leave it to the ground)
     if (this.extraGround) for (const f of this.extraGround) { const h = f(x, z, mode, y); if (h !== null) return h; }
+    const bed = y === undefined ? null : this.water?.bed(x, z, y); // (off the end of the bay's sand: js/swim.js)
+    if (bed !== null && bed !== undefined) return bed;
     // Inside Central Park (5th Ave to Central Park West, 59th St to 110th St)
     const cp = CENTRAL_PARK_BOUNDS;
     // (everything below sits on the terrain, js/terrain.js: `?flat` makes it 0 again)
@@ -1333,7 +1335,7 @@ class ThirdPersonControllerManager {
       // the terrain under each wheel: the body rides at its mean and pitches and rolls with the slope
       const th = (along, side) => {
         const wx = c.position.x + fx * along + lx * side, wz = c.position.z + fz * along + lz * side;
-        if (layer === null) return terrainHeight(wx, wz);
+        if (layer === null) return this.water?.sand(wx, wz, c.position.y) ?? terrainHeight(wx, wz);
         const h = this.layerHeight(wx, wz, c.position.y);
         return h === null ? layer : h;
       };

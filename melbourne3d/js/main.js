@@ -1839,6 +1839,9 @@ async function initApp() {
   window.__city.autoDrive = autoDrive; window.__city.mapSystem = mapSystem;
   const roadLine = (await import('./road-line.js')).createRoadLine({ scene, cm: controllerManager, mapSystem, autoDrive, missions: () => missionSystem });
   window.__city.roadLine = roadLine;
+  // the boards where a freeway turns back or closes short of the map's edge (js/freeway-ends.js)
+  const freewayEnds = freeways ? (await import('./freeway-ends.js')).createFreewayEnds({ scene, controllerManager }) : null;
+  window.__city.freewayEnds = freewayEnds;
 
   if (elFps) elFps.textContent = '60';
 
@@ -1957,6 +1960,7 @@ async function initApp() {
     if (streetDetails.update) streetDetails.update(cameraSystem.camera);
     knockdown.update(dt);
     roadLine.update(dt);
+    freewayEnds?.update(dt);
     lowShadows.update(dt, cameraSystem.camera);
     lowCull?.update(dt); // (after the shadows, which read the tram poles first)
     if (warmedUp) geometryFree?.update();

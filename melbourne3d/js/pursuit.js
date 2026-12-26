@@ -275,7 +275,14 @@ export function createPursuer({ scene, controllerManager, traffic = () => null, 
     place(dt);
     if (spinT <= 0) { v = 0; slideX = slideZ = 0; }
   }
+  // never out on to the water (js/swim.js): whatever it was doing, it pulls up at the edge
   function update(dt) {
+    const a = { x: pos.x, y: pos.y, z: pos.z };
+    drive(dt);
+    const w = controllerManager.water;
+    if (active && w && w.wet(pos.x, pos.z, pos.y) && !w.wet(a.x, a.z, a.y)) { pos = a; v = 0; slideX = slideZ = 0; place(0); }
+  }
+  function drive(dt) {
     if (!active) return;
     if (spinT > 0 && !parked && leaving === 0) { stepSpin(dt); return; }
     if (doom && !disabled) { disable(); return; }
