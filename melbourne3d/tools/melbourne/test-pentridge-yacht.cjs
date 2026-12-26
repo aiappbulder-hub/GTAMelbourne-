@@ -67,7 +67,7 @@ const check = (ok, name, extra = '') => { if (!ok) failed++; console.log(`${ok ?
     const found = {}, m = new (W.c.scene.matrixWorld.constructor)();
     W.c.scene.updateMatrixWorld();
     W.c.scene.traverse((o) => {
-      if (!o.isInstancedMesh || o.name.startsWith('Pentridge')) return;
+      if (!o.isInstancedMesh || o.name.startsWith('Pentridge') || o.name === 'LowShadows') return; // (the player's and passers-by's blob shadows)
       for (let p = o; p; p = p.parent) if (!p.visible) return;
       for (let i = 0; i < o.count; i++) {
         o.getMatrixAt(i, m); m.premultiply(o.matrixWorld);
@@ -109,7 +109,9 @@ const check = (ok, name, extra = '') => { if (!ok) failed++; console.log(`${ok ?
       await page.screenshot({ path: `${shots}/${name}.png`, timeout: 180000 });
     };
     await run(() => { document.getElementById('btn-toggle-hud').click(); W.c.pentridge.setGate('main', false, true); W.c.pentridge.setGate('east', true, true); });
-    await shot('gatehouse', [-66, 3, -4244, -78, 5, -4274], [-70, -4263]);
+    await run(() => { document.querySelector('[data-time="midday"]').click(); });
+    await shot('gatehouse', [-78, 3.2, -4247, -78, 5, -4274], [-90, -4262]);
+    await run(() => { document.querySelector('[data-time="golden"]').click(); });
     await shot('yard', [-84, 1.8, -4327, -65, 1.5, -4305], [-85, -4329]);
     await shot('aerial', [-20, 55, -4236, -70, 0, -4308], [-78, -4261]);
     await shot('laundry', [-66, 2.6, -4301, -54, 1.5, -4295], [-66, -4300]);
