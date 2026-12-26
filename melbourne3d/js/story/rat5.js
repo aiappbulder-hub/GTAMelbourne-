@@ -46,11 +46,11 @@ function vince() {
   let step = null;
   const desk = [{ key: 'desk', kind: 'screens', at: [0, 0, 0] }, { key: 'glass', kind: 'glass', at: [0.42, 0.91, 0.17] }];
   return [
-    { at: VINCE_AT, turn: 180, seconds: 3.4, cam: { from: [1.75, 1.75, -0.5], look: [0, 1.2, 0.4], to: [1.5, 1.65, -0.35] }, props: desk,
+    { at: VINCE_AT, turn: 180, seconds: 3.4, cam: { from: [1.95, 1.75, 0.55], look: [0, 1.22, 0.3], to: [1.7, 1.68, 0.45] }, props: desk,
       enter: (api) => { room('casino'); step = null; },
       people: [{ who: 'Vince', at: [0.28, 0.66], face: 180, hold: 'bottle', glow: 0x4a6a8c, reach: (t, api) => at(api, 0.45, 1.13, 0.3, Math.min(1, t * 2)) }],
       update: (t, api, dt) => { if (t > 0.5) (step ||= pour('cut_Vince', 'bottle', api.prop('glass'), 2.6))(dt); } },
-    { at: VINCE_AT, turn: 180, seconds: 3.6, cam: { from: [1.15, 1.62, -0.2], look: [-0.02, 1.47, 0.36], to: [0.92, 1.58, -0.12], fov: 46 }, props: desk,
+    { at: VINCE_AT, turn: 180, seconds: 3.6, cam: { from: [1.35, 1.66, 0.3], look: [-0.1, 1.42, 0.2], to: [1.1, 1.62, 0.24], fov: 46 }, props: desk,
       enter: (api) => api.prop('glass').userData.level(0.85),
       people: [{ who: 'Vince', glow: 0x5a7ea8, path: [[0.05, 0.55]], speed: 0.6, face: 180, bow: 0.25,
         reach: (t, api) => at(api, -0.02, 1.32, -0.06 + 0.05 * Math.max(0, Math.sin(t * 7)), Math.min(1, t)) }],
@@ -93,10 +93,10 @@ function walkHome() {
   const at0 = () => ({ x: d().x, z: d().z });
   const weave = [[-4, 1.7], [-3, 2.5], [-2, 1.5], [-1, 2.4], [0, 1.8], [1.2, 2.3]];
   return [
-    { get at() { return at0(); }, get turn() { return d().turn; }, time: 'night', seconds: 4.5, cam: { from: [2.6, 1.7, 2.1], look: [-3.2, 1.0, 2.6], lookTo: [-1.6, 1.0, 2.6] },
+    { get at() { return at0(); }, get turn() { return d().turn; }, time: 'night', seconds: 4.5, cam: { from: [1.0, 1.55, 2.4], look: [-3.6, 1.0, 2.9], lookTo: [-2.4, 1.0, 2.7] },
       props: [{ key: 'car', kind: 'darkcar', at: [-11, 0, 4.9] }], update: car(-10), enter: () => room(null),
       people: [{ who: 'Brayden', at: [-5, 1.9], path: weave, speed: 0.75 }] },
-    { get at() { return at0(); }, get turn() { return d().turn; }, time: 'night', seconds: 4, cam: { from: [-5.4, 2.2, 6.2], look: [0, 1.0, 2.6], to: [-4.6, 2.0, 6] },
+    { get at() { return at0(); }, get turn() { return d().turn; }, time: 'night', seconds: 4, cam: { from: [-3.0, 1.75, 6.3], look: [-1.8, 0.9, 2.4], to: [-2.6, 1.7, 6] },
       props: [{ key: 'car', kind: 'darkcar', at: [-6.5, 0, 4.9] }], update: car(-6.6),
       people: [{ who: 'Brayden', at: [-1.6, 1.8], path: [[-0.6, 2.2]], speed: 0.8, do: [[1.6, { face: -90, anim: 'wave' }]] }] }
   ];

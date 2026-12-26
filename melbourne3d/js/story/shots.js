@@ -149,7 +149,8 @@ export function createShots({ scene, cast, cameraSystem, controllerManager, voic
     const s = run.def.shots[run.k];
     run.t += dt;
     const time = s.time || run.def.time;
-    if (time && window.__city?.timeId?.() !== time) window.__city?.selectTime?.(time);
+    // (and once more shortly after: a room just left puts back the light it found, under the same name)
+    if (time && (window.__city?.timeId?.() !== time || (run.relit !== run.k && run.t > 0.4))) { window.__city?.selectTime?.(time); if (run.t > 0.4) run.relit = run.k; }
     for (const q of peds() || []) if (q.placed && !q.dead && Math.hypot(q.x - run.origin.x, q.z - run.origin.z) < 14) q.placed = false;
     // the lines, one after another
     const lines = s.lines || [];
