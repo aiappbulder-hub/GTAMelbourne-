@@ -1467,6 +1467,7 @@ async function initApp() {
     soundHead.textContent = 'Sounds (the radio is separate)';
     optRows.push(
       optBtn('police', 'Police', 'Crimes give a wanted level and police come', 'No wanted level, no police cars, sirens or barks'),
+      optBtn('roadLine', 'Road line', 'A racing line on the road to the waypoint', 'Off: the route is on the map only'),
       soundHead,
       optBtn('engine', 'Sound: Engine', 'Your own vehicle', 'Your own vehicle is silent'),
       optBtn('ambience', 'Sound: City ambience', 'Wind, other traffic, crossing ticks, bikes', 'Off: no wind, traffic drone or ticks'),
@@ -1849,6 +1850,8 @@ async function initApp() {
   // the GPS may take the freeways (js/freeway-gps.js) for a car on a long trip, or one already up on them
   if (freeways) mapSystem.playerDeck = { y: () => controllerManager.getActiveEntity().position.y, layer: (x, z, y) => (controllerManager.activeMode !== 'person' ? freeways.layerKind(x, z, y) : null) };
   window.__city.autoDrive = autoDrive; window.__city.mapSystem = mapSystem;
+  const roadLine = (await import('./road-line.js')).createRoadLine({ scene, cm: controllerManager, mapSystem, autoDrive, missions: () => missionSystem });
+  window.__city.roadLine = roadLine;
 
   if (elFps) elFps.textContent = '60';
 
@@ -1966,6 +1969,7 @@ async function initApp() {
     if (cityBlocks.updateLights) cityBlocks.updateLights(cameraSystem.camera);
     if (streetDetails.update) streetDetails.update(cameraSystem.camera);
     knockdown.update(dt);
+    roadLine.update(dt);
     lowShadows.update(dt, cameraSystem.camera);
     lowCull?.update(dt); // (after the shadows, which read the tram poles first)
     if (warmedUp) geometryFree?.update();

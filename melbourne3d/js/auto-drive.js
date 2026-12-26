@@ -643,6 +643,6 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
   document.addEventListener('click', (e) => { if (e.target.closest?.('.gm-pointer')) { e.stopPropagation(); if (!on) start(); } }, true);
   window.addEventListener('keydown', (e) => { if (e.code === 'Escape' && on) stop('You have the wheel.'); });
 
-  return { start, stop, skip, preUpdate, postUpdate, applyCamera, get on() { return on; }, get fast() { return on && fast; }, get shot() { return shot?.name || null; }, get left() { return path ? (path.length - at) * STEP : 0; },
+  return { start, stop, skip, preUpdate, postUpdate, applyCamera, get on() { return on; }, get fast() { return on && fast; }, get shot() { return shot?.name || null; }, get path() { return on ? path : null; }, get at() { return at; }, get left() { return path ? (path.length - at) * STEP : 0; },
     debug: () => ({ at, off, offWant, stuck, waitT, want: path?.[at]?.v, n: path?.length, why: lim, path, get bad() { return path?.filter((p) => offRoad(p.x, p.z, 1.1)).length; } }), setShot(n) { const i = ORDER.indexOf(n); if (i >= 0) { next = i; shot = null; } } };
 }
