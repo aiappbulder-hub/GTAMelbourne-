@@ -1,0 +1,120 @@
+// tools/melbourne/test-rat3.cjs: parts 3 (The Tip), 4 (The Casino) and 5 (The Yacht) of the new story (?rat), each from start to
+// passed by teleporting: no page errors, people on clear ground, everyone in a filmed shot seen in the picture, two or three
+// pictures a shot. Serve the repo root: python3 -m http.server 8765. PORT=, OUT=/dir, PART=3|4|5 (one part).
+const { chromium } = require('playwright');
+const fs = require('fs');
+const OUT = process.env.OUT || '/tmp', PART = +process.env.PART || 0;
+const URL_ = `http://localhost:${process.env.PORT || 8765}/melbourne3d/index.html?rat&webgl&quality=low&nogovern&nointro&nofilm&nopolice`;
+const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
+(async () => {
+  const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
+  const ctx = await b.newContext({ viewport: { width: 640, height: 360 } });
+  await ctx.addInitScript(() => Object.defineProperty(window, 'speechSynthesis', { value: undefined }));
+  const p = await ctx.newPage();
+  const errs = [], warn = [];
+  p.on('pageerror', (e) => errs.push(e.message.slice(0, 300)));
+  p.on('console', (m) => { if (/no such place|could not load|\[stage\]/.test(m.text())) warn.push(m.text().slice(0, 160)); });
+  const ok = (c, w) => { log(c ? 'PASS' : 'FAIL', w); if (!c) process.exitCode = 1; };
+  await p.goto(URL_, { timeout: 200000 });
+  await p.waitForFunction(() => window.__city && __city.missions && __city.gameplay && __city.cast?.ready && document.getElementById('loading-overlay')?.classList.contains('hidden') !== false, null, { timeout: 420000, polling: 500 });
+  log('loaded');
+  const snap = (dir, n) => p.screenshot({ path: `${OUT}/part${dir}/${n}.jpg`, type: 'jpeg', quality: 70, timeout: 90000 }).catch((e) => log('no shot', n, e.message.slice(0, 80)));
+  const state = () => p.evaluate(() => {
+    const m = __city.missions, S = __city.shots, s = m.step, d = m.debug();
+    return { name: d.mission, step: d.step, blackout: d.blackout, inCut: m.inCut, shots: S?.active ? { k: S.shot, at: S.at, sec: S.seconds, n: S.count } : null,
+      s: s && { text: s.text, car: !!s.car, foot: !!s.foot, at: !!s.at, r: s.r, wait: s.wait, enter: !!s.enter, leave: !!s.leave, inside: !!s.inside, evade: !!s.evade, shots: !!s.shots }, goal: d.goal };
+  });
+  // everyone drawn outdoors near the camera stands clear of walls and cars; who of the shot's people is in the picture
+  const look = () => p.evaluate(() => {
+    const S = __city.missions.staging, cam = __city.cameraSystem.camera, bad = [], seen = [], V = cam.position.constructor;
+    for (const n of __city.shots.people) {
+      const a = __city.cast.actor(n === 'You' ? 'player' : `cut_${n}`);
+      if (!a?.group.visible) continue;
+      const q = a.group.position, h = new V(q.x, q.y + 1.3, q.z).project(cam);
+      if (h.z < 1 && Math.abs(h.x) < 1 && Math.abs(h.y) < 1) seen.push(n);
+      if (q.y < 1000 && !/Brayden|Marsh|man/.test(n) && !S.around(q.x, q.z, 3).clear(q.x, q.z, 0.1)) bad.push(`${n} at ${q.x.toFixed(1)},${q.z.toFixed(1)}`);
+    }
+    return { bad, seen, people: __city.shots.people };
+  });
+  const go = (x, z, mode) => p.evaluate(([x, z, mode]) => {
+    const c = __city.controllerManager;
+    if (mode === 'person') { if (c.activeMode !== 'person') { __city.gameplay.leaveCarNow(); __city.selectMode('person'); } __city.teleportTo(x, z, 0); }
+    else if (mode === 'car') { if (c.activeMode !== 'car') return __city.gameplay.boardCar('territorial', x, z, 0); __city.teleportTo(x, z, 0); }
+  }, [x, z, mode]);
+
+  async function play(part) {
+    const id = `R${part}`;
+    fs.mkdirSync(`${OUT}/part${part}`, { recursive: true });
+    const i = await p.evaluate((id) => __city.missions.missions.findIndex((m) => m.id === id), id);
+    ok(i >= 0, `${id} is in the list`);
+    const money = await p.evaluate(() => __city.missions.money);
+    await p.evaluate((i) => __city.missions.startNow(i), i);
+    const t0 = Date.now(), bad = new Set(), inShot = {}, listed = {}, done = new Set(), failed = [];
+    let last = -2, n = 0;
+    while (Date.now() - t0 < 900000) {
+      const d = await state();
+      if (d.name === null) break;
+      if (d.blackout) { await p.waitForTimeout(700); continue; }
+      if (d.inCut) { // Little G's drive on the West Gate
+        await p.waitForTimeout(3000);
+        if (!done.has('cut')) { done.add('cut'); await snap(part, `${id}-s${d.step}-film`); }
+        await p.evaluate(() => __city.missions.skipCut());
+        await p.waitForTimeout(500);
+        continue;
+      }
+      if (d.step < 0 || !d.s) { await p.waitForTimeout(500); continue; }
+      if (d.step !== last) { last = d.step; n = 0; log(`  ${id} step ${d.step}: ${d.s.text}`); }
+      if (d.shots) {
+        if (d.shots.k >= 0) {
+          const marks = [0.8, d.shots.sec * 0.55, d.shots.sec - 0.4];
+          for (let j = 0; j < 3; j++) {
+            const key = `${d.step}-${d.shots.k}-${j}`;
+            if (done.has(key) || d.shots.at < marks[j] || (j < 2 && d.shots.at >= marks[j + 1])) continue;
+            done.add(key);
+            const l = await look();
+            for (const x of l.bad) bad.add(`step ${d.step} shot ${d.shots.k}: ${x}`);
+            const sk = `${d.step}-${d.shots.k}`;
+            listed[sk] = l.people; (inShot[sk] ||= new Set()); l.seen.forEach((q) => inShot[sk].add(q));
+            await snap(part, `${id}-s${d.step}-${d.shots.k}${'abc'[j]}`);
+          }
+        }
+        await p.waitForTimeout(250);
+        continue;
+      }
+      if (d.s.enter) { await p.evaluate(() => __city.casino.enter()); await p.waitForTimeout(1500); continue; }
+      if (d.s.leave) { await snap(part, `${id}-s${d.step}`); await p.evaluate(() => __city.casino.leave()); await p.waitForTimeout(1500); continue; }
+      if (d.s.evade) {
+        await p.waitForTimeout(2500);
+        if (!done.has('chase')) { done.add('chase'); await snap(part, `${id}-s${d.step}-chase`); }
+        const q = await p.evaluate(() => __city.missions.debug().tail);
+        if (q && q.dist < 300) { const me = await p.evaluate(() => ({ ...__city.controllerManager.getActiveEntity().position })); await go(me.x + (me.x < -1800 ? 450 : -450), me.z, 'car'); }
+        continue;
+      }
+      if (d.s.at && d.goal) {
+        const g = d.goal, me = await p.evaluate(() => ({ ...__city.controllerManager.getActiveEntity().position, mode: __city.controllerManager.activeMode }));
+        const mode = d.s.car ? 'car' : d.s.foot ? 'person' : me.mode;
+        if (d.s.inside) { await p.evaluate(([x, y, z]) => __city.controllerManager.placePerson(x, y, z, 0), [g.x, g.y - 0.2, g.z]); await p.waitForTimeout(1500); }
+        else {
+          if (Math.hypot(me.x - g.x, me.z - g.z) > 2 || me.mode !== mode) await go(g.x, g.z, mode);
+          await p.waitForTimeout(1500);
+        }
+        if (n++ === 1) await snap(part, `${id}-s${d.step}`);
+        if (n > 40) { failed.push(`step ${d.step} stuck at ${JSON.stringify([g, me])}`); break; }
+        continue;
+      }
+      if (d.s.car) { await p.evaluate(() => __city.selectMode('car')); await p.waitForTimeout(800); continue; }
+      await p.waitForTimeout(500);
+    }
+    const end = await state();
+    ok(end.name === null && !failed.length, `${id} played to the end ${failed} ${end.name ? JSON.stringify(end) : ''}`);
+    const paid = await p.evaluate(() => __city.missions.money) - money;
+    ok(paid > 0, `${id} passed and paid $${paid}`);
+    ok(!bad.size, `${id} everyone on clear ground ${[...bad].slice(0, 12).join('; ')}`);
+    const unseen = Object.entries(listed).flatMap(([k, who]) => who.filter((w) => !inShot[k].has(w)).map((w) => `${k}:${w}`));
+    ok(!unseen.length, `${id} everyone in a shot is in its picture ${unseen.join(' ')}`);
+  }
+  for (const part of PART ? [PART] : [3, 4, 5]) await play(part);
+  ok(!errs.length, `no page errors ${errs.slice(0, 6).join(' | ')}`);
+  if (warn.length) log('warnings', warn.slice(0, 6).join(' | '));
+  await b.close();
+})();
