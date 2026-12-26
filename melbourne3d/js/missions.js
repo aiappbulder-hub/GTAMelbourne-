@@ -1267,8 +1267,12 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     const i = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code);
     if (i >= 0 && i < choiceOpen.def.options.length) { e.preventDefault(); e.stopPropagation(); choiceOpen.pick(i); }
   }, true);
+  // a step's `run` (js/story/breakout.js): what it may use
+  const runCtx = () => ({ scene, controllerManager, cameraSystem, cast, voices, gameplay, sub, cutting: () => cut,
+    cut: (lines, done) => showCut(lines, done, { own: true }) });
   // everything a job set out in the world, put away (on a pass, a fail or a restart)
   function cleanup() {
+    mission?.def.steps[mission.si]?.run?.stop();
     casino?.setAlarm(false);
     if (skyWas !== null) { window.__city?.weather?.set(skyWas, { persist: false }); skyWas = null; }
     if (cut) { // a conversation still playing (the job was left from the Jobs list)
@@ -1446,7 +1450,8 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     cut = { lines, k: 0, done, giver: null, scene: !opts && !!mission?.def?.scene, step: !!opts, who: opts?.who ?? mission?.def?.giver, spots: {} };
     cut.film = cut.scene && mission.def.scene === 'westgate';
     const def = mission?.def;
-    if (opts?.frame && cast) { // (a set shot: the player stands on the west of them, the camera north of both, looking south)
+    if (opts?.own) { cut.own = true; } // (the step's own `run` places the people and films it)
+    else if (opts?.frame && cast) { // (a set shot: the player stands on the west of them, the camera north of both, looking south)
       const q = spotOf(opts.at), gy = (x, z) => controllerManager.getGroundHeight(x, z, 'person');
       cut.giver = { x: q.x, y: gy(q.x, q.z), z: q.z };
       cut.frame = true;
@@ -1512,6 +1517,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
   // The camera for the line being spoken (called after the follow camera each frame; see main.js)
   const _eye = new THREE.Vector3(), _look = new THREE.Vector3();
   function applyCamera(dt) {
+    { const run = mission?.def.steps[mission.si]?.run; if (run && !mission.blackout && run.camera(cut)) { if (cut) controllerManager.resetInput(); return true; } }
     if (cut && cut.scene && cut.film && cameraSystem) { // (Little G's drive)
       controllerManager.resetInput();
       const [who, text] = cut.lines[cut.k];
@@ -1759,8 +1765,10 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
   function nextStep(arrived = false) {
     const m = mission;
     if (arrived === true) m.si--;
+    const prev = m.def.steps[m.si]?.run;
     m.si++;
     while (m.si < m.def.steps.length && !flagsMatch(m.def.steps[m.si].when)) m.si++; // a branch not taken
+    prev?.stop(!!m.def.steps[m.si]?.run);
     if (m.si >= m.def.steps.length) return pass();
     const s = m.def.steps[m.si];
     if (s.jump && arrived !== true) { elObjective.textContent = ''; goalMarker.visible = false; return goTo(m, s.jump, s.jump.card, () => nextStep(true)); }
@@ -1857,6 +1865,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     }
     // a conversation part-way through the job: played like the opening cut scene, then on to the next step
     if (s.talk) showCut(s.talk.lines, () => { if (mission === m) nextStep(); }, s.talk);
+    if (s.run) s.run.start(runCtx());
   }
   // a black card between chapters (2004, 2026) with the Ferryman's voice over it; no job starts under it
   const phone = createPhone({ audio: () => window.__city?.audio, controllerManager, cast, voices });
@@ -2080,7 +2089,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     // the job's giver (Vince or Kaz) waits at the next job's marker and talks through its cut scene
     if (cast) {
       const def = mission ? mission.def : onStory() ? MISSIONS[cur()] : null;
-      const inScene = !!(def && def.scene && def.scene !== 'westgate'), filming = !!cut?.film;
+      const inScene = !!(def && def.scene && def.scene !== 'westgate'), filming = !!cut?.film || !!cut?.own;
       if (def && !mission) preloadCast(def, cur());
       if (stkilda) {
         // the café: Kaz and Mick at their table before the job (and when you bring the watches back), all three in it
@@ -2190,6 +2199,8 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
       return;
     }
     if (mission.blackout) return;
+    { const run = mission.si >= 0 ? mission.def.steps[mission.si]?.run : null;
+      if (run) { if (!cut) showActors([]); if (run.update(dt)) nextStep(); return; } }
     controllerManager.missionBoost = isPlainDrive() ? 1.3 : 1;
     if (cut || mission.si < 0) { if (!cut || cut.step) showActors([]); return; }
     const m = mission, s = m.def.steps[m.si];
@@ -2564,7 +2575,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     /** The name of the job under way (or null) */
     get jobName() { return mission ? mission.def.name : null; },
     /** No shooting, aiming, talking to people or getting into cars: a cut scene, a choice or a black card is up */
-    get busy() { return !!cut || !!choiceOpen || cardUp || !!(mission && mission.blackout); },
+    get busy() { return !!cut || !!choiceOpen || cardUp || !!(mission && (mission.blackout || mission.def.steps[mission.si]?.run)); },
     /** Start a job now, wherever the player is (the Jobs list) */
     startNow(i) {
       if (mission) fail('You walked off the job.', false);
