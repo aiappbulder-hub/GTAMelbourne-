@@ -1,7 +1,7 @@
 // js/story/rat4.js: "The Casino", part 4 of the main story (docs/story/SCRIPT_2026.md). The old B5 heist built from B5's own
 // steps (the casino, the table, the cage, the alarm, the police), with Davo, Little G and Brayden in place of Ruby.
 import * as THREE from 'three/webgpu';
-import { handToMouth } from './stage.js';
+import { handToMouth, clearSpot } from './stage.js';
 import { makeProp } from './props.js';
 
 export const PLACES = {
@@ -17,7 +17,7 @@ const MEET = {
   shots: [
     { seconds: 3.5, cam: { from: [-2.4, 1.7, 3.8], look: [0, 1.15, 0], to: [-1.4, 1.65, 3.6] },
       people: meet(), lines: [] },
-    { seconds: 6.5, cam: { from: [1.1, 1.65, 2.9], look: [0, 1.15, 0.1], to: [0.8, 1.5, 2.4], lookTo: [0, 0.9, 0.2], close: true },
+    { seconds: 6.5, cam: { from: [1.0, 1.65, 3.0], look: [0.3, 1.1, -0.2], to: [0.7, 1.5, 2.7], lookTo: [0.2, 0.95, -0.2] },
       props: [{ key: 'list', kind: 'list', at: [0.05, -5, 0.5] }],
       people: meet(true), lines: [['Brayden', `I've got a list of what could go wrong. It's just the word "me".`]],
       update: (t, api) => { // it slips out of his fingers and see-saws down
@@ -79,8 +79,10 @@ function notes() {
     return { x: d.x + Math.cos(d.h) * 0.3 * s + Math.sin(d.h) * 0.2, y: d.y + 0.9 + k * 1.15, z: d.z - Math.sin(d.h) * 0.3 * s + Math.cos(d.h) * 0.2, w: k, left };
   };
   const grab = (t, api) => { const d = api.person('Davo'), k = Math.abs(Math.sin(t * 3)); return { x: d.x + Math.sin(d.h) * 0.45, y: d.y + 0.35 + 0.4 * (1 - k), z: d.z + Math.cos(d.h) * 0.45, w: 1, left: false }; };
+  // beside the car he has just got out of, the camera on the far side of him from it
+  const car = window.__city.controllerManager.entities.car.position, spot = clearSpot(car.x, car.z, 3.2);
   return {
-    at: { place: 'R4_CLEAR' }, end: clear,
+    at: spot, turn: Math.atan2(spot.x - car.x, spot.z - car.z) * 180 / Math.PI, end: clear,
     shots: [
       { seconds: 4.5, cam: { from: [-0.9, 1.5, 4.0], look: [0.2, 1.35, 0], to: [-0.8, 1.4, 3.5] }, enter: make, update: fly,
         people: [{ who: 'Davo', at: [0, 0], face: 0, reach: [throwUp(false), throwUp(true)].reduce((a, b) => (t, api) => [a(t, api), b(t, api)].filter(Boolean)) },
@@ -115,7 +117,7 @@ export const JOBS = [{
         { ...car, text: 'A police car is coming down Southbank. Get a car, any car (F by one).', lines: [] },
         { ...evade, retry: { at: 'R4_PARK', car: 'territorial' }, lines: [[1.5, 'Little G', 'Left, bro! Left! Your other fucking left!']] },
         { text: 'Pull up on Clarendon Street.', at: { place: 'R4_CLEAR' }, r: 14, car: true },
-        { text: 'Two hundred grand each.', shots: notes() },
+        { text: 'Two hundred grand each.', shots: notes },
         { text: 'Get back in and take Davo home.', at: { place: 'CLAR_WHITE' }, r: 14, car: true, passenger: 'Davo',
           lines: [[1, 'You', 'Nobody spends it. Nobody says a word.'], [4, 'Brayden', 'Yep. Not a word. Who would I even tell?']] }
       ]

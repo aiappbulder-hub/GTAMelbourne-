@@ -25,7 +25,7 @@ import { makeProp, giveProp, dropProps } from './props.js';
 import { dress } from './uniform.js';
 
 const CSS = `
-body.cutscene .gp-name, body.cutscene .gm-sub { display: none !important; }
+body.cutscene .gp-name, body.cutscene .gm-sub, body.cutscene #potato-hint, body.gm-titling #potato-hint, body.gm-titling .gp-name { display: none !important; }
 body.cutscene .gm-cut.shot-line { background: rgba(10,10,14,.86); border: 1px solid rgba(255,255,255,.16); border-radius: 12px; box-sizing: border-box; height: auto; line-height: 1.35; }`;
 // a soft fill on whoever is in a scene: their own colours glow a little (no light added: it costs nothing on Low)
 const FILL = 0.2;
