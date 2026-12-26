@@ -279,6 +279,7 @@ export function createFreeways({ scene }) {
   });
   let triangles = 0;
   const signs = createSigns();
+  const posts = []; // lamp poles and small signs' posts, which fall when hit (buildPosts below)
   // another way's open deck or carriageway at (x, z) with its top between y0 and y1 (a lamp pole or pier of one way
   // must not stand through the deck of a way beside, over or under it: merges, diverges and the interchanges' crossings)
   const deckBetween = (x, z, y0, y1, wi, pad = 0.6) => {
@@ -533,11 +534,8 @@ export function createFreeways({ scene }) {
       const lamp = w.lamps.get(i);
       if (lamp) {
         const { side, px, pz, hx, hz } = lamp;
-        L.noLamp = true;
-        L.box(px, a.y + BARRIER_H, pz, a.ux, a.uz, 0.12, 0.12, a.y + 11, C.pole);
-        L.box((px + hx) / 2, a.y + 10.85, (pz + hz) / 2, -a.nz * side, a.nx * side, 1.15, 0.08, a.y + 11, C.pole);
-        L.noLamp = false;
-        G.box(hx, a.y + 10.65, hz, a.ux, a.uz, 0.45, 0.22, a.y + 10.85, C.lamp);
+        // (an instance, so a car can bring it down: js/knockdown.js; the arm reaches over the road)
+        posts.push({ kind: 'lamp', x: px, z: pz, y: a.y, base: a.y + BARRIER_H, turn: Math.atan2(a.nz * side, -a.nx * side), r: 0.75 }); // (reached by a car scraping the barrier it stands on)
       }
     }
   }
@@ -548,7 +546,7 @@ export function createFreeways({ scene }) {
       buffer: (i) => { const j = Math.min(i, n - 1), a = S[j], b = S[j + 1], B = cellOf((a.x + b.x) / 2, (a.z + b.z) / 2).glow; B.ctx = { a, b, ux: (b.x - a.x) / segL(j), uz: (b.z - a.z) / segL(j), L: segL(j), nl: w.nl, da: (w.phase || 0) + w.cum[j], ldA: 600, ldB: 600, lampA: 0, lampB: 0 }; return B; },
       open: (i, sd) => surfaceAt(S[i].x + S[i].nx * sd * (S[i].hw + 0.6), S[i].z + S[i].nz * sd * (S[i].hw + 0.6), S[i].y, w.wi) === null });
   }
-  rampSigns({ ways, surfaceAt, terrainHeight, signs, cellOf, colliders, deckBetween });
+  rampSigns({ ways, surfaceAt, terrainHeight, signs, cellOf, colliders, deckBetween, posts });
   for (const c of cells.values()) c.lit.ctx = c.glow.ctx = null;
 
   // A way's end that meets another way at an angle (a ramp leaving or joining, a split): a half-disc of deck beyond the
@@ -683,8 +681,37 @@ export function createFreeways({ scene }) {
     group.add(m);
     triangles += signPos.length / 9;
   }
-  { const m = signs.mesh(); m.receiveShadow = true; group.add(m); triangles += signs.triangles; }
+  { const m = signs.mesh(); m.receiveShadow = true; group.add(m); triangles += signs.triangles; buildPosts(m); }
   scene.add(group);
+
+  // --- The things that fall: one instanced shape for the lamp poles (and one for their glowing heads) and one for the sign
+  // posts, per POSTS m square, so they cull with distance like the rest --------------------------------------------------
+  function buildPosts(signMesh) {
+    const POSTS = 600, H = 11 - BARRIER_H, shape = (lit, fn) => { const B = new Buf(); fn(B); return B.geometry(lit); };
+    const shapes = {
+      lamp: [shape(true, (B) => { B.box(0, 0, 0, 0, 1, 0.12, 0.12, H, C.pole); B.box(1.1, H - 0.15, 0, 1, 0, 1.15, 0.08, H, C.pole); }), litMat],
+      head: [shape(false, (B) => B.box(2.2, H - 0.35, 0, 0, 1, 0.45, 0.22, H - 0.15, C.lamp)), glowMat],
+      post: [shape(true, (B) => B.box(0, 0, 0, 0, 1, 0.5, 0.5, 1, C.pole)), litMat]
+    };
+    const cells = new Map();
+    for (const p of posts) {
+      const k = `${Math.floor(p.x / POSTS)},${Math.floor(p.z / POSTS)}`;
+      for (const kind of p.kind === 'lamp' ? ['lamp', 'head'] : ['post']) (cells.get(k + kind) || cells.set(k + kind, { kind, list: [] }).get(k + kind)).list.push(p);
+      if (p.board) p.board.mesh = signMesh;
+    }
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), at = new THREE.Vector3(), size = new THREE.Vector3();
+    for (const { kind, list } of cells.values()) {
+      const [geo, mat] = shapes[kind], m = new THREE.InstancedMesh(geo, mat, list.length);
+      m.name = 'FreewayPosts'; m.castShadow = false; m.receiveShadow = kind !== 'head';
+      list.forEach((p, i) => {
+        m.setMatrixAt(i, m4.compose(at.set(p.x, p.base, p.z), q.setFromAxisAngle(UP, p.turn), p.h ? size.set(p.w, p.h, p.w) : size.set(1, 1, 1)));
+        (p.pieces || (p.pieces = [])).push({ mesh: m, i, glow: kind === 'head' });
+      });
+      m.computeBoundingSphere();
+      group.add(m);
+      triangles += (geo.attributes.position.count / 3) * list.length;
+    }
+  }
 
   // --- Ambient traffic lanes along the long chains -----------------------------------------------------------------------
   const lanes = cityRoad.lanes.map((l) => ({ pts: l.map(([x, y, z]) => new THREE.Vector3(x, (surfaceAt(x, z, y + 0.6) ?? y - 0.02) + 0.02, z)), speed: 13, noDip: true }));
@@ -710,7 +737,7 @@ export function createFreeways({ scene }) {
   // --- Distance culling: cells beyond the view distance hidden, four times a second ----------------------------------
   // (by each mesh's bounding sphere: the lit structure to 70% of the view distance, where the fog has nearly hidden it;
   // a tunnel's inside only within TUNNEL_SEEN m, since from further off it is underground or deep in a cutting)
-  const meshList = group.children.map((m) => ({ m, s: m.geometry.boundingSphere, tunnel: m.material === glowMat }));
+  const meshList = group.children.map((m) => ({ m, s: m.isInstancedMesh ? m.boundingSphere : m.geometry.boundingSphere, tunnel: m.name === 'FreewayTunnel' }));
   let clock = 0;
   function update(camPos, dt = 0.016) {
     clock -= dt;
@@ -732,5 +759,5 @@ export function createFreeways({ scene }) {
     return g.cov ? 'tunnel' : Math.min(g.ya - g.ta, g.yb - g.tb) < -0.6 ? 'cutting' : 'deck';
   }
 
-  return { group, colliders, ways, groundHeight, surfaceAt, layerKind, lanes, update, stats: { signs: signPos.length / 18 / 5, cells: cells.size, meshes: group.children.length, triangles, colliders: colliders.length, lanes: lanes.length } };
+  return { group, colliders, posts, ways, groundHeight, surfaceAt, layerKind, lanes, update, stats: { signs: signPos.length / 18 / 5, cells: cells.size, meshes: group.children.length, triangles, colliders: colliders.length, lanes: lanes.length } };
 }

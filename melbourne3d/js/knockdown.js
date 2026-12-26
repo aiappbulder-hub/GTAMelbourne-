@@ -11,6 +11,9 @@ export const KNOCK = {
   restore: 130,        // m from the player at which a knocked thing goes back
   poleBreak: 9,        // world m/s (x2 = the speedo's km/h) a car needs to snap a light pole; slower just bumps
   poleKeeps: 0.82,     // share of its speed the car keeps through a pole ...
+  fwyKeeps: 0.93,      // ... through a freeway's light pole (they are made to give way) and a small sign ...
+  signKeeps: 0.97,
+  deck: 2.5,           // m of height within which a car can hit something that stands on a freeway
   bitKeeps: 0.96,      // ... and through a bin
   halfW: 0.95, halfL: 2.2,
   litter: 90
@@ -19,9 +22,11 @@ const PROPS = /^(Furniture_(bin|wheelie|recycle|meter)|Clutter_(cone|crates|drum
 const BINS = /bin|wheelie|recycle|drums|crates/;
 const CELL = 8, key = (x, z) => Math.floor(x / CELL) * 100000 + Math.floor(z / CELL);
 
-export function createKnockdown({ scene, lamps = [], cm, ground }) {
+export function createKnockdown({ scene, lamps = [], posts = [], cm, ground }) {
   const hash = new Map(), seen = new WeakSet(), moving = [], down = [];
-  const put = (p) => { const k = key(p.x, p.z); (hash.get(k) || hash.set(k, []).get(k)).push(p); };
+  const high = new Map(); // the freeways' posts, apart: they are up on their decks, not in the way of the street under them
+  const put = (p, into = hash) => { const k = key(p.x, p.z); (into.get(k) || into.set(k, []).get(k)).push(p); };
+  for (const p of posts) put({ x: p.x, z: p.z, r: p.r, post: p }, high);
   for (const l of lamps) put({ x: l.x, z: l.z, r: 0.18, lamp: l });
   const m4 = new THREE.Matrix4(), zero = new THREE.Matrix4().makeScale(0, 0, 0), v = new THREE.Vector3();
   const dark = new THREE.MeshStandardNodeMaterial({ color: 0x2a2c2e, roughness: 0.5 });
@@ -78,7 +83,20 @@ export function createKnockdown({ scene, lamps = [], cm, ground }) {
     scene.add(g);
     return { g, back };
   }
+  // a sign's board is part of the one mesh of every freeway sign: copied out, and flattened to nothing where it was
+  function liftBoard(d, board) {
+    const geo = board.mesh.geometry, [from, n] = board.range, copy = new THREE.BufferGeometry(), o = d.g.position;
+    for (const [name, a] of Object.entries(geo.attributes)) copy.setAttribute(name, new THREE.BufferAttribute(a.array.slice(from * a.itemSize, (from + n) * a.itemSize), a.itemSize));
+    const P = geo.attributes.position, was = P.array.slice(from * 3, (from + n) * 3);
+    copy.translate(-o.x, -o.y, -o.z);
+    const m = new THREE.Mesh(copy, board.mesh.material); m.frustumCulled = false;
+    d.g.add(m);
+    for (let i = from; i < from + n; i++) P.array.set(was.subarray(0, 3), i * 3);
+    P.needsUpdate = true;
+    d.board = { P, from, was, copy };
+  }
   function standUp(d) {
+    if (d.board) { d.board.P.array.set(d.board.was, d.board.from * 3); d.board.P.needsUpdate = true; d.board.copy.dispose(); }
     for (const b of d.back) { b.mesh.setMatrixAt(b.i, b.matrix); b.mesh.instanceMatrix.needsUpdate = true; }
     if (d.light) Object.assign(d.light.site, d.light.was);
     scene.remove(d.g);
@@ -127,7 +145,12 @@ export function createKnockdown({ scene, lamps = [], cm, ground }) {
     const speed = Math.hypot(vx, vz), dx = vx / speed, dz = vz / speed;
     if (!instanced) scan();
     let d;
-    if (prop.lamp) {
+    if (prop.post) {
+      const p = prop.post;
+      d = lift(p.pieces, p.x, p.base, p.z, true);
+      if (p.board) liftBoard(d, p.board);
+      d.pole = { axis: new THREE.Vector3(dz, 0, -dx), angle: 0, rate: Math.min(3, 0.8 + speed * 0.06), slide: Math.min(7, speed * 0.16), dx, dz, floor: p.y };
+    } else if (prop.lamp) {
       const pieces = lampPieces(prop.lamp);
       if (!pieces.length) return false; // (taken away from a traffic lane)
       pieces[0].mesh.getMatrixAt(pieces[0].i, m4);
@@ -171,7 +194,9 @@ export function createKnockdown({ scene, lamps = [], cm, ground }) {
       // the broken foot kicks on along the way it was hit
       o.position.x += p.dx * p.slide * dt; o.position.z += p.dz * p.slide * dt;
       p.slide *= Math.max(0, 1 - 2.5 * dt);
-      o.position.y = ground(d.prop.x, d.prop.z) + 0.1 * Math.sin(p.angle);
+      const floor = p.floor ?? ground(d.prop.x, d.prop.z);
+      if (p.floor !== undefined) o.position.y += (floor + 0.1 - o.position.y) * Math.min(1, 3 * dt * Math.sin(p.angle)); // (off its barrier, down to the deck)
+      else o.position.y = floor + 0.1 * Math.sin(p.angle);
     } else {
       const f = d.fly;
       f.v.y -= 14 * dt;
@@ -204,17 +229,22 @@ export function createKnockdown({ scene, lamps = [], cm, ground }) {
     const n = Math.max(1, Math.ceil(len / 0.8));
     for (let k = n - 1; k >= 0; k--) {
       const cx = x - (len ? px * k / n : 0), cz = z - (len ? pz * k / n : 0);
-      for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
-        const cell = hash.get(key(cx + i * CELL, cz + j * CELL));
+      for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const map of [hash, high]) {
+        const cell = map.get(key(cx + i * CELL, cz + j * CELL));
         if (!cell) continue;
         for (const p of cell) {
-          if (p.gone) continue;
+          if (p.gone || (p.post && Math.abs(car.position.y - p.post.y) > KNOCK.deck)) continue;
           const dx = p.x - cx, dz = p.z - cz;
           const along = dx * s + dz * c, across = dx * c - dz * s;
           const ex = Math.abs(across) - KNOCK.halfW, ez = Math.abs(along) - KNOCK.halfL;
           if (ex > p.r || ez > p.r) continue;
           const speed = Math.hypot(vx, vz);
-          if (p.lamp) {
+          if (p.post) {
+            if (speed < 3 || !knock(p, car, vx, vz)) continue;
+            const lamp = p.post.kind === 'lamp', keeps = lamp ? KNOCK.fwyKeeps : KNOCK.signKeeps;
+            cm.reportCollision?.(car, p, 'building', p.x, car.position.y + 0.6, p.z, -vx / speed, 0, -vz / speed, Math.min(speed * (lamp ? 0.5 : 0.25), lamp ? 12 : 5));
+            car.speed *= keeps; car.vx = (car.vx || 0) * keeps; car.vz = (car.vz || 0) * keeps;
+          } else if (p.lamp) {
             const into = (vx * dx + vz * dz) / (Math.hypot(dx, dz) || 1);
             if (speed < KNOCK.poleBreak) { // a bump: stopped against it
               if (!instanced) scan();
@@ -270,5 +300,5 @@ export function createKnockdown({ scene, lamps = [], cm, ground }) {
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const list = hash.get(key(x + i * CELL, z + j * CELL)); if (list) for (const p of list) if (!p.gone && Math.hypot(p.x - x, p.z - z) < r) return p; }
     return null;
   }
-  return { update, moving, down, hash, scan, kick, near, standing };
+  return { update, moving, down, hash, high, scan, kick, near, standing };
 }

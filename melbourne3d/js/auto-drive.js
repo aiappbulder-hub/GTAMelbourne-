@@ -15,9 +15,10 @@ import { buildingContact, collisionBody } from './controllers.js';
 const STEP = 2; // metres between path points
 // "Step on it" (mission drives): [normal, fast] for cornering, braking, the street's speed and the car's own pull
 // and, in traffic: how soon it pulls out (s), how quickly it moves across (m/s), how fast it goes by (m/s)
-const FAST = { cruise: 2.6, boost: 2.8, shot: 0.55, wait: 0.25, slew: 5.5, pass: 21, walk: 2,   yield: 40, kick: 6 };
+// and what it brakes at (m/s2). No traffic light is waited at: a queue is something to drive round
+const FAST = { cruise: 4, boost: 4.5, shot: 0.55, wait: 0.1, slew: 7.5, pass: 40, walk: 2.8, yield: 70, kick: 16, brake: 14 };
 const LAT_G = 4.2, BRAKE = 4.5; // m/s2: how hard it corners and slows
-const CORNER = { auto: 4.5, fast: 10 }; // m/s2 round a bend
+const CORNER = { auto: 4.5, fast: 14 }; // m/s2 round a bend
 const WHEELBASE = 2.76, TURN = WHEELBASE * 17; // the car's own steering lock at speed (js/controllers.js)
 const KEEP = 1.75; // metres kept from the car's middle to a kerb or anything standing
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -136,11 +137,11 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
       const g = i % 10 || Q[i].y !== undefined ? null : gps.snap(Q[i].x, Q[i].z);
       Q[i].cruise = Q[i].y !== undefined ? (Q[i].lanes > 1 ? 25 : 16) : g ? (g.link.w >= 13 ? 23 : g.link.w >= 9 ? 18 : 14) : Q[i - 1]?.cruise || 16;
       // (what the tyres will hold, and what the steering can turn at that speed)
-      const v = Math.min(Q[i].cruise * (fast ? FAST.cruise : 1), Math.sqrt((fast ? CORNER.fast : CORNER.auto) / k), (0.65 * 17 / (1.6 * k)) ** (1 / 1.75));
+      const v = Math.min(Q[i].cruise * (fast ? FAST.cruise : 1), Math.sqrt((fast ? CORNER.fast : CORNER.auto) / k), ((fast ? 0.85 : 0.65) * 17 / (1.6 * k)) ** (1 / 1.75));
       Q[i].v = Math.max(4.5, v);
     }
     Q[Q.length - 1].v = 3;
-    for (let i = Q.length - 2; i >= 0; i--) Q[i].v = Math.min(Q[i].v, Math.sqrt(Q[i + 1].v ** 2 + 2 * (fast ? 7.5 : BRAKE) * STEP));
+    for (let i = Q.length - 2; i >= 0; i--) Q[i].v = Math.min(Q[i].v, Math.sqrt(Q[i + 1].v ** 2 + 2 * (fast ? FAST.brake : BRAKE) * STEP));
     return Q;
   }
 
@@ -405,31 +406,36 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
     if (fast || tries > 0) makeWay(c);
     gather(c, dt);
     const v = Math.max(0, c.speed);
-    const here = ahead(offWant, fast ? 110 : 60);
+    const here = ahead(offWant, fast ? 130 : 60);
     // held up by something slow: round it if there's room, else wait
-    waitT = here.gap < 14 + v * (fast ? 1.8 : 1) && here.v < (fast ? Math.max(6, path[at].v - 4) : 6) ? waitT + dt : Math.max(0, waitT - dt);
+    waitT = here.gap < 14 + v * (fast ? 2.4 : 1) && here.v < (fast ? Math.max(6, path[at].v - 3) : 6) ? waitT + dt : Math.max(0, waitT - dt);
     passT -= dt;
     const walkers = crossing(36);
     if (waitT > (fast ? FAST.wait : 1.5) && passT <= 0 && walkers === Infinity) {
       for (const o of [3.2, -2.8, 4.5, -4.5, 6, -6, 0]) {
         if (path[at].y !== undefined && o && (o !== 3.2 || path[at].lanes < 2)) continue; // (on a freeway: the next lane, or none)
         if (Math.abs(o - offWant) < 1 || (Math.abs(o) > 5 && waitT < 4) || beside(c, o - off)) continue;
-        let ok = ahead(o, 50).gap > here.gap + (waitT > 4 ? 4 : 14);
-        for (let i = 2; ok && i < 16; i += 2) { const s = spot(at + i, o); if (solidAt(s.x, s.z) || (path[at].y === undefined && offRoad(s.x, s.z, 1.2))) ok = false; }
-        if (ok) { offWant = o; passT = fast ? 1.6 : 5; waitT = 0; break; }
+        const there = ahead(o, fast ? 120 : 50);
+        let ok = there.gap > here.gap + (waitT > 4 ? 4 : 14);
+        if (fast && there.v < -1) ok = ok && there.gap > (v - there.v) * 3.5; // (out on the oncoming side only with time to get past and back)
+        for (let i = 2; ok && i < (fast ? 32 : 16); i += 2) { const s = spot(at + i, o); // (at speed the clear run has to be longer)
+          if (solidAt(s.x, s.z) || (path[at].y === undefined && offRoad(s.x, s.z, 1.2))) ok = false; }
+        if (ok) { offWant = o; passT = fast ? 1.1 : 5; waitT = 0; break; }
       }
       if (passT <= 0) passT = fast ? 0.2 : 0.5;
     } else if (offWant && passT <= 0 && ahead(0, 40).gap > 34) offWant = 0;
+    // (something coming the other way while out passing: back in if there is room beside, or brake for it, below)
+    if (fast && offWant > 0 && here.v < -1 && here.gap < (v - here.v) * 2.5 && ahead(0, 30).gap > 8) { offWant = 0; passT = 0.8; }
     const slew = fast ? FAST.slew : 2.6;
     if (cross > 3.5) offWant = 0;
     // (no moving across into somebody alongside; and what is in front on the way over counts too)
     if (beside(c, offWant - off)) offWant = off; else off += clamp(offWant - off, -slew * dt, slew * dt);
     const near = Math.abs(off - offWant) > 0.8 ? ahead(off, 30) : null;
-    const front = near && near.gap < here.gap && near.gap < 12 ? near : here;
+    const front = near && near.gap < here.gap && near.gap < (fast ? 24 : 12) ? near : here;
 
-    const brakes = fast ? 7.5 : BRAKE;
+    const brakes = fast ? FAST.brake - 5 : BRAKE; // (for what is in front: what the car can really do)
     let want = path[Math.min(path.length - 1, at + 1 + Math.round(v * 0.25 / STEP))].v;
-    if (front.gap < 1e3) want = Math.min(want, Math.max(0, front.v) + Math.sqrt(2 * brakes * Math.max(0, front.gap - 2.5 - (fast ? v * 0.2 : v * 0.05))));
+    if (front.gap < 1e3) want = Math.min(want, Math.max(0, front.v) + Math.sqrt(2 * brakes * Math.max(0, front.gap - 2.5 - (fast ? v * 0.35 : v * 0.05))));
     const met = meeting(v);
     if (met < Infinity) want = Math.min(want, Math.sqrt(2 * brakes * Math.max(0, met - 6)));
     if (walkers < Infinity) want = Math.min(want, Math.abs(off) > 1.5 ? Math.sqrt(2 * BRAKE * Math.max(0, walkers - 9)) : (fast ? 4 * FAST.walk : 4) + Math.max(0, walkers - 10) * 0.35 * (fast ? FAST.walk : 1)); // (people crossing: slow, and never past the cars waiting for them)
@@ -454,7 +460,7 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
     if (brake && v < 0.4) { K.backward = false; } // (standing: never into reverse)
     K.up = K.nitro = K.sprint = false;
     // stepping on it: nitrous down a clear straight
-    if (fast && !brake && want - v > 12 && clear && !off && here.gap > 70) K.nitro = true;
+    if (fast && !brake && want - v > 7 && clear && Math.abs(off) < 0.5 && here.gap > 60) K.nitro = true;
     K.auto = true; // (js/highvale-handling.js: the drive keeps the handling it was tuned on)
 
     // wedged (nose against something, or spun round): back out and have another go, not push along the wall
@@ -643,6 +649,6 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
   document.addEventListener('click', (e) => { if (e.target.closest?.('.gm-pointer')) { e.stopPropagation(); if (!on) start(); } }, true);
   window.addEventListener('keydown', (e) => { if (e.code === 'Escape' && on) stop('You have the wheel.'); });
 
-  return { start, stop, skip, preUpdate, postUpdate, applyCamera, get on() { return on; }, get fast() { return on && fast; }, get shot() { return shot?.name || null; }, get left() { return path ? (path.length - at) * STEP : 0; },
+  return { start, stop, skip, preUpdate, postUpdate, applyCamera, get on() { return on; }, get fast() { return on && fast; }, get shot() { return shot?.name || null; }, get path() { return on ? path : null; }, get at() { return at; }, get left() { return path ? (path.length - at) * STEP : 0; },
     debug: () => ({ at, off, offWant, stuck, waitT, want: path?.[at]?.v, n: path?.length, why: lim, path, get bad() { return path?.filter((p) => offRoad(p.x, p.z, 1.1)).length; } }), setShot(n) { const i = ORDER.indexOf(n); if (i >= 0) { next = i; shot = null; } } };
 }

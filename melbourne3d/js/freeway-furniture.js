@@ -180,8 +180,10 @@ export function createSigns() {
     // upright, across the road at p, `w` wide between heights y0 and y1; its left is the drivers' left; `back` adds a dark back
     board(p, s, w, y0, y1, cell, glow = 0, back = false, off = 0) {
       const P = (o, y, f) => [p[0] + s.nx * (o + off) + s.ux * f, y, p[2] + s.nz * (o + off) + s.uz * f], h = w / 2;
+      const from = pos.length / 3;
       put(P(-h, y0, 0), P(h, y0, 0), P(h, y1, 0), P(-h, y1, 0), cell, [-s.ux, 0, -s.uz], glow);
       if (back) put(P(h, y0, 0.08), P(-h, y0, 0.08), P(-h, y1, 0.08), P(h, y1, 0.08), 'dark', [s.ux, 0, s.uz], 0);
+      return [from, pos.length / 3 - from]; // (its vertices, for a sign that can be knocked down)
     },
     // flat on a wall on side sd, `f` metres along
     wall(s, o, sd, w, y0, y1, cell, glow = 0, f = 0) {
@@ -200,6 +202,8 @@ export function createSigns() {
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
       g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); g.setAttribute('glow', new THREE.Float32BufferAttribute(lit, 1));
+      // (kept on the page on Low too, js/free-geometry.js: a knocked sign is copied out of here and put back)
+      for (const a of Object.values(g.attributes)) a.setUsage(THREE.DynamicDrawUsage);
       g.computeBoundingSphere();
       const m = new THREE.MeshStandardNodeMaterial({ roughness: 0.6, metalness: 0, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
       m.name = 'FreewayRampSigns';
