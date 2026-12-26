@@ -27,9 +27,13 @@ export function createCombat({ cm, cast, trafficSystem, trace, fx, world, nav = 
   const groundAt = (x, z) => cm.getGroundHeight(x, z, 'person') ?? 0;
   const free = (x, z, r = 0.5) => cm.nearColliders(x, z, r).every((c) => !(x > c.minX - r && x < c.maxX + r && z > c.minZ - r && z < c.maxZ + r && (c.minY ?? 0) - (c.groundY ?? 0) < 2 && (c.maxY === undefined || c.maxY > 0.3)));
 
+  const wet = (x, z) => !!cm.water?.wet(x, z, groundAt(x, z)); // (nobody stands or walks on water: they stop at the bank)
+  /** (x, z), or the nearest bank when that is water */
+  const ashore = (x, z) => (wet(x, z) && cm.water.bank(x, z)) || { x, z };
   /** One armed hostile at (x, z) */
   function spawn({ x, z, weapon = 'pistol', model, hp = 90, heading = 0, sight, aggro = false, tint = 0 }) {
     const id = model || MODELS[serial % MODELS.length];
+    ({ x, z } = ashore(x, z));
     const g = { kind: 'gunman', key: `gunman${serial++}`, model: id, x, z, y: groundAt(x, z), heading, yaw: heading, pitch: 0, weapon, hp, maxHp: hp, dead: false,
       placed: true, alert: !!aggro, sees: false, seeT: Math.random() * 0.3, lastSeen: 0, react: 0, phase: 'idle', phaseT: 0, shots: 0, shotT: 0, strafe: Math.random() < 0.5 ? 1 : -1,
       strafeT: rand(1, 2.5), speed: 0, aiming: false, fired: false, hurtT: 0, deadT: 0, sight: sight || WEAPON_BY_ID[weapon].npc.sight, visible: false, shotsFired: 0, held: null, tint };
@@ -44,7 +48,7 @@ export function createCombat({ cm, cast, trafficSystem, trace, fx, world, nav = 
     for (let tries = 0; out.length < n && tries < 120; tries++) {
       const a = base + (tries * 2.4) % (Math.PI * 2), r = rand(ring[0], ring[1]) + Math.floor(tries / 24) * 4;
       const x = c.x + Math.sin(a) * r, z = c.z + Math.cos(a) * r;
-      if (!free(x, z, 0.7) || !ok(x, z) || out.some((o) => Math.hypot(o.x - x, o.z - z) < 3)) continue;
+      if (!free(x, z, 0.7) || wet(x, z) || !ok(x, z) || out.some((o) => Math.hypot(o.x - x, o.z - z) < 3)) continue;
       out.push(spawn({ x, z, weapon: weapons[out.length % weapons.length], heading: Math.atan2(c.x - x, c.z - z) }));
     }
     return out;
@@ -205,8 +209,8 @@ export function createCombat({ cm, cast, trafficSystem, trace, fx, world, nav = 
       if (goal && !g.navDir) move = 0; // there
       // moving (not through walls)
       const f = g.navDir || { x: Math.sin(g.heading), z: Math.cos(g.heading) }, r = { x: -f.z, z: f.x };
-      const vx = f.x * move + r.x * side, vz = f.z * move + r.z * side;
-      const nx = g.x + vx * dt, nz = g.z + vz * dt;
+      let vx = f.x * move + r.x * side, vz = f.z * move + r.z * side;
+      const nx = g.x + vx * dt, nz = g.z + vz * dt, ox = g.x, oz = g.z;
       if (vx || vz) {
         if (free(nx, nz, 0.45)) { g.x = nx; g.z = nz; }
         else {
@@ -227,6 +231,17 @@ export function createCombat({ cm, cast, trafficSystem, trace, fx, world, nav = 
           g.carBumps = (g.carBumps || 0) + 1; // (for checks)
           if (ps < pa) { const k = Math.sign(sd || 1) * ps; g.x += fz * k; g.z -= fx * k; const e = Math.sign(a || 1) * 2.2 * dt; g.x += fx * e; g.z += fz * e; }
           else { const k = Math.sign(a || 1) * pa; g.x += fx * k; g.z += fz * k; const e = Math.sign(sd || 1) * 2.2 * dt; g.x += fz * e; g.z -= fx * e; }
+        }
+      }
+      // not on to the water: along the bank if a way is open, else they stand there and shoot; one who was put in it gets out
+      if (wet(g.x, g.z)) {
+        if (wet(ox, oz)) { const b = cm.water.bank(g.x, g.z); if (b) { g.x = b.x; g.z = b.z; } }
+        else {
+          const X = g.x, Z = g.z;
+          g.x = ox; g.z = oz;
+          if (free(X, oz, 0.45) && !wet(X, oz)) g.x = X;
+          else if (free(ox, Z, 0.45) && !wet(ox, Z)) g.z = Z;
+          else { g.strafe = -g.strafe; vx = vz = 0; }
         }
       }
       g.speed += (Math.hypot(vx, vz) - g.speed) * Math.min(1, dt * 6);
