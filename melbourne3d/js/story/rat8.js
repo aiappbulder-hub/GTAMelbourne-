@@ -2,6 +2,7 @@
 // the table (Tess pours, Vince folds his napkin, Brayden takes the bag over the road behind him), Snake and the bag, the argument
 // in your ear, Vince's black car going up, his last men (Tess fighting beside you: js/story/ally.js), and Snake out of the smoke.
 import * as THREE from 'three/webgpu';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { findDoorstep, handToMouth } from './stage.js';
 import { pour, makeProp } from './props.js';
 import { cuts, kit, boom, at, by, box, cyl, mat, lamp } from './rat-kit.js';
@@ -71,13 +72,29 @@ function shatter(k) { // k: seconds since the bang; < 0 puts the glass back
   }
 }
 const BLACK = () => mat(0x0b0b0c, { roughness: 1 });
+// the game's own sedan (models/custom/comodo.json), repainted: Vince's black, yours dark red
+let model = null;
+function sedan(color) {
+  const g = new THREE.Group();
+  g.name = 'Prop:sedan';
+  model ||= new GLTFLoader().loadAsync(new URL('../../../models/custom/comodo.json', import.meta.url).href);
+  model.then((gltf) => {
+    const body = gltf.scene.clone(true);
+    body.traverse((o) => {
+      if (!o.isMesh) return;
+      if (color === null) o.material = BLACK();
+      else if (o.material?.name === 'Body') { o.material = o.material.clone(); o.material.color.setHex(color); }
+    });
+    g.add(body);
+  }, () => {});
+  return g;
+}
 function cars(api, burnt = false) {
-  for (const [key, [x, z], kind] of [['vcar', CAR, 'darkcar'], ['mcar', MINE, 'darkcar']]) {
-    const o = K.once(`${key}${burnt && key === 'vcar' ? '-burnt' : ''}`, () => {
-      const c = makeProp(kind);
+  for (const [key, [x, z], color] of [['vcar', CAR, 0x08080a], ['mcar', MINE, 0x6a1c16]]) {
+    const wreck = burnt && key === 'vcar';
+    const o = K.once(`${key}${wreck ? '-burnt' : ''}`, () => {
+      const c = sedan(wreck ? null : color);
       c.position.copy(api.world(x, 0, z)); c.rotation.y = ((spot().turn + 90) * Math.PI) / 180;
-      if (key === 'mcar') c.traverse((m) => { if (m.isMesh && !/glass/i.test(m.material?.name || m.name) && m.material.color?.getHex() === 0x15171c) m.material = mat(0x7a2a22, { roughness: 0.4, metalness: 0.4 }); });
-      if (burnt && key === 'vcar') c.traverse((m) => { if (m.isMesh) m.material = BLACK(); });
       return c;
     });
     o.visible = true;
@@ -135,13 +152,13 @@ const carried = tableTick((t, api) => bag(api, t < 5.4 ? 'Brayden' : SEAT));
 const seated = tableTick((t, api) => bag(api, SEAT));
 const earPiece = (name, cam, text, who, extra = {}) => ({ seconds: 2, phone: true, cam, props: PROPS, lines: [[who || name, text]], ...extra });
 
-const AT_BOOT = { from: [-7.2, 1.7, 2.6], look: [-8.3, 1.1, 4.5], to: [-7.5, 1.6, 2.9], fov: 40 };
+const AT_BOOT = { from: [-10.1, 1.75, 3.1], look: [-8.5, 1.15, 4.0], to: [-9.8, 1.65, 3.2], fov: 46 };
 const blink = (api, t) => {
   const bm = K.thing('bomb', 'bomb'), l = bm.getObjectByName('light');
   l.visible = (t * 3) % 1 < 0.5;
   return bm;
 };
-const bootBag = [-8.75, 1.12, 4.25];
+const bootBag = [-8.45, 1.22, 4.3];
 const SNAKE = {
   seconds: 5.5, cam: AT_BOOT, props: [],
   set: { Snake: { at: [-7.4, 3.3], path: [[-8.45, 3.7]], speed: 0.8, face: 0, bow: 0.45, reach: (t, api) => (t > 1.4 ? by(api, 'Snake', 0.15, 1.12, 0.5, Math.min(1, t - 1.4)) : by(api, 'Snake', 0.15, 1.05, 0.3)) } },
@@ -167,11 +184,11 @@ const TABLE = scene(cuts({ You: YOU, Vince: VIN, Tess: TESS }, [
 const EARS = scene(cuts({ You: { ...YOU, hold: 'glass' }, Vince: VIN, Tess: { at: [-1.25, 1.1], face: 90 } }, [
   SNAKE,
   { seconds: 3, phone: true, cam: { from: [-5.6, 1.65, 2.2], look: [-6.9, 1.35, 3.6], fov: 44 }, set: { Snake: { path: [[-12, 3.6]], speed: 1.1, face: undefined, reach: null, bow: 0 }, 'Little G': { at: [-6.9, 3.6], face: 'cam', reach: (t, api) => [by(api, 'Little G', 0.35 + Math.sin(t * 9) * 0.12, 1.45, 0.2), by(api, 'Little G', -0.35 - Math.sin(t * 9) * 0.12, 1.45, 0.2, 1, true)] } }, update: (t, api) => { set(t, api); bag(api, bootBag); blink(api, t).position.copy(api.world(bootBag[0], bootBag[1] + 0.04, bootBag[2])); }, lines: [['Little G', "Bro. BRO. Snake just put something in our bag. It's fucking beeping!"]] },
-  { seconds: 2.6, phone: true, cam: { from: [0.2, 1.55, 2.5], look: [1.5, 1.35, 4.0], fov: 40 }, set: { Snake: null, 'Little G': null, Brayden: { at: [1.5, 4.0], face: -20, reach: handToMouth('Brayden', 2.2) } }, update: seated, lines: [['Brayden', 'What, the money? I already dropped it off.']] },
-  earPiece('Little G', ON_YOU, 'Dropped it off WHERE?', 'Little G', { set: { Brayden: null, You: { hold: 'glass', bow: 0.2 } }, update: seated }),
-  { seconds: 3, phone: true, cam: { from: [0.3, 1.55, 2.4], look: [1.7, 1.3, 4.1], fov: 46 }, set: { You: { bow: 0 }, Brayden: { at: [1.6, 4.0], face: -30, reach: (t, api) => at(api, CAR[0] - 0.4, 1.05, 4.2, 1) } }, update: seated, lines: [['Brayden', "In Vince's car. You said it was for Vince!"]] },
-  { seconds: 3.4, phone: true, cam: { from: [-5.2, 1.6, 2.0], look: [-6.8, 1.3, 3.6], fov: 46 }, set: { Brayden: null, 'Little G': { at: [-6.8, 3.6], path: [[-6.0, 3.6], [-7.2, 3.6], [-6.4, 3.6]], speed: 1.6, face: 'cam' } }, update: seated, lines: [['Little G', "That's not the money, Brayden! It's newspaper! And a fucking BOMB!"]] },
-  { seconds: 3.6, phone: true, cam: { from: [0.3, 1.55, 2.4], look: [1.6, 1.35, 4.0], fov: 40 }, set: { 'Little G': null, Brayden: { at: [1.6, 4.0], face: -20, bow: 0.3 } }, update: seated, lines: [['Brayden', "...So I shouldn't have put the seatbelt on it?", 0.5]] }
+  { seconds: 2.6, phone: true, cam: { from: [0.2, 1.55, 2.5], look: [1.5, 1.35, 4.0], fov: 40 }, set: { Snake: null, 'Little G': null, Brayden: { at: [1.5, 4.0], face: 'cam', reach: handToMouth('Brayden', 2.2) } }, update: seated, lines: [['Brayden', 'What, the money? I already dropped it off.']] },
+  earPiece('Little G', { from: [-5.3, 1.65, 2.1], look: [-6.8, 1.4, 3.6], fov: 40 }, 'Dropped it off WHERE?', 'Little G', { set: { Brayden: null, 'Little G': { at: [-6.8, 3.6], face: 'cam', reach: (t, api) => by(api, 'Little G', 0.2, 1.62, 0.02) } }, update: seated }),
+  { seconds: 3, phone: true, cam: { from: [0.3, 1.55, 2.4], look: [1.7, 1.3, 4.1], fov: 46 }, set: { 'Little G': null, Brayden: { at: [1.6, 4.0], face: 'cam', reach: (t, api) => at(api, CAR[0] - 0.4, 1.05, 4.2, 1) } }, update: seated, lines: [['Brayden', "In Vince's car. You said it was for Vince!"]] },
+  { seconds: 3.4, phone: true, cam: { from: [-5.2, 1.6, 2.0], look: [-6.8, 1.3, 3.6], fov: 46 }, set: { Brayden: null, 'Little G': { at: [-6.8, 3.6], face: 'cam', reach: (t, api) => [by(api, 'Little G', 0.4, 1.5 + Math.sin(t * 9) * 0.15, 0.25), by(api, 'Little G', -0.4, 1.5 - Math.sin(t * 9) * 0.15, 0.25, 1, true)] } }, update: seated, lines: [['Little G', "That's not the money, Brayden! It's newspaper! And a fucking BOMB!"]] },
+  { seconds: 3.6, phone: true, cam: { from: [0.3, 1.55, 2.4], look: [1.6, 1.35, 4.0], fov: 40 }, set: { 'Little G': null, Brayden: { at: [1.6, 4.0], face: 'cam', bow: 0.2, reach: null } }, update: seated, lines: [['Brayden', "...So I shouldn't have put the seatbelt on it?", 0.5]] }
 ]));
 
 // ---- out he goes ------------------------------------------------------------------------------------------------------

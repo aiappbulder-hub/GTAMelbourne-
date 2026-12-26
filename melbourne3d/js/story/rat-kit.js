@@ -12,7 +12,9 @@ export function cuts(people, list) {
   const now = {};
   return list.map(({ set = {}, ...shot }, i) => {
     for (const n of Object.keys(now)) for (const k of ONCE) delete now[n][k];
-    for (const [n, o] of Object.entries(i ? set : { ...people, ...set })) { if (o === null) delete now[n]; else now[n] = { ...now[n], ...o }; }
+    // (the first shot starts from `people`; `set` changes them)
+    if (!i) for (const [n, o] of Object.entries(people)) now[n] = { ...o };
+    for (const [n, o] of Object.entries(set)) { if (o === null) delete now[n]; else now[n] = { ...now[n], ...o }; }
     return { ...shot, people: Object.entries(now).map(([n, o]) => ({ who: n, ...o })) };
   });
 }
