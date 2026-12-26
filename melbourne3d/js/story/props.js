@@ -40,9 +40,9 @@ const KINDS = {
     box(leaf, 0.96, 2.14, 0.05, mat(0x1f4a44), 0.48, 1.08, 0); for (const y of [0.55, 1.55]) box(leaf, 0.62, 0.7, 0.07, mat(0x2a5c55), 0.48, y, 0); box(leaf, 0.05, 0.05, 0.12, mat(0xc9a24a, { metalness: 0.8 }), 0.86, 1.05, 0);
     g.userData.open = (k) => { leaf.rotation.y = k * 1.7; };
   },
-  policecar(g) { const car = buildPoliceCruiser(); addParkedBar(car); g.add(car); },
+  policecar(g) { const car = buildPoliceCruiser().root; addParkedBar(car); g.add(car); },
   // somebody's dark sedan, lights off
-  darkcar(g) { const car = buildPoliceCruiser(); car.traverse((o) => { if (o.isMesh) o.material = /glass/i.test(o.material?.name || o.name) ? mat(0x05070a, { roughness: 0.15, metalness: 0.4 }) : mat(0x15171c, { roughness: 0.35, metalness: 0.45 }); }); g.add(car); },
+  darkcar(g) { const car = buildPoliceCruiser().root; car.traverse((o) => { if (o.isMesh) o.material = /glass/i.test(o.material?.name || o.name) ? mat(0x05070a, { roughness: 0.15, metalness: 0.4 }) : mat(0x15171c, { roughness: 0.35, metalness: 0.45 }); }); g.add(car); },
   torch(g) { box(g, 0.042, 0.18, 0.042, mat(0x15171a)); box(g, 0.056, 0.025, 0.056, glow(0xfff2c0), 0, 0.1, 0); },
   cigarette(g) { box(g, 0.012, 0.09, 0.012, mat(0xeeeade)); box(g, 0.015, 0.016, 0.015, glow(0xff6a1a), 0, 0.052, 0); },
   stream(g) { const o = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.13, 5), glow(0xe0a020)); g.add(o); },
