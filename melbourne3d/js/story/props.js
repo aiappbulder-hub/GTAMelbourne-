@@ -43,6 +43,8 @@ const KINDS = {
   policecar(g) { const car = buildPoliceCruiser(); addParkedBar(car); g.add(car); },
   // somebody's dark sedan, lights off
   darkcar(g) { const car = buildPoliceCruiser(); car.traverse((o) => { if (o.isMesh) o.material = /glass/i.test(o.material?.name || o.name) ? mat(0x05070a, { roughness: 0.15, metalness: 0.4 }) : mat(0x15171c, { roughness: 0.35, metalness: 0.45 }); }); g.add(car); },
+  torch(g) { box(g, 0.042, 0.18, 0.042, mat(0x15171a)); box(g, 0.056, 0.025, 0.056, glow(0xfff2c0), 0, 0.1, 0); },
+  cigarette(g) { box(g, 0.012, 0.09, 0.012, mat(0xeeeade)); box(g, 0.015, 0.016, 0.015, glow(0xff6a1a), 0, 0.052, 0); },
   stream(g) { const o = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.13, 5), glow(0xe0a020)); g.add(o); },
   bin(g) { box(g, 0.52, 0.95, 0.55, mat(0x1f3d2a), 0, 0.55, 0); box(g, 0.56, 0.09, 0.62, mat(0xc2a21a), 0, 1.07, 0.02); for (const x of [-0.2, 0.2]) cyl(g, 0.09, 0.09, 0.07, mat(0x111214), x, 0.09, -0.24).rotation.z = Math.PI / 2; },
   couch(g) { const c = mat(0x7a6648), d = mat(0x655338); box(g, 1.5, 0.28, 0.7, d, 0, 0.22, 0); for (const x of [-0.36, 0.36]) box(g, 0.68, 0.16, 0.58, c, x, 0.43, 0.04); box(g, 1.5, 0.55, 0.2, c, 0, 0.65, -0.28).rotation.x = -0.12; for (const x of [-0.82, 0.82]) box(g, 0.18, 0.58, 0.72, d, x, 0.37, 0); },
@@ -74,6 +76,9 @@ const KINDS = {
     screen(big, 0.72, 0.45, 0, 1.3, -0.1, 0); for (const sx of [-1, 1]) { screen(small, 0.5, 0.31, sx * 0.66, 1.2, -0.02, -sx * 0.45); screen(small, 0.5, 0.31, sx * 0.64, 1.56, -0.04, -sx * 0.45); }
   }
 };
+/** cast.setActor, with the hands' reaches at full weight unless they say (js/people.js wants a `w` on each) */
+export const act = (cast, key, id, pose, anim) => cast.setActor(key, id, pose?.reach ? { ...pose, reach: pose.reach.map((r) => ({ w: 1, ...r })) } : pose, anim);
+
 export function makeProp(kind) {
   const g = new THREE.Group();
   g.name = `Prop:${kind}`;
@@ -81,7 +86,7 @@ export function makeProp(kind) {
   return g;
 }
 const held = new Map(); // 'person:side' -> { kind, obj }
-const POSE = { glass: 'cup', cup: 'cup', bottle: 'cup', phone: 'phone', vape: 'vape', nugget: 'pinch', note: 'pinch', list: 'pinch', paper: 'pinch' };
+const POSE = { glass: 'cup', cup: 'cup', bottle: 'cup', phone: 'phone', vape: 'vape', torch: 'cup', cigarette: 'pinch', nugget: 'pinch', note: 'pinch', list: 'pinch', paper: 'pinch' };
 /** A thing in someone's hand (asked every frame is fine). The same object is handed back. */
 export function giveProp(person, kind, side = 'right') {
   const city = window.__city, key = `${person}:${side}`;
