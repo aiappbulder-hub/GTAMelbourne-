@@ -78,9 +78,9 @@ function pub() {
       enter: (api) => api.prop('glass').userData.level(0.9),
       update: slap,
       people: [tess(wipe, { hold: 'cloth' }), brayden, marsh], lines: [['Tess', 'Drink your beer, Brayden.']] },
-    { at: BAR_AT, turn: -90, seconds: 3.4, cam: { from: [-0.35, 1.6, -0.55], look: [0.2, 1.28, 0.8], to: [-0.2, 1.57, -0.4] }, props: bar,
+    { at: BAR_AT, turn: -90, seconds: 3.4, cam: { from: [-0.8, 1.7, -1.6], look: [0.4, 1.25, 0.9], to: [-0.65, 1.66, -1.4] }, props: bar,
       update: (t, api) => { slap(t, api); },
-      people: [tess(wipe, { at: [-0.9, -1.05], hold: 'cloth' }), brayden,
+      people: [tess(wipe, { at: [0.05, -0.95], hold: 'cloth' }), brayden,
         { ...marsh, do: [[0.8, { hold: null, reach: (t, api) => at(api, 0.95, 1.14, 0.55) }]] }],
       lines: [['Marsh', 'Huh.', 1]] }
   ];
