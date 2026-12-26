@@ -9,6 +9,7 @@
 import * as THREE from 'three/webgpu';
 import { buildPoliceCruiser, addParkedBar } from '../rcc-police.js';
 import { setHand } from '../hand-poses.js';
+import { buildBike } from '../bikies.js';
 
 const mats = new Map();
 const mat = (color, o) => { const k = color + JSON.stringify(o || ''); if (!mats.has(k)) mats.set(k, new THREE.MeshStandardNodeMaterial({ color, roughness: 0.55, metalness: 0.05, ...o })); return mats.get(k); };
@@ -90,6 +91,7 @@ const KINDS = {
     const ring = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.012, 6, 20), chrome); ring.position.y = 0.28; ring.rotation.x = Math.PI / 2; g.add(ring);
     g.userData.legs = legs;
   },
+  chopper(g) { g.add(buildBike(g.id % 6).group); },
   // a footpath restaurant table: origin at the floor, the cloth's top at 0.75 m
   cafetable(g) { cyl(g, 0.42, 0.42, 0.03, mat(0xf2efe6, { roughness: 0.9 }), 0, 0.735, 0); cyl(g, 0.43, 0.46, 0.14, mat(0xb4202a, { roughness: 0.9 }), 0, 0.65, 0, true); cyl(g, 0.03, 0.03, 0.72, mat(0x33363a, { metalness: 0.6 }), 0, 0.36, 0); cyl(g, 0.22, 0.24, 0.03, mat(0x33363a), 0, 0.015, 0); },
   // a chair: origin at the floor, the seat at 0.45 m, its back at -z
