@@ -188,7 +188,7 @@ export function createPentridge({ scene, controllerManager, night = null }) {
     for (const x of [-9.3, -8.65, -8, -7.35, -6.7]) paint(x - 0.03, x + 0.03, 3.6, 5.5, HD + 0.05, HD + 0.09, IRON);
     for (const y of [3.65, 4.5]) paint(-9.8, -6.2, y, y + 0.14, HD + 0.05, HD + 0.11, IRON);
     stone(-12, -4, 9, 9.3, HD - 0.3, HD + 0.3, CAP, '');
-    stone(-9.75, -6.25, 6.15, 7.85, HD + 1.6, HD + 1.82, ARCH, ''); // the name, cut in a pale slab over the arch
+    paint(-9.75, -6.25, 6.15, 7.85, HD + 1.6, HD + 1.82, PAINT, ''); // the name, on a pale board over the arch
     letters('H.M. PRISON', -8, 7.65, HD + 1.84, 0.045, IRON);
     letters('PENTRIDGE', -8, 6.9, HD + 1.84, 0.058, IRON);
     for (const x of [-10.6, -5.4]) glass(x - 0.2, x + 0.2, 3.9, 4.45, HD + 3.0, HD + 3.3);
