@@ -133,7 +133,7 @@ const SCENES = {
     },
     update(ctx, q, dt) {
       const W = world, cast = ctx.cast, o = q.me;
-      if (q.t > 0.4 && !q.hidden) { hideMe(ctx, true); q.hidden = true; }
+      if (q.t > 0.1 && !q.hidden) { hideMe(ctx, true); q.hidden = true; }
       const sway = Math.sin(q.t * 2.6);
       const low = by(o, 0.42 + sway * 0.06, -0.05 + sway * 0.1, 0.92), head = by(o, 0.02, 0.14, 1.56);
       act(cast, ME, cast.playerModel, { ...o, heading: o.heading + sway * 0.05, reach: [head, { ...low, left: true }] }, 'idle');
@@ -344,9 +344,9 @@ function crew(ctx, q, z, waiting) {
   const cast = ctx.cast, a = world.at(44.5, z);
   const tug = Math.sin(q.t * 4.2);
   const bray = { x: a.x - 0.4, y: a.y + 0.45, z: a.z + 0.12, heading: waiting ? -0.75 : 0, hips: true, upright: 0.05 };
-  act(cast, B, STORY_CAST.Brayden, { ...bray, reach: waiting ? [ // the belt: from over his shoulder across to the buckle, and again
-    { x: a.x - 0.34 + tug * 0.18, y: a.y + 0.66 - tug * 0.14, z: a.z + 0.42 },
-    { x: a.x - 0.62, y: a.y + 0.8 + tug * 0.08, z: a.z + 0.24, left: true }] : null }, 'sit');
+  act(cast, B, STORY_CAST.Brayden, { ...bray, reach: waiting ? [ // the belt: from beside his shoulder down to the buckle at his hip, and again, always in front of his chest
+    by(bray, 0.36 - Math.abs(tug) * 0.04, 0.2 - tug * 0.06, 0.28 - tug * 0.13),
+    { ...by(bray, 0.34, -0.2, 0.3 + tug * 0.1), left: true }] : null }, 'sit');
   const lg = { x: a.x - 0.6, y: a.y + 0.68, z: a.z - 0.72, heading: -Math.PI / 2, hips: true, upright: 0.35 };
   fill(cast, B, 1.5); fill(cast, G, 2.2);
   giveProp(G, waiting ? 'vape' : null, 'left');
