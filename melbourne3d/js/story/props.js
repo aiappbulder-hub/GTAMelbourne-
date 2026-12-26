@@ -55,6 +55,9 @@ const KINDS = {
   // somebody's dark sedan, lights off
   darkcar(g) { const car = buildPoliceCruiser(); car.traverse((o) => { if (o.isMesh) o.material = /glass/i.test(o.material?.name || o.name) ? mat(0x05070a, { roughness: 0.15, metalness: 0.4 }) : mat(0x15171c, { roughness: 0.35, metalness: 0.45 }); }); g.add(car); },
   stream(g) { const o = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.13, 5), glow(0xe0a020)); g.add(o); },
+  bin(g) { box(g, 0.52, 0.95, 0.55, mat(0x1f3d2a), 0, 0.55, 0); box(g, 0.56, 0.09, 0.62, mat(0xc2a21a), 0, 1.07, 0.02); for (const x of [-0.2, 0.2]) cyl(g, 0.09, 0.09, 0.07, mat(0x111214), x, 0.09, -0.24).rotation.z = Math.PI / 2; },
+  couch(g) { const c = mat(0x7a6648), d = mat(0x655338); box(g, 1.5, 0.28, 0.7, d, 0, 0.22, 0); for (const x of [-0.36, 0.36]) box(g, 0.68, 0.16, 0.58, c, x, 0.43, 0.04); box(g, 1.5, 0.55, 0.2, c, 0, 0.65, -0.28).rotation.x = -0.12; for (const x of [-0.82, 0.82]) box(g, 0.18, 0.58, 0.72, d, x, 0.37, 0); },
+  hedge(g) { const greens = [0x2f5a2a, 0x3c6b30, 0x27491f]; for (let i = 0; i < 14; i++) { const o = new THREE.Mesh(new THREE.IcosahedronGeometry(0.26, 0), mat(greens[i % 3], { roughness: 0.95 })); o.position.set((i % 5) * 0.3 - 0.6 + (i > 9 ? 0.15 : 0), 0.24 + Math.floor(i / 5) * 0.3, ((i * 7) % 3) * 0.05); o.rotation.set(i, i * 2, i * 3); g.add(o); } },
   // part 1 and 2's things: a drink in a vessel is `vessel(...)` below
   wine(g) { // a stemmed glass of red
     const w = mat(0xdfeef2, { transparent: true, opacity: 0.34, side: THREE.DoubleSide, depthWrite: false });
@@ -92,8 +95,24 @@ const KINDS = {
     g.userData.legs = legs;
   },
   chopper(g) { g.add(buildBike(g.id % 6).group); },
+  // a striped shop awning, origin on the wall under its top edge, reaching out to +z; 7 m wide
+  awning(g) {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 8; const k = c.getContext('2d');
+    for (let i = 0; i < 16; i++) { k.fillStyle = i % 2 ? '#f4efe4' : '#b3202a'; k.fillRect(i * 16, 0, 16, 8); }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    const m = new THREE.MeshStandardNodeMaterial({ map: t, roughness: 0.85, side: THREE.DoubleSide });
+    const top = new THREE.Mesh(new THREE.PlaneGeometry(7, 1.3), m); top.rotation.x = -Math.PI / 2 + 0.36; top.position.set(0, -0.23, 0.61); g.add(top);
+    const skirt = new THREE.Mesh(new THREE.PlaneGeometry(7, 0.24), m); skirt.position.set(0, -0.57, 1.22); g.add(skirt);
+  },
+  // a lit window: warm glass in a dark frame, facing +z, origin at its middle
+  window(g) { box(g, 1.7, 1.35, 0.04, glow(0xffb95c)); const d = mat(0x2a1a12); for (const x of [-0.87, 0, 0.87]) box(g, 0.07, 1.45, 0.09, d, x, 0, 0); for (const y of [-0.7, 0.2, 0.7]) box(g, 1.8, 0.07, 0.09, d, 0, y, 0); for (const x of [-0.45, 0.45]) box(g, 0.34, 0.3, 0.01, glow(0x7a3a24), x, -0.5, 0.03); },
   // a footpath restaurant table: origin at the floor, the cloth's top at 0.75 m
-  cafetable(g) { cyl(g, 0.42, 0.42, 0.03, mat(0xf2efe6, { roughness: 0.9 }), 0, 0.735, 0); cyl(g, 0.43, 0.46, 0.14, mat(0xb4202a, { roughness: 0.9 }), 0, 0.65, 0, true); cyl(g, 0.03, 0.03, 0.72, mat(0x33363a, { metalness: 0.6 }), 0, 0.36, 0); cyl(g, 0.22, 0.24, 0.03, mat(0x33363a), 0, 0.015, 0); },
+  cafetable(g) {
+    const round = (r0, r1, h, m, y, open) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, h, 20, 1, open), m); o.position.y = y; g.add(o); };
+    round(0.42, 0.42, 0.03, mat(0xf2efe6, { roughness: 0.9 }), 0.735);
+    round(0.425, 0.455, 0.16, mat(0xb4202a, { roughness: 0.9, side: THREE.DoubleSide }), 0.64, true);
+    cyl(g, 0.03, 0.03, 0.72, mat(0x33363a, { metalness: 0.6 }), 0, 0.36, 0); round(0.22, 0.24, 0.03, mat(0x33363a), 0.015);
+  },
   // a chair: origin at the floor, the seat at 0.45 m, its back at -z
   chair(g) { const w = mat(0x4a2e1a); box(g, 0.42, 0.04, 0.42, w, 0, 0.45, 0); box(g, 0.42, 0.42, 0.04, w, 0, 0.72, -0.2); for (const x of [-0.18, 0.18]) for (const z of [-0.18, 0.18]) box(g, 0.035, 0.45, 0.035, w, x, 0.225, z); },
   // a hanging pub sign, facing +z

@@ -2,7 +2,7 @@
 // Vince's pub on Smith Street, one rides off, then Tess at the door, and the drive away. Filmed with js/story/shots.js.
 import { terrainHeight } from '../terrain.js';
 import { makeProp, pour } from './props.js';
-import { R1_VINCE, R1_TURN, local } from './rat1.js';
+import { R1_VINCE, R1_TURN, local, nonnas } from './rat1.js';
 
 // Vince's pub: the east side of Smith St, on the corner of Derby St. In a scene x runs along the footpath (the corner is at
 // +6.5), z out from the wall to the road.
@@ -34,6 +34,7 @@ function dress(bikes) {
   scenery.bikes.forEach((b, i) => { b.visible = i < bikes; });
 }
 function tidy() {
+  nonnas.remove();
   if (scenery) for (const o of [scenery.sign, scenery.door, ...scenery.bikes]) o.removeFromParent();
   scenery = null;
   window.__city?.cast?.setRider('r2_rider', null, null);
@@ -55,7 +56,6 @@ function call() {
     at: { x: R1_VINCE.x, z: R1_VINCE.z }, turn: R1_TURN,
     shots: [
       { seconds: 6, cam: { from: [3.4, 1.6, 4.2], look: [0.5, 1.35, 2.4], to: [4.6, 1.55, 3.6], lookTo: [2.4, 1.4, 2.4] },
-        props: [{ key: 'sign', kind: 'sign', at: [0, 2.75, 0.16] }, { key: 'table', kind: 'cafetable', at: [0, 0, 1.15] }, { key: 'chair', kind: 'chair', at: [0, 0, 0.38] }],
         people: [{ who: 'You', at: [-1.5, 2.6], path: [[2.8, 2.5]], speed: 0.8, hold: 'phone', anim: 'phone', reach: own('You', 0.07, 1.6, -0.11) }],
         lines: [['Davo', "It's Davo. Some bikies are leaning on Vince's pub on Smith Street. Bring your bad mood.", 0.8]] }
     ]
@@ -169,7 +169,7 @@ export const JOBS = [{
   id: 'R2', act: '2016', name: 'Bikie Trouble', giver: 'Davo', crew: 'Lygon Street', start: { place: 'R1_MEET' }, reward: 1500,
   chain: true, tidy,
   steps: [
-    { text: 'Your phone: Davo.', shots: call },
+    { text: 'Your phone: Davo.', shots: call, tick: () => nonnas.show() },
     { text: "Get to Vince's pub on Smith St, Collingwood.", at: { place: 'R2_CAR' }, r: 14, car: true, tick: () => dress(4) },
     { text: 'Davo is at the corner.', shots: peek, tick: () => dress(4) },
     { text: 'Sort out the bikies.', targets: 3, spawn: bikies, give: 'pistol', retry: { at: 'R2_CAR', car: 'comodo' }, tick: () => dress(4) },

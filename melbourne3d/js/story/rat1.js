@@ -1,6 +1,7 @@
 // js/story/rat1.js: "First Job", part 1 of the main story (docs/story/SCRIPT_2026.md): Davo walks you to Vince's table on
 // Lygon Street, the drive to Gertrude Street, the man with the envelope, and back to the table. Filmed with js/story/shots.js.
-import { pour } from './props.js';
+import { makeProp, pour } from './props.js';
+import { terrainHeight } from '../terrain.js';
 
 // Vince's restaurant (part 8 uses it too): a spot on the wall on the east side of Lygon St by Argyle Square. TURN: degrees,
 // out from the wall to the road. In a scene, x runs along the footpath, z out from the wall (the kerb is about 4.8 m out).
@@ -9,7 +10,7 @@ export const local = (o, turn) => (x, z) => {
   const c = Math.cos((turn * Math.PI) / 180), s = Math.sin((turn * Math.PI) / 180);
   return { x: o.x + x * c + z * s, z: o.z - x * s + z * c };
 };
-export const R1_VINCE = { x: 494, z: -1351.7, label: "Vince's restaurant, Lygon St" };
+export const R1_VINCE = { x: 493.7, z: -1351.85, label: "Vince's restaurant, Lygon St" };
 const W = local(R1_VINCE, R1_TURN);
 export const R1_VINCE_CAR = { ...W(4.6, 6.1), label: "Vince's black car at the kerb" };
 const STREET = 2.67; // (rad: Lygon St, heading north)
@@ -27,18 +28,53 @@ export const PLACES = {
 };
 export const ROUTES = { R1_RUN: [44, 56, 68, 82, 96].map((s) => { const p = G(s, 7.6); return [p.x, p.z]; }) };
 
+/** Things standing outside a place while a job is on: `items` as a shot's props ({ kind, at: [x, y, z], turn, text }) */
+export function dressing(origin, turn, items) {
+  const at = local(origin, turn);
+  let made = null;
+  return {
+    show() {
+      if (!made) made = items.map((it) => {
+        const o = makeProp(it.kind), p = at(it.at[0], it.at[2]);
+        if (it.text) o.userData.paint?.(it.text);
+        o.position.set(p.x, terrainHeight(p.x, p.z) + it.at[1], p.z);
+        o.rotation.y = ((turn + (it.turn || 0)) * Math.PI) / 180;
+        window.__city.scene.add(o);
+        return o;
+      });
+      return made;
+    },
+    remove() { for (const o of made || []) o.removeFromParent(); made = null; }
+  };
+}
+
+// Nonna's, Vince's restaurant: its front, three tables on the footpath and his black car (part 8 calls nonnas.show() too)
+export const nonnas = dressing({ x: R1_VINCE.x, z: R1_VINCE.z }, R1_TURN, [
+  { kind: 'awning', at: [0.2, 3.05, 0.05] },
+  { kind: 'sign', at: [0.2, 3.4, 0.14], text: "NONNA'S TRATTORIA" },
+  { kind: 'window', at: [-0.1, 1.55, 0.08] },
+  { kind: 'window', at: [2.35, 1.55, 0.08] },
+  { kind: 'door', at: [-2.5, 0, 0.35] },
+  { kind: 'cafetable', at: [0, 0, 1.15] }, { kind: 'chair', at: [0, 0, 0.38] },
+  { kind: 'cafetable', at: [3.1, 0, 0.9] }, { kind: 'chair', at: [2.4, 0, 0.9], turn: 90 }, { kind: 'chair', at: [3.8, 0, 0.9], turn: -90 },
+  { kind: 'cafetable', at: [-4.7, 0, 0.75] }, { kind: 'chair', at: [-5.4, 0, 0.75], turn: 90 },
+  { kind: 'glass', at: [3.0, 0.815, 0.95] }, { kind: 'bottle', at: [-4.6, 0.89, 0.75] },
+  { kind: 'darkcar', at: [4.6, 0, 6.1], turn: 90 }
+]);
+
 // ---- the table ---------------------------------------------------------------------------------------------------------
 const AT = { x: R1_VINCE.x, z: R1_VINCE.z };
 const TABLE = [
-  { key: 'table', kind: 'cafetable', at: [0, 0, 1.15] },
-  { key: 'chair', kind: 'chair', at: [0, 0, 0.38] },
   { key: 'plate', kind: 'plate', at: [-0.04, 0.762, 0.93] },
   { key: 'bread', kind: 'bread', at: [-0.27, 0.79, 1.1], turn: 30 },
   { key: 'bottle', kind: 'bottle', at: [0.28, 0.89, 1.06] },
-  { key: 'wine', kind: 'wine', at: [0.18, 0.836, 1.3] },
-  { key: 'sign', kind: 'sign', at: [0, 2.75, 0.16] },
-  { key: 'car', kind: 'darkcar', at: [4.6, 0, 6.1], turn: 90 }
+  { key: 'wine', kind: 'wine', at: [0.18, 0.836, 1.3] }
 ];
+// Snake, having a smoke by the door
+const snake = () => ({ who: 'Snake', at: [-2.5, 0.75], face: 12, hold: 'cigarette', reach: (t, api) => {
+  const m = api.cast.mouthAt(api.key('Snake'), api.world(0, 0, 0)), k = (t % 3.5) / 3.5;
+  return m && k < 0.45 ? { x: m.x, y: m.y - 0.05, z: m.z, w: Math.min(1, Math.sin((k / 0.45) * Math.PI) * 1.4), left: false } : null;
+} });
 const set = (...without) => TABLE.filter((p) => !without.includes(p.key));
 const vince = (more) => ({ who: 'Vince', at: [0, 0.45], face: 0, hips: 0.5, anim: 'sit', ...more });
 const P = (api, x, y, z, left = false, w = 1) => { const v = api.world(x, y, z); return { x: v.x, y: v.y, z: v.z, w, left }; };
@@ -55,7 +91,8 @@ function wine(key, start) {
 const collar = (t, api) => {
   const d = api.person('Davo');
   if (!d) return null;
-  const fx = Math.sin(d.h), fz = Math.cos(d.h), tug = Math.sin(t * 7) * 0.025, w = ramp(t, 0.2, 0.7);
+  const fx = Math.sin(d.h), fz = Math.cos(d.h), tug = Math.sin(t * 7) * 0.025, w = ramp(t, 0.3, 0.8) * (1 - ramp(t, 1.6, 2.1));
+  if (w <= 0) return null;
   return [1, -1].map((s) => ({ x: d.x + fx * 0.17 + fz * 0.085 * s, y: d.y + 1.47 + tug * s, z: d.z + fz * 0.17 - fx * 0.085 * s, w, left: s > 0 }));
 };
 
@@ -69,10 +106,10 @@ function meet() {
       { seconds: 5, cam: { from: [-1.4, 1.6, 3.9], look: [-4.6, 1.2, 2.2], to: [1.3, 1.6, 4.0], lookTo: [-1.3, 1.15, 1.9] }, props: set(),
         people: [{ who: 'You', at: [-6, 2.7], path: [[-1.2, 2.45]], speed: 1.05, face: 'Vince' },
           { who: 'Davo', at: [-5.6, 1.7], path: [[-1.0, 1.55]], speed: 1.05, face: 'Vince', reach: collar },
-          vince({ bow: 0.4, hold: [['bread', 'left'], ['bread', 'right']], reach: tear })],
+          vince({ bow: 0.4, hold: [['bread', 'left'], ['bread', 'right']], reach: tear }), snake()],
         lines: [['Davo', "Whatever he says, just nod. And don't touch the bread till he does."]] },
       // Vince, head down, tears his bread
-      { seconds: 3.5, cam: { from: [0.95, 1.45, 2.75], look: [-0.05, 1.0, 0.7], to: [0.8, 1.4, 2.5] }, props: set('bread'),
+      { seconds: 3.5, cam: { from: [0.8, 1.3, 2.3], look: [-0.05, 1.05, 0.6], to: [0.65, 1.28, 2.1] }, props: set('bread'),
         people: [{ who: 'You' }, { who: 'Davo', reach: null }, vince({ bow: 0.45, hold: [['bread', 'left'], ['bread', 'right']], reach: tear })],
         lines: [['Vince', "So this is the one who doesn't talk."]] },
       // and pours himself a red while you answer
@@ -81,9 +118,9 @@ function meet() {
         people: [{ who: 'You' }, { who: 'Davo', face: 'You' }, vince({ bow: 0.35, hold: 'bottle', reach: lunch.reach })],
         lines: [['You', "I talk. I just don't rat."]] },
       // now he looks up
-      { seconds: 6, cam: { from: [0.75, 1.3, 2.35], look: [0, 1.15, 0.5], to: [0.55, 1.25, 1.95] }, props: set(),
+      { seconds: 6, cam: { from: [0.5, 1.18, 2.0], look: [0, 1.12, 0.45], to: [0.3, 1.17, 1.65] }, props: set(),
         enter: (api) => api.prop('wine').userData.level(0.85),
-        people: [{ who: 'You' }, { who: 'Davo', face: 'Vince' }, vince({ face: 'You', hold: ['wine', 'left'], reach: (t, api) => [P(api, 0.2, 1.02 + 0.08 * ramp(t, 1.5, 2.5), 0.85, true)] })],
+        people: [{ who: 'You' }, { who: 'Davo', face: 'Vince' }, vince({ face: 'You', hold: ['wine', 'left'], reach: (t, api) => [P(api, 0.34, 0.86, 0.95, true)] })],
         lines: [['Vince', "Good. A man in Fitzroy has an envelope of mine. He's had it since Tuesday. It's Thursday."]] }
     ]
   };
@@ -123,7 +160,7 @@ function payday() {
       { seconds: 5, cam: { from: [-1.75, 1.6, 2.5], look: [-0.1, 0.95, 1.05], to: [-1.45, 1.55, 2.2] }, props: [...set(), env], update: carry,
         people: [{ who: 'You', at: [0.15, 2.0], face: 'Vince', reach: (t, api) => (t < 1.8 ? [P(api, -0.06, 0.86, 1.3, false, ramp(t, 0.4, 1.1) * (1 - ramp(t, 1.4, 1.8)))] : null) },
           { who: 'Davo', at: [-1.0, 1.55], face: 'Vince', reach: collar },
-          vince({ bow: 0.3, reach: (t, api) => (t > 2.4 ? [P(api, -0.06, 0.82, 1.2 - 0.3 * ramp(t, 3, 4), false, ramp(t, 2.4, 3) * (1 - ramp(t, 4.3, 4.9)))] : null) })],
+          snake(), vince({ bow: 0.3, reach: (t, api) => (t > 2.4 ? [P(api, -0.06, 0.82, 1.2 - 0.3 * ramp(t, 3, 4), false, ramp(t, 2.4, 3) * (1 - ramp(t, 4.3, 4.9)))] : null) })],
         lines: [['Vince', 'You brought it all back. Most people count it first.', 1.2]] },
       { seconds: 4.6, cam: { from: [1.3, 1.45, 2.7], look: [-0.15, 1.1, 1.1], to: [1.1, 1.4, 2.4] }, props: [...set('bottle'), glass],
         update: yours.update,
@@ -137,15 +174,16 @@ export const JOBS = [{
   id: 'R1', act: '2016', name: 'First Job', giver: 'Davo', crew: 'Lygon Street', start: { place: 'R1_MEET' }, reward: 1000,
   opener: true, // (the game opens with it: js/missions.js)
   begin: { card: ['MELBOURNE, 2016', 'Lygon Street'], car: { id: 'comodo', place: 'R1_CAR', heading: STREET } },
+  tidy: () => nonnas.remove(),
   steps: [
-    { text: "Davo's taking you to Vince.", shots: meet },
+    { text: "Davo's taking you to Vince.", shots: meet, tick: () => nonnas.show() },
     { text: 'Get in the car (F) and drive Davo to Gertrude St, Fitzroy.', at: { place: 'R1_GERT_CAR' }, r: 14, car: true, passenger: 'Davo', ride2: 'comodo',
       lines: [[2, 'Davo', "I've done jobs for Vince six years. He's never once asked how my mum is. She's crook, too."],
         [14, 'Davo', "He owns half this street. The other half just thinks it doesn't owe him."]] },
     { text: "That's him with the envelope.", shots: mark },
     { text: "He's running with Vince's envelope. Catch him, on foot or in the car.", retry: { at: 'R1_GERT', car: 'comodo' },
       lead: { id: 'R1_RUN', person: 'Male_Adult_12', speed: 3.6, far: 75, end: 9, catch: 3.2, lostText: 'He got away with the envelope.' } },
-    { text: "You've got the envelope. Drive back to Vince on Lygon St.", at: { place: 'R1_CAR' }, r: 12, car: true, passenger: 'Davo', ride2: 'comodo' },
-    { text: 'Give Vince his envelope.', shots: payday }
+    { text: "You've got the envelope. Drive back to Vince on Lygon St.", at: { place: 'R1_CAR' }, r: 12, car: true, passenger: 'Davo', ride2: 'comodo', tick: () => nonnas.show() },
+    { text: 'Give Vince his envelope.', shots: payday, tick: () => nonnas.show() }
   ]
 }];
