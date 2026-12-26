@@ -87,6 +87,7 @@ const check = (ok, name, extra = '') => { if (!ok) failed++; console.log(`${ok ?
       const orig = cam.update.bind(cam);
       cam.update = (...a) => { orig(...a); if (W.view) { cam.camera.position.set(...W.view.slice(0, 3)); cam.camera.lookAt(...W.view.slice(3)); cam.camera.updateMatrixWorld(); } };
     });
+    console.log('GROUND', JSON.stringify(await run(async () => { const THREE = await import('three/webgpu'); const rc = new THREE.Raycaster(); return [[-60, -4270], [-70, -4306]].map(([x, z]) => { rc.set(new THREE.Vector3(x, 30, z), new THREE.Vector3(0, -1, 0)); const hit = []; W.c.scene.children.forEach((o) => { try { for (const h of rc.intersectObject(o, true)) if (h.point.y < 2) hit.push([h.object.name || o.name, +h.point.y.toFixed(3)]); } catch (e) {} }); return hit.slice(0, 8); }); })));
     const shot = async (name, view, stand) => {
       await run(([view, stand]) => { if (stand) W.foot(...stand); W.view = view; }, [view, stand]);
       await page.waitForTimeout(6000);

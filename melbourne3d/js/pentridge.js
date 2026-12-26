@@ -14,6 +14,9 @@ const CX = PENTRIDGE_CENTRE.x, CZ = PENTRIDGE_CENTRE.z;
 const HW = 38, HD = 32, WALL = 6, THICK = 1.2;
 const BUILD_AT = 380, HIDE_AT = 600, ANIMATE_AT = 260;
 const at = (x, z, more) => ({ x: CX + x, z: CZ + z, ...more });
+const LIFT = 0.12; // the prison's ground stands this far over the park it is built on
+/** Whether (x, z) is on the prison's ground or its drive: the park's trees are not planted there (js/street-details.js). */
+export const onPentridge = (x, z) => x > CX - 66 && x < CX + 53 && z > CZ - 39 && z < CZ + 49;
 
 /** Named positions (also in js/story/places.js as PR_*). Headings: forward is (sin h, cos h). */
 export const PENTRIDGE_SPOTS = {
@@ -38,7 +41,7 @@ const LIGHTS = [
 ];
 const LAMP_Y = 11.4;
 
-const STONE = 0xa9b0ba, CAP = 0x7d848e, SLATE = 0x2c333d, TIMBER = 0x5b3a22, IRON = 0x23272b, GROUND = 0x6e6c66, GRAVEL = 0x8b8272,
+const STONE = 0xdde6f2, CAP = 0xaab4c4, SLATE = 0x2c333d, TIMBER = 0x5b3a22, IRON = 0x23272b, GROUND = 0x6e6c66, GRAVEL = 0x8b8272,
   PAINT = 0xe8e4d8, CRATE = 0x8a6a3e, LINEN = 0xd9d6cc, TRUCK = 0x39523f, ORANGE = 0xd9661f, DARK = 0x10151c, METAL = 0x8e969c;
 
 function stoneTexture() {
@@ -61,9 +64,10 @@ function stoneTexture() {
     }
     t.needsUpdate = true;
   };
+  const grey = () => { g.globalCompositeOperation = 'saturation'; g.fillStyle = '#808080'; g.fillRect(0, 0, 512, 512); g.globalCompositeOperation = 'screen'; g.fillStyle = '#2a3240'; g.fillRect(0, 0, 512, 512); g.globalCompositeOperation = 'source-over'; };
   joints();
   const img = new Image();
-  img.onload = () => { g.drawImage(img, 0, 0, 512, 512); joints(); };
+  img.onload = () => { g.drawImage(img, 0, 0, 512, 512); grey(); joints(); };
   img.src = new URL('../assets/pbr/bluestone/color.jpg', import.meta.url).href;
   return t;
 }
@@ -73,6 +77,11 @@ export function createPentridge({ scene, controllerManager, night = null }) {
   const root = new THREE.Group(); root.name = 'Pentridge';
   const colliders = [], gates = {}, circles = LIGHTS.map((l) => ({ x: CX + l.x, z: CZ + l.z, r: l.r }));
   let built = false, t = 0, glowMat, roof, leaves, discs, beams;
+  // people and cars stand on the laid ground, not sunk into it
+  (controllerManager.extraGround ||= []).unshift((x, z) => {
+    const dx = x - CX, dz = z - CZ;
+    return (Math.abs(dx) < HW && Math.abs(dz) < HD) || (dz >= HD && dz < 44 && dx > -63 && dx < 48.1 && (dz > 37 || (dx > -11.4 && dx < -4.6))) || (dx >= HW && dx < 48.1 && dz > 0 && dz < 44) ? Y + LIFT : null;
+  });
 
   // the pools move whether or not anything is drawn
   const moveLights = () => {
@@ -93,7 +102,7 @@ export function createPentridge({ scene, controllerManager, night = null }) {
     const paint = (x0, x1, y0, y1, z0, z1, c, skip) => P.box(X(x0), X(x1), Y + y0, Y + y1, Z(z0), Z(z1), c, skip);
     const glass = (x0, x1, y0, y1, z0, z1, c = 0xffd58a) => G.box(X(x0), X(x1), Y + y0, Y + y1, Z(z0), Z(z1), c);
     const block = (x0, x1, z0, z1, h) => colliders.push(solid(X(x0), X(x1), Z(z0), Z(z1), Y, Y + h, 'pentridge'));
-    const flat = (x0, x1, z0, z1, lift, c) => P.quad([X(x0), Y + lift, Z(z1)], [X(x1), Y + lift, Z(z1)], [X(x1), Y + lift, Z(z0)], [X(x0), Y + lift, Z(z0)], c);
+    const flat = (x0, x1, z0, z1, over, c, lift = LIFT + over - 0.03) => P.quad([X(x0), Y + lift, Z(z1)], [X(x1), Y + lift, Z(z1)], [X(x1), Y + lift, Z(z0)], [X(x0), Y + lift, Z(z0)], c);
 
     // ---- ground, drives -----------------------------------------------------------------------------------------------
     flat(-HW, HW, -HD, HD, 0.03, GROUND);
@@ -182,7 +191,7 @@ export function createPentridge({ scene, controllerManager, night = null }) {
 
     // ---- D Division: two storeys, barred windows, a pitched slate roof -------------------------------------------------
     const bx0 = -32, bx1 = -18, bz0 = -27, bz1 = 9, eave = 7.4, ridge = 10.6, bm = (bx0 + bx1) / 2;
-    stone(bx0, bx1, 0, eave, bz0, bz1, 0x99a0aa);
+    stone(bx0, bx1, 0, eave, bz0, bz1, 0xc9d3e2);
     stone(bx0 - 0.15, bx1 + 0.15, 0, 0.6, bz0 - 0.15, bz1 + 0.15, CAP);
     stone(bx0 - 0.15, bx1 + 0.15, 3.7, 3.95, bz0 - 0.15, bz1 + 0.15, CAP, '');
     block(bx0, bx1, bz0, bz1, eave + 2);
@@ -277,7 +286,7 @@ export function createPentridge({ scene, controllerManager, night = null }) {
     // ---- meshes -------------------------------------------------------------------------------------------------------
     const lambert = (o = {}) => new THREE.MeshLambertNodeMaterial({ vertexColors: true, ...o });
     const paintMat = lambert({ side: THREE.DoubleSide });
-    root.add(S.mesh(new THREE.MeshLambertNodeMaterial({ vertexColors: true, map: stoneTexture() }), 'Pentridge-stone'), P.mesh(paintMat, 'Pentridge-paint'));
+    root.add(S.mesh(new THREE.MeshLambertNodeMaterial({ vertexColors: true, map: stoneTexture(), emissive: 0x0b0e14 }), 'Pentridge-stone'), P.mesh(paintMat, 'Pentridge-paint'));
     roof = R.mesh(paintMat, 'Pentridge-laundry-roof');
     glowMat = new THREE.MeshBasicNodeMaterial({ vertexColors: true });
     root.add(roof, G.mesh(glowMat, 'Pentridge-glass'));
@@ -345,7 +354,7 @@ export function createPentridge({ scene, controllerManager, night = null }) {
   function placeLights() {
     const towers = PENTRIDGE_SPOTS.towers;
     circles.forEach((c, i) => {
-      dummy.position.set(c.x, Y + 0.09, c.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(c.r, 1, c.r); dummy.updateMatrix();
+      dummy.position.set(c.x, Y + LIFT + 0.07, c.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(c.r, 1, c.r); dummy.updateMatrix();
       discs.setMatrixAt(i, dummy.matrix);
       const from = towers[LIGHTS[i].tower];
       dummy.position.set(from.x + (i ? 2.3 : -2.3), Y + LAMP_Y, from.z + (i ? -2.3 : 2.3));
