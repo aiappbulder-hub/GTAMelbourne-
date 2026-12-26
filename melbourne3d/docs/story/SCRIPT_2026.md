@@ -142,3 +142,8 @@ Davo, Little G, Brayden, Nan and Snake at the door. A phone rings.
 - Brayden: Has this place got a dishwasher?
 - Little G: IT'S YOU, BRAYDEN! YOU'RE THE FUCKING DISHWASHER!
 Pull back over the city. Title. End card: "You run Melbourne now. The pan is still soaking."
+
+## Looks (owner's notes)
+- Marsh wears a Victoria Police style uniform, not plain clothes: navy shirt and trousers, POLICE on the vest, blue and white checked cap band,
+  duty belt. Built from the game's own police officers (js/people.js 'ara:sgt' / 'ara:cons'), which the owner likes, with her own face and hair.
+  In 2016 she is a sergeant; in 2026 the same uniform with an inspector's shoulder boards and greyer hair.
