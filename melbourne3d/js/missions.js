@@ -23,6 +23,7 @@ import { settings } from './settings.js';
 import { FINALE_JOBS, FINALE_PLACES, FINALE_CHOICE_INFO, clueLines, showEndCard } from './finale.js';
 import { RAT, RAT_CAST, RAT_JOBS, RAT_PLACES, RAT_ROUTES } from './story/rat.js';
 import { createShots } from './story/shots.js';
+import { createAlly } from './story/ally.js';
 import { ARBORY_PLACES } from './arbory-afloat.js';
 import { RAVE_PLACES } from './citylink-rave.js';
 import { CASINO_PLACES } from './casino.js';
@@ -1277,6 +1278,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     mission?.def.steps[mission.si]?.run?.stop();
     casino?.setAlarm(false);
     shots?.stop();
+    ally.stop();
     if (skyWas !== null) { window.__city?.weather?.set(skyWas, { persist: false }); skyWas = null; }
     if (cut) { // a conversation still playing (the job was left from the Jobs list)
       cut = null;
@@ -1387,6 +1389,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
   const driving = () => controllerManager.activeMode === 'car';
 
   const staging = createStaging({ controllerManager, combat: () => gameplay?.combat });
+  const ally = createAlly({ controllerManager, cast, gameplay: () => gameplay }); // (a step's `ally`: js/story/ally.js)
   let held = null; // the people of a talk that has just ended, kept in place (and in the picture) for the choice that follows it
   let mission = null; // { def, i, si, timer, data }
   // seconds from one line being said to the next one starting (a little longer after a question)
@@ -1779,6 +1782,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     if (m.si >= m.def.steps.length) return pass();
     const s = m.def.steps[m.si];
     if (s.jump && arrived !== true) { elObjective.textContent = ''; goalMarker.visible = false; return goTo(m, s.jump, s.jump.card, () => nextStep(true)); }
+    if (!s.ally) ally.stop(); // (or two of them: the one who fought, and the one in the film after)
     if (s.time && !(s.keepTime && m.timer > 0)) m.timer = s.time;
     if (s.alarm !== undefined) casino?.setAlarm(s.alarm); // (Crown Casino's alarm: the floor pulses red)
     if (!s.time && !s.keepTime) m.timer = 0;
@@ -2345,6 +2349,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     }
     if (m.replyT > 0) { m.replyT -= dt; if (m.replyT <= 0) nextStep(); return; }
     if (s.choice || s.talk) return;
+    ally.update(dt, s.ally, m.targets);
     leader.update(dt);
     if (s.ride) return stepRide(m, s, dt);
     if (s.roo?.chase && roo?.active) {

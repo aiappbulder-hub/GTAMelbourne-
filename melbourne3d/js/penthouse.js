@@ -662,7 +662,7 @@ export function createPenthouse({ scene, controllerManager, cameraSystem, lighti
   elFade.append(elLabel, elFloor);
   document.body.append(elFade);
 
-  let fade = null, promptFor = '', clock = 0;
+  let fade = null, promptFor = '', clock = 0, filmed = false; // (a story scene's camera: js/story/rat9.js)
   const cinematic = () => document.body.classList.contains('cinematic') || document.body.classList.contains('cutscene');
   function mayEnter() {
     if (cm.activeMode !== 'person' || cinematic() || ref.missionSystem?.busy || fade) return false;
@@ -756,7 +756,7 @@ export function createPenthouse({ scene, controllerManager, cameraSystem, lighti
       // never out of the plate (a push from something else): back by the lift
       const onTerr = p.x > TX0 && p.x <= XA + 0.2 && p.z > TZ0 && p.z < TZ1;
       const onPlate = p.x > XA && p.x < XB && p.z > ZA && p.z < ZB;
-      if (!fade && ((!onTerr && !onPlate) || p.y < Y - 2)) { cm.placePerson(ARRIVE.x, Y, ARRIVE.z, ARRIVE.heading); cameraSystem?.resetForTeleport?.(); }
+      if (!fade && !filmed && ((!onTerr && !onPlate) || p.y < Y - 2)) { cm.placePerson(ARRIVE.x, Y, ARRIVE.z, ARRIVE.heading); cameraSystem?.resetForTeleport?.(); }
     }
     // walking into the lobby doors, or the lift's, takes you through (a cut scene: js/door-scene.js)
     if (doorScene && !fade) {
@@ -780,7 +780,7 @@ export function createPenthouse({ scene, controllerManager, cameraSystem, lighti
   // the camera: from the head towards the camera, stopped 0.25 m short of the first box it would pass into
   const _head = new THREE.Vector3();
   function postCamera(camera) {
-    if (!inside) return;
+    if (!inside || filmed) return;
     const q = person().position;
     _head.set(q.x, q.y + 1.55, q.z);
     const c = camera.position;
@@ -820,6 +820,8 @@ export function createPenthouse({ scene, controllerManager, cameraSystem, lighti
   return {
     update,
     postCamera,
+    /** A story scene's camera goes where it likes, indoors and out */
+    film(v) { filmed = !!v; },
     attach(o) { Object.assign(ref, o); },
     get inside() { return inside; },
     get fading() { return !!fade || !!doorScene?.active; },
