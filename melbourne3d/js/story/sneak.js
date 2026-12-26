@@ -2,7 +2,7 @@
 // prison's two tower lights, cover to hide behind, a meter that fills while you are seen, and a quick black fade back to the last
 // cover when it is full. Forgiving on purpose. No weapon needed, only walking.
 import * as THREE from 'three/webgpu';
-import { showProps, act } from './props.js';
+import { giveProp, act } from './props.js';
 
 export const SNEAK = {
   range: 9, fov: 70, eye: 1.6, chest: 1.05,
@@ -55,9 +55,11 @@ export function createSneak({ scene, cast, controllerManager, pentridge, sub, vo
   const ROUNDS = [[[-3, -26], [8, -26], [8, -17], [-3, -17]], [[-10, 1.6], [5, 1.6]], [[10, -13], [10, -1]]];
   const MODELS = ['ara:cons', 'ara:sgt', 'ara:cons'];
   const guards = ROUNDS.map((r, i) => ({ key: `r6_guard${i}`, pts: r.map(([x, z]) => W(x, z)), id: MODELS[i], x: 0, z: 0, h: 0, leg: 1, pause: 0, sees: false }));
-  const fanMat = () => new THREE.MeshBasicNodeMaterial({ color: 0xfff0b0, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+  const fanMat = () => new THREE.MeshBasicNodeMaterial({ color: 0xfff0b0, vertexColors: true, transparent: true, opacity: 0.34, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
   for (const g of guards) {
     const geo = new THREE.CircleGeometry(SNEAK.range, 20, -Math.PI / 2 - (SNEAK.fov / 2) * D2R, SNEAK.fov * D2R).rotateX(-Math.PI / 2);
+    const col = new Float32Array(geo.attributes.position.count * 3).fill(0.08); col.set([1, 1, 1], 0); // (bright at his feet, nothing much at the far edge)
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
     g.fan = new THREE.Mesh(geo, fanMat()); g.fan.visible = false; g.fan.renderOrder = 9; scene.add(g.fan);
   }
   let level = 0, check = null, caughtT = 0, graceT = 0, warned = false, t = 0;
@@ -90,7 +92,7 @@ export function createSneak({ scene, cast, controllerManager, pentridge, sub, vo
       const reach = [hand];
       if (smoking) reach.push({ x: g.x + Math.sin(h) * 0.2 + Math.cos(h) * 0.07, y: y + 1.52 - Math.max(0, Math.sin(t * 2.2)) * 0.25, z: g.z + Math.cos(h) * 0.2 - Math.sin(h) * 0.07, left: true });
       act(cast, g.key, g.id, { x: g.x, y, z: g.z, heading: h, speed, ease: 5, reach }, 'idle');
-      showProps(cast.actor(g.key), smoking ? ['torch', 'cigarette'] : ['torch']);
+      giveProp(g.key, 'torch'); giveProp(g.key, smoking ? 'cigarette' : null, 'left');
       g.look = h; g.y = y;
       g.fan.position.set(g.x, y + 0.08, g.z); g.fan.rotation.y = h; g.fan.visible = true;
     }
@@ -136,8 +138,8 @@ export function createSneak({ scene, cast, controllerManager, pentridge, sub, vo
         const dx = p.x - g.x, dz = p.z - g.z, d = Math.hypot(dx, dz);
         const off = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - g.look), Math.cos(Math.atan2(dx, dz) - g.look)));
         g.sees = (d < 1 || d < SNEAK.range && off < (SNEAK.fov / 2) * D2R) && hitAt(boxes, { x: g.x, y: g.y + SNEAK.eye, z: g.z }, { x: p.x, y: p.y + SNEAK.chest, z: p.z }) === 1;
-        g.fan.material.color.setHex(g.sees ? 0xff3020 : 0xfff0b0);
-        g.fan.material.opacity = g.sees ? 0.3 : 0.16;
+        g.fan.material.color.setHex(g.sees ? 0xffa040 : 0xfff0b0);
+        g.fan.material.opacity = g.sees ? 0.5 : 0.34;
         if (g.sees) rate = Math.max(rate, SNEAK.near - (SNEAK.near - SNEAK.seen) * Math.min(1, d / SNEAK.range));
       }
       if (!hidden && pentridge.lit(p.x, p.z) && p.x < C.x + 12) rate = Math.max(rate, SNEAK.light);
@@ -159,7 +161,7 @@ export function createSneak({ scene, cast, controllerManager, pentridge, sub, vo
       }
     },
     stop() {
-      for (const g of guards) { g.fan.visible = false; act(cast, g.key, null, null); }
+      for (const g of guards) { g.fan.visible = false; giveProp(g.key, null); giveProp(g.key, null, 'left'); act(cast, g.key, null, null); }
       meter.style.opacity = '0'; black.style.opacity = '0'; level = 0; caughtT = 0;
     }
   };

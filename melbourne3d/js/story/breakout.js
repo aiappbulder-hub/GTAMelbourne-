@@ -4,10 +4,65 @@
 import * as THREE from 'three/webgpu';
 import { STORY_CAST } from '../people.js';
 import { createSneak, hitAt } from './sneak.js';
-import { showProps, act } from './props.js';
+import { giveProp, act } from './props.js';
 
 const ME = 'cut_You', G = 'cut_Little G', B = 'cut_Brayden', S = 'cut_Snake';
 let world = null; // the things shared by the steps: made with the first one
+
+/** A cheap film light on an actor: their own copy of their materials, glowing a little by their own colours (0 puts it back) */
+function fill(cast, key, k) {
+  const a = cast.actor(key);
+  if (!a || (a.fillK || 0) === k) return;
+  a.fillK = k;
+  a.root.traverse((o) => {
+    if (!o.isMesh || !o.material?.emissive) return;
+    if (!o.userData.unlit) { o.userData.unlit = o.material; o.userData.lit = o.material.clone(); }
+    const m = o.userData.lit;
+    m.emissiveMap = m.map; m.emissive.setRGB(k, k * 0.92, k * 0.82); m.needsUpdate = true;
+    o.material = k ? m : o.userData.unlit;
+  });
+}
+/** A round soft glow, for pools of light and steam */
+function soft() {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 2, 32, 32, 31);
+  r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.55, 'rgba(255,255,255,.45)'); r.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = r; g.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(c);
+}
+/** Painted light (no real lamps): pools on walls and floor, lamp lenses, washing on a line and steam */
+function dress(scene, at) {
+  const tex = soft(), root = new THREE.Group(), steam = [];
+  const pool = (color, opacity, w, h, x, z, up, ry = 0, flat = false) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicNodeMaterial({ color, map: tex, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    m.position.copy(at(x, z, up)); m.rotation.set(flat ? -Math.PI / 2 : 0, ry, 0); root.add(m);
+    return m;
+  };
+  const block = (color, w, h, d, x, z, up, basic = false) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new (basic ? THREE.MeshBasicNodeMaterial : THREE.MeshLambertNodeMaterial)({ color }));
+    m.position.copy(at(x, z, up)); root.add(m);
+  };
+  // the floodlight on D Division's wall behind the phone call
+  pool(0xfff0c8, 0.45, 7, 6, -17.8, -20.5, 2.2, Math.PI / 2); pool(0xfff0c8, 0.2, 7, 7, -15.5, -20.5, 0.1, 0, true);
+  block(0xfff6dc, 0.2, 0.18, 0.5, -17.8, -20.5, 3.9, true);
+  // the laundry's warm lamps
+  for (const x of [15, 20, 25]) {
+    pool(0xffc070, 0.22, 5, 5, x, 11, 0.12, 0, true); pool(0xffb860, 0.5, 4.5, 4, x, 19.55, 2.3); pool(0xffb860, 0.4, 4.5, 4, x, 2.45, 2.3);
+    block(0xffe2ae, 0.5, 0.08, 0.3, x, 19.5, 3.4, true);
+  }
+  // sheets on a line behind the folding tables
+  block(0x3a3f45, 12, 0.02, 0.02, 20, 17.7, 2.95);
+  for (let i = 0; i < 6; i++) block(i % 3 === 1 ? 0xc8d4e6 : 0xece9df, 1.25, 1.15 + (i % 2) * 0.25, 0.025, 15.2 + i * 1.85, 17.7, 2.34 - (i % 2) * 0.12);
+  for (let i = 0; i < 10; i++) { const m = pool(0xdfe6f0, 0.1, 1.2, 1.2, 14 + (i % 5) * 2.4, i < 5 ? 17.2 : 3.8, 1.8); m.userData.p = i * 0.37; steam.push(m); }
+  // a street lamp over the getaway car
+  block(0x2a2f35, 0.14, 4.4, 0.14, 47.2, 12.8, 2.2); block(0xfff1c8, 0.55, 0.16, 0.35, 46.8, 12.6, 4.4, true);
+  pool(0xffdc9a, 0.3, 7, 7, 44.3, 10.3, 0.1, 0, true);
+  scene.add(root);
+  const low = at(14, 4, 1.7).y;
+  return { root, tick(t, cam) { for (const m of steam) { const k = (t * 0.25 + m.userData.p) % 1; m.position.y = low + k * 1.6; m.scale.setScalar(0.6 + k); m.material.opacity = 0.18 * Math.sin(k * Math.PI); m.lookAt(cam.position); } } };
+}
+/** No toast, skip-mission button or speed box over the picture while sneaking and filming */
+const clean = (yes) => document.body.classList.toggle('r6-clean', yes);
 
 function makeWorld(ctx) {
   const { scene, controllerManager } = ctx;
@@ -23,7 +78,9 @@ function makeWorld(ctx) {
   const sheet = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, 6, 6), lambert(0xe9e6dc));
   mop.visible = sheet.visible = false;
   scene.add(mop, sheet);
-  return { P, C, at, gy, mop, sheet, sneak: createSneak({ ...ctx, pentridge: P }), car: null };
+  const lights = dress(scene, at);
+  const style = document.createElement('style'); style.textContent = 'body.r6-clean :is(#potato-hint, .gm-skipjob, .gp-speedo, .gp-prompt, .gp-horn) { display: none !important; }'; document.head.append(style);
+  return { P, C, at, gy, mop, sheet, lights, sneak: createSneak({ ...ctx, pentridge: P }), car: null };
 }
 
 /** The player's own body put out of sight, so that the scene's Callum (an actor, with hands that do things) stands in for him */
@@ -77,7 +134,8 @@ const SCENES = {
       const sway = Math.sin(q.t * 2.6);
       const low = by(o, 0.42 + sway * 0.06, -0.05 + sway * 0.1, 0.92), head = by(o, 0.02, 0.14, 1.56);
       act(cast, ME, cast.playerModel, { ...o, heading: o.heading + sway * 0.05, reach: [head, { ...low, left: true }] }, 'idle');
-      showProps(cast.actor(ME), ['phone']);
+      giveProp(ME, 'phone');
+      fill(cast, ME, 0.3); fill(cast, 'r6_walker', 0.18); fill(cast, 'r6_smoker', 0.18);
       // the mop: from his left hand down to the boards, sliding to and fro
       const foot = by(o, 1.0 + sway * 0.22, sway * 0.5, 0.05);
       const top = new THREE.Vector3(low.x, low.y + 0.3, low.z), end = new THREE.Vector3(foot.x, foot.y, foot.z), dir = top.clone().sub(end).normalize();
@@ -88,22 +146,23 @@ const SCENES = {
       const walk = Math.min(1, q.t / 24), a = W.at(-10.5, -27), b = W.at(-11, -16);
       const g = { x: a.x + (b.x - a.x) * walk, y: a.y, z: a.z + (b.z - a.z) * walk, heading: face(a, b) };
       act(cast, 'r6_walker', 'ara:sgt', { ...g, speed: walk < 1 ? 0.5 : 0, reach: [by(g, 0.45, 0.2 + Math.sin(q.t * 1.7) * 0.35, 1.1)] }, 'idle');
-      showProps(cast.actor('r6_walker'), ['torch']);
+      giveProp('r6_walker', 'torch');
       const s = { ...W.at(-7.6, -21.5), heading: -1.2 };
       const puff = Math.max(0, Math.sin(q.t * 1.5));
       act(cast, 'r6_smoker', 'ara:cons', { ...s, reach: [{ ...by(s, 0.22, -0.06, 1.0 + puff * 0.52), left: true }, by(s, 0.4, 0.22, 1.05)] }, 'look');
-      showProps(cast.actor('r6_smoker'), ['cigarette', 'torch']);
+      giveProp('r6_smoker', 'torch'); giveProp('r6_smoker', 'cigarette', 'left');
       if (ctx.cutting()) talk(ctx, q.lines, ctx.cutting().k, q.lt, () => 'Little G');
     },
     camera(ctx, q, cut) {
       const o = q.me, k = cut ? cut.k : q.lines.length - 1, drift = Math.min(1, q.lt / 6);
       const shot = [0, 1, 2, 1, 0, 2, 2][k] ?? 0;
-      const E = [[2.7, -1.3, 1.55], [2.6, 1.9, 1.95], [1.35, 0.75, 1.62]][shot], L = [[0.3, 0, 0.75], [0.1, -0.2, 0.8], [0.05, 0.05, 1.22]][shot];
+      const E = [[1.7, -0.75, 1.6], [2.6, 1.9, 1.95], [1.05, 0.55, 1.66]][shot], L = [[0.1, 0, 1.3], [0.1, -0.2, 0.9], [0.02, 0.06, 1.5]][shot];
       const e = by(o, E[0] - drift * 0.2, E[1], E[2]), l = by(o, L[0], L[1], L[2]);
       return shoot(ctx, new THREE.Vector3(e.x, e.y, e.z), new THREE.Vector3(l.x, l.y, l.z));
     },
     stop(ctx) {
       world.mop.visible = false;
+      giveProp(ME, null); giveProp('r6_walker', null); giveProp('r6_smoker', null); giveProp('r6_smoker', null, 'left');
       for (const k of [ME, 'r6_walker', 'r6_smoker']) act(ctx.cast, k, null, null);
       ctx.cast.setConversation?.(null);
       hideMe(ctx, false);
@@ -178,14 +237,15 @@ const SCENES = {
       m.y = ctx.controllerManager.getGroundHeight(m.x, m.z, 'person');
       act(cast, ME, cast.playerModel, { ...m, speed, reach: mReach }, 'idle');
       act(cast, S, STORY_CAST.Snake, { ...s, fall, reach: sReach }, 'idle');
+      fill(cast, ME, 0.28); fill(cast, S, 0.32);
       if (ctx.cutting()) talk(ctx, q.lines, ctx.cutting().k, q.lt, (w) => (w === 'Snake' ? 'You' : 'Snake'));
     },
     camera(ctx, q, cut) {
       const W = world, s = q.snake, m = q.me;
       let e, l;
       if (q.phase === 'in') { e = W.at(16.1, 11.6 - Math.min(0.6, q.pt * 0.2), 1.95); l = W.at(18.6, 14.8, 0.85); }
-      else if (q.phase === 'talk' && cut?.k === 0) { e = by(m, -0.7, 0.7, 1.7); l = by(s, 0, 0, 1.05); }
-      else if (q.phase === 'talk') { e = by(s, -0.5, -0.9, 1.7); l = by(m, 0, 0, 1.1); }
+      else if (q.phase === 'talk' && cut?.k === 0) { e = by(s, 1.25, 0.45, 1.66); l = by(s, 0, 0, 1.45); }
+      else if (q.phase === 'talk') { e = by(m, 1.15, -0.55, 1.7); l = by(m, 0, 0, 1.48); }
       else { e = W.at(19, 10.4, 1.8); l = W.at(17.8, 13.8, 0.8); }
       return shoot(ctx, new THREE.Vector3(e.x, e.y, e.z), new THREE.Vector3(l.x, l.y, l.z));
     },
@@ -243,6 +303,7 @@ const SCENES = {
         putCar(ctx, Math.min(33, q.z));
         if (q.pt > 3.4) return true;
       }
+      fill(cast, ME, 0.28);
       if (show) { m.y = ctx.controllerManager.getGroundHeight(m.x, m.z, 'person'); act(cast, ME, cast.playerModel, { ...m, speed }, 'idle'); }
       else act(cast, ME, null, null);
       crew(ctx, q, Math.min(33, q.z), q.phase !== 'away');
@@ -251,8 +312,8 @@ const SCENES = {
     camera(ctx, q, cut) {
       const W = world;
       let e, l;
-      if (q.phase === 'talk' && !(cut?.k > 0)) { e = W.at(42.4, 12.5, 1.45); l = W.at(44.1, 10, 0.72); } // Brayden and his belt
-      else if (q.phase === 'talk') { e = W.at(41.6, 8.1, 1.55); l = W.at(43.8, 9.4, 0.85); } // Little G out of the window
+      if (q.phase === 'talk' && !(cut?.k > 0)) { e = W.at(43.55, 12.25, 1.38); l = W.at(44.1, 10.15, 1.02); } // Brayden and his belt
+      else if (q.phase === 'talk') { e = W.at(41.95, 8.75, 1.5); l = W.at(43.55, 9.3, 1.15); } // Little G out of the window
       else if (q.phase === 'in') { e = W.at(39.6, 3.6, 2.4); l = W.at(44.5, 10, 1); }
       else { e = W.at(41.8, 3.4, 2.6); l = W.at(44.5, Math.min(33, q.z), 0.9); }
       return shoot(ctx, e, l);
@@ -284,10 +345,12 @@ function crew(ctx, q, z, waiting) {
     { x: a.x - 0.34 + tug * 0.18, y: a.y + 0.78 - tug * 0.2, z: a.z + 0.42 },
     { x: a.x - 0.62, y: a.y + 1.02 + tug * 0.08, z: a.z + 0.24, left: true }] : null }, 'sit');
   const lg = { x: a.x - 0.72, y: a.y + 0.62, z: a.z - 0.72, heading: -Math.PI / 2, hips: true, upright: 0.35 };
+  fill(cast, B, 0.5); fill(cast, G, 0.4);
+  giveProp(G, waiting ? 'vape' : null, 'left');
   act(cast, G, STORY_CAST['Little G'], { ...lg, reach: waiting ? [ // beckoning
     { x: a.x - 1.35, y: a.y + 1.3 + Math.max(0, tug) * 0.25, z: a.z - 0.95 - tug * 0.15 }] : null }, 'sit');
 }
-function clearCar(ctx) { for (const k of [B, G]) act(ctx.cast, k, null, null); }
+function clearCar(ctx) { giveProp(G, null, 'left'); for (const k of [B, G]) act(ctx.cast, k, null, null); }
 
 /** A step's `run`: js/missions.js calls start, then update (true: the step is done) and camera every frame, then stop */
 export function breakout(name, lines = null) {
@@ -299,6 +362,7 @@ export function breakout(name, lines = null) {
     start(c) {
       ctx = c; on = true;
       world ||= makeWorld(c);
+      world.lights.root.visible = true;
       Object.assign(q, { t: 0, lt: 0, k: -1, done: false, leg: 0 });
       scene.start(ctx, q);
     },
@@ -307,11 +371,19 @@ export function breakout(name, lines = null) {
       const cut = ctx.cutting();
       q.t += dt; q.lt += dt;
       if (cut && cut.k !== q.k) { q.k = cut.k; q.lt = 0; }
+      clean(true); // (every step of this job is a scene or the sneak)
+      world.lights.tick(q.t, ctx.cameraSystem.camera);
       const over = scene.update(ctx, q, dt) === true || (q.done && !cut);
       if (over) q.done = true;
       return over;
     },
     camera(cut) { return on && ctx.cameraSystem ? scene.camera(ctx, q, cut) : false; },
-    stop(next = false) { if (on) { on = false; scene.stop(ctx, q, next); } }
+    stop(next = false) {
+      if (!on) return;
+      on = false;
+      scene.stop(ctx, q, next);
+      for (const k of [ME, S, B, G, 'r6_walker', 'r6_smoker']) fill(ctx.cast, k, 0);
+      if (!next) { clean(false); world.lights.root.visible = false; }
+    }
   };
 }
