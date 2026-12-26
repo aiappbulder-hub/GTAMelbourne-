@@ -197,6 +197,21 @@ Tess behind the bar, Davo, Little G, Brayden and Nan about the room, Snake at th
 - Little G: IT'S YOU, BRAYDEN! YOU'RE THE FUCKING DISHWASHER!
 Callum and Tess on the balcony, his arm round her. Pull back over the city. Title. End card: "You run Melbourne now. The pan is still soaking."
 
+## What everybody is doing (owner's rule)
+In every cut scene people do something while they talk. Nobody just stands there.
+
+| Part | What they are doing |
+|---|---|
+| 1 | Davo walks and talks beside you, straightening his collar. Vince eats at his footpath table: tears bread, pours wine, doesn't look up till his second line. At the end you drop the envelope on the table and he slides it under his plate |
+| 2 | Davo peers round the corner at the bikes. After the fight Tess picks up the bent stool, tries to straighten it, sweeps glass; you hold the door |
+| 3 | As filmed: vaping, smoke, hands. Brayden eats nuggets out of the air fryer while he tells you about the casino |
+| 4 | On the promenade Little G vapes, Davo paces, Brayden counts on his fingers and drops his list. At the clear, Davo throws notes in the air and picks them up again |
+| 5 | Vince leans in to a screen and taps the face. Tess pulls a beer and wipes the bar, Brayden slaps down notes, Marsh folds his paper. Brayden wobbles home and waves. At the yacht Marsh walks down the dock, cuffs you, looks at his shoes |
+| 6 | Phone hidden behind a book or a mop. Guards smoke and shine torches. Snake folds a sheet in the laundry before he turns round. Brayden is still doing up his seatbelt |
+| 7 | Nan ladles lasagne on to plates the whole scene and slaps Brayden's hand off the bread. Little G can't sit still. Davo comes in wringing his cap. You stop eating at "It wasn't Davo". Little G levers up the board |
+| 8 | Tess pours and slides the glass across. Vince folds his napkin. Out of the window behind him, Brayden is seen carrying the bag across the road, giving it a seatbelt. Tess reloads while she talks about Christmas |
+| 9 | Tess shakes a drink, Nan knits or dusts, Brayden opens every cupboard looking for a dishwasher, Snake eats an olive at the door. You pick up the phone and walk to the window |
+
 ## Why he can walk free
 Callum served his ten years for the casino and was due out on Friday. Vince couldn't let him walk out, so Snake was sent in on Monday to kill him; the breakout was to stay alive, four days early. With Vince dead, Marsh writes it up as an early release.
 
