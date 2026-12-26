@@ -138,7 +138,7 @@ function mark() {
           reach: (t, api) => [P(api, 0.06, 1.12 + Math.sin(t * 9) * 0.03, 0.3, false), P(api, -0.08, 1.1, 0.3, true)],
           do: [[1.5, { bow: 0, face: 90, reach: null }]] }] },
       { seconds: 1.6, cam: { from: [2.4, 1.7, 1.6], look: [-1.5, 1.1, 0] },
-        people: [{ who: 'Man', as: 'mark', path: [[-9, 0]], speed: 4.5, hold: ['envelope', 'right'], bow: 0 }] }
+        people: [{ who: 'Man', as: 'mark', id: 'Male_Adult_12', path: [[-9, 0]], speed: 4.5, hold: ['envelope', 'right'], bow: 0 }] }
     ]
   };
 }
