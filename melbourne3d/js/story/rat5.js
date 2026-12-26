@@ -95,10 +95,10 @@ function walkHome() {
   return [
     { get at() { return at0(); }, get turn() { return d().turn; }, time: 'midnight', seconds: 4.5, cam: { from: [1.0, 1.55, 2.4], look: [-3.6, 1.0, 2.9], lookTo: [-2.4, 1.0, 2.7] },
       props: [{ key: 'car', kind: 'darkcar', at: [-11, 0, 4.9] }], update: car(-10), enter: () => room(null),
-      people: [{ who: 'Brayden', at: [-5, 1.9], path: weave, speed: 0.75 }] },
+      people: [{ who: 'Brayden', at: [-5, 1.9], path: weave, speed: 0.75, glow: 0x70707a }] },
     { get at() { return at0(); }, get turn() { return d().turn; }, time: 'midnight', seconds: 4, cam: { from: [-3.0, 1.75, 6.3], look: [-1.8, 0.9, 2.4], to: [-2.6, 1.7, 6] },
       props: [{ key: 'car', kind: 'darkcar', at: [-6.5, 0, 4.9] }], update: car(-6.6),
-      people: [{ who: 'Brayden', at: [-1.6, 1.8], path: [[-0.6, 2.2]], speed: 0.8, do: [[1.6, { face: -90, anim: 'wave' }]] }] }
+      people: [{ who: 'Brayden', glow: 0x70707a, at: [-1.6, 1.8], path: [[-0.6, 2.2]], speed: 0.8, do: [[1.6, { face: -90, anim: 'wave' }]] }] }
   ];
 }
 
@@ -109,11 +109,11 @@ export function DOOR_SCENE() {
   return {
     at: { x: d.x, z: d.z }, turn: d.turn, time: 'midnight', seconds: 6.5,
     cam: { from: [2.2, 1.8, 7.6], look: [0, 1.25, 0.4], to: [1.5, 1.7, 5.6], fov: 34 },
-    props: [{ key: 'door', kind: 'door', at: [0, 0, 0] }, ...FRONT_YARD],
+    props: [{ key: 'door', kind: 'door', at: [0, 0, 0] }, { key: 'porch', kind: 'porch', at: [0, 0, 0] }, ...FRONT_YARD],
     update: (t, api) => { open(t, api); if (t > 4.2) api.cast.setExpression(api.key('Little G'), 'surprised'); },
     people: [
-      { who: 'Little G', at: [-0.12, 0.3], face: 'Marsh', hold: 'vape', reach: handToMouth('Little G', 2.2), do: [[4.2, { reach: null, bow: 0.3 }]] },
-      { who: 'Marsh', at: [1.9, 1.5], path: [[0.45, 1.3]], speed: 1.1, face: 'Little G',
+      { who: 'Little G', at: [-0.12, 0.3], face: 'Marsh', glow: 0xa88a6c, hold: 'vape', reach: handToMouth('Little G', 2.2), do: [[4.2, { reach: null, bow: 0.3 }]] },
+      { who: 'Marsh', at: [1.9, 1.5], path: [[0.45, 1.3]], speed: 1.1, face: 'Little G', glow: 0x8a7058,
         do: [[2.4, { hold: 'notebook', reach: (t, api) => { const m = api.person('Marsh'); return { x: m.x + Math.sin(m.h) * 0.36, y: m.y + 1.45, z: m.z + Math.cos(m.h) * 0.36, w: 1, left: false }; } }]] }
     ]
   };
