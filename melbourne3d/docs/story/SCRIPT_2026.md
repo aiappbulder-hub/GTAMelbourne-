@@ -107,7 +107,9 @@ Card: TEN YEARS. A phone lights up in an evidence bag: 11 missed calls, LITTLE G
 
 ## 6. Breakout (2026, Pentridge Prison: bluestone walls, the castle gatehouse and towers, D Division; in the game it never closed) - about 3 min
 Card: 2026. The yard. Little G on a smuggled phone.
-- Little G (call): Bro, don't talk, just listen. Snake's in there. He's in there for you. East wall, ten minutes. Bring nothing. What would you fucking bring?
+- Little G (call): Bro, don't talk, just listen. Snake's in there. He's in there for you.
+- Callum (call): I get out Friday.
+- Little G (call): Not if he gets you tonight, bro. East wall, ten minutes. Bring nothing. What would you fucking bring?
 - Callum: Who told you?
 - Little G (call): Tess. From the pub. She heard Vince paying him. She said to say you still owe her a stool.
 - Callum: Who's driving?
@@ -184,7 +186,9 @@ Tess behind the bar, Davo, Little G, Brayden and Nan about the room, Snake at th
 - Callum: Am I still wanted?
 - Marsh (call): I was never after you, mate. I was after Vince. Ten years, and you never gave him up.
 - Callum: I don't rat.
-- Marsh (call): No. You don't. Case closed. Don't leave town.
+- Marsh (call): No. You don't. You did your ten for the casino. You were out on Friday anyway. You broke out four days early, you goose.
+- Callum: So what happens now?
+- Marsh (call): I've written it up as good behaviour. Don't leave town.
 - Little G: Hang on. Are you two...? Since fucking WHEN?
 - Tess: Since ten o'clock.
 - Tess: Whisky, or are we doing Nan's tea?
@@ -192,6 +196,9 @@ Tess behind the bar, Davo, Little G, Brayden and Nan about the room, Snake at th
 - Brayden: Has this place got a dishwasher?
 - Little G: IT'S YOU, BRAYDEN! YOU'RE THE FUCKING DISHWASHER!
 Callum and Tess on the balcony, his arm round her. Pull back over the city. Title. End card: "You run Melbourne now. The pan is still soaking."
+
+## Why he can walk free
+Callum served his ten years for the casino and was due out on Friday. Vince couldn't let him walk out, so Snake was sent in on Monday to kill him; the breakout was to stay alive, four days early. With Vince dead, Marsh writes it up as an early release.
 
 ## Marsh (owner's rule)
 Marsh was after Vince all along. Callum and the crew were only ever his way to Vince: that is why he offers Callum a deal at the docks, and why he lets everybody go once Vince is dead.
