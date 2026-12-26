@@ -34,14 +34,16 @@ export function dressing(origin, turn, items) {
   let made = null;
   return {
     show() {
-      if (!made) made = items.map((it) => {
+      if (made) return made;
+      made = []; // (filled one by one: a prop that can't be built is missed once, never rebuilt every frame)
+      for (const it of items) {
         const o = makeProp(it.kind), p = at(it.at[0], it.at[2]);
         if (it.text) o.userData.paint?.(it.text);
         o.position.set(p.x, terrainHeight(p.x, p.z) + it.at[1], p.z);
         o.rotation.y = ((turn + (it.turn || 0)) * Math.PI) / 180;
         window.__city.scene.add(o);
-        return o;
-      });
+        made.push(o);
+      }
       return made;
     },
     remove() { for (const o of made || []) o.removeFromParent(); made = null; }
