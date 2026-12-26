@@ -37,14 +37,15 @@ const grab = (t, api) => (t < 0.9 ? at(api, 0.14, 0.9, -0.14, Math.min(1, t * 2)
 const forkUp = (t, api) => { const k = Math.max(0, Math.sin(t * 2.4)); const m = api.cast.mouthAt('player', new THREE.Vector3()); if (!m) return null; const a = at(api, -0.42, 0.86, 0.34); return { x: a.x + (m.x - a.x) * k, y: a.y + (m.y - 0.06 - a.y) * k, z: a.z + (m.z - a.z) * k, w: 1, left: false }; };
 const eat = (api) => { if (api.person('You')) K.hold('You', K.thing('fork', 'fork'), 'right', 'pinch'); };
 
+// Little G's hands are never still: a pull on the vape, or wringing them
+const puff = handToMouth('Little G', 2.4);
+const fidget = (t, api) => [by(api, 'Little G', 0.05 + Math.sin(t * 7) * 0.03, 1.12, 0.28), by(api, 'Little G', -0.05 - Math.sin(t * 7) * 0.03, 1.12, 0.28, 1, true)];
+
 const YOU = { at: [-0.42, 0.78], face: 180, anim: 'sit' };
 const NAN = { at: [-1.18, 0.05], face: 90, reach: ladling };
 const BRAY = { at: [0.62, -0.78], face: 0, anim: 'sit' };
 const G = { at: [1.35, 0.9], face: 'You', hold: 'vape', reach: puff, path: [[1.35, -0.1], [1.35, 0.9]], speed: 0.6, loop: [[1.35, -0.1], [1.35, 0.9]] };
 const PACE = { path: [[1.35, -0.1]], loop: [[1.35, 0.9], [1.35, -0.1]], speed: 0.6 };
-// Little G's hands are never still: a pull on the vape, or wringing them
-const puff = handToMouth('Little G', 2.4);
-const fidget = (t, api) => [by(api, 'Little G', 0.05 + Math.sin(t * 7) * 0.03, 1.12, 0.28), by(api, 'Little G', -0.05 - Math.sin(t * 7) * 0.03, 1.12, 0.28, 1, true)];
 
 const WIDE = { from: [1.75, 1.75, 2.05], look: [-0.45, 0.95, -0.15], to: [1.45, 1.65, 1.8], fov: 60 };
 const ON_NAN = { from: [0.55, 1.55, 0.85], look: [-1.15, 1.5, 0.0], fov: 52 };
