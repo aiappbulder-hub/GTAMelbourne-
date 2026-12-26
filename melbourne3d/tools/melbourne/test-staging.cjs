@@ -7,7 +7,7 @@ const { chromium } = require('playwright'); const OUT = process.env.OUT || '/tmp
   const errs = []; p.on('pageerror', (e) => errs.push(e.message.slice(0, 220) + (e.stack || '').split('\n')[1]));
   const ok = (c, w) => { console.log(c ? 'PASS' : 'FAIL', w); if (!c) process.exitCode = 1; };
   const until = (f, a, ms = 60000) => p.waitForFunction(f, a, { timeout: ms, polling: 100 }).then(() => true, () => false);
-  await p.goto('http://localhost:8765/melbourne3d/index.html?webgl&quality=low&nogovern&nointro&nofilm&story');
+  await p.goto('http://localhost:8765/melbourne3d/index.html?choices&webgl&quality=low&nogovern&nointro&nofilm&story');
   await p.waitForFunction(() => window.__city && __city.gameplay && __city.cast?.ready && document.elementFromPoint(360, 200)?.tagName === 'CANVAS', null, { timeout: 200000 });
   await p.evaluate(() => { window.__in = (b, x, z, m = 0) => { const f = Math.sin(b.yaw), c = Math.cos(b.yaw), dx = x - b.x, dz = z - b.z; return Math.abs(dx * f + dz * c) < b.halfL + m && Math.abs(dx * c - dz * f) < b.halfW + m; }; });
   if (!PART || PART === 'walk') {

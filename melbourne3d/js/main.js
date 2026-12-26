@@ -1467,6 +1467,7 @@ async function initApp() {
     soundHead.textContent = 'Sounds (the radio is separate)';
     optRows.push(
       optBtn('police', 'Police', 'Crimes give a wanted level and police come', 'No wanted level, no police cars, sirens or barks'),
+      optBtn('storyChoices', 'Story choices', 'You pick the answers in the story', 'Off: the story plays on by itself'),
       optBtn('roadLine', 'Road line', 'A racing line on the road to the waypoint', 'Off: the route is on the map only'),
       soundHead,
       optBtn('engine', 'Sound: Engine', 'Your own vehicle', 'Your own vehicle is silent'),

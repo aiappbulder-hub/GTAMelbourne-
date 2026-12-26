@@ -31,6 +31,7 @@ export const STORIES = {
 
 export const CLIP_DIR = 'dialogue/little-g-calls/';
 const FAR = 350, AFTER = 5, GAP = 0.45; // metres left to tell a story, seconds into the drive (or of quiet), between lines
+const LONG = 900; // metres still to go for a second story on the same drive
 export const APART = 120; // seconds at least from one of his calls to the next
 
 /** Why he may never ring on this mission step (null: he may). `metres` it covers, `seconds` on the clock (0: untimed).
@@ -50,7 +51,7 @@ export function driveBar(def, s, metres, seconds = 0) {
 export function createLittleGCalls({ phone, voices = null, subtitle = () => {}, random = Math.random }) {
   voices?.loadClips?.(CLIP_DIR);
   const told = new Set();
-  let rang = null, key = null, t = 0, since = APART, story = null; // story: { id, k, wait, busy, read, spent }
+  let rang = null, no = null, key = null, t = 0, since = APART, story = null; // story: { id, k, wait, busy, read, spent }
   const pick = () => {
     let fresh = Object.keys(STORIES).filter((s) => !told.has(s));
     if (!fresh.length) { told.clear(); fresh = Object.keys(STORIES); }
@@ -82,11 +83,11 @@ export function createLittleGCalls({ phone, voices = null, subtitle = () => {}, 
       if (phone.state === 'ringing' && rang !== null && rang === key && phone.from === 'Little G' && (!drive || drive.key !== key || !drive.calm)) phone.end();
       if (!drive || kidsMode()) return;
       if (drive.key !== key) { key = drive.key; t = 0; }
-      if (rang === key || !drive.calm || !drive.quiet || phone.busy || since < APART) return;
+      if (no === key || (rang === key && drive.distance < LONG) || !drive.calm || !drive.quiet || phone.busy || since < APART) return;
       t += dt;
       if (t < AFTER || drive.distance < FAR) return;
       const id = pick();
-      if (phone.ring({ from: 'Little G', onAnswer: () => { told.add(id); story = { id, k: 0, wait: 0.6, busy: false }; }, onHangUp: () => { story = null; subtitle('', 0); } })) { rang = key; since = 0; }
+      if (phone.ring({ from: 'Little G', onAnswer: () => { told.add(id); story = { id, k: 0, wait: 0.6, busy: false }; }, onHangUp: () => { no = key; story = null; subtitle('', 0); }, onDecline: () => { no = key; } })) { rang = key; since = 0; }
     },
     get told() { return [...told]; },
     get telling() { return story?.id || null; }

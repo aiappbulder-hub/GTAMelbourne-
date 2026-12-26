@@ -19,6 +19,7 @@ import { createGps } from './gps.js';
 import { createMessages } from './messages.js';
 import { createPhone } from './phone.js';
 import { createLittleGCalls, driveBar } from './little-g-calls.js';
+import { settings } from './settings.js';
 import { FINALE_JOBS, FINALE_PLACES, FINALE_CHOICE_INFO, clueLines, showEndCard } from './finale.js';
 import { ARBORY_PLACES } from './arbory-afloat.js';
 import { RAVE_PLACES } from './citylink-rave.js';
@@ -915,6 +916,19 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
   // The job the pink marker and the phone point at: the furthest one reached (save.progress), or an earlier one picked in the Jobs
   // list to play again (which must never wind the saved progress back)
   let focus = null;
+  // One job leads to the next in free roam too: passing (or failing, or skipping) one puts the player on the trail, where the
+  // phone rings and the marker shows as in story mode, until they decline the call
+  let trail = false;
+  const onStory = () => storyMode || (trail && !kidsMode());
+  /** After job `def`: the next of its own side story, else the story's next job, else a side story not yet played */
+  function leadOn(def) {
+    const open = (m, i) => m.open && !m.retired && !isDone(i) && (!m.needs || isDone(MISSIONS.findIndex((x) => x.id === m.needs)));
+    let i = def.open ? MISSIONS.findIndex((m, k) => m.needs === def.id && open(m, k)) : -1;
+    if (i < 0 && save.progress >= MISSIONS.length) i = MISSIONS.findIndex(open);
+    focus = i >= 0 ? i : null;
+    trail = !def.retired && cur() < MISSIONS.length;
+    called = -1; callT = 0;
+  }
   // Story mode (off by default: free roam): when on, the phone rings, the pink marker and the "next job" line show, jobs chain
   // and walking into the pink marker starts one. Off, jobs start only from the Jobs list. Saved in localStorage; ?story forces it on, ?freeroam off.
   const STORY_KEY = 'gta-melbourne3d-storymode';
@@ -1149,9 +1163,33 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     void a;
   }
   function hideWatchers() { for (const c of cones.values()) c.visible = false; }
-  // the choice panel: buttons, or keys 1-3
+  /** No menu (the default): they ask, the player gives the first answer they can pay for, and the story goes on */
+  function playChoice(c, onPick) {
+    const m = mission, cheapest = Math.min(...c.options.map((o) => o.cost || 0));
+    const first = c.options.find((o) => !(o.cost > save.money)) || c.options.find((o) => (o.cost || 0) === cheapest);
+    const pick = (i) => {
+      const o = i === undefined ? first : c.options[i];
+      if (!open || choiceOpen !== open || !o) return;
+      choiceOpen = null;
+      if (document.body.classList.contains('choosing')) document.body.classList.remove('cinematic', 'choosing');
+      onPick(o);
+    };
+    const open = choiceOpen = { def: c, pick };
+    if (held) document.body.classList.add('cinematic', 'choosing');
+    const long = (said, text) => (said ? said.duration * (said.speech ? 1.2 : 1) : text.length / 14) + 0.4;
+    const ask = long(voices?.sayText(c.text, { subtitle: false, who: c.who }), c.text);
+    sub(`${c.who}: ${c.text}`, ask);
+    later(ask, () => {
+      if (mission !== m || choiceOpen !== open) return;
+      const say = long(voices?.sayText(first.label, { subtitle: false, who: 'You' }), first.label);
+      sub(`You: ${first.label}`, say);
+      later(say, () => { if (mission === m) pick(); });
+    });
+  }
+  // the choice panel (the "Story choices" option): buttons, or keys 1-3
   let choiceOpen = null; // { def, pick(i) }
   function openChoice(c, onPick) {
+    if (!settings.get('storyChoices')) return playChoice(c, onPick);
     const d = describeChoice(c), n = c.options.length;
     elChoice.innerHTML = '';
     elChoice.scrollTop = 0;
@@ -1836,7 +1874,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     const near = Math.hypot(playerPos().x - st.x, playerPos().z - st.z) < 60;
     const hint = near ? `Next job: ${def.name}. Walk into the pink marker, just ahead.` : `Next job: ${def.name}. Follow the pink marker, ${whereTo(st)} (M opens the map).`;
     phone.ring({ from: def.call[0], onAnswer: () => answered(def.call[0], def.call[1], hint),
-      onDecline: () => sub(hint, 6), onMiss: () => sub(`Missed call from ${def.call[0]}. ${hint}`, 6), onHangUp: () => { talking = 0; afterCall = ''; sub(hint, 6); } });
+      onDecline: () => { if (storyMode) return sub(hint, 6); trail = false; sub(`No worries. ${def.name} is in the Jobs list when you want it.`, 6); }, onMiss: () => sub(`Missed call from ${def.call[0]}. ${hint}`, 6), onHangUp: () => { talking = 0; afterCall = ''; sub(hint, 6); } });
   }
   let talking = 0, afterCall = ''; // seconds left on an answered call, and what to say once it's over
   function answered(who, line, hint = '') {
@@ -1883,7 +1921,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     if (!(def.open && mission.i > save.progress)) save.progress = Math.max(save.progress, mission.i + 1); // (a side story done early leaves the story where it was)
     markDone(def);
     skipPlayed();
-    focus = null;
+    leadOn(def);
     persist();
     showMoney();
     mission = null;
@@ -1903,7 +1941,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     if (def.ending) later(4, () => ending(n - 1));
     // the next job runs on from this one (def.chain): it starts by itself once MISSION PASSED has been read
     const nxt = MISSIONS[n];
-    if (storyMode && nxt && nxt.chain && save.progress === n) {
+    if (onStory() && focus === null && nxt && nxt.chain && save.progress === n) {
       called = n; // (no phone call to send you there: it's about to begin)
       chainJob = { n, t: 3.6 };
     }
@@ -1920,7 +1958,10 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     } });
   }
   function fail(why, count = true) {
-    if (mission && count) { fails[mission.i] = (fails[mission.i] || 0) + 1; resume[mission.i] = mission.si; }
+    if (mission && count) {
+      fails[mission.i] = (fails[mission.i] || 0) + 1; resume[mission.i] = mission.si;
+      if (!mission.def.retired) { trail = true; called = mission.i; callT = 0; } // (its marker stays up in free roam too; no call straight away)
+    }
     cleanup();
     mission = null;
     elObjective.textContent = '';
@@ -1950,7 +1991,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     markDone(def);
     skipPlayed();
     fails[i] = 0;
-    focus = null;
+    leadOn(def);
     persist();
     showMoney();
     mission = null;
@@ -1963,7 +2004,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     if (mapSystem) mapSystem.waypoint = null;
     big('MISSION SKIPPED', '#ffd23f', 3, `Job ${i + 1} of ${TOTAL} \u00B7 +$${pay.toLocaleString('en-AU')}`);
     const nxt = MISSIONS[i + 1];
-    if (storyMode && nxt && nxt.chain && save.progress === i + 1) { called = i + 1; chainJob = { n: i + 1, t: 3.6 }; }
+    if (onStory() && focus === null && nxt && nxt.chain && save.progress === i + 1) { called = i + 1; chainJob = { n: i + 1, t: 3.6 }; }
     paintSkipJob();
     return true;
   }
@@ -1985,10 +2026,12 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     if (s) {
       if (driveBar(mission.def, s, mission.metres ?? 0, mission.timer > 0 ? mission.timer + mission.stepT : 0)) return null;
       key = `${mission.i}:${mission.si}`; g = resolve(s.at); lines = mission.said >= (s.lines?.length || 0);
-    } else if (!mission && storyMode && cur() < MISSIONS.length) {
+    } else if (!mission && onStory() && cur() < MISSIONS.length) {
       const def = MISSIONS[cur()];
       key = `next:${cur()}`; g = resolve(def.start);
       lines = (!def.call || called === cur()) && (!def.ride || (ride.job === cur() && ride.said >= def.ride.length));
+    } else if (!mission && mapSystem?.waypoint && mapSystem.waypoint.job === undefined && !elCall.classList.contains('on') && isDone(MISSIONS.findIndex((m) => m.id === 'S1'))) {
+      key = `free:${Math.round(mapSystem.waypoint.x)},${Math.round(mapSystem.waypoint.z)}`; g = mapSystem.waypoint; lines = true; // (their own drive to a waypoint, once they know him)
     } else return null;
     const p = playerPos();
     const calm = !choiceOpen && !cardUp && !(window.__city?.wanted?.stars > 0) && !document.body.classList.contains('cinematic');
@@ -2031,7 +2074,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     const p = playerPos();
     // the job's giver (Vince or Kaz) waits at the next job's marker and talks through its cut scene
     if (cast) {
-      const def = mission ? mission.def : storyMode ? MISSIONS[cur()] : null;
+      const def = mission ? mission.def : onStory() ? MISSIONS[cur()] : null;
       const inScene = !!(def && def.scene && def.scene !== 'westgate'), filming = !!cut?.film;
       if (def && !mission) preloadCast(def, cur());
       if (stkilda) {
@@ -2092,10 +2135,10 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
       if (mission || focus !== null && focus !== chainJob.n || cur() !== chainJob.n) chainJob = null;
       else if (!cut && !choiceOpen && !cardUp && bigT <= 0 && (chainJob.t -= dt) <= 0) { const n = chainJob.n; chainJob = null; start(n, { chain: true }); }
     }
-    if (!mission && !storyMode) {
+    if (!mission && !onStory()) {
       // free roam: nothing pink, no phone, no objective line until a job is started from the Jobs list
       startMarker.visible = false;
-      if (phone.state === 'ringing' && phone.from !== 'Tess' && !phone.keep) phone.end();
+      if (phone.state === 'ringing' && phone.from !== 'Tess' && phone.from !== 'Little G' && !phone.keep) phone.end();
       if (elObjective.textContent) { elObjective.textContent = ''; delete elObjective.dataset.job; }
       if (mapSystem && mapSystem.waypoint && mapSystem.waypoint.job !== undefined) mapSystem.waypoint = null;
       return;
@@ -2508,7 +2551,9 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     get step() { return mission && mission.si >= 0 ? mission.def.steps[mission.si] : null; },
     /** Story mode (phone, pink marker, chained jobs); off is free roam. Saved. */
     get storyMode() { return storyMode; },
-    set storyMode(v) { storyMode = !!v; try { if (storyMode) localStorage.setItem(STORY_KEY, '1'); else localStorage.removeItem(STORY_KEY); } catch { /* storage unavailable */ } },
+    /** The next job is on its way: the marker is up and they ring (story mode, or free roam after a job) */
+    get trail() { return onStory() ? cur() : -1; },
+    set storyMode(v) { storyMode = !!v; if (!storyMode) trail = false; try { if (storyMode) localStorage.setItem(STORY_KEY, '1'); else localStorage.removeItem(STORY_KEY); } catch { /* storage unavailable */ } },
     /** A job is under way */
     get onJob() { return !!mission; },
     /** The name of the job under way (or null) */

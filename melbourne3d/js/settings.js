@@ -12,6 +12,7 @@ const DEFAULTS = {
   horns: true,      // horns and crashes
   kidsMode: false, // no swearing, no Little G, a card that goes straight to the kangaroos (js/kids-mode.js)
   firstPerson: false, // on foot: seen from the eyes (V), as in a first-person shooter (js/gun-aim.js, js/viewmodel.js)
+  storyChoices: false, // the story asks what to answer; off, it plays on by itself with the first answer (js/missions.js openChoice)
   roadLine: true, // the racing line on the road to the waypoint (js/road-line.js)
   classicHandling: false, // the old driving model instead of Highvale's (js/highvale-handling.js, js/controllers.js updateCar)
   highvaleLook: true, // Highvale look (the owner's Highvale): its film grade, contact shading, sun glare, haze and clearcoat paint. Off = Classic (js/post-processing.js, js/lighting.js)
@@ -30,6 +31,9 @@ const cache = {};
 let urlPolice = null;
 try { const q = new URLSearchParams(location.search).get('police'); if (q !== null) urlPolice = q !== '0'; } catch (e) { /* no url */ }
 
+let ASK = false; // (?choices: for checks)
+try { ASK = new URLSearchParams(location.search).has('choices'); } catch (e) { /* no url */ }
+
 function load(key) {
   try { const v = localStorage.getItem(PREFIX + key); if (v === '1') return true; if (v === '0') return false; } catch (e) { /* storage blocked */ }
   return DEFAULTS[key];
@@ -38,6 +42,7 @@ export const settings = {
   keys: Object.keys(DEFAULTS),
   get(key) {
     if (key === 'police' && urlPolice !== null) return urlPolice;
+    if (key === 'storyChoices' && ASK) return true;
     if (!(key in cache)) cache[key] = load(key);
     return cache[key];
   },

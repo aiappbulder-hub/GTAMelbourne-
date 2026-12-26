@@ -19,7 +19,7 @@ const { chromium } = require('playwright');
         __city.scene.traverse((o) => { const q = o.position; if (/^Person:/.test(o.name) && o.visible && Math.hypot(q.x - c.x, q.z - c.z) < 12) off.push(+(q.y - terrainHeight(q.x, q.z)).toFixed(2)); });
         return { eye: +(c.y - terrainHeight(c.x, c.z)).toFixed(1), off };
       });
-      if (r.off.length || ![2, 3, 4, 5].includes(i)) break;
+      if (r.eye > 1.2 && (r.off.length || ![2, 3, 4, 5].includes(i))) break; // (and the first frame may not be drawn yet)
     }
     people += r.off.length;
     ok(r.eye > 1.2 && r.off.every((d) => d > -0.1 && d < 0.6), `shot ${i}: camera ${r.eye} m above the ground, people at ${JSON.stringify(r.off)}`);

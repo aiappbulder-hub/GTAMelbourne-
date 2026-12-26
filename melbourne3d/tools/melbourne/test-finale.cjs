@@ -4,7 +4,7 @@
 // Serve the repo root: python3 -m http.server 8765. PORT=, OUT=/dir for screenshots, PART=1|2|3 (one job; 3 also the card and clues).
 const { chromium } = require('playwright');
 const OUT = process.env.OUT || '/tmp', PART = +process.env.PART || 0;
-const URL_ = `http://localhost:${process.env.PORT || 8765}/melbourne3d/index.html?webgl&quality=low&nogovern&nointro&nofilm&nopolice`;
+const URL_ = `http://localhost:${process.env.PORT || 8765}/melbourne3d/index.html?choices&webgl&quality=low&nogovern&nointro&nofilm&nopolice`;
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 const ORDER = ['C1', 'C2', 'C3'];
 const FIRSTS = { diary: 'given', davo_end: 'forgive' };

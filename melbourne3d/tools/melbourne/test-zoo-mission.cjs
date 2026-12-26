@@ -9,7 +9,7 @@ const OUT = process.env.OUT || '/tmp', log = (...a) => console.log(new Date().to
   const p = await ctx.newPage(), errs = [];
   p.on('pageerror', (e) => errs.push(e.message.slice(0, 200))); p.on('console', (m) => { if (/no such place|could not load|\[kangaroo\]/.test(m.text())) errs.push(m.text().slice(0, 160)); });
   const ok = (c, w) => { log(c ? 'PASS' : 'FAIL', w); if (!c) process.exitCode = 1; };
-  await p.goto(`http://localhost:${process.env.PORT || 8765}/melbourne3d/index.html?webgl&quality=low&nogovern&nointro&nofilm&nopolice`, { timeout: 200000 });
+  await p.goto(`http://localhost:${process.env.PORT || 8765}/melbourne3d/index.html?choices&webgl&quality=low&nogovern&nointro&nofilm&nopolice`, { timeout: 200000 });
   await p.waitForFunction(() => window.__city?.missions && __city.gameplay && __city.cast?.ready && __city.helipad, null, { timeout: 420000, polling: 400 });
   log('loaded');
   const D = () => p.evaluate(() => ({ ...__city.missions.debug(), text: document.querySelector('.gm-objective, #gm-objective')?.textContent }));

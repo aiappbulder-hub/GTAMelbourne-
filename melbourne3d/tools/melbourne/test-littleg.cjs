@@ -8,7 +8,7 @@ const { chromium } = require('playwright'); const OUT = process.env.OUT || '/tmp
   const errs = []; p.on('pageerror', (e) => errs.push(e.message.slice(0, 200)));
   const ok = (c, w) => { console.log(c ? 'PASS' : 'FAIL', w); if (!c) process.exitCode = 1; };
   const until = (f, a, ms = 60000) => p.waitForFunction(f, a, { timeout: ms, polling: 100 }).then(() => true, () => false);
-  await p.goto(`http://localhost:${process.env.PORT || 8765}/melbourne3d/index.html?webgl&quality=low&nogovern&nointro&nofilm&story`);
+  await p.goto(`http://localhost:${process.env.PORT || 8765}/melbourne3d/index.html?choices&webgl&quality=low&nogovern&nointro&nofilm&story`);
   await p.waitForFunction(() => window.__city && __city.gameplay && __city.cast?.ready && document.elementFromPoint(360, 200)?.tagName === 'CANVAS', null, { timeout: 200000 });
   const before = await p.evaluate(() => { __city.refreshJobs?.(); const r = [...document.querySelectorAll('.job-row')].find((q) => /\d\. Little G/.test(q.textContent)); return { pr: __city.missions.progress, text: r?.textContent, off: r?.disabled }; });
   ok(/Little G/.test(before.text) && !before.off, `playable from the Jobs list on a new save: ${before.text}`);

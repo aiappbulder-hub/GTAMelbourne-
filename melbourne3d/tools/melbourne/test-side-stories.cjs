@@ -5,7 +5,7 @@
 // Serve the repo root: python3 -m http.server 8765. PORT=, OUT=/dir for screenshots, ONLY=S2,G1 to play some of them (SEEN: only the check that being seen at Nan's fails).
 const { chromium } = require('playwright');
 const OUT = process.env.OUT || '/tmp', ONLY = process.env.ONLY?.split(',');
-const URL_ = `http://localhost:${process.env.PORT || 8765}/melbourne3d/index.html?webgl&quality=low&nogovern&nointro&nofilm&nopolice`;
+const URL_ = `http://localhost:${process.env.PORT || 8765}/melbourne3d/index.html?choices&webgl&quality=low&nogovern&nointro&nofilm&nopolice`;
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 const ORDER = ['S2', 'S3', 'S4', 'G1', 'G2', 'G3', 'G4'];
 const FIRSTS = { nan_brayden: 'dob', market_buyer: 'refund', brayden_end: 'contract', tess_opener: 'honest', tess_truth: 'truth', tess_family: 'bar', tess_end: 'slow' };
