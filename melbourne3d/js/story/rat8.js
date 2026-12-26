@@ -230,10 +230,11 @@ const WALK = scene(cuts({ You: { ...YOU, hold: 'glass' }, Vince: VIN, Tess: { at
 // ---- after ------------------------------------------------------------------------------------------------------------
 // what's still burning inside it
 function embers(t, api) {
-  for (let i = 0; i < 6; i++) {
-    const e = K.once(`ember${i}`, () => new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.5, 6), new THREE.MeshBasicNodeMaterial({ color: i % 2 ? 0xff7a18 : 0xffb02e, transparent: true, opacity: 0.85, depthWrite: false })));
-    e.position.copy(api.world(CAR[0] - 1.1 + i * 0.44, 1.05 + (i % 3) * 0.12, CAR[1] + Math.sin(i * 2.1) * 0.35));
-    e.scale.setScalar(0.7 + 0.45 * Math.abs(Math.sin(t * (7 + i) + i)));
+  for (let i = 0; i < 14; i++) {
+    const e = K.once(`ember${i}`, () => new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 5), new THREE.MeshBasicNodeMaterial({ color: i % 2 ? 0xff5a10 : 0xff9a20, transparent: true, opacity: 0.75, depthWrite: false, blending: THREE.AdditiveBlending })));
+    const k = (t * 0.8 + i * 0.37) % 1;
+    e.position.copy(api.world(CAR[0] - 1.3 + ((i * 5) % 14) * 0.2, 0.85 + k * 0.55, CAR[1] + Math.sin(i * 2.1) * 0.5));
+    e.scale.setScalar((1 - k) * (0.8 + 0.5 * Math.abs(Math.sin(t * (7 + i) + i))));
   }
 }
 // thin smoke hanging round Snake, mostly behind him so his face reads
@@ -241,12 +242,12 @@ function haze(t, api) {
   const q = api.person('Snake');
   if (!q) return;
   const from = api.world(-1.6, 0, 0.9), dx = q.x - from.x, dz = q.z - from.z, d = Math.hypot(dx, dz) || 1, ax = dx / d, az = dz / d;
-  for (let i = 0; i < 16; i++) {
-    const s = K.once(`haze${i}`, () => new THREE.Mesh(new THREE.SphereGeometry(0.5, 7, 6), new THREE.MeshBasicNodeMaterial({ color: 0x8a8a90, transparent: true, opacity: 0.2, depthWrite: false })));
-    const k = (t * 0.12 + i / 16) % 1, side = (i % 2 ? 1 : -1) * (0.25 + ((i * 5) % 9) * 0.13), back = 0.35 + ((i * 3) % 7) * 0.2;
+  for (let i = 0; i < 30; i++) {
+    const s = K.once(`haze${i}`, () => new THREE.Mesh(new THREE.SphereGeometry(0.35, 7, 6), new THREE.MeshBasicNodeMaterial({ color: 0x8a8a90, transparent: true, opacity: 0.2, depthWrite: false })));
+    const k = (t * 0.12 + i / 30) % 1, side = (i % 2 ? 1 : -1) * (0.25 + ((i * 5) % 9) * 0.13), back = 0.35 + ((i * 3) % 7) * 0.2;
     s.position.set(q.x + ax * back + az * side, q.y + 0.25 + k * 2.1, q.z + az * back - ax * side);
     s.scale.setScalar(0.55 + k * 0.8);
-    s.material.opacity = 0.34 * Math.sin(k * Math.PI);
+    s.material.opacity = 0.14 * Math.sin(k * Math.PI);
   }
 }
 const wreck = (t, api) => { set(t, api, { burnt: true, glass: 9 }); smoke(t, api); embers(t, api); };
@@ -262,7 +263,7 @@ const C_TESS = { from: [-0.9, 1.65, 0.3], look: [0.45, 1.45, 1.15], fov: 44 };
 const tessTick = (t, api) => { wreck(t, api); reload(t, api); };
 const AFTER = scene(cuts(PAIR, [
   { seconds: 3, cam: C_YOU, update: tessTick, lines: [['You', "He's your uncle.", 0.8]] },
-  { seconds: 5, cam: C_TESS, update: tessTick, set: { Tess: { face: CAR } }, lines: [['Tess', 'He told me he had nothing to do with it. Looked me in the eye at Christmas, ten years running.', 0.5]] },
+  { seconds: 5, cam: C_TESS, update: tessTick, set: { Tess: { face: 'cam' } }, lines: [['Tess', 'He told me he had nothing to do with it. Looked me in the eye at Christmas, ten years running.', 0.5]] },
   { seconds: 3.4, cam: C_YOU, update: tessTick, set: { Tess: { face: 'You' }, You: { path: [[-0.2, 1.05]], speed: 0.4 } }, lines: [['You', 'I can afford the stool now.']] },
   { seconds: 3.4, cam: C_TESS, update: (t, api) => { tessTick(t, api); api.cast.setExpression(api.key('Tess'), 'warm'); }, lines: [['Tess', '...I knock off at ten.', 0.9]] },
   // out of the smoke
