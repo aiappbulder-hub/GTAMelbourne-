@@ -100,7 +100,8 @@ const check = (ok, name, extra = '') => { if (!ok) failed++; console.log(`${ok ?
     await shot('yacht-dock-day', [-1798, 4, -540, -1817, 0.5, -558], [-1800, -535]);
     await shot('yacht-stern', [-1809, 2.2, -536, -1818, 0.2, -548], [-1800, -535]);
     await shot('yacht-deck', [-1815.2, 2.6, -546.5, -1819, 1.2, -556], [-1817, -548]);
-    for (let i = 0; i < 6 && (await run(() => W.c.lightingSystem.uNightFactor.value)) < 0.9; i++) { await page.keyboard.press('KeyN'); await page.waitForTimeout(2500); }
+    console.log('NIGHT', await run(() => { W.c.lightingSystem.applyPreset('night', true); return W.c.lightingSystem.uNightFactor.value; }));
+    await page.waitForTimeout(3000);
     await shot('yacht-dock-night', [-1798, 4, -540, -1817, 0.5, -558], [-1800, -535]);
     await shot('yard-night', [-35, 16, -4284, -72, 0, -4307], [-85, -4329]);
   }

@@ -236,6 +236,8 @@ export function createPentridge({ scene, controllerManager, night = null }) {
     const crate = (x, z, s, y = 0) => {
       paint(x - s / 2, x + s / 2, y, y + s, z - s / 2, z + s / 2, CRATE);
       for (const k of [0.05, s - 0.13]) paint(x - s / 2 - 0.02, x + s / 2 + 0.02, y + k, y + k + 0.08, z - s / 2 - 0.02, z + s / 2 + 0.02, TIMBER, 'bt');
+      for (const dx of [-s / 2, 0, s / 2]) for (const dz of [-s / 2 - 0.015, s / 2 + 0.015]) paint(x + dx - 0.04, x + dx + 0.04, y, y + s, z + dz - 0.012, z + dz + 0.012, TIMBER, 'bt');
+      for (const dx of [-s / 2 - 0.015, s / 2 + 0.015]) paint(x + dx - 0.012, x + dx + 0.012, y, y + s, z - 0.04, z + 0.04, TIMBER, 'bt');
     };
     const stack = (x, z) => { crate(x, z, 1.2); crate(x + 1.25, z, 1.2); crate(x + 0.5, z, 1.0, 1.2); block(x - 0.6, x + 1.85, z - 0.6, z + 0.6, 2.2); };
     const trolley = (x, z) => {
