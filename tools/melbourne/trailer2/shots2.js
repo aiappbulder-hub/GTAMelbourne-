@@ -74,6 +74,7 @@ function story(o) {
     end: () => { C.shots.stop(); U = null; fillAt(0); }
   };
 }
+const yardCam = (t, e, l) => { const c = C.pentridge.ensure().centre, g = cm.getGroundHeight(c.x, c.z, 'person'); return [[c.x + e[0] + t, g + e[1], c.z + e[2]], [c.x + l[0], g + l[1], c.z + l[2]], 62]; };
 window.SHOTS = {
   vince: story({ job: 'R8', scene: 0, k: 3, tp: [470, -1310], time: 'golden', id: 'n002', lineAt: 0.35, dur: 2.5,
     cam: { from: [0.55, 1.36, 0.95], look: [-0.03, 1.24, 2.35], to: [0.42, 1.34, 1.1], fov: 33 } }),
@@ -93,13 +94,13 @@ window.SHOTS = {
     upd: () => { C.scene.traverse((m) => { if (m.name === 'Prop:sedan') m.visible = false; if (m.geometry?.type === 'SphereGeometry' && m.material?.transparent && [0.5, 0.08].includes(m.geometry.parameters.radius)) m.visible = false; }); } }),
   paper: story({ job: 'R8', scene: 2, k: 2, tp: [470, -1310], time: 'golden', id: 'n107', lineAt: 2.35, warm: 44, dur: 1.3 }),
   boom: story({ job: 'R8', scene: 2, k: 4, tp: [470, -1310], time: 'twilight', dur: 1.3, fill: 0.5 }),
-  dish: story({ job: 'R9', scene: 0, k: 14, id: 'n098', lineAt: 1.3, dur: 2.1, warm: 24, fill: 1 }),
+  dish: story({ job: 'R9', scene: 0, k: 14, id: 'n098', lineAt: 2.4, dur: 2.1, warm: 46, fill: 1 }),
   gee: story({ job: 'R9', scene: 0, k: 15, id: 'n099', lineAt: 0.15, dur: 2.8, fill: 1 }),
   face: story({ job: 'R9', scene: 0, k: 16, dur: 1.2, fill: 1 }),
   casino: { dur: 0.9, pre: 40, setup: async () => { await startJob('R4'); await goInside(-952.5, 564.8); await wait(60); },
     cam: (t, S, k) => [[-952.5 - 1 - k * 2, 1603.0, 564.8 + 8], [-956, 1601.2, 578], 62] },
   yard: { dur: 0.9, pre: 30, setup: async () => { await startJob('R6'); C.missions.debugGotoStep(1); await wait(60); },
-    cam: (t, S, k) => { const c = C.pentridge.ensure().centre, g = cm.getGroundHeight(c.x, c.z, 'person'); return [[c.x - 6 + k * 2, g + 2.4, c.z - 16], [c.x + 24, g + 6.5, c.z + 10], 58]; } },
+    cam: (t) => yardCam(t, [10, 3, -4], [-30, 8, 4]) },
   snake: { dur: 2.3, pre: 1, setup: async () => { await startJob('R6'); await addLight(); await mouth('n046'); clock = -9; C.missions.debugGotoStep(2);
       for (let i = 0; i < 200 && C.missions.step?.run?.q.phase !== 'talk'; i++) { window.__fixedDt = 0.05; await raf(); } },
     tick: (t) => { clock = t - 0.15; fillAt(1.2); }, cam: () => null, end: () => { U = null; fillAt(0); } },
