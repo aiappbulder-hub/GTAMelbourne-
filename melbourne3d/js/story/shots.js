@@ -12,6 +12,7 @@
 //              do: [[t, patch]] (change any of these t seconds in) }]     (someone listed with no `at` carries on from the shot before)
 //   props: [{ key, kind (js/story/props.js), at: [x, y, z], turn: deg }]
 //   lines: [[who, text, t?]]   said one after another (not before t)
+//   hips (in a person): sitting with the hips that high; phone: the lines come down a phone; scene.end(api): tidy up
 //   card: ['TITLE', 'small'] (a black card), html: an overlay, update(t, api, dt), enter(api)
 // }
 // api: world(x, y, z) -> Vector3, pos(who) -> Vector3, hand(who, left) -> Vector3, key(who), prop(key), cast, person(who) -> its state
@@ -61,7 +62,7 @@ export function createShots({ scene, cast, cameraSystem, controllerManager, voic
     document.body.classList.add('cinematic', 'cutscene');
     voices?.stopStory?.();
     run = { def, done, k: -1, t: 0, wait: 0, names: [...names], fov: cameraSystem.camera.fov, origin: resolve(def.at || { x: 0, z: 0 }), turn: R(def.turn || 0) };
-    if (def.time) { run.timeWas = true; window.__city?.selectTime?.(def.time); }
+    if (def.time) { run.timeWas = window.__city?.timeId?.() || 'golden'; window.__city?.selectTime?.(def.time); }
     voices?.preload?.(def.shots.flatMap((s) => (s.lines || []).map((l) => l[1])).slice(0, 4));
   }
 
@@ -126,7 +127,7 @@ export function createShots({ scene, cast, cameraSystem, controllerManager, voic
       const [who, text] = lines[run.said++];
       const line = run.line = { who, text, k: run.said };
       run.busy = true; run.gap = 0; run.lineT = 0;
-      const said = voices?.sayText(text, { subtitle: false, who, onEnd: () => { if (run?.line === line) run.busy = false; } });
+      const said = voices?.sayText(text, { subtitle: false, who, phone: !!s.phone, onEnd: () => { if (run?.line === line) run.busy = false; } });
       run.dur = said ? said.duration * (said.speech ? 1.3 : 1) : 0.8 + text.length / 14;
       if (!said) run.busy = false, run.gap = -run.dur;
       elLine.innerHTML = '';
@@ -156,6 +157,7 @@ export function createShots({ scene, cast, cameraSystem, controllerManager, voic
       const anim = c.anim || (run.line?.who === n && run.busy ? 'talk' : 'idle');
       const reach = c.reach ? c.reach(q.t, api) : null;
       const pose = { x: q.x, y: q.y, z: q.z, heading: q.h, reach: reach ? [].concat(reach) : undefined };
+      if (c.hips !== undefined) { pose.hips = true; pose.y = world(0, c.hips, 0).y; } // (sitting: where the hips go)
       if (speed) pose.speed = speed;
       if (n === 'You') { playerIn = true; cast.setPlayerPose({ ...pose, anim, speed: speed || undefined }); } else cast.setActor(keyOf(n), c.id || STORY_CAST[c.who], pose, anim);
       const hands = { right: null, left: null };
@@ -204,6 +206,8 @@ export function createShots({ scene, cast, cameraSystem, controllerManager, voic
     elCard.classList.remove('on');
     document.body.classList.remove('cinematic', 'cutscene');
     voices?.stopStory?.();
+    if (run.timeWas) window.__city?.selectTime?.(run.timeWas);
+    run.def.end?.(api);
     run = null;
   }
   function finish() {

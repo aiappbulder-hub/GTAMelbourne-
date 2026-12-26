@@ -4,6 +4,7 @@
 //                                            returns step(dt): call it each frame, true when the glass is full
 // A held prop's middle is its origin and +y is up out of the grip (js/hand-poses.js placeProp).
 import * as THREE from 'three/webgpu';
+import { buildPoliceCruiser, addParkedBar } from '../rcc-police.js';
 
 const mats = new Map();
 const mat = (color, o) => { const k = color + JSON.stringify(o || ''); if (!mats.has(k)) mats.set(k, new THREE.MeshStandardNodeMaterial({ color, roughness: 0.55, metalness: 0.05, ...o })); return mats.get(k); };
@@ -29,6 +30,17 @@ const KINDS = {
   airfryer(g) { const black = mat(0x2a2c30, { metalness: 0.4, roughness: 0.35 }); cyl(g, 0.15, 0.17, 0.32, black, 0, 0.16, 0); cyl(g, 0.1, 0.15, 0.06, black, 0, 0.35, 0); box(g, 0.2, 0.11, 0.06, mat(0x17181a), 0, 0.14, 0.16); box(g, 0.1, 0.035, 0.09, mat(0xb8bcc2, { metalness: 0.7 }), 0, 0.15, 0.23); box(g, 0.08, 0.03, 0.005, glow(0xff8a2a), 0, 0.3, 0.158); },
   // a high round table (or a stand for something): origin at the floor
   table(g) { const wood = mat(0x5a3b24); cyl(g, 0.34, 0.34, 0.04, wood, 0, 1.0, 0); cyl(g, 0.04, 0.04, 1.0, mat(0x33363a, { metalness: 0.6 }), 0, 0.5, 0); cyl(g, 0.22, 0.24, 0.04, mat(0x33363a), 0, 0.02, 0); },
+  // a front door in a brick frame: origin at the foot of the doorway, facing +z; userData.open(0..1) swings it in
+  door(g) {
+    const brick = mat(0x8a4a38), trim = mat(0xe8e0cc);
+    for (const x of [-0.86, 0.86]) box(g, 0.66, 2.7, 0.24, brick, x, 1.35, -0.14); box(g, 1.06, 0.5, 0.24, brick, 0, 2.45, -0.14); box(g, 2.5, 0.12, 0.36, trim, 0, 2.76, -0.12);
+    box(g, 1.06, 2.2, 0.02, glow(0x6b4a22), 0, 1.1, -0.25); box(g, 1.2, 0.08, 0.4, mat(0x6d6a66), 0, 0.04, 0.02);
+    for (const x of [-0.52, 0.52]) box(g, 0.07, 2.2, 0.1, trim, x, 1.1, -0.03);
+    const leaf = new THREE.Group(); leaf.position.set(-0.49, 0, -0.06); g.add(leaf);
+    box(leaf, 0.96, 2.14, 0.05, mat(0x1f4a44), 0.48, 1.08, 0); for (const y of [0.55, 1.55]) box(leaf, 0.62, 0.7, 0.07, mat(0x2a5c55), 0.48, y, 0); box(leaf, 0.05, 0.05, 0.12, mat(0xc9a24a, { metalness: 0.8 }), 0.86, 1.05, 0);
+    g.userData.open = (k) => { leaf.rotation.y = k * 1.7; };
+  },
+  policecar(g) { const car = buildPoliceCruiser(); addParkedBar(car); g.add(car); },
   stool(g) { cyl(g, 0.17, 0.17, 0.06, mat(0x6a1f1c), 0, 0.72, 0); for (const x of [-0.11, 0.11]) for (const z of [-0.11, 0.11]) box(g, 0.035, 0.7, 0.035, mat(0x2a1a10), x, 0.35, z); },
   // a bar: 2.4 m of counter, origin on the floor under its middle, the customers at +z
   bar(g) { box(g, 2.4, 1.02, 0.42, mat(0x3a2314), 0, 0.51, 0); box(g, 2.5, 0.06, 0.54, mat(0x7a5232, { roughness: 0.3 }), 0, 1.05, 0.02); box(g, 2.4, 0.03, 0.03, mat(0xc9a24a, { metalness: 0.8 }), 0, 0.18, 0.26); },
