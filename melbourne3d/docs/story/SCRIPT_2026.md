@@ -7,9 +7,9 @@ This replaces the plot in SYNOPSIS.md and EMPIRE_DESIGN.md wherever they disagre
 ## The plot in one go
 2016: Callum does jobs for Vince, the old king of Lygon Street, with his mate Davo. He gets ambitious and robs a casino, not knowing Vince owns
 it. Vince sees Callum on his own security cameras and puts a hit on him. Brayden brags in Tess's pub, and Marsh, on the next stool, overhears that they're flush and leaving tonight, but not which boat. Davo, in good faith, borrows a yacht for him to lie low on. It is
-Vince's yacht. Nan washes dishes at Vince's restaurant, hears the plan and tells Little G. Callum's phone is off, and then there's a knock:
-Marsh has tailed Brayden home. He runs Little G's name, finds an old drug charge from a laneway, and leans on him. Little G gives up the berth. Marsh thinks he cracked over the charge. Really it was the only way left to keep Callum off that boat. Callum is arrested on the gangway, alive. Ten years.
-2026: Snake has been paid to finish it inside. Little G and Brayden break Callum out. Callum thinks Davo set him up. At Nan's, Little G owns up, and
+Vince's yacht, and men are waiting on it.
+Marsh tails Brayden home, which links him to Little G. He runs Little G's name, finds an old drug charge from a laneway, and leans on him. Little G cracks and gives up the boat. Callum is arrested on the gangway. Ten years. Nobody knows it yet, but that arrest saved his life.
+2026: Tess hears Snake has been paid to finish it inside, and tells Little G, who has felt sick about it for ten years. He and Brayden break Callum out. Callum thinks Davo set him up. At Nan's, Little G owns up, Davo works out whose boat it was, and
 Callum's share is under her floor, every dollar. Vince offers peace for the money; it's a trap and it blows up on Vince. Callum is the new king.
 
 ## Who's who
@@ -17,22 +17,23 @@ Callum's share is under her floor, every dollar. Vince offers peace for the mone
 |---|---|
 | Callum | You. Deep, calm, dry. Never dobs anyone in |
 | Davo | Best mate. Worrier. Worked for Vince first. Looks guilty, isn't |
-| Little G | Vapes, yells, loves his nan. Gave Marsh the boat, to keep you alive |
+| Little G | Vapes, yells, loves his nan. Cracked over a drug charge and gave Marsh the boat. Guilty for ten years. It turns out he saved your life |
 | Brayden | Useless, cheerful, can't shut up. His big mouth puts Marsh on to them; he comes good twice |
 | Marsh | A sergeant, then an inspector. A bloke in his fifties. Straight, tired, very dry. Tails Brayden home, leans on Little G over an old Hosier Lane drug charge, gets the berth, and keeps his name out of it |
 | Vince | The old king. Polite. Owns the restaurant, the casino and the yacht |
-| Tess | Vince's niece. Runs the bar at his pub on Smith St. Ends up with Callum. Quick, dry, misses nothing. Voice 1, as recorded. Not a tram driver |
+| Tess | Vince's niece. Runs the bar at his pub on Smith St. Hears about Snake and gets word to Little G. Ends up with Callum. Quick, dry, misses nothing. Voice 1, as recorded. Not a tram driver |
 | Snake | Vince's hit man. Few words. Works for whoever is winning |
-| Nan | Little G's nan. Washes dishes for Vince. Hears everything |
+| Nan | Little G's nan. Feeds everyone, asks nothing, knows nothing. Your money is under her floor |
 
 ## Holes checked
-- Why didn't Little G ring Callum? He did, eleven times. The phone was off: Davo told him to turn it off so he couldn't be tracked.
-- Why didn't he say so for ten years? Prison calls are recorded, and Vince would have come for Nan.
-- Why break out now? Nan heard Vince pay Snake.
+- Did Little G try to warn Callum? Yes, the second Marsh left: eleven times. The phone was off: Davo told him to turn it off so he couldn't be tracked.
+- Why didn't he own up for ten years? He was ashamed, and he couldn't say it on a recorded prison line.
+- Why break out now? Tess overheard her uncle paying Snake.
 - Why did nobody else get done? Callum never said a word.
 - How did Vince know who did it? His own security cameras. Tess never told him a thing.
 - How did Marsh get to Little G? He tailed Brayden home from the pub. He ran Little G's name, and up came an old drug charge from Hosier Lane.
-- Why did Little G talk? Marsh thinks it was the charge. It was Nan: she'd rung an hour before about the trap, and Callum's phone was off.
+- Why did Little G talk? Marsh had him on the old charge and he panicked. Nobody tipped him off about the trap. He finds out he saved Callum at the same moment Callum does.
+- How do they find out about the trap? Davo. He asked for the boat; years later one of Vince's men got drunk and told him who had been waiting on it.
 - Why did Marsh need Little G if he heard Brayden? Brayden only said they were rich and leaving. No boat, no berth, no proof.
 - Why did the cops never find the money? Little G had it. It never left Nan's.
 - Did Marsh tell Callum? No. He kept Little G's name out of the file and only says somebody knew the berth.
@@ -82,7 +83,9 @@ B5's heist, with Davo, Little G and Brayden in the ear in place of Ruby. The fou
 - Brayden: Yep. Not a word. Who would I even tell?
 
 ## 5. The Yacht (a pub, then Docklands) - about 2 min
-Four quick shots, no controls:
+Davo rings first.
+- Davo (call): Vince knows, mate. It was his casino. I've got you a boat, friend of a friend, leaves tonight. Turn your phone off so they can't track you.
+Then four quick shots, no controls:
 1. Vince alone with the casino's security screens. He stops the tape on Callum's face.
 - Vince: The one who doesn't repeat.
 2. Tess's pub. Brayden on a stool, flush, buying for strangers. The bloke on the next stool, reading the form guide, is Marsh, off duty.
@@ -90,10 +93,8 @@ Four quick shots, no controls:
 - Tess: Drink your beer, Brayden.
 - Marsh (to himself, folding the paper): Huh.
 3. Nan's street, night. Brayden weaves home singing. Marsh's car rolls along behind him with its lights off. Brayden waves at it.
-4. Nan's front door, seen from across the road, no sound. Little G opens it, phone at his ear. Marsh holds up a notebook. Little G's face drops.
+4. Nan's front door, seen from across the road, no sound. Little G opens it, vaping. Marsh holds up a notebook. Little G's face drops.
 (What they say is held back: it plays in the flashback at Nan's, mission 7.)
-Then Davo rings.
-- Davo (call): Vince knows, mate. It was his casino. I've got you a boat, friend of a friend, leaves tonight. Turn your phone off so they can't track you.
 Play: drive to Docklands before it sails, walk along the dock to the yacht. A man waits aboard with his hand in his jacket. On the gangway:
 - Marsh: Callum Reid! Hands where I can see them. Not the water. I've got new shoes.
 - Marsh: Who was with you?
@@ -104,6 +105,8 @@ Card: TEN YEARS. A phone lights up in an evidence bag: 11 missed calls, LITTLE G
 ## 6. Breakout (2026, Pentridge Prison: bluestone walls, the castle gatehouse and towers, D Division; in the game it never closed) - about 3 min
 Card: 2026. The yard. Little G on a smuggled phone.
 - Little G (call): Bro, don't talk, just listen. Snake's in there. He's in there for you. East wall, ten minutes. Bring nothing. What would you fucking bring?
+- Callum: Who told you?
+- Little G (call): Tess. From the pub. She heard Vince paying him. She said to say you still owe her a stool.
 - Callum: Who's driving?
 - Little G (call): ...Don't worry about who's driving.
 Play: get from the cell block across the yard without the guards or tower lights seeing you, Snake follows; through the laundry door, out by the east gate.
@@ -118,30 +121,32 @@ Play: lose Marsh and the police across the city (you take the wheel), then go to
 - Callum (drive): Davo got me that boat. Davo told me to turn my phone off.
 - Little G (drive): ...Yeah. Look, bro, let's just get to Nan's.
 At Nan's kitchen table:
-- Nan: Sit. You're thin. Ten years I've waited to tell you this, so eat while I do.
-- Nan: I do the dishes at Vince's. That boat was his. You weren't getting off it.
-- Little G: I rang you, bro. Eleven times. Your phone was off. Then Marsh turns up at the door.
+- Nan: Sit. You're thin. Didn't they feed you?
+- Nan (to Brayden): Shoes.
+- Callum: Davo sold me out, G. Had to be.
+- Little G: ...It wasn't Davo, bro.
 (Flash back to the front door, now with the sound.)
 - Marsh: Your housemate waved at me the whole way home. Mind if I run your name?
 - Little G: Yeah, I do fucking mind.
 - Marsh: Hosier Lane. Possession. One bong, shaped like a dolphin. That's still open, you know.
 - Little G: It was a gift!
 - Marsh: Which boat, son?
-- Little G (looks at the phone: 11 calls, no answer): ...Berth nine. Go now. Go fucking NOW.
+- Little G: ...Berth nine. It's berth nine. Oh, fuck. Oh, fuck me.
+(Marsh goes. Little G rings Callum. And again. And again. Eleven times.)
 (Back at the table.)
-- Callum: He got you over a bong.
-- Little G: He THINKS he got me over a bong.
-- Callum: You put me in there.
-- Little G: You'd be at the bottom of the fucking bay! I'd do it again! I'd fucking hate it, but I'd do it again!
-- Callum: Ten years, G.
-- Little G: I know. I counted.
-The biscuit tin was never it: he lifts the floorboard.
+- Callum: Ten years. Over a bong.
+- Little G: I know. I counted. I counted every fucking day of it.
+Davo is at the door.
+- Davo: It was Vince's boat. I didn't know, I swear on my mum. On the recliner. He had three blokes in the cabin and a bag of cement.
+- Callum: So if I'd got on...
+- Davo: You'd still be out there, mate. Bottom of the bay.
+- Callum (to Little G): You dobbed me in and you saved my life.
+- Little G: ...So are we good, or...?
+- Callum: Come here, you idiot.
+Little G lifts a floorboard.
 - Little G: It's all there. Every dollar. Brayden's been sleeping on top of it for ten years, he's got no idea.
 - Brayden: ...I've got no what?
-- Callum: Get up, G. You're still my mate.
-Davo is at the door.
-- Davo: I didn't know it was his boat. I swear on my mum. On the recliner.
-- Callum: I know, mate. Now get me a meeting with Vince.
+- Callum: Davo. Get me a meeting with Vince.
 
 ## 8. Peace Talks (Lygon Street) - about 3 min
 The bag is full of newspaper. Drive it to Vince's restaurant with Davo; Little G and Brayden watch the cars.
