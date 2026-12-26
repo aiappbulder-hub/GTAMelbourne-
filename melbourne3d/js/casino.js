@@ -80,6 +80,7 @@ const CAGE = { x0: -982, x1: -962, z0: 592.2, z1: z1 }; // the cashier's cage on
 // ---- cards ---------------------------------------------------------------------------------------------------------
 // (baccarat's eight decks are near enough to a fresh random card each time; blackjack has a real shoe: js/casino-rules.js)
 const draw = () => ({ rank: RANKS[Math.floor(Math.random() * 13)], suit: SUITS[Math.floor(Math.random() * 4)] });
+const RED_NUMS = RED_NUMBERS;
 const bacValue = (hand) => hand.reduce((v, c) => v + (c.rank === 'A' ? 1 : ['10', 'J', 'Q', 'K'].includes(c.rank) ? 0 : +c.rank), 0) % 10;
 const cardHtml = (c) => `<span class="cz-card${isRed(c) ? ' red' : ''}">${c.rank}${SUIT_SYMBOL[c.suit]}</span>`;
 const BETS = [10, 25, 50, 100, 250, 500, 1000, 5000];
@@ -688,6 +689,7 @@ export function createCasino({ scene, controllerManager, cameraSystem, lightingS
   }
 
   const _head = new THREE.Vector3();
+  const TALL = [...extraSolids().filter((s) => s[4] >= 2.5), [-962.1, 593.3, -961.9, 595.55, 2.85]];
   function postCamera(camera) {
     if (!inside) return;
     const q = person().position;
@@ -700,6 +702,16 @@ export function createCasino({ scene, controllerManager, cameraSystem, lightingS
       const d = cv[a] - hv[a];
       if (cv[a] > lim[a][1] && d > 1e-6) t = Math.min(t, (lim[a][1] - hv[a]) / d);
       else if (cv[a] < lim[a][0] && d < -1e-6) t = Math.min(t, (lim[a][0] - hv[a]) / d);
+    }
+    // the staff walls and the cage's doorway are taller than a person: the camera comes in front of them
+    for (const [ax, az, bx, bz, hh] of TALL) {
+      let lo = 0, hi = 1;
+      for (const [o, d, a, b] of [[hv[0], cv[0] - hv[0], ax, bx], [hv[1], cv[1] - hv[1], Y, Y + hh], [hv[2], cv[2] - hv[2], az, bz]]) {
+        if (Math.abs(d) < 1e-6) { if (o < a || o > b) hi = -1; continue; }
+        const p0 = (a - o) / d, p1 = (b - o) / d;
+        lo = Math.max(lo, Math.min(p0, p1)); hi = Math.min(hi, Math.max(p0, p1));
+      }
+      if (lo <= hi) t = Math.min(t, lo - 0.04);
     }
     if (t < 1) {
       t = Math.max(0.12, t);

@@ -318,8 +318,9 @@ export function buildLook(plan, { low = true } = {}) {
   // ---- mirrored pillars: facets light and dark by turns, gold bands -----------------------------------------------
   const mirror = (px, pz) => (x, y, z) => {
     const a = Math.atan2(z - pz, x - px), band = Math.floor((a / (Math.PI * 2)) * 10 + 20) % 10, t = (y - Y) / H;
-    const v = [0.9, 0.18, 0.45, 1.5, 0.25, 0.7, 0.12, 1.0, 0.35, 0.6][band] * (0.7 + 0.5 * Math.sin(t * 7 + band));
-    return [v * 0.55, v * 0.5, v * 0.55];
+    const v = [0.9, 0.3, 0.55, 1.45, 0.35, 0.8, 0.25, 1.05, 0.45, 0.65][band] * (0.75 + 0.4 * Math.sin(t * 7 + band));
+    const tint = band % 3 === 1 ? [0.7, 0.14, 0.16] : band % 2 ? [0.82, 0.58, 0.26] : [0.72, 0.55, 0.42]; // the carpet's red, the gold, warm silver
+    return [v * tint[0], v * tint[1], v * tint[2]];
   };
   for (const [px, pz] of pillars) {
     S.cyl(px, pz, Y, Y + 0.45, 0.64, 0.6, GOLD, { seg: 10, cap: true });
@@ -373,7 +374,7 @@ export function buildLook(plan, { low = true } = {}) {
     bx(0.142, 0.15, 0.25, 0.55, 0.25, NEON[t].map((v) => v * 0.45), { emit: true, faces: seen });
     screenRanges.push({ from: signs.count, t });
     sign('screen' + t, x + f * 0.072, Y + 1.42, z, f * Math.PI / 2, 0.64, 0.82);
-    anim('topper', new THREE.CylinderGeometry(0.13, 0.13, 0.66, 6, 1, false, 0, Math.PI), at(x - f * 0.15, Y + 1.9, z, 0, Math.PI / 2, 0), NEON[t], i);
+    anim('topper', new THREE.CylinderGeometry(0.13, 0.13, 0.66, 6, 1, true, 0, Math.PI), at(x - f * 0.15, Y + 1.9, z, 0, Math.PI / 2, 0), NEON[t], i);
     const sx = x + f * 0.95;
     S.cyl(sx, z, Y, Y + 0.6, 0.11, 0.035, BRASS, { seg: 4, cap: false }); S.cyl(sx, z, Y + 0.6, Y + 0.7, 0.2, 0.2, LEATHER, { seg: 6 });
   });
@@ -511,8 +512,8 @@ export function buildLook(plan, { low = true } = {}) {
       glow(w, Y + 2.25, cz + 0.55, 1.8, 1.3, [0.25, 0.17, 0.06], false);
     }
     S.box([a, Y + 2.85, cz + 0.28], [b, Y + 3.15, cz + 0.52], GOLD, { step: 1.5 });
-    sign('cashier', -972, Y + 3.45, cz + 0.27, Math.PI, 2.6, 0.57);
-    sign('house', -972, Y + 4.5, z1 - 0.06, Math.PI, 8, 1.25);
+    sign('cashier', -972, Y + 3.0, cz + 0.26, Math.PI, 2.0, 0.44);
+    sign('house', -972, Y + 4.95, z1 - 0.06, Math.PI, 7.2, 1.12);
     // the back wall: safety deposit boxes (one of them a little brighter: forty-one) and the round vault door
     S.box([a, Y, z1 - 0.06], [b, Y + 3.0, z1 - 0.02], C(0x2a2018), { faces: '-z', step: 1.5 });
     for (let i = 0; i < 12; i++) for (let j = 0; j < 4; j++) {
@@ -574,7 +575,10 @@ export function buildLook(plan, { low = true } = {}) {
   for (let i = 0; i < 20; i++) { const a = (i / 20) * Math.PI * 2; anim('chase', new THREE.OctahedronGeometry(0.07), at(WH.x + Math.cos(a) * (WH.r + 0.18), Y + WH.y + Math.sin(a) * (WH.r + 0.18), WH.z - 0.45), [1.7, 1.3, 0.5], i); }
 
   // ---- alarm beacons (dark until it goes) -----------------------------------------------------------------------------
-  for (const [x, z] of [[-972, 560.25], [-986, 564.2], [-958, 564.2], [-972, 592.4], [-999.75, 578], [-944.25, 578], [-976.5, 578], [-967.5, 578]]) anim('beacon', new THREE.SphereGeometry(0.18, 6, 4), at(x, Y + 3.9, z), [0.12, 0.01, 0.01], x + z);
+  for (const [x, y, z] of [[-972, 4.2, 560.12], [-986, 3.6, 564.06], [-958, 3.6, 564.06], [-975, 3.27, 592.6], [-999.86, 3.6, 578], [-944.14, 3.6, 578], [-976.5, 3.6, 574.56], [-967.5, 3.6, 574.56]]) {
+    S.cyl(x, z, Y + y - 0.15, Y + y - 0.04, 0.07, 0.14, BRASS, { seg: 6 });
+    anim('beacon', new THREE.SphereGeometry(0.12, 6, 4), at(x, Y + y, z), [0.55, 0.3, 0.12], x + z);
+  }
 
   // ---- into meshes -------------------------------------------------------------------------------------------------
   const tinted = []; // materials that go red in the alarm: [material, base multiplier]
@@ -629,7 +633,7 @@ export function buildLook(plan, { low = true } = {}) {
   // the cage's heavy door: from its hinge on the south post, along -z. It stands a hand's width open, gives way to whoever
   // comes to it, and swings back, never quite shut
   const hd = baker(null);
-  hd.box([-0.06, 0.03, -2.25], [0.06, 2.55, 0], [0.34, 0.36, 0.4], { emit: true });
+  hd.box([-0.06, 0.03, -2.25], [0.06, 2.55, 0], [0.08, 0.09, 0.12], { emit: true });
   for (const y of [0.5, 1.25, 2.1]) hd.box([-0.085, y, -2.15], [0.085, y + 0.1, -0.1], [0.85, 0.62, 0.2], { emit: true });
   for (const s of [-1, 1]) hd.add(new THREE.TorusGeometry(0.2, 0.03, 4, 12), at(s * 0.1, 1.65, -1.75, Math.PI / 2), [0.95, 0.72, 0.25], true);
   const heavy = basic('heavyDoor', hd.geometry(), { vertexColors: true }, 1);
@@ -662,9 +666,10 @@ export function buildLook(plan, { low = true } = {}) {
     const near = player && Math.hypot(player.x - E.fridge.x, player.z - E.fridge.z) < 2.6;
     door += ((near ? 1 : 0) - door) * Math.min(1, dt * 4);
     fridge.rotation.y = -door * 1.75;
-    const at_ = player && Math.hypot(player.x - E.cageDoor.x, player.z - 594.4) < 2.4;
-    ajar += ((at_ ? 1.45 : 0.33 + Math.sin(clock * 1.3) * 0.05) - ajar) * Math.min(1, dt * (at_ ? 5 : 1.2));
-    heavy.rotation.y = ajar * (player && player.x < E.cageDoor.x ? -1 : 1) * -1; // (away from whoever is pushing)
+    const push = player && Math.hypot(player.x - E.cageDoor.x, player.z - 594.4) < 2.4;
+    const to = push ? (player.x < E.cageDoor.x ? -1.45 : 1.45) : (Math.sign(ajar) || 1) * (0.33 + Math.sin(clock * 1.3) * 0.05);
+    ajar += (to - ajar) * Math.min(1, dt * (push ? 5 : 1.2));
+    heavy.rotation.y = ajar; // (positive: towards the cashiers' side, away from someone outside it)
     shut += ((alarm ? 1 : 0) - shut) * Math.min(1, dt * 2.5);
     shutter.position.set(0, Y + 2.85 - shut * 1.66, 0);
     shutter.scale.y = Math.max(0.05, shut * 0.97);
@@ -688,7 +693,7 @@ export function buildLook(plan, { low = true } = {}) {
       else if (p.kind === 'keypad') k = alarm ? (spin % 2) : 1;
       let r = p.base[0] * k, g = p.base[1] * k, b = p.base[2] * k;
       if (p.kind === 'keypad' && alarm) { r = 2 * k; g = 0; b = 0; }
-      if (p.kind === 'beacon') { const on = alarm && (spin + Math.round(p.k)) % 4 < 2; r = on ? 3 : p.base[0]; g = p.base[1]; b = p.base[2]; }
+      if (p.kind === 'beacon') { const on = alarm && (spin + Math.round(p.k)) % 4 < 2; if (alarm) { r = on ? 3 : 0.3; g = b = 0.02; } }
       else if (alarm) { r *= 0.5; g *= 0.25; b *= 0.25; }
       setCol(fxCol, p.from, p.n, r, g, b);
       if (p.kind === 'flame' || p.kind === 'jet') { // taller and shorter from the bottom
@@ -723,7 +728,7 @@ export function buildLook(plan, { low = true } = {}) {
     dispose,
     get fridgeOpen() { return door; },
     get shutter() { return shut; },
-    get cageDoorAjar() { return ajar; },
+    get cageDoorAjar() { return Math.abs(ajar); },
     pokieCount: pokies.length
   };
 }

@@ -29,7 +29,7 @@ function parts() {
   torso.scale(1.08, 1, 0.68);
   const head = new THREE.SphereGeometry(0.115, 8, 6); head.scale(0.95, 1.12, 1);
   const hair = new THREE.SphereGeometry(0.126, 8, 3, 0, Math.PI * 2, 0, Math.PI * 0.52); hair.rotateX(-0.45); hair.scale(0.98, 1.14, 1.04);
-  const limb = new THREE.CylinderGeometry(0.78, 1, 1, 6, 1, true); limb.translate(0, 0.5, 0);
+  const limb = new THREE.CylinderGeometry(0.78, 1, 1, 5, 1, true); limb.translate(0, 0.5, 0);
   const ball = new THREE.SphereGeometry(1, 5, 3);
   return { torso: shaded(torso), head: shaded(head), hair: shaded(hair), limb: shaded(limb), ball: shaded(ball) };
 }
@@ -40,7 +40,7 @@ function cast(plan, level) {
   const Y = room.y, out = [];
   const add = (role, x, z, yaw, o = {}) => { out.push({ role, x, z, yaw, y: Y, seat: 0, i: out.length, ...o }); return out[out.length - 1]; };
   // the pokies: every so many machines has someone at it (never the ones by the player's way in)
-  const want = [8, 14, 22][level];
+  const want = [18, 28, 40][level];
   const free = pokies.map((p, i) => i).filter((i) => !(pokies[i].x < -999 && pokies[i].z > 573 && pokies[i].z < 577));
   for (let k = 0; k < want; k++) {
     const i = free[Math.floor((k + 0.35) / want * free.length)], p = pokies[i];
