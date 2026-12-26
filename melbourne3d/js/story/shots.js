@@ -49,7 +49,6 @@ function fill(root, on, tint = 0) {
 export function createShots({ scene, cast, cameraSystem, controllerManager, voices, resolve, peds = () => null }) {
   const style = document.createElement('style');
   style.textContent = CSS;
-  document.head.append(style);
   const filled = new Set();
   let run = null;
   const el = (cls) => { const e = document.createElement('div'); e.className = cls; document.body.append(e); return e; };
@@ -78,6 +77,7 @@ export function createShots({ scene, cast, cameraSystem, controllerManager, voic
 
   function play(data, done) {
     stop();
+    if (!style.parentNode) document.head.append(style); // (only once a scene is played: without ?rat the page is untouched)
     const def = typeof data === 'function' ? data() : data;
     const names = new Set();
     for (const s of def.shots) for (const p of s.people || []) if (p.who !== 'You') names.add(p.id || STORY_CAST[p.who]);
