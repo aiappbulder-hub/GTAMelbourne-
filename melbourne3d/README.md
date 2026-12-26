@@ -429,7 +429,7 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
 - **Footbridges** (`buildFootbridge` in `js/bridges.js`, for specs with `road: 0`): Sandridge (the old rail bridge, three
   spans), Southgate (steel arch), Morell (concrete arch), Webb (the woven Docklands tube), Seafarers and Jim Stynes
   (Docklands). The Birrarung Marr bridge is left out: its 5 m deck failed the walk-and-drive checks.
-- **The Book** (`js/empire.js`): press **K** or the Book button once the Quiet Room is yours.
+- **The Book** (`js/empire.js`): it still counts the Quiet Room's take, which Ruby hands you at the bar, but the Book itself has no button or key any more.
   - *Ledger:* the eleven territories, your share of each (the Grid from the bar and the King St doors, Carlton from
     Vince, North Melbourne from Kaz), what that pays a day, and Kestrel's interest in you.
   - *People:* who is with you, wary of you or against you, and why. *Record:* what you chose, in order.

@@ -12,6 +12,7 @@ import { createZooAnimals } from './zoo-animals.js';
 import { createSurroundings, createOutskirts } from './outskirts.js';
 import { IS_MELBOURNE } from './city.js';
 import { initVehiclePicker } from './vehicle-picker.js';
+import { installGpuLost } from './gpu-lost.js';
 import { Q, QUALITY, LITE, QUALITY_SOURCE, GPU_NAME, QUALITY_LEVELS, setQuality, MANUAL_QUALITY, LOW_FPS, DISTRESS_FPS, DISTRESS_SECS, reloadLowered, takeLoweredNotice, IS_SAFARI_IOS, IS_MOBILE, SHARPER, setSharper, lowerTier, reloadWithAutoQuality, applyTierLive, rememberAutoQuality, POTATO } from './quality.js';
 import { installTextureBudget } from './texture-budget.js';
 import { buildCityBlocks } from './buildings.js';
@@ -145,6 +146,8 @@ async function initApp() {
   };
 
   await renderer.init();
+  let saveNow = null; // (savePlayerState, once there is a player)
+  installGpuLost(renderer, () => saveNow); // (never left at a black screen: js/gpu-lost.js)
   installTextureBudget(renderer); // smaller textures on Low and Potato (js/texture-budget.js)
   markInit('renderer');
 
@@ -304,6 +307,7 @@ async function initApp() {
     } catch { /* Storage may be disabled or full. */ }
   }
 
+  saveNow = savePlayerState;
   const cameraSystem = new CameraSystem(renderer.domElement, controllerManager);
   if (new URLSearchParams(location.search).has('power')) import('./power-lines.js').then((m) => { window.__power = m.createPowerLines(scene, cameraSystem); }); // suburban power poles and wires (?nopower skips)
   const touchControls = new TouchControls(controllerManager);
@@ -1463,7 +1467,7 @@ async function initApp() {
     const kidsBtn = optBtn('kidsMode', 'Kids mode', 'No swearing, no Little G. Tap to turn off (the game reloads)', 'Tap for no swearing and no Little G (the game reloads)');
     kidsBtn.addEventListener('click', () => { const u = new URL(location.href); u.searchParams.delete('kids'); if (u.href === location.href) location.reload(); else location.replace(u.href); });
     const soundHead = document.createElement('div');
-    soundHead.className = 'pop-sub job-progress';
+    soundHead.className = 'pop-sub job-progress'; soundHead.dataset.optHead = '1';
     soundHead.textContent = 'Sounds (the radio is separate)';
     optRows.push(
       optBtn('police', 'Police', 'Crimes give a wanted level and police come', 'No wanted level, no police cars, sirens or barks'),
@@ -1557,6 +1561,21 @@ async function initApp() {
     window.__city.refreshJobs = refreshJobs;
   }
 
+  // The menu, in order: things to play, then two folded lists, the options and the places to jump to
+  {
+    const pop = document.getElementById('teleport-popover');
+    const fold = (label, items) => {
+      const d = document.createElement('details'), s = document.createElement('summary');
+      d.className = 'pop-fold'; s.className = 'pop-item'; s.textContent = label;
+      d.append(s, ...items);
+      pop.append(d);
+      return d;
+    };
+    const opts = [...pop.children].filter((e) => e.matches('[data-opt]') || e.querySelector('input[type=range]') || e.dataset.optHead);
+    pop.querySelector('.pop-title')?.remove(); // (the places' own heading)
+    fold('Options', opts).dataset.fold = 'options';
+    fold('Go to a place', [...teleportButtons].filter((e) => pop.contains(e))).dataset.fold = 'places';
+  }
   teleportButtons.forEach((btn) => {
     btn.addEventListener('click', () => {
       const key = btn.getAttribute('data-teleport');

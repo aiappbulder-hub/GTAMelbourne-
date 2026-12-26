@@ -16,7 +16,7 @@ const check = (ok, what) => { if (!ok) { failed++; console.log('  FAIL', what); 
     const ctx = await b.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true });
     const p = await ctx.newPage();
     await p.goto(URL, { timeout: 300000 });
-    await p.waitForFunction(() => window.__city && __city.gameplay && document.getElementById('btn-book') && document.elementFromPoint(innerWidth / 2, innerHeight / 2)?.tagName === 'CANVAS', null, { timeout: 300000, polling: 1000 });
+    await p.waitForFunction(() => window.__city && __city.gameplay && document.getElementById('btn-new-game') && document.elementFromPoint(innerWidth / 2, innerHeight / 2)?.tagName === 'CANVAS', null, { timeout: 300000, polling: 1000 });
     await p.waitForTimeout(4000);
     const shot = async (n) => { if (SHOTS) await p.screenshot({ path: `${SHOTS}/${tag}_${n}.png`, timeout: 60000 }); };
     await shot('hud');
@@ -25,7 +25,7 @@ const check = (ok, what) => { if (!ok) { failed++; console.log('  FAIL', what); 
       return { id: e.id, l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height, hit: !!at && e.contains(at) };
     }));
     console.log(tag, 'toolbar:', bar.map((x) => x.id).join(' '));
-    check(bar.length >= 9, `${tag} only ${bar.length} toolbar buttons`);
+    check(bar.length >= 8, `${tag} only ${bar.length} toolbar buttons`);
     for (const x of bar) {
       check(x.l >= 0 && x.t >= 0 && x.r <= w && x.b <= h, `${tag} ${x.id} off screen ${JSON.stringify(x)}`);
       check(x.w >= 40 && x.h >= 43.5, `${tag} ${x.id} too small ${Math.round(x.w)}x${Math.round(x.h)}`);
@@ -33,10 +33,11 @@ const check = (ok, what) => { if (!ok) { failed++; console.log('  FAIL', what); 
     }
     // the pop-ups, the vehicle window, the book and the map
     const MENUS = [['btn-teleport', '#teleport-popover'], ['btn-weather', '#weather-popover'], ['btn-multiplayer', '#mp-popover'],
-      ['btn-quality', '#quality-popover'], ['cam-menu-btn', '#camera-popover'], ['btn-car-cycle', '.vp-panel'], ['btn-book', '.bk-panel'], ['btn-open-map', '#fullmap-modal']];
+      ['btn-quality', '#quality-popover'], ['cam-menu-btn', '#camera-popover'], ['btn-car-cycle', '.vp-panel'], ['btn-open-map', '#fullmap-modal']];
     for (const [id, sel] of MENUS) {
       await p.evaluate((i) => document.getElementById(i).click(), id);
       await p.waitForTimeout(900);
+      await p.evaluate((q) => document.querySelectorAll(q + ' details').forEach((d) => { d.open = true; }), sel);
       const m = await p.evaluate((s) => {
         const e = document.querySelector(s);
         if (!e || !e.getBoundingClientRect().width) return null;

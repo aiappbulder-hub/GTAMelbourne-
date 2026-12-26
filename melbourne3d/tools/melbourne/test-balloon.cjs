@@ -69,7 +69,7 @@ async function part2(b) {
   const until = (f, t = 200000) => p.waitForFunction(f, null, { timeout: t, polling: 500 });
   await p.goto(base + 'index.html?webgl&quality=low&nogovern&nointro', { timeout: 200000 });
   await ready(p);
-  await p.locator('#btn-teleport').tap(); await p.locator('[data-teleport="balloon"]').tap();
+  await p.locator('#btn-teleport').tap(); await p.locator('[data-fold=places] summary').tap(); await p.locator('[data-teleport="balloon"]').tap();
   await until(() => window.__city.balloonRide.near()); await p.waitForTimeout(5000); await shot('balloon-ground');
   check(true, 'phone: Teleport puts you beside the basket');
   await p.setViewportSize({ width: 360, height: 740 }); await p.waitForTimeout(3000); await shot('balloon-portrait');

@@ -209,7 +209,7 @@ export function createEmpire({ missionSystem, controllerManager, interiors = nul
       body.append(ol);
     }
   }
-  let isOpen = false;
+  let isOpen = false; // (the Book has no button or key any more, the owner found it clutter: open() is for scripted checks)
   function open(show = !isOpen) {
     if (show && (missionSystem.busy || document.body.classList.contains('cutscene'))) return;
     isOpen = show;
@@ -219,22 +219,8 @@ export function createEmpire({ missionSystem, controllerManager, interiors = nul
   close.addEventListener('click', () => open(false));
   root.addEventListener('click', (e) => { if (e.target === root) open(false); });
   window.addEventListener('keydown', (e) => {
-    if (e.code === 'KeyK' && !e.repeat && !/^(INPUT|TEXTAREA)$/.test(e.target?.tagName || '')) { e.preventDefault(); open(); }
-    else if (isOpen && e.code === 'Escape') { e.preventDefault(); e.stopPropagation(); open(false); }
+    if (isOpen && e.code === 'Escape') { e.preventDefault(); e.stopPropagation(); open(false); }
   }, true);
-  // a button on the toolbar, beside the graphics one
-  const anchor = document.getElementById('btn-quality');
-  if (anchor) {
-    const btn = el('button', 'tool-btn');
-    btn.type = 'button';
-    btn.id = 'btn-book';
-    btn.title = 'The Book: your territories, people and record [K]';
-    btn.setAttribute('aria-label', 'The Book');
-    btn.append(el('span', 'gfx-label', 'Book'));
-    btn.addEventListener('click', () => open());
-    anchor.before(btn);
-  }
-
   // --- the take ---------------------------------------------------------------------------------------------------
   let told = false, inside = false;
   function update(dt) {

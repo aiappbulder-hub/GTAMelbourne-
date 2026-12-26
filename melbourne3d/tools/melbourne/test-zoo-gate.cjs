@@ -9,7 +9,7 @@ const { chromium } = require('playwright'); const D = process.env.OUT || '/tmp';
   ok((await p.evaluate(() => document.querySelector('[data-teleport]').dataset.teleport)) === 'zoo', 'first place in the menu');
   const at = () => p.evaluate(() => { const e = __city.controllerManager.getActiveEntity().position; return [+e.x.toFixed(1), +e.z.toFixed(1)]; });
   for (const mode of ['car', 'person']) {
-    await p.evaluate((m) => __city.selectMode(m), mode); await p.click('#btn-teleport'); await p.locator('[data-teleport=zoo]').click(); await p.waitForTimeout(3000);
+    await p.evaluate((m) => __city.selectMode(m), mode); await p.click('#btn-teleport'); await p.click('[data-fold=places] summary'); await p.locator('[data-teleport=zoo]').click(); await p.waitForTimeout(3000);
     const from = await at(); await p.screenshot({ path: `${D}/zoo-${mode}.jpg`, type: 'jpeg' });
     await p.evaluate(() => document.activeElement?.blur()); await p.keyboard.down('w'); if (mode === 'person') await p.keyboard.down('Shift');
     const path = []; let inside = false;
