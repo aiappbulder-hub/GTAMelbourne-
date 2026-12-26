@@ -31,6 +31,7 @@ class Person:
         a = prims[0]['attributes']
         assert all(p['attributes']['POSITION'] == a['POSITION'] for p in prims)
         self.P = self.acc(a['POSITION']).astype(np.float64); self.N = self.acc(a['NORMAL']).astype(np.float64)
+        self.P0 = self.P.copy()
         self.U = self.acc(a['TEXCOORD_0']).astype(np.float64); self.J = self.acc(a['JOINTS_0']).astype(int)
         w = self.acc(a['WEIGHTS_0']).astype(np.float64)
         self.W = w / w.sum(1, keepdims=True).clip(1e-9)
@@ -112,8 +113,9 @@ class Person:
     def normals_of(self, pos, tris):
         n = np.zeros_like(pos)
         f = np.cross(pos[tris[:, 1]] - pos[tris[:, 0]], pos[tris[:, 2]] - pos[tris[:, 0]])
-        for k in range(3): np.add.at(n, tris[:, k], f)
-        return unit(n)
+        _, weld = np.unique(np.round(pos, 3), axis=0, return_inverse=True)
+        for k in range(3): np.add.at(n, weld[tris[:, k]], f)
+        return unit(n[weld])
 
     def add(self, name, pos, uv, weights, tris, image):
         """a new mesh: weights is a list of {bone: w} per vertex"""
@@ -137,6 +139,12 @@ class Person:
             views[acc['bufferView']] = a.astype(np.float32).tobytes(); j['bufferViews'][acc['bufferView']].pop('byteStride', None); acc['byteOffset'] = 0
             if 'min' in acc: acc['min'] = a.min(0).tolist(); acc['max'] = a.max(0).tolist()
         prims = j['meshes'][0]['primitives']; at = prims[0]['attributes']
+        moved = np.linalg.norm(self.P - self.P0, axis=1) > .02
+        if moved.any():
+            body = np.concatenate([T for _, T in self.tris])
+            _, weld = np.unique(np.round(self.P0, 3), axis=0, return_inverse=True)
+            touched = np.isin(weld, weld[moved])
+            self.N[touched] = self.normals_of(self.P, body)[touched]
         replace(at['POSITION'], self.P); replace(at['NORMAL'], self.N)
         for p, (_, T) in zip(prims, self.tris):
             p['indices'] = accessor(T.astype(np.uint16).ravel(), 5123, 'SCALAR')
@@ -292,7 +300,6 @@ def brayden():
         toe = JP[f'{side}_Toe0']
         x0 = np.interp(P[f, 1], [toe[1], JP[f'{side}_Foot'][1]], [toe[0], cx])
         P[f, 0] = x0 + (P[f, 0] - x0) * .9
-    m.N[b] = m.normals_of(P, np.concatenate([T for mm, T in m.tris if mm == 'body']))[b]
 
     # --- the clothes, painted by where each texel is
     skin_col = None
@@ -500,7 +507,6 @@ def tess():
     boot = b & (P[:, 2] < 9) & (m.share('Foot', 'Toe') > .5)
     under = boot & (m.N[:, 2] < -.35)
     P[under, 2] = np.minimum(P[under, 2], .15)
-    m.N[b] = m.normals_of(P, np.concatenate([T for mm, T in m.tris if mm == 'body']))[b]
 
     # --- the black top where the shirt stands open (painted on her chest)
     def black_cloth(pos, folds=1.0):
