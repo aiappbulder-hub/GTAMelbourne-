@@ -127,7 +127,7 @@ function tess() {
       { seconds: 4.5, cam: { from: [-2.5, 1.5, 2.9], look: [-0.45, 1.0, 0.95], to: [-2.2, 1.45, 2.6] }, props: [...base, leaning], ...door, update: stool,
         people: [{ who: 'Tess', at: [-0.55, 0.65], face: [-0.55, 3], bow: 0.35, reach: tug }, hold],
         lines: [['Tess', "You've bent my bar stool. The bikies I don't mind.", 1.0]] },
-      { seconds: 4, cam: { from: [-2.6, 1.55, 3.3], look: [0.1, 1.0, 1.3], to: [-2.3, 1.5, 3.0] }, props: [...base, leaning], ...door,
+      { seconds: 4, cam: { from: [-1.9, 1.55, 3.0], look: [0.55, 1.25, 1.2], to: [-1.65, 1.53, 2.8] }, props: [...base, leaning], ...door,
         update: (t, api) => {
           const s = api.prop('stool'); s.rotation.set(0, 0, 0.12); s.userData.legs[0].rotation.z = 0.7;
           const g = api.prop('glass'); g.position.copy(api.world(-0.55 + 0.3 * ramp(t, 0.5, 3.5), 0.01, 1.7 + Math.sin(t * 4) * 0.05));

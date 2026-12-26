@@ -1,7 +1,7 @@
 // js/story/rat3.js: "The Tip", part 3 of the main story (docs/story/SCRIPT_2026.md). It is the old side job S1 (Little G, the
 // West Gate, Brayden and the air fryer) built from S1's own data, so its lines and recordings are the same ones: always the air
 // fryer, nothing to choose, played out on Brayden's doorstep with the fryer on the go, and the script's new last lines.
-import { findDoorstep, handToMouth } from './stage.js';
+import { findDoorstep, handToMouth, FRONT_YARD } from './stage.js';
 
 export const PLACES = {};
 export const ROUTES = {};
@@ -16,7 +16,7 @@ function doorstep(talk, fryer, last) {
     const d = door();
     const table = { key: 'table', kind: 'table', at: [0.75, 0, 0.75] };
     const onTable = { key: 'fryer', kind: 'airfryer', at: [0.75, 1.02, 0.75] };
-    const set = [{ key: 'door', kind: 'door', at: [0, 0, 0] }, table, onTable];
+    const set = [{ key: 'door', kind: 'door', at: [0, 0, 0] }, table, onTable, ...FRONT_YARD];
     const graze = handToMouth('Brayden', 2.6, [0.75, 1.42, 0.75]);
     const puff = handToMouth('Little G', 4.2);
     const brayden = { who: 'Brayden', at: [0.12, 0.6], face: 'You', hold: 'nugget', reach: graze };
@@ -29,17 +29,17 @@ function doorstep(talk, fryer, last) {
     return {
       at: { x: d.x, z: d.z }, turn: d.turn,
       shots: [
-        { seconds: 4, cam: { from: [2.5, 1.6, 3.4], look: [0, 1.15, 0.9], to: [2.1, 1.55, 3.1] }, props: set,
+        { seconds: 4, cam: { from: [2.6, 1.65, 3.8], look: [-0.45, 1.1, 0.8], to: [2.3, 1.6, 3.5], close: true }, props: set,
           enter: (api) => api.prop('door').userData.open(0),
           update: (t, api) => api.prop('door').userData.open(Math.min(1, t / 0.8)),
           people: [brayden, { who: 'Little G', at: [-0.95, 1.7], face: 'Brayden', hold: 'vape', reach: puff }, me], lines: talk },
-        { seconds: 5, cam: { from: [-0.9, 1.65, 2.9], look: [0.45, 1.15, 0.6], to: [-0.6, 1.6, 2.5] }, props: set,
+        { seconds: 5, cam: { from: [-0.9, 1.65, 2.9], look: [0.45, 1.15, 0.6], to: [-0.6, 1.6, 2.5], close: true }, props: set,
           enter: (api) => api.prop('door').userData.open(1),
           people: [brayden, { who: 'Little G', at: [-0.95, 1.7], face: 'Brayden', hold: 'vape', reach: puff, do: [[3.2, { path: [[0.2, 1.3], [0.55, 1.2]], face: 45, hold: null, reach: null }]] }, me], lines: fryer },
-        { seconds: 6, cam: { from: [1.35, 1.6, 2.9], look: [-0.2, 1.25, 0.8], to: [1.1, 1.55, 2.4] }, props: set,
+        { seconds: 6, cam: { from: [0.7, 1.6, 3.9], look: [-0.15, 1.15, 0.9], to: [0.5, 1.55, 3.4], close: true }, props: set,
           enter: (api) => api.prop('door').userData.open(1),
           update: carried,
-          people: [brayden, { who: 'Little G', at: [-0.65, 1.3], face: 'Brayden', reach: hug }, me], lines: last }
+          people: [brayden, { who: 'Little G', at: [-0.65, 1.3], face: 55, reach: hug }, { ...me, at: [1.45, 1.7] }], lines: last }
       ]
     };
   };

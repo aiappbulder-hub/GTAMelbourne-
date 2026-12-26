@@ -120,7 +120,7 @@ function meet() {
         people: [{ who: 'You' }, { who: 'Davo', face: 'You' }, vince({ bow: 0.35, hold: 'bottle', reach: lunch.reach })],
         lines: [['You', "I talk. I just don't rat."]] },
       // now he looks up
-      { seconds: 6, cam: { from: [0.5, 1.18, 2.0], look: [0, 1.12, 0.45], to: [0.3, 1.17, 1.65] }, props: set(),
+      { seconds: 6, cam: { from: [-0.5, 1.22, 2.1], look: [0, 1.12, 0.45], to: [-0.4, 1.2, 1.75] }, props: set(),
         enter: (api) => api.prop('wine').userData.level(0.85),
         people: [{ who: 'You' }, { who: 'Davo', face: 'Vince' }, vince({ face: 'You', hold: ['wine', 'left'], reach: (t, api) => [P(api, 0.34, 0.86, 0.95, true)] })],
         lines: [['Vince', "Good. A man in Fitzroy has an envelope of mine. He's had it since Tuesday. It's Thursday."]] }

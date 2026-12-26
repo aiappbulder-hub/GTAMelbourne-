@@ -503,6 +503,7 @@ async function initApp() {
   // Auto step-down (auto mode only): applied live where possible, a reload only for what needs a rebuild
   let curTier = QUALITY, slowToasted = false;
   const qToast = (text) => {
+    if (window.__city?.missions?.titling) return void setTimeout(() => qToast(text), 800); // (?rat: not over a job's title)
     const t = document.createElement('div');
     t.textContent = text; t.setAttribute('role', 'status');
     t.style.cssText = 'position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:120;font:600 13px system-ui,sans-serif;color:#fff;background:#000c;border:1px solid #f5c518;padding:8px 14px;border-radius:8px;pointer-events:none';
@@ -844,6 +845,7 @@ async function initApp() {
   const placeNames = new Set(NYC_LANDMARKS.map((l) => l.name));
   let locationText = '';
   function renderLocation(label) {
+    if (casino?.inside) label = 'The Casino';
     if (!elLocation || label === locationText) return;
     locationText = label;
     let place = '';
@@ -1294,6 +1296,14 @@ async function initApp() {
     selectMode('person'); teleportTo(13, 264.5, Math.PI);
     const t = setInterval(() => { if (rooPlayer?.active || rooPlayer?.begin() || ++n > 80) clearInterval(t); }, 150);
   }
+  // ?rat=6: straight into that part of the new story (js/story/rat.js), at its start
+  const ratPart = new URLSearchParams(location.search).get('rat');
+  const ratJob = ratPart && missionSystem ? missionSystem.missions.findIndex((m) => m.id === `R${ratPart}`) : -1;
+  function playRat() {
+    const at = missionSystem.jumpTo(ratJob);
+    selectMode('person'); teleportTo(at.x, at.z, at.heading ?? 0);
+    missionSystem.startNow(ratJob);
+  }
   // Kids mode (js/kids-mode.js): the card that goes straight to being Big Kev
   const kids = missionSystem ? (await import('./kids-mode.js')).createKidsMode({ kangaroo: beKangaroo }) : null;
   window.__city.kids = kids;
@@ -1698,6 +1708,11 @@ async function initApp() {
   const COMPILE_POOL = COMPILE_LOG ? 1 : 16;
   const nextTask = () => (globalThis.scheduler?.yield ? globalThis.scheduler.yield() : new Promise((resolve) => setTimeout(resolve, 0)));
   async function precompileShaders() {
+    if (QUALITY === 'low') { // (before anything is uploaded)
+      const { compactGeometry, LATE_GROUPS } = await import('./compact.js');
+      console.info(`[compact] saved ${compactGeometry(scene, LATE_GROUPS).toFixed(0)} MB more`);
+    }
+    (await import('./building-collision.js')).dropEdgeGrids(); // (the city is built: its outline grids go)
     await showLoadingStage('Preparing reflections and bloom...', 'postFX');
     // An empty frame first: it sets up the post-processing chain, which configures the scene pass's render target
     // (MSAA samples, depth format), so the pipelines compiled below are the very ones the scene pass asks for
@@ -2092,7 +2107,8 @@ async function initApp() {
         setLoadingProgress(1);
         if (loadingOverlay) loadingOverlay.classList.add('hidden');
         window.__loaderDoneResolve?.(); // (js/people.js: the story cast and clips download after this)
-        if (kids) {
+        if (ratJob >= 0) setTimeout(playRat, 600);
+        else if (kids) {
           if (intro) freeRoamStart(); // (not intro.skip(): that starts the first story job)
           if (new URLSearchParams(location.search).has('kangaroo')) beKangaroo(); else kids.show();
         } else if (intro) {

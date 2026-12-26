@@ -530,7 +530,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     car.label = sports.def.name;
     go('car');
     carMesh.visible = false;
-    missionSystem?.sub?.(sports.def.line, 2.5);
+    (missionSystem?.note || missionSystem?.sub)?.(sports.def.line, 2.5);
   }
   // jack: the getting-in sequence has already reported the crime ({ dragged: whether a driver was pulled out });
   // without it (the HUD's car button going back to the last car taken) it's reported here

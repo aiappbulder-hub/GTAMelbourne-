@@ -18,7 +18,22 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   await p.goto(URL_, { timeout: 200000 });
   await p.waitForFunction(() => window.__city && __city.missions && __city.gameplay && __city.cast?.ready && document.getElementById('loading-overlay')?.classList.contains('hidden') !== false, null, { timeout: 420000, polling: 500 });
   log('loaded');
-  const snap = (dir, n) => p.screenshot({ path: `${OUT}/part${dir}/${n}.jpg`, type: 'jpeg', quality: 70, timeout: 90000 }).catch((e) => log('no shot', n, e.message.slice(0, 80)));
+  const dark = []; // filmed shots that came out all but black
+  const snap = async (dir, n, filmed = false) => {
+    const buf = await p.screenshot({ path: `${OUT}/part${dir}/${n}.jpg`, type: 'jpeg', quality: 70, timeout: 90000 }).catch((e) => { log('no shot', n, e.message.slice(0, 80)); return null; });
+    if (!buf || !filmed) return;
+    // the middle of the picture (inside the bars, above the line's box): the share of it that is as good as black
+    const black = await p.evaluate(async (b64) => {
+      const im = await createImageBitmap(await (await fetch(`data:image/jpeg;base64,${b64}`)).blob());
+      const c = new OffscreenCanvas(160, 90), g = c.getContext('2d');
+      g.drawImage(im, 0, 0, 160, 90);
+      const d = g.getImageData(0, 14, 160, 46).data;
+      let k = 0;
+      for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] < 75) k++;
+      return k / (d.length / 4);
+    }, buf.toString('base64'));
+    if (black > 0.85) dark.push(`${n} (${Math.round(black * 100)}%)`);
+  };
   const state = () => p.evaluate(() => {
     const m = __city.missions, S = __city.shots, s = m.step, d = m.debug();
     return { name: d.mission, step: d.step, blackout: d.blackout, inCut: m.inCut, shots: S?.active ? { k: S.shot, at: S.at, sec: S.seconds, n: S.count } : null,
@@ -32,9 +47,11 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
       if (!a?.group.visible) continue;
       const q = a.group.position, h = new V(q.x, q.y + 1.3, q.z).project(cam);
       if (h.z < 1 && Math.abs(h.x) < 1 && Math.abs(h.y) < 1) seen.push(n);
-      if (q.y < 1000 && !/Brayden|Marsh|man/.test(n) && !S.around(q.x, q.z, 3).clear(q.x, q.z, 0.1)) bad.push(`${n} at ${q.x.toFixed(1)},${q.z.toFixed(1)}`);
+      if (q.y < 1000 && n !== 'man' && !S.around(q.x, q.z, 3).clear(q.x, q.z, 0.1)) bad.push(`${n} at ${q.x.toFixed(1)},${q.z.toFixed(1)}`);
     }
-    return { bad, seen, people: __city.shots.people };
+    const c = cam.position;
+    if (c.y < 1000 && !S.around(c.x, c.z, 3).clear(c.x, c.z, 0)) bad.push(`camera in a wall or car at ${c.x.toFixed(1)},${c.z.toFixed(1)}`);
+    return { bad, seen, people: __city.shots.people, card: !!document.querySelector('.gm-black.on') };
   });
   const go = (x, z, mode) => p.evaluate(([x, z, mode]) => {
     const c = __city.controllerManager;
@@ -75,7 +92,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
             for (const x of l.bad) bad.add(`step ${d.step} shot ${d.shots.k}: ${x}`);
             const sk = `${d.step}-${d.shots.k}`;
             listed[sk] = l.people; (inShot[sk] ||= new Set()); l.seen.forEach((q) => inShot[sk].add(q));
-            await snap(part, `${id}-s${d.step}-${d.shots.k}${'abc'[j]}`);
+            await snap(part, `${id}-s${d.step}-${d.shots.k}${'abc'[j]}`, !l.card);
           }
         }
         await p.waitForTimeout(250);
@@ -112,6 +129,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
     ok(!bad.size, `${id} everyone on clear ground ${[...bad].slice(0, 12).join('; ')}`);
     const unseen = Object.entries(listed).flatMap(([k, who]) => who.filter((w) => !inShot[k].has(w)).map((w) => `${k}:${w}`));
     ok(!unseen.length, `${id} everyone in a shot is in its picture ${unseen.join(' ')}`);
+    ok(!dark.length, `${id} no shot is all but black ${dark.splice(0).join(', ')}`);
   }
   for (const part of PART ? [PART] : [3, 4, 5]) await play(part);
   ok(!errs.length, `no page errors ${errs.slice(0, 6).join(' | ')}`);

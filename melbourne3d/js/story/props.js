@@ -54,6 +54,8 @@ const KINDS = {
   policecar(g) { const car = buildPoliceCruiser().root; addParkedBar(car); g.add(car); },
   // somebody's dark sedan, lights off
   darkcar(g) { const car = buildPoliceCruiser().root; car.traverse((o) => { if (o.isMesh) o.material = /glass/i.test(o.material?.name || o.name) ? mat(0x05070a, { roughness: 0.15, metalness: 0.4 }) : mat(0x15171c, { roughness: 0.35, metalness: 0.45 }); }); g.add(car); },
+  torch(g) { box(g, 0.042, 0.18, 0.042, mat(0x15171a)); box(g, 0.056, 0.025, 0.056, glow(0xfff2c0), 0, 0.1, 0); },
+  cigarette(g) { box(g, 0.012, 0.09, 0.012, mat(0xeeeade)); box(g, 0.015, 0.016, 0.015, glow(0xff6a1a), 0, 0.052, 0); },
   stream(g) { const o = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.13, 5), glow(0xe0a020)); g.add(o); },
   bin(g) { box(g, 0.52, 0.95, 0.55, mat(0x1f3d2a), 0, 0.55, 0); box(g, 0.56, 0.09, 0.62, mat(0xc2a21a), 0, 1.07, 0.02); for (const x of [-0.2, 0.2]) cyl(g, 0.09, 0.09, 0.07, mat(0x111214), x, 0.09, -0.24).rotation.z = Math.PI / 2; },
   couch(g) { const c = mat(0x7a6648), d = mat(0x655338); box(g, 1.5, 0.28, 0.7, d, 0, 0.22, 0); for (const x of [-0.36, 0.36]) box(g, 0.68, 0.16, 0.58, c, x, 0.43, 0.04); box(g, 1.5, 0.55, 0.2, c, 0, 0.65, -0.28).rotation.x = -0.12; for (const x of [-0.82, 0.82]) box(g, 0.18, 0.58, 0.72, d, x, 0.37, 0); },
@@ -78,7 +80,6 @@ const KINDS = {
   bag(g) { box(g, 0.34, 0.2, 0.16, mat(0x23262b, { roughness: 0.8 })); const h = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.01, 6, 12, Math.PI), mat(0x23262b)); h.position.y = 0.1; g.add(h); },
   bread(g) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.065, 12, 8), mat(0xb9772f, { roughness: 0.9 })); b.scale.set(1, 0.6, 0.75); g.add(b); box(g, 0.012, 0.055, 0.075, mat(0xecd9a8), 0.06, 0, 0); },
   plate(g) { cyl(g, 0.125, 0.09, 0.016, mat(0xf0eee8, { roughness: 0.3 })); cyl(g, 0.085, 0.085, 0.002, mat(0xdcd8ce), 0, 0.009, 0); },
-  cigarette(g) { cyl(g, 0.004, 0.004, 0.075, mat(0xf2efe6)); cyl(g, 0.0045, 0.0045, 0.012, glow(0xd8702a), 0, 0.042, 0); },
   broom(g) { cyl(g, 0.014, 0.014, 1.15, mat(0x8a5a2c), 0, -0.3, 0); box(g, 0.3, 0.12, 0.05, mat(0xc9a44a), 0, -0.93, 0); box(g, 0.3, 0.035, 0.065, mat(0x6a2020), 0, -0.86, 0); },
   glassbits(g) { const m = mat(0xbfe3ea, { roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.8 }); for (let i = 0; i < 22; i++) { const s = new THREE.Mesh(new THREE.TetrahedronGeometry(0.018 + (i % 4) * 0.006), m); s.position.set(Math.cos(i * 2.4) * (0.04 + (i % 7) * 0.035), 0.008, Math.sin(i * 2.4) * (0.04 + (i % 5) * 0.04)); s.scale.y = 0.3; g.add(s); } },
   // a bar stool: origin at the floor, seat at 0.75 m; userData.legs are its four, hinged under the seat (bend one)
@@ -131,17 +132,29 @@ const KINDS = {
   screens(g) {
     box(g, 1.9, 0.05, 0.6, mat(0x241a14), 0, 0.82, 0); for (const x of [-0.88, 0.88]) box(g, 0.06, 0.82, 0.55, mat(0x17100c), x, 0.41, 0);
     const c = document.createElement('canvas'); c.width = 256; c.height = 160; const k = c.getContext('2d');
-    const paint = (face) => { k.fillStyle = '#10201c'; k.fillRect(0, 0, 256, 160); k.strokeStyle = '#2d6a58'; for (let i = 0; i < 9; i++) { k.beginPath(); k.moveTo(128, 30); k.lineTo(i * 32, 160); k.stroke(); } k.fillStyle = '#9fb8ae';
-      if (face) { k.beginPath(); k.arc(128, 62, 30, 0, 7); k.fill(); k.fillRect(82, 94, 92, 66); k.fillStyle = '#2b3b36'; k.fillRect(98, 33, 60, 15); k.fillRect(112, 56, 9, 5); k.fillRect(136, 56, 9, 5); k.fillRect(116, 77, 24, 4); k.strokeStyle = '#ff3b3b'; k.lineWidth = 4; k.strokeRect(84, 24, 88, 80); k.lineWidth = 1; }
-      else for (const [x, y] of [[60, 90], [180, 70], [130, 120]]) { k.beginPath(); k.arc(x, y, 9, 0, 7); k.fill(); k.fillRect(x - 10, y + 9, 20, 30); }
-      k.fillStyle = '#e8fff4'; k.font = 'bold 14px monospace'; k.fillText('CAM 4  23:41', 8, 18); };
-    paint(true); const big = new THREE.CanvasTexture(c); big.colorSpace = THREE.SRGBColorSpace;
-    const c2 = document.createElement('canvas'); c2.width = 256; c2.height = 160; const k2 = c2.getContext('2d'); paint(false); k2.drawImage(c, 0, 0); paint(true); big.needsUpdate = true;
-    const small = new THREE.CanvasTexture(c2); small.colorSpace = THREE.SRGBColorSpace;
+    const frame = (big) => {
+      const c = document.createElement('canvas'); c.width = 128; c.height = 80;
+      const k = c.getContext('2d'), poly = (col, ...pts) => { k.fillStyle = col; k.beginPath(); pts.forEach(([x, y], i) => (i ? k.lineTo(x, y) : k.moveTo(x, y))); k.closePath(); k.fill(); };
+      k.fillStyle = '#16251f'; k.fillRect(0, 0, 128, 80); poly('#213830', [0, 80], [50, 26], [78, 26], [128, 80]); k.fillStyle = '#2f5044'; for (const x of [6, 104]) k.fillRect(x, 14, 18, 40);
+      if (big) { // a freeze frame of a man in a navy shirt, in flat tones
+        poly('#1b2a52', [30, 80], [36, 62], [52, 55], [76, 55], [92, 62], [98, 80]); poly('#26386a', [36, 62], [52, 55], [58, 80], [40, 80]); poly('#d2a283', [57, 47], [71, 47], [71, 57], [64, 63], [57, 57]);
+        poly('#d9ab8b', [49, 22], [56, 14], [72, 14], [79, 23], [78, 40], [71, 50], [64, 53], [57, 50], [50, 40]); poly('#b48368', [49, 22], [57, 24], [56, 40], [61, 52], [57, 50], [50, 40]);
+        poly('#2a1c16', [47, 27], [48, 14], [58, 8], [73, 9], [81, 17], [80, 30], [76, 20], [66, 18], [56, 22], [51, 20]); poly('#6b4a3c', [55, 29], [62, 28], [61, 31], [56, 31]); poly('#6b4a3c', [67, 28], [74, 29], [73, 31], [68, 31]);
+        poly('#b9876b', [64, 30], [67, 40], [62, 40]); poly('#8d5a4a', [58, 44], [70, 44], [67, 46], [61, 46]); poly('#c7977a', [57, 50], [64, 53], [71, 50], [66, 47], [62, 47]);
+        k.strokeStyle = '#ff3b3b'; k.lineWidth = 2; k.strokeRect(41, 5, 46, 52);
+      } else for (const [x, y] of [[30, 45], [90, 35], [65, 60]]) { poly('#8fa89e', [x - 6, y + 20], [x - 5, y + 6], [x + 5, y + 6], [x + 6, y + 20]); poly('#c2b3a4', [x - 3, y - 2], [x + 3, y - 2], [x + 3, y + 5], [x - 3, y + 5]); }
+      k.fillStyle = 'rgba(0,0,0,.22)'; for (let y = 0; y < 80; y += 3) k.fillRect(0, y, 128, 1);
+      k.fillStyle = '#e8fff4'; k.font = 'bold 8px monospace'; k.fillText(big ? 'CAM 4  23:41  II' : 'CAM 2  23:41', 4, 9);
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.NearestFilter; return t;
+    };
+    const big = frame(true), small = frame(false);
     const screen = (tex, w, h, x, y, z, turn) => { const s = new THREE.Group(); box(s, w + 0.04, h + 0.04, 0.035, mat(0x0c0d10), 0, 0, -0.02); const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicNodeMaterial({ map: tex })); s.add(p); s.position.set(x, y, z); s.rotation.y = turn; g.add(s); };
     screen(big, 0.72, 0.45, 0, 1.3, -0.1, 0); for (const sx of [-1, 1]) { screen(small, 0.5, 0.31, sx * 0.66, 1.2, -0.02, -sx * 0.45); screen(small, 0.5, 0.31, sx * 0.64, 1.56, -0.04, -sx * 0.45); }
   }
 };
+/** cast.setActor, with the hands' reaches at full weight unless they say (js/people.js wants a `w` on each) */
+export const act = (cast, key, id, pose, anim) => cast.setActor(key, id, pose?.reach ? { ...pose, reach: pose.reach.map((r) => ({ w: 1, ...r })) } : pose, anim);
+
 export function makeProp(kind) {
   const g = new THREE.Group();
   g.name = `Prop:${kind}`;
@@ -151,7 +164,7 @@ export function makeProp(kind) {
 export const propMesh = makeProp;
 
 const held = new Map(); // 'person:side' (or the actor's uuid) -> { kind, obj, person, side }
-const POSE = { glass: 'cup', wine: 'pinch', tumbler: 'cup', cup: 'cup', bottle: 'cup', teapot: 'fist', bag: 'fist', broom: 'fist', stool: 'fist', phone: 'phone', vape: 'vape', cigarette: 'vape', nugget: 'pinch', note: 'pinch', list: 'pinch', paper: 'pinch', envelope: 'pinch', plate: 'pinch', bread: 'cup' };
+const POSE = { glass: 'cup', wine: 'pinch', tumbler: 'cup', cup: 'cup', bottle: 'cup', teapot: 'fist', bag: 'fist', broom: 'fist', stool: 'fist', phone: 'phone', vape: 'vape', cigarette: 'pinch', torch: 'cup', nugget: 'pinch', note: 'pinch', list: 'pinch', paper: 'pinch', envelope: 'pinch', plate: 'pinch', bread: 'cup' };
 // how far up from its origin the fingers close (0: at the origin)
 const GRIP = { bottle: -0.01, wine: -0.04, broom: -0.1, stool: 0.74, bag: 0.14 };
 const setOn = (person, side, pose, opts) => {

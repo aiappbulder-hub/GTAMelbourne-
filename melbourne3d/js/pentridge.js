@@ -300,6 +300,11 @@ export function createPentridge({ scene, controllerManager, night = null }) {
         P.quad(...[[-0.35, 0.45], [0.35, 0.45], [0.35, 1.15], [-0.35, 1.15]].map(([dx, y]) => v(x + dx * d, y, z + 0.61 * d)), DARK);
       }
     }
+    // their round doors: a chrome rim and dark glass, on the faces toward the room
+    for (let i = 0; i < 6; i++) for (const [z, d] of [[lz0 + 1.6, 1], [lz1 - 1.6, -1]]) {
+      const x = 14 + i * 2.2, ring = (r, c, out) => { for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2, b = (k + 1) / 10 * Math.PI * 2; P.tri(v(x, 0.8, z + out * d), v(x + Math.cos(a) * r, 0.8 + Math.sin(a) * r, z + out * d), v(x + Math.cos(b) * r, 0.8 + Math.sin(b) * r, z + out * d), c); } };
+      ring(0.52, 0xe4e8ec, 0.02); ring(0.38, 0x1a2430, 0.035); ring(0.16, 0x6a86a8, 0.05);
+    }
     block(13.2, 25.8, lz0 + T, lz0 + 1.6, 1.6); block(13.2, 25.8, lz1 - 1.6, lz1 - T, 1.6);
     for (const x of [15, 21]) { paint(x, x + 3, 0.85, 0.95, 16, 17, METAL, ''); paint(x + 0.3, x + 1.6, 0.95, 1.2, 16.1, 16.9, LINEN); for (const dx of [0.1, 2.9]) paint(x + dx - 0.05, x + dx + 0.05, 0, 0.85, 16.1, 16.9, IRON); block(x, x + 3, 16, 17, 1.2); }
     for (const x of [15, 20, 25]) glass(x - 0.6, x + 0.6, 3.6, 3.75, 10.9, 11.1, 0xf2f6ff);

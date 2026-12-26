@@ -21,6 +21,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   const cz = () => p.evaluate(() => __city.casino.debug());
   const place = (x, z, h) => p.evaluate(([x, z, h]) => { __city.controllerManager.placePerson(x, 1600, z, h); __city.cameraSystem.resetForTeleport(); }, [x, z, h]);
   const door = await p.evaluate(() => __city.casino.door);
+  ok(!(await p.evaluate(() => __city.casino.built)), 'the room is not built while the player is nowhere near');
   const inRoom = (q) => q.y > 1550 && q.x > -1000 && q.x < -944 && q.z > 560 && q.z < 596;
 
   // --- the street door --------------------------------------------------------------------------------------------
@@ -36,7 +37,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   ok(true, 'the door is pulled open on its hinge (the pull beat)');
   await until(() => __city.casino.inside && !__city.casino.fading, 60000);
   await p.waitForTimeout(3000);
-  ok(await p.evaluate(async () => { await __city.casino.propsReady; return __city.scene.getObjectByName('CrownCasino').getObjectsByProperty('isInstancedMesh', true).length > 10; }), 'the Forma props (tables, seats, pokies, chandeliers) loaded');
+  ok(await p.evaluate(async () => { await __city.casino.propsReady; return __city.casino.built && !!__city.scene.getObjectByName('CasinoLook') && !!__city.scene.getObjectByName('CasinoPeople'); }), 'the room and its people are built');
   let q = await pos();
   ok(inRoom(q) && Math.abs(q.y - 1600) < 0.05, `inside, on the casino floor ${JSON.stringify(q)}`);
   ok((await cz()).lit && await p.evaluate(() => document.body.classList.contains('in-room')), 'indoor light and in-room state on');
@@ -52,6 +53,30 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   ok((await cz()).near === 'blackjack', 'beside a blackjack table');
   const cam = await p.evaluate(() => { const c = __city.cameraSystem.camera.position; return { x: c.x, y: c.y, z: c.z }; });
   ok(inRoom(cam) && cam.y < 1606.5, `camera inside the room ${JSON.stringify(cam)}`);
+
+  // --- the budget on Low, the people, the ways through ------------------------------------------------------------
+  const cost = await p.evaluate(() => {
+    let draws = 0, tris = 0, big = 0;
+    const walk = (o) => { if (!o.visible) return; if (o.isMesh) { const g = o.geometry; tris += (g.index ? g.index.count : g.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : 1); draws++; const i = o.material.map?.image; if (i) big = Math.max(big, i.width, i.height); } o.children.forEach(walk); };
+    walk(__city.scene.getObjectByName('CrownCasino').children[0]); // (the room, not the street door)
+    return { draws, tris: Math.round(tris), big };
+  });
+  ok(cost.draws <= 27 && cost.tris < 60000 && cost.big <= 512, `the room on Low: ${cost.draws} draw calls (about 25), ${cost.tris} triangles (< 60000), largest texture ${cost.big}`);
+  const snap = () => p.evaluate(() => Array.from(__city.scene.getObjectByName('people-limb').instanceMatrix.array));
+  const a0 = await snap(); await p.waitForTimeout(1500); const a1 = await snap();
+  ok(a0.filter((v, i) => Math.abs(v - a1[i]) > 0.005).length > 200, `the people are moving (${await p.evaluate(() => __city.casino.life.people.length)} of them)`);
+  // every place in the room can be walked to from the doors (a flood fill round the furniture, the player 0.3 m wide)
+  const lost = await p.evaluate(async () => {
+    const { CASINO, CASINO_PLACES } = await import('./js/casino.js');
+    const boxes = __city.controllerManager.colliders.filter((c) => c.room && c.minY < 1601 && c.maxY > 1600.5 && c.minX > -1002 && c.maxX < -942);
+    const S = 0.2, R = 0.3, W = Math.round((CASINO.x1 - CASINO.x0) / S), H = Math.round((CASINO.z1 - CASINO.z0) / S);
+    const free = (i, j) => { if (i < 1 || j < 1 || i >= W || j >= H) return false; const x = CASINO.x0 + i * S, z = CASINO.z0 + j * S; return !boxes.some((b) => x > b.minX - R && x < b.maxX + R && z > b.minZ - R && z < b.maxZ + R); };
+    const cell = (x, z) => [Math.round((x - CASINO.x0) / S), Math.round((z - CASINO.z0) / S)];
+    const seen = new Set(), todo = [cell(-972, 562.4)];
+    while (todo.length) { const [i, j] = todo.pop(), k = i + j * 1000; if (seen.has(k) || !free(i, j)) continue; seen.add(k); todo.push([i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]); }
+    return Object.entries(CASINO_PLACES).filter(([, q]) => q.y && !(() => { const [i, j] = cell(q.x, q.z); return seen.has(i + j * 1000); })()).map(([k]) => k);
+  });
+  ok(!lost.length, `every place inside is reachable from the doors ${lost}`);
 
   // --- the games ---------------------------------------------------------------------------------------------------
   const money = () => p.evaluate(() => __city.missions.money);
@@ -168,6 +193,28 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
     }
   }
 
+  // --- the fridge, a jackpot, the sound, the alarm -----------------------------------------------------------------
+  ok(await p.evaluate(() => /The Casino/i.test(document.getElementById('hud-location').textContent)), 'the corner of the screen says The Casino');
+  await place(-990, 593.4, -Math.PI / 2);
+  await until(() => __city.casino.look.fridgeOpen > 0.9, 20000);
+  ok(true, 'the staff fridge opens on the ham'); await shot('casino-fridge');
+  await place(-960.9, 594.3, -Math.PI / 2);
+  await until(() => __city.casino.look.cageDoorAjar > 1.2, 20000);
+  ok(true, 'the cage door gives way');
+  await p.evaluate(() => __city.casino.life.hitJackpot());
+  await until(() => __city.casino.life.jackpot >= 0, 20000);
+  ok(true, 'a machine pays the jackpot');
+  await p.keyboard.press('ShiftLeft'); await p.waitForTimeout(800);
+  ok(await p.evaluate(() => __city.casino.life.sound.playing), 'the chimes and murmur play inside');
+  await place(-972, 566.5, 0); await p.waitForTimeout(1000);
+  await p.evaluate(() => __city.casino.setAlarm(true));
+  await until(() => __city.casino.look.shutter > 0.9 && __city.casino.life.people.some((f) => f.gone), 40000);
+  ok(true, `the alarm: the shutter drops and people run out (${await p.evaluate(() => __city.casino.life.people.filter((f) => f.gone).length)} gone)`);
+  await shot('casino-alarm');
+  await p.evaluate(() => __city.casino.setAlarm(false));
+  await until(() => __city.casino.look.shutter < 0.2, 20000);
+  ok(await p.evaluate(() => __city.casino.life.people.every((f) => !f.gone) && __city.casino.look.shutter < 0.2), 'alarm off: everyone back');
+
   // --- saved inside, then out -------------------------------------------------------------------------------------------
   await place(-971.2, 563.2, Math.PI); await p.waitForTimeout(1500);
   await p.evaluate(() => window.dispatchEvent(new Event('pagehide')));
@@ -182,6 +229,12 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   ok(q.y < 100 && Math.hypot(q.x - door.x, q.z - door.z) < 1.5, `out on the promenade ${JSON.stringify(q)}`);
   ok(!(await cz()).lit && await p.evaluate(() => !document.body.classList.contains('in-room')), 'indoor state cleared');
   if (SHOTS) { await p.waitForTimeout(3000); await shot('9-out'); }
+  ok(await p.evaluate(() => !__city.casino.life?.sound.playing), 'quiet outside');
+  await p.evaluate(() => { const cm = __city.controllerManager; cm.placePerson(-500, cm.getGroundHeight(-500, 700, 'person'), 700, 0); __city.cameraSystem.resetForTeleport(); });
+  await until(() => !__city.casino.built, 60000);
+  ok(await p.evaluate(() => !__city.scene.getObjectByName('CasinoLook') && !__city.scene.getObjectByName('CasinoPeople')), 'far away: the room is freed');
+  await p.evaluate(() => __city.casino.enter()); await p.waitForTimeout(1500);
+  ok(await p.evaluate(() => __city.casino.built && __city.casino.inside), 'and built again on the way back in');
   ok(!errs.length, `no page errors ${errs.slice(0, 3).join(' | ')}`);
   await b.close();
 })().catch((e) => { console.error(e); process.exit(1); });
