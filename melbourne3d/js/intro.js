@@ -3,6 +3,7 @@ import { sharedAudioContext } from './audio-context.js';
 import { ROADS, blockAt } from './city-config.js';
 import { STORY_CAST } from './people.js';
 import { PLACES } from './story/places.js';
+import { terrainHeight } from './terrain.js';
 
 // The opening: wide shots of Melbourne at golden hour, letterboxed, with the player's own voice setting up the story
 // over them and Vince on the phone, ending on the player at the first job's marker, all to a synthesised score. Every
@@ -12,7 +13,8 @@ import { PLACES } from './story/places.js';
 // title; Esc, Enter, Space or Skip end the film and go on to the shots. ?nofilm leaves the film out.
 //
 // Each shot moves the camera from `from` to `to` (eye) while looking from `lookFrom` to `lookTo`, over `secs`, eased.
-// World metres (x = east along Collins St, z = south). 'sun' as a look target points the camera into the sunset.
+// World metres (x = east along Collins St, z = south); y is above sea level, or above the ground in a `low` shot (the city stands
+// on hills: 32 m up on Lygon Street). 'sun' as a look target points the camera into the sunset.
 
 const KEY = 'gta-melbourne3d-intro-seen';
 
@@ -34,10 +36,12 @@ const SHOTS = [
     lines: [['', 'Out west, the Broadmeadows firm wanted the lot. Six years of war: chop shops torched, tobacco trucks gone.']]
   },
   { // up at Eureka from the river
+    low: true,
     from: [-260, 5, 430], to: [-300, 7, 455], lookFrom: [-381, 120, 597], lookTo: [-381, 230, 597], secs: 6.5,
     lines: [['', 'And Taskforce Kestrel was closing in on all of them.']]
   },
   { // down Swanston Street to the station
+    low: true,
     from: [-5, 7, -560], to: [-5, 6, -330], lookFrom: [-5, 16, 262], lookTo: [-5, 14, 262], secs: 11, // room for Vince's recorded call
     lines: [['Vince (phone)', "So you're back. I haven't got long, and there's something we never finished."],
       ['Vince (phone)', "Davo will meet you at the water. Don't be seen."],
@@ -383,8 +387,8 @@ export function createIntro({ cameraSystem, controllerManager, lightingSystem, s
   const A = new THREE.Vector3(), B = new THREE.Vector3(), L1 = new THREE.Vector3(), L2 = new THREE.Vector3();
   const person = controllerManager.entities.person;
 
-  function resolve(v, out, eye) {
-    if (Array.isArray(v)) return out.set(v[0], v[1], v[2]);
+  function resolve(v, out, eye, low) {
+    if (Array.isArray(v)) return out.set(v[0], v[1] + (low ? terrainHeight(v[0], v[2]) : 0), v[2]);
     const p = person.position;
     if (v === 'player') return out.set(p.x, p.y + 1.4, p.z);
     if (v === 'player-high') return out.set(p.x + 60, 70, p.z + 90);
@@ -412,7 +416,7 @@ export function createIntro({ cameraSystem, controllerManager, lightingSystem, s
     const vince = ly.at(0, 1.3), c1 = ly.at(1.5, 1.7), c2 = ly.at(-1.2, 2.0);
     const toRoad = { x: -ly.nx, z: -ly.nz };
     const camA = ly.at(5.4, -3.6), camB = ly.at(3.4, -2.6); // (close: medium shots, not specks)
-    Object.assign(SHOTS[2], {
+    Object.assign(SHOTS[2], { low: true,
       from: [camA.x, 1.8, camA.z], to: [camB.x, 1.65, camB.z], lookFrom: [vince.x, 1.75, vince.z], lookTo: [vince.x, 1.7, vince.z],
       actors: [
         { key: 'vince', id: V, pose: { ...vince, heading: face(vince, { x: (c1.x + c2.x) / 2, z: (c1.z + c2.z) / 2 }) }, anim: 'talk_assured' },
@@ -425,7 +429,7 @@ export function createIntro({ cameraSystem, controllerManager, lightingSystem, s
     const D = landNear(-1820, -260);
     const kaz = { ...D, heading: Math.atan2(-sx, -sz) };
     const side = { x: -sz, z: sx };
-    Object.assign(SHOTS[3], {
+    Object.assign(SHOTS[3], { low: true,
       from: [D.x - sx * 6.4 + side.x * 1.4, 1.5, D.z - sz * 6.4 + side.z * 1.4], to: [D.x - sx * 4.4 + side.x * 0.8, 1.55, D.z - sz * 4.4 + side.z * 0.8],
       lookFrom: [D.x + sx * 30, 3, D.z + sz * 30], lookTo: [D.x + sx * 30, 2.4, D.z + sz * 30],
       actors: [
@@ -458,7 +462,7 @@ export function createIntro({ cameraSystem, controllerManager, lightingSystem, s
     const you = SHOTS[5].lines.filter((l) => l[0] === 'You');
     SHOTS[5].lines = SHOTS[5].lines.filter((l) => l[0] !== 'You');
     if (you.length && !SHOTS.some((x) => x.youShot)) {
-      SHOTS.splice(6, 0, { youShot: true, from: [-5, 7, -560], to: [-5, 6, -420], lookFrom: [-5, 16, 262], lookTo: [-5, 14, 262], secs: 4.5, lines: you });
+      SHOTS.splice(6, 0, { youShot: true, low: true, from: [-5, 7, -560], to: [-5, 6, -420], lookFrom: [-5, 16, 262], lookTo: [-5, 14, 262], secs: 4.5, lines: you });
     }
     // the extras' models, fetched now (the first shot with them is a quarter of a minute in)
     cast.preload?.(SHOTS.flatMap((sh) => (sh.actors || []).map((a) => a.id)));
@@ -483,7 +487,7 @@ export function createIntro({ cameraSystem, controllerManager, lightingSystem, s
     for (const a of SHOTS[shot]?.actors || []) {
       if (!a.id) continue;
       want.add(a.key);
-      cast?.setActor(a.key, a.id, a.pose, a.anim);
+      cast?.setActor(a.key, a.id, { ...a.pose, y: (a.pose.y || 0) + terrainHeight(a.pose.x, a.pose.z) }, a.anim);
     }
     for (const k of ['vince', 'crew1', 'crew2', 'kaz', 'gang1', 'gang2', 'cop1', 'cop2']) if (!want.has(k)) cast?.setActor(k, null, null);
   }
@@ -533,11 +537,12 @@ export function createIntro({ cameraSystem, controllerManager, lightingSystem, s
     const s = SHOTS[shot];
     t += dt;
     const u = ease(Math.min(1, t / s.secs));
-    resolve(s.from, A, A);
-    resolve(s.to, B, B);
+    resolve(s.from, A, A, s.low);
+    resolve(s.to, B, B, s.low);
     const eye = A.lerp(B, u);
-    resolve(s.lookFrom, L1, eye);
-    resolve(s.lookTo, L2, eye);
+    if (s.low) eye.y = Math.max(eye.y, terrainHeight(eye.x, eye.z) + 1.4); // (a hill between the two ends)
+    resolve(s.lookFrom, L1, eye, s.low);
+    resolve(s.lookTo, L2, eye, s.low);
     const look = L1.lerp(L2, u);
     cameraSystem.currentPos.copy(eye);
     cameraSystem.currentLookAt.copy(look);
