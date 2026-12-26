@@ -41,6 +41,9 @@ const KINDS = {
     g.userData.open = (k) => { leaf.rotation.y = k * 1.7; };
   },
   policecar(g) { const car = buildPoliceCruiser(); addParkedBar(car); g.add(car); },
+  // somebody's dark sedan, lights off
+  darkcar(g) { const car = buildPoliceCruiser(); car.traverse((o) => { if (o.isMesh) o.material = /glass/i.test(o.material?.name || o.name) ? mat(0x05070a, { roughness: 0.15, metalness: 0.4 }) : mat(0x15171c, { roughness: 0.35, metalness: 0.45 }); }); g.add(car); },
+  stream(g) { const o = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.13, 5), glow(0xe0a020)); g.add(o); },
   stool(g) { cyl(g, 0.17, 0.17, 0.06, mat(0x6a1f1c), 0, 0.72, 0); for (const x of [-0.11, 0.11]) for (const z of [-0.11, 0.11]) box(g, 0.035, 0.7, 0.035, mat(0x2a1a10), x, 0.35, z); },
   // a bar: 2.4 m of counter, origin on the floor under its middle, the customers at +z
   bar(g) { box(g, 2.4, 1.02, 0.42, mat(0x3a2314), 0, 0.51, 0); box(g, 2.5, 0.06, 0.54, mat(0x7a5232, { roughness: 0.3 }), 0, 1.05, 0.02); box(g, 2.4, 0.03, 0.03, mat(0xc9a24a, { metalness: 0.8 }), 0, 0.18, 0.26); },

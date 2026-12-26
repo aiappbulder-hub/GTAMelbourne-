@@ -12,6 +12,7 @@
 //              do: [[t, patch]] (change any of these t seconds in) }]     (someone listed with no `at` carries on from the shot before)
 //   props: [{ key, kind (js/story/props.js), at: [x, y, z], turn: deg }]
 //   lines: [[who, text, t?]]   said one after another (not before t)
+//   bow: rad (in a person, head down)
 //   hips (in a person): sitting with the hips that high; phone: the lines come down a phone; scene.end(api): tidy up
 //   card: ['TITLE', 'small'] (a black card), html: an overlay, update(t, api, dt), enter(api)
 // }
@@ -55,7 +56,7 @@ export function createShots({ scene, cast, cameraSystem, controllerManager, voic
     elLine ||= el('gm-cut');
     elCard ||= el('gm-black');
     elHtml ||= el('gm-shot-overlay');
-    elHtml.style.cssText = 'position:fixed;inset:0;z-index:62;pointer-events:none;display:flex;align-items:center;justify-content:center';
+    elHtml.style.cssText = 'position:fixed;inset:0;z-index:72;pointer-events:none;display:flex;align-items:center;justify-content:center';
     elLine.hidden = true;
     elCard.innerHTML = '<b></b>';
     elCard.classList.add('on'); // black until everyone has arrived
@@ -188,6 +189,20 @@ export function createShots({ scene, cast, cameraSystem, controllerManager, voic
     cam.position.copy(_a); cam.lookAt(_b);
     if (cam.fov !== (c.fov || run.fov)) { cam.fov = c.fov || run.fov; cam.updateProjectionMatrix(); }
     cam.updateMatrixWorld();
+    // heads bowed (`bow`: rad, in a person): after the clips have posed them
+    for (const { n, q } of run.people) {
+      q.bowK = (q.bowK || 0) + ((q.cfg.bow || 0) - (q.bowK || 0)) * 0.06;
+      if (q.bowK < 0.02) continue;
+      const root = cast.actor(keyOf(n))?.root;
+      for (const [name, share] of [['Spine2', 0.25], ['Neck', 0.35], ['Head', 0.55]]) {
+        const bone = root?.getObjectByName(name) || root?.getObjectByName(`Bip01_${name}`);
+        if (!bone) continue;
+        bone.parent.updateWorldMatrix(true, false);
+        const pq = bone.parent.getWorldQuaternion(new THREE.Quaternion());
+        const turn = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(Math.cos(q.h), 0, -Math.sin(q.h)), q.bowK * share);
+        bone.quaternion.premultiply(pq.clone().invert().multiply(turn).multiply(pq));
+      }
+    }
     return true;
   }
 
@@ -218,5 +233,8 @@ export function createShots({ scene, cast, cameraSystem, controllerManager, voic
   const skip = () => { if (run) finish(); };
   window.addEventListener('keydown', (e) => { if (run && e.code === 'Escape') { e.preventDefault(); skip(); } });
 
-  return { play, update, camera, stop, skip, get active() { return !!run; }, get shot() { return run ? run.k : -1; }, get at() { return run ? run.t : 0; }, api };
+  const out = { play, update, camera, stop, skip, get active() { return !!run; }, get shot() { return run ? run.k : -1; }, get at() { return run ? run.t : 0; },
+    get count() { return run ? run.def.shots.length : 0; }, get seconds() { return run && run.k >= 0 ? run.def.shots[run.k].seconds || 2 : 0; }, get people() { return run ? run.people?.map((p) => p.n) || [] : []; }, api };
+  if (window.__city) window.__city.shots = out; // (for scripted checks)
+  return out;
 }
