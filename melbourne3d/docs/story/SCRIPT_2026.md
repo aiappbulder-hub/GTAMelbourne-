@@ -127,6 +127,8 @@ Davo is at the door.
 
 ## 8. Peace Talks (Lygon Street) - about 3 min
 The bag is full of newspaper. Drive it to Vince's restaurant with Davo; Little G and Brayden watch the cars.
+- Vince: You know my niece. She'll fix you a drink.
+- Tess (quietly, pouring): He's got six men out the back. I can count.
 - Vince: Ten years. You got old.
 - Callum: You were already old.
 - Vince: The money, and it's finished. My word.
@@ -138,7 +140,7 @@ The bag is full of newspaper. Drive it to Vince's restaurant with Davo; Little G
 - Vince: You brought me a newspaper.
 - Callum: Read the obituaries.
 Vince runs for his black car with the bag. It goes up with him in it. The restaurant windows go. Vince's last men open fire: a short shoot-out.
-Tess is across the road with a shotgun from under the bar, and drops the last one.
+Tess, who Vince had called in to pour the drinks, takes a handgun out of her apron and fights beside Callum. She only shoots Vince's men, never Vince.
 - Tess: I made a phone call ten years ago. That's me square.
 - Callum: You told Vince.
 - Tess: I told him about a robbery. Nobody told me about a boat. He looked me in the eye at Christmas, ten years running.
