@@ -1472,6 +1472,7 @@ async function initApp() {
       soundHead,
       optBtn('engine', 'Sound: Engine', 'Your own vehicle', 'Your own vehicle is silent'),
       optBtn('ambience', 'Sound: City ambience', 'Wind, other traffic, crossing ticks, bikes', 'Off: no wind, traffic drone or ticks'),
+      optBtn('computerVoice', 'Computer voice', 'Lines with no recording are read by the browser', 'Off: lines with no recording are subtitles only'),
       optBtn('voices', 'Sound: Voices/chatter', 'Overheard people and passers-by', 'Off: no overheard chatter (story lines still play)'),
       optBtn('sirens', 'Sound: Sirens', 'Police sirens when police are on', 'Off'),
       optBtn('street', 'Sound: Street', 'Distant traffic and tram bells', 'Off: no street background'),

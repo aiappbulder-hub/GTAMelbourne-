@@ -158,7 +158,7 @@ export function createPolice({ scene, controllerManager, wanted, gameplay, missi
     say(`Officer: "${text}"`, 3);
     try {
       const ss = typeof speechSynthesis !== 'undefined' ? speechSynthesis : null;
-      if (!ss || (audioSystem && audioSystem.enabled === false) || ss.speaking) return;
+      if (!ss || !settings.get('computerVoice') || (audioSystem && audioSystem.enabled === false) || ss.speaking) return;
       const P = player().position, d = Math.hypot(P.x - from.x, P.z - from.z);
       const u = new SpeechSynthesisUtterance(text);
       u.lang = 'en-AU';

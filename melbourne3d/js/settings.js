@@ -13,6 +13,7 @@ const DEFAULTS = {
   kidsMode: false, // no swearing, no Little G, a card that goes straight to the kangaroos (js/kids-mode.js)
   firstPerson: false, // on foot: seen from the eyes (V), as in a first-person shooter (js/gun-aim.js, js/viewmodel.js)
   storyChoices: false, // the story asks what to answer; off, it plays on by itself with the first answer (js/missions.js openChoice)
+  computerVoice: false, // the browser's own speech for lines nobody has recorded; off, they are subtitles only (js/voice-manager.js, js/police.js)
   roadLine: true, // the racing line on the road to the waypoint (js/road-line.js)
   classicHandling: false, // the old driving model instead of Highvale's (js/highvale-handling.js, js/controllers.js updateCar)
   highvaleLook: true, // Highvale look (the owner's Highvale): its film grade, contact shading, sun glare, haze and clearcoat paint. Off = Classic (js/post-processing.js, js/lighting.js)

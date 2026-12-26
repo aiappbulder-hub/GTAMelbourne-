@@ -350,7 +350,8 @@ export async function createVoiceManager({ audioSystem, cameraSystem, trafficSys
     if (hushed(text, who)) return hush(text, who);
     const cfg = SPEECH[who] || { pitch: 1, rate: 1, male: true }, len = 0.4 + text.split(/\s+/).length / (2.7 * cfg.rate);
     const mouth = utter = createUtterance(text, who, len);
-    if (typeof speechSynthesis === 'undefined' || typeof SpeechSynthesisUtterance === 'undefined' || volume <= 0) { mouth.silent(); return null; }
+    // (off unless the "Computer voice" option is on: a line with no recording is read as a subtitle, no robot)
+    if (!settings.get('computerVoice') || typeof speechSynthesis === 'undefined' || typeof SpeechSynthesisUtterance === 'undefined' || volume <= 0) { mouth.silent(); return null; }
     try {
       lastUtterance = null;
       speechSynthesis.cancel(); // one story voice at a time

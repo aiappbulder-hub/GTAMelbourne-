@@ -1,0 +1,144 @@
+# The main story: the owner's version (2026-12-26)
+
+About 20 minutes. Eight missions and an ending, told in order. No answer menus: it plays on by itself. Nothing here is
+about a boat home, a black book, Taskforce Kestrel, Vellacott, Ruby or Tess: those jobs become optional extras in the Jobs list.
+This replaces the plot in SYNOPSIS.md and EMPIRE_DESIGN.md wherever they disagree.
+
+## The plot in one go
+2016: Callum does jobs for Vince, the old king of Lygon Street, with his mate Davo. He gets ambitious and robs a casino, not knowing Vince owns
+it. Brayden brags about it in a pub. Vince puts a hit on Callum. Davo, in good faith, borrows a yacht for him to lie low on. It is
+Vince's yacht. Nan washes dishes at Vince's restaurant, hears the plan and tells Little G. Callum's phone is off, so Little G rings the only person
+who can stop him getting on: Marsh, the cop on the casino job. Callum is arrested on the gangway, alive. Ten years.
+2026: Snake has been paid to finish it inside. Little G and Brayden break Callum out. Callum thinks Davo set him up. At Nan's, Little G owns up, and
+Callum's share is under her floor, every dollar. Vince offers peace for the money; it's a trap and it blows up on Vince. Callum is the new king.
+
+## Who's who
+| Person | In a line |
+|---|---|
+| Callum | You. Deep, calm, dry. Never dobs anyone in |
+| Davo | Best mate. Worrier. Worked for Vince first. Looks guilty, isn't |
+| Little G | Vapes, yells, loves his nan. Made the call that put you away, to keep you alive |
+| Brayden | Useless, cheerful, can't shut up. His big mouth starts it; he comes good twice |
+| Marsh | Detective Helen Marsh. Straight, tired, very dry. Got an anonymous tip and never knew why |
+| Vince | The old king. Polite. Owns the restaurant, the casino and the yacht |
+| Snake | Vince's hit man. Few words. Works for whoever is winning |
+| Nan | Little G's nan. Washes dishes for Vince. Hears everything |
+
+## Holes checked
+- Why didn't Little G ring Callum? He did, eleven times. The phone was off: Davo told him to turn it off so he couldn't be tracked.
+- Why didn't he say so for ten years? Prison calls are recorded, and Vince would have come for Nan.
+- Why break out now? Nan heard Vince pay Snake.
+- Why did nobody else get done? Callum never said a word.
+- Why did the cops never find the money? Little G had it. It never left Nan's.
+- Did Marsh know? No. A young bloke rang, crying, and gave a berth number.
+
+## 1. First Job (2016, Lygon Street) - about 2 min
+Card: MELBOURNE, 2016. Davo meets you at Argyle Square and takes you to Vince.
+- Davo: Whatever he says, just nod. And don't touch the bread till he does.
+- Vince: So this is the one who doesn't talk.
+- Callum: I talk. I just don't repeat.
+- Vince: Good. A man in Fitzroy has an envelope of mine. He's had it since Tuesday. It's Thursday.
+Play: drive Davo to Gertrude St, collect the envelope from a man who runs (a short chase on foot or by car), bring it back.
+- Davo (drive): I've done jobs for Vince six years. He's never once asked how my mum is. She's crook, too.
+- Davo (drive): He owns half this street. The other half just thinks it doesn't owe him.
+- Vince (end): You brought it all back. Most people count it first.
+- Callum: I counted it. I just brought it back.
+
+## 2. Bikie Trouble (Collingwood pub) - about 2 min
+- Davo (call): It's Davo. Some bikies are leaning on Vince's pub on Smith Street. Bring your bad mood.
+- Davo: Four of them. They've parked across the disabled spot, the animals.
+- Callum: Then they've got to go.
+Play: fight four bikies outside the pub; one rides off, chase him down.
+- Davo (end): Everyone in that pub just asked me your name.
+- Callum: What'd you tell them?
+- Davo: Told them. Should I not have? ...I shouldn't have, should I.
+
+## 3. Little G (West Gate, then Fitzroy) - about 3 min
+S1 as it is, with his real recordings: the filmed West Gate opening, the drive, Brayden and the air fryer (always the fryer). New last lines:
+- Brayden: Hey, you blokes want to know something? Casino on the river. The cage door doesn't lock. I did a week there on dishes.
+- Little G: You did a week. On dishes. YOU.
+- Brayden: Yeah, they let me go.
+
+## 4. The Casino (Crown's inside, called just "the casino") - about 3 min
+B5's heist, with Davo, Little G and Brayden in the ear in place of Ruby. The four meet on the promenade.
+- Callum: Who owns this place?
+- Davo: Some company. It's always some company.
+- Brayden: I've got a list of what could go wrong. It's just the word "me".
+- Little G (at the cage): Bro, there's a fucking ham in the staff fridge. Do we want a ham?
+- Davo (alarm): That's the alarm. Is that the alarm? Callum, that's the alarm!
+- Little G (cops): Left, bro! Left! Your other fucking left!
+- Davo (clear): Two hundred grand each. I'm going to buy Mum a recliner.
+- Callum: Nobody spends it. Nobody says a word.
+- Brayden: Yep. Not a word. Who would I even tell?
+
+## 5. The Yacht (a pub, then Docklands) - about 2 min
+Short scene: Brayden at a bar, the barman polishing one glass for far too long.
+- Brayden: So hypothetically, right, if a bloke robbed a casino...
+- Barman: Which casino?
+- Brayden: ...The one on the river. Hypothetically it was heaps easy.
+Then Davo rings.
+- Davo (call): Vince knows, mate. It was his casino. I've got you a boat, friend of a friend, leaves tonight. Turn your phone off so they can't track you.
+Play: drive to Docklands before it sails, walk along the dock to the yacht. A man waits aboard with his hand in his jacket. On the gangway:
+- Marsh: Callum Reid! Hands where I can see them. Not the water. I've got new shoes.
+- Marsh: Who was with you?
+- Callum: Nobody.
+- Marsh: Somebody rang me, you know. He was crying.
+Card: TEN YEARS. A phone lights up in an evidence bag: 11 missed calls, LITTLE G.
+
+## 6. Breakout (2026, Pentridge Prison: bluestone walls, the castle gatehouse and towers, D Division; in the game it never closed) - about 3 min
+Card: 2026. The yard. Little G on a smuggled phone.
+- Little G (call): Bro, don't talk, just listen. Snake's in there. He's in there for you. East wall, ten minutes. Bring nothing. What would you fucking bring?
+- Callum: Who's driving?
+- Little G (call): ...Don't worry about who's driving.
+Play: get from the cell block across the yard without the guards or tower lights seeing you, Snake follows; through the laundry door, out by the east gate.
+- Snake: Callum. Vince says hello.
+- Callum: Tell him I'll drop in.
+- Brayden (car): Hey, mate! You look heaps old!
+- Little G: DRIVE THE FUCKING CAR, BRAYDEN!
+
+## 7. Nan's Place (on the run, then Carlton) - about 3 min
+Play: lose Marsh and the police across the city (you take the wheel), then go to Nan's.
+- Marsh (radio): Reid's out. All cars. And somebody tell me why his getaway driver just indicated.
+- Callum (drive): Davo got me that boat. Davo told me to turn my phone off.
+- Little G (drive): ...Yeah. Look, bro, let's just get to Nan's.
+At Nan's kitchen table:
+- Nan: Sit. You're thin. Ten years I've waited to tell you this, so eat while I do.
+- Nan: I do the dishes at Vince's. That boat was his. You weren't getting off it.
+- Little G: I rang you, bro. Eleven times. Your phone was off. So I rang Marsh.
+- Callum: You put me in there.
+- Little G: You'd be at the bottom of the fucking bay! I'd do it again! I'd fucking hate it, but I'd do it again!
+- Callum: Ten years, G.
+- Little G: I know. I counted.
+The biscuit tin was never it: he lifts the floorboard.
+- Little G: It's all there. Every dollar. Brayden's been sleeping on top of it for ten years, he's got no idea.
+- Brayden: ...I've got no what?
+- Callum: Get up, G. You're still my mate.
+Davo is at the door.
+- Davo: I didn't know it was his boat. I swear on my mum. On the recliner.
+- Callum: I know, mate. Now get me a meeting with Vince.
+
+## 8. Peace Talks (Lygon Street) - about 3 min
+The bag is full of newspaper. Drive it to Vince's restaurant with Davo; Little G and Brayden watch the cars.
+- Vince: Ten years. You got old.
+- Callum: You were already old.
+- Vince: The money, and it's finished. My word.
+- Callum: Count it. Most people do.
+- Little G (ear): Bro. BRO. Snake's under your car. He's not a fucking mechanic!
+- Brayden (ear): It's fine, I moved it.
+- Little G (ear): Moved what?
+- Brayden (ear): The beepy thing. I stuck it on that nice black one.
+- Vince: You brought me a newspaper.
+- Callum: Read the obituaries.
+Vince runs for his black car with the bag. It goes up with him in it. The restaurant windows go. Vince's last men open fire: a short shoot-out.
+Snake walks out of the smoke and drops the detonator.
+- Snake: So. Who do I work for now?
+
+## The End (the penthouse, night) - about 1 min
+Davo, Little G, Brayden, Nan and Snake at the door. A phone rings.
+- Marsh (call): Vince Lombardo's car blew up and nobody saw a thing. Funny street.
+- Callum: Am I still wanted?
+- Marsh (call): I got a statement today. Somebody's nan. Fourteen pages. Turns out I arrested the right bloke for the wrong reasons. Don't leave town.
+- Nan: Who wants tea?
+- Brayden: Has this place got a dishwasher?
+- Little G: IT'S YOU, BRAYDEN! YOU'RE THE FUCKING DISHWASHER!
+Pull back over the city. Title. End card: "You run Melbourne now. The pan is still soaking."
