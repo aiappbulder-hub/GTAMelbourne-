@@ -33,7 +33,7 @@ const { chromium } = require('playwright');
       }
       res.car = { swimming: S.swimming, y: +P.position.y.toFixed(1), overTheSea: afloat };
       x = mx - nx * 4; z = mz - nz * 4;
-      cm.setMode('person'); cm.placePerson(x, cm.getGroundHeight(x, z), z, h); cm.cameraYaw = h;
+      cm.setMode('person'); cm.placePerson(x, cm.getGroundHeight(x, z), z, h); cm.cameraYaw = h; cm.keys.forward = 1;
       let low = 0, pops = 0, last = P.position.y;
       for (let k = 0; k < 280; k++) { cm.updatePerson(0.05); low = Math.min(low, P.position.y); if (P.position.y - last > 1) pops++; last = P.position.y; }
       cm.keys.forward = 0;
@@ -84,7 +84,7 @@ const { chromium } = require('playwright');
   });
   console.log(JSON.stringify(r));
   ok(r.bay.length >= 4 && r.bay.every((s) => s.car.swimming && s.car.y < -5 && s.car.overTheSea === 0), 'a car driven down the sand goes in, and its driver swims');
-  ok(r.bay.every((s) => s.person.pops === 0 && s.person.low > -7), 'on foot: no popping up off the end of the sand, nobody under the world');
+  ok(r.bay.every((s) => s.person.pops === 0 && s.person.low > -7 && s.person.low < -2), 'on foot: no popping up off the end of the sand, nobody under the world');
   ok(r.guns.steps > 1000 && r.guns.wet === 0, 'no gunman walks on water');
   ok(r.westGate.reached >= r.westGate.of - 1 && r.westGate.below > -2, 'the West Gate turns round and comes back, on the deck all the way');
   ok(r.closed.nearest > 0 && r.closed.below > -1.5 && r.closed.facing < -0.8, 'the closed end turns the car round');
