@@ -28,7 +28,7 @@ export const PENTRIDGE_SPOTS = {
 };
 /** Two guards' rounds (walk the points in turn, then start again). Clear of every collider. */
 export const PENTRIDGE_PATROLS = [
-  [at(-12, -26), at(8, -26), at(8, -15), at(-12, -15)],
+  [at(-12, -26), at(8, -26), at(8, -17), at(-12, -17)],
   [at(-12, 24), at(22, 24), at(22, 27), at(-12, 27)]
 ];
 // the two sweeping lights: from the north-east and south-west towers. Each pool wanders about (x, z) on two slow sines.

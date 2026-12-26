@@ -6,7 +6,7 @@ let failed = 0;
 const check = (ok, name, extra = '') => { if (!ok) failed++; console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${extra !== '' ? '  (' + JSON.stringify(extra) + ')' : ''}`); };
 (async () => {
   const br = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-  const page = await br.newPage({ viewport: shots ? { width: 800, height: 450 } : { width: 320, height: 180 } });
+  const page = await br.newPage({ viewport: shots ? { width: 640, height: 360 } : { width: 320, height: 180 } });
   page.setDefaultTimeout(180000);
   const errs = [];
   page.on('pageerror', (e) => errs.push(e.message)); page.on('console', (m) => { if (m.type() === 'error' && !/404|Failed to load/.test(m.text())) errs.push(m.text().slice(0, 200)); });
@@ -48,7 +48,7 @@ const check = (ok, name, extra = '') => { if (!ok) failed++; console.log(`${ok ?
   check(r.i === 13 && r.at[0] < -32, 'the shut east gate stops you', r);
   r = await run((path) => { W.c.pentridge.setGate('east', true); let i = 13; for (; i < path.length; i++) if (!W.walk(...path[i])) break; let len = 0; for (let k = 1; k < path.length; k++) len += Math.hypot(path[k][0] - path[k - 1][0], path[k][1] - path[k - 1][1]); return { i, len: Math.round(len), at: W.pos() }; }, PATH);
   check(r.i === PATH.length && r.len >= 60 && r.len <= 95, 'open, the path runs from D Division to the getaway car', r);
-  r = await run(() => [[0, -20, 0, -45], [-25, 0, -50, 0], [30, -15, 50, -15], [20, 20, 20, 45], [-15, -18, -28, -18], [18, 18, 18, 4], [-8, 40, -8, 20]].map(([a, b, c, d]) => [a - 70, b - 4306, c - 70, d - 4306]).map(([ax, az, bx, bz]) => { W.foot(ax, az); return W.walk(bx, bz, 250); }));
+  r = await run(() => [[0, -20, 0, -45], [-25, 0, -50, 0], [30, -15, 50, -15], [20, 25, 45, 25], [-15, -18, -28, -18], [20, 24, 20, 16], [-8, 40, -8, 20]].map(([a, b, c, d]) => [a - 70, b - 4306, c - 70, d - 4306]).map(([ax, az, bx, bz]) => { W.foot(ax, az); return W.walk(bx, bz, 250); }));
   check(r.every((v) => !v), 'walls, D Division, the laundry and the shut main gate are solid', r);
   r = await run(() => { W.c.pentridge.setGate('main', true); W.foot(-78, -4266); return W.walk(-78, -4286, 300); });
   check(r, 'the gatehouse arch is a way through when open', r);
