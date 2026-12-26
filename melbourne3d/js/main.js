@@ -1069,6 +1069,9 @@ async function initApp() {
   // the story's built places, made only when somebody is near or a mission asks (ensure()): Pentridge Prison (js/pentridge.js)
   const pentridge = IS_MELBOURNE ? (await import('./pentridge.js')).createPentridge({ scene, controllerManager, night: lightingSystem.uNightFactor }) : null;
   window.__city.pentridge = pentridge;
+  // Vince's yacht at Docklands (js/yacht.js)
+  const yacht = IS_MELBOURNE ? (await import('./yacht.js')).createYacht({ scene, controllerManager, night: lightingSystem.uNightFactor }) : null;
+  window.__city.yacht = yacht;
   if (gameplay) gameplay.jetskis = jetskis;
   if (gameplay) { vehiclePicker = initVehiclePicker({ gameplay, selectMode, controllerManager, missionSystem }); window.__city.vehiclePicker = vehiclePicker; }
   window.__city.carjack = gameplay?.carjack; // (debugNpcJack(), victims, the NPC carjacker's state)
@@ -2002,6 +2005,7 @@ async function initApp() {
     bicycles?.update(dt);
     swim?.update(dt); jetskis?.update(dt);
     pentridge?.update(dt, { cam: cameraSystem.camera.position, pos: controllerManager.entities.person?.position });
+    yacht?.update(dt, { cam: cameraSystem.camera.position, pos: controllerManager.entities.person?.position });
     dogs?.update(dt);
     wildlife?.update(dt);
     deliveryScooters?.update(dt);
