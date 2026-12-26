@@ -21,7 +21,7 @@ Callum's share is under her floor, every dollar. Vince offers peace for the mone
 | Brayden | Useless, cheerful, can't shut up. His big mouth starts it; he comes good twice |
 | Marsh | A sergeant, then an inspector. A bloke in his fifties. Straight, tired, very dry. Got an anonymous tip and never knew why |
 | Vince | The old king. Polite. Owns the restaurant, the casino and the yacht |
-| Tess | Runs the bar at Vince's pub on Smith St. Quick, dry, misses nothing. Voice 1, as recorded. Not a tram driver |
+| Tess | Vince's niece. Runs the bar at his pub on Smith St. Ends up with Callum. Quick, dry, misses nothing. Voice 1, as recorded. Not a tram driver |
 | Snake | Vince's hit man. Few words. Works for whoever is winning |
 | Nan | Little G's nan. Washes dishes for Vince. Hears everything |
 
@@ -30,7 +30,7 @@ Callum's share is under her floor, every dollar. Vince offers peace for the mone
 - Why didn't he say so for ten years? Prison calls are recorded, and Vince would have come for Nan.
 - Why break out now? Nan heard Vince pay Snake.
 - Why did nobody else get done? Callum never said a word.
-- How did Vince know who did it? Tess worked for him and passed on what Brayden said. She thought he'd want his money back, not a body.
+- How did Vince know who did it? Tess is his niece, runs his pub, and passed on what Brayden said. She thought he'd want his money back, not a body.
 - Why did the cops never find the money? Little G had it. It never left Nan's.
 - Did Marsh know? No. A young bloke rang, crying, and gave a berth number.
 
@@ -53,7 +53,9 @@ Play: drive Davo to Gertrude St, collect the envelope from a man who runs (a sho
 Play: fight four bikies outside the pub; one rides off, chase him down.
 - Tess (at the door, after): You've bent my bar stool. The bikies I don't mind.
 - Callum: Put it on Vince's tab.
-- Tess: Everything's on Vince's tab. That's the problem with it.
+- Tess: He's my uncle. Everything's on Vince's tab. That's the problem with it.
+- Callum: What time do you knock off?
+- Tess: When you can afford the stool.
 - Davo (end): Everyone in that pub just asked me your name.
 - Callum: What'd you tell them?
 - Davo: Told them. Should I not have? ...I shouldn't have, should I.
@@ -81,7 +83,7 @@ Short scene: Tess's pub. Brayden on a stool, Tess polishing one glass for far to
 - Brayden: So hypothetically, right, if a bloke robbed a casino...
 - Tess: Which casino?
 - Brayden: ...The one on the river. Hypothetically it was heaps easy.
-- Tess (picks up the phone): Vince. It's Tess. You're going to want to sit down.
+- Tess (picks up the phone): Uncle Vince. It's Tess. You're going to want to sit down.
 Then Davo rings.
 - Davo (call): Vince knows, mate. It was his casino. I've got you a boat, friend of a friend, leaves tonight. Turn your phone off so they can't track you.
 Play: drive to Docklands before it sails, walk along the dock to the yacht. A man waits aboard with his hand in his jacket. On the gangway:
@@ -139,7 +141,9 @@ Vince runs for his black car with the bag. It goes up with him in it. The restau
 Tess is across the road with a shotgun from under the bar, and drops the last one.
 - Tess: I made a phone call ten years ago. That's me square.
 - Callum: You told Vince.
-- Tess: I told him about a robbery. Nobody told me about a boat.
+- Tess: I told him about a robbery. Nobody told me about a boat. He looked me in the eye at Christmas, ten years running.
+- Callum: I can afford the stool now.
+- Tess: ...I knock off at ten.
 Snake walks out of the smoke and drops the detonator.
 - Snake: So. Who do I work for now?
 
@@ -148,11 +152,13 @@ Tess behind the bar, Davo, Little G, Brayden and Nan about the room, Snake at th
 - Marsh (call): Vince Lombardo's car blew up and nobody saw a thing. Funny street.
 - Callum: Am I still wanted?
 - Marsh (call): I got a statement today. Somebody's nan. Fourteen pages. Turns out I arrested the right bloke for the wrong reasons. Don't leave town.
+- Little G: Hang on. Are you two...? Since fucking WHEN?
+- Tess: Since ten o'clock.
 - Tess: Whisky, or are we doing Nan's tea?
 - Nan: Tea.
 - Brayden: Has this place got a dishwasher?
 - Little G: IT'S YOU, BRAYDEN! YOU'RE THE FUCKING DISHWASHER!
-Pull back over the city. Title. End card: "You run Melbourne now. The pan is still soaking."
+Callum and Tess on the balcony, his arm round her. Pull back over the city. Title. End card: "You run Melbourne now. The pan is still soaking."
 
 ## Looks (owner's notes)
 - Marsh wears a Victoria Police style uniform, not plain clothes: navy shirt and trousers, POLICE on the vest, blue and white checked cap band,
