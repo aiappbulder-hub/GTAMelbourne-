@@ -43,7 +43,7 @@ Callum's share is under her floor, every dollar. Vince offers peace for the mone
 Card: MELBOURNE, 2016. Davo meets you at Argyle Square and takes you to Vince.
 - Davo: Whatever he says, just nod. And don't touch the bread till he does.
 - Vince: So this is the one who doesn't talk.
-- Callum: I talk. I just don't repeat.
+- Callum: I talk. I just don't rat.
 - Vince: Good. A man in Fitzroy has an envelope of mine. He's had it since Tuesday. It's Thursday.
 Play: drive Davo to Gertrude St, collect the envelope from a man who runs (a short chase on foot or by car), bring it back.
 - Davo (drive): I've done jobs for Vince six years. He's never once asked how my mum is. She's crook, too.
@@ -88,7 +88,7 @@ Davo rings first.
 - Davo (call): Vince knows, mate. It was his casino. I've got you a boat, friend of a friend, leaves tonight. Turn your phone off so they can't track you.
 Then four quick shots, no controls:
 1. Vince alone with the casino's security screens. He stops the tape on Callum's face.
-- Vince: The one who doesn't repeat.
+- Vince: The one who doesn't rat.
 2. Tess's pub. Brayden on a stool, flush, buying for strangers. The bloke on the next stool, reading the form guide, is Marsh, off duty.
 - Brayden: I'm not saying we're rich. I'm just saying after tonight nobody's ever going to see us again.
 - Tess: Drink your beer, Brayden.
@@ -182,9 +182,9 @@ Snake walks out of the smoke and drops the detonator.
 Tess behind the bar, Davo, Little G, Brayden and Nan about the room, Snake at the door. A phone rings.
 - Marsh (call): Vince Lombardo's car blew up and nobody saw a thing. Funny street.
 - Callum: Am I still wanted?
-- Marsh (call): I was never after you, mate. Twenty years I've been after Vince. I thought ten in Pentridge would make you give him up.
-- Callum: I don't repeat.
-- Marsh (call): No. You don't. Somebody's nan sent me fourteen pages about Vince. Funny thing, none of you are in it. Don't leave town.
+- Marsh (call): I was never after you, mate. I was after Vince. Ten years, and you never gave him up.
+- Callum: I don't rat.
+- Marsh (call): No. You don't. Case closed. Don't leave town.
 - Little G: Hang on. Are you two...? Since fucking WHEN?
 - Tess: Since ten o'clock.
 - Tess: Whisky, or are we doing Nan's tea?
