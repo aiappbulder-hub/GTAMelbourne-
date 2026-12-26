@@ -63,6 +63,22 @@ const check = (ok, name, extra = '') => { if (!ok) failed++; console.log(`${ok ?
   r = await run(() => { const P = W.c.pentridge, a = P.spotlights().map((c) => ({ ...c })); for (let i = 0; i < 75; i++) P.update(0.04, { pos: { x: -70, z: -4306 } }); return { a, b: P.spotlights().map((c) => ({ ...c })) }; });
   check(r.a.length === 2 && r.b.every((c, i) => Math.hypot(c.x - r.a[i].x, c.z - r.a[i].z) > 0.5 && c.r > 2), 'the spotlight pools move', r.b.map((c) => [c.x | 0, c.z | 0, c.r]));
 
+  r = await run(() => {
+    const found = {}, m = new (W.c.scene.matrixWorld.constructor)();
+    W.c.scene.updateMatrixWorld();
+    W.c.scene.traverse((o) => {
+      if (!o.isInstancedMesh || o.name.startsWith('Pentridge')) return;
+      for (let p = o; p; p = p.parent) if (!p.visible) return;
+      for (let i = 0; i < o.count; i++) {
+        o.getMatrixAt(i, m); m.premultiply(o.matrixWorld);
+        const x = m.elements[12], z = m.elements[14], sc = Math.hypot(m.elements[0], m.elements[1], m.elements[2]);
+        if (sc > 0.01 && Math.abs(x + 70) < 37 && Math.abs(z + 4306) < 31) { const k = o.name || o.parent?.name || o.geometry.type; found[k] = (found[k] || 0) + 1; }
+      }
+    });
+    return found;
+  });
+  check(!Object.keys(r).length, 'nothing is planted inside the walls', r);
+
   // 2. the yacht
   r = await run(() => {
     const s = W.c.yacht.spots; W.foot(s.dockStart.x, s.dockStart.z);
@@ -92,6 +108,7 @@ const check = (ok, name, extra = '') => { if (!ok) failed++; console.log(`${ok ?
       await page.waitForTimeout(6000);
       await page.screenshot({ path: `${shots}/${name}.png`, timeout: 180000 });
     };
+    await run(() => { document.getElementById('btn-toggle-hud').click(); W.c.pentridge.setGate('main', false, true); W.c.pentridge.setGate('east', true, true); });
     await shot('gatehouse', [-66, 3, -4244, -78, 5, -4274], [-70, -4263]);
     await shot('yard', [-84, 1.8, -4327, -65, 1.5, -4305], [-85, -4329]);
     await shot('aerial', [-20, 55, -4236, -70, 0, -4308], [-78, -4261]);
@@ -100,8 +117,9 @@ const check = (ok, name, extra = '') => { if (!ok) failed++; console.log(`${ok ?
     await shot('yacht-dock-day', [-1798, 4, -540, -1817, 0.5, -558], [-1800, -535]);
     await shot('yacht-stern', [-1809, 2.2, -536, -1818, 0.2, -548], [-1800, -535]);
     await shot('yacht-deck', [-1815.2, 2.6, -546.5, -1819, 1.2, -556], [-1817, -548]);
-    console.log('NIGHT', await run(() => { W.c.lightingSystem.applyPreset('night', true); return W.c.lightingSystem.uNightFactor.value; }));
-    await page.waitForTimeout(3000);
+    await run(() => { document.querySelector('[data-time="midnight"]').click(); });
+    await page.waitForTimeout(5000);
+    console.log('NIGHT factor', await run(() => W.c.lightingSystem.uNightFactor.value));
     await shot('yacht-dock-night', [-1798, 4, -540, -1817, 0.5, -558], [-1800, -535]);
     await shot('yard-night', [-35, 16, -4284, -72, 0, -4307], [-85, -4329]);
   }
