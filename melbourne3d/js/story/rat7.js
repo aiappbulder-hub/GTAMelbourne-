@@ -1,4 +1,152 @@
-// js/story/rat7.js: "Nan's Place", part 7 of the main story (docs/story/SCRIPT_2026.md). Plain data in the step format of js/missions.js.
-export const PLACES = {}; // { ID: { x, z, label } }, ids start R7_
-export const ROUTES = {}; // for `lead` steps, ids start R7_
-export const JOBS = []; // ids R7, or R7a, R7b... if it needs more than one
+// js/story/rat7.js: "Nan's Place", part 7 of the main story (docs/story/SCRIPT_2026.md). Plain data in the step format of
+// js/missions.js: the getaway (you drive), then filmed scenes (js/story/shots.js): Nan's kitchen table, the front door with its
+// words (part 5's DOOR_SCENE), Davo, and the loose board.
+import { DOOR_SCENE } from './rat5.js';
+import { findDoorstep, handToMouth } from './stage.js';
+import { cuts, kit, box } from './rat-kit.js';
+import { buildKitchen, buildBoard, BOARD } from './nans-kitchen.js';
+import * as THREE from 'three/webgpu';
+
+export const PLACES = {
+  R7_PR_CAR: { x: -25.5, z: -4296, label: 'Pentridge: the getaway car', heading: 0 },
+  R7_NAN: { x: 560, z: -1470, label: "Nan's place, Carlton" }
+};
+export const ROUTES = {};
+
+const KITCHEN = { x: 560, y: 1400, z: -1470 }; // hung over Nan's street, like the other rooms
+const K = kit();
+let board = null;
+const at = (api, x, y, z, w = 1, left = false) => { const p = api.world(x, y, z); return { x: p.x, y: p.y, z: p.z, w, left }; };
+
+/** The room, the light and whatever's in their hands: every frame of a kitchen shot */
+function room(t, api, lid = 0) {
+  K.frame(2.2, 0.15);
+  K.once('room', () => { const g = buildKitchen(); g.position.copy(api.world(0, 0, 0)); return g; });
+  const b = K.once('lid', () => { board = buildBoard(); board.lid.position.copy(api.world(BOARD.x, 0.01, BOARD.z - 0.35)); return board.lid; });
+  b.rotation.x = -lid * 1.25;
+  K.once('cash', () => { board.cash.position.copy(api.world(BOARD.x, 0, BOARD.z)); return board.cash; });
+  if (api.person('Nan')) K.hold('Nan', K.thing('ladle', 'ladle'), 'right', 'fist', { lean: 0.5 });
+}
+// Nan ladles the whole scene: tray, plate, tray, plate
+const ladling = (t, api) => {
+  const k = (Math.sin(t * 2.2) + 1) / 2;
+  return at(api, -0.56 + 0.14 * k, 1.02 + Math.sin(Math.PI * k) * 0.14, -0.04 + 0.28 * k);
+};
+const slap = (t, api) => (t > 0.6 && t < 1.5 ? at(api, 0.0, 0.92 + Math.max(0, 1.0 - t) * 0.5, -0.2) : ladling(t, api));
+const grab = (t, api) => (t < 0.9 ? at(api, 0.14, 0.9, -0.14, Math.min(1, t * 2)) : at(api, 0.55, 0.85, -0.55, Math.max(0, 1 - (t - 0.9) * 2)));
+const forkUp = (t, api) => { const k = Math.max(0, Math.sin(t * 2.4)); const m = api.cast.mouthAt('player', new THREE.Vector3()); if (!m) return null; const a = at(api, -0.42, 0.86, 0.34); return { x: a.x + (m.x - a.x) * k, y: a.y + (m.y - 0.06 - a.y) * k, z: a.z + (m.z - a.z) * k, w: 1, left: false }; };
+const eat = (api) => { if (api.person('You')) K.hold('You', K.thing('fork', 'fork'), 'right', 'pinch'); };
+
+const YOU = { at: [-0.42, 0.78], face: 180, anim: 'sit' };
+const NAN = { at: [-1.18, 0.05], face: 90, reach: ladling };
+const BRAY = { at: [0.62, -0.78], face: 0, anim: 'sit' };
+const G = { at: [1.35, 0.9], face: 'You', path: [[1.35, -0.1], [1.35, 0.9]], speed: 0.6, loop: [[1.35, -0.1], [1.35, 0.9]] };
+const PACE = { path: [[1.35, -0.1]], loop: [[1.35, 0.9], [1.35, -0.1]], speed: 0.6 };
+
+const WIDE = { from: [1.75, 1.75, 2.05], look: [-0.45, 0.95, -0.15], to: [1.45, 1.65, 1.8], fov: 60 };
+const ON_NAN = { from: [0.55, 1.55, 0.85], look: [-1.15, 1.35, 0.0], fov: 46 };
+const ON_BRAY = { from: [-0.75, 1.55, 0.75], look: [0.35, 1.0, -0.5], fov: 52 };
+const ON_YOU = { from: [0.55, 1.45, -0.55], look: [-0.42, 1.12, 0.7], to: [0.42, 1.4, -0.4], fov: 44 };
+const ON_G = { from: [-0.3, 1.55, -0.15], look: [1.35, 1.4, 0.45], fov: 46 };
+
+const TABLE = {
+  at: KITCHEN,
+  end: () => K.end(),
+  shots: cuts({ You: YOU, Nan: NAN, Brayden: BRAY, 'Little G': G }, [
+    { card: ['CARLTON', "Nan's place"], seconds: 2, cam: WIDE, update: (t, api) => { room(t, api); eat(api); } },
+    { seconds: 3.5, cam: ON_NAN, set: { 'Little G': PACE }, update: (t, api) => { room(t, api); eat(api); }, lines: [['Nan', "Sit. You're thin. Didn't they feed you?"]] },
+    { seconds: 2.8, cam: ON_BRAY, set: { Brayden: { reach: grab }, Nan: { reach: slap, face: 'Brayden' } }, update: (t, api) => { room(t, api); eat(api); }, lines: [['Nan', 'Shoes.', 0.9]] },
+    { seconds: 3.6, cam: ON_YOU, set: { Brayden: { reach: null }, Nan: { reach: ladling, face: 90 }, You: { reach: forkUp } }, update: (t, api) => { room(t, api); eat(api); }, lines: [['You', 'Davo sold me out, G. Had to be.', 0.8]] },
+    // Little G stops dead; the fork stops half way
+    { seconds: 4.2, cam: ON_G, set: { 'Little G': { at: [1.35, 0.4], path: [], loop: null, bow: 0.3 }, You: { reach: null, face: 'Little G' } }, update: (t, api) => { room(t, api); eat(api); }, lines: [['Little G', "...It wasn't Davo, bro.", 1.2]] }
+  ])
+};
+
+// the front door again, now with the sound
+function doorFlash() {
+  const s = DOOR_SCENE();
+  const sepia = '<div style="position:absolute;inset:0;backdrop-filter:sepia(.55) contrast(1.05);-webkit-backdrop-filter:sepia(.55) contrast(1.05)"></div>';
+  const open = (t, api, k = 1) => { K.frame(2.4, 0.5); api.prop('door')?.userData.open(k); };
+  const gx = (t, api) => api.cast.setExpression(api.key('Little G'), 'worried');
+  const MARSH = { id: 'ara:sgt', at: [0.55, 1.35], face: 'Little G', hold: 'notebook', reach: (t, api) => { const m = api.person('Marsh'); return { x: m.x + Math.sin(m.h) * 0.34, y: m.y + 1.32, z: m.z + Math.cos(m.h) * 0.34, w: 1, left: false }; } };
+  const LG = { at: [-0.1, 0.3], face: 'Marsh', hold: 'vape', reach: handToMouth('Little G', 2.6) };
+  const both = { from: [1.7, 1.65, 3.3], look: [0.2, 1.3, 0.6], to: [1.45, 1.62, 2.9], fov: 42 };
+  const onMarsh = { from: [-0.9, 1.65, -0.0], look: [0.6, 1.45, 1.35], fov: 46 };
+  const onG = { from: [0.95, 1.6, 1.9], look: [-0.15, 1.42, 0.25], fov: 40 };
+  const line = (cam, who, text, extra = {}) => ({ seconds: 2, cam, html: sepia, props: s.props, update: (t, api) => { open(t, api); gx(t, api); }, lines: [[who, text]], ...extra });
+  const phone = (n) => `${sepia}<div style="position:absolute;left:50%;top:14%;transform:translateX(-50%);font:800 15px Inter,sans-serif;color:#fff;background:rgba(10,12,16,.8);padding:8px 16px;border-radius:999px">CALLING CALLUM\u2026 ${n}</div>`;
+  const ear = (t, api) => { const h = api.cast.mouthAt(api.key('Little G'), new THREE.Vector3()), q = api.person('Little G'); return h ? { x: h.x - Math.cos(q.h) * 0.1, y: h.y + 0.02, z: h.z + Math.sin(q.h) * 0.1, w: 1, left: false } : null; };
+  return {
+    at: s.at, turn: s.turn,
+    end: () => K.end(),
+    shots: cuts({ 'Little G': LG, Marsh: MARSH }, [
+      { card: ['TEN YEARS EARLIER', 'The front door'], seconds: 2, cam: both, props: s.props, update: (t, api) => open(t, api, 0) },
+      { seconds: 4, cam: both, html: sepia, props: s.props, set: { Marsh: { at: [1.9, 1.6], path: [[0.55, 1.35]], speed: 1 } }, update: (t, api) => open(t, api, Math.min(1, t / 0.8)), lines: [['Marsh', 'Your housemate waved at me the whole way home. Mind if I run your name?', 0.6]] },
+      line(onG, 'Little G', 'Yeah, I do fucking mind.'),
+      line(onMarsh, 'Marsh', "Hosier Lane. Possession. One bong, shaped like a dolphin. That's still open, you know.", { set: { Marsh: { path: [[0.5, 1.15]], speed: 0.3 } } }),
+      line(onG, 'Little G', 'It was a gift!', { set: { 'Little G': { reach: null } } }),
+      line(onMarsh, 'Marsh', 'Which boat, son?'),
+      line(onG, 'Little G', "...Berth nine. It's berth nine. Oh, fuck. Oh, fuck me.", { set: { 'Little G': { bow: 0.45 } } }),
+      // Marsh goes; the phone comes out; and again, and again
+      { seconds: 4, cam: both, html: phone(1), props: s.props, update: (t, api) => open(t, api), set: { Marsh: { path: [[4.5, 2.2]], speed: 1.2, face: undefined, reach: null }, 'Little G': { bow: 0, hold: 'phone', reach: ear, path: [[-0.1, 0.9], [0.7, 0.9], [-0.5, 0.9], [0.5, 0.9]], speed: 0.9, face: 0 } } },
+      { seconds: 1.6, cam: onG, html: phone(4), props: s.props, set: { Marsh: null, 'Little G': { at: [-0.3, 0.6], face: 30 } }, update: (t, api) => open(t, api) },
+      { seconds: 1.4, cam: both, html: phone(7), props: s.props, set: { 'Little G': { at: [0.8, 1.0], face: -40 } }, update: (t, api) => open(t, api) },
+      { seconds: 2.4, cam: onG, html: phone(11), props: s.props, set: { 'Little G': { at: [-0.1, 0.3], face: 'cam', bow: 0.4 } }, update: (t, api) => { open(t, api); gx(t, api); } }
+    ])
+  };
+}
+
+// ---- back at the table ------------------------------------------------------------------------------------------------
+const DOOR = [2.6, -1.05];
+const wring = (side) => (t, api) => { const q = api.person('Davo'), s = side ? 1 : -1, x = 0.07 * s + Math.sin(t * 6) * 0.02, z = 0.28; return { x: q.x + Math.cos(q.h) * x + Math.sin(q.h) * z, y: q.y + 1.12, z: q.z - Math.sin(q.h) * x + Math.cos(q.h) * z, w: 1, left: side }; };
+const DAVO = { at: DOOR, face: 'You', reach: (t, api) => [wring(false)(t, api), wring(true)(t, api)] };
+const capUp = (api) => { if (api.person('Davo')) K.hold('Davo', K.thing('cap', 'cap'), 'right', 'fist'); };
+const ON_DAVO = { from: [-0.1, 1.6, 0.35], look: [1.95, 1.3, -0.95], fov: 46 };
+const HUG = { from: [-0.6, 1.6, -0.7], look: [1.0, 1.25, 0.95], fov: 50 };
+const FLOOR = { from: [0.2, 1.7, 0.1], look: [BOARD.x, 0.25, BOARD.z], to: [0.55, 1.45, 0.4], fov: 52 };
+let lifted = 0;
+const bend = (t, api) => at(api, BOARD.x - 0.05, 0.12 + lifted * 0.62, BOARD.z - 0.34 + 0.6);
+const rooms = (lift) => (t, api) => { lifted = lift(t); room(t, api, lifted); eat(api); capUp(api); };
+const shut = rooms(() => 0), open = rooms(() => 1);
+
+const BACK = {
+  at: KITCHEN,
+  end: () => K.end(),
+  shots: cuts({ You: YOU, Nan: NAN, Brayden: BRAY, 'Little G': { at: [1.35, 0.6], face: 'You' } }, [
+    { seconds: 2.5, cam: ON_YOU, update: shut, lines: [['You', 'Ten years. Over a bong.']] },
+    { seconds: 3, cam: ON_G, set: { 'Little G': { bow: 0.25, path: [[1.35, 0.3]], speed: 0.4 } }, update: shut, lines: [['Little G', 'I know. I counted. I counted every fucking day of it.']] },
+    { seconds: 2.6, cam: ON_DAVO, set: { Davo: { ...DAVO, path: [[1.9, -0.95]], speed: 0.8 }, 'Little G': { bow: 0, face: 'Davo', at: [1.45, 0.75] }, Nan: { face: 'Davo' } }, update: shut },
+    { seconds: 6, cam: ON_DAVO, update: shut, lines: [['Davo', "It was Vince's boat. I didn't know, I swear on my mum. On the recliner. He had three blokes in the cabin and a bag of cement."]] },
+    { seconds: 2.5, cam: ON_YOU, set: { You: { face: 'Davo' }, Nan: { face: 90 } }, update: shut, lines: [['You', "So if I'd got on..."]] },
+    { seconds: 3, cam: ON_DAVO, set: { Davo: { path: [[1.7, -0.75]], speed: 0.4 } }, update: shut, lines: [['Davo', "You'd still be out there, mate. Bottom of the bay."]] },
+    { seconds: 3.4, cam: ON_YOU, set: { You: { face: 'Little G' } }, update: shut, lines: [['You', 'You dobbed me in and you saved my life.', 0.6]] },
+    { seconds: 2.6, cam: ON_G, set: { 'Little G': { at: [1.35, 0.6], face: 'You', bow: 0.2 } }, update: shut, lines: [['Little G', '...So are we good, or...?']] },
+    // up out of the chair, and the hug
+    { seconds: 4, cam: HUG, set: { You: { at: [0.25, 1.05], anim: null, face: 'Little G', path: [[0.95, 0.9]], speed: 0.7, reach: null }, 'Little G': { bow: 0, at: [1.45, 0.82], reach: (t, api) => { const q = api.person('You'); return t > 1.1 ? { x: q.x, y: q.y + 1.32, z: q.z, w: Math.min(1, (t - 1.1) * 2), left: false } : null; } } }, update: (t, api) => { shut(t, api); K.get('fork') && (K.get('fork').visible = false); }, lines: [['You', 'Come here, you idiot.']] },
+    { seconds: 4.5, cam: FLOOR, set: { You: { at: [0.95, 1.1], path: [], face: [BOARD.x, BOARD.z] }, 'Little G': { at: [1.9, 0.85], face: 0, bow: 0.8, reach: bend }, Brayden: { at: [0.62, -0.78] }, Davo: { at: [2.2, -0.3], face: [BOARD.x, BOARD.z] } }, update: rooms((t) => Math.min(1, Math.max(0, (t - 0.8) / 1.8))) },
+    { seconds: 5, cam: FLOOR, update: open, lines: [['Little G', "It's all there. Every dollar. Brayden's been sleeping on top of it for ten years, he's got no idea."]] },
+    { seconds: 2.6, cam: ON_BRAY, set: { Brayden: { face: [BOARD.x, BOARD.z] } }, update: open, lines: [['Brayden', "...I've got no what?"]] },
+    { seconds: 3, cam: { from: [0.1, 1.6, 0.0], look: [1.2, 1.35, 1.1], fov: 44 }, set: { You: { at: [1.05, 1.0], face: 'Davo' } }, update: open, lines: [['You', 'Davo. Get me a meeting with Vince.']] }
+  ])
+};
+
+// outside: where the car pulls up
+const door = () => findDoorstep(PLACES.R7_NAN.x, PLACES.R7_NAN.z);
+const DOORSTEP = { get x() { const d = door(); return d.x + Math.sin((d.turn * Math.PI) / 180) * 2; }, get z() { const d = door(); return d.z + Math.cos((d.turn * Math.PI) / 180) * 2; } };
+
+export const JOBS = [{
+  id: 'R7', act: '2026', name: "Nan's Place", giver: 'Little G', crew: 'Callum', start: { place: 'R7_PR_CAR' }, reward: 1500, chain: true, weather: 'midday',
+  call: ['Little G', "Nan's. Carlton."],
+  begin: { card: ["NAN'S PLACE", 'On the run'], quick: true, car: { id: 'comodo', place: 'R7_PR_CAR', heading: 0 } },
+  steps: [
+    { text: 'Take the wheel (F to get in).', at: { place: 'R7_PR_CAR' }, r: 8, car: true },
+    { text: 'Lose Marsh and the police.', evade: { lose: 200, hold: 7, speed: 27, file: 'police', color: 0x70767e }, retry: { at: 'R7_PR_CAR', car: 'comodo' }, passenger: 'Little G',
+      lines: [[2, 'Marsh', "Reid's out. All cars. And somebody tell me why his getaway driver just indicated."]] },
+    { text: "Drive to Nan's place in Carlton.", at: { place: 'R7_NAN' }, r: 30, car: true, passenger: 'Little G',
+      lines: [[3, 'You', 'Davo got me that boat. Davo told me to turn my phone off.'], [10, 'Little G', "...Yeah. Look, bro, let's just get to Nan's."]] },
+    { text: "Get out and go to Nan's door.", at: DOORSTEP, r: 6, foot: true },
+    { text: "Nan's kitchen.", shots: TABLE, retry: { at: 'R7_NAN' } },
+    { text: 'Ten years earlier.', shots: doorFlash },
+    { text: "Nan's kitchen.", shots: BACK }
+  ]
+}];
