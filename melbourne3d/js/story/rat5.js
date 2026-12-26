@@ -78,7 +78,7 @@ function pub() {
       enter: (api) => api.prop('glass').userData.level(0.9),
       update: slap,
       people: [tess(wipe, { hold: 'cloth' }), brayden, marsh], lines: [['Tess', 'Drink your beer, Brayden.']] },
-    { at: BAR_AT, turn: -90, seconds: 3.4, cam: { from: [-0.35, 1.6, -0.55], look: [0.9, 1.28, 1.0], to: [-0.15, 1.55, -0.35] }, props: bar,
+    { at: BAR_AT, turn: -90, seconds: 3.4, cam: { from: [-0.35, 1.6, -0.55], look: [0.2, 1.28, 0.8], to: [-0.2, 1.57, -0.4] }, props: bar,
       update: (t, api) => { slap(t, api); },
       people: [tess(wipe, { at: [-0.9, -1.05], hold: 'cloth' }), brayden,
         { ...marsh, do: [[0.8, { hold: null, reach: (t, api) => at(api, 0.95, 1.14, 0.55) }]] }],
@@ -144,14 +144,14 @@ const cuffed = (t, api) => { // the cuffs ride on your wrists
 };
 // Marsh walks up from the city side and stands north of you, along the quay: the cameras are on the city side, looking back at
 // the boat and the water (the quay's edge is at x -2.4 from the gangway's foot)
-const COPS = [['cop1', 'ara:cons', [9, -5], [0.1, -4.3]], ['cop2', 'ara:sgt', [10, -3], [2.1, -3.7]]];
+const COPS = [['cop1', 'ara:cons', [9, -5], [-1.4, -3.7]], ['cop2', 'ara:sgt', [10, -3], [0.2, -3.2]]];
 const coppers = (first) => COPS.map(([as, id, from, to]) => ({ who: 'copper', as, id, at: first ? from : undefined, path: first ? [to] : undefined, speed: 3.2, face: 'You' }));
 const CAR = [{ key: 'car', kind: 'policecar', at: [4.6, 0, -8.5], turn: -35 }];
 const CUFFED = [...CAR, { key: 'cuffs', kind: 'cuffs', at: [0, -4, 0] }];
 const me = { who: 'You', at: [0, 0] };
 const you = { ...me, face: 'Marsh', reach: hands(false) };
 const marsh = { who: 'Marsh', face: 'You' };
-const CLOSE = { from: [1.25, 1.66, -0.35], look: [0.12, 1.5, -1.62], to: [1.1, 1.64, -0.5], fov: 42 }; // Marsh, head and shoulders
+const CLOSE = { from: [0.58, 1.68, 0.9], look: [0.15, 1.5, -1.7], to: [0.54, 1.67, 0.75], fov: 40 }; // Marsh, past your shoulder
 const TWO = { from: [4.3, 1.75, -0.5], look: [-1, 1.25, -1], to: [3.8, 1.7, -0.6] };
 const EVIDENCE = `<div style="transform:rotate(-4deg);padding:26px 30px 18px;background:linear-gradient(135deg,rgba(255,255,255,.16),rgba(255,255,255,.05));border:2px solid rgba(255,255,255,.45);border-radius:8px;font-family:Inter,system-ui,sans-serif;text-align:center;color:#fff">
 <div style="background:#d7332f;font:800 12px Inter,sans-serif;letter-spacing:.3em;padding:4px 0;margin-bottom:14px">EVIDENCE</div>

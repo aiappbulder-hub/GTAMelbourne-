@@ -61,7 +61,7 @@ const HAM_SCENE = {
     { seconds: 2.2, cam: { from: [1.7, 1.7, 1.6], look: [-0.9, 1.2, -0.2], to: [1.3, 1.65, 1.5] },
       enter: () => window.__city.controllerManager.placePerson(-989.4, 1600, 594.2, 0), // (the fridge opens for whoever is at it)
       people: [{ who: 'Little G', at: [-0.55, -0.15], face: -100, reach: inFridge }, { who: 'You', at: [0.9, 1.0], face: 'Little G' }] },
-    { seconds: 4.5, cam: { from: [1.6, 1.7, 1.55], look: [-0.5, 1.2, 0], to: [1.3, 1.65, 1.35], close: true }, props: HAM, update: withHam,
+    { seconds: 4.5, cam: { from: [1.9, 1.72, 1.2], look: [-0.4, 1.2, -0.05], to: [1.7, 1.68, 1.15], fov: 46 }, props: HAM, update: withHam,
       people: [{ who: 'Little G', face: 'You', reach: armsFull }, { who: 'You', face: 'Little G' }],
       lines: [['Little G', "Bro, there's a fucking ham in the staff fridge. Do we want a ham?"]] }
   ]
