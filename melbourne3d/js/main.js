@@ -1699,6 +1699,11 @@ async function initApp() {
   const COMPILE_POOL = COMPILE_LOG ? 1 : 16;
   const nextTask = () => (globalThis.scheduler?.yield ? globalThis.scheduler.yield() : new Promise((resolve) => setTimeout(resolve, 0)));
   async function precompileShaders() {
+    if (QUALITY === 'low') { // (before anything is uploaded)
+      const { compactGeometry, LATE_GROUPS } = await import('./compact.js');
+      console.info(`[compact] saved ${compactGeometry(scene, LATE_GROUPS).toFixed(0)} MB more`);
+    }
+    (await import('./building-collision.js')).dropEdgeGrids(); // (the city is built: its outline grids go)
     await showLoadingStage('Preparing reflections and bloom...', 'postFX');
     // An empty frame first: it sets up the post-processing chain, which configures the scene pass's render target
     // (MSAA samples, depth format), so the pipelines compiled below are the very ones the scene pass asks for
