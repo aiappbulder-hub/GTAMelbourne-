@@ -16,17 +16,44 @@ function fill(cast, key, k) {
   a.fillK = k;
   a.root.traverse((o) => {
     if (!o.isMesh || !o.material?.emissive) return;
+    if (/hair|curl|opacity|lash|brow/i.test(`${o.name} ${o.material.name} ${o.parent?.name}`)) return; // (hair cards burn out white: they stay as they are)
     if (!o.userData.unlit) { o.userData.unlit = o.material; o.userData.lit = o.material.clone(); }
     const m = o.userData.lit;
     m.emissiveMap = m.map; m.emissive.copy(m.color).multiplyScalar(k); // (tinted as the material is: black hair stays black) m.needsUpdate = true;
     o.material = k ? m : o.userData.unlit;
   });
 }
+/** Prison greens on an actor's clothes: their body's picture redrawn dark green, skin left as it is (false puts their own back) */
+function greens(cast, key, on) {
+  const a = cast.actor(key);
+  if (!a || !!a.greens === on) return;
+  a.greens = on;
+  a.root.traverse((o) => {
+    if (!o.isMesh) return;
+    if (!on) { if (o.userData.own) { o.material = o.userData.own; delete o.userData.own; delete o.userData.unlit; } return; }
+    const m = o.userData.unlit || o.material, img = m.map?.image;
+    if (!img || !/body|outfit|cloth/i.test(m.name || '')) return;
+    const c = document.createElement('canvas'); c.width = c.height = 512;
+    const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0, 512, 512);
+    const d = g.getImageData(0, 0, 512, 512), q = d.data;
+    for (let i = 0; i < q.length; i += 4) {
+      const r = q[i], gr = q[i + 1], b = q[i + 2];
+      if (r > 70 && r > gr * 1.08 && gr > b * 1.02 && r - b > 25 && r - b < 130) continue; // (skin: hands and neck)
+      const l = 0.3 * r + 0.55 * gr + 0.15 * b;
+      q[i] = 14 + l * 0.14; q[i + 1] = 34 + l * 0.3; q[i + 2] = 20 + l * 0.17;
+    }
+    g.putImageData(d, 0, 0);
+    const t = new THREE.CanvasTexture(c);
+    t.flipY = m.map.flipY; t.colorSpace = m.map.colorSpace; t.wrapS = m.map.wrapS; t.wrapT = m.map.wrapT;
+    const n = m.clone(); n.map = t; n.color?.set(0xffffff);
+    o.userData.own = m; o.material = n; delete o.userData.unlit; a.fillK = 0;
+  });
+}
 /** A round soft glow, for pools of light and steam */
 function soft() {
   const c = document.createElement('canvas'); c.width = c.height = 64;
-  const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 2, 32, 32, 31);
-  r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.55, 'rgba(255,255,255,.45)'); r.addColorStop(1, 'rgba(255,255,255,0)');
+  const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  for (let i = 0; i <= 8; i++) r.addColorStop(i / 8, `rgba(255,255,255,${((1 - i / 8) ** 2).toFixed(3)})`);
   g.fillStyle = r; g.fillRect(0, 0, 64, 64);
   return new THREE.CanvasTexture(c);
 }
@@ -43,7 +70,7 @@ function dress(scene, at) {
     m.position.copy(at(x, z, up)); root.add(m);
   };
   // the floodlight on D Division's wall behind the phone call
-  pool(0xfff0c8, 0.45, 7, 6, -17.8, -20.5, 2.2, Math.PI / 2); pool(0xfff0c8, 0.2, 7, 7, -15.5, -20.5, 0.1, 0, true);
+  pool(0xfff0c8, 0.62, 12, 9, -17.8, -20.5, 2.2, Math.PI / 2); pool(0xfff0c8, 0.26, 10, 10, -15.5, -20.5, 0.1, 0, true);
   block(0xfff6dc, 0.2, 0.18, 0.5, -17.8, -20.5, 3.9, true);
   // the laundry's warm lamps
   for (const x of [15, 20, 25]) {
@@ -239,7 +266,7 @@ const SCENES = {
       m.y = ctx.controllerManager.getGroundHeight(m.x, m.z, 'person');
       act(cast, ME, cast.playerModel, { ...m, speed, reach: mReach }, 'idle');
       act(cast, S, STORY_CAST.Snake, { ...s, fall, reach: sReach }, 'idle');
-      fill(cast, ME, 0.42); fill(cast, S, 0.36);
+      greens(cast, S, true); fill(cast, ME, 0.42); fill(cast, S, 0.36);
       if (ctx.cutting()) talk(ctx, q.lines, ctx.cutting().k, q.lt, (w) => (w === 'Snake' ? 'You' : 'Snake'));
     },
     camera(ctx, q, cut) {
@@ -314,7 +341,7 @@ const SCENES = {
     camera(ctx, q, cut) {
       const W = world;
       let e, l;
-      if (q.phase === 'talk' && !(cut?.k > 0)) { e = W.at(43.75, 11.6, 1.36); l = W.at(44.1, 10.15, 1.04); } // Brayden and his belt
+      if (q.phase === 'talk' && !(cut?.k > 0)) { e = W.at(42.75, 10.85, 1.34); l = W.at(44.1, 10.14, 1.08); } // Brayden and his belt
       else if (q.phase === 'talk') { e = W.at(41.95, 8.75, 1.5); l = W.at(43.55, 9.3, 1.15); } // Little G out of the window
       else if (q.phase === 'in') { e = W.at(39.6, 3.6, 2.4); l = W.at(44.5, 10, 1); }
       else { e = W.at(41.8, 3.4, 2.6); l = W.at(44.5, Math.min(33, q.z), 0.9); }
@@ -342,10 +369,10 @@ function putCar(ctx, z) {
 function crew(ctx, q, z, waiting) {
   const cast = ctx.cast, a = world.at(44.5, z);
   const tug = Math.sin(q.t * 4.2);
-  const bray = { x: a.x - 0.4, y: a.y + 0.45, z: a.z + 0.12, heading: waiting ? -0.35 : 0, hips: true, upright: 0.05 };
+  const bray = { x: a.x - 0.4, y: a.y + 0.45, z: a.z + 0.12, heading: waiting ? -0.75 : 0, hips: true, upright: 0.05 };
   act(cast, B, STORY_CAST.Brayden, { ...bray, reach: waiting ? [ // the belt: from over his shoulder across to the buckle, and again
-    { x: a.x - 0.34 + tug * 0.18, y: a.y + 0.78 - tug * 0.2, z: a.z + 0.42 },
-    { x: a.x - 0.62, y: a.y + 1.02 + tug * 0.08, z: a.z + 0.24, left: true }] : null }, 'sit');
+    { x: a.x - 0.34 + tug * 0.18, y: a.y + 0.66 - tug * 0.14, z: a.z + 0.42 },
+    { x: a.x - 0.62, y: a.y + 0.8 + tug * 0.08, z: a.z + 0.24, left: true }] : null }, 'sit');
   const lg = { x: a.x - 0.6, y: a.y + 0.68, z: a.z - 0.72, heading: -Math.PI / 2, hips: true, upright: 0.35 };
   fill(cast, B, 0.5); fill(cast, G, 0.4);
   giveProp(G, waiting ? 'vape' : null, 'left');
@@ -385,6 +412,7 @@ export function breakout(name, lines = null) {
       on = false;
       scene.stop(ctx, q, next);
       for (const k of [ME, S, B, G, 'r6_walker', 'r6_smoker']) fill(ctx.cast, k, 0);
+      greens(ctx.cast, S, false);
       if (!next) { clean(false); world.lights.root.visible = false; }
     }
   };
