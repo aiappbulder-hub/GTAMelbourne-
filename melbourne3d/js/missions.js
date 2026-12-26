@@ -21,6 +21,7 @@ import { createPhone } from './phone.js';
 import { createLittleGCalls, driveBar } from './little-g-calls.js';
 import { settings } from './settings.js';
 import { FINALE_JOBS, FINALE_PLACES, FINALE_CHOICE_INFO, clueLines, showEndCard } from './finale.js';
+import { RAT, RAT_CAST, RAT_JOBS, RAT_PLACES, RAT_ROUTES } from './story/rat.js';
 import { ARBORY_PLACES } from './arbory-afloat.js';
 import { RAVE_PLACES } from './citylink-rave.js';
 import { CASINO_PLACES } from './casino.js';
@@ -29,6 +30,9 @@ import { CASINO_PLACES } from './casino.js';
 // Promenade, on the river's south bank under Eureka
 Object.assign(CHOICE_INFO, SIDE_CHOICE_INFO, ROO_CHOICE_INFO, FINALE_CHOICE_INFO);
 Object.assign(PLACES, FINALE_PLACES, SIDE_PLACES, ROO_PLACES, ARBORY_PLACES, RAVE_PLACES, CASINO_PLACES, { ARB_DAZZA: { x: -262, z: 450, label: 'Southbank Promenade, under Eureka', territory: 'SOUTHBANK' } });
+
+// the new main story (js/story/rat.js), with ?rat for now
+if (RAT) { Object.assign(PLACES, RAT_PLACES); Object.assign(ROUTES, RAT_ROUTES); Object.assign(STORY_CAST, RAT_CAST); }
 
 // GTA Melbourne's story: "The Ferryman". Tonight, Callum Reid (the player) comes back to Melbourne by boat, twenty-two years
 // after he left the same way with Vince Lombardo's black book (who paid whom: police, a developer, a minister's office).
@@ -669,11 +673,12 @@ const MISSIONS = [
 MISSIONS.push(...HOUSEMATE_JOBS, ...GIRLFRIEND_JOBS, ...ZOO_JOBS);
 // Act III, the main story's end (js/finale.js): after B5, ahead of the side stories
 MISSIONS.splice(MISSIONS.findIndex((m) => m.id === 'B5') + 1, 0, ...FINALE_JOBS);
+if (RAT) MISSIONS.unshift(...RAT_JOBS);
 const C1 = MISSIONS.findIndex((m) => m.id === 'C1'), ACT3 = FINALE_JOBS.length;
 const TOTAL = MISSIONS.filter((m) => !m.retired).length; // (the jobs on offer: the retired ones are last)
 
 
-const SAVE_KEY = 'gta-melbourne3d-save-v2';
+const SAVE_KEY = 'gta-melbourne3d-save-v2' + (RAT ? '-rat' : '');
 const SAVE_KEY_V1 = 'gta-melbourne3d-save-v1';
 const NEW_KEY = 'gta-melbourne3d-new-game'; // set for one reload by newGame()
 
