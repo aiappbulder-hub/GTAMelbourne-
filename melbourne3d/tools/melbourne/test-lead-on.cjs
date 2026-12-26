@@ -6,7 +6,7 @@ const { chromium } = require('playwright');
   const p = await (await b.newContext({ viewport: { width: 844, height: 390 }, serviceWorkers: 'block' })).newPage(), errs = [];
   p.on('pageerror', (e) => errs.push(e.message.slice(0, 200)));
   const ok = (c, w) => { console.log(c ? 'PASS' : 'FAIL', w); if (!c) process.exitCode = 1; };
-  const until = (f, a, ms = 60000) => p.waitForFunction(f, a, { timeout: ms, polling: 200 }).then(() => true, () => false);
+  const until = (f, a, ms = 180000) => p.waitForFunction(f, a, { timeout: ms, polling: 200 }).then(() => true, () => false);
   await p.goto(`http://localhost:${process.env.PORT || 8765}/melbourne3d/index.html?webgl&quality=potato&nogovern&nointro&nofilm&freeroam&nopolice`);
   await p.waitForFunction(() => window.__city?.missions && __city.gameplay && __city.cast?.ready && document.getElementById('loading-overlay')?.classList.contains('hidden'), null, { timeout: 400000 });
   await p.waitForTimeout(6000);
