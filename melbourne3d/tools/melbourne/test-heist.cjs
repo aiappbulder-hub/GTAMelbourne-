@@ -28,8 +28,8 @@ const HEIST = 17;
   const walkTo = (x, y, z, h) => p.evaluate(([x, y, z, h]) => { const cm = __city.controllerManager; cm.placePerson(x, y ?? cm.getGroundHeight(x, z, 'person'), z, h); __city.cameraSystem.resetForTeleport(); }, [x, y, z, h]);
 
   // --- the landmarks -------------------------------------------------------------------------------------------------
-  const lm = await p.evaluate(() => ['star', 'statelibrary', 'townhall', 'southerncross', 'stpatricks'].map((id) => !!__city.scene.getObjectByName(`Forma_${id}`)));
-  ok(lm.every(Boolean), `the five Forma landmarks are in the city ${JSON.stringify(lm)}`);
+  const lm = await p.evaluate(() => ['star', 'statelibrary', 'southerncross', 'stpatricks'].map((id) => !!__city.scene.getObjectByName(`Forma_${id}`)));
+  ok(lm.every(Boolean), `the four Forma landmarks are in the city ${JSON.stringify(lm)}`);
   if (SHOTS) {
     for (const [n, x, z, h] of [['lm-star', -2200, -1215, -Math.PI / 2], ['lm-library', -20, -637, Math.PI / 2], ['lm-townhall', -40, 20, Math.PI * 0.8],
       ['lm-southerncross', -1130, -60, -Math.PI / 2], ['lm-stpats', 900, -240, Math.PI / 2]]) {

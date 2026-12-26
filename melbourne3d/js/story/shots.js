@@ -6,13 +6,15 @@
 // (turned by `turn`), every height from the ground there (or from PLACE's own y, indoors).
 // shot = {
 //   seconds: at least this long (it also waits for its lines),
-//   cam: { from: [x, y, z], look: [x, y, z], to?: [..], lookTo?: [..], fov? }   (moves from -> to over the shot)
+//   cam: { from: [x, y, z], look: [x, y, z], to?: [..], lookTo?: [..], fov?, close? }   (moves from -> to over the shot; close:
+//          head and shoulders on whoever speaks while they do)
 //   people: [{ who: 'Davo' | 'You', id?: model, as?: key (a second unnamed one), at: [x, z], y?, path: [[x, z], ...], speed: m/s,
 //              wait: s before setting off, face: deg | 'Name' | 'cam' | [x, z], anim, hold: 'cup' | ['cup', 'left'],
 //              do: [[t, patch]] (change any of these t seconds in) }]     (someone listed with no `at` carries on from the shot before)
 //   props: [{ key, kind (js/story/props.js), at: [x, y, z], turn: deg }]
 //   lines: [[who, text, t?]]   said one after another (not before t)
 //   bow: rad (in a person, head down)
+//   glow: 0xrrggbb (in a person: lit by a screen or a lamp of that colour)
 //   hips (in a person): sitting with the hips that high; phone: the lines come down a phone; scene.end(api): tidy up
 //   card: ['TITLE', 'small'] (a black card), html: an overlay, update(t, api, dt), enter(api)
 // }
@@ -20,8 +22,34 @@
 import * as THREE from 'three/webgpu';
 import { STORY_CAST } from '../people.js';
 import { makeProp, giveProp, dropProps } from './props.js';
+import { dress } from './uniform.js';
+
+const CSS = `
+body.cutscene .gp-name, body.cutscene .gm-sub, body.cutscene #potato-hint, body.gm-titling #potato-hint, body.gm-titling .gp-name { display: none !important; }
+body.cutscene .gm-cut.shot-line { background: rgba(10,10,14,.86); border: 1px solid rgba(255,255,255,.16); border-radius: 12px; box-sizing: border-box; height: auto; line-height: 1.35; }`;
+// a soft fill on whoever is in a scene: their own colours glow a little (no light added: it costs nothing on Low)
+const FILL = 0.2;
+const lit = new Map(); // tint -> (material -> its lit copy)
+function fill(root, on, tint = 0) {
+  if (!root) return;
+  root.traverse((o) => {
+    if (!o.isMesh || !o.material || Array.isArray(o.material)) return;
+    if (!on) { if (o.userData.unlit) { o.material = o.userData.unlit; o.userData.unlit = null; } return; }
+    if (o.userData.unlit || !o.material.map || !o.material.emissive) return;
+    let by = lit.get(tint);
+    if (!by) lit.set(tint, by = new WeakMap());
+    let m = by.get(o.material);
+    if (!m) { m = o.material.clone(); if (tint) m.emissive.setHex(tint); else m.emissive.setScalar(FILL); m.emissiveMap = o.material.map; m.emissiveIntensity = 1; by.set(o.material, m); }
+    o.userData.unlit = o.material;
+    o.material = m;
+  });
+}
 
 export function createShots({ scene, cast, cameraSystem, controllerManager, voices, resolve, peds = () => null }) {
+  const style = document.createElement('style');
+  style.textContent = CSS;
+  document.head.append(style);
+  const filled = new Set();
   let run = null;
   const el = (cls) => { const e = document.createElement('div'); e.className = cls; document.body.append(e); return e; };
   let elLine = null, elCard = null, elHtml = null;
@@ -53,7 +81,7 @@ export function createShots({ scene, cast, cameraSystem, controllerManager, voic
     const names = new Set();
     for (const s of def.shots) for (const p of s.people || []) if (p.who !== 'You') names.add(p.id || STORY_CAST[p.who]);
     cast.preload([...names]);
-    elLine ||= el('gm-cut');
+    elLine ||= el('gm-cut shot-line');
     elCard ||= el('gm-black');
     elHtml ||= el('gm-shot-overlay');
     elHtml.style.cssText = 'position:fixed;inset:0;z-index:72;pointer-events:none;display:flex;align-items:center;justify-content:center';
@@ -119,6 +147,8 @@ export function createShots({ scene, cast, cameraSystem, controllerManager, voic
     }
     const s = run.def.shots[run.k];
     run.t += dt;
+    const time = s.time || run.def.time;
+    if (time && window.__city?.timeId?.() !== time) window.__city?.selectTime?.(time);
     for (const q of peds() || []) if (q.placed && !q.dead && Math.hypot(q.x - run.origin.x, q.z - run.origin.z) < 14) q.placed = false;
     // the lines, one after another
     const lines = s.lines || [];
@@ -160,6 +190,9 @@ export function createShots({ scene, cast, cameraSystem, controllerManager, voic
       const pose = { x: q.x, y: q.y, z: q.z, heading: q.h, reach: reach ? [].concat(reach) : undefined };
       if (c.hips !== undefined) { pose.hips = true; pose.y = world(0, c.hips, 0).y; } // (sitting: where the hips go)
       if (speed) pose.speed = speed;
+      const actor = cast.actor(keyOf(n));
+      if (actor && /^ara:(sgt|cons)/.test(c.id || STORY_CAST[c.who] || '')) dress(actor);
+      if (actor?.root) { fill(actor.root, true, c.glow); filled.add(actor.root); }
       if (n === 'You') { playerIn = true; cast.setPlayerPose({ ...pose, anim, speed: speed || undefined }); } else cast.setActor(keyOf(n), c.id || STORY_CAST[c.who], pose, anim);
       const hands = { right: null, left: null };
       if (c.hold) for (const [kind, side] of Array.isArray(c.hold[0]) ? c.hold : [Array.isArray(c.hold) ? c.hold : [c.hold, 'right']]) hands[side || 'right'] = kind;
@@ -176,6 +209,29 @@ export function createShots({ scene, cast, cameraSystem, controllerManager, voic
   }
 
   const _a = new THREE.Vector3(), _b = new THREE.Vector3();
+  // cam.close: while a line is said, head and shoulders on the speaker, seen past the shoulder of whoever they talk to (who stays
+  // at the edge of the picture); the side with nobody in the way. false (the shot's own camera) when nobody in the shot speaks
+  function closeUp(s) {
+    const sp = run.line?.who, q = sp && run.people.find((p) => p.n === sp)?.q;
+    if (!q) return false;
+    const toName = s.to?.[sp] || (sp !== 'You' && run.people.some((p) => p.n === 'You') ? 'You' : run.people.find((p) => p.n !== sp)?.n);
+    const other = run.people.find((p) => p.n === toName)?.q;
+    const head = (n, p) => p.y + (p.cfg.hips !== undefined ? 0.68 : 1.56);
+    const fx = other ? other.x - q.x : Math.sin(q.h), fz = other ? other.z - q.z : Math.cos(q.h), d = Math.hypot(fx, fz) || 1, f = { x: fx / d, z: fz / d };
+    const reach = other ? Math.min(2.6, Math.max(1.5, d + 0.55)) : 1.5;
+    let best = null, bs = -1e9;
+    for (const side of [1, -1]) for (const off of [0.5, 0.75]) {
+      const a = Math.atan2(f.x, f.z) + side * off, x = q.x + Math.sin(a) * reach, z = q.z + Math.cos(a) * reach;
+      let free = 0.6;
+      for (const p of run.people) { if (p.q === q) continue; const ux = x - q.x, uz = z - q.z, k = Math.max(0, Math.min(1, ((p.q.x - q.x) * ux + (p.q.z - q.z) * uz) / (ux * ux + uz * uz))); free = Math.min(free, Math.hypot(p.q.x - q.x - ux * k, p.q.z - q.z - uz * k)); }
+      const v = free - off * 0.1 + (side === (s.cam.side || 1) ? 0.05 : 0);
+      if (v > bs) { bs = v; best = { x, z }; }
+    }
+    _a.set(best.x, head(sp, q) + 0.1, best.z);
+    _b.set(q.x, head(sp, q) - 0.17, q.z);
+    if (other) _b.lerp(new THREE.Vector3(other.x, _b.y, other.z), 0.12);
+    return true;
+  }
   function camera() {
     if (!run) return false;
     controllerManager.resetInput();
@@ -185,9 +241,11 @@ export function createShots({ scene, cast, cameraSystem, controllerManager, voic
     const k = Math.min(1, run.t / (s.seconds || 2)), e = k * k * (3 - 2 * k), cam = cameraSystem.camera;
     _a.copy(world(...c.from)); if (c.to) _a.lerp(world(...c.to), e);
     _b.copy(world(...c.look)); if (c.lookTo) _b.lerp(world(...c.lookTo), e);
+    const near = c.close && closeUp(s);
     cameraSystem.currentPos.copy(_a); cameraSystem.currentLookAt.copy(_b);
     cam.position.copy(_a); cam.lookAt(_b);
-    if (cam.fov !== (c.fov || run.fov)) { cam.fov = c.fov || run.fov; cam.updateProjectionMatrix(); }
+    const fov = near ? 40 : c.fov || run.fov;
+    if (cam.fov !== fov) { cam.fov = fov; cam.updateProjectionMatrix(); }
     cam.updateMatrixWorld();
     // heads bowed (`bow`: rad, in a person): after the clips have posed them
     for (const { n, q } of run.people) {
@@ -215,6 +273,8 @@ export function createShots({ scene, cast, cameraSystem, controllerManager, voic
     for (const o of props.values()) o.removeFromParent();
     props.clear();
     dropProps();
+    for (const root of filled) fill(root, false);
+    filled.clear();
     cast.setPlayerPose(null);
     cast.setConversation(null);
     elLine.hidden = true; elHtml.innerHTML = '';

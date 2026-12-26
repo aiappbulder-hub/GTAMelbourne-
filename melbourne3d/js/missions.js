@@ -3,7 +3,7 @@ import { getLocationLabel, ROADS, ALL_AVENUES, ALL_STREETS } from './city-config
 import { circuitPoint } from './race-track.js';
 import { blockAt } from './city-config.js';
 import { createStaging } from './staging.js';
-import { STORY_CAST } from './people.js';
+import { STORY_CAST, NEW_CAST } from './people.js';
 import { PLACES } from './story/places.js';
 import { createPursuer } from './pursuit.js';
 import { createLeader } from './story/leader.js';
@@ -35,6 +35,7 @@ Object.assign(PLACES, FINALE_PLACES, SIDE_PLACES, ROO_PLACES, ARBORY_PLACES, RAV
 
 // the new main story (js/story/rat.js), with ?rat for now
 if (RAT) { Object.assign(PLACES, RAT_PLACES); Object.assign(ROUTES, RAT_ROUTES); Object.assign(STORY_CAST, RAT_CAST); }
+if (RAT || (typeof location !== 'undefined' && new URLSearchParams(location.search).has('newcast'))) Object.assign(STORY_CAST, NEW_CAST);
 
 // GTA Melbourne's story: "The Ferryman". Tonight, Callum Reid (the player) comes back to Melbourne by boat, twenty-two years
 // after he left the same way with Vince Lombardo's black book (who paid whom: police, a developer, a minister's office).
@@ -1269,8 +1270,12 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     const i = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code);
     if (i >= 0 && i < choiceOpen.def.options.length) { e.preventDefault(); e.stopPropagation(); choiceOpen.pick(i); }
   }, true);
+  // a step's `run` (js/story/breakout.js): what it may use
+  const runCtx = () => ({ scene, controllerManager, cameraSystem, cast, voices, gameplay, sub, cutting: () => cut,
+    cut: (lines, done) => showCut(lines, done, { own: true }) });
   // everything a job set out in the world, put away (on a pass, a fail or a restart)
   function cleanup() {
+    mission?.def.steps[mission.si]?.run?.stop();
     casino?.setAlarm(false);
     shots?.stop();
     ally.stop();
@@ -1428,6 +1433,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     }
     elBig.style.opacity = '1';
     bigT = secs;
+    if (RAT) document.body.classList.add('gm-titling');
   }
   function sub(text, secs = 4) {
     text = String(text).replace(/^([\w ]+): "(.*)"$/, '$1: $2'); // (no quote marks round a said line)
@@ -1453,7 +1459,8 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     cut = { lines, k: 0, done, giver: null, scene: !opts && !!mission?.def?.scene, step: !!opts, who: opts?.who ?? mission?.def?.giver, spots: {} };
     cut.film = cut.scene && mission.def.scene === 'westgate';
     const def = mission?.def;
-    if (opts?.frame && cast) { // (a set shot: the player stands on the west of them, the camera north of both, looking south)
+    if (opts?.own) { cut.own = true; } // (the step's own `run` places the people and films it)
+    else if (opts?.frame && cast) { // (a set shot: the player stands on the west of them, the camera north of both, looking south)
       const q = spotOf(opts.at), gy = (x, z) => controllerManager.getGroundHeight(x, z, 'person');
       cut.giver = { x: q.x, y: gy(q.x, q.z), z: q.z };
       cut.frame = true;
@@ -1519,6 +1526,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
   // The camera for the line being spoken (called after the follow camera each frame; see main.js)
   const _eye = new THREE.Vector3(), _look = new THREE.Vector3();
   function applyCamera(dt) {
+    { const run = mission?.def.steps[mission.si]?.run; if (run && !mission.blackout && run.camera(cut)) { if (cut) controllerManager.resetInput(); return true; } }
     if (shots?.active) return shots.camera(dt);
     if (cut && cut.scene && cut.film && cameraSystem) { // (Little G's drive)
       controllerManager.resetInput();
@@ -1767,8 +1775,10 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
   function nextStep(arrived = false) {
     const m = mission;
     if (arrived === true) m.si--;
+    const prev = m.def.steps[m.si]?.run;
     m.si++;
     while (m.si < m.def.steps.length && !flagsMatch(m.def.steps[m.si].when)) m.si++; // a branch not taken
+    prev?.stop(!!m.def.steps[m.si]?.run);
     if (m.si >= m.def.steps.length) return pass();
     const s = m.def.steps[m.si];
     if (s.jump && arrived !== true) { elObjective.textContent = ''; goalMarker.visible = false; return goTo(m, s.jump, s.jump.card, () => nextStep(true)); }
@@ -1865,6 +1875,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     }
     // a conversation part-way through the job: played like the opening cut scene, then on to the next step
     if (s.talk) showCut(s.talk.lines, () => { if (mission === m) nextStep(); }, s.talk);
+    if (s.run) s.run.start(runCtx());
     if (s.shots) { gameplay?.leaveCarNow?.(); shots?.play(s.shots, () => { if (mission === m) nextStep(); }); }
     if (s.passenger) gameplay?.setPassenger?.(STORY_CAST[s.passenger], s.ride2 || m.def.begin?.car?.id);
   }
@@ -2075,7 +2086,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     const scene3 = mission?.def.act === 'Act III' && (cut || held); // (nobody wanders through the last three jobs' scenes)
     if (scene3?.giver) for (const q of traffic?.peds || []) if (q.placed && !q.dead && Math.hypot(q.x - scene3.giver.x, q.z - scene3.giver.z) < 9) q.placed = false;
     if (cut && cut.auto > 0) { cut.auto -= dt; if (cut.auto <= 0) advanceCut(); }
-    if (bigT > 0) { bigT -= dt; if (bigT <= 0) elBig.style.opacity = '0'; }
+    if (bigT > 0) { bigT -= dt; if (bigT <= 0) { elBig.style.opacity = '0'; document.body.classList.remove('gm-titling'); } }
     if (subT > 0) { subT -= dt; if (subT <= 0) elSub.textContent = ''; }
     { // a short screen (a phone on its side): the spoken line goes under the job's box, not over it
       const box = innerHeight <= 520 && elSub.textContent && elObjective.textContent ? elObjective.getBoundingClientRect() : null;
@@ -2090,7 +2101,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     // the job's giver (Vince or Kaz) waits at the next job's marker and talks through its cut scene
     if (cast) {
       const def = mission ? mission.def : onStory() ? MISSIONS[cur()] : null;
-      const inScene = !!(def && def.scene && def.scene !== 'westgate'), filming = !!cut?.film;
+      const inScene = !!(def && def.scene && def.scene !== 'westgate'), filming = !!cut?.film || !!cut?.own;
       if (def && !mission) preloadCast(def, cur());
       if (stkilda) {
         // the café: Kaz and Mick at their table before the job (and when you bring the watches back), all three in it
@@ -2200,6 +2211,8 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
       return;
     }
     if (mission.blackout) return;
+    { const run = mission.si >= 0 ? mission.def.steps[mission.si]?.run : null;
+      if (run) { if (!cut) showActors([]); if (run.update(dt)) nextStep(); return; } }
     controllerManager.missionBoost = isPlainDrive() ? 1.3 : 1;
     if (shots?.active) { showActors([]); return shots.update(dt); }
     if (cut || mission.si < 0) { if (!cut || cut.step) showActors([]); return; }
@@ -2574,9 +2587,13 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     /** A job is under way */
     get onJob() { return !!mission; },
     /** The name of the job under way (or null) */
+    /** ?rat: a job's title is on the screen (pop-up notes wait for it) */
+    get titling() { return RAT && (bigT > 0 || !!mission?.blackout); },
+    /** A passing note (the car's name): held back, with ?rat, while a title shows */
+    note(text, secs) { if (RAT && (bigT > 0 || mission?.blackout)) return later(Math.max(0.3, bigT + 0.8), () => api.note(text, secs)); sub(text, secs); },
     get jobName() { return mission ? mission.def.name : null; },
     /** No shooting, aiming, talking to people or getting into cars: a cut scene, a choice or a black card is up */
-    get busy() { return !!cut || !!choiceOpen || cardUp || !!(mission && mission.blackout); },
+    get busy() { return !!cut || !!choiceOpen || cardUp || !!(mission && (mission.blackout || mission.def.steps[mission.si]?.run)); },
     /** Start a job now, wherever the player is (the Jobs list) */
     startNow(i) {
       if (mission) fail('You walked off the job.', false);
