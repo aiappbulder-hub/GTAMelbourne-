@@ -6,9 +6,9 @@ This replaces the plot in SYNOPSIS.md and EMPIRE_DESIGN.md wherever they disagre
 
 ## The plot in one go
 2016: Callum does jobs for Vince, the old king of Lygon Street, with his mate Davo. He gets ambitious and robs a casino, not knowing Vince owns
-it. Brayden brags about it in a pub. Vince puts a hit on Callum. Davo, in good faith, borrows a yacht for him to lie low on. It is
-Vince's yacht. Nan washes dishes at Vince's restaurant, hears the plan and tells Little G. Callum's phone is off, so Little G rings the only person
-who can stop him getting on: Marsh, the cop on the casino job. Callum is arrested on the gangway, alive. Ten years.
+it. Vince sees Callum on his own security cameras and puts a hit on him. Brayden brags in Tess's pub, and Marsh, on the next stool, overhears that they're flush and leaving tonight, but not which boat. Davo, in good faith, borrows a yacht for him to lie low on. It is
+Vince's yacht. Nan washes dishes at Vince's restaurant, hears the plan and tells Little G. Callum's phone is off, so Little G rings the only
+cop he knows: Marsh, who once did him on a drug charge in a laneway and gave him his card. He tells Marsh the berth. Callum is arrested on the gangway, alive. Ten years.
 2026: Snake has been paid to finish it inside. Little G and Brayden break Callum out. Callum thinks Davo set him up. At Nan's, Little G owns up, and
 Callum's share is under her floor, every dollar. Vince offers peace for the money; it's a trap and it blows up on Vince. Callum is the new king.
 
@@ -18,8 +18,8 @@ Callum's share is under her floor, every dollar. Vince offers peace for the mone
 | Callum | You. Deep, calm, dry. Never dobs anyone in |
 | Davo | Best mate. Worrier. Worked for Vince first. Looks guilty, isn't |
 | Little G | Vapes, yells, loves his nan. Made the call that put you away, to keep you alive |
-| Brayden | Useless, cheerful, can't shut up. His big mouth starts it; he comes good twice |
-| Marsh | A sergeant, then an inspector. A bloke in his fifties. Straight, tired, very dry. Got an anonymous tip and never knew why |
+| Brayden | Useless, cheerful, can't shut up. His big mouth puts Marsh on to them; he comes good twice |
+| Marsh | A sergeant, then an inspector. A bloke in his fifties. Straight, tired, very dry. Did Little G on a drug charge in Hosier Lane; got his call about the boat, never knew why, and kept his name out of it |
 | Vince | The old king. Polite. Owns the restaurant, the casino and the yacht |
 | Tess | Vince's niece. Runs the bar at his pub on Smith St. Ends up with Callum. Quick, dry, misses nothing. Voice 1, as recorded. Not a tram driver |
 | Snake | Vince's hit man. Few words. Works for whoever is winning |
@@ -30,9 +30,11 @@ Callum's share is under her floor, every dollar. Vince offers peace for the mone
 - Why didn't he say so for ten years? Prison calls are recorded, and Vince would have come for Nan.
 - Why break out now? Nan heard Vince pay Snake.
 - Why did nobody else get done? Callum never said a word.
-- How did Vince know who did it? Tess is his niece, runs his pub, and passed on what Brayden said. She thought he'd want his money back, not a body.
+- How did Vince know who did it? His own security cameras. Tess never told him a thing.
+- Why Marsh? He had done Little G for weed in Hosier Lane, so Little G had his card, and he was already on the casino job.
+- Why did Marsh need Little G if he heard Brayden? Brayden only said they were rich and leaving. No boat, no berth, no proof.
 - Why did the cops never find the money? Little G had it. It never left Nan's.
-- Did Marsh know? No. A young bloke rang, crying, and gave a berth number.
+- Did Marsh know who rang? Yes, he knew the voice. He never put it in the file, and never told Callum. Only the why was a mystery to him.
 
 ## 1. First Job (2016, Lygon Street) - about 2 min
 Card: MELBOURNE, 2016. Davo meets you at Argyle Square and takes you to Vince.
@@ -79,18 +81,24 @@ B5's heist, with Davo, Little G and Brayden in the ear in place of Ruby. The fou
 - Brayden: Yep. Not a word. Who would I even tell?
 
 ## 5. The Yacht (a pub, then Docklands) - about 2 min
-Short scene: Tess's pub. Brayden on a stool, Tess polishing one glass for far too long.
-- Brayden: So hypothetically, right, if a bloke robbed a casino...
-- Tess: Which casino?
-- Brayden: ...The one on the river. Hypothetically it was heaps easy.
-- Tess (picks up the phone): Uncle Vince. It's Tess. You're going to want to sit down.
+Three quick shots, no controls:
+1. Vince alone with the casino's security screens. He stops the tape on Callum's face.
+- Vince: The one who doesn't repeat.
+2. Tess's pub. Brayden on a stool, flush, buying for strangers. The bloke on the next stool, reading the form guide, is Marsh, off duty.
+- Brayden: I'm not saying we're rich. I'm just saying after tonight nobody's ever going to see us again.
+- Tess: Drink your beer, Brayden.
+- Marsh (to himself, folding the paper): Huh.
+3. A laneway, night. Little G on his phone, a creased police card in his other hand.
+- Nan (off, on the phone): It's Vince's boat, love. He's not coming back off it.
+- Little G: Pick up, Callum. Pick up, pick up, pick the fuck up! ...Yeah. Hello. Sergeant Marsh? It's Little G. Hosier Lane, yeah, with the bong. Shut up a sec, I need you to arrest someone.
+(Hold shot 3 back: here we only see him ring, with no sound. The words play in the flashback at Nan's, mission 7.)
 Then Davo rings.
 - Davo (call): Vince knows, mate. It was his casino. I've got you a boat, friend of a friend, leaves tonight. Turn your phone off so they can't track you.
 Play: drive to Docklands before it sails, walk along the dock to the yacht. A man waits aboard with his hand in his jacket. On the gangway:
 - Marsh: Callum Reid! Hands where I can see them. Not the water. I've got new shoes.
 - Marsh: Who was with you?
 - Callum: Nobody.
-- Marsh: Somebody rang me, you know. He was crying.
+- Marsh: Your mate at the pub's got a big mouth. But he didn't know the berth. Somebody else did.
 Card: TEN YEARS. A phone lights up in an evidence bag: 11 missed calls, LITTLE G.
 
 ## 6. Breakout (2026, Pentridge Prison: bluestone walls, the castle gatehouse and towers, D Division; in the game it never closed) - about 3 min
@@ -113,6 +121,9 @@ At Nan's kitchen table:
 - Nan: Sit. You're thin. Ten years I've waited to tell you this, so eat while I do.
 - Nan: I do the dishes at Vince's. That boat was his. You weren't getting off it.
 - Little G: I rang you, bro. Eleven times. Your phone was off. So I rang Marsh.
+(Flash back to the laneway, now with the sound.)
+- Callum: Why Marsh?
+- Little G: He did me for weed in Hosier Lane! He's the only cop I fucking know!
 - Callum: You put me in there.
 - Little G: You'd be at the bottom of the fucking bay! I'd do it again! I'd fucking hate it, but I'd do it again!
 - Callum: Ten years, G.
@@ -141,9 +152,8 @@ The bag is full of newspaper. Drive it to Vince's restaurant with Davo; Little G
 - Callum: Read the obituaries.
 Vince runs for his black car with the bag. It goes up with him in it. The restaurant windows go. Vince's last men open fire: a short shoot-out.
 Tess, who Vince had called in to pour the drinks, takes a handgun out of her apron and fights beside Callum. She only shoots Vince's men, never Vince.
-- Tess: I made a phone call ten years ago. That's me square.
-- Callum: You told Vince.
-- Tess: I told him about a robbery. Nobody told me about a boat. He looked me in the eye at Christmas, ten years running.
+- Callum: He's your uncle.
+- Tess: He told me he had nothing to do with it. Looked me in the eye at Christmas, ten years running.
 - Callum: I can afford the stool now.
 - Tess: ...I knock off at ten.
 Snake walks out of the smoke and drops the detonator.
