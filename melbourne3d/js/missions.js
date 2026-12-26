@@ -22,6 +22,7 @@ import { createLittleGCalls, driveBar } from './little-g-calls.js';
 import { settings } from './settings.js';
 import { FINALE_JOBS, FINALE_PLACES, FINALE_CHOICE_INFO, clueLines, showEndCard } from './finale.js';
 import { RAT, RAT_CAST, RAT_JOBS, RAT_PLACES, RAT_ROUTES } from './story/rat.js';
+import { createShots } from './story/shots.js';
 import { ARBORY_PLACES } from './arbory-afloat.js';
 import { RAVE_PLACES } from './citylink-rave.js';
 import { CASINO_PLACES } from './casino.js';
@@ -673,7 +674,7 @@ const MISSIONS = [
 MISSIONS.push(...HOUSEMATE_JOBS, ...GIRLFRIEND_JOBS, ...ZOO_JOBS);
 // Act III, the main story's end (js/finale.js): after B5, ahead of the side stories
 MISSIONS.splice(MISSIONS.findIndex((m) => m.id === 'B5') + 1, 0, ...FINALE_JOBS);
-if (RAT) MISSIONS.unshift(...RAT_JOBS);
+if (RAT) MISSIONS.unshift(...RAT_JOBS.map((j) => (j.build ? j.build(MISSIONS) : j))); // (build: a part made from one of the old jobs' data)
 const C1 = MISSIONS.findIndex((m) => m.id === 'C1'), ACT3 = FINALE_JOBS.length;
 const TOTAL = MISSIONS.filter((m) => !m.retired).length; // (the jobs on offer: the retired ones are last)
 
@@ -807,7 +808,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
   elSkip.type = 'button';
   elSkip.className = 'gm-skip';
   elSkip.textContent = 'Skip \u25B8\u25B8';
-  elSkip.addEventListener('click', (e) => { e.stopPropagation(); advanceCut(true); });
+  elSkip.addEventListener('click', (e) => { e.stopPropagation(); advanceCut(true); shots?.skip(); });
   document.body.append(elSkip);
   // Skip mission (GTA-style): on the job's HUD, and after two fails. Two taps (the second confirms). See skipJob().
   const elSkipJob = document.createElement('button');
@@ -1270,6 +1271,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
   // everything a job set out in the world, put away (on a pass, a fail or a restart)
   function cleanup() {
     casino?.setAlarm(false);
+    shots?.stop();
     if (skyWas !== null) { window.__city?.weather?.set(skyWas, { persist: false }); skyWas = null; }
     if (cut) { // a conversation still playing (the job was left from the Jobs list)
       cut = null;
@@ -1295,6 +1297,8 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
 
   // the player's game (js/gameplay.js) and the traffic (people, cars), attached once they exist
   let gameplay = null, traffic = null;
+  // filmed scenes from data (a step's `shots`: js/story/shots.js)
+  const shots = cast ? createShots({ scene, cast, cameraSystem, controllerManager, voices, resolve: (at) => resolve(at), peds: () => traffic?.peds }) : null;
   const counters = { talk: 0, rob: 0 };
   const placeMarker = (m, p, r) => {
     // on whatever is underfoot there: the footpath, a park's lawn, a bridge, St Kilda Pier, Arbory Afloat's deck (p.y: a place
@@ -1512,6 +1516,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
   // The camera for the line being spoken (called after the follow camera each frame; see main.js)
   const _eye = new THREE.Vector3(), _look = new THREE.Vector3();
   function applyCamera(dt) {
+    if (shots?.active) return shots.camera(dt);
     if (cut && cut.scene && cut.film && cameraSystem) { // (Little G's drive)
       controllerManager.resetInput();
       const [who, text] = cut.lines[cut.k];
@@ -1857,6 +1862,8 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     }
     // a conversation part-way through the job: played like the opening cut scene, then on to the next step
     if (s.talk) showCut(s.talk.lines, () => { if (mission === m) nextStep(); }, s.talk);
+    if (s.shots) { gameplay?.leaveCarNow?.(); shots?.play(s.shots, () => { if (mission === m) nextStep(); }); }
+    if (s.passenger) gameplay?.setPassenger?.(STORY_CAST[s.passenger], s.ride2 || m.def.begin?.car?.id);
   }
   // a black card between chapters (2004, 2026) with the Ferryman's voice over it; no job starts under it
   const phone = createPhone({ audio: () => window.__city?.audio, controllerManager, cast, voices });
@@ -2191,6 +2198,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     }
     if (mission.blackout) return;
     controllerManager.missionBoost = isPlainDrive() ? 1.3 : 1;
+    if (shots?.active) { showActors([]); return shots.update(dt); }
     if (cut || mission.si < 0) { if (!cut || cut.step) showActors([]); return; }
     const m = mission, s = m.def.steps[m.si];
     m.stepT += dt;

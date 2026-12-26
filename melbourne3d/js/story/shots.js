@@ -1,0 +1,218 @@
+// js/story/shots.js: a short filmed scene from data: the camera is placed, people walk between marks and do things, lines are
+// said, with no controls. A mission step switches it on with `shots: scene`, and the next step follows when the last shot ends.
+//
+// scene = { at: PLACE, turn: deg, time: 'night', shots: [shot, ...] }        (shot.at, shot.turn override; `scene` may be a function)
+// PLACE: anything a step's `at` takes ({ place: 'ID' }, { cross: [..] }, { x, z, y? }). Every [x, z] below is in metres from it
+// (turned by `turn`), every height from the ground there (or from PLACE's own y, indoors).
+// shot = {
+//   seconds: at least this long (it also waits for its lines),
+//   cam: { from: [x, y, z], look: [x, y, z], to?: [..], lookTo?: [..], fov? }   (moves from -> to over the shot)
+//   people: [{ who: 'Davo' | 'You', id?: model, as?: key (a second unnamed one), at: [x, z], y?, path: [[x, z], ...], speed: m/s,
+//              wait: s before setting off, face: deg | 'Name' | 'cam' | [x, z], anim, hold: 'cup' | ['cup', 'left'],
+//              do: [[t, patch]] (change any of these t seconds in) }]     (someone listed with no `at` carries on from the shot before)
+//   props: [{ key, kind (js/story/props.js), at: [x, y, z], turn: deg }]
+//   lines: [[who, text, t?]]   said one after another (not before t)
+//   card: ['TITLE', 'small'] (a black card), html: an overlay, update(t, api, dt), enter(api)
+// }
+// api: world(x, y, z) -> Vector3, pos(who) -> Vector3, hand(who, left) -> Vector3, key(who), prop(key), cast, person(who) -> its state
+import * as THREE from 'three/webgpu';
+import { STORY_CAST } from '../people.js';
+import { makeProp, giveProp, dropProps } from './props.js';
+
+export function createShots({ scene, cast, cameraSystem, controllerManager, voices, resolve, peds = () => null }) {
+  let run = null;
+  const el = (cls) => { const e = document.createElement('div'); e.className = cls; document.body.append(e); return e; };
+  let elLine = null, elCard = null, elHtml = null;
+  const state = new Map(); // who/as -> { x, z, y, h, patch, t }
+  const props = new Map();
+  const keyOf = (n) => (n === 'You' ? 'player' : `cut_${n}`);
+  const R = (deg) => (deg * Math.PI) / 180;
+
+  function world(x, y, z) {
+    const c = Math.cos(run.turn), s = Math.sin(run.turn), o = run.origin;
+    const wx = o.x + x * c + z * s, wz = o.z - x * s + z * c;
+    return new THREE.Vector3(wx, (o.y ?? controllerManager.getGroundHeight(o.x, o.z, 'person')) + y, wz);
+  }
+  const groundAt = (x, z) => (run.origin.y ?? controllerManager.getGroundHeight(x, z, 'person'));
+
+  const api = {
+    cast,
+    world,
+    key: keyOf,
+    pos(n) { const q = state.get(n); return q ? new THREE.Vector3(q.x, q.y, q.z) : world(0, 0, 0); },
+    hand(n, left = false) { const v = new THREE.Vector3(); return cast.handPos(keyOf(n), left, v) ? v : api.pos(n).add(new THREE.Vector3(0, 1, 0)); },
+    prop: (k) => props.get(k) || null,
+    person: (n) => state.get(n)
+  };
+
+  function play(data, done) {
+    stop();
+    const def = typeof data === 'function' ? data() : data;
+    const names = new Set();
+    for (const s of def.shots) for (const p of s.people || []) if (p.who !== 'You') names.add(p.id || STORY_CAST[p.who]);
+    cast.preload([...names]);
+    elLine ||= el('gm-cut');
+    elCard ||= el('gm-black');
+    elHtml ||= el('gm-shot-overlay');
+    elHtml.style.cssText = 'position:fixed;inset:0;z-index:62;pointer-events:none;display:flex;align-items:center;justify-content:center';
+    elLine.hidden = true;
+    elCard.innerHTML = '<b></b>';
+    elCard.classList.add('on'); // black until everyone has arrived
+    document.body.classList.add('cinematic', 'cutscene');
+    voices?.stopStory?.();
+    run = { def, done, k: -1, t: 0, wait: 0, names: [...names], fov: cameraSystem.camera.fov, origin: resolve(def.at || { x: 0, z: 0 }), turn: R(def.turn || 0) };
+    if (def.time) { run.timeWas = true; window.__city?.selectTime?.(def.time); }
+    voices?.preload?.(def.shots.flatMap((s) => (s.lines || []).map((l) => l[1])).slice(0, 4));
+  }
+
+  function enter(k) {
+    const s = run.def.shots[k];
+    run.k = k; run.t = 0; run.said = 0; run.endedAt = -1; run.line = null; run.busy = false; run.gap = 0;
+    run.origin = resolve(s.at || run.def.at || { x: 0, z: 0 });
+    run.turn = R(s.turn ?? run.def.turn ?? 0);
+    elLine.hidden = true;
+    elHtml.innerHTML = s.html || '';
+    elCard.innerHTML = '';
+    if (s.card) { const b = document.createElement('b'), m = document.createElement('small'); b.textContent = s.card[0]; m.textContent = s.card[1] || ''; elCard.append(b, m); }
+    elCard.classList.toggle('on', !!s.card);
+    run.people = (s.people || []).map((p) => {
+      const n = p.as || p.who;
+      let q = state.get(n);
+      if (!q || p.at) {
+        const at = world(p.at?.[0] || 0, 0, p.at?.[1] || 0);
+        state.set(n, q = { x: at.x, z: at.z, h: null });
+        q.y = p.y !== undefined ? world(0, p.y, 0).y : groundAt(at.x, at.z);
+      }
+      q.cfg = { ...p }; q.path = [...(p.path || [])]; q.t = 0; q.done = 0;
+      return { n, q };
+    });
+    // whoever isn't in this shot is put away, with whatever they held
+    const here = new Set(run.people.map((p) => p.n));
+    for (const n of state.keys()) if (!here.has(n)) { if (n !== 'You') cast.setActor(keyOf(n), null, null); state.delete(n); }
+    const want = new Set();
+    for (const p of s.props || []) {
+      want.add(p.key);
+      let o = props.get(p.key);
+      if (!o) { props.set(p.key, o = makeProp(p.kind)); scene.add(o); }
+      o.position.copy(world(p.at[0], p.at[1], p.at[2]));
+      o.rotation.set(0, run.turn + R(p.turn || 0), 0);
+    }
+    for (const [key, o] of props) if (!want.has(key)) { o.removeFromParent(); props.delete(key); }
+    s.enter?.(api);
+  }
+
+  function heading(q, face) {
+    if (typeof face === 'number') return run.turn + R(face);
+    const cam = cameraSystem.camera.position;
+    const to = face === 'cam' ? cam : Array.isArray(face) ? world(face[0], 0, face[1]) : state.get(face) || cam;
+    return Math.atan2(to.x - q.x, to.z - q.z);
+  }
+
+  function update(dt) {
+    if (!run) return;
+    if (run.k < 0) { // waiting for the people (12 s at most)
+      run.wait += dt;
+      if (run.wait < 12 && run.names.some((id) => !cast.isLoaded(id))) return;
+      enter(0);
+    }
+    const s = run.def.shots[run.k];
+    run.t += dt;
+    for (const q of peds() || []) if (q.placed && !q.dead && Math.hypot(q.x - run.origin.x, q.z - run.origin.z) < 14) q.placed = false;
+    // the lines, one after another
+    const lines = s.lines || [];
+    if (run.line && !run.busy) { run.gap += dt; }
+    if (run.line && run.busy) { run.lineT += dt; if (run.lineT > run.dur * 1.5 + 1.5) run.busy = false; }
+    if (run.said < lines.length && !run.busy && (!run.line || run.gap > 0.3) && run.t >= (lines[run.said][2] ?? 0.3)) {
+      const [who, text] = lines[run.said++];
+      const line = run.line = { who, text, k: run.said };
+      run.busy = true; run.gap = 0; run.lineT = 0;
+      const said = voices?.sayText(text, { subtitle: false, who, onEnd: () => { if (run?.line === line) run.busy = false; } });
+      run.dur = said ? said.duration * (said.speech ? 1.3 : 1) : 0.8 + text.length / 14;
+      if (!said) run.busy = false, run.gap = -run.dur;
+      elLine.innerHTML = '';
+      const b = document.createElement('b'), t = document.createElement('span');
+      b.textContent = who; t.textContent = text;
+      elLine.append(b, t);
+      elLine.hidden = false;
+    }
+    if (run.line && !run.busy && run.gap > 1.2 && run.said >= lines.length) elLine.hidden = true;
+    // the people
+    let playerIn = false;
+    for (const { n, q } of run.people) {
+      q.t += dt;
+      const c = q.cfg;
+      while (c.do && q.done < c.do.length && q.t >= c.do[q.done][0]) { const patch = c.do[q.done++][1]; Object.assign(c, patch); if (patch.path) q.path = [...patch.path]; }
+      let speed = 0, h = null;
+      if (q.path.length && q.t >= (c.wait || 0)) {
+        const to = world(q.path[0][0], 0, q.path[0][1]), dx = to.x - q.x, dz = to.z - q.z, d = Math.hypot(dx, dz), v = c.speed || 1.3, step = v * dt;
+        if (d <= step) { q.x = to.x; q.z = to.z; q.path.shift(); if (!q.path.length && c.loop) q.path = [...c.loop]; } else { q.x += (dx / d) * step; q.z += (dz / d) * step; }
+        speed = v; h = Math.atan2(dx, dz);
+        if (c.y === undefined) q.y = groundAt(q.x, q.z);
+      }
+      if (c.y !== undefined) q.y = world(0, c.y, 0).y;
+      if (c.yAt) q.y = c.yAt(q.x, q.z);
+      const want = h ?? (c.face !== undefined ? heading(q, c.face) : q.h ?? run.turn);
+      q.h = q.h === null ? want : q.h + Math.atan2(Math.sin(want - q.h), Math.cos(want - q.h)) * Math.min(1, dt * 7);
+      const anim = c.anim || (run.line?.who === n && run.busy ? 'talk' : 'idle');
+      const reach = c.reach ? c.reach(q.t, api) : null;
+      const pose = { x: q.x, y: q.y, z: q.z, heading: q.h, reach: reach ? [].concat(reach) : undefined };
+      if (speed) pose.speed = speed;
+      if (n === 'You') { playerIn = true; cast.setPlayerPose({ ...pose, anim, speed: speed || undefined }); } else cast.setActor(keyOf(n), c.id || STORY_CAST[c.who], pose, anim);
+      const hands = { right: null, left: null };
+      if (c.hold) for (const [kind, side] of Array.isArray(c.hold[0]) ? c.hold : [Array.isArray(c.hold) ? c.hold : [c.hold, 'right']]) hands[side || 'right'] = kind;
+      for (const side of ['right', 'left']) giveProp(keyOf(n), hands[side], side);
+    }
+    if (!playerIn) { const o = run.origin; cast.setPlayerPose({ x: o.x, y: (o.y ?? 0) - 60, z: o.z, heading: 0, anim: 'idle' }); } // (not in this shot)
+    // heads to whoever speaks
+    const sp = run.busy ? run.line?.who : null;
+    const other = run.people.find((p) => p.n !== sp);
+    cast.setConversation(sp ? { k: run.k * 10 + run.line.k, speaker: sp, addressee: s.to?.[sp] || (sp !== 'You' && state.has('You') ? 'You' : other?.n), mood: 'talk', question: /\?\s*$/.test(run.line.text), lineT: run.lineT, left: Math.max(0, run.dur - run.lineT) } : null);
+    s.update?.(run.t, api, dt);
+    const spoken = run.said >= lines.length && (!lines.length || (!run.busy && run.gap > 0.35));
+    if (run.t >= (s.seconds || 2) && spoken) { if (run.k + 1 < run.def.shots.length) enter(run.k + 1); else finish(); }
+  }
+
+  const _a = new THREE.Vector3(), _b = new THREE.Vector3();
+  function camera() {
+    if (!run) return false;
+    controllerManager.resetInput();
+    if (run.k < 0) return false;
+    const s = run.def.shots[run.k], c = s.cam;
+    if (!c) return false;
+    const k = Math.min(1, run.t / (s.seconds || 2)), e = k * k * (3 - 2 * k), cam = cameraSystem.camera;
+    _a.copy(world(...c.from)); if (c.to) _a.lerp(world(...c.to), e);
+    _b.copy(world(...c.look)); if (c.lookTo) _b.lerp(world(...c.lookTo), e);
+    cameraSystem.currentPos.copy(_a); cameraSystem.currentLookAt.copy(_b);
+    cam.position.copy(_a); cam.lookAt(_b);
+    if (cam.fov !== (c.fov || run.fov)) { cam.fov = c.fov || run.fov; cam.updateProjectionMatrix(); }
+    cam.updateMatrixWorld();
+    return true;
+  }
+
+  function stop() {
+    if (!run) return;
+    const cam = cameraSystem.camera;
+    cam.fov = run.fov; cam.updateProjectionMatrix();
+    for (const n of state.keys()) if (n !== 'You') cast.setActor(keyOf(n), null, null);
+    state.clear();
+    for (const o of props.values()) o.removeFromParent();
+    props.clear();
+    dropProps();
+    cast.setPlayerPose(null);
+    cast.setConversation(null);
+    elLine.hidden = true; elHtml.innerHTML = '';
+    elCard.classList.remove('on');
+    document.body.classList.remove('cinematic', 'cutscene');
+    voices?.stopStory?.();
+    run = null;
+  }
+  function finish() {
+    const done = run.done;
+    stop();
+    done?.();
+  }
+  const skip = () => { if (run) finish(); };
+  window.addEventListener('keydown', (e) => { if (run && e.code === 'Escape') { e.preventDefault(); skip(); } });
+
+  return { play, update, camera, stop, skip, get active() { return !!run; }, get shot() { return run ? run.k : -1; }, get at() { return run ? run.t : 0; }, api };
+}

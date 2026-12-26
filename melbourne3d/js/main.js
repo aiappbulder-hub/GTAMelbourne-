@@ -1035,6 +1035,7 @@ async function initApp() {
   // Little G's drive on the West Gate Freeway: the opening of a job, filmed in the car (js/westgate-scene.js)
   const westgate = IS_MELBOURNE && freeways && castSystem ? (await import('./westgate-scene.js')).createWestgateScene({ scene, cast: castSystem, cameraSystem, freeways, highwayTraffic, lightingSystem, selectTime, castIds: { G: (await import('./people.js')).STORY_CAST['Little G'] } }) : null;
   window.__city.westgate = westgate;
+  window.__city.selectTime = selectTime; // (a filmed scene at night: js/story/shots.js)
   const missionSystem = IS_MELBOURNE ? (await import('./missions.js')).createMissionSystem({ scene, controllerManager, mapSystem, cameraSystem, voices, cast: castSystem, stkilda, interiors, casino, westgate }) : null;
   // The Book: territories, people and the daily take that Act I's choices bought (js/empire.js)
   const stashes = missionSystem && artworks ? (await import('./stashes.js')).createStashes({ scene, artworks, missionSystem, controllerManager, colliders: allColliders, trees: (await import('./city-trees.js')).REAL_TREES }) : null;
