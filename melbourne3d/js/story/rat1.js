@@ -53,7 +53,7 @@ export function dressing(origin, turn, items) {
 // Nonna's, Vince's restaurant: its front, three tables on the footpath and his black car (part 8 calls nonnas.show() too)
 export const nonnas = dressing({ x: R1_VINCE.x, z: R1_VINCE.z }, R1_TURN, [
   { kind: 'awning', at: [0.2, 3.05, 0.05] },
-  { kind: 'sign', at: [0.2, 3.4, 0.14], text: "NONNA'S TRATTORIA" },
+  { kind: 'sign', at: [0.2, 2.5, 1.3], text: "NONNA'S TRATTORIA" },
   { kind: 'window', at: [-0.1, 1.55, 0.08] },
   { kind: 'window', at: [2.35, 1.55, 0.08] },
   { kind: 'door', at: [-2.5, 0, 0.35] },
@@ -115,7 +115,7 @@ function meet() {
         people: [{ who: 'You' }, { who: 'Davo', reach: null }, vince({ bow: 0.45, hold: [['bread', 'left'], ['bread', 'right']], reach: tear })],
         lines: [['Vince', "So this is the one who doesn't talk."]] },
       // and pours himself a red while you answer
-      { seconds: 4, cam: { from: [-1.35, 1.62, 3.5], look: [-0.2, 1.15, 1.2], to: [-1.15, 1.58, 3.2] }, props: set('bottle'),
+      { seconds: 4, cam: { from: [1.4, 1.5, 2.85], look: [-0.25, 1.1, 0.9], to: [1.15, 1.45, 2.55] }, props: set('bottle'),
         update: lunch.update,
         people: [{ who: 'You' }, { who: 'Davo', face: 'You' }, vince({ bow: 0.35, hold: 'bottle', reach: lunch.reach })],
         lines: [['You', "I talk. I just don't rat."]] },

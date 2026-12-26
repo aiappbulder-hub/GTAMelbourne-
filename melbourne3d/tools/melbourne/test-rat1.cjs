@@ -16,6 +16,7 @@ const check = (ok, name, extra = '') => { if (!ok) failed++; console.log(`${ok ?
   page.on('console', (m) => { if (/\[missions\]|\[stage\]|TypeError/.test(m.text())) console.log('console:', m.text().slice(0, 300)); });
   await page.goto(`http://localhost:${PORT}/melbourne3d/index.html?rat&webgl&quality=low&nogovern&nointro&nofilm&nopolice`);
   await page.waitForFunction(() => window.__city?.missions && window.__city?.gameplay && window.__city?.cast?.ready, null, { timeout: 420000, polling: 1000 });
+  await page.waitForFunction(() => { const o = document.getElementById('loading-overlay'); return !o || o.classList.contains('hidden') || getComputedStyle(o).display === 'none' || +getComputedStyle(o).opacity === 0; }, null, { timeout: 420000, polling: 1000 });
   const t0 = Date.now(), log = (s) => console.log(`[${Math.round((Date.now() - t0) / 1000)} s] ${s}`);
   // count the frames on which the scene (not the follow camera) had the camera: a picture is only taken after a fresh one
   await page.evaluate(() => { const m = window.__city.missions, own = m.applyCamera; window.__camN = 0; m.applyCamera = (dt) => { const on = own(dt); if (on) window.__camN++; return on; }; });
