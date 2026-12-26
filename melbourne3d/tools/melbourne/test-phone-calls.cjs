@@ -88,7 +88,7 @@ const ok = (c, what) => { console.log(c ? 'PASS' : 'FAIL', what); if (!c) failed
       const r = await p.evaluate(async () => {
         const { createLittleGCalls, STORIES } = await import('./js/little-g-calls.js');
         const calls = createLittleGCalls({ phone: __city.phone });
-        const drive = (o) => ({ key: 'k', distance: 900, calm: true, quiet: true, ...o });
+        const drive = (o) => ({ key: 'k', distance: 800, calm: true, quiet: true, ...o });
         const run = (o, s) => { for (let i = 0; i < s * 10; i++) calls.update(0.1, o); };
         __city.phone.end();
         run(drive({ calm: false }), 20); const chase = __city.phone.state;
@@ -101,13 +101,18 @@ const ok = (c, what) => { console.log(c ? 'PASS' : 'FAIL', what); if (!c) failed
         run(drive({ key: 'wait' }), 120); const later = __city.phone.state; __city.phone.end();
         const all = new Set();
         for (let n = 0; n < Object.keys(STORIES).length - 1; n++) { run(drive({ key: `d${n}` }), 130); __city.phone.answer(); run(drive({ key: `d${n}` }), 90); all.add(calls.told.length); }
-        return { soon, later, chase, near, long, telling, ended, again, told: calls.told.length, total: Object.keys(STORIES).length, after: __city.phone.state };
+        const told = calls.told.length, after = __city.phone.state;
+        __city.phone.end(); run(null, 1);
+        const far = drive({ key: 'far', distance: 4000 });
+        run(far, 130); __city.phone.answer(); const first = calls.telling; run(far, 200); const second = !!first && __city.phone.state === 'ringing'; __city.phone.end();
+        return { second, soon, later, chase, near, long, telling, ended, again, told, total: Object.keys(STORIES).length, after };
       });
       ok(r.chase === 'idle', 'no call in a chase');
       ok(r.near === 'idle', 'no call on a short drive');
       ok(r.long === 'ringing Little G' && !!r.telling, `rings on a long drive and tells a story ${r.telling}`);
       ok(r.ended === 'idle' && r.again === 'idle', 'ends with the drive, once a drive');
       ok(r.soon === 'idle' && r.later === 'ringing', `a gap between calls ${r.soon} ${r.later}`);
+      ok(r.second, 'a really long drive gets a second story');
       ok(r.told === r.total && r.after === 'idle', `no repeats until all ${r.total} are told (${r.told})`);
     }
     await c.close();
