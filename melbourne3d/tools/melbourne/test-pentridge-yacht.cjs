@@ -98,8 +98,9 @@ const check = (ok, name, extra = '') => { if (!ok) failed++; console.log(`${ok ?
     await shot('laundry', [-66, 2.6, -4301, -54, 1.5, -4295], [-66, -4300]);
     await shot('eastgate', [-16, 2.5, -4285, -34, 2, -4297], [-23, -4290]);
     await shot('yacht-dock-day', [-1798, 4, -540, -1817, 0.5, -558], [-1800, -535]);
+    await shot('yacht-stern', [-1809, 2.2, -536, -1818, 0.2, -548], [-1800, -535]);
     await shot('yacht-deck', [-1815.2, 2.6, -546.5, -1819, 1.2, -556], [-1817, -548]);
-    await run(() => document.querySelector('[data-time="night"]')?.click());
+    for (let i = 0; i < 6 && (await run(() => W.c.lightingSystem.uNightFactor.value)) < 0.9; i++) { await page.keyboard.press('KeyN'); await page.waitForTimeout(2500); }
     await shot('yacht-dock-night', [-1798, 4, -540, -1817, 0.5, -558], [-1800, -535]);
     await shot('yard-night', [-35, 16, -4284, -72, 0, -4307], [-85, -4329]);
   }

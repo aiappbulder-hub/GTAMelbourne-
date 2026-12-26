@@ -67,34 +67,46 @@ export function createYacht({ scene, controllerManager, night = null }) {
     for (let k = 0; k + 1 < SEC.length; k++) P.quad(pt(last, k, -1), pt(last, k, 1), pt(last, k + 1, 1), pt(last, k + 1, -1), SEC[k][2]);
     paint(-2.9, 2.9, WL + 0.15, WL + 0.45, 15, 16.3, TEAK, ''); // swim platform
 
-    // ---- saloon, bridge deck, hardtop: raked fronts --------------------------------------------------------------------
-    const house = (w, y0, y1, zf, za, rake, c) => {
-      const a = v(-w, y0, zf), b = v(w, y0, zf), c1 = v(w, y1, zf + rake), d = v(-w, y1, zf + rake);
-      P.quad(b, a, d, c1, c);
-      P.quad(v(w, y0, za), v(w, y0, zf), c1, v(w, y1, za), c); P.quad(v(-w, y0, zf), v(-w, y0, za), v(-w, y1, za), d, c);
-      P.quad(v(-w, y0, za), v(w, y0, za), v(w, y1, za), v(-w, y1, za), c);
-      P.quad(d, v(-w, y1, za), v(w, y1, za), c1, c);
+    // ---- saloon and fly bridge: long raked fronts that narrow forward, one dark ribbon of glass round each ----------------
+    // a house from the deck y0 to its roof y1: half width wf at the front, wa aft; the front leans back by `rake`
+    const house = (wf, wa, y0, y1, zf, za, rake, g0, g1) => {
+      const k = 0.88; // (the sides lean in a little)
+      const at = (h, end, side) => { const y = y0 + (y1 - y0) * h, w = (end ? wa : wf) * (1 - (1 - k) * h); return v(side * w, y, end ? za - h * 0.25 : zf + rake * h); };
+      P.quad(at(0, 0, 1), at(0, 0, -1), at(1, 0, -1), at(1, 0, 1), WHITE);
+      P.quad(at(0, 1, -1), at(0, 1, 1), at(1, 1, 1), at(1, 1, -1), WHITE);
+      P.quad(at(1, 0, -1), at(1, 1, -1), at(1, 1, 1), at(1, 0, 1), WHITE);
+      for (const s2 of [-1, 1]) {
+        if (s2 > 0) P.quad(at(0, 1, 1), at(0, 0, 1), at(1, 0, 1), at(1, 1, 1), WHITE); else P.quad(at(0, 0, -1), at(0, 1, -1), at(1, 1, -1), at(1, 0, -1), WHITE);
+        // the glass, a hand's breadth proud of the side: its front edge follows the rake
+        const q = (h, t) => { const a0 = at(h, 0, s2), a1 = at(h, 1, s2); return [a0[0] + (a1[0] - a0[0]) * t + s2 * 0.03, a0[1], a0[2] + (a1[2] - a0[2]) * t]; };
+        G.quad(q(g0, 0.04), q(g0, 0.9), q(g1, 0.82), q(g1, 0.05), 0xffffff);
+      }
+      const f = (h, side) => { const p2 = at(h, 0, side); return [X + (p2[0] - X) * 0.93, p2[1], p2[2] - 0.04]; };
+      G.quad(f(g0, 1), f(g0, -1), f(g1, -1), f(g1, 1), 0xffffff); // the windscreen
     };
-    house(2.5, DECK, DECK + 2.3, -8.5, 4.5, 1.8, WHITE);
-    paint(-2.8, 2.8, DECK + 2.3, DECK + 2.5, -6.9, 6.8, WHITE, ''); // upper deck, overhanging the aft doors
-    house(2.0, DECK + 2.5, DECK + 4.1, -5, 1.5, 1.9, WHITE);
-    paint(-2.2, 2.2, DECK + 4.1, DECK + 4.25, -3.4, 3.6, NAVY, '');
-    for (const s of [-1.85, 1.85]) paint(s - 0.08, s + 0.08, DECK + 2.5, DECK + 4.1, 3.2, 3.55, WHITE); // hardtop legs
-    paint(-0.12, 0.12, DECK + 4.25, DECK + 6, 1.4, 1.7, WHITE); paint(-1.1, 1.1, DECK + 5.2, DECK + 5.3, 1.45, 1.65, STEEL, ''); // mast
-    lamp(-0.1, 0.1, DECK + 6, DECK + 6.15, 1.45, 1.65, 0xffffff);
-    // dark windows: long bands down both sides, the windscreens, the aft doors
-    for (const s of [-1, 1]) {
-      for (let z = -6.4; z < 3.8; z += 2.1) glass(Math.min(s * 2.5, s * 2.53), Math.max(s * 2.5, s * 2.53), DECK + 0.9, DECK + 1.9, z, z + 1.95);
-      for (let z = -3; z < 0.9; z += 1.4) glass(Math.min(s * 2.0, s * 2.03), Math.max(s * 2.0, s * 2.03), DECK + 2.95, DECK + 3.75, z, z + 1.3);
-      for (let z = -6; z < 9; z += 2.6) glass(Math.min(s * 3.3, s * 3.56), Math.max(s * 3.3, s * 3.56), DECK - 2.3, DECK - 1.8, z, z + 1.4); // portholes
+    house(1.5, 2.7, DECK, DECK + 2.2, -10.5, 4.5, 3.6, 0.36, 0.82);
+    paint(-2.75, 2.75, DECK + 2.2, DECK + 2.36, -5.5, 7.2, WHITE, ''); // the upper deck, reaching aft over the doors
+    paint(-2.78, 2.78, DECK + 2.24, DECK + 2.32, -5.5, 7.22, NAVY, 'bt');
+    house(1.1, 2.0, DECK + 2.36, DECK + 3.7, -5.5, 1.6, 2.8, 0.3, 0.78);
+    // the hardtop on swept legs, and the mast raked aft
+    for (const s2 of [-1.7, 1.7]) P.quad(v(s2, DECK + 2.36, 3.6), v(s2, DECK + 2.36, 4.5), v(s2, DECK + 4.0, 3.0), v(s2, DECK + 4.0, 2.4), WHITE);
+    paint(-1.9, 1.9, DECK + 4.0, DECK + 4.12, -1.6, 3.4, WHITE, ''); paint(-1.6, 1.6, DECK + 4.12, DECK + 4.2, -1, 2.8, NAVY);
+    P.quad(v(0, DECK + 4.2, 1.6), v(0, DECK + 4.2, 2.4), v(0, DECK + 5.7, 3.1), v(0, DECK + 5.7, 2.8), WHITE);
+    paint(-0.9, 0.9, DECK + 4.95, DECK + 5.02, 2.35, 2.6, STEEL, '');
+    lamp(-0.08, 0.08, DECK + 5.7, DECK + 5.82, 2.85, 3.05, 0xffffff);
+    glass(-2.0, 2.0, DECK + 0.05, DECK + 2.0, 4.5, 4.53);
+    for (const x of [-1, 0, 1]) paint(x - 0.03, x + 0.03, DECK, DECK + 2.05, 4.52, 4.56, STEEL);
+    for (const s2 of [-1, 1]) for (let z = -6; z < 9; z += 2.6) glass(Math.min(s2 * 3.3, s2 * 3.56), Math.max(s2 * 3.3, s2 * 3.56), DECK - 2.3, DECK - 1.8, z, z + 1.4); // portholes
+    // the navy bulwark sweeping back from the bow, with a white capping rail
+    const sheer = [[-15.5, 0.06, 1.25], [-13, 1.25, 1.1], [-9, 2.55, 0.9], [-4, 3.35, 0.7], [2, 3.6, 0.45], [5, 3.6, 0.04]];
+    for (let i = 0; i + 1 < sheer.length; i++) for (const s2 of [-1, 1]) {
+      const [za, wa, ha] = sheer[i], [zb, wb, hb] = sheer[i + 1], ya = DECK + rise(za), yb = DECK + rise(zb);
+      P.quad(v(s2 * wa, ya, za), v(s2 * wb, yb, zb), v(s2 * wb, DECK + hb + rise(zb), zb), v(s2 * wa, DECK + ha + rise(za), za), NAVY);
+      P.quad(v(s2 * wa, DECK + ha + rise(za), za), v(s2 * wb, DECK + hb + rise(zb), zb), v(s2 * wb, DECK + hb + rise(zb) + 0.09, zb), v(s2 * wa, DECK + ha + rise(za) + 0.09, za), WHITE);
     }
-    const screen = (w, y0, y1, zf, rake) => G.quad(v(w, y0, zf + rake * 0.3 - 0.03), v(-w, y0, zf + rake * 0.3 - 0.03), v(-w, y1, zf + rake * 0.85 - 0.03), v(w, y1, zf + rake * 0.85 - 0.03), 0xffffff);
-    screen(2.3, DECK, DECK + 2.3, -8.5, 1.8); screen(1.85, DECK + 2.5, DECK + 4.1, -5, 1.9);
-    glass(-1.8, 1.8, DECK + 0.05, DECK + 2.1, 4.5, 4.53);
-    for (const x of [-0.9, 0, 0.9]) paint(x - 0.03, x + 0.03, DECK, DECK + 2.15, 4.52, 4.56, STEEL);
     // warm lamps: under the overhang, along the deck edge, in the saloon doors' frame
     for (const x of [-2, 0, 2]) lamp(x - 0.18, x + 0.18, DECK + 2.24, DECK + 2.3, 5.4, 5.75);
-    for (let z = -6; z <= 13; z += 3.8) for (const s of [-3.3, 3.3]) if (!(s > 0 && Math.abs(z - 9) < 1.6)) lamp(s - 0.07, s + 0.07, DECK + 0.02, DECK + 0.12, z - 0.07, z + 0.07);
+    for (let z = 5.6; z <= 13; z += 2.4) for (const s of [-3.3, 3.3]) if (!(s > 0 && Math.abs(z - 9) < 1.6)) lamp(s - 0.07, s + 0.07, DECK + 0.02, DECK + 0.12, z - 0.07, z + 0.07);
     for (const x of [-2.15, 2.15]) lamp(x - 0.07, x + 0.07, DECK + 1.6, DECK + 1.95, 4.5, 4.6);
     for (const x of [-2.4, 2.4]) lamp(x - 0.25, x + 0.25, WL + 0.5, WL + 0.62, 15, 15.08, 0x7fc8ff);
     // the rear deck's furniture: a curved-back lounge and a table
@@ -112,15 +124,14 @@ export function createYacht({ scene, controllerManager, night = null }) {
     for (const s of [-1, 1]) {
       const gap = s > 0 ? (z) => Math.abs(z - 9) < 0.9 : null;
       const run = (a, b, za, zb, ha, hb) => rail(s * a, za, s * b, zb, DECK + ha, DECK + hb);
-      run(1.1, 2.42, -13, -9, 0.46, 0.17); run(2.42, 3.25, -9, -4, 0.17, 0); run(3.25, 3.5, -4, 2, 0, 0);
-      if (gap) { run(3.5, 3.5, 2, 8.1, 0, 0); run(3.5, 3.5, 9.9, 10, 0, 0); } else run(3.5, 3.5, 2, 10, 0, 0);
+      if (gap) { run(3.5, 3.5, 5, 8.1, 0, 0); run(3.5, 3.5, 9.9, 10, 0, 0); } else run(3.5, 3.5, 5, 10, 0, 0);
       run(3.5, 3.15, 10, 14.9, 0, 0);
     }
     rail(-3.15, 14.9, 3.15, 14.9, DECK, DECK);
     const block = (x0, x1, z0, z1, h) => colliders.push(solid(X + x0, X + x1, Z + z0, Z + z1, DECK - 1, DECK + h, 'yacht'));
     block(-3.6, -3.4, -9, 15, 1.1); block(3.4, 3.6, -9, 8.15, 1.1); block(3.4, 3.6, 9.85, 15, 1.1);
     block(-3.6, 3.6, 14.8, 15.0, 1.1); block(-3.6, 3.6, -9.2, -9, 1.1);
-    block(-2.5, 2.5, -8.5, 4.5, 4); block(-2.6, -0.4, 13.2, 14.2, 1); block(-1.9, -1.1, 12, 12.7, 0.7);
+    block(-2.6, 2.6, -8.5, 4.5, 4); block(-2.6, -0.4, 13.2, 14.2, 1); block(-1.9, -1.1, 12, 12.7, 0.7);
 
     // ---- the gangway ---------------------------------------------------------------------------------------------------
     const low = terrainHeight(FOOT, GZ) + 0.22;
@@ -139,7 +150,7 @@ export function createYacht({ scene, controllerManager, night = null }) {
 
     // ---- meshes --------------------------------------------------------------------------------------------------------
     const paintMat = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.05, side: THREE.DoubleSide });
-    glassMat = new THREE.MeshStandardNodeMaterial({ color: 0x0b141d, roughness: 0.12, metalness: 0.5, emissive: 0xffb45a, emissiveIntensity: 0, side: THREE.DoubleSide });
+    glassMat = new THREE.MeshStandardNodeMaterial({ color: 0x03060a, roughness: 0.3, metalness: 0.1, emissive: 0xffb45a, emissiveIntensity: 0, side: THREE.DoubleSide });
     lampMat = new THREE.MeshBasicNodeMaterial({ vertexColors: true });
     root.add(P.mesh(paintMat, 'Yacht-paint'), G.mesh(glassMat, 'Yacht-glass'), L.mesh(lampMat, 'Yacht-lamps'));
     // the name, on the transom and on the dock-side quarter
@@ -174,7 +185,7 @@ export function createYacht({ scene, controllerManager, night = null }) {
       const bob = Math.sin(t * 0.9) * 0.035;
       for (const o of root.children) { o.position.y = bob; o.updateMatrix(); }
       const n = night ? night.value : 0;
-      glassMat.emissiveIntensity = n * 0.55;
+      glassMat.emissiveIntensity = Math.max(0, n - 0.45) * 0.9;
       lampMat.color.setScalar(0.45 + 1.1 * n);
     }
   };

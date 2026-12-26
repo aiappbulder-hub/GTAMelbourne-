@@ -286,7 +286,7 @@ export function createPentridge({ scene, controllerManager, night = null }) {
     // ---- meshes -------------------------------------------------------------------------------------------------------
     const lambert = (o = {}) => new THREE.MeshLambertNodeMaterial({ vertexColors: true, ...o });
     const paintMat = lambert({ side: THREE.DoubleSide });
-    root.add(S.mesh(new THREE.MeshLambertNodeMaterial({ vertexColors: true, map: stoneTexture(), emissive: 0x0b0e14 }), 'Pentridge-stone'), P.mesh(paintMat, 'Pentridge-paint'));
+    root.add(S.mesh(new THREE.MeshLambertNodeMaterial({ vertexColors: true, map: stoneTexture(), emissive: 0x171d27 }), 'Pentridge-stone'), P.mesh(paintMat, 'Pentridge-paint'));
     roof = R.mesh(paintMat, 'Pentridge-laundry-roof');
     glowMat = new THREE.MeshBasicNodeMaterial({ vertexColors: true });
     root.add(roof, G.mesh(glowMat, 'Pentridge-glass'));

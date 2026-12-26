@@ -1072,6 +1072,7 @@ async function initApp() {
   // Vince's yacht at Docklands (js/yacht.js)
   const yacht = IS_MELBOURNE ? (await import('./yacht.js')).createYacht({ scene, controllerManager, night: lightingSystem.uNightFactor }) : null;
   window.__city.yacht = yacht;
+  window.__city.lightingSystem = lightingSystem;
   if (gameplay) gameplay.jetskis = jetskis;
   if (gameplay) { vehiclePicker = initVehiclePicker({ gameplay, selectMode, controllerManager, missionSystem }); window.__city.vehiclePicker = vehiclePicker; }
   window.__city.carjack = gameplay?.carjack; // (debugNpcJack(), victims, the NPC carjacker's state)
