@@ -14,7 +14,7 @@ const CX = PENTRIDGE_CENTRE.x, CZ = PENTRIDGE_CENTRE.z;
 const HW = 38, HD = 32, WALL = 6, THICK = 1.2;
 const BUILD_AT = 380, HIDE_AT = 600, ANIMATE_AT = 260;
 const at = (x, z, more) => ({ x: CX + x, z: CZ + z, ...more });
-const LIFT = 0.12; // the prison's ground stands this far over the park it is built on
+const LIFT = 0.45; // the prison's ground stands this high: over the park's walks (0.26 m) and lawn beds (0.41 m) under it
 /** Whether (x, z) is on the prison's ground or its drive: the park's trees are not planted there (js/street-details.js). */
 export const onPentridge = (x, z) => x > CX - 66 && x < CX + 53 && z > CZ - 39 && z < CZ + 49;
 
@@ -31,7 +31,7 @@ export const PENTRIDGE_SPOTS = {
 };
 /** Two guards' rounds (walk the points in turn, then start again). Clear of every collider. */
 export const PENTRIDGE_PATROLS = [
-  [at(-12, -26), at(8, -26), at(8, -17), at(-12, -17)],
+  [at(-12, -26), at(8, -26), at(8, -20.5), at(-12, -20.5)],
   [at(-12, 24), at(22, 24), at(22, 27), at(-12, 27)]
 ];
 // the two sweeping lights: from the north-east and south-west towers. Each pool wanders about (x, z) on two slow sines.
@@ -73,14 +73,14 @@ function stoneTexture() {
 }
 
 export function createPentridge({ scene, controllerManager, night = null }) {
-  const Y = terrainHeight(CX, CZ);
+  const Y = terrainHeight(CX, CZ) + LIFT - 0.03; // (the ground everything stands on)
   const root = new THREE.Group(); root.name = 'Pentridge';
   const colliders = [], gates = {}, circles = LIGHTS.map((l) => ({ x: CX + l.x, z: CZ + l.z, r: l.r }));
   let built = false, t = 0, glowMat, roof, leaves, discs, beams;
   // people and cars stand on the laid ground, not sunk into it
   (controllerManager.extraGround ||= []).unshift((x, z) => {
     const dx = x - CX, dz = z - CZ;
-    return (Math.abs(dx) < HW && Math.abs(dz) < HD) || (dz >= HD && dz < 44 && dx > -63 && dx < 48.1 && (dz > 37 || (dx > -11.4 && dx < -4.6))) || (dx >= HW && dx < 48.1 && dz > 0 && dz < 44) ? Y + LIFT : null;
+    return (Math.abs(dx) < HW && Math.abs(dz) < HD) || (dz >= HD && dz < 44 && dx > -63 && dx < 48.1 && (dz > 37 || (dx > -11.4 && dx < -4.6))) || (dx >= HW && dx < 48.1 && dz > 0 && dz < 44) ? Y + 0.03 : null;
   });
 
   // the pools move whether or not anything is drawn
@@ -102,7 +102,7 @@ export function createPentridge({ scene, controllerManager, night = null }) {
     const paint = (x0, x1, y0, y1, z0, z1, c, skip) => P.box(X(x0), X(x1), Y + y0, Y + y1, Z(z0), Z(z1), c, skip);
     const glass = (x0, x1, y0, y1, z0, z1, c = 0xffd58a) => G.box(X(x0), X(x1), Y + y0, Y + y1, Z(z0), Z(z1), c);
     const block = (x0, x1, z0, z1, h) => colliders.push(solid(X(x0), X(x1), Z(z0), Z(z1), Y, Y + h, 'pentridge'));
-    const flat = (x0, x1, z0, z1, over, c, lift = LIFT + over - 0.03) => P.quad([X(x0), Y + lift, Z(z1)], [X(x1), Y + lift, Z(z1)], [X(x1), Y + lift, Z(z0)], [X(x0), Y + lift, Z(z0)], c);
+    const flat = (x0, x1, z0, z1, over, c, lift = over) => P.quad([X(x0), Y + lift, Z(z1)], [X(x1), Y + lift, Z(z1)], [X(x1), Y + lift, Z(z0)], [X(x0), Y + lift, Z(z0)], c);
 
     // ---- ground, drives -----------------------------------------------------------------------------------------------
     flat(-HW, HW, -HD, HD, 0.03, GROUND);
@@ -354,7 +354,7 @@ export function createPentridge({ scene, controllerManager, night = null }) {
   function placeLights() {
     const towers = PENTRIDGE_SPOTS.towers;
     circles.forEach((c, i) => {
-      dummy.position.set(c.x, Y + LIFT + 0.07, c.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(c.r, 1, c.r); dummy.updateMatrix();
+      dummy.position.set(c.x, Y + 0.09, c.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(c.r, 1, c.r); dummy.updateMatrix();
       discs.setMatrixAt(i, dummy.matrix);
       const from = towers[LIGHTS[i].tower];
       dummy.position.set(from.x + (i ? 2.3 : -2.3), Y + LAMP_Y, from.z + (i ? -2.3 : 2.3));

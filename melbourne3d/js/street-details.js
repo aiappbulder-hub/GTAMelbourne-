@@ -998,7 +998,7 @@ function buildStreetDetails(scene, colliders = []) {
   // =========================================================================
   // 8. CLUSTERED STREETLIGHTS & STREET FURNITURE LIGHT POOLS
   // =========================================================================
-  for (const s of parkLampSites || []) {
+  for (const s of (parkLampSites || []).filter((l) => !(IS_MELBOURNE && onPentridge(l.x, l.z)))) {
     streetPointSites.push({ x: s.x, y: s.y, z: s.z, color: 0xffe4b4, intensity: 32, dist: 14.0 });
   }
 
