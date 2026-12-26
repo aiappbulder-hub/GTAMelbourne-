@@ -8,12 +8,14 @@ const ENTRIES = [ // a ramp's first sample at its street -> where it goes
   [-2641, -1648, 6], [-2486, -1590, 7], [-2026, 579, 7], [-4078, 21, 9], [-4490, 10, 9], [-4615, 316, 7], [-4741, 331, 7], [-851, 987, 8], [-5352, -2209, 9], [-1144, -3287, 9], [-6944, -1239, 11]
 ];
 
-export function rampSigns({ ways, surfaceAt, terrainHeight, signs, cellOf, colliders, deckBetween }) {
+export function rampSigns({ ways, surfaceAt, terrainHeight, signs, cellOf, colliders, deckBetween, posts }) {
   const post = (x, y0, z, s, y1, r = 0.12) => {
     const L = cellOf(x, z).lit; L.ctx = null; L.box(x, y0, z, s.ux, s.uz, r, r, y1, STEEL);
     colliders.push({ minX: x - 0.25, maxX: x + 0.25, minZ: z - 0.25, maxZ: z + 0.25, minY: y0 - 0.5, maxY: y1, freeway: true });
   };
   const at = (s, o) => [s.x + s.nx * o, 0, s.z + s.nz * o];
+  // a small sign's post and board: no collider, js/knockdown.js breaks them off instead (`y`: the road beside it)
+  const small = (x, y0, z, s, y1, r, y, board) => posts.push({ kind: 'post', x, z, y, base: y0, h: y1 - y0, w: r * 2, turn: Math.atan2(s.ux, s.uz), r: 0.35, board });
   const other = (w, x, z, y) => surfaceAt(x, z, y, w.wi) !== null;
   const arrow = (w, d) => {
     let i = 0; while (i < w.S.length - 1 && w.cum[i] < d) i++;
@@ -42,8 +44,8 @@ export function rampSigns({ ways, surfaceAt, terrainHeight, signs, cellOf, colli
       if (!was) continue;
       const o = was * (s.hw + 0.75), p = at(s, o), y = s.y;
       if (other(w, p[0], p[2], y)) continue;
-      post(p[0], y - 0.6, p[2], s, y + 1.75, 0.07);
-      signs.board([p[0] - s.ux * 0.1, 0, p[2] - s.uz * 0.1], s, 2.1, y + 1.25, y + 1.6, 'chevron', 0.15, true);
+      small(p[0], y - 0.6, p[2], s, y + 1.75, 0.07, y, { range:
+      signs.board([p[0] - s.ux * 0.1, 0, p[2] - s.uz * 0.1], s, 2.1, y + 1.25, y + 1.6, 'chevron', 0.15, true) });
       return true;
     }
     return false;
@@ -69,8 +71,8 @@ export function rampSigns({ ways, surfaceAt, terrainHeight, signs, cellOf, colli
       for (const sd of [-1, 1]) { // (either side of the ramp's mouth)
         const p = at(s, sd * (s.hw + 0.9)); if (other(w, p[0], p[2], s.y)) continue;
         const y = terrainHeight(p[0], p[2]);
-        post(p[0], y - 0.3, p[2], s, y + 3.3, 0.06);
-        signs.board([p[0] - s.ux * 0.09, 0, p[2] - s.uz * 0.09], s, 2.3, y + 2.5, y + 3.25, 'entry', 0, true);
+        small(p[0], y - 0.3, p[2], s, y + 3.3, 0.06, y, { range:
+        signs.board([p[0] - s.ux * 0.09, 0, p[2] - s.uz * 0.09], s, 2.3, y + 2.5, y + 3.25, 'entry', 0, true) });
       }
       if (w.cum[w.S.length - 1] > 40) cantilever(along(w, Math.min(34, w.cum[w.S.length - 1] - 8)), en[2]);
     }

@@ -1837,7 +1837,7 @@ async function initApp() {
 
   // Auto drive to the waypoint with film cameras, or skip the drive
   // light poles, bins and small street things the player's car knocks over (js/knockdown.js)
-  const knockdown = (await import('./knockdown.js')).createKnockdown({ scene, lamps: streetDetails.lampRecords, cm: controllerManager, ground: (x, z) => controllerManager.getGroundHeight(x, z, 'person') });
+  const knockdown = (await import('./knockdown.js')).createKnockdown({ scene, lamps: streetDetails.lampRecords, posts: freeways?.posts, cm: controllerManager, ground: (x, z) => controllerManager.getGroundHeight(x, z, 'person') });
   window.__city.knockdown = knockdown;
   const lowShadows = (await import('./low-shadows.js')).createLowShadows({ scene, sun: lightingSystem.sunLight, cm: controllerManager, traffic: trafficSystem, trees: streetDetails.treeField?.sites, lamps: streetDetails.lampRecords });
   window.__city.lowShadows = lowShadows;
