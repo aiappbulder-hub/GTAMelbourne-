@@ -1,6 +1,6 @@
 // Plays parts 1 and 2 of the new story (js/story/rat1.js, rat2.js) from start to passed, teleporting through the drives, and
 // saves pictures of every filmed shot. PASS/FAIL lines.
-//   PORT=8811 OUT=/some/dir node tools/melbourne/test-rat1.cjs     (the repo root served on PORT; ONLY=2 starts at part 2)
+//   PORT=8811 OUT=/some/dir node melbourne3d/tools/melbourne/test-rat1.cjs  (the repo root served on PORT; ONLY=1 or ONLY=2: just that part)
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
 const PORT = process.env.PORT || 8000, OUT = process.env.OUT || 'shots-rat1';
@@ -10,19 +10,28 @@ const check = (ok, name, extra = '') => { if (!ok) failed++; console.log(`${ok ?
 (async () => {
   for (const d of ['part1', 'part2']) fs.mkdirSync(path.join(OUT, d), { recursive: true });
   const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
-  const page = await browser.newPage({ viewport: { width: 960, height: 540 } });
+  const page = await browser.newPage({ viewport: { width: 854, height: 480 } });
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e.stack || e)));
   page.on('console', (m) => { if (/\[missions\]|\[stage\]|TypeError/.test(m.text())) console.log('console:', m.text().slice(0, 300)); });
   await page.goto(`http://localhost:${PORT}/melbourne3d/index.html?rat&webgl&quality=low&nogovern&nointro&nofilm&nopolice`);
   await page.waitForFunction(() => window.__city?.missions && window.__city?.gameplay && window.__city?.cast?.ready, null, { timeout: 420000, polling: 1000 });
   const t0 = Date.now(), log = (s) => console.log(`[${Math.round((Date.now() - t0) / 1000)} s] ${s}`);
+  // count the frames on which the scene (not the follow camera) had the camera: a picture is only taken after a fresh one
+  await page.evaluate(() => { const m = window.__city.missions, own = m.applyCamera; window.__camN = 0; m.applyCamera = (dt) => { const on = own(dt); if (on) window.__camN++; return on; }; });
+  const fresh = async () => {
+    const n = await page.evaluate(() => window.__camN);
+    return page.waitForFunction((n) => window.__camN >= n + 2 || !window.__city.shots.active, n, { timeout: 120000, polling: 250 }).then(() => true, () => false);
+  };
   const state = () => page.evaluate(() => {
     const m = window.__city.missions, S = window.__city.shots, d = m.debug();
     return { job: m.jobName, step: d.step, blackout: d.blackout, lead: d.lead, progress: m.progress, shots: !!S?.active, shot: S?.active ? S.shot : -1, at: S?.active ? S.at : 0, len: S?.active ? S.seconds : 0, text: m.step?.text };
   });
   let part = 1;
-  const snap = (name) => page.screenshot({ path: path.join(OUT, `part${part}`, `${name}.png`) });
+  const snap = async (name) => {
+    const shoot = () => page.screenshot({ path: path.join(OUT, `part${part}`, `${name}.png`), timeout: 120000 });
+    try { await shoot(); } catch (e) { console.log(`picture ${name} again: ${e.message.split('\n')[0]}`); await shoot(); }
+  };
   // is everyone in this shot on clear ground, and whoever is speaking in the picture?
   const look = () => page.evaluate(() => {
     const C = window.__city, S = C.shots, cam = C.cameraSystem.camera, out = { blocked: [], unseen: [] };
@@ -43,7 +52,8 @@ const check = (ok, name, extra = '') => { if (!ok) failed++; console.log(`${ok ?
       if (!s.shots) break;
       if (s.shot >= 0) {
         const k = s.at / s.len, done = (taken[s.shot] ||= 0);
-        if (done < 3 && k > [0.2, 0.55, 0.92][done]) {
+        if (done < 3 && k > [0.15, 0.5, 0.85][done]) {
+          if (!(await fresh())) bad.add(`shot ${s.shot + 1}: the scene never got the camera`);
           await snap(`${label}-shot${s.shot + 1}-${done + 1}`);
           taken[s.shot]++;
           const r = await look();
@@ -51,6 +61,8 @@ const check = (ok, name, extra = '') => { if (!ok) failed++; console.log(`${ok ?
           r.unseen.forEach((b) => bad.add(`shot ${s.shot + 1}: ${b} speaking out of the picture`));
         }
       }
+      // (software drawing is a few frames a second: the scene's clock is nudged on between pictures)
+      await page.evaluate(() => { window.__city.shots.update(0.1); });
       await page.waitForTimeout(400);
     }
     check(!(await state()).shots, `${label}: the scene ends by itself`);
@@ -114,6 +126,7 @@ const check = (ok, name, extra = '') => { if (!ok) failed++; console.log(`${ok ?
     } else {
       await page.evaluate(() => window.__city.missions.startNow(1));
     }
+    if (process.env.ONLY === '1') { check(!errors.length, 'no page errors', errors.slice(0, 3).join(' | ')); console.log(failed ? `${failed} FAILED` : 'ALL PASS'); await browser.close(); process.exit(failed ? 1 : 0); }
     part = 2;
     await until('part 2 to follow on', (s) => s.job === 'Bikie Trouble', 90);
     check(true, 'part 2 follows on');
