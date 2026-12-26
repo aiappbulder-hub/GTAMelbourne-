@@ -4,7 +4,7 @@
 import * as THREE from 'three/webgpu';
 import { STORY_CAST } from '../people.js';
 import { createSneak, hitAt } from './sneak.js';
-import { showProps } from './props.js';
+import { showProps, act } from './props.js';
 
 const ME = 'cut_You', G = 'cut_Little G', B = 'cut_Brayden', S = 'cut_Snake';
 let world = null; // the things shared by the steps: made with the first one
@@ -76,7 +76,7 @@ const SCENES = {
       const W = world, cast = ctx.cast, o = q.me;
       const sway = Math.sin(q.t * 2.6);
       const low = by(o, 0.42 + sway * 0.06, -0.05 + sway * 0.1, 0.92), head = by(o, 0.02, 0.14, 1.56);
-      cast.setActor(ME, cast.playerModel, { ...o, heading: o.heading + sway * 0.05, reach: [head, { ...low, left: true }] }, 'idle');
+      act(cast, ME, cast.playerModel, { ...o, heading: o.heading + sway * 0.05, reach: [head, { ...low, left: true }] }, 'idle');
       showProps(cast.actor(ME), ['phone']);
       // the mop: from his left hand down to the boards, sliding to and fro
       const foot = by(o, 1.0 + sway * 0.22, sway * 0.5, 0.05);
@@ -87,24 +87,24 @@ const SCENES = {
       // one guard strolls by behind him, torch swinging; one stands further off having a smoke
       const walk = Math.min(1, q.t / 24), a = W.at(-10.5, -27), b = W.at(-11, -16);
       const g = { x: a.x + (b.x - a.x) * walk, y: a.y, z: a.z + (b.z - a.z) * walk, heading: face(a, b) };
-      cast.setActor('r6_walker', 'ara:sgt', { ...g, speed: walk < 1 ? 0.5 : 0, reach: [by(g, 0.45, 0.2 + Math.sin(q.t * 1.7) * 0.35, 1.1)] }, 'idle');
+      act(cast, 'r6_walker', 'ara:sgt', { ...g, speed: walk < 1 ? 0.5 : 0, reach: [by(g, 0.45, 0.2 + Math.sin(q.t * 1.7) * 0.35, 1.1)] }, 'idle');
       showProps(cast.actor('r6_walker'), ['torch']);
       const s = { ...W.at(-7.6, -21.5), heading: -1.2 };
       const puff = Math.max(0, Math.sin(q.t * 1.5));
-      cast.setActor('r6_smoker', 'ara:cons', { ...s, reach: [{ ...by(s, 0.22, -0.06, 1.0 + puff * 0.52), left: true }, by(s, 0.4, 0.22, 1.05)] }, 'look');
+      act(cast, 'r6_smoker', 'ara:cons', { ...s, reach: [{ ...by(s, 0.22, -0.06, 1.0 + puff * 0.52), left: true }, by(s, 0.4, 0.22, 1.05)] }, 'look');
       showProps(cast.actor('r6_smoker'), ['cigarette', 'torch']);
       if (ctx.cutting()) talk(ctx, q.lines, ctx.cutting().k, q.lt, () => 'Little G');
     },
     camera(ctx, q, cut) {
       const o = q.me, k = cut ? cut.k : q.lines.length - 1, drift = Math.min(1, q.lt / 6);
       const shot = [0, 1, 2, 1, 0, 2, 2][k] ?? 0;
-      const E = [[2.7, -1.3, 1.55], [2.6, 1.9, 1.95], [1.35, 0.75, 1.62]][shot], L = [[0.3, 0, 1.15], [0.1, -0.2, 1.3], [0.05, 0.05, 1.45]][shot];
+      const E = [[2.7, -1.3, 1.55], [2.6, 1.9, 1.95], [1.35, 0.75, 1.62]][shot], L = [[0.3, 0, 0.75], [0.1, -0.2, 0.8], [0.05, 0.05, 1.22]][shot];
       const e = by(o, E[0] - drift * 0.2, E[1], E[2]), l = by(o, L[0], L[1], L[2]);
       return shoot(ctx, new THREE.Vector3(e.x, e.y, e.z), new THREE.Vector3(l.x, l.y, l.z));
     },
     stop(ctx) {
       world.mop.visible = false;
-      for (const k of [ME, 'r6_walker', 'r6_smoker']) ctx.cast.setActor(k, null, null);
+      for (const k of [ME, 'r6_walker', 'r6_smoker']) act(ctx.cast, k, null, null);
       ctx.cast.setConversation?.(null);
       hideMe(ctx, false);
     }
@@ -176,22 +176,22 @@ const SCENES = {
         if (t > 2.7) { movePlayer(ctx, m, face(m, W.at(29, 13))); return true; }
       }
       m.y = ctx.controllerManager.getGroundHeight(m.x, m.z, 'person');
-      cast.setActor(ME, cast.playerModel, { ...m, speed, reach: mReach }, 'idle');
-      cast.setActor(S, STORY_CAST.Snake, { ...s, fall, reach: sReach }, 'idle');
+      act(cast, ME, cast.playerModel, { ...m, speed, reach: mReach }, 'idle');
+      act(cast, S, STORY_CAST.Snake, { ...s, fall, reach: sReach }, 'idle');
       if (ctx.cutting()) talk(ctx, q.lines, ctx.cutting().k, q.lt, (w) => (w === 'Snake' ? 'You' : 'Snake'));
     },
     camera(ctx, q, cut) {
       const W = world, s = q.snake, m = q.me;
       let e, l;
-      if (q.phase === 'in') { e = W.at(14.2, 9.2, 2.1); l = W.at(18.2, 14.2, 1.1); }
-      else if (q.phase === 'talk' && cut?.k === 0) { e = by(m, -0.9, 0.7, 1.75); l = by(s, 0, 0, 1.4); }
-      else if (q.phase === 'talk') { e = by(s, -0.5, -1.0, 1.75); l = by(m, 0, 0, 1.45); }
-      else { e = W.at(17.2, 9.4, 1.9); l = W.at(18, 13.4, 0.95); }
+      if (q.phase === 'in') { e = W.at(16.1, 11.6 - Math.min(0.6, q.pt * 0.2), 1.95); l = W.at(18.6, 14.8, 0.85); }
+      else if (q.phase === 'talk' && cut?.k === 0) { e = by(m, -0.7, 0.7, 1.7); l = by(s, 0, 0, 1.05); }
+      else if (q.phase === 'talk') { e = by(s, -0.5, -0.9, 1.7); l = by(m, 0, 0, 1.1); }
+      else { e = W.at(19, 10.4, 1.8); l = W.at(17.8, 13.8, 0.8); }
       return shoot(ctx, new THREE.Vector3(e.x, e.y, e.z), new THREE.Vector3(l.x, l.y, l.z));
     },
     stop(ctx) {
       world.sheet.visible = false;
-      for (const k of [ME, S]) ctx.cast.setActor(k, null, null);
+      for (const k of [ME, S]) act(ctx.cast, k, null, null);
       ctx.cast.setConversation?.(null);
       hideMe(ctx, false);
     }
@@ -221,7 +221,7 @@ const SCENES = {
       putCar(ctx, 10);
       q.phase = 'talk'; q.pt = 0; q.z = 10;
       q.me = { ...W.at(40.2, 8.4), heading: 0.9 };
-      movePlayer(ctx, W.at(40.2, 8.4), 0.9);
+      movePlayer(ctx, W.at(33, 10), Math.PI / 2);
       hideMe(ctx, true);
       ctx.cut(q.lines, () => { q.phase = 'in'; q.pt = 0; });
     },
@@ -243,22 +243,22 @@ const SCENES = {
         putCar(ctx, Math.min(33, q.z));
         if (q.pt > 3.4) return true;
       }
-      if (show) { m.y = ctx.controllerManager.getGroundHeight(m.x, m.z, 'person'); cast.setActor(ME, cast.playerModel, { ...m, speed }, 'idle'); }
-      else cast.setActor(ME, null, null);
+      if (show) { m.y = ctx.controllerManager.getGroundHeight(m.x, m.z, 'person'); act(cast, ME, cast.playerModel, { ...m, speed }, 'idle'); }
+      else act(cast, ME, null, null);
       crew(ctx, q, Math.min(33, q.z), q.phase !== 'away');
       if (ctx.cutting()) talk(ctx, q.lines, ctx.cutting().k, q.lt, () => 'You');
     },
     camera(ctx, q, cut) {
       const W = world;
       let e, l;
-      if (q.phase === 'talk' && !(cut?.k > 0)) { e = W.at(41.2, 13.6, 1.6); l = W.at(43.9, 10, 1.1); } // Brayden and his belt
-      else if (q.phase === 'talk') { e = W.at(40.9, 7.4, 1.65); l = W.at(43.8, 9.5, 1.3); } // Little G out of the window
+      if (q.phase === 'talk' && !(cut?.k > 0)) { e = W.at(42.4, 12.5, 1.45); l = W.at(44.1, 10, 0.72); } // Brayden and his belt
+      else if (q.phase === 'talk') { e = W.at(41.6, 8.1, 1.55); l = W.at(43.8, 9.4, 0.85); } // Little G out of the window
       else if (q.phase === 'in') { e = W.at(39.6, 3.6, 2.4); l = W.at(44.5, 10, 1); }
       else { e = W.at(41.8, 3.4, 2.6); l = W.at(44.5, Math.min(33, q.z), 0.9); }
       return shoot(ctx, e, l);
     },
     stop(ctx, q) {
-      ctx.cast.setActor(ME, null, null);
+      act(ctx.cast, ME, null, null);
       ctx.cast.setConversation?.(null);
       hideMe(ctx, false);
       clearCar(ctx);
@@ -279,15 +279,15 @@ function putCar(ctx, z) {
 function crew(ctx, q, z, waiting) {
   const cast = ctx.cast, a = world.at(44.5, z);
   const tug = Math.sin(q.t * 4.2);
-  const bray = { x: a.x - 0.4, y: a.y + 0.66, z: a.z + 0.12, heading: waiting ? -0.35 : 0, hips: true, upright: 0.05 };
-  cast.setActor(B, STORY_CAST.Brayden, { ...bray, reach: waiting ? [ // the belt: from over his shoulder across to the buckle, and again
-    { x: a.x - 0.34 + tug * 0.18, y: a.y + 0.98 - tug * 0.2, z: a.z + 0.42 },
-    { x: a.x - 0.62, y: a.y + 1.22 + tug * 0.08, z: a.z + 0.24, left: true }] : null }, 'sit');
-  const lg = { x: a.x - 0.84, y: a.y + 0.98, z: a.z - 0.72, heading: -Math.PI / 2, hips: true, upright: 0.35 };
-  cast.setActor(G, STORY_CAST['Little G'], { ...lg, reach: waiting ? [ // beckoning
-    { x: a.x - 1.35, y: a.y + 1.55 + Math.max(0, tug) * 0.25, z: a.z - 0.95 - tug * 0.15 }] : null }, 'sit');
+  const bray = { x: a.x - 0.4, y: a.y + 0.45, z: a.z + 0.12, heading: waiting ? -0.35 : 0, hips: true, upright: 0.05 };
+  act(cast, B, STORY_CAST.Brayden, { ...bray, reach: waiting ? [ // the belt: from over his shoulder across to the buckle, and again
+    { x: a.x - 0.34 + tug * 0.18, y: a.y + 0.78 - tug * 0.2, z: a.z + 0.42 },
+    { x: a.x - 0.62, y: a.y + 1.02 + tug * 0.08, z: a.z + 0.24, left: true }] : null }, 'sit');
+  const lg = { x: a.x - 0.72, y: a.y + 0.62, z: a.z - 0.72, heading: -Math.PI / 2, hips: true, upright: 0.35 };
+  act(cast, G, STORY_CAST['Little G'], { ...lg, reach: waiting ? [ // beckoning
+    { x: a.x - 1.35, y: a.y + 1.3 + Math.max(0, tug) * 0.25, z: a.z - 0.95 - tug * 0.15 }] : null }, 'sit');
 }
-function clearCar(ctx) { for (const k of [B, G]) ctx.cast.setActor(k, null, null); }
+function clearCar(ctx) { for (const k of [B, G]) act(ctx.cast, k, null, null); }
 
 /** A step's `run`: js/missions.js calls start, then update (true: the step is done) and camera every frame, then stop */
 export function breakout(name, lines = null) {

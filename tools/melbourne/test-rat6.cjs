@@ -85,7 +85,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   // the drive south and west to Poplar Road is clear of everything solid
   const blocked = await run(() => {
     const C = __city.pentridge.centre, S = __city.missions.staging, out = [];
-    const way = [[44.5, 13], [44.5, 34], [38, 40.5], [0, 40.5], [-62, 40.5]];
+    const way = [[44.5, 14], [44.5, 34], [38, 40.5], [0, 40.5], [-62, 40.5]];
     for (let i = 1; i < way.length; i++) for (let k = 0; k <= 20; k++) {
       const x = C.x + way[i - 1][0] + (way[i][0] - way[i - 1][0]) * k / 20, z = C.z + way[i - 1][1] + (way[i][1] - way[i - 1][1]) * k / 20;
       if (!S.around(x, z, 3).clear(x, z, 1)) out.push([+(x - C.x).toFixed(1), +(z - C.z).toFixed(1)]);

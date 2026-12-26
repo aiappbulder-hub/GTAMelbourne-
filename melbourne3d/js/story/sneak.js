@@ -2,7 +2,7 @@
 // prison's two tower lights, cover to hide behind, a meter that fills while you are seen, and a quick black fade back to the last
 // cover when it is full. Forgiving on purpose. No weapon needed, only walking.
 import * as THREE from 'three/webgpu';
-import { showProps } from './props.js';
+import { showProps, act } from './props.js';
 
 export const SNEAK = {
   range: 9, fov: 70, eye: 1.6, chest: 1.05,
@@ -89,7 +89,7 @@ export function createSneak({ scene, cast, controllerManager, pentridge, sub, vo
       const hand = { x: g.x + Math.sin(h) * 0.42 - Math.cos(h) * 0.22, y: y + 1.12, z: g.z + Math.cos(h) * 0.42 + Math.sin(h) * 0.22 };
       const reach = [hand];
       if (smoking) reach.push({ x: g.x + Math.sin(h) * 0.2 + Math.cos(h) * 0.07, y: y + 1.52 - Math.max(0, Math.sin(t * 2.2)) * 0.25, z: g.z + Math.cos(h) * 0.2 - Math.sin(h) * 0.07, left: true });
-      cast.setActor(g.key, g.id, { x: g.x, y, z: g.z, heading: h, speed, ease: 5, reach }, 'idle');
+      act(cast, g.key, g.id, { x: g.x, y, z: g.z, heading: h, speed, ease: 5, reach }, 'idle');
       showProps(cast.actor(g.key), smoking ? ['torch', 'cigarette'] : ['torch']);
       g.look = h; g.y = y;
       g.fan.position.set(g.x, y + 0.08, g.z); g.fan.rotation.y = h; g.fan.visible = true;
@@ -159,7 +159,7 @@ export function createSneak({ scene, cast, controllerManager, pentridge, sub, vo
       }
     },
     stop() {
-      for (const g of guards) { g.fan.visible = false; cast.setActor(g.key, null, null); }
+      for (const g of guards) { g.fan.visible = false; act(cast, g.key, null, null); }
       meter.style.opacity = '0'; black.style.opacity = '0'; level = 0; caughtT = 0;
     }
   };

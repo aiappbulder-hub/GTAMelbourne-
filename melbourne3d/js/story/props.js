@@ -12,10 +12,13 @@ const KINDS = {
   cigarette: ['Left', () => [box(0.012, 0.012, 0.085, M.white, 0, -0.09, 0.05), box(0.014, 0.014, 0.014, M.ember, 0, -0.09, 0.098)]]
 };
 
+/** cast.setActor, with the hands' reaches at full weight unless they say (js/people.js wants a `w` on each) */
+export const act = (cast, key, id, pose, anim) => cast.setActor(key, id, pose?.reach ? { ...pose, reach: pose.reach.map((r) => ({ w: 1, ...r })) } : pose, anim);
+
 export function giveProp(person, kind) {
   if (!person) return null;
-  person.props ||= {};
-  if (person.props[kind]) return person.props[kind];
+  person.storyProps ||= {};
+  if (person.storyProps[kind]) return person.storyProps[kind];
   const [side, make] = KINDS[kind] || [];
   const bone = side && (person.root.getObjectByName(`${side}Hand`) || person.root.getObjectByName(`Bip01_${side[0]}_Hand`));
   if (!bone) return null;
@@ -27,11 +30,11 @@ export function giveProp(person, kind) {
   holder.scale.set(1 / s.x, 1 / s.y, 1 / s.z);
   holder.add(...make());
   bone.add(holder);
-  return (person.props[kind] = holder);
+  return (person.storyProps[kind] = holder);
 }
 /** Hand over every kind in `kinds` and put the rest of this person's things away */
 export function showProps(person, kinds = []) {
   if (!person) return;
   for (const k of kinds) giveProp(person, k);
-  for (const [k, h] of Object.entries(person.props || {})) h.visible = kinds.includes(k);
+  for (const [k, h] of Object.entries(person.storyProps || {})) h.visible = kinds.includes(k);
 }
