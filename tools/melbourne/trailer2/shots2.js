@@ -85,7 +85,7 @@ function gunInFist(shot) {
     C.scene.traverse((o) => { const p = o.geometry?.parameters; if (p && ((p.width === 0.03 && p.height === 0.1 && p.depth === 0.045) || (p.width === 0.034 && p.depth === 0.18))) { let h = o; while (h && h.name !== 'held') h = h.parent; if (!h) o.visible = false; } });
     if (!gun) { gun = k.clone(true); gun.name = 'held'; gun.traverse((o) => { o.visible = true; }); C.scene.add(gun); }
     const h = C.shots.api.hand('Tess');
-    gun.visible = true; gun.position.set(h.x + Math.sin(q.h) * 0.075, h.y + 0.005, h.z + Math.cos(q.h) * 0.075); gun.rotation.set(0, q.h, 0);
+    gun.visible = true; gun.position.set(h.x, h.y + 0.012, h.z); gun.rotation.set(0, q.h, 0);
   };
   shot.end = (S) => { gun?.removeFromParent(); gun = null; end?.(S); };
   return shot;

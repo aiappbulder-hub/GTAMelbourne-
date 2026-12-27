@@ -140,5 +140,11 @@ function placeProp(a, side, h) {
   _m.makeBasis(_a.crossVectors(_b, _c), _b, _c);
   h.prop.quaternion.setFromRotationMatrix(_m);
   h.prop.position.copy(g.at);
+  if (h.prop.userData.inPalm) { // a gun's grip sits in the fist, not out at the finger pads
+    const r = handRig(a)[side];
+    r.hand.getWorldPosition(_a);
+    const k = r.fingers.find((f) => f.name === 'middle').segs[0].b.getWorldPosition(new THREE.Vector3());
+    h.prop.position.copy(_a).lerp(k, 0.75);
+  }
   if (h.grip) h.prop.position.addScaledVector(_b, -h.grip); // (h.grip: how far up the prop, along its own +y, it is held)
 }
