@@ -31,7 +31,14 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
     const p = await open();
     const i = await p.evaluate((n) => __city.missions.missions.findIndex((m) => m.id === `R${n}`), n);
     await p.evaluate((i) => __city.missions.startNow(i), i);
-    await p.waitForFunction(() => __city.missions.debug().step >= 0 && !__city.missions.debug().blackout, null, { timeout: 180000 });
+    // (part 3 opens with the long West Gate film: skip openings until there is a first step)
+    for (let k = 0; k < 250; k++) {
+      const go = await p.evaluate(() => { const C = __city, d = C.missions.debug(); if (d.step >= 0 && !d.blackout) return true;
+        if (C.shots?.active) C.shots.skip(); else if (d.inCut) C.missions.skipCut(); return false; });
+      if (go) break;
+      if (k === 249) throw new Error(`part ${n} never got to its first step: ${JSON.stringify(await state(p))}`);
+      await p.waitForTimeout(700);
+    }
     await p.evaluate(() => { __city.wanted?.setStars?.(2); const M = __city.missions; M.debugGotoStep(M.steps.length - 1); });
     // finish the last step, whatever it is
     const t0 = Date.now();
