@@ -6,6 +6,7 @@ import { makeProp } from './props.js';
 
 export const PLACES = {
   R4_PARK: { x: -800, z: 485, label: 'Southbank, by the casino' },
+  R4_GETAWAY: { x: -862, z: 500, label: 'Southbank promenade, by the casino' }, // (open ground: a retry's car)
   R4_CLEAR: { x: -1150, z: 700, label: 'Clarendon Street, South Melbourne' }
 };
 export const ROUTES = {};
@@ -141,7 +142,7 @@ export const JOBS = [{
         { ...alarm, lines: [[0.4, 'Davo', "That's the alarm. Is that the alarm? Callum, that's the alarm!"]] },
         { ...out, lines: [] },
         { ...car, text: 'A police car is coming down Southbank. Get a car, any car (F by one).', lines: [] },
-        { ...evade, retry: { at: 'R4_PARK', car: 'territorial' }, lines: [[1.5, 'Little G', 'Left, bro! Left! Your other fucking left!']] },
+        { ...evade, retry: { at: 'R4_GETAWAY', car: 'territorial', heading: -Math.PI / 2 }, lines: [[1.5, 'Little G', 'Left, bro! Left! Your other fucking left!']] },
         { text: 'Pull up on Clarendon Street.', at: { place: 'R4_CLEAR' }, r: 14, car: true },
         { text: 'Two hundred grand each.', shots: notes },
         { text: 'Get back in and take Davo home.', at: { place: 'CLAR_WHITE' }, r: 14, car: true, passenger: 'Davo',

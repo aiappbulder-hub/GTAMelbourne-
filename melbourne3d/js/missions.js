@@ -1796,8 +1796,9 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     gameplay?.leaveCarNow?.();
     const c = typeof to.at === 'string' ? resolve({ place: to.at }) : to.at;
     if (controllerManager.activeMode !== 'person') window.__city?.selectMode?.('person');
-    window.__city?.teleportTo?.(c.x, c.z, 0);
-    Promise.resolve(to.car ? gameplay?.boardCar?.(to.car, c.x, c.z, 0) : null).then(() => later(1.8, () => {
+    const h = to.heading || 0; // (which way they are set down facing: a retry's `heading`)
+    window.__city?.teleportTo?.(c.x, c.z, h);
+    Promise.resolve(to.car ? gameplay?.boardCar?.(to.car, c.x, c.z, h) : null).then(() => later(1.8, () => {
       if (mission !== m) return;
       m.blackout = false;
       elBlack.classList.remove('on');

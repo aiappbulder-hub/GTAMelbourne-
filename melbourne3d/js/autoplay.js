@@ -165,7 +165,8 @@ export function createAutoplay({ cm, missions, gameplay, autoDrive, phone, mapSy
     }
     // the roads didn't get it there (a marker off every street: the auto drive only goes round): the rest of the way by
     // the clear ground, as it walks
-    if (direct && d < 220) {
+    directT -= 0.05;
+    if (direct && (d < 220 || directT > 0)) {
       driveOff();
       routeAge += 1;
       if (!route?.length || routeAge > 200) { route = findPath(p, to, 1.1, true); routeAge = 0; }
@@ -341,7 +342,7 @@ export function createAutoplay({ cm, missions, gameplay, autoDrive, phone, mapSy
   }
 
   // ---------------------------------------------------------------- what to do now
-  let direct = false, goal = null, awayGoal = null, stepKey = '', partKey = '', progressAt = 0, bestD = Infinity, idle = 0, tries = 0, unstick = 0, unstickDir = 1, stuckFails = {};
+  let direct = false, directT = 0, goal = null, awayGoal = null, stepKey = '', partKey = '', progressAt = 0, bestD = Infinity, idle = 0, tries = 0, unstick = 0, unstickDir = 1, stuckFails = {};
   function newStep() {
     goal = awayGoal = null; direct = false; crumbs = []; crumbAt = 0; route = null; hideAt = null; foe = null;
     sneakAt = 0; sneakGo = false; idle = 0; tries = 0; bestD = Infinity; unstick = 0;
@@ -419,7 +420,7 @@ export function createAutoplay({ cm, missions, gameplay, autoDrive, phone, mapSy
     if (tries <= 3) {
       note('unstick', `try ${tries}: ${state}, ${at()}, ${d.toFixed(0)} m to go`);
       unstick = inCar() ? 1.8 + tries * 0.5 : 1 + tries * 0.4; unstickDir = tries % 2 ? 1 : -1;
-      driveOff(); route = null; direct = inCar();
+      driveOff(); route = null; direct = inCar(); directT = 15;
       return;
     }
     tries = 0;
