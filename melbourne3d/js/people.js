@@ -2098,6 +2098,13 @@ export function createCast({ scene, controllerManager, night = null }) {
     a.group.updateMatrixWorld(true);
     const head = o.parent.getWorldDirection(_f.set(0, 0, 1)); // the bike's forward, for the arms' elbows
     a.heading = Math.atan2(head.x, head.z);
+    if (o.inCar) { // sat back in a low car, shins and feet put away (they'd come out through its floor)
+      a.shins ||= (() => { const l = []; a.root.traverse((b) => { if (b.isBone && /(Calf|(Left|Right)Leg)$/.test(b.name)) l.push(b); }); return l; })();
+      for (const b of a.shins) b.scale.setScalar(0.001);
+      a.upright = 0.05; sitUp(a);
+      if (hips) { const p = hips.getWorldPosition(new THREE.Vector3()); o.parent.worldToLocal(p); a.group.position.x += (o.seat.x || 0) - p.x; a.group.position.y += o.seat.y - p.y; a.group.position.z += o.seat.z - p.z; }
+      a.group.updateMatrixWorld(true);
+    }
     if (o.grips) for (let i = 0; i < 2; i++) {
       const w = o.grips[i].getWorldPosition(new THREE.Vector3());
       reachArm(a, { x: w.x, y: w.y, z: w.z, left: i === 0 }, 1);

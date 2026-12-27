@@ -489,7 +489,8 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
   const besideCar = (c, along, out) => ({ x: c.x + Math.sin(c.h) * along - Math.cos(c.h) * out, z: c.z + Math.cos(c.h) * along + Math.sin(c.h) * out });
   let seq = null; // getting in: turning to the car, opening the door, (dragging the driver out,) sitting down
   let passenger = null, passengerShown = false; // (setPassenger)
-  const PASSENGER_SEAT = { x: 0.42, y: 0.92, z: 0.15 };
+  // where a passenger's hips go: Kirra's ute sits high; a sedan's seat is half that height (with the ute's, they stood out of the roof)
+  const PASSENGER_SEAT = { strainger: { x: 0.42, y: 0.92, z: 0.15 }, sedan: { x: 0.4, y: 0.45, z: 0.12 } };
   let driverShown = false; // the player's rig drawn at the wheel of an open car
   let stepOut = null; // getting out: climbing out of the seat
   let halted = null; // { v, s }: a car in the traffic the player is going for, braking to a stop (s m/s)
@@ -2606,7 +2607,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     // a mission's passenger, in the left seat
     if (passenger && riding === 'sports' && sports.def.id === passenger.car && cm.activeMode === 'car' && sports.mesh && cast?.setRider) {
       sports.mesh.updateMatrixWorld(true);
-      cast.setRider('passenger', passenger.id, { parent: sports.mesh, seat: PASSENGER_SEAT, dt, plain: true });
+      cast.setRider('passenger', passenger.id, { parent: sports.mesh, seat: PASSENGER_SEAT[passenger.car] || PASSENGER_SEAT.sedan, inCar: passenger.car !== 'strainger', dt, plain: true });
       passengerShown = true;
     } else if (passengerShown) { cast?.setRider('passenger', null, null); passengerShown = false; }
 
