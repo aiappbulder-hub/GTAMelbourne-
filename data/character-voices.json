@@ -5893,6 +5893,166 @@
       "file": "dialogue/player/player_n068.mp3",
       "duration": 2.53,
       "take": "designed"
+    },
+    {
+      "id": "player_n070",
+      "character": "player",
+      "category": "story",
+      "folder": "dialogue/player",
+      "text": "Come here, you idiot.",
+      "file": "dialogue/player/player_n070.mp3",
+      "duration": 1.44,
+      "take": "designed"
+    },
+    {
+      "id": "brayden_n072",
+      "character": "brayden",
+      "category": "story",
+      "folder": "dialogue/brayden",
+      "text": "...I've got no what?",
+      "file": "dialogue/brayden/brayden_n072.mp3",
+      "duration": 1.28,
+      "take": "designed"
+    },
+    {
+      "id": "player_n073",
+      "character": "player",
+      "category": "story",
+      "folder": "dialogue/player",
+      "text": "Davo. Get me a meeting with Vince.",
+      "file": "dialogue/player/player_n073.mp3",
+      "duration": 2.56,
+      "take": "designed"
+    },
+    {
+      "id": "vince_n074",
+      "character": "vince",
+      "category": "story",
+      "folder": "dialogue/vince",
+      "text": "You know my niece. She'll fix you a drink.",
+      "file": "dialogue/vince/vince_n074.mp3",
+      "duration": 2.53,
+      "take": "designed"
+    },
+    {
+      "id": "tess_n075",
+      "character": "tess",
+      "category": "story",
+      "folder": "dialogue/tess",
+      "text": "He's got six men out the back. I can count.",
+      "file": "dialogue/tess/tess_n075.mp3",
+      "duration": 2.27,
+      "take": "designed"
+    },
+    {
+      "id": "vince_n076",
+      "character": "vince",
+      "category": "story",
+      "folder": "dialogue/vince",
+      "text": "Ten years. You got old.",
+      "file": "dialogue/vince/vince_n076.mp3",
+      "duration": 2.19,
+      "take": "designed"
+    },
+    {
+      "id": "player_n077",
+      "character": "player",
+      "category": "story",
+      "folder": "dialogue/player",
+      "text": "You were already old.",
+      "file": "dialogue/player/player_n077.mp3",
+      "duration": 1.44,
+      "take": "designed"
+    },
+    {
+      "id": "vince_n078",
+      "character": "vince",
+      "category": "story",
+      "folder": "dialogue/vince",
+      "text": "The money, and it's finished. My word.",
+      "file": "dialogue/vince/vince_n078.mp3",
+      "duration": 2.95,
+      "take": "designed"
+    },
+    {
+      "id": "player_n085",
+      "character": "player",
+      "category": "story",
+      "folder": "dialogue/player",
+      "text": "Read the obituaries.",
+      "file": "dialogue/player/player_n085.mp3",
+      "duration": 1.31,
+      "take": "designed"
+    },
+    {
+      "id": "player_n086",
+      "character": "player",
+      "category": "story",
+      "folder": "dialogue/player",
+      "text": "He's your uncle.",
+      "file": "dialogue/player/player_n086.mp3",
+      "duration": 1.1,
+      "take": "designed"
+    },
+    {
+      "id": "tess_n087",
+      "character": "tess",
+      "category": "story",
+      "folder": "dialogue/tess",
+      "text": "He told me he had nothing to do with it. Looked me in the eye at Christmas, ten years running.",
+      "file": "dialogue/tess/tess_n087.mp3",
+      "duration": 4.34,
+      "take": "designed"
+    },
+    {
+      "id": "player_n088",
+      "character": "player",
+      "category": "story",
+      "folder": "dialogue/player",
+      "text": "I can afford the stool now.",
+      "file": "dialogue/player/player_n088.mp3",
+      "duration": 1.85,
+      "take": "designed"
+    },
+    {
+      "id": "tess_n089",
+      "character": "tess",
+      "category": "story",
+      "folder": "dialogue/tess",
+      "text": "...I knock off at ten.",
+      "file": "dialogue/tess/tess_n089.mp3",
+      "duration": 1.23,
+      "take": "designed"
+    },
+    {
+      "id": "snake_n090",
+      "character": "snake",
+      "category": "story",
+      "folder": "dialogue/snake",
+      "text": "So. Who do I work for now?",
+      "file": "dialogue/snake/snake_n090.mp3",
+      "duration": 2.17,
+      "take": "designed"
+    },
+    {
+      "id": "marsh_n091",
+      "character": "marsh",
+      "category": "story",
+      "folder": "dialogue/marsh",
+      "text": "Vince Lombardo's car blew up and nobody saw a thing. Funny street.",
+      "file": "dialogue/marsh/marsh_n091.mp3",
+      "duration": 4.65,
+      "take": "designed"
+    },
+    {
+      "id": "player_n092",
+      "character": "player",
+      "category": "story",
+      "folder": "dialogue/player",
+      "text": "Am I still wanted?",
+      "file": "dialogue/player/player_n092.mp3",
+      "duration": 1.28,
+      "take": "designed"
     }
   ]
 }
