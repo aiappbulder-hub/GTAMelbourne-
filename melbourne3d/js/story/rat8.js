@@ -136,7 +136,7 @@ const ON_VINCE = { from: [0.62, 1.4, 0.75], look: [-0.1, 1.12, 2.35], fov: 42 };
 const ON_TESS = { from: [0.75, 1.55, 0.5], look: [-0.7, 1.35, 1.6], fov: 44 };
 const ON_YOU = { from: [0.6, 1.4, 2.4], look: [-0.05, 1.15, 0.75], fov: 44 };
 const PROPS = [{ key: 'glass', kind: 'glass', at: [-0.3, 0.84, 1.5] }, { key: 'wine', kind: 'glass', at: [0.3, 0.84, 1.82] }];
-const napkin = (t, api) => [by(api, 'Vince', 0.1 + Math.sin(t * 3) * 0.06, 0.86, 0.36), by(api, 'Vince', -0.1 - Math.sin(t * 3) * 0.06, 0.86, 0.36, 1, true)];
+const napkin = (t, api) => [by(api, 'Vince', 0.1 + Math.sin(t * 1.2) * 0.02, 0.86, 0.36), by(api, 'Vince', -0.1 - Math.sin(t * 1.2) * 0.02, 0.86, 0.36, 1, true)];
 const folding = (api) => { const q = api.person('Vince'); if (!q) return; const n = K.thing('napkin', 'napkin'); n.position.copy(api.world(0, 0.8, 2.02)); };
 let pouring = null;
 const tessPour = (t, api, dt) => { if (t > 0.3) (pouring ||= pour('cut_Tess', 'bottle', api.prop('glass'), 2.6))(dt); };

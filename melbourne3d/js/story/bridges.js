@@ -53,16 +53,19 @@ const CSS = `
 .br .br-card small, .br-title small { display: block; margin-top: 8px; font: 500 12px/1.3 Inter, system-ui, sans-serif; letter-spacing: .24em; text-transform: uppercase; opacity: .75; }
 .br .br-card.low { justify-content: flex-end; align-items: flex-start; padding: 0 5vw 14vh; text-shadow: 0 2px 8px #000; }
 .br-title { position: fixed; left: 4vw; bottom: 22vh; z-index: 31; color: #fff; text-shadow: 0 2px 8px #000; pointer-events: none; opacity: 0; transition: opacity .6s; }
-.br-money { position: fixed; left: 18px; top: 208px; z-index: 31; font: 700 16px Inter, system-ui, sans-serif; color: #8ee07a; text-shadow: 0 1px 4px #000; pointer-events: none; }
-.br-skip { position: fixed; right: 18px; top: 190px; z-index: 81; padding: 8px 14px; border: 1px solid rgba(255,255,255,.5); border-radius: 999px; background: rgba(0,0,0,.45); color: #fff; font: 600 13px Inter, system-ui, sans-serif; cursor: pointer; }
-.br-skip.film { top: auto; bottom: calc(11vh + 12px); }
+.br-money { position: fixed; right: 18px; top: 64px; z-index: 31; font: 700 16px/1 Inter, system-ui, sans-serif; color: #8ee07a; text-shadow: 0 1px 4px #000; pointer-events: none; }
+.br-skip { position: fixed; left: 18px; top: 214px; z-index: 81; padding: 8px 14px; border: 1px solid rgba(255,255,255,.5); border-radius: 999px; background: rgba(0,0,0,.45); color: #fff; font: 600 13px Inter, system-ui, sans-serif; cursor: pointer; }
+.br-skip.film { left: auto; right: 18px; top: auto; bottom: calc(11vh + 12px); }
+body.br-call :is(.gm-big, .br-money, .br-title, .gp-prompt, .gm-event, .mu-toast, #potato-hint) { visibility: hidden !important; }
+/* (small screens: the story's Skip mission button goes down the left, clear of the job's box, the money and the arrow) */
+@media (max-width: 1000px) { body.br-story .gm-skipjob { right: auto; left: 18px; top: 214px; } }
 .br-skip[hidden], .br[hidden] { display: none; }
 body.bridging :is(#hud-cluster, #minimap-card, .gp-speedo, .gp-prompt, .gp-weapon, .gp-hp, .gp-shield, .gp-name, .gm-money, .gm-timer, .gm-objective, .gm-pointer, #touch-controls, .mu-touch, header, .toolbar) { opacity: 0 !important; transition: opacity .6s; }
 body.bridging :is(.gm-big, .gm-cut, .gm-sub, .shot-line, .gm-skip, .gm-skipjob, .mu-toast, #potato-hint) { display: none !important; }`;
 
 const smooth = (k) => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
 
-export function createBridge({ cameraSystem, controllerManager, phone, voices, sub }) {
+export function createBridge({ cameraSystem, controllerManager, phone, voices, sub, onCalling = () => {} }) {
   let run = null, wait = null, root = null, ui = null, shown = 0, coin = 0;
   const last = { pos: new THREE.Vector3(), quat: new THREE.Quaternion(), fov: 50 };
   const _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), UP = new THREE.Vector3(0, 1, 0);
@@ -74,6 +77,7 @@ export function createBridge({ cameraSystem, controllerManager, phone, voices, s
     const style = document.createElement('style');
     style.textContent = CSS;
     document.head.append(style);
+    document.body.classList.add('br-story');
     const el = (cls, tag = 'div') => { const e = document.createElement(tag); e.className = cls; document.body.append(e); return e; };
     root = el('br');
     root.hidden = true;
@@ -105,14 +109,22 @@ export function createBridge({ cameraSystem, controllerManager, phone, voices, s
     ui.skip.hidden = false; ui.skip.classList.remove('film');
     log.push({ call: from });
   }
-  function toast(money) { build(); ui.money.textContent = money || ''; coin = money ? 4 : 0; }
+  function toast(money) { build(); ui.money.textContent = money || ''; coin = money ? 4 : 0; beside(); }
+  function beside() { // (the "+$" sits just left of the money, never over anything said)
+    const r = document.querySelector('.gm-money')?.getBoundingClientRect();
+    if (!r?.width) return;
+    ui.money.style.top = `${Math.round(r.top + r.height / 2 - 8)}px`;
+    ui.money.style.right = `${Math.round(innerWidth - r.left + 10)}px`;
+  }
+  function hush(on) { document.body.classList.toggle('br-call', on); onCalling(on); }
   function ringNow() {
     const w = wait;
     w.phase = 'ring';
     w.ringing?.();
+    hush(true);
     if (w.rider) { talk(); return; }
     const ok = phone.ring({ from: w.from, noDecline: true, autoAnswer: 10, ringFor: 60, onAnswer: () => { if (wait === w) talk(); }, onHangUp: () => { if (wait === w) heard(); } });
-    if (!ok) w.phase = 'drive'; // (someone else is on the line: next frame)
+    if (!ok) { w.phase = 'drive'; hush(false); } // (someone else is on the line: next frame)
   }
   function talk() {
     wait.phase = 'talk'; wait.k = -1; wait.t = 0; wait.line = { busy: false, gap: 0 };
@@ -128,6 +140,7 @@ export function createBridge({ cameraSystem, controllerManager, phone, voices, s
     if (wait.rider) giveProp('passenger', null);
     if (wait.phase !== 'drive') { phone.end(); voices?.stopStory?.(); }
     wait = null;
+    hush(false);
     if (ui) ui.skip.hidden = true;
   }
   function waiting(dt) {

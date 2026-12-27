@@ -1440,7 +1440,9 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     bigT = secs;
     if (RAT) document.body.classList.add('gm-titling');
   }
-  function sub(text, secs = 4) {
+  let calling = false; // (?rat: the phone is ringing or in use: the caller's words stand alone)
+  function sub(text, secs = 4, theCall = false) {
+    if (calling && !theCall) return;
     text = String(text).replace(/^([\w ]+): "(.*)"$/, '$1: $2'); // (no quote marks round a said line)
     if (cut) return; // (never over a cut scene's own lines)
     elSub.textContent = text;
@@ -1997,7 +1999,8 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
   // a black card between chapters (2004, 2026) with the Ferryman's voice over it; no job starts under it
   const phone = createPhone({ audio: () => window.__city?.audio, controllerManager, cast, voices });
   if (window.__city) window.__city.phone = phone;
-  const bridge = createBridge({ cameraSystem, controllerManager, phone, voices, sub });
+  const bridge = createBridge({ cameraSystem, controllerManager, phone, voices, sub: (text, secs) => sub(text, secs, true),
+    onCalling: (on) => { if (on && !calling) { subT = 0; elSub.textContent = ''; } calling = on; } });
   let cardUp = false;
   let chainJob = null; // { n, t }: the next job (def.chain) starts by itself t seconds after the last one passed (and any chapter card)
   let ride = { job: -1, t: 0, said: 0 }; // the passenger's talk on the way to the next job

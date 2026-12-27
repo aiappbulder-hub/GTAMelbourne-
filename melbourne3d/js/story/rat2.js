@@ -3,6 +3,7 @@
 import { terrainHeight } from '../terrain.js';
 import { makeProp, pour } from './props.js';
 import { R1_VINCE, R1_TURN, local, nonnas } from './rat1.js';
+import { onEar } from './rat-kit.js';
 
 // Vince's pub: the east side of Smith St, on the corner of Derby St. In a scene x runs along the footpath (the corner is at
 // +6.5), z out from the wall to the road.
@@ -56,7 +57,7 @@ function call() {
     at: { x: R1_VINCE.x, z: R1_VINCE.z }, turn: R1_TURN,
     shots: [
       { seconds: 6, cam: { from: [3.4, 1.6, 4.2], look: [0.5, 1.35, 2.4], to: [4.6, 1.55, 3.6], lookTo: [2.4, 1.4, 2.4] },
-        people: [{ who: 'You', at: [-1.5, 2.6], path: [[2.8, 2.5]], speed: 0.8, hold: 'phone', anim: 'phone', reach: own('You', 0.07, 1.6, -0.11) }],
+        people: [{ who: 'You', at: [-1.5, 2.6], path: [[2.8, 2.5]], speed: 0.8, reach: onEar('You') }],
         lines: [['Davo', "It's Davo. Some bikies are leaning on Vince's pub on Smith Street. Bring your bad mood.", 0.8]] }
     ]
   };

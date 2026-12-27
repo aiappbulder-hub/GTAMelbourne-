@@ -30,6 +30,15 @@ export function findDoorstep(cx, cz, { left = -1.6, right = 1.6, out = 4 } = {})
   return best;
 }
 const _m = new THREE.Vector3();
+/** A worried person's `reach`: one hand holding the other wrist still, low in front, barely moving with their breathing */
+export function clasp(who) {
+  return (t, api) => {
+    const q = api.person(who);
+    if (!q) return null;
+    const sway = Math.sin(t * 0.7) * 0.012, at = (x, y, z, left) => ({ x: q.x + Math.cos(q.h) * (x + sway) + Math.sin(q.h) * z, y: q.y + y, z: q.z - Math.sin(q.h) * (x + sway) + Math.cos(q.h) * z, w: 1, left });
+    return [at(0.02, 0.91, 0.19, true), at(-0.03, 0.93, 0.22, false)];
+  };
+}
 /** A person's `reach`: every `period` s the hand comes up to their mouth (from `dip` [x, y, z] in the scene, if given) */
 export function handToMouth(who, period = 3, dip = null) {
   return (t, api) => {
