@@ -35,7 +35,8 @@ Callum's share is under her floor, every dollar. Vince offers peace for the mone
 - How did Marsh get to Little G? He tailed Brayden home from the pub. He ran Little G's name, and up came an old drug charge from Hosier Lane.
 - Why did Little G talk? Not for the bong. Marsh tells him Vince has a hit out on Callum; Little G remembers the boat's name, knows it is Vince's, and can't reach Callum because his phone is off (Davo told him to). Being arrested is the only thing that keeps him alive.
 - How do they find out about the trap? Little G knows it is Vince's boat; Davo knows who was on it. He asked for the boat; years later one of Vince's men got drunk and told him who had been waiting on it.
-- Why did Marsh need Little G if he heard Brayden? Brayden only said they were rich and leaving. No boat, no berth, no proof.
+- Why did Marsh need Little G if he heard Brayden? Brayden said Callum's name and that they're rich and leaving tonight. No boat, no berth, no proof.
+- Why doesn't Marsh arrest Brayden? He has nothing on him but a drunk's bragging, and he wants Vince. Brayden loose leads him to Little G, Little G to Callum, and Callum might give him Vince.
 - Why did the cops never find the money? Little G had it. It never left Nan's.
 - Did Marsh tell Callum? No. He kept Little G's name out of the file and only says somebody knew the berth.
 
@@ -66,12 +67,14 @@ Play: fight four bikies outside the pub; one rides off, chase him down.
 - Davo: Told them. Should I not have? ...I shouldn't have, should I.
 
 ## 3. Little G (West Gate, then Fitzroy) - about 3 min
+- Little G (call, as part 2 ends and you have driven a while; you then drive there): Bro, meet me on Clarendon Street. It's about Brayden.
 S1 as it is, with his real recordings: the filmed West Gate opening, the drive, Brayden and the air fryer (always the fryer). New last lines:
 - Brayden: Hey, you blokes want to know something? Casino on the river. The cage door doesn't lock. I did a week there on dishes.
 - Little G: You did a week. On dishes. YOU.
 - Brayden: Yeah, they let me go.
 
 ## 4. The Casino (Crown's inside, called just "the casino") - about 3 min
+- Davo (call, before you pick him up and drive him to the casino): It's tonight, mate. The casino. Come and get me, and wear something nice.
 B5's heist, with Davo, Little G and Brayden in the ear in place of Ruby. The four meet on the promenade.
 - Callum: Who owns this place?
 - Davo: Some company. It's always some company.
@@ -90,7 +93,7 @@ Then four quick shots, no controls:
 1. Vince alone with the casino's security screens. He stops the tape on Callum's face.
 - Vince: The one who doesn't rat.
 2. Tess's pub. Brayden on a stool, flush, buying for strangers. The bloke on the next stool, reading the form guide, is Marsh, off duty.
-- Brayden: I'm not saying we're rich. I'm just saying after tonight nobody's ever going to see us again.
+- Brayden: I'm not saying we're rich. I'm just saying after tonight nobody's ever going to see me and Callum again.
 - Tess: Drink your beer, Brayden.
 - Marsh (to himself, folding the paper): Huh.
 3. Nan's street, night. Brayden weaves home singing. Marsh's car rolls along behind him with its lights off. Brayden waves at it.
@@ -158,6 +161,7 @@ Little G lifts a floorboard.
 - Callum: Davo. Get me a meeting with Vince.
 
 ## 8. Peace Talks (Lygon Street) - about 3 min
+- Davo (riding with you after Nan's; he takes a call, then tells you): Vince said yes. Lygon Street, his table. I don't like it, mate.
 The bag in Callum's car is full of newspaper; the real money stays under Brayden's bed. Only Callum, Davo and Little G know: nobody has told Brayden. Drive to Vince's restaurant with Davo; Little G and Brayden watch the cars.
 While Callum is inside, Snake, on Vince's orders, slips a bomb into the bag so Callum's car blows up on the way home (the player sees his hand and a red light). Brayden, trying to be useful, has already carried "the money" over to Vince's car.
 - Vince: You know my niece. She'll fix you a drink.

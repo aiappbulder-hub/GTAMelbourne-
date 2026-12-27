@@ -101,7 +101,7 @@ function doorFlash() {
       { seconds: 1.6, cam: both, html: phone(7), props: s.props, set: { 'Little G': { at: [-0.6, 0.8], face: -40 } }, update: (t, api) => { open(t, api); gx(t, api); } },
       { seconds: 2.4, cam: onG, html: phone(11), props: s.props, set: { 'Little G': { at: [-0.1, 0.35], face: 'cam', bow: 0.15, do: [[1.5, { reach: null, bow: 0.4 }]] } }, update: (t, api) => { open(t, api); gx(t, api); } },
       // no way left to warn you but the copper in front of him
-      line(onG, 'Little G', "...Berth nine. It's berth nine. Oh, fuck. Oh, fuck me.", { set: { 'Little G': { face: 'Marsh', bow: 0.2 } } }),
+      line(onG, 'Little G', "...Berth nine. It's berth nine. Oh, fuck. Oh, fuck me.", { set: { 'Little G': { face: 'Marsh', bow: 0.2, hold: null, reach: null, do: null } } }),
       { seconds: 2.6, cam: both, html: sepia, props: s.props, set: { Marsh: { path: [[4.8, 2.3]], speed: 2.2, face: undefined, reach: null }, 'Little G': { bow: 0.5 } }, update: (t, api) => { open(t, api); gx(t, api); } }
     ])
   };

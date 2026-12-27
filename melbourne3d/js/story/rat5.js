@@ -68,7 +68,7 @@ function pub() {
       enter: () => room('interiors'), to: { Brayden: 'Tess' },
       update: (t, api) => { slap(t, api); api.prop('glass').userData.level(Math.min(0.9, t / 3.5)); api.prop('beer').position.copy(api.world(-0.15, t < 3.5 ? 1.29 : -4, -0.3)); }, // (the beer running from the tap)
       people: [tess((t, api) => at(api, -0.15, 1.3, -0.3)), brayden, marsh],
-      lines: [['Brayden', "I'm not saying we're rich. I'm just saying after tonight nobody's ever going to see us again."]] },
+      lines: [['Brayden', "I'm not saying we're rich. I'm just saying after tonight nobody's ever going to see me and Callum again."]] },
     { at: BAR_AT, turn: -90, seconds: 3, cam: { from: [1.0, 1.8, 2.3], look: [-0.25, 1.3, -0.4], to: [0.8, 1.75, 2.1] }, props: bar,
       enter: (api) => api.prop('glass').userData.level(0.9),
       update: slap,
