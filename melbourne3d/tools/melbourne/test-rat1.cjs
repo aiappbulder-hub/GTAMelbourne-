@@ -131,6 +131,9 @@ const check = (ok, name, extra = '') => { if (!ok) failed++; console.log(`${ok ?
       await film('7-table');
       await until('part 1 passed', (s) => s.progress >= 1, 60);
       check(true, 'part 1 passed');
+      // you drive about until the phone rings (js/story/bridges.js): Skip makes it ring, then answer it and skip the talk
+      await page.waitForFunction(() => window.__city.bridge?.wait, null, { timeout: 60000, polling: 500 });
+      await page.evaluate(() => { const t = setInterval(() => { const w = window.__city.bridge.wait; if (!w) return clearInterval(t); if (w.phase === 'ring') window.__city.phone.answer(); else window.__city.bridge.skip(); }, 1500); });
     } else {
       await page.evaluate(() => window.__city.missions.startNow(1));
     }
