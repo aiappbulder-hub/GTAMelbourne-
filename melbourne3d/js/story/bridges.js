@@ -58,7 +58,7 @@ const CSS = `
 .br-skip.film { top: auto; bottom: calc(11vh + 12px); }
 .br-skip[hidden], .br[hidden] { display: none; }
 body.bridging :is(#hud-cluster, #minimap-card, .gp-speedo, .gp-prompt, .gp-weapon, .gp-hp, .gp-shield, .gp-name, .gm-money, .gm-timer, .gm-objective, .gm-pointer, #touch-controls, .mu-touch, header, .toolbar) { opacity: 0 !important; transition: opacity .6s; }
-body.bridging :is(.gm-big, .gm-sub, .shot-line, .gm-skip, .gm-skipjob, .mu-toast, #potato-hint) { display: none !important; }`;
+body.bridging :is(.gm-big, .gm-cut, .gm-sub, .shot-line, .gm-skip, .gm-skipjob, .mu-toast, #potato-hint) { display: none !important; }`;
 
 const smooth = (k) => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
 
