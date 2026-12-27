@@ -1715,6 +1715,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     if (opts?.link) { // (the call has been: the first step is the drive there, played like any other)
       const steps = opts.link.steps(def.steps.map((s, k) => ({ ...s, orig: k })));
       steps[0] = { ...steps[0], trip: true, time: undefined, retry: undefined };
+      if (steps[0].actors) steps[0].actors = steps[0].actors.map((a) => (a.waits ? { ...a, at: footpathNear(a.at) } : a)); // (on the footpath, not in the road)
       def = { ...def, steps, begin: null };
     }
     mission = { def, i, si: -1, timer: 0, data: {} };

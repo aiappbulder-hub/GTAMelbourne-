@@ -256,7 +256,21 @@ export function createBridge({ cameraSystem, controllerManager, phone, voices, s
     ui.title.style.opacity = '1';
     shown = 3.5;
   }
+  /** The Skip buttons step down out of the way of the distance arrow when it is pinned over them */
+  let looked = 0;
+  function dodge(dt) {
+    if ((looked -= dt) > 0 || !root) return;
+    looked = 0.2;
+    const a = document.querySelector('.gm-pointer.on')?.getBoundingClientRect();
+    for (const b of [ui.skip, document.querySelector('.gm-skipjob')]) {
+      if (!b) continue;
+      const r = b.getBoundingClientRect(), was = parseFloat(b.style.marginTop) || 0, top = r.top - was;
+      const over = a && r.width && a.left < r.right && a.right > r.left && a.top < top + r.height && a.bottom > top;
+      b.style.marginTop = over ? `${Math.round(a.bottom - top + 6)}px` : '';
+    }
+  }
   function update(dt) {
+    dodge(dt);
     if (shown > 0 && (shown -= dt) <= 0) ui.title.style.opacity = '0';
     if (coin > 0 && (coin -= dt) <= 0) ui.money.textContent = '';
     if (wait) waiting(dt);
