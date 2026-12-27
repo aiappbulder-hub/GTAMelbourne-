@@ -2,7 +2,7 @@
 // js/missions.js: the getaway (you drive), then filmed scenes (js/story/shots.js): Nan's kitchen table, the front door with its
 // words (part 5's DOOR_SCENE), Davo, and the loose board.
 import { DOOR_SCENE } from './rat5.js';
-import { findDoorstep, handToMouth, clasp } from './stage.js';
+import { findDoorstep, handToMouth } from './stage.js';
 import { cuts, kit, box, by, lamp, onEar } from './rat-kit.js';
 import { buildKitchen, buildBoard, BOARD } from './nans-kitchen.js';
 import * as THREE from 'three/webgpu';
@@ -39,7 +39,26 @@ const eat = (api) => { if (api.person('You')) K.hold('You', K.thing('fork', 'for
 
 // Little G, guilty: a pull on the vape, or holding his own wrist
 const puff = handToMouth('Little G', 2.4);
-const fidget = clasp('Little G');
+const fidget = null; // (hands by his sides or talking: a held wrist read as arms behind his back)
+// The hug: the right arm over his left shoulder, the hand flat on his upper back, the left arm under his right arm and round
+// his ribs (he does the same, so the arms cross without meeting), heads past each other, two pats, and let go
+const HUG_AT = 2.9, HUG_END = 5.8;
+const hugArms = (me, him, pats) => (t, api) => {
+  const w = Math.max(0, Math.min(1, (t - HUG_AT) / 0.6, (HUG_END - t) / 0.45));
+  if (!w) return null;
+  const A = api.person(me), B = api.person(him);
+  const way = (q) => [{ x: Math.sin(q.h), y: 0, z: Math.cos(q.h) }, { x: -Math.cos(q.h), y: 0, z: Math.sin(q.h) }]; // ahead, their right
+  const [, ar] = way(A), [bf, br] = way(B);
+  const arm = (right, up, back, f, pole, left) => {
+    const n = Math.hypot(f.x, f.y, f.z), F = { x: f.x / n, y: f.y / n, z: f.z / n };
+    return { x: B.x + br.x * right - bf.x * back - F.x * 0.07, y: B.y + up - F.y * 0.07, z: B.z + br.z * right - bf.z * back - F.z * 0.07, w, left, f: F, p: bf, pole, hand: 'flat' };
+  };
+  const pat = pats && t > 4.1 && t < 4.9 ? Math.max(0, Math.sin((t - 4.1) * Math.PI * 5)) * 0.045 : 0;
+  return [
+    arm(-0.02, 1.34, 0.145 + pat, { x: br.x * 0.4, y: -0.9, z: br.z * 0.4 }, { x: ar.x, y: 0.7, z: ar.z }, false),
+    arm(0.04, 1.14, 0.15, { x: -br.x, y: 0.1, z: -br.z }, { x: -ar.x, y: -0.5, z: -ar.z }, true)
+  ];
+};
 
 const SEATED = 0.53; // where the hips go: on the seat, 0.46 high (without it the clip sits them behind the chair's back)
 const YOU = { at: [-0.42, 0.7], face: 180, anim: 'sit', hips: SEATED };
@@ -73,9 +92,10 @@ function doorFlash() {
   const sepia = '<div style="position:absolute;inset:0;backdrop-filter:sepia(.55) contrast(1.05);-webkit-backdrop-filter:sepia(.55) contrast(1.05)"></div>';
   const open = (t, api, k = 1) => { K.frame(2.4, 0.5); api.prop('door')?.userData.open(k); };
   const gx = (t, api) => api.cast.setExpression(api.key('Little G'), 'worried');
-  const MARSH = { id: 'ara:sgt', at: [0.55, 1.35], face: 'Little G', hold: 'notebook', reach: (t, api) => { const m = api.person('Marsh'); return { x: m.x + Math.sin(m.h) * 0.34, y: m.y + 1.32, z: m.z + Math.cos(m.h) * 0.34, w: 1, left: false }; } };
+  const MARSH = { id: 'ara:sgt', at: [0.55, 1.35], face: 'Little G', hold: 'notebook', reach: (t, api) => { const m = api.person('Marsh'); return { x: m.x + Math.sin(m.h) * 0.34, y: m.y + 1.12, z: m.z + Math.cos(m.h) * 0.34, w: 1, left: false }; } };
   const LG = { at: [-0.1, 0.3], face: 'Marsh', hold: 'vape', reach: handToMouth('Little G', 2.6) };
   const both = { from: [1.7, 1.65, 3.3], look: [0.2, 1.3, 0.6], to: [1.45, 1.62, 2.9], fov: 42 };
+  const side = { from: [1.85, 1.6, 0.6], look: [0.05, 1.38, 0.3], fov: 40 };
   const onMarsh = { from: [-0.9, 1.65, -0.0], look: [0.6, 1.45, 1.35], fov: 46 };
   const onG = { from: [-1.35, 1.62, 1.75], look: [-0.02, 1.42, 0.35], fov: 40 };
   const line = (cam, who, text, extra = {}) => ({ seconds: 2, cam, html: sepia, props: s.props, update: (t, api) => { open(t, api); gx(t, api); }, lines: [[who, text]], ...extra });
@@ -88,8 +108,8 @@ function doorFlash() {
     shots: cuts({ 'Little G': LG, Marsh: MARSH }, [
       { card: ['TEN YEARS EARLIER', 'The front door'], seconds: 2, cam: both, props: s.props, update: (t, api) => open(t, api, 0) },
       // Marsh's knock, before anybody opens up
-      { seconds: 2.9, cam: both, html: sepia, props: s.props, set: { 'Little G': null, Marsh: { at: [0.55, 1.35], face: [-0.1, 0.3], anim: 'm_knock', hold: null, reach: null } }, update: (t, api) => open(t, api, 0) },
-      { seconds: 4, cam: both, html: sepia, props: s.props, set: { 'Little G': LG, Marsh: { face: 'Little G', anim: null, hold: 'notebook', reach: MARSH.reach, at: [1.9, 1.6], path: [[0.55, 1.35]], speed: 1 } }, update: (t, api) => open(t, api, Math.min(1, t / 0.8)), lines: [['Marsh', 'Your housemate waved at me the whole way home. Mind if I run your name?', 0.6]] },
+      { seconds: 2.9, cam: side, html: sepia, props: s.props, set: { 'Little G': null, Marsh: { at: [0.05, 0.56], face: [0.05, -2], anim: 'm_knock', hold: null, reach: null } }, update: (t, api) => open(t, api, 0) },
+      { seconds: 4, cam: both, html: sepia, props: s.props, set: { 'Little G': LG, Marsh: { face: 'Little G', anim: null, hold: 'notebook', reach: MARSH.reach, at: [0.3, 0.95], path: [[0.55, 1.35]], speed: 0.6 } }, update: (t, api) => open(t, api, Math.min(1, t / 0.8)), lines: [['Marsh', 'Your housemate waved at me the whole way home. Mind if I run your name?', 0.6]] },
       line(onG, 'Little G', 'Yeah, I do fucking mind.'),
       line(onMarsh, 'Marsh', "Hosier Lane. Possession. One bong, shaped like a dolphin. That's still open, you know.", { set: { Marsh: { path: [[0.5, 1.15]], speed: 0.3 } } }),
       line(onG, 'Little G', 'It was a gift!', { set: { 'Little G': { reach: null } } }),
@@ -111,7 +131,7 @@ function doorFlash() {
 
 // ---- back at the table ------------------------------------------------------------------------------------------------
 const DOOR = [2.6, -1.05];
-const DAVO = { at: DOOR, face: 'You', bow: 0.12, reach: clasp('Davo') };
+const DAVO = { at: DOOR, face: 'You', bow: 0.12 };
 const capUp = (api) => { if (api.person('Davo')) K.hold('Davo', K.thing('cap', 'cap'), 'right', 'fist'); };
 const ON_DAVO = { from: [-0.1, 1.6, 0.35], look: [1.95, 1.3, -0.95], fov: 46 };
 const HUG = { from: [-0.6, 1.6, -0.7], look: [1.0, 1.25, 0.95], fov: 50 };
@@ -151,9 +171,9 @@ const BACK = {
     { seconds: 3, cam: ON_DAVO, set: { Davo: { path: [[1.7, -0.75]], speed: 0.4 } }, update: shut, lines: [['Davo', "You'd still be out there, mate. Bottom of the bay."]] },
     { seconds: 3.4, cam: ON_YOU, set: { You: { face: 145 } }, update: shut, lines: [['You', 'You dobbed me in and you saved my life.', 0.6]] },
     { seconds: 2.6, cam: ON_G, set: { 'Little G': { at: [1.35, 0.6], face: 'You', bow: 0.2 } }, update: shut, lines: [['Little G', '...So are we good, or...?']] },
-    // up out of the chair, and the hug
-    { seconds: 4, cam: HUG, set: { You: { at: [-0.42, 0.42], anim: 'm_sitting_exit', hips: undefined, face: 180, reach: null, do: [[1.3, { anim: null, face: 'Little G', path: [[0, 0.5], [0.95, 0.9]], speed: 0.9 }]] }, 'Little G': { bow: 0, hold: null, at: [1.45, 0.82], reach: (t, api) => { const q = api.person('You'); return t > 1.1 ? { x: q.x, y: q.y + 1.32, z: q.z, w: Math.min(1, (t - 1.1) * 2), left: false } : null; } } }, update: (t, api) => { shut(t, api); K.get('fork') && (K.get('fork').visible = false); }, lines: [['You', 'Come here, you idiot.']] },
-    { seconds: 4.5, cam: FLOOR, set: { You: { at: [0.95, 1.1], path: [], anim: null, face: [BOARD.x, BOARD.z] }, 'Little G': { at: [1.9, 0.85], face: 0, bow: 0.45, reach: bend }, Brayden: { at: [0.62, -0.78] }, Davo: { at: [2.2, -0.3], face: [BOARD.x, BOARD.z] } }, update: rooms((t) => Math.min(1, Math.max(0, (t - 0.8) / 1.8))) },
+    // up out of the chair, and the hug (HUG_AT)
+    { seconds: 6.6, cam: HUG, set: { You: { at: [-0.42, 0.42], anim: 'm_sitting_exit', hips: undefined, face: 180, reach: hugArms('You', 'Little G', true), tilt: null, do: [[1.3, { anim: null, face: 'Little G', path: [[0, 0.5], [0.7, 0.88]], speed: 0.9 }], [2.7, { path: [[1.09, 0.91]], speed: 0.6 }], [3.2, { tilt: { roll: 0.3, yaw: -0.45 } }], [5.5, { tilt: null, path: [[0.82, 0.9]], speed: 0.4, back: true }]] }, 'Little G': { bow: 0, hold: null, path: [], loop: null, at: [1.45, 0.74], face: 'You', reach: hugArms('Little G', 'You', false), do: [[3.2, { tilt: { roll: 0.3, yaw: -0.45 } }], [5.5, { tilt: null }]] } }, update: (t, api) => { shut(t, api); K.get('fork') && (K.get('fork').visible = false); }, lines: [['You', 'Come here, you idiot.']] },
+    { seconds: 4.5, cam: FLOOR, set: { You: { at: [0.95, 1.1], path: [], anim: null, back: false, reach: null, tilt: null, do: null, face: [BOARD.x, BOARD.z] }, 'Little G': { at: [1.9, 0.85], face: 0, bow: 0.45, reach: bend, tilt: null }, Brayden: { at: [0.62, -0.78] }, Davo: { at: [2.2, -0.3], face: [BOARD.x, BOARD.z] } }, update: rooms((t) => Math.min(1, Math.max(0, (t - 0.8) / 1.8))) },
     { seconds: 5, cam: FLOOR, update: open, lines: [['Little G', "It's all there. Every dollar. Brayden's been sleeping on top of it for ten years, he's got no idea."]] },
     { seconds: 2.6, cam: ON_BRAY, set: { Brayden: { face: 25 }, 'Little G': { at: [2.1, 0.7], face: 'You', bow: 0, reach: fidget } }, update: open, lines: [['Brayden', "...I've got no what?"]] },
     { seconds: 3, cam: { from: [0.1, 1.6, 0.0], look: [1.2, 1.35, 1.1], fov: 44 }, set: { You: { at: [1.05, 1.0], face: 'Davo' }, 'Little G': { bow: 0, face: 'You', hold: 'vape', reach: puff } }, update: open, lines: [['You', 'Davo. Get me a meeting with Vince.']] }
