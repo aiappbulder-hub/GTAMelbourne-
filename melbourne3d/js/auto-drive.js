@@ -72,7 +72,7 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
   const bCam = button(bar, 'Normal camera', () => { film = !film; shot = null; if (!film) endFilm(); });
   const bFast = button(bar, 'Step on it', () => stepOnIt(!(on && fast)));
   const bSkip = button(bar, 'Skip drive', () => skip());
-  let fast = false;
+  let fast = false, honest = false; // (honest: js/autoplay.js drives: the car is never put anywhere, only driven)
 
   let lim = null, on = false, film = true, token = 0, back = 0, backSteer = 0, threes = 0, tries = 0, reached = 0, idle = 0, gone = 0;
   let path = null; // [{ x, z, v, h }]
@@ -221,24 +221,25 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
     const c = car(), p = plan(c.position.x, c.position.z);
     if (p) { path = p; at = reached = idle = 0; off = offWant = 0; finalLeg = false; shot = null; }
   }
-  function start(quick = false) {
+  function start(quick = false, opts = {}) {
     if (document.body.classList.contains('roo-on')) return false; // (a kangaroo hops the whole way: js/kangaroo-player.js)
     if (on || busy()) return false;
-    fast = quick === true;
+    fast = quick === true; honest = !!opts.honest;
+    if (honest && cm.activeMode !== 'car') return false;
     const w = wp();
     if (!w) { say('Click a spot on the map first, then Auto drive.'); return false; }
     const e = cm.getActiveEntity();
     const p = plan(e.position.x, e.position.z);
     if (!p) { say('You are already there.'); return false; }
     const inCar = cm.activeMode === 'car';
-    const far = Math.hypot(p[0].x - e.position.x, p[0].z - e.position.z) > 14 || Math.abs(wrap(p[Math.min(6, p.length - 1)].h - e.heading)) > 1.5
-      || (p[0].y === undefined && offRoad(e.position.x, e.position.z, 0.9) > 0 && Math.hypot(p[0].x - e.position.x, p[0].z - e.position.z) > 2.5); // (left up on the footpath: start from the lane)
+    const far = !honest && (Math.hypot(p[0].x - e.position.x, p[0].z - e.position.z) > 14 || Math.abs(wrap(p[Math.min(6, p.length - 1)].h - e.heading)) > 1.5
+      || (p[0].y === undefined && offRoad(e.position.x, e.position.z, 0.9) > 0 && Math.hypot(p[0].x - e.position.x, p[0].z - e.position.z) > 2.5)); // (left up on the footpath: start from the lane)
     const go = () => {
       if (busy() || !wp()) return;
       if (!inCar) { gameplay()?.beforeMode?.('car'); if (cm.activeMode !== 'car') cm.setMode('car'); }
       if (!inCar || far) place(p[0], p[Math.min(3, p.length - 1)].h);
       path = p; key = keyOf(wp()); at = reached = idle = 0; off = offWant = 0; stuck = waitT = passT = held = t = back = tries = threes = 0; finalLeg = false; on = true; shot = null; lastShot = '';
-      say(fast ? 'Stepping on it. Steer at any time to take over.' : 'Auto drive. Steer at any time to take over.', 3);
+      if (!honest) say(fast ? 'Stepping on it. Steer at any time to take over.' : 'Auto drive. Steer at any time to take over.', 3);
     };
     if (!inCar || far) fade(go); else go();
     return true;
@@ -391,7 +392,7 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
     if (at > reached) { reached = at; idle = 0; } else idle += dt;
     if (idle > (fast ? 75 : 90)) { idle = 0; hop(10); return; }
     const q0 = path[at], cross = Math.abs(-(c.position.x - q0.x) * Math.cos(q0.h) + (c.position.z - q0.z) * Math.sin(q0.h) - off);
-    if (fast && !plainDrive()) { stepOnIt(false); return; }
+    if (fast && !honest && !plainDrive()) { stepOnIt(false); return; }
     cm.autoBoost = fast ? FAST.boost : 1;
     const left = (path.length - 1 - at) * STEP, w = wp(), toGo = Math.hypot(w.x - c.position.x, w.z - c.position.z);
     if ((left < 5 || (finalLeg && toGo < 4)) && Math.abs(c.speed) < 3.4) {
@@ -506,6 +507,7 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
   }
   function hop(m) {
     stuck = waitT = 0;
+    if (honest) { stop(); return; } // (the bot sees it has stopped and goes another way)
     for (let i = at + Math.round(m / STEP); i < path.length; i += 3) {
       const p = path[i];
       if (things.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < q.half + 5)) continue;
@@ -517,6 +519,7 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
     const w = wp(), c = car(), d = w ? Math.hypot(w.x - c.position.x, w.z - c.position.z) : 0, s = step();
     stop();
     held = 1.5;
+    if (honest) return;
     say(d > 8 ? 'Here we are. The marker is just ahead on foot.' : 'Here we are.', 3);
     if (s?.at && !s.foot && w && d > (s.r || 6) * 0.9) teleportTo(w.x, w.z, c.heading); // (a marker for the car that no street reaches)
   }

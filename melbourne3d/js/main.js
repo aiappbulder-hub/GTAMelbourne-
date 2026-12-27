@@ -1531,6 +1531,15 @@ async function initApp() {
       rooBtn.before(...parts);
       if (RAT) queueMicrotask(() => storyBtn.parentElement.append(row('The old game', 'The Ferryman story and its jobs, on its own save', null)));
     }
+    if (RAT) { // Autoplay (js/autoplay.js): on and off, above the story's parts
+      const ap = document.createElement('button'), n = document.createElement('span'), d = document.createElement('span');
+      ap.className = 'pop-item tp-btn'; ap.type = 'button'; n.className = 'pop-name'; d.className = 'pop-sub'; ap.append(n, d);
+      const paint = () => { const on = !!window.__city.autoplay?.on; n.textContent = `Autoplay: ${on ? 'ON' : 'OFF'}`; d.textContent = on ? 'Tap to take the wheel back' : 'Watch it play itself'; };
+      paint();
+      ap.addEventListener('click', () => { const a = window.__city.autoplay; if (!a) return; closePopovers(); if (a.on) a.stop(); else a.start(); paint(); });
+      pop.addEventListener('toggle', paint);
+      (rooBtn.parentElement.querySelector('[data-rat]') || rooBtn).before(ap); // (above the story's parts; in kids mode too)
+    }
     const rows = [];
     missionSystem.missions.forEach((m, i) => {
       if (m.retired || RAT) return; // (the story's nine parts have their own rows above; the old story's jobs are another game: ?old) (Big Kev's old chase: the kangaroo row above is Big Kev now)
@@ -1838,7 +1847,7 @@ async function initApp() {
   const idleView = (await import('./idle-view.js')).createIdleView({ cameraSystem, controllerManager, canvas: renderer.domElement, busy: () => {
     const c = document.body.classList;
     if (c.contains('cinematic') || c.contains('cutscene') || c.contains('in-room')) return 'now';
-    if (idleOff || !gameplay || intro?.active || missionSystem?.onJob || missionSystem?.busy || wanted?.stars > 0 || controllerManager.ads) return true;
+    if (idleOff || window.__city.autoplay?.on || !gameplay || intro?.active || missionSystem?.onJob || missionSystem?.busy || wanted?.stars > 0 || controllerManager.ads) return true;
     if (!['chase', 'pov'].includes(cameraSystem.activePresetId) || gameplay.health <= 0) return true;
     if (gameplay.combat?.list.some((g) => !g.dead)) return true;
     return !!document.querySelector('.fullmap-modal:not(.hidden), [aria-expanded="true"], dialog[open], .gm-card.on');
@@ -1874,6 +1883,9 @@ async function initApp() {
   // the GPS may take the freeways (js/freeway-gps.js) for a car on a long trip, or one already up on them
   if (freeways) mapSystem.playerDeck = { y: () => controllerManager.getActiveEntity().position.y, layer: (x, z, y) => (controllerManager.activeMode !== 'person' ? freeways.layerKind(x, z, y) : null) };
   window.__city.autoDrive = autoDrive; window.__city.mapSystem = mapSystem;
+  // Autoplay (js/autoplay.js): the game plays its story itself; the menu's row, or &autoplay
+  const autoplay = missionSystem && gameplay ? (await import('./autoplay.js')).createAutoplay({ cm: controllerManager, cameraSystem, mapSystem, trafficSystem, autoDrive, phone: window.__city.phone, cast: castSystem, gameplay: () => gameplay, missions: () => missionSystem }) : null;
+  window.__city.autoplay = autoplay;
   const roadLine = (await import('./road-line.js')).createRoadLine({ scene, cm: controllerManager, mapSystem, autoDrive, missions: () => missionSystem });
   window.__city.roadLine = roadLine;
   // the boards where a freeway turns back or closes short of the map's edge (js/freeway-ends.js)
@@ -1900,9 +1912,11 @@ async function initApp() {
       controllerManager.cameraYaw = Math.atan2(cameraSystem.currentLookAt.x - cameraSystem.currentPos.x, cameraSystem.currentLookAt.z - cameraSystem.currentPos.z);
     }
     window.__city.laneway?.preUpdate();
+    autoplay?.update(dt);
     autoDrive?.preUpdate(dt);
     controllerManager.update(dt, elapsed, cameraSystem.initialized ? cameraSystem.currentPos : null);
     autoDrive?.postUpdate(dt);
+    autoplay?.postUpdate();
     window.__city.laneway?.postUpdate();
     // on foot, nobody walks through a car, a bus or a tram: pushed out of its footprint
     if (IS_MELBOURNE && controllerManager.activeMode === 'person' && !interiors?.inside && !casino?.inside && !penthouse?.inside) {
@@ -2123,6 +2137,7 @@ async function initApp() {
         setLoadingProgress(1);
         if (loadingOverlay) loadingOverlay.classList.add('hidden');
         window.__loaderDoneResolve?.(); // (js/people.js: the story cast and clips download after this)
+        if (new URLSearchParams(location.search).has('autoplay')) setTimeout(() => window.__city.autoplay?.start(), 1200); // (&autoplay: js/autoplay.js)
         if (ratJob >= 0) setTimeout(playRat, 600);
         else if (kids) {
           if (intro) freeRoamStart(); // (not intro.skip(): that starts the first story job)

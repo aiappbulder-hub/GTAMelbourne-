@@ -2883,6 +2883,8 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     /** A friend shot in multiplayer went down (js/multiplayer.js) */
     killMark() { hitMark('kill'); },
     trigger(on) { if (on) pull(); else triggerHeld = false; },
+    /** A finger's drag of the view, in pixels (js/autoplay.js aims with it) */
+    look(dx, dy) { if (looking()) gun.turnTouch(dx, dy); },
     reload: startReload,
     get dead() { return !!dying; },
     fire, testShot, get shotMarks() { return marks.count; }, switchWeapon, selectSlot, talk, tryEnter, exitCar, combat, hurtPlayer, explode, blastLog,
