@@ -3,7 +3,7 @@
 // Snake eats an olive by the lift; Marsh rings; the balcony, the pull back over the city and the last card.
 import { handToMouth } from './stage.js';
 import { pour, makeProp } from './props.js';
-import { cuts, kit, at, by, box } from './rat-kit.js';
+import { cuts, kit, at, by, box, onEar } from './rat-kit.js';
 
 export const ROUTES = {};
 export const PLACES = { R9_START: { x: -381.2, z: 571, label: 'Eureka Tower' } };
@@ -49,9 +49,9 @@ const ON_G = cam([-386.3, 1.65, 599.9], [-387.6, 1.5, 599.0], { fov: 44 });
 const ON_SNAKE = cam([-377.4, 1.65, 600.2], [-375.6, 1.45, 601.2], { fov: 44 });
 const ON_NAN = cam([-389.0, 1.65, 598.6], [-388.1, 1.3, 600.5], { fov: 46 });
 
-const shake = (t, api) => by(api, 'Tess', 0.12, 1.3 + Math.sin(t * 16) * 0.09, 0.28);
+const shake = (t, api) => by(api, 'Tess', 0.12, 1.3 + Math.sin(t * 11) * 0.09, 0.36);
 // you pick the phone up off the bar; after that it's at your ear
-const ear = (t, api) => by(api, 'You', 0.15, 1.6, -0.02);
+const ear = onEar('You');
 let pouring = null;
 const tick = (extra) => (t, api, dt) => {
   inside(t, api);
@@ -61,7 +61,7 @@ const tick = (extra) => (t, api, dt) => {
   if (api.person('Snake')) K.hold('Snake', K.thing('olive', 'olive'), 'right', 'pinch');
   extra?.(t, api, dt);
 };
-const onPhone = (t, api) => K.hold('You', K.once('mobile', () => makeProp('phone')), 'right', 'phone');
+const onPhone = () => window.__city.cast.setHand('player', 'right', 'phone'); // (the phone itself is at the ear with the reach)
 const phoneShot = (camera, who, text, extra = {}) => ({ seconds: 2, phone: true, cam: camera, props: PROPS, update: tick(onPhone), lines: [[who, text]], ...extra });
 const WINDOW = L(-392.9, 597.4);
 const AT_WINDOW = cam([-390.4, 1.7, 598.9], [-393.1, 1.5, 597.2], { fov: 48 });
@@ -105,7 +105,7 @@ const party = () => ({
     // one puff too many: the smoke alarm, for a second
     { seconds: 1.6, cam: ON_G, props: PROPS, enter: () => beeps(), html: '<style>@keyframes al{50%{opacity:0}}</style><div style="position:absolute;inset:0;background:rgba(255,30,20,.22);animation:al .4s steps(1,end) 4"></div>', update: tick() },
     { seconds: 4.4, cam: ON_BRAY, props: PROPS, set: { Brayden: { path: [L(-380.7, 604.3), L(-379.4, 604.3)], speed: 0.55, face: 0, bow: 0.5, reach: (t, api) => by(api, 'Brayden', 0.1, 0.6, 0.45), do: [[2.6, { face: 'cam', bow: 0, reach: null }]] } }, update: tick((t) => doors(t)), lines: [['Brayden', 'Has this place got a dishwasher?', 3]] },
-    { seconds: 4, cam: ON_G, props: PROPS, set: { 'Little G': { at: L(-387.6, 599.0), face: 'cam', hold: null, reach: (t, api) => [by(api, 'Little G', 0.4, 1.5 + Math.sin(t * 9) * 0.15, 0.2), by(api, 'Little G', -0.4, 1.5 - Math.sin(t * 9) * 0.15, 0.2, 1, true)] } }, update: tick((t) => doors(9)), lines: [['Little G', "IT'S YOU, BRAYDEN! YOU'RE THE FUCKING DISHWASHER!"]] },
+    { seconds: 4, cam: ON_G, props: PROPS, set: { 'Little G': { at: L(-387.6, 599.0), face: 'cam', hold: null, reach: (t, api) => [{ ...by(api, 'Little G', 0.4, 1.5 + Math.sin(t * 5) * 0.12, 0.2), hand: 'open' }, { ...by(api, 'Little G', -0.4, 1.5 - Math.sin(t * 5) * 0.12, 0.2, 1, true), hand: 'open' }] } }, update: tick((t) => doors(9)), lines: [['Little G', "IT'S YOU, BRAYDEN! YOU'RE THE FUCKING DISHWASHER!"]] },
     // and his face
     { seconds: 2.2, cam: ON_BRAY, props: PROPS, set: { Brayden: { at: L(-379.6, 604.2), face: 'cam', bow: 0, reach: null } }, update: tick((t, api) => { doors(9); api.cast.setExpression(api.key('Brayden'), 'surprised'); }) }
   ])

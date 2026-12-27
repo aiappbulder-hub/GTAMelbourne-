@@ -112,3 +112,18 @@ export function by(api, who, right, up, ahead, w = 1, left = false) {
   const q = api.person(who);
   return q ? { x: q.x - Math.cos(q.h) * right + Math.sin(q.h) * ahead, y: q.y + up, z: q.z + Math.sin(q.h) * right + Math.cos(q.h) * ahead, w, left } : null;
 }
+
+/** A person's `reach` while they are on the phone, the one pose every scene uses: the wrist below and beside the jaw, the elbow
+ *  down and a little forward by the ribs, the phone flat along the cheek and the head a touch over to it (js/people.js does
+ *  those two for a reach with `phone`). The other hand is left alone. */
+export function onEar(who, side = 'right') {
+  const mouth = new THREE.Vector3(), pole = new THREE.Vector3(), left = side === 'left';
+  return (t, api) => {
+    const q = api.person(who);
+    if (!q) return null;
+    const m = api.cast.mouthAt(who === 'You' ? 'player' : api.key(who), mouth), sg = left ? 1 : -1;
+    const lx = Math.cos(q.h) * sg, lz = -Math.sin(q.h) * sg, fx = Math.sin(q.h), fz = Math.cos(q.h);
+    pole.set(fx * 0.45 + lx * 0.12, -1, fz * 0.45 + lz * 0.12);
+    return { x: q.x + lx * 0.15 + fx * 0.07, y: m ? m.y - 0.1 : q.y + 1.47, z: q.z + lz * 0.15 + fz * 0.07, w: 1, left, pole, phone: side };
+  };
+}

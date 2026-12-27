@@ -115,4 +115,5 @@ def main():
                'fps': FPS, 'bones': NAMES, 'dirs': dirs, 'acts': A}, open(OUT, 'w'), separators=(',', ':'))
     print(os.path.getsize(OUT), {k: round(v['n'] / FPS, 1) for k, v in A.items()})
 
-main()
+if __name__ == '__main__':
+    main()

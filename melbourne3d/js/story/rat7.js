@@ -2,8 +2,8 @@
 // js/missions.js: the getaway (you drive), then filmed scenes (js/story/shots.js): Nan's kitchen table, the front door with its
 // words (part 5's DOOR_SCENE), Davo, and the loose board.
 import { DOOR_SCENE } from './rat5.js';
-import { findDoorstep, handToMouth } from './stage.js';
-import { cuts, kit, box, by, lamp } from './rat-kit.js';
+import { findDoorstep, handToMouth, clasp } from './stage.js';
+import { cuts, kit, box, by, lamp, onEar } from './rat-kit.js';
 import { buildKitchen, buildBoard, BOARD } from './nans-kitchen.js';
 import * as THREE from 'three/webgpu';
 
@@ -37,9 +37,9 @@ const grab = (t, api) => (t < 0.9 ? at(api, 0.14, 0.9, -0.14, Math.min(1, t * 2)
 const forkUp = (t, api) => { const k = Math.max(0, Math.sin(t * 2.4)); const m = api.cast.mouthAt('player', new THREE.Vector3()); if (!m) return null; const a = at(api, -0.42, 0.86, 0.34); return { x: a.x + (m.x - a.x) * k, y: a.y + (m.y - 0.06 - a.y) * k, z: a.z + (m.z - a.z) * k, w: 1, left: false }; };
 const eat = (api) => { if (api.person('You')) K.hold('You', K.thing('fork', 'fork'), 'right', 'pinch'); };
 
-// Little G's hands are never still: a pull on the vape, or wringing them
+// Little G, guilty: a pull on the vape, or holding his own wrist
 const puff = handToMouth('Little G', 2.4);
-const fidget = (t, api) => [by(api, 'Little G', 0.05 + Math.sin(t * 7) * 0.03, 1.12, 0.28), by(api, 'Little G', -0.05 - Math.sin(t * 7) * 0.03, 1.12, 0.28, 1, true)];
+const fidget = clasp('Little G');
 
 const SEATED = 0.53; // where the hips go: on the seat, 0.46 high (without it the clip sits them behind the chair's back)
 const YOU = { at: [-0.42, 0.7], face: 180, anim: 'sit', hips: SEATED };
@@ -80,7 +80,7 @@ function doorFlash() {
   const onG = { from: [-1.35, 1.62, 1.75], look: [-0.02, 1.42, 0.35], fov: 40 };
   const line = (cam, who, text, extra = {}) => ({ seconds: 2, cam, html: sepia, props: s.props, update: (t, api) => { open(t, api); gx(t, api); }, lines: [[who, text]], ...extra });
   const phone = (n) => `${sepia}<div style="position:absolute;left:50%;top:14%;transform:translateX(-50%);font:800 15px Inter,sans-serif;color:#fff;background:rgba(10,12,16,.8);padding:8px 16px;border-radius:999px">CALLING CALLUM\u2026 ${n}</div>`;
-  const ear = (t, api) => { const h = api.cast.mouthAt(api.key('Little G'), new THREE.Vector3()), q = api.person('Little G'); return h ? { x: h.x - Math.cos(q.h) * 0.14 - Math.sin(q.h) * 0.08, y: h.y, z: h.z + Math.sin(q.h) * 0.14 - Math.cos(q.h) * 0.08, w: 1, left: false } : null; };
+  const ear = onEar('Little G', 'left');
   return {
     at: s.at, turn: s.turn,
     end: () => K.end(),
@@ -93,7 +93,7 @@ function doorFlash() {
       line(onMarsh, 'Marsh', 'Which boat, son?'),
       line(onG, 'Little G', "...Berth nine. It's berth nine. Oh, fuck. Oh, fuck me.", { set: { 'Little G': { bow: 0.45 } } }),
       // Marsh goes; the phone comes out; and again, and again
-      { seconds: 4, cam: both, html: phone(1), props: s.props, update: (t, api) => open(t, api), set: { Marsh: { path: [[4.5, 2.2]], speed: 1.2, face: undefined, reach: null }, 'Little G': { bow: 0, hold: 'phone', reach: ear, path: [[-0.1, 0.9], [0.7, 0.9], [-0.5, 0.9], [0.5, 0.9]], speed: 0.9, face: 0 } } },
+      { seconds: 4, cam: both, html: phone(1), props: s.props, update: (t, api) => open(t, api), set: { Marsh: { path: [[4.5, 2.2]], speed: 1.2, face: undefined, reach: null }, 'Little G': { bow: 0, hold: null, reach: ear, path: [[-0.1, 0.9], [0.7, 0.9], [-0.5, 0.9], [0.5, 0.9]], speed: 0.9, face: 0 } } },
       { seconds: 1.6, cam: onG, html: phone(4), props: s.props, set: { Marsh: null, 'Little G': { at: [-0.3, 0.6], face: 30 } }, update: (t, api) => open(t, api) },
       { seconds: 1.4, cam: both, html: phone(7), props: s.props, set: { 'Little G': { at: [0.8, 1.0], face: -40 } }, update: (t, api) => open(t, api) },
       { seconds: 2.4, cam: onG, html: phone(11), props: s.props, set: { 'Little G': { at: [-0.1, 0.3], face: 'cam', bow: 0.4 } }, update: (t, api) => { open(t, api); gx(t, api); } }
@@ -103,8 +103,7 @@ function doorFlash() {
 
 // ---- back at the table ------------------------------------------------------------------------------------------------
 const DOOR = [2.6, -1.05];
-const wring = (side) => (t, api) => { const q = api.person('Davo'), s = side ? 1 : -1, x = 0.07 * s + Math.sin(t * 6) * 0.02, z = 0.28; return { x: q.x + Math.cos(q.h) * x + Math.sin(q.h) * z, y: q.y + 1.12, z: q.z - Math.sin(q.h) * x + Math.cos(q.h) * z, w: 1, left: side }; };
-const DAVO = { at: DOOR, face: 'You', reach: (t, api) => [wring(false)(t, api), wring(true)(t, api)] };
+const DAVO = { at: DOOR, face: 'You', bow: 0.12, reach: clasp('Davo') };
 const capUp = (api) => { if (api.person('Davo')) K.hold('Davo', K.thing('cap', 'cap'), 'right', 'fist'); };
 const ON_DAVO = { from: [-0.1, 1.6, 0.35], look: [1.95, 1.3, -0.95], fov: 46 };
 const HUG = { from: [-0.6, 1.6, -0.7], look: [1.0, 1.25, 0.95], fov: 50 };

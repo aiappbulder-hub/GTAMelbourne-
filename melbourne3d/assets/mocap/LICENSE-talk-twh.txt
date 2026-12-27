@@ -1,0 +1,12 @@
+talk-twh.json (in this folder) is NOT covered by the game's own licence.
+
+It is motion from "Talking With Hands 16.2M" (Gilwoo Lee, Zhiwei Deng, Shugao Ma, Takaaki Shiratori, Siddhartha S. Srinivasa,
+Yaser Sheikh; ICCV 2019), as published in the GENEA Challenge 2023 data set, https://zenodo.org/records/8199133,
+under Creative Commons Attribution-NonCommercial 4.0 International (CC BY-NC 4.0):
+https://creativecommons.org/licenses/by-nc/4.0/
+
+It may not be used commercially. Anyone reusing this game commercially must delete this file (the game then plays its CMU
+talking clips instead).
+
+Changes made: short stretches of the validation set's motion were cut, made to loop, smoothed, resampled, reduced to the
+upper-body joint rotations and, when the game runs, retargeted to the game's characters. No audio or transcripts were used.
