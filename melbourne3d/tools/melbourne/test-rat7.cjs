@@ -56,11 +56,11 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
     const me = inBox(c1, ...last);
     ok(Math.abs(me.side) > 1.15 || Math.abs(me.along) > 2.6, `R8: you stop at the car (side ${me.side.toFixed(2)}, along ${me.along.toFixed(2)})`);
     await shot(`${dir}/walk-car`);
-    const ped = await p.evaluate(([b]) => { const q = __city.trafficSystem.peds.find((q) => !q.dead); if (!q) return null; q.placed = true; q.x = b.x + 0.2; q.z = b.z + 0.2; window.__ped = q; return 1; }, [c1]);
+    const ped = await p.evaluate(([b]) => { const q = __city.trafficSystem.peds.find((q) => !q.dead); if (!q) return null; q.placed = true; q.ax += b.x + 0.2 - q.x; q.az += b.z + 0.2 - q.z; q.x = b.x + 0.2; q.z = b.z + 0.2; window.__ped = q; return 1; }, [c1]);
     await p.waitForTimeout(2500);
     const at = await p.evaluate(() => [window.__ped.x, window.__ped.z, window.__ped.placed]);
     const her = inBox(c1, at[0], at[1]);
-    ok(ped && (!at[2] || Math.abs(her.side) > 1.1 || Math.abs(her.along) > 2.55), `R8: a passer-by is put out of the car (side ${her.side.toFixed(2)}, along ${her.along.toFixed(2)}, placed ${at[2]})`);
+    ok(ped && at[2] && (Math.abs(her.side) > 1.1 || Math.abs(her.along) > 2.55) && Math.hypot(her.side, her.along) < 12, `R8: a passer-by is put out of the car (side ${her.side.toFixed(2)}, along ${her.along.toFixed(2)}, placed ${at[2]})`);
     await go(c0.x - 6, c0.z - 6, 'person');
   }
 
@@ -82,7 +82,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
       if (d.name === null) return true;
       if (d.shot !== null) {
         const key = `${d.step}-${d.shot}`;
-        const tag = d.at > Math.max(2.2, d.secs * 0.85) ? 'b' : d.at > 0.7 ? 'a' : null;
+        const tag = d.at > Math.max(2.2, d.secs * 0.85) ? 'b' : d.secs === 6.5 && d.at > 1.6 && d.at < 3.2 ? 'm' : d.at > 0.7 ? 'a' : null;
         if (d.shot >= 0 && tag && !pics.has(key + tag)) { pics.add(key + tag); await shot(`${dir}/${key}${tag}`); }
         await p.waitForTimeout(150);
         continue;

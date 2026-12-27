@@ -113,16 +113,28 @@ function sedan(tone) {
 function makeBag() {
   const g = new THREE.Group();
   g.name = 'Prop:bag';
-  box(g, 0.44, 0.02, 0.24, 0x2c3a52, 0, -0.23, 0);
-  for (const z of [-0.115, 0.115]) box(g, 0.44, 0.19, 0.012, 0x2c3a52, 0, -0.135, z);
-  for (const x of [-0.214, 0.214]) box(g, 0.012, 0.19, 0.24, 0x2c3a52, x, -0.135, 0);
-  box(g, 0.4, 0.04, 0.2, 0xd8d4c6, 0, -0.2, 0); // newspaper
+  // a soft sports bag: the belly is half a squashed tube with rounded ends, the top the other half (gone while unzipped)
+  const cloth = mat(0x2f5f9e, { roughness: 0.95, side: THREE.DoubleSide }), trim = mat(0x14161b, { roughness: 1 });
+  const half = (parent, from, m, y) => {
+    const tube = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.42, 12, 1, true, from, Math.PI).rotateZ(Math.PI / 2), m);
+    tube.scale.set(1, 0.11, 0.135); tube.position.y = y; parent.add(tube);
+    for (const x of [-0.21, 0.21]) {
+      const end = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 5, 0, Math.PI * 2, from === Math.PI ? Math.PI / 2 : 0, Math.PI / 2), m);
+      end.scale.set(0.055, 0.11, 0.135); end.position.set(x, y, 0); parent.add(end);
+    }
+  };
+  half(g, Math.PI, cloth, -0.14);
+  box(g, 0.38, 0.03, 0.2, 0xd8d4c6, 0, -0.2, 0); // newspaper
   const lid = new THREE.Group(); lid.name = 'lid'; g.add(lid);
-  box(lid, 0.45, 0.025, 0.25, 0x34445f, 0, -0.035, 0);
-  box(lid, 0.4, 0.006, 0.018, 0xc9ccd2, 0, -0.021, 0); // the zip
-  box(lid, 0.18, 0.018, 0.026, 0x101114, 0, 0.015, 0);
-  for (const x of [-0.08, 0.08]) box(lid, 0.02, 0.055, 0.02, 0x101114, x, -0.012, 0);
-  const led = box(g, 0.04, 0.016, 0.026, lamp(0xff2020), 0.12, -0.016, 0); led.name = 'led'; led.visible = false;
+  half(lid, 0, cloth, -0.14);
+  box(lid, 0.4, 0.008, 0.022, 0xc9ccd2, 0, -0.029, 0); // the zip
+  for (const x of [-0.11, 0.11]) box(lid, 0.035, 0.012, 0.29, trim, x, -0.034, 0); // straps
+  for (const x of [-0.11, 0.11]) box(lid, 0.025, 0.07, 0.022, trim, x, -0.015, 0);
+  box(lid, 0.245, 0.022, 0.03, trim, 0, 0.02, 0);
+  // the light, big enough for a phone: a bulb through the zip and its glow
+  const led = new THREE.Group(); led.name = 'led'; led.position.set(0.02, -0.02, 0); led.visible = false; g.add(led);
+  led.add(new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 6), lamp(0xff2020)));
+  led.add(new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 6), new THREE.MeshBasicNodeMaterial({ color: 0xff1010, transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending })));
   return g;
 }
 /** open: the zip; armed: the red light (it blinks) */
@@ -159,6 +171,22 @@ function cars() {
     V.belt = new THREE.Group(); V.belt.visible = false; V.car.add(V.belt);
   }
   for (const o of [V.car, V.mine, V.wreck]) if (!o.parent) window.__city.scene.add(o);
+  openBoot();
+}
+/** Your boot stands open (the shell is one piece: a dark mouth on the boot, and the lid up over it), once the model is in */
+function openBoot() {
+  if (V.boot || !V.mine.children.length) return;
+  V.mine.updateMatrixWorld(true);
+  const hit = new THREE.Raycaster(V.mine.localToWorld(new THREE.Vector3(0.4, 3, -2.05)), new THREE.Vector3(0, -1, 0)).intersectObject(V.mine, true)[0];
+  if (!hit) return;
+  const h = V.mine.worldToLocal(hit.point.clone()).y;
+  V.boot = new THREE.Group();
+  box(V.boot, 1.36, 0.012, 0.6, 0x07070a, 0, h + 0.008, -2.05);
+  const lid = new THREE.Group(); lid.position.set(0, h + 0.02, -1.72); lid.rotation.x = 1.15; V.boot.add(lid);
+  box(lid, 1.42, 0.05, 0.64, 0x6a1c16, 0, 0, -0.32);
+  box(lid, 1.3, 0.012, 0.54, 0x1b1d21, 0, -0.032, -0.32);
+  V.mine.add(V.boot);
+  BOOT[1] = V.mine.position.y + h + 0.15 - flatY(spot().x, spot().z); // (the bag sits down in it)
 }
 /** The door on side -1 (the driver's) or 1, k of the way open */
 function door(side, k) {
@@ -174,12 +202,12 @@ function onSeat(on, t = 0, o) {
   V.bag.position.set(-SEAT.x, SEAT.y - 0.16, SEAT.z + 0.1);
   dressBag(V.bag, { t, ...o });
   if (V.belt.children.length) return;
-  const x = -SEAT.x, y = SEAT.y - 0.16, z = SEAT.z + 0.1, belt = lamp(0x9a9da4);
+  const x = -SEAT.x, y = SEAT.y - 0.16, z = SEAT.z + 0.1, belt = mat(0x4a4d55, { roughness: 1 });
   const strap = (a, b, w) => {
     const A = new THREE.Vector3(...a), d = new THREE.Vector3(...b).sub(A), o2 = box(V.belt, w, d.length(), 0.012, belt);
     o2.position.copy(A).addScaledVector(d, 0.5); o2.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
   };
-  strap([x + 0.34, SEAT.y + 0.02, z - 0.3], [x + 0.06, y - 0.01, z + 0.02], 0.06);
+  strap([x + 0.3, y + 0.05, z - 0.22], [x + 0.06, y - 0.01, z + 0.02], 0.06);
   strap([x + 0.06, y - 0.01, z + 0.02], [x - 0.3, y - 0.2, z + 0.02], 0.06);
   strap([x + 0.3, y - 0.2, z + 0.13], [x + 0.2, y - 0.012, z + 0.11], 0.05);
   strap([x + 0.2, y - 0.012, z + 0.11], [x - 0.3, y - 0.2, z + 0.11], 0.05);
@@ -224,7 +252,17 @@ function keepOut(q, r = 0.3) {
 function solid() {
   const C = window.__city, cm = C.controllerManager;
   if (cm.activeMode === 'person') keepOut(cm.entities.person.position, 0.4);
-  for (const q of C.trafficSystem?.peds || []) if (q.placed && !q.dead) keepOut(q);
+  // (a walker's place is worked out from their route every frame: the step round goes into the route's own numbers)
+  for (const p of C.trafficSystem?.peds || []) {
+    if (!p.placed || p.dead) continue;
+    const q = { x: p.x, z: p.z };
+    keepOut(q);
+    const dx = q.x - p.x, dz = q.z - p.z;
+    if (!(dx || dz)) continue;
+    p.t = (p.t || 0) + dx * p.ux + dz * p.uz;
+    p.sep = p.sepWant = (p.sep || 0) + dx * p.uz - dz * p.ux;
+    p.x = q.x; p.z = q.z;
+  }
   for (const g of C.gameplay?.combat?.list || []) if (!g.dead) keepOut(g, 0.35);
 }
 /** The part is over (or started again): the cars go off the street */
@@ -340,7 +378,7 @@ function blow() {
 function burning(t) {
   if (!V.fx) return;
   for (const b of V.bits) { const v = b.userData.v, air = (v.y + Math.sqrt(v.y * v.y + 4 * 4.9 * 0.85)) / 9.8, u = Math.min(t, air); b.position.set(v.x * u, Math.max(0.05, 0.9 + v.y * u - 4.9 * u * u), v.z * u); b.rotation.set(u * 4, u * 2, u * 3); }
-  V.balls.forEach((o, i) => { o.visible = t < 1.6; o.scale.setScalar(0.6 + Math.min(t, 0.5) * 5.5 + i * 0.1); o.position.y = 1 + t * 2.5; o.material.opacity = Math.max(0, 0.95 * (1 - t / 1.6)); });
+  V.balls.forEach((o, i) => { o.visible = t < 3.2; o.scale.setScalar(0.8 + Math.min(t, 0.6) * 5.5 + i * 0.1); o.position.y = 1.5 + t * 2.2; o.material.opacity = Math.max(0, 0.95 * Math.min(1, (3.2 - t) / 1.8)); });
   V.smoke.forEach((o, i) => {
     const k = (t * 0.09 + i / V.smoke.length) % 1;
     o.visible = t > i * 0.12 || t > 4;
@@ -394,6 +432,7 @@ const bomb = (t, api) => {
   const bm = K.thing('bomb', 'bomb');
   bm.getObjectByName('light').visible = (t * 3) % 1 < 0.6;
   bm.rotation.set(0, (spot().turn * Math.PI) / 180, 0);
+  bm.getObjectByName('light').scale.setScalar(2);
   return bm;
 };
 const SNAKE_AT = { at: [-9.22, 4.3], face: 90, bow: 0.25 };
