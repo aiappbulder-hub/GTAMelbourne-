@@ -461,7 +461,7 @@ const man = ([n, id, x, to]) => [n, { id, at: [x, 0.3], path: [to], speed: 1.5, 
 const inHisCar = (t, api) => { set(t, api); onSeat(true, api.time()); };
 const WALK = scene(cuts({ You: { ...YOU, hold: 'glass' }, Vince: VIN, Tess: { at: [-1.25, 1.1], face: 90 } }, [
   // he sees it, there in his own car, and smiles
-  { seconds: 3, cam: ON_VINCE, props: PROPS, set: { Vince: { face: [2.6, 4.5], bow: 0 } }, update: (t, api) => { inHisCar(t, api); api.cast.setExpression(api.key('Vince'), 'amused'); } },
+  { seconds: 3, cam: ON_VINCE, props: PROPS, enter: () => park(), set: { Vince: { face: [2.6, 4.5], bow: 0 } }, update: (t, api) => { inHisCar(t, api); api.cast.setExpression(api.key('Vince'), 'amused'); } },
   { seconds: 2, cam: { free: true, from: [2.1, 1.75, 2.75], look: [3.0, 0.7, 4.8], fov: 40 }, update: inHisCar },
   // up, round the back of it, and the door opens
   { seconds: 4.2, cam: { free: true, from: [4.9, 1.75, 8.3], look: [1.2, 1.0, 5.2], fov: 50 }, set: { Vince: { at: [-0.45, 4.0], anim: null, hips: undefined, path: [[-0.45, 6.45], [2.3, 6.4]], speed: 1.15, face: undefined }, You: { anim: null, hips: undefined, face: [6, 5] } },

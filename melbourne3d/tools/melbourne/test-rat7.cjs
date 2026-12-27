@@ -72,9 +72,11 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
     if (FROM) { await p.waitForFunction(() => __city.missions.debug().step >= 0 && !__city.missions.debug().blackout, null, { timeout: 120000 }); await p.evaluate((n) => __city.missions.debugGotoStep(n), FROM); }
     const t0 = Date.now(), pics = new Set();
     let last = -2;
+    let sick = false;
     let moved = Date.now(), was = '';
     while (Date.now() - t0 < 2400000 && Date.now() - moved < 240000) {
       const d = await state();
+      if (!sick) sick = await p.evaluate(() => { const q = __city.controllerManager.entities.person.position; return Number.isFinite(q.x + q.z) ? null : JSON.stringify(__city.missions.carBoxes().map((b) => [b.key, b.x, b.z, b.yaw].map(String))); }).then((v) => { if (v) ok(false, `${id}: your place is not a number at step ${d.step} shot ${d.shot} ${v}`); return !!v; });
       const now = `${d.step} ${d.shot} ${d.at}`;
       if (now !== was) { was = now; moved = Date.now(); }
       if (d.name === null) return true;
