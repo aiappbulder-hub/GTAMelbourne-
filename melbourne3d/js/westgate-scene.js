@@ -10,7 +10,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const WAY_START = { x: -2168.9, z: 463.7 }; // the way it is on: found by its first point
 const S0 = 190;             // m along it to the car
-const WHEEL = { x: -0.4, y: 1.09, z: 0.41 }; // (near enough to be held with a bent elbow)
+const WHEEL = { x: -0.4, y: 1.09, z: 0.33 }; // (near enough to be held with a bent elbow)
 const LEDGE_Y = 0.74, WALL_Y = 2.9;
 const G = 'cut_Little G', YOU = 'cut_You'; // (the names people.js knows a speaker by)
 const KINDS = ['comodo', 'barrina', 'territorial', 'strainger', 'clubbie'];
@@ -32,6 +32,7 @@ const std = (color, roughness = 0.85, o = {}) => new THREE.MeshStandardNodeMater
 
 export function createWestgateScene({ scene, cast, cameraSystem, freeways, highwayTraffic, lightingSystem, selectTime, castIds }) {
   let root = null, ready = null, on = false, prevTime = null, clock = 0;
+  let steering = null;
   let hero = null, vape = null, shared = [], lanes = [], truck = null, path = null, hw = 6.5;
   const puffs = [];
   const eye = new THREE.Vector3(), look = new THREE.Vector3(), tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
@@ -238,7 +239,7 @@ export function createWestgateScene({ scene, cast, cameraSystem, freeways, highw
     }
     add(pad(1.5, 0.2, 0.5, 0.08), seat, 0, 0.7, -1.15); add(pad(1.5, 0.58, 0.16, 0.09), seat, 0, 1.02, -1.5, -0.2);
     hero.userData.mirror = [add(pad(0.24, 0.065, 0.03, 0.03), trim, 0, 1.68, 0.42), add(box(0.21, 0.045, 0.004), std(0xaebac4, 0.1, { metalness: 0.9 }), 0, 1.68, 0.402)]; // the mirror
-    const wheel = new THREE.Group();
+    const wheel = steering = new THREE.Group();
     wheel.add(new THREE.Mesh(new THREE.TorusGeometry(0.185, 0.016, 10, 36), trim), new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.06, 0.04, 16).rotateX(Math.PI / 2), trim));
     for (const a of [0, Math.PI, -Math.PI / 2]) { const s = new THREE.Mesh(box(0.15, 0.03, 0.015), trim); s.position.set(Math.cos(a) * 0.1, Math.sin(a) * 0.1, 0); s.rotation.z = a; wheel.add(s); }
     wheel.position.set(WHEEL.x, WHEEL.y, WHEEL.z); wheel.rotation.x = 0.42;
@@ -383,7 +384,9 @@ export function createWestgateScene({ scene, cast, cameraSystem, freeways, highw
     const dir = (v) => v.clone().transformDirection(hero.matrixWorld);
     const gw = hero.localToWorld(hand.clone());
     // the other hand round the rim at ten to: the thumb up along it, the fingers over the far side
-    const ra = 0.3, tilt = 0.42, cr = Math.cos(ra), sr = Math.sin(ra), ct = Math.cos(tilt), st = Math.sin(tilt);
+    const steer = 0.11 * Math.sin(clock * 0.75) + 0.05 * Math.sin(clock * 1.9 + 1); // (crawling: small corrections, and the elbow gives with them)
+    steering.rotation.z = steer;
+    const ra = 0.3 + steer, tilt = 0.42, cr = Math.cos(ra), sr = Math.sin(ra), ct = Math.cos(tilt), st = Math.sin(tilt);
     const lw = world(WHEEL.x + 0.185 * cr, WHEEL.y + 0.185 * sr * ct, WHEEL.z + 0.185 * sr * st);
     const inw = new THREE.Vector3(-cr, -sr * ct, -sr * st), ahead = new THREE.Vector3(0, -st, ct);
     const lF = ahead.clone().multiplyScalar(0.85).addScaledVector(inw, -0.4), lP = inw.clone().multiplyScalar(0.85).addScaledVector(ahead, 0.5);

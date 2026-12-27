@@ -856,16 +856,46 @@ export function createCast({ scene, controllerManager, night = null }) {
     _talk[0] = _talk[1] = Math.min(1, a.handTalk);
     if ((a.phoneW || 0) > 0.3 && !a.handPose?.R.pose) { setHand(a, 'right', 'phone'); a.phoneHand = true; } else if (a.phoneHand && (a.phoneW || 0) <= 0.3) { a.phoneHand = false; setHand(a, 'right', null); }
     applyHands(a, dt, { talk: _talk });
-    if (reach) {
+    // (in a filmed scene, or just after a line: elbows that bend, breathe and talk; and a moment's grace between lines)
+    if (convo && a.cname) a.sceneT = clock;
+    a.flexW = (a.flexW || 0) + ((a.sceneT !== undefined && clock - a.sceneT < 2 && !(a.vs > 0.3) ? 1 : 0) - (a.flexW || 0)) * (1 - Math.exp(-dt * 3));
+    if (reach || a.flexW > 0.01) {
       const B = bonesOf(a), m = a.solved || (a.solved = new Map(Object.values(B).filter(Boolean).map((b) => [b, { pre: new THREE.Quaternion(), post: new THREE.Quaternion(), on: false }])));
       unsolve(a);
       for (const [b, q] of m) q.pre.copy(b.quaternion);
       a.group.updateMatrixWorld(true);
-      for (const r of [].concat(reach)) if (r.w > 0.01) reachWith(a, r, Math.min(1, r.w), (t, w) => reachArm(a, t, w));
+      if (a.flexW > 0.01) bendElbows(a, dt, reach ? [].concat(reach) : []);
+      for (const r of reach ? [].concat(reach) : []) if (r.w > 0.01) reachWith(a, r, Math.min(1, r.w), (t, w) => reachArm(a, t, w));
       for (const [b, q] of m) { q.post.copy(b.quaternion); q.on = true; }
     }
-    calmHands(a, dt, !!convo && !!a.cname);
+    calmHands(a, dt, !!a.cname && (!!convo || a.flexW > 0.5)); // (and through the gaps between lines: a reach let go of doesn't drop)
     placeProps(a);
+  }
+  // The clips hold the elbows nearly locked. Never quite straight (and breathing), and whoever is talking gestures from the forearm:
+  // one hand more than the other, each person at their own pace. An arm that is reaching for something is left to the reach
+  const _eS = new THREE.Vector3(), _eE = new THREE.Vector3(), _eH = new THREE.Vector3(), _eF = new THREE.Vector3();
+  function bendElbows(a, dt, reaches) {
+    const B = bonesOf(a), seed = hash1(a.cname), h = a.heading, t = clock + seed * 40;
+    const talks = !!convo && convo.speaker === a.cname;
+    a.gesture = (a.gesture || 0) + ((talks ? 1 : 0) - (a.gesture || 0)) * (1 - Math.exp(-dt * 3));
+    for (const left of [false, true]) {
+      const U = left ? B.L_UpperArm : B.R_UpperArm, F = left ? B.L_Forearm : B.R_Forearm, H = left ? B.L_Hand : B.R_Hand;
+      if (!U || !F || !H || (!left && (a.phoneW || 0) > 0.3)) continue;
+      const free = 1 - Math.min(1, reaches.reduce((w, r) => (!!r.left === left ? Math.max(w, r.w) : w), 0));
+      U.getWorldPosition(_eS); F.getWorldPosition(_eE); H.getWorldPosition(_eH);
+      _eS.sub(_eE); _eH.sub(_eE);
+      const bent = Math.PI - _eS.angleTo(_eH); // (0: straight)
+      const rest = 0.4, breath = 0.05 * Math.sin(t * 1.5 + (left ? 0.7 : 0));
+      const lead = (seed > 0.5) === left ? 1 : 0.45, p = left ? 2.1 : 0;
+      const beat = 0.42 + 0.3 * Math.sin(t * (1.6 + seed) + p) + 0.16 * Math.sin(t * (3 + seed * 1.3) + p * 2);
+      let add = (Math.max(0, rest - bent) + Math.max(0, breath + 0.03) + a.gesture * lead * beat * Math.max(0, 1 - bent / 1.8)) * a.flexW * free;
+      if (add < 0.005) continue;
+      const out = left ? 0.2 : -0.2; // (+x of the body is its left)
+      _eF.set(Math.sin(h) + Math.cos(h) * out, 0.35, Math.cos(h) - Math.sin(h) * out).normalize();
+      _eF.crossVectors(_eH.normalize(), _eF).normalize();
+      swing(a, F, _eF, add);
+      F.updateWorldMatrix(false, true);
+    }
   }
   // How fast the talking clip runs: the hands start on a stressed word and settle after it, so the capture never goes round and round
   function gestureRate(a, dt) {
@@ -1206,7 +1236,8 @@ export function createCast({ scene, controllerManager, night = null }) {
     const T = new THREE.Vector3(target.x, target.y, target.z);
     const d = Math.max(1e-3, Math.min(S.distanceTo(T), L1 + L2 - 1e-3)), dir = new THREE.Vector3().subVectors(T, S).normalize();
     const along = (L1 * L1 - L2 * L2 + d * d) / (2 * d), up = Math.sqrt(Math.max(0, L1 * L1 - along * along));
-    const pole = target.pole ? new THREE.Vector3().copy(target.pole) : new THREE.Vector3(0, -1, 0).addScaledVector(side, 0.6).addScaledVector(fwd, -0.2);
+    const lift = target.out ? w : 0; // (a hand going to the mouth: the elbow comes up and out as it does)
+    const pole = target.pole ? new THREE.Vector3().copy(target.pole) : new THREE.Vector3(0, -1 + 0.4 * lift, 0).addScaledVector(side, 0.6 + 0.4 * lift).addScaledVector(fwd, -0.2);
     pole.addScaledVector(dir, -pole.dot(dir)).normalize();
     const elbow = S.clone().addScaledVector(dir, along).addScaledVector(pole, up);
     pointBone(U, F, elbow.sub(S).normalize(), w);

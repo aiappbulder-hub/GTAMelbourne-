@@ -70,6 +70,7 @@ export function createShots({ scene, cast, cameraSystem, controllerManager, voic
     cast,
     world,
     key: keyOf,
+    time: () => run?.clock, // (s since the scene began: it doesn't start again with each shot)
     pos(n) { const q = state.get(n); return q ? new THREE.Vector3(q.x, q.y, q.z) : world(0, 0, 0); },
     hand(n, left = false) { const v = new THREE.Vector3(); return cast.handPos(keyOf(n), left, v) ? v : api.pos(n).add(new THREE.Vector3(0, 1, 0)); },
     prop: (k) => props.get(k) || null,
@@ -178,6 +179,7 @@ export function createShots({ scene, cast, cameraSystem, controllerManager, voic
     }
     const s = run.def.shots[run.k];
     run.t += dt;
+    run.clock = (run.clock || 0) + dt;
     const time = s.time || run.def.time;
     // (and once more shortly after: a room just left puts back the light it found, under the same name)
     if (time && (window.__city?.timeId?.() !== time || (run.relit !== run.k && run.t > 0.4))) { window.__city?.selectTime?.(time); if (run.t > 0.4) run.relit = run.k; }
