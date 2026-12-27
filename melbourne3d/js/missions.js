@@ -2381,7 +2381,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     const acts = [];
     for (const a of s.actors || []) {
       if (held && (held.spots[a.who] || held.who === a.who)) continue; // (standing where the talk left him)
-      if ((a.who === 'Davo' || a.near === 'player') && driving()) continue; // in the car with you
+      if ((a.who === 'Davo' || a.near === 'player') && driving() && !a.waits) continue; // in the car with you (waits: not yet, he is at the kerb)
       let pose;
       if (a.near === 'player') {
         // walks to a spot picked once per step (beside the door, or where he already stands), then stays put

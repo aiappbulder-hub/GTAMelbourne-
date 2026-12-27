@@ -28,7 +28,7 @@ export const BRIDGES = {
   R3: {
     call: { from: 'Davo', lines: [['Davo', "It's tonight, mate. The casino. Come and get me, and wear something nice."]] },
     steps: (s) => [{ text: 'Pick up Davo on Russell Street.', at: { x: RUSSELL.x, z: RUSSELL.z }, r: 16, car: true,
-      actors: [{ key: 'davo_wait', who: 'Davo', at: { x: RUSSELL.x + 9, z: RUSSELL.z + 9 }, face: 'player' }] }, ...s]
+      actors: [{ key: 'davo_wait', who: 'Davo', waits: true, anim: 'wave', at: { x: RUSSELL.x + 9, z: RUSSELL.z + 9 }, face: 'player' }] }, ...s]
   },
   R4: { // (the drive to the dock is part 5's own, so it comes first; then "Meanwhile", then the walk to the boat)
     sky: 'midnight', call: { from: 'Davo', part: 0 }, steps: (s) => [s[2], s[1], ...s.slice(3)]
@@ -38,7 +38,7 @@ export const BRIDGES = {
     est: { on: [-70, -4306], from: [10, 17, 78], to: [2, 14, 66], look: [-8, 3, 30] } },
   R6: { out: [0, 0], card: null, est: null, quiet: true }, // (already in the getaway car: straight on)
   R7: { call: { from: 'Davo', rider: true, lines: [['Davo', "Vince said yes. Lygon Street, his table. I don't like it, mate."]] }, steps: (s) => s },
-  R8: { out: [4, 3], card: null, est: null } // (the party opens on its own THAT NIGHT card)
+  R8: { out: [0.5, 3], card: null, est: null } // (the party opens on its own THAT NIGHT card)
 };
 
 const OUT = 1.5, FADE = 0.7, CARD = 1.0, EST = 1.8;
