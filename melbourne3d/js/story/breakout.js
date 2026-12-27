@@ -21,6 +21,7 @@ function fill(cast, key, k) {
     if (/hair|curl|opacity|lash|brow/i.test(`${o.name} ${o.material.name} ${o.parent?.name}`)) return; // (hair cards burn out white: they stay as they are)
     if (!o.userData.unlit) { o.userData.unlit = o.material; o.userData.lit = o.material.clone(); }
     const m = o.userData.lit;
+    m.emissiveNode = null; // (at night js/people.js lays its own faint fill over the top, which would hide this one)
     m.emissiveMap = m.map; m.emissive.copy(m.color).multiplyScalar(k); m.emissive.g *= 0.9; m.emissive.b *= 0.76; // (lamp warm; tinted as the material is: black hair stays black) m.needsUpdate = true;
     o.material = k ? m : o.userData.unlit;
   });
@@ -142,7 +143,7 @@ const SCENES = {
       const low = by(o, 0.42 + sway * 0.06, -0.05 + sway * 0.1, 0.92), head = by(o, 0.02, 0.14, 1.56);
       act(cast, ME, cast.playerModel, { ...o, heading: o.heading + sway * 0.05, reach: [head, { ...low, left: true }] }, 'idle');
       giveProp(ME, 'phone');
-      fill(cast, ME, 0.3); fill(cast, 'r6_walker', 0.18); fill(cast, 'r6_smoker', 0.18);
+      fill(cast, ME, 0.3); fill(cast, 'r6_walker', 0.2); fill(cast, 'r6_smoker', 0.2);
       // the mop: from his left hand down to the boards, sliding to and fro
       const foot = by(o, 1.0 + sway * 0.22, sway * 0.5, 0.05);
       const top = new THREE.Vector3(low.x, low.y + 0.3, low.z), end = new THREE.Vector3(foot.x, foot.y, foot.z), dir = top.clone().sub(end).normalize();
@@ -250,7 +251,7 @@ const SCENES = {
       m.y = ctx.controllerManager.getGroundHeight(m.x, m.z, 'person');
       act(cast, ME, cast.playerModel, { ...m, speed, bow, reach: mReach }, 'idle');
       act(cast, S, STORY_CAST.Snake, { ...s, fall, speed: stagger, reach: sReach }, 'idle');
-      fill(cast, ME, 0.55); fill(cast, S, 0.5);
+      fill(cast, ME, 0.42); fill(cast, S, 0.36);
       if (ctx.cutting()) talk(ctx, q.lines, ctx.cutting().k, q.lt, (w) => (w === 'Snake' ? 'You' : 'Snake'));
     },
     camera(ctx, q, cut) {
@@ -316,7 +317,7 @@ const SCENES = {
         putCar(ctx, Math.min(33, q.z));
         if (q.pt > 3.4) return true;
       }
-      fill(cast, ME, 0.75);
+      fill(cast, ME, 0.45);
       if (show) { m.y = ctx.controllerManager.getGroundHeight(m.x, m.z, 'person'); act(cast, ME, cast.playerModel, { ...m, speed }, 'idle'); }
       else act(cast, ME, null, null);
       crew(ctx, q, Math.min(33, q.z), q.phase !== 'away');
@@ -360,13 +361,19 @@ function crew(ctx, q, z, waiting) {
   // (sat on the back seat, hips at the driver's height, turned to the window and leaning his shoulders out over the sill; the knees
   // stay inside the door. Driving off he sits back)
   const lg = { x: a.x - 0.52, y: a.y + 0.53, z: a.z - 0.72, heading: waiting ? -1.15 : -0.3, hips: true, upright: waiting ? 0.5 : 0.08 };
-  fill(cast, B, 2.6); fill(cast, G, 3.6);
+  fill(cast, B, 0.6); fill(cast, G, 0.75);
+  shins(cast, B, false); shins(cast, G, false);
   giveProp(G, waiting ? 'vape' : null, 'left');
   const sill = { x: a.x - 0.93, y: a.y + 1.02, z: a.z - 0.3, left: true };
   act(cast, G, STORY_CAST['Little G'], { ...lg, reach: waiting ? [ // beckoning out to the rear, elbow bent, clear of his face
     { x: a.x - 1.3, y: a.y + 1.24 + Math.max(0, tug) * 0.18, z: a.z - 1.04 - tug * 0.1 }, sill] : [sill] }, 'sit');
 }
-function clearCar(ctx) { giveProp(G, null, 'left'); for (const k of [B, G]) act(ctx.cast, k, null, null); }
+/** The people in the car have no floor under them: their shins and feet are put away, not left hanging out underneath */
+function shins(cast, key, show) {
+  const a = cast.actor(key);
+  a?.root.traverse((o) => { if (o.isBone && /(Calf|(Left|Right)Leg)$/.test(o.name)) o.scale.setScalar(show ? 1 : 0.001); });
+}
+function clearCar(ctx) { giveProp(G, null, 'left'); for (const k of [B, G]) shins(ctx.cast, k, true); for (const k of [B, G]) act(ctx.cast, k, null, null); }
 
 /** A step's `run`: js/missions.js calls start, then update (true: the step is done) and camera every frame, then stop */
 export function breakout(name, lines = null) {
