@@ -77,10 +77,10 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
       if (now !== seen) { seen = now; log(`  join ${n}:`, now, d.text || ''); }
       if (d.progress > i && (n === 9 || (d.name && d.step >= 0 && !d.blackout))) break;
       // (the last moment before the part is finished)
-      if (!last && d.progress <= i && d.name && !d.blackout && (d.shot !== null || d.step >= 0)) { last = true; await snap('last'); }
+      if (!last && d.progress <= i && d.name && !d.blackout && (d.shot !== null ? d.shot >= 0 : d.step >= 0)) { last = true; await snap('last'); }
       if (d.progress <= i && d.name) await p.evaluate(() => {
         const C = __city, M = C.missions, S = C.shots, s = M.step;
-        if (S?.active) return S.skip();
+        if (S?.active) return S.shot >= 0 ? S.skip() : null; // (once the picture is up)
         if (!s) return;
         if (s.run) return M.debugGotoStep(M.steps.length);
         if (M.debug().inCut) return M.skipCut();
@@ -97,6 +97,10 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
       ok(d.linkLog.some((e) => e.call), `${n}->${n + 1}: the call came`);
       ok(d.progress > i && d.name && d.goal && !d.blackout && !d.card && d.shot === null, `${n}->${n + 1}: a waypoint to drive to, no black card, no film`);
       await snap('trip');
+      if (n === 3) { // (Davo, waiting on the kerb)
+        await p.evaluate(() => { const C = __city, g = C.missions.debug().goal; C.teleportTo(g.x - 14, g.z - 14, Math.PI / 4); });
+        await p.waitForTimeout(6000); await snap('meet');
+      }
       // arrive
       await p.evaluate(async () => { const C = __city, g = C.missions.debug().goal; if (C.controllerManager.activeMode !== 'car') { const q = C.controllerManager.getActiveEntity().position; await C.gameplay.boardCar('comodo', q.x, q.z, 0); } C.teleportTo(g.x + 4, g.z, 0); });
       for (let k = 0; k < 60; k++) { d = await state(p); if (d.step > 0 || d.shot !== null || d.inCut || d.card) break; await p.waitForTimeout(700); }
@@ -121,7 +125,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
       log(`  join ${n} ->`, JSON.stringify(d), JSON.stringify(cards));
       ok(d.progress > i && d.name && d.name !== null, `${n}->${n + 1}: the next part started by itself`);
       ok(!d.needCar || d.mode === 'car' || d.carAway < 30, `${n}->${n + 1}: car ${d.mode === 'car' ? 'boarded' : `${d.carAway} m away`}`);
-      ok(!d.stars && !d.ring, `${n}->${n + 1}: no wanted level, no phone ringing`);
+      ok((n === 6 || !d.stars) && !d.ring, `${n}->${n + 1}: no wanted level (6->7 is a chase), no phone ringing`);
       ok(d.linkLog.some((e) => e.link), `${n}->${n + 1}: the link played`);
       await snap('playing');
     } else {
