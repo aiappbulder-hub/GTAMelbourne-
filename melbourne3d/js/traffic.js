@@ -2113,6 +2113,7 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections) {
     return { root };
   }
   function renderCar(c) {
+    if (c.sceneHidden) { if (c.sp) c.sp.root.visible = false; return; } // (kept out of a filmed scene's picture: js/story/clear-set.js)
     const rotY = c.yaw + c.yawOffset;
     const sinY = Math.sin(rotY);
     const cosY = Math.cos(rotY);

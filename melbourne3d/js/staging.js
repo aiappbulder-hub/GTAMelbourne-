@@ -24,7 +24,7 @@ export function createStaging({ controllerManager, combat = () => null }) {
     const B = boxes(x, z, r), W = walls(x, z, r);
     const clear = (px, pz, m = 0.45) => !B.some((b) => inBox(b, px, pz, m)) && !inWall(W, px, pz, m);
     const line = (ax, az, bx, bz) => { const n = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.3); for (let i = 0; i <= n; i++) if (!clear(ax + ((bx - ax) * i) / n, az + ((bz - az) * i) / n, 0.12)) return false; return true; };
-    return { clear, line };
+    return { clear, line, wall: (px, pz, m = 0) => inWall(W, px, pz, m) };
   }
 
   // ---- the camera -----------------------------------------------------------------------------------------------------
