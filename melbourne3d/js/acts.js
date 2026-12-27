@@ -17,14 +17,16 @@ const BIP = { Spine1: 'Spine1', Spine2: 'Spine2', Neck: 'Neck', Head: 'Head', Sh
 const bip = (n) => { const side = n.startsWith('Left') ? 'L_' : n.startsWith('Right') ? 'R_' : ''; return `Bip01_${side}${BIP[n.replace(/^(Left|Right)/, '')]}`; };
 const BODY = /^(Spine|Neck|Head|.*Shoulder)/; // (these move by how much the performer moved; the arms take the pose itself)
 const MOST = { Spine1: 0.06, Spine2: 0.1, Neck: 0.18, Head: 0.26 }; // rad from where it was
-const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _v = new THREE.Vector3();
+const _p = new THREE.Vector3(), _s = new THREE.Vector3(), _v = new THREE.Vector3();
 const _d = new THREE.Quaternion(), _d0 = new THREE.Quaternion(), _g = new THREE.Quaternion(), _gi = new THREE.Quaternion(), _w = new THREE.Quaternion(), _pq = new THREE.Quaternion();
 
 // this body's bones, and for the arms the turn from its bind pose to the performer's T pose
 function rigOf(a) {
   if (a.actRig !== undefined) return a.actRig;
-  const bind = new Map();
-  a.root.traverse((o) => { if (o.isSkinnedMesh) o.skeleton.bones.forEach((b, i) => { if (!bind.has(b.name)) { const p = new THREE.Vector3(), q = new THREE.Quaternion(); _m.copy(o.skeleton.boneInverses[i]).invert().decompose(p, q, _s); bind.set(b.name, { p: p.applyQuaternion(a.root.quaternion), q: q.premultiply(a.root.quaternion) }); } }); });
+  // the bind pose is the untouched template's own nodes (the skin's bone matrices are no use: the Rocketbox skins are bound Z-up)
+  const bind = new Map(), rest = a.tpl || a.root;
+  rest.updateMatrixWorld(true);
+  rest.traverse((o) => { if (o.isBone && !bind.has(o.name)) bind.set(o.name, { p: o.getWorldPosition(new THREE.Vector3()), q: o.getWorldQuaternion(new THREE.Quaternion()) }); });
   const rig = {};
   for (const n of DATA.bones) { const bone = a.root.getObjectByName(n) || a.root.getObjectByName(bip(n)); if (bone && bind.has(bone.name)) rig[n] = { bone, was: new THREE.Quaternion() }; }
   for (const n of DATA.bones) {

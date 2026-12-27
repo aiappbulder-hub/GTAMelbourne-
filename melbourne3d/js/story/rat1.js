@@ -117,7 +117,7 @@ const sip = (t, api) => {
 function meet() {
   const lunch = wine('wine', 0.2);
   // (the loaf held up over the plate, pulled well apart, and the halves dropped to the sides)
-  const tear = (t, api) => { const up = ramp(t, 0.1, 0.7), k = ramp(t, 0.8, 1.5), down = ramp(t, 2.1, 2.8); return [false, true].map((l) => P(api, (l ? 1 : -1) * (0.06 + k * 0.25), 0.94 + 0.2 * up - 0.14 * down, 0.95, l)); };
+  const tear = (t, api) => { const up = ramp(t, 0.1, 0.7), k = ramp(t, 0.8, 1.5), down = ramp(t, 2.1, 2.8); return [false, true].map((l) => P(api, (l ? 1 : -1) * (0.06 + k * 0.25), 0.84 + 0.07 * up - 0.03 * down, 0.95, l)); };
   // beside the table, turned half to the camera (their backs were all you saw)
   const you = { who: 'You', at: [1.1, 1.05], face: -62 }, davo = { who: 'Davo', at: [-1.15, 0.8], face: 58, reach: null };
   return {

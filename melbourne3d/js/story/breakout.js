@@ -145,7 +145,7 @@ const SCENES = {
       // both hands on the pole in short even strokes, the right one at chest height, the left one lower by the hip (his back stays as
       // he stands: the recorded mop action's lean hunched the free shoulder up to his ear)
       const sway = Math.sin(q.t * 2.3), upper = by(o, 0.27 + sway * 0.05, 0.0 + sway * 0.02, 1.13), lower = by(o, 0.37 + sway * 0.07, -0.08 + sway * 0.03, 0.92);
-      act(cast, ME, cast.playerModel, { ...o, reach: [upper, { ...lower, left: true }], tilt: { roll: 0.42 - glance * 0.1, yaw: glance * 0.75 * (Math.floor((q.t + 3) / 7) % 2 ? -1 : 1), shrug: 0.26, phone: 'right' } }, 'idle');
+      act(cast, ME, cast.playerModel, { ...o, reach: [upper, { ...lower, left: true }], tilt: { roll: 0.28 - glance * 0.07, yaw: glance * 0.75 * (Math.floor((q.t + 3) / 7) % 2 ? -1 : 1), shrug: 0.26, phone: 'right' } }, 'idle');
       fill(cast, ME, 0.3); fill(cast, 'r6_walker', 0.2); fill(cast, 'r6_smoker', 0.2);
       // the mop: through both fists, its head on the ground ahead of them
       cast.setHand(ME, 'left', 'fist'); cast.setHand(ME, 'right', 'fist');

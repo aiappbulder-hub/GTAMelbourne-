@@ -427,7 +427,7 @@ export function createCast({ scene, controllerManager, night = null }) {
     group.visible = false;
     scene.add(group);
     const ara = ownClips.has(id);
-    return { id, group, root, mixer, acts, set, tempo: 0.9 + Math.random() * 0.2, cur: null, heading: 0, fall: 0, owner: null, onceUntil: 0, still: 0,
+    return { id, group, root, tpl, mixer, acts, set, tempo: 0.9 + Math.random() * 0.2, cur: null, heading: 0, fall: 0, owner: null, onceUntil: 0, still: 0,
       ara, faces, gaitSpeed: ara ? ARA_GAIT : RB_GAIT[isFemale(id) ? 'f' : 'm'] || GAIT, blinkAt: 1 + Math.random() * 3, blinkT: -1, lastHeading: null, turnT: 0 };
   }
   function action(a, name) {
