@@ -162,6 +162,9 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   }
   // the player's car left right where the doorstep scene's camera stands: it is moved off, and the speaker's head is in sight
   async function parked() {
+    await p.reload({ timeout: 200000 }); // (a fresh city: after a part has played, the story goes on to the next by itself)
+    await p.waitForFunction(() => window.__city && __city.missions && __city.gameplay && __city.cast?.ready && document.getElementById('loading-overlay')?.classList.contains('hidden') !== false, null, { timeout: 420000, polling: 500 });
+    await p.waitForTimeout(3000);
     await p.evaluate(async () => {
       const { findDoorstep } = await import('./js/story/stage.js');
       const d = findDoorstep(965, -853), a = d.turn * Math.PI / 180, x = d.x + 2.2 * Math.cos(a) + 2 * Math.sin(a), z = d.z - 2.2 * Math.sin(a) + 2 * Math.cos(a);
