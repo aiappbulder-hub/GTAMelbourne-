@@ -98,8 +98,9 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
       ok(d.progress > i && d.name && d.goal && !d.blackout && !d.card && d.shot === null, `${n}->${n + 1}: a waypoint to drive to, no black card, no film`);
       await snap('trip');
       if (n === 3) { // (Davo, waiting on the kerb)
-        await p.evaluate(() => { const C = __city, g = C.missions.debug().goal; C.teleportTo(g.x - 14, g.z - 14, Math.PI / 4); });
+        await p.evaluate(() => { const C = __city, g = C.missions.debug().goal; C.teleportTo(g.x - 5, g.z + 9, Math.PI / 2); });
         await p.waitForTimeout(6000); await snap('meet');
+        ok(await p.evaluate(() => !!__city.cast.actor('davo_wait')?.root?.visible), '3->4: Davo waits on the kerb');
       }
       // arrive
       await p.evaluate(async () => { const C = __city, g = C.missions.debug().goal; if (C.controllerManager.activeMode !== 'car') { const q = C.controllerManager.getActiveEntity().position; await C.gameplay.boardCar('comodo', q.x, q.z, 0); } C.teleportTo(g.x + 4, g.z, 0); });
