@@ -97,5 +97,15 @@ export function standClips(data, template, base) {
     }
     made[name] = new THREE.AnimationClip(name, duration, tracks);
   }
+  // sitting: the hands stay put where the clip begins (they rubbed each other in the lap)
+  for (const [name, clip] of Object.entries(base)) {
+    if (!/^sit/.test(name)) continue;
+    const c = clip.clone();
+    c.tracks = c.tracks.map((t) => {
+      if (!/(Arm|Forearm|Hand|Finger\w*|Hand(Thumb|Index|Middle|Ring|Pinky)\d)\.quaternion$/.test(t.name)) return t;
+      return new THREE.QuaternionKeyframeTrack(t.name, [0], Array.from(t.values.slice(0, 4)));
+    });
+    made[name] = c;
+  }
   return made;
 }
