@@ -859,6 +859,7 @@ export function createCast({ scene, controllerManager, night = null }) {
     // (in a filmed scene, or just after a line: elbows that bend, breathe and talk; and a moment's grace between lines)
     if (convo && a.cname) a.sceneT = clock;
     a.flexW = (a.flexW || 0) + ((a.sceneT !== undefined && clock - a.sceneT < 2 && !(a.vs > 0.3) ? 1 : 0) - (a.flexW || 0)) * (1 - Math.exp(-dt * 3));
+    if (a.flexW > 0.5) reach = letDown(a, dt, reach);
     if (reach || a.flexW > 0.01) {
       const B = bonesOf(a), m = a.solved || (a.solved = new Map(Object.values(B).filter(Boolean).map((b) => [b, { pre: new THREE.Quaternion(), post: new THREE.Quaternion(), on: false }])));
       unsolve(a);
@@ -870,6 +871,19 @@ export function createCast({ scene, controllerManager, night = null }) {
     }
     calmHands(a, dt, !!a.cname && (!!convo || a.flexW > 0.5)); // (and through the gaps between lines: a reach let go of doesn't drop)
     placeProps(a);
+  }
+  // A scene may take a reach away all at once (they stop vaping and walk off): the hand comes down over a third of a second
+  function letDown(a, dt, reach) {
+    const list = reach ? [].concat(reach) : [], held = a.heldReach || (a.heldReach = [null, null]), at = a.group.position;
+    for (let side = 0; side < 2; side++) {
+      const r = list.find((q) => !!q.left === !!side), h = held[side], fall = h ? h.w - dt / 0.35 : 0;
+      if (r && r.w >= fall) { held[side] = r.grip ? null : { x: r.x - at.x, y: r.y - at.y, z: r.z - at.z, w: Math.min(1, r.w), out: r.out }; continue; }
+      if (fall <= 0.01) { held[side] = null; continue; }
+      h.w = fall;
+      if (r) list.splice(list.indexOf(r), 1);
+      list.push({ x: at.x + h.x, y: at.y + h.y, z: at.z + h.z, w: fall, left: !!side, out: h.out });
+    }
+    return list.length ? list : null;
   }
   // The clips hold the elbows nearly locked. Never quite straight (and breathing), and whoever is talking gestures from the forearm:
   // one hand more than the other, each person at their own pace. An arm that is reaching for something is left to the reach
@@ -888,7 +902,7 @@ export function createCast({ scene, controllerManager, night = null }) {
       const rest = 0.4, breath = 0.05 * Math.sin(t * 1.5 + (left ? 0.7 : 0));
       const lead = (seed > 0.5) === left ? 1 : 0.45, p = left ? 2.1 : 0;
       const beat = 0.42 + 0.3 * Math.sin(t * (1.6 + seed) + p) + 0.16 * Math.sin(t * (3 + seed * 1.3) + p * 2);
-      let add = (Math.max(0, rest - bent) + Math.max(0, breath + 0.03) + a.gesture * lead * beat * Math.max(0, 1 - bent / 1.8)) * a.flexW * free;
+      let add = (Math.max(0, rest - bent) + (breath + 0.05) * 1.4 + a.gesture * lead * beat * Math.max(0, 1 - bent / 1.8)) * a.flexW * free;
       if (add < 0.005) continue;
       const out = left ? 0.2 : -0.2; // (+x of the body is its left)
       _eF.set(Math.sin(h) + Math.cos(h) * out, 0.35, Math.cos(h) - Math.sin(h) * out).normalize();

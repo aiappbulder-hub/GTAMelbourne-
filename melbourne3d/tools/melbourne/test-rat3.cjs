@@ -170,7 +170,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
       __city.teleportTo(x + 3, z + 3, 0);
       __city.shots.play(__city.missions.missions.find((m) => m.id === 'R3').steps[3].shots, () => {});
     });
-    await p.waitForFunction(() => __city.shots.shot === 0 && __city.shots.at > 1, null, { timeout: 120000, polling: 100 });
+    await p.waitForFunction(() => __city.shots.shot === 0 && __city.shots.at > 1 && __city.cast.actor('cut_Brayden')?.group.visible, null, { timeout: 120000, polling: 100 });
     const r = await p.evaluate(async () => {
       const { vehiclesNear, sees } = await import('./js/story/clear-set.js');
       const cam = __city.cameraSystem.camera.position, head = __city.cast.actor('cut_Brayden').group.position.clone();
