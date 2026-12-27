@@ -49,7 +49,7 @@ const ON_G = cam([-386.3, 1.65, 599.9], [-387.6, 1.5, 599.0], { fov: 44 });
 const ON_SNAKE = cam([-377.4, 1.65, 600.2], [-375.6, 1.45, 601.2], { fov: 44 });
 const ON_NAN = cam([-389.0, 1.65, 598.6], [-388.1, 1.3, 600.5], { fov: 46 });
 
-const shake = (t, api) => by(api, 'Tess', 0.12, 1.3 + Math.sin(t * 16) * 0.09, 0.28);
+const shake = (t, api) => by(api, 'Tess', 0.12, 1.3 + Math.sin(t * 11) * 0.09, 0.36);
 // you pick the phone up off the bar; after that it's at your ear
 const ear = (t, api) => by(api, 'You', 0.15, 1.6, -0.02);
 let pouring = null;

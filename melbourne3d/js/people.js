@@ -22,6 +22,7 @@ import { actFace, faceState, EXPRESSION } from './face-acting.js';
 import { setHand, applyHands, reachWith, placeProps, pinchOf } from './hand-poses.js';
 import { applyMocap, MOCAP_URL } from './mocap-clips.js';
 import { stepAct, poseAct } from './acts.js';
+import { standClips, unpackStands, STANDS_URL } from './stands.js';
 
 const BASE = new URL('../assets/people/', import.meta.url);
 
@@ -352,9 +353,23 @@ export function createCast({ scene, controllerManager, night = null }) {
       clips[sex][a.name] = a;
     }
   }).catch((e) => console.warn('[people] no story clips', sex, e));
+  // standing, talking and listening from recorded motion (js/stands.js), made once for each body and laid over its set
+  let standData = null;
+  const standSets = new Map();
+  const standsReady = fetch(STANDS_URL).then((r) => r.json()).then((j) => { standData = unpackStands(j); }).catch((e) => console.warn('[people] no standing motion', e));
+  function standSet(id, tpl, base) {
+    if (!standData) return base;
+    let set = standSets.get(id);
+    if (!set) {
+      const made = standClips(standData, tpl, base);
+      if (!made) return base;
+      standSets.set(id, set = Object.assign(Object.create(base), made)); // (clips that load later are still found on base)
+    }
+    return set;
+  }
   // the player and the story first, then the crowd one at a time
   (async () => {
-    await Promise.all([loadClips('m'), loadClips('f'), loadPerson(PLAYER)]);
+    await Promise.all([loadClips('m'), loadClips('f'), loadPerson(PLAYER), standsReady]);
     // The story cast and their clips (~20 MB) wait until the loading screen is gone, so they don't compete with the
     // city's own downloads on a phone's connection (a scene that wants someone sooner loads them itself, in setActor)
     await loaderDone();
@@ -385,8 +400,9 @@ export function createCast({ scene, controllerManager, night = null }) {
 
   // An actor: a clone of a person (sharing their meshes and textures) with its own skeleton and animation mixer
   function makeActor(id, shadow = LEVEL.shadows) {
-    const tpl = templates.get(id), set = ownClips.get(id) || clips[isFemale(id) ? 'f' : 'm'];
-    if (!tpl || !set) return null;
+    const tpl = templates.get(id), base = ownClips.get(id) || clips[isFemale(id) ? 'f' : 'm'];
+    if (!tpl || !base) return null;
+    const set = standSet(id, tpl, base);
     const root = SkeletonUtils.clone(tpl);
     root.traverse((o) => {
       if (!o.isMesh) return;
@@ -396,7 +412,7 @@ export function createCast({ scene, controllerManager, night = null }) {
     });
     const mixer = new THREE.AnimationMixer(root);
     const acts = {};
-    for (const [name, clip] of Object.entries(set)) {
+    for (const [name, clip] of Object.entries({ ...base, ...set })) {
       acts[name] = mixer.clipAction(clip);
       if (oneShot(name)) { acts[name].setLoop(THREE.LoopOnce, 1); acts[name].clampWhenFinished = true; } // a gesture plays once
     }
@@ -410,7 +426,7 @@ export function createCast({ scene, controllerManager, night = null }) {
     group.visible = false;
     scene.add(group);
     const ara = ownClips.has(id);
-    return { id, group, root, mixer, acts, set, cur: null, heading: 0, fall: 0, owner: null, onceUntil: 0, still: 0,
+    return { id, group, root, mixer, acts, set, tempo: 0.9 + Math.random() * 0.2, cur: null, heading: 0, fall: 0, owner: null, onceUntil: 0, still: 0,
       ara, faces, gaitSpeed: ara ? ARA_GAIT : RB_GAIT[isFemale(id) ? 'f' : 'm'] || GAIT, blinkAt: 1 + Math.random() * 3, blinkT: -1, lastHeading: null, turnT: 0 };
   }
   function action(a, name) {
@@ -437,6 +453,7 @@ export function createCast({ scene, controllerManager, night = null }) {
     // a gesture playing once finishes before anything but a new gesture (or death) takes over; walking cuts it short
     const moving = name === 'walk' || name === 'run' || name === 'sprint';
     if (moving) a.onceUntil = 0;
+    else if (!ONCE.has(name) && !ONESHOT.has(name)) timeScale *= a.tempo || 1; // (no two people in step)
     if (clock < a.onceUntil && !ONCE.has(name)) return;
     if (ONCE.has(name) && !has(a, name)) return; // a gesture this person hasn't got (Ara's: no nod or shrug)
     let act;
@@ -945,10 +962,10 @@ export function createCast({ scene, controllerManager, night = null }) {
   const _eS = new THREE.Vector3(), _eE = new THREE.Vector3(), _eH = new THREE.Vector3(), _eF = new THREE.Vector3(), _hip = new THREE.Vector3();
   const _to = new THREE.Vector3(), _pole = new THREE.Vector3(), _fw = new THREE.Vector3(), _lf = new THREE.Vector3(), _tq = new THREE.Quaternion(), _tp = new THREE.Quaternion(), _ti = new THREE.Quaternion();
   const STANCES = {
-    You: ['hang', 'pocket', 'hang', 'belt'], Davo: ['belt', 'hang', 'pocket', 'cross'], Brayden: ['pocket', 'hang', 'cross', 'hang'],
-    Vince: ['hang', 'cross', 'hang', 'belt'], Tess: ['cross', 'hang', 'pocket', 'hang']
+    You: ['hang', 'pocket', 'hang'], Davo: ['hang', 'pocket', 'hang'], Brayden: ['pocket', 'hang'],
+    Vince: ['hang'], Tess: ['hang', 'pocket', 'hang']
   };
-  const OTHERS = [['hang', 'belt', 'hang', 'cross'], ['pocket', 'hang', 'belt', 'hang'], ['cross', 'hang', 'pocket', 'hang']];
+  const OTHERS = [['hang'], ['pocket', 'hang'], ['hang', 'pocket']];
   // (a turn about a world axis, of a bone that is put back before the next frame)
   function turnBone(bone, axis, ang) {
     bone.parent.updateWorldMatrix(true, false);
@@ -979,19 +996,16 @@ export function createCast({ scene, controllerManager, night = null }) {
       const free = 1 - Math.min(1, reaches.reduce((w, r) => (!!r.left === left ? Math.max(w, r.w) : w), 0));
       const holds = !!a.handPose?.[left ? 'L' : 'R']?.prop || free < 0.99;
       const arm = st.arm[left ? 1 : 0];
-      let kind = want === 'cross' ? 'cross' : (want === 'pocket' || want === 'belt') && left === oneSide ? want : 'hang';
-      if (!still || holds || (kind === 'cross' && st.arm[left ? 0 : 1].holds)) kind = 'hang';
-      if (talks && ((seed > 0.5) === left || kind === 'cross')) kind = 'hang';
+      let kind = want === 'pocket' && left === oneSide ? want : 'hang';
+      if (!still || holds || talks) kind = 'hang';
       arm.holds = holds;
       // one way of standing eases out before the next eases in
       if (arm.k !== kind) { arm.w = Math.max(0, arm.w - dt / 0.8); if (arm.w <= 0) arm.k = kind; } else arm.w = Math.min(1, arm.w + dt / 0.9);
       U.getWorldPosition(_eS); F.getWorldPosition(_eE); H.getWorldPosition(_eH);
       _eS.sub(_eE); _eH.sub(_eE);
       const bent = Math.PI - _eS.angleTo(_eH); // (0: straight)
-      const rest = 0.45 + 0.17 * ((seed * 7 + (left ? 0.45 : 0)) % 1), breath = 0.06 * Math.sin(t * 1.5 + (left ? 0.7 : 0));
-      const lead = (seed > 0.5) === left ? 1 : 0.45, p = left ? 2.1 : 0;
-      const beat = 0.42 + 0.3 * Math.sin(t * (1.6 + seed) + p) + 0.16 * Math.sin(t * (3 + seed * 1.3) + p * 2);
-      const add = (Math.max(0, rest - bent) + breath + a.gesture * lead * beat * Math.max(0, 1 - bent / 1.8)) * a.flexW * free;
+      const rest = 0.45 + 0.17 * ((seed * 7 + (left ? 0.45 : 0)) % 1), breath = 0.03 * Math.sin(t * 1.5 + (left ? 0.7 : 0));
+      const add = (Math.max(0, rest - bent) + breath) * a.flexW * free; // (the talking itself is in the recorded clip)
       if (add > 0.005) {
         const out = left ? 0.2 : -0.2; // (+x of the body is its left)
         _eF.set(Math.sin(h) + Math.cos(h) * out, 0.35, Math.cos(h) - Math.sin(h) * out).normalize();
@@ -1004,9 +1018,7 @@ export function createCast({ scene, controllerManager, night = null }) {
       const sg = left ? 1 : -1;
       S.Hips.getWorldPosition(_hip);
       U.getWorldPosition(_eS);
-      if (arm.k === 'pocket') { _to.copy(_hip).addScaledVector(_lf, sg * 0.19).addScaledVector(_fw, 0.07); _to.y -= 0.01; _pole.copy(_lf).multiplyScalar(sg).addScaledVector(_fw, -0.7); }
-      else if (arm.k === 'belt') { _to.copy(_hip).addScaledVector(_lf, sg * 0.09).addScaledVector(_fw, 0.17); _to.y += 0.07; _pole.copy(_lf).multiplyScalar(sg).addScaledVector(_fw, -0.2); _pole.y = -0.3; }
-      else { _to.copy(_eS).addScaledVector(_lf, -sg * 0.29).addScaledVector(_fw, left ? 0.18 : 0.24); _to.y -= left ? 0.3 : 0.25; _pole.copy(_lf).multiplyScalar(sg * 0.7).addScaledVector(_fw, 0.25); _pole.y = -1; }
+      _to.copy(_hip).addScaledVector(_lf, sg * 0.21).addScaledVector(_fw, 0.05); _to.y -= 0.01; _pole.copy(_lf).multiplyScalar(sg).addScaledVector(_fw, -0.7);
       reachArm(a, { x: _to.x, y: _to.y, z: _to.z, left, pole: _pole }, w);
     }
   }
@@ -1028,7 +1040,7 @@ export function createCast({ scene, controllerManager, night = null }) {
   const convoActors = new Map(); // a story name ('You', 'Vince', 'Nico') -> the actor playing them
   const TALK_STYLE = { // amp: the gestures' size about the clip's average pose; lean: torso bend forward (rad)
     talk: { rate: 1, amp: 1, lean: 0 }, talk_assured: { rate: 1, amp: 1.05, lean: 0.02 }, talk_cool: { rate: 0.8, amp: 0.6, lean: 0 },
-    talk_angry: { rate: 1.3, amp: 1.35, lean: 0.11 }, talk_excited: { rate: 1.15, amp: 1.25, lean: 0.03 }, talk_nervous: { rate: 1.28, amp: 0.65, lean: -0.02 }
+    talk_angry: { rate: 1.15, amp: 1.05, lean: 0.08 }, talk_excited: { rate: 1.1, amp: 1.05, lean: 0.03 }, talk_nervous: { rate: 0.85, amp: 0.65, lean: -0.02 }
   };
   const talkRate = (name) => TALK_STYLE[name]?.rate ?? 1;
   const TALK_BONES = ['Spine1', 'Spine2', 'LeftShoulder', 'RightShoulder', 'LeftArm', 'RightArm', 'LeftForeArm', 'RightForeArm', 'LeftHand', 'RightHand'];

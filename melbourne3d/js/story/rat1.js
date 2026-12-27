@@ -154,7 +154,7 @@ function mark() {
     shots: [
       { seconds: 2.6, cam: { from: [2.6, 1.6, 2.2], look: [0, 1.25, 0], to: [2.0, 1.55, 1.8] },
         people: [{ who: 'Man', as: 'mark', id: 'Male_Adult_12', at: [0, 0], face: 20, hold: ['envelope', 'right'], bow: 0.4,
-          reach: (t, api) => [P(api, 0.06, 1.12 + Math.sin(t * 9) * 0.03, 0.3, false), P(api, -0.08, 1.1, 0.3, true)],
+          reach: (t, api) => [P(api, 0.06, 1.1 + Math.sin(t * 1.3) * 0.012, 0.32, false), P(api, -0.08, 1.1, 0.32, true)],
           do: [[1.5, { bow: 0, face: 90, reach: null }]] }] },
       { seconds: 1.6, cam: { from: [2.4, 1.7, 1.6], look: [-1.5, 1.1, 0] },
         people: [{ who: 'Man', as: 'mark', id: 'Male_Adult_12', path: [[-9, 0]], speed: 4.5, hold: ['envelope', 'right'], bow: 0 }] }

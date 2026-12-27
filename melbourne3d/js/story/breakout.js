@@ -359,7 +359,7 @@ function putCar(ctx, z) {
 /** Brayden at the wheel (the right-hand seat, the gate's side), fighting his seatbelt; Little G leaning out of the back window */
 function crew(ctx, q, z, waiting) {
   const cast = ctx.cast, a = world.at(44.5, z);
-  const tug = Math.sin(q.t * 4.2);
+  const tug = Math.sin(q.t * 2.2);
   const bray = { x: a.x - 0.4, y: a.y + 0.45, z: a.z + 0.12, heading: waiting ? -0.75 : 0, hips: true, upright: 0.05 };
   act(cast, B, STORY_CAST.Brayden, { ...bray, reach: waiting ? [ // the belt: from beside his shoulder down to the buckle at his hip, and again, always in front of his chest
     by(bray, 0.36 - Math.abs(tug) * 0.04, 0.2 - tug * 0.06, 0.28 - tug * 0.13),
