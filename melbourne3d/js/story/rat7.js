@@ -41,9 +41,10 @@ const eat = (api) => { if (api.person('You')) K.hold('You', K.thing('fork', 'for
 const puff = handToMouth('Little G', 2.4);
 const fidget = clasp('Little G');
 
-const YOU = { at: [-0.42, 0.78], face: 180, anim: 'sit' };
+const SEATED = 0.53; // where the hips go: on the seat, 0.46 high (without it the clip sits them behind the chair's back)
+const YOU = { at: [-0.42, 0.7], face: 180, anim: 'sit', hips: SEATED };
 const NAN = { at: [-1.18, 0.05], face: 90, reach: ladling };
-const BRAY = { at: [0.62, -0.78], face: 0, anim: 'sit' };
+const BRAY = { at: [0.62, -0.7], face: 0, anim: 'sit', hips: SEATED };
 const G = { at: [1.35, 0.9], face: 'You', hold: 'vape', reach: puff, path: [[1.35, -0.1], [1.35, 0.9]], speed: 0.6, loop: [[1.35, -0.1], [1.35, 0.9]] };
 const PACE = { path: [[1.35, -0.1]], loop: [[1.35, 0.9], [1.35, -0.1]], speed: 0.6 };
 
@@ -137,15 +138,15 @@ const BACK = {
       Nan: { bow: 0.45, reach: (t, api) => [ladling(t, api), t > 0.5 && t < 2.2 ? at(api, -0.75, 1.3, 0.15, Math.min(1, (t - 0.5) * 2), true) : null].filter(Boolean), do: [[1.3, { hold: ['vape', 'left'] }]] } } },
     { seconds: 2.6, cam: ON_DAVO, set: { Davo: { ...DAVO, path: [[1.9, -0.95]], speed: 0.8 }, Brayden: {}, 'Little G': { bow: 0, face: 'Davo', at: [1.45, 0.75] }, Nan: { face: 'Davo', reach: ladling, bow: 0 } }, update: shut },
     { seconds: 6, cam: ON_DAVO, update: shut, lines: [['Davo', "It was Vince's boat. I didn't know, I swear on my mum. On the recliner. He had three blokes in the cabin and a bag of cement."]] },
-    { seconds: 2.5, cam: ON_YOU, set: { You: { face: 'Davo' }, Nan: { face: 90 } }, update: shut, lines: [['You', "So if I'd got on..."]] },
+    { seconds: 2.5, cam: ON_YOU, set: { You: { face: 150 }, Nan: { face: 90 } }, update: shut, lines: [['You', "So if I'd got on..."]] },
     { seconds: 3, cam: ON_DAVO, set: { Davo: { path: [[1.7, -0.75]], speed: 0.4 } }, update: shut, lines: [['Davo', "You'd still be out there, mate. Bottom of the bay."]] },
-    { seconds: 3.4, cam: ON_YOU, set: { You: { face: 'Little G' } }, update: shut, lines: [['You', 'You dobbed me in and you saved my life.', 0.6]] },
+    { seconds: 3.4, cam: ON_YOU, set: { You: { face: 145 } }, update: shut, lines: [['You', 'You dobbed me in and you saved my life.', 0.6]] },
     { seconds: 2.6, cam: ON_G, set: { 'Little G': { at: [1.35, 0.6], face: 'You', bow: 0.2 } }, update: shut, lines: [['Little G', '...So are we good, or...?']] },
     // up out of the chair, and the hug
-    { seconds: 4, cam: HUG, set: { You: { at: [0.25, 1.05], anim: null, face: 'Little G', path: [[0.95, 0.9]], speed: 0.7, reach: null }, 'Little G': { bow: 0, hold: null, at: [1.45, 0.82], reach: (t, api) => { const q = api.person('You'); return t > 1.1 ? { x: q.x, y: q.y + 1.32, z: q.z, w: Math.min(1, (t - 1.1) * 2), left: false } : null; } } }, update: (t, api) => { shut(t, api); K.get('fork') && (K.get('fork').visible = false); }, lines: [['You', 'Come here, you idiot.']] },
+    { seconds: 4, cam: HUG, set: { You: { at: [0.25, 1.05], anim: null, hips: undefined, face: 'Little G', path: [[0.95, 0.9]], speed: 0.7, reach: null }, 'Little G': { bow: 0, hold: null, at: [1.45, 0.82], reach: (t, api) => { const q = api.person('You'); return t > 1.1 ? { x: q.x, y: q.y + 1.32, z: q.z, w: Math.min(1, (t - 1.1) * 2), left: false } : null; } } }, update: (t, api) => { shut(t, api); K.get('fork') && (K.get('fork').visible = false); }, lines: [['You', 'Come here, you idiot.']] },
     { seconds: 4.5, cam: FLOOR, set: { You: { at: [0.95, 1.1], path: [], face: [BOARD.x, BOARD.z] }, 'Little G': { at: [1.9, 0.85], face: 0, bow: 0.45, reach: bend }, Brayden: { at: [0.62, -0.78] }, Davo: { at: [2.2, -0.3], face: [BOARD.x, BOARD.z] } }, update: rooms((t) => Math.min(1, Math.max(0, (t - 0.8) / 1.8))) },
     { seconds: 5, cam: FLOOR, update: open, lines: [['Little G', "It's all there. Every dollar. Brayden's been sleeping on top of it for ten years, he's got no idea."]] },
-    { seconds: 2.6, cam: ON_BRAY, set: { Brayden: { face: [BOARD.x, BOARD.z] }, 'Little G': { at: [2.1, 0.7], face: 'You', bow: 0, reach: fidget } }, update: open, lines: [['Brayden', "...I've got no what?"]] },
+    { seconds: 2.6, cam: ON_BRAY, set: { Brayden: { face: 25 }, 'Little G': { at: [2.1, 0.7], face: 'You', bow: 0, reach: fidget } }, update: open, lines: [['Brayden', "...I've got no what?"]] },
     { seconds: 3, cam: { from: [0.1, 1.6, 0.0], look: [1.2, 1.35, 1.1], fov: 44 }, set: { You: { at: [1.05, 1.0], face: 'Davo' }, 'Little G': { bow: 0, face: 'You', hold: 'vape', reach: puff } }, update: open, lines: [['You', 'Davo. Get me a meeting with Vince.']] }
   ])
 };
