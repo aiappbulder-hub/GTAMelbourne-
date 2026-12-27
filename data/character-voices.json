@@ -6053,6 +6053,156 @@
       "file": "dialogue/player/player_n092.mp3",
       "duration": 1.28,
       "take": "designed"
+    },
+    {
+      "id": "tess_n095",
+      "character": "tess",
+      "category": "story",
+      "folder": "dialogue/tess",
+      "text": "Since ten o'clock.",
+      "file": "dialogue/tess/tess_n095.mp3",
+      "duration": 1.18,
+      "take": "designed"
+    },
+    {
+      "id": "tess_n096",
+      "character": "tess",
+      "category": "story",
+      "folder": "dialogue/tess",
+      "text": "Whisky, or are we doing Nan's tea?",
+      "file": "dialogue/tess/tess_n096.mp3",
+      "duration": 2.38,
+      "take": "designed"
+    },
+    {
+      "id": "nan_n097",
+      "character": "nan",
+      "category": "story",
+      "folder": "dialogue/nan",
+      "text": "Tea.",
+      "file": "dialogue/nan/nan_n097.mp3",
+      "duration": 0.97,
+      "take": "designed"
+    },
+    {
+      "id": "player_n100",
+      "character": "player",
+      "category": "story",
+      "folder": "dialogue/player",
+      "text": "It's in the car.",
+      "file": "dialogue/player/player_n100.mp3",
+      "duration": 0.89,
+      "take": "designed"
+    },
+    {
+      "id": "brayden_n102",
+      "character": "brayden",
+      "category": "story",
+      "folder": "dialogue/brayden",
+      "text": "What, the money? I already dropped it off.",
+      "file": "dialogue/brayden/brayden_n102.mp3",
+      "duration": 3.16,
+      "take": "designed"
+    },
+    {
+      "id": "brayden_n104",
+      "character": "brayden",
+      "category": "story",
+      "folder": "dialogue/brayden",
+      "text": "In Vince's car. You said it was for Vince!",
+      "file": "dialogue/brayden/brayden_n104.mp3",
+      "duration": 3.03,
+      "take": "designed"
+    },
+    {
+      "id": "brayden_n106",
+      "character": "brayden",
+      "category": "story",
+      "folder": "dialogue/brayden",
+      "text": "...So I shouldn't have put the seatbelt on it?",
+      "file": "dialogue/brayden/brayden_n106.mp3",
+      "duration": 2.09,
+      "take": "designed"
+    },
+    {
+      "id": "marsh_n108",
+      "character": "marsh",
+      "category": "story",
+      "folder": "dialogue/marsh",
+      "text": "It's not you I want. Give me Vince, and you're home by breakfast.",
+      "file": "dialogue/marsh/marsh_n108.mp3",
+      "duration": 3.94,
+      "take": "designed"
+    },
+    {
+      "id": "player_n109",
+      "character": "player",
+      "category": "story",
+      "folder": "dialogue/player",
+      "text": "Never heard of him.",
+      "file": "dialogue/player/player_n109.mp3",
+      "duration": 1.07,
+      "take": "designed"
+    },
+    {
+      "id": "marsh_n110",
+      "character": "marsh",
+      "category": "story",
+      "folder": "dialogue/marsh",
+      "text": "I was never after you, mate. I was after Vince. Ten years, and you never gave him up.",
+      "file": "dialogue/marsh/marsh_n110.mp3",
+      "duration": 5.56,
+      "take": "designed"
+    },
+    {
+      "id": "player_n111",
+      "character": "player",
+      "category": "story",
+      "folder": "dialogue/player",
+      "text": "I don't rat.",
+      "file": "dialogue/player/player_n111.mp3",
+      "duration": 1.2,
+      "take": "designed"
+    },
+    {
+      "id": "marsh_n112",
+      "character": "marsh",
+      "category": "story",
+      "folder": "dialogue/marsh",
+      "text": "No. You don't. You did your ten for the casino. You were out on Friday anyway. You broke out four days early, you goose.",
+      "file": "dialogue/marsh/marsh_n112.mp3",
+      "duration": 8.2,
+      "take": "designed"
+    },
+    {
+      "id": "player_n114",
+      "character": "player",
+      "category": "story",
+      "folder": "dialogue/player",
+      "text": "I get out Friday.",
+      "file": "dialogue/player/player_n114.mp3",
+      "duration": 1.38,
+      "take": "designed"
+    },
+    {
+      "id": "player_n115",
+      "character": "player",
+      "category": "story",
+      "folder": "dialogue/player",
+      "text": "So what happens now?",
+      "file": "dialogue/player/player_n115.mp3",
+      "duration": 1.52,
+      "take": "designed"
+    },
+    {
+      "id": "marsh_n116",
+      "character": "marsh",
+      "category": "story",
+      "folder": "dialogue/marsh",
+      "text": "I've written it up as good behaviour. Don't leave town.",
+      "file": "dialogue/marsh/marsh_n116.mp3",
+      "duration": 3.4,
+      "take": "designed"
     }
   ]
 }
