@@ -4,12 +4,12 @@
 // the log as it goes, then a table per part: time (game and real), tries, stuck, crashes, health lost.
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
-const PORT = process.env.PORT || 8852, OUT = process.env.OUT || 'autoplay-shots', PART = +(process.env.PART || 1), PARTS = +(process.env.PARTS || 1), MINUTES = +(process.env.MINUTES || 30);
+const PORT = process.env.PORT || 8852, OUT = process.env.OUT || 'autoplay-shots', PART = +(process.env.PART || 1), PARTS = +(process.env.PARTS || 1), MINUTES = +(process.env.MINUTES || 30), W = +(process.env.WIDTH || 640); // (WIDTH: the picture's; software rendering is slow, smaller plays faster)
 
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
   const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
-  const page = await (await browser.newContext({ viewport: { width: 960, height: 540 } })).newPage();
+  const page = await (await browser.newContext({ viewport: { width: W, height: W * 9 / 16 } })).newPage();
   if (process.env.CDN) await page.route('https://cdn.jsdelivr.net/npm/three@0.187.0/**', (r) => r.fulfill({ path: path.join(process.env.CDN, r.request().url().split('three@0.187.0/')[1].split('?')[0]), contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' } }));
   const log = [], errors = [], shots = [];
   let shooting = Promise.resolve(), n = 0;
@@ -19,6 +19,7 @@ const PORT = process.env.PORT || 8852, OUT = process.env.OUT || 'autoplay-shots'
       await page.screenshot({ path: file, type: 'jpeg', quality: 70, timeout: 90000 }).then(() => shots.push(file)).catch(() => {});
     });
   };
+  page.on('requestfailed', (r) => console.log('REQFAILED', r.url().slice(0, 160), r.failure()?.errorText));
   page.on('pageerror', (e) => { errors.push(e.message); console.log('PAGEERROR', e.message.slice(0, 300)); });
   page.on('console', (m) => {
     const s = m.text();
@@ -28,8 +29,19 @@ const PORT = process.env.PORT || 8852, OUT = process.env.OUT || 'autoplay-shots'
     console.log(`${String(e.t).padStart(7)} ${String(e.wall).padStart(5)}s ${e.ev.padEnd(10)} ${e.part} | ${e.ev === 'start' ? e.step : e.text}`);
     if (['start', 'STUCK', 'fail', 'unstick', 'died', 'off'].includes(e.ev)) shot(`${e.ev}-${e.step.split(':')[0]}`);
   });
-  await page.goto(`http://localhost:${PORT}/melbourne3d/index.html?rat=${PART}&webgl&quality=low&nogovern&nointro&autoplay`, { timeout: 300000 });
-  await page.waitForFunction(() => window.__city?.autoplay?.on, null, { timeout: 480000, polling: 500 });
+  // (a module now and then fails to load from a CDN: the page is opened again)
+  for (let go = 0; ; go++) {
+    const before = errors.length;
+    await page.goto(`http://localhost:${PORT}/melbourne3d/index.html?rat=${PART}&webgl&quality=low&nogovern&nointro&autoplay`, { timeout: 300000 });
+    const got = await Promise.race([
+      page.waitForFunction(() => window.__city?.autoplay?.on, null, { timeout: 480000, polling: 500 }).then(() => true).catch(() => false),
+      (async () => { while (errors.length === before) await new Promise((r) => setTimeout(r, 1000)); return false; })()
+    ]);
+    if (got) break;
+    if (go >= 3) throw new Error('the game did not load');
+    console.log('loading again');
+  }
+  if (process.env.SCALE) await page.evaluate((r) => __city.renderer.setPixelRatio(r), +process.env.SCALE);
   const t0 = Date.now();
   let last = 0;
   for (;;) {
