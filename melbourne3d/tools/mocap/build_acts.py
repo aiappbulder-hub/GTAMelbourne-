@@ -70,7 +70,8 @@ def act(q, near, arms, loop=False, sip=False, **more):
     n = len(q[NAMES[0]])
     out = dict(n=n, arms=arms, loop=loop, q=pack(np.stack([q[b] for b in NAMES], 1)), **more)
     for S, v in near.items():
-        if sip and v[:n].max() > 0.05 and S[0] in arms:  # (only drinking brings a hand to the lips) out['near' + S[0]] = [round(float(x), 2) for x in v[:n]]
+        if sip and v[:n].max() > 0.05 and S[0] in arms:  # (only drinking brings a hand to the lips)
+            out['near' + S[0]] = [round(float(x), 2) for x in v[:n]]
     return out
 
 def pour():
