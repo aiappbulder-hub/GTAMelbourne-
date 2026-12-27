@@ -168,7 +168,7 @@ export function createShots({ scene, cast, cameraSystem, controllerManager, voic
   }
 
   function update(dt) {
-    if (!run) return;
+    if (!run || run.held) return;
     if (run.k < 0) { // waiting for the people (12 s at most)
       run.wait += dt;
       if (run.wait < 12 && run.names.some((id) => !cast.isLoaded(id))) return;
@@ -353,6 +353,8 @@ export function createShots({ scene, cast, cameraSystem, controllerManager, voic
   }
   function finish() {
     const done = run.done;
+    // (the story's link to the next part keeps the last picture, people and all, and calls stop() itself once it is dark)
+    if (out.hold?.()) { if (!run.held) { run.held = true; elLine.hidden = true; done?.(); } return; }
     stop();
     done?.();
   }

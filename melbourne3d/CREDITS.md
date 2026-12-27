@@ -457,3 +457,8 @@ Drinking, passing, handshakes, talk and argument gestures, sweeping, mopping and
 "The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217."
 The BVH conversion is by **Bruce Hahne** (cgspeed.com; no additional restrictions), fetched from
 https://github.com/una-dinosauria/cmu-mocap. Cut by `tools/mocap/build_acts.py`.
+
+## Standing, talking and listening motion
+
+- CMU Graphics Lab Motion Capture Database (mocap.cs.cmu.edu), BVH conversion by B. Hahne: standing, waiting, listening, talking and arguing loops in `assets/mocap/stands.json` (`tools/mocap/build_stands.py`).
+- Lee, Deng, Ma, Shiratori, Srinivasa, Sheikh, "Talking With Hands 16.2M", ICCV 2019; GENEA Challenge 2023, https://zenodo.org/records/8199133, CC BY-NC 4.0 (https://creativecommons.org/licenses/by-nc/4.0/): conversation gestures in `assets/mocap/talk-twh.json` (cut, resampled, retargeted; `tools/mocap/build_talk_twh.py`). **This file is not covered by the game's own licence and may not be used commercially** (`assets/mocap/LICENSE-talk-twh.txt`).

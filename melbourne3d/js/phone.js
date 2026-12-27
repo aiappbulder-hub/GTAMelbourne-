@@ -112,6 +112,7 @@ export function createPhone({ audio = () => null, controllerManager = null, cast
     $('b').textContent = c.from;
     status('Incoming call');
     $('.ph-no em').textContent = 'Decline';
+    $('.ph-no').hidden = !!c.noDecline;
     el.classList.add('ringing');
     place();
     el.classList.add('on');
@@ -120,6 +121,7 @@ export function createPhone({ audio = () => null, controllerManager = null, cast
   function answer() {
     if (state !== 'ringing') return false;
     state = 'call'; t = 0;
+    $('.ph-no').hidden = false;
     el.classList.replace('ringing', 'call');
     $('.ph-no em').textContent = 'End';
     buzz(0);
@@ -130,7 +132,7 @@ export function createPhone({ audio = () => null, controllerManager = null, cast
   /** Decline while ringing, hang up while talking */
   function decline() {
     const c = call, was = state;
-    if (was === 'idle') return false;
+    if (was === 'idle' || was === 'ringing' && call.noDecline) return false;
     close();
     if (was === 'ringing') c.onDecline?.();
     else { voices?.stopStory?.(); c.onHangUp?.(); }
@@ -143,7 +145,7 @@ export function createPhone({ audio = () => null, controllerManager = null, cast
     if (e.code === ANSWER_KEY) answer(); else if (e.code === DECLINE_KEY) decline();
   });
   return {
-    el, ring, answer, decline,
+    el, ring, answer, decline, chime: ringOnce,
     /** The call (or the ringing) is over from the other end, without any of the callbacks */
     end() { pending = null; if (state !== 'idle') close(); },
     /** A cut scene takes over: the same, and the voice stops too */
@@ -159,6 +161,7 @@ export function createPhone({ audio = () => null, controllerManager = null, cast
       if (state === 'ringing') {
         ringIn -= dt;
         if (ringIn <= 0) { ringIn = 2.2; ringOnce(); }
+        if (call.autoAnswer && t > call.autoAnswer) return answer(); // (nobody is left waiting on it)
         if (t > (call.ringFor ?? 14)) { const c = call; close(); c.onMiss?.(); }
       } else status(`${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}${mode === 'person' ? '' : ' \u00B7 on speaker'}`);
     },

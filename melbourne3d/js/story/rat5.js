@@ -4,6 +4,7 @@
 import * as THREE from 'three/webgpu';
 import { findDoorstep, handToMouth, FRONT_YARD } from './stage.js';
 import { pour } from './props.js';
+import { onEar } from './rat-kit.js';
 
 export const PLACES = {
   R5_START: { x: -1143, z: 722, label: 'Clarendon Street' }
@@ -12,22 +13,16 @@ export const ROUTES = {};
 
 const NAN = { x: 560, z: -1470 }; // a street of terraces in Carlton
 const nan = () => findDoorstep(NAN.x, NAN.z, { left: -5.6, right: 3, out: 6.4 });
-const v = new THREE.Vector3();
 const city = () => window.__city;
 
 // ---- the call -------------------------------------------------------------------------------------------------------
-const toEar = (t, api) => {
-  const head = api.cast.mouthAt('player', v), q = api.person('You');
-  if (!head) return null;
-  return { x: head.x - Math.cos(q.h) * 0.1, y: head.y + 0.01, z: head.z + Math.sin(q.h) * 0.1, w: 1, left: false };
-};
 const CALL = () => {
   const q = city().controllerManager.getActiveEntity().position, at = { x: q.x, z: q.z };
   return {
     at,
     shots: [
       { seconds: 4, phone: true, cam: { from: [1.1, 1.65, 2.6], look: [0, 1.4, 0.4], to: [0.9, 1.6, 2.2], lookTo: [0, 1.45, 1.2] },
-        people: [{ who: 'You', at: [0, 0], path: [[0, 1.6], [0, 0.2], [0, 1.6]], speed: 0.8, hold: 'phone', reach: toEar }],
+        people: [{ who: 'You', at: [0, 0], path: [[0, 1.6], [0, 0.2], [0, 1.6]], speed: 0.8, reach: onEar('You') }],
         lines: [['Davo', "Vince knows, mate. It was his casino. I've got you a boat, friend of a friend, leaves tonight. Turn your phone off so they can't track you."]] },
       { seconds: 2.5, cam: { from: [-0.55, 1.7, 2.3], look: [0, 1.15, 1.2] },
         people: [{ who: 'You', face: 0, hold: 'phone', bow: 0.55, reach: (t, api) => { const p = api.person('You'); return { x: p.x + Math.sin(p.h) * 0.32, y: p.y + 1.18, z: p.z + Math.cos(p.h) * 0.32, w: 1, left: false }; } }] }
@@ -73,7 +68,7 @@ function pub() {
       enter: () => room('interiors'), to: { Brayden: 'Tess' },
       update: (t, api) => { slap(t, api); api.prop('glass').userData.level(Math.min(0.9, t / 3.5)); api.prop('beer').position.copy(api.world(-0.15, t < 3.5 ? 1.29 : -4, -0.3)); }, // (the beer running from the tap)
       people: [tess((t, api) => at(api, -0.15, 1.3, -0.3)), brayden, marsh],
-      lines: [['Brayden', "I'm not saying we're rich. I'm just saying after tonight nobody's ever going to see us again."]] },
+      lines: [['Brayden', "I'm not saying we're rich. I'm just saying after tonight nobody's ever going to see me and Callum again."]] },
     { at: BAR_AT, turn: -90, seconds: 3, cam: { from: [1.0, 1.8, 2.3], look: [-0.25, 1.3, -0.4], to: [0.8, 1.75, 2.1] }, props: bar,
       enter: (api) => api.prop('glass').userData.level(0.9),
       update: slap,

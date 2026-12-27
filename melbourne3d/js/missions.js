@@ -18,12 +18,14 @@ import { createRampage } from './kangaroo-rampage.js';
 import { createGps } from './gps.js';
 import { createMessages } from './messages.js';
 import { createPhone } from './phone.js';
+import { BRIDGES, createBridge } from './story/bridges.js';
 import { createLittleGCalls, driveBar } from './little-g-calls.js';
 import { settings } from './settings.js';
 import { FINALE_JOBS, FINALE_PLACES, FINALE_CHOICE_INFO, clueLines, showEndCard } from './finale.js';
 import { RAT, RAT_CAST, RAT_JOBS, RAT_PLACES, RAT_ROUTES } from './story/rat.js';
 import { playCredits } from './story/credits.js';
 import { createShots } from './story/shots.js';
+import { kerbPlace, vehiclesNear } from './story/clear-set.js';
 import { createAlly } from './story/ally.js';
 import { ARBORY_PLACES } from './arbory-afloat.js';
 import { RAVE_PLACES } from './citylink-rave.js';
@@ -1438,7 +1440,9 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     bigT = secs;
     if (RAT) document.body.classList.add('gm-titling');
   }
-  function sub(text, secs = 4) {
+  let calling = false; // (?rat: the phone is ringing or in use: the caller's words stand alone)
+  function sub(text, secs = 4, theCall = false) {
+    if (calling && !theCall) return;
     text = String(text).replace(/^([\w ]+): "(.*)"$/, '$1: $2'); // (no quote marks round a said line)
     if (cut) return; // (never over a cut scene's own lines)
     elSub.textContent = text;
@@ -1529,6 +1533,11 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
   // The camera for the line being spoken (called after the follow camera each frame; see main.js)
   const _eye = new THREE.Vector3(), _look = new THREE.Vector3();
   function applyCamera(dt) {
+    if (!bridge.active) { const r = sceneCamera(dt); bridge.camera(); return r; } // (it remembers where the camera was)
+    const r = bridge.phase === 'out' ? sceneCamera(dt) : false;
+    return bridge.camera() || r;
+  }
+  function sceneCamera(dt) {
     { const run = mission?.def.steps[mission.si]?.run; if (run && !mission.blackout && run.camera(cut)) { if (cut) controllerManager.resetInput(); return true; } }
     if (shots?.active) return shots.camera(dt);
     if (cut && cut.scene && cut.film && cameraSystem) { // (Little G's drive)
@@ -1698,10 +1707,17 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
   }
 
   function start(i, opts = null) {
-    const def = MISSIONS[i];
+    let def = MISSIONS[i];
     if (!def) return;
     if (barredJob(def)) { sub('That job is off in Kids mode.', 4); return; }
     cleanup();
+    bridge.drop(); // (something else was started while a call was due)
+    if (opts?.link) { // (the call has been: the first step is the drive there, played like any other)
+      const steps = opts.link.steps(def.steps.map((s, k) => ({ ...s, orig: k })));
+      steps[0] = { ...steps[0], trip: true, time: undefined, retry: undefined };
+      if (steps[0].actors) steps[0].actors = steps[0].actors.map((a) => (a.waits ? { ...a, at: footpathNear(a.at) } : a)); // (on the footpath, not in the road)
+      def = { ...def, steps, begin: null };
+    }
     mission = { def, i, si: -1, timer: 0, data: {} };
     elCall.classList.remove('on'); phone.cancel(); talking = 0; callT = 0;
     if (cast) { // the job's people, fetched now so they are there when their scene comes
@@ -1715,16 +1731,19 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     startMarker.visible = false;
     const m = mission;
     const sky = window.__city?.weather;
-    if (def.weather && sky) { skyWas = sky.mode; sky.set(def.weather, { persist: false, instant: true }); }
+    const tint = opts?.bridge?.sky || opts?.link?.sky;
+    if (tint && sky) { skyWas = sky.mode; sky.set(tint, { persist: false, instant: !opts.link }); }
+    if (def.weather && sky) { skyWas = sky.mode; sky.set(def.weather, { persist: false, instant: !opts?.link }); }
     if (opts?.again && redo?.i === i) { // (?rat: where you stood, and in what, when that step began)
       const r = redo; redo = null; delete resume[i];
       return goTo(m, { at: r, car: r.car }, [def.name, 'Again'], () => { m.si = r.si - 1; nextStep(); });
     }
     const back = def.steps.findLastIndex((s, k) => s.retry && k <= (resume[i] ?? -1) && flagsMatch(s.when));
     if (back >= 0) { delete resume[i]; return goTo(m, def.steps[back].retry, [def.name, 'Picking up where you were'], () => { m.si = back - 1; nextStep(); }); }
+    if (opts?.link) return nextStep();
     const open = () => {
       if (mission !== m) return;
-      big(def.name, '#ff4fa3', 2.5, `${def.act ? def.act + ' · ' : ''}${def.giver} · ${def.crew}`);
+      if (!opts?.bridge?.quiet) big(def.name, '#ff4fa3', 2.5, `${def.act ? def.act + ' · ' : ''}${def.giver} · ${def.crew}`);
       const go = () => { if (mission === m) nextStep(); };
       if (def.film) return playFilm(m, go);
       if (!def.cut) return go();
@@ -1748,7 +1767,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     const sm = document.createElement('small');
     sm.textContent = b.card ? b.card[1] || '' : '';
     elBlack.append(t, sm);
-    elBlack.classList.add('on');
+    elBlack.classList.toggle('on', !opts?.bridge);
     gameplay?.leaveCarNow?.();
     if (b.car && gameplay?.placeCar) { const c = resolve({ place: b.car.place }); gameplay.placeCar(b.car.id, c.x, c.z, b.car.heading || 0); }
     { // handed over from the job before, or replayed from the Jobs list: set down at the start, whatever was going on and wherever the player was
@@ -1756,6 +1775,11 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
       if (tp && (opts?.chain || Math.hypot(pp.x - st.x, pp.z - st.z) > 40)) tp(st.x, st.z, 0);
     }
     if (RAT && b.car && def.steps[0].car) { const c = resolve({ place: b.car.place }); Promise.resolve(gameplay?.boardCar?.(b.car.id, c.x, c.z, b.car.heading || 0)).catch(() => {}); } // (a job that opens with a drive opens at the wheel)
+    if (opts?.bridge) { // (the link has the screen: it hands over once its wide shot is done)
+      bridge.into(opts.bridge, { alive: () => mission === m, ready: () => !(b.car && def.steps[0].car) || controllerManager.activeMode === 'car',
+        open: () => { m.blackout = false; open(); } });
+      return;
+    }
     later(opts?.fromIntro ? 1.5 : b.quick ? 1.6 : 3.2, () => { // (straight from the intro: a beat of black, not a second title card)
       if (mission !== m) return;
       m.blackout = false;
@@ -1803,9 +1827,57 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     later(0.8, () => { if (here()) window.__city?.teleportTo?.(best.x, best.z, best.h); });
     later(2, () => { if (!here()) return; m.blackout = false; elBlack.classList.remove('on'); });
   }
+  // ---- from one part to the next (js/story/bridges.js)
+  /** Does the part under way run on into another? */
+  const runsOn = (m) => RAT && !!BRIDGES[m.def.id] && onStory() && focus === null && !!MISSIONS[m.i + 1]?.chain && save.progress <= m.i + 1;
+  /** Is the step under way the last of a part with a screen link after it? */
+  function linksNow() {
+    const m = mission;
+    if (!m || m.linked || m.si < 0 || !runsOn(m) || BRIDGES[m.def.id].call) return false;
+    return !m.def.steps.slice(m.si + 1).some((s) => flagsMatch(s.when));
+  }
+  function linkOut(m) {
+    const data = BRIDGES[m.def.id];
+    m.linking = m.linked = m.blackout = true;
+    elObjective.textContent = ''; goalMarker.visible = false;
+    bridge.out(data, { alive: () => mission === m, money: `+$${m.def.reward.toLocaleString('en-AU')}`, black: () => {
+      m.linking = false;
+      window.__city?.wanted?.reset?.(); // (years, or a night, go by: nobody is still after you)
+      shots?.stop();
+      nextStep();
+      if (MISSIONS[m.i + 1]) start(m.i + 1, { chain: true, bridge: data });
+    } });
+  }
+  /** A part with a call after it is passed: the player plays on, then the phone, then the drive there */
+  function callAfter(data, n) {
+    const next = MISSIONS[n], c = data.call;
+    let lines = c.lines;
+    if (!lines) { // (that part's own filmed call, said down the real phone instead)
+      const film = next.steps[c.part].shots;
+      lines = (typeof film === 'function' ? film() : film).shots.flatMap((s) => s.lines || []).map((l) => [l[0], l[1]]);
+    }
+    if (controllerManager.activeMode !== 'car' || c.rider) { // (a car beside them, if theirs is nowhere near)
+      const p = playerPos();
+      if (controllerManager.activeMode !== 'car' && !(gameplay?.sportsBoxes?.() || []).some((b) => Math.hypot(b.x - p.x, b.z - p.z) < 25)) {
+        const to = kerbPlace({ x: p.x, y: p.y, z: p.z, halfL: 2.4, halfW: 1 }, [], vehiclesNear(p.x, p.z, 40));
+        if (to) gameplay?.placeCar?.('comodo', to.x, to.z, to.heading);
+      }
+      if (c.rider) gameplay?.setPassenger?.(STORY_CAST[c.from], gameplay?.sportsId || 'comodo');
+    }
+    const at = () => mission === null && onStory() && save.progress === n;
+    bridge.call(data, { from: c.from, lines, rider: c.rider, alive: at, money: `+$${MISSIONS[n - 1].reward.toLocaleString('en-AU')}`,
+      ringing: () => { const sky = window.__city?.weather, to = data.sky || next.weather; if (to && sky && sky.mode !== to) sky.set(to, { persist: false }); },
+      done: () => start(n, { link: data }) });
+  }
   function nextStep(arrived = false) {
     const m = mission;
     if (arrived === true) m.si--;
+    if (m.linking) return;
+    if (linksNow()) return linkOut(m); // (?rat: the part's last moment is held while the camera leaves it)
+    if (m.def.steps[m.si]?.trip) { // (arrived where the caller said: the part's name, and its film if it opens with one)
+      if (!m.titled) { m.titled = true; bridge.title(m.def.name, `${m.def.act ? m.def.act + ' · ' : ''}${m.def.giver}`); }
+      if (m.def.film && !m.filmed) { m.filmed = true; goalMarker.visible = false; elObjective.textContent = ''; return playFilm(m, () => nextStep()); }
+    }
     const prev = m.def.steps[m.si]?.run;
     m.si++;
     while (m.si < m.def.steps.length && !flagsMatch(m.def.steps[m.si].when)) m.si++; // a branch not taken
@@ -1823,7 +1895,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
       // (after a scene, or as a part opens, a drive starts at the wheel: nobody is left on foot looking for the car)
       const before = m.def.steps[m.si - 1];
       let car = driving() ? (s.ride2 || m.def.begin?.car?.id || 'comodo') : null;
-      if (!car && (s.car || s.lead?.file) && !s.shots && (!before || before.shots || before.talk || before.run)) {
+      if (!car && (s.car || s.lead?.file) && !s.shots && !s.trip && (!before || before.shots || before.talk || before.run)) {
         car = s.ride2 || m.def.begin?.car?.id || 'comodo';
         const p = playerPos(), c = controllerManager.entities.car, near = Math.hypot(c.position.x - p.x, c.position.z - p.z) < 40;
         const at = m.def.begin?.car && !before ? resolve({ place: m.def.begin.car.place }) : near ? { x: c.position.x, z: c.position.z } : p;
@@ -1922,12 +1994,14 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     // a conversation part-way through the job: played like the opening cut scene, then on to the next step
     if (s.talk) showCut(s.talk.lines, () => { if (mission === m) nextStep(); }, s.talk);
     if (s.run) s.run.start(runCtx());
-    if (s.shots) { gameplay?.leaveCarNow?.(); shots?.play(s.shots, () => { if (mission === m) nextStep(); }); }
-    if (s.passenger) gameplay?.setPassenger?.(STORY_CAST[s.passenger], s.ride2 || m.def.begin?.car?.id);
+    if (s.shots) { gameplay?.leaveCarNow?.(); if (shots) shots.hold = linksNow; shots?.play(s.shots, () => { if (mission === m) nextStep(); }); }
+    if (s.passenger) gameplay?.setPassenger?.(STORY_CAST[s.passenger], (s.trip || m.def.steps[0].trip ? gameplay?.sportsId : null) || s.ride2 || m.def.begin?.car?.id || 'comodo');
   }
   // a black card between chapters (2004, 2026) with the Ferryman's voice over it; no job starts under it
   const phone = createPhone({ audio: () => window.__city?.audio, controllerManager, cast, voices });
   if (window.__city) window.__city.phone = phone;
+  const bridge = createBridge({ cameraSystem, controllerManager, phone, voices, sub: (text, secs) => sub(text, secs, true),
+    onCalling: (on) => { if (on && !calling) { subT = 0; elSub.textContent = ''; } calling = on; } });
   let cardUp = false;
   let chainJob = null; // { n, t }: the next job (def.chain) starts by itself t seconds after the last one passed (and any chapter card)
   let ride = { job: -1, t: 0, said: 0 }; // the passenger's talk on the way to the next job
@@ -1979,7 +2053,8 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     });
   }
   function pass() {
-    const def = mission.def;
+    const def = mission.def, linked = mission.linked, link = !linked && runsOn(mission) && BRIDGES[def.id].call ? BRIDGES[def.id] : null;
+    const n = mission.i + 1;
     cleanup();
     // the outro is said first; the chapter card's own line follows it a breath after it ends (not on a fixed 2.8 s)
     let outroSecs = 0;
@@ -2004,7 +2079,8 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     for (const t of targetMarkers) t.visible = false;
     rooArrow.visible = false;
     if (mapSystem) mapSystem.waypoint = null;
-    const n = MISSIONS.indexOf(def) + 1, rew = `+$${def.reward.toLocaleString('en-AU')}`;
+    const rew = `+$${def.reward.toLocaleString('en-AU')}`;
+    if (linked || link) { delete resume[n - 1]; called = n; if (link) callAfter(link, n); return; } // (no banner: the story runs on)
     if (n >= TOTAL && save.progress >= TOTAL) {
       big('MISSION PASSED', '#ffd23f', 5, `Job ${Math.min(n, TOTAL)} of ${TOTAL} \u00B7 ${rew}`);
       sub('That is every job for now. More of Act II, "The Board", comes in the next update; the city is yours to roam.', 7);
@@ -2040,7 +2116,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
   function fail(why, count = true) {
     const again = RAT && count && mission && mission.i < TOTAL ? mission : null;
     if (mission && count) {
-      fails[mission.i] = (fails[mission.i] || 0) + 1; resume[mission.i] = mission.si;
+      fails[mission.i] = (fails[mission.i] || 0) + 1; resume[mission.i] = mission.def.steps[mission.si]?.orig ?? mission.si;
       if (!mission.def.retired) { trail = true; called = mission.i; callT = 0; } // (its marker stays up in free roam too; no call straight away)
     }
     cleanup();
@@ -2054,7 +2130,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     if (mapSystem) mapSystem.waypoint = null;
     if (again) { // (the movie goes on: back to just before the bit that was failed, by itself)
       const { i, si, def, check } = again;
-      if (!def.steps[si]?.retry && check) redo = { i, si, ...check };
+      if (!def.steps[si]?.retry && check) redo = { i, si: def.steps[si]?.orig ?? si, ...check };
       later(2.5, () => { if (!mission) start(i, { again: true }); });
       big('FAILED', '#e5383b', 2, 'Again');
       return sub(why, 3);
@@ -2102,12 +2178,13 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
   const messages = createMessages({ el: elCall, voices, list: TESS_MESSAGES, from: 'Tess',
     ring: (from, text) => phone.ring({ from, onAnswer: () => answered(from, text) }),
     unlocked: () => isDone(MISSIONS.findIndex((m) => m.id === 'G4')), flagsMatch: (when) => flagsMatch(when),
-    idle: () => !mission && !cut && !choiceOpen && !cardUp && !chainJob && !phone.busy && bigT <= 0 && subT <= 0 && !document.body.classList.contains('cinematic') });
+    idle: () => !bridge.waiting && !mission && !cut && !choiceOpen && !cardUp && !chainJob && !phone.busy && bigT <= 0 && subT <= 0 && !document.body.classList.contains('cinematic') });
 
   const calls = createLittleGCalls({ phone, voices, subtitle: (text, secs) => { sub(text, secs); if (!text) elSub.textContent = ''; } });
   // The drive Little G may ring on: a mission step driven to a place (driveBar, js/little-g-calls.js), or the free drive
   // to the next job's marker once their call has been and whoever is in the car has finished
   function driveNow() {
+    if (bridge.waiting) return null;
     if (!driving() || cut || mission?.blackout) return null;
     if (RAT) return null; // (the new story: he is in the car, or hasn't met you yet, or is where you're going)
     const s = mission && mission.si >= 0 ? mission.def.steps[mission.si] : null;
@@ -2130,6 +2207,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
 
   function update(dt, elapsed) {
     phone.update(dt);
+    bridge.update(dt);
     if (talking > 0 && (talking -= dt) <= 0) { phone.end(); if (afterCall) sub(afterCall, 6); afterCall = ''; }
     calls.update(dt, driveNow());
     messages.update(dt);
@@ -2222,6 +2300,13 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     else point(null);
 
     if (!mission && shots?.active) { startMarker.visible = false; showActors([]); return shots.update(dt); } // (?rat: the credits play between jobs)
+    if (!mission && bridge.waiting) {
+      startMarker.visible = false; showActors([]);
+      const say = bridge.wait.phase === 'drive' ? 'Take a drive.' : '';
+      if (elObjective.textContent !== say) { elObjective.textContent = say; delete elObjective.dataset.job; }
+      if (mapSystem && mapSystem.waypoint?.job !== undefined) mapSystem.waypoint = null;
+      return;
+    }
     if (chainJob) {
       if (mission || focus !== null && focus !== chainJob.n || cur() !== chainJob.n) chainJob = null;
       else if (!cut && !choiceOpen && !cardUp && bigT <= 0 && (chainJob.t -= dt) <= 0) { const n = chainJob.n; chainJob = null; start(n, { chain: true }); }
@@ -2300,7 +2385,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     const acts = [];
     for (const a of s.actors || []) {
       if (held && (held.spots[a.who] || held.who === a.who)) continue; // (standing where the talk left him)
-      if ((a.who === 'Davo' || a.near === 'player') && driving()) continue; // in the car with you
+      if ((a.who === 'Davo' || a.near === 'player') && driving() && !a.waits) continue; // in the car with you (waits: not yet, he is at the kerb)
       let pose;
       if (a.near === 'player') {
         // walks to a spot picked once per step (beside the door, or where he already stands), then stays put
@@ -2476,7 +2561,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
       if (!elObjective.textContent.endsWith(meter)) elObjective.textContent = s.text + meter;
     } else if (s.watch && elObjective.textContent !== s.text && !/Get out/.test(elObjective.textContent)) elObjective.textContent = s.text;
     const stealOk = !s.steal || (gameplay && gameplay.driving && (s.steal === 'any' || gameplay.driving.bodyType === s.steal));
-    if (RAT && !m.cutDone && s.at && s.car && !s.lead && !s.evade && m.metres > 650 && driving()) longDrive(m, s, p);
+    if (RAT && !m.cutDone && s.at && s.car && !s.lead && !s.evade && m.metres > 650 && driving() && !s.trip) longDrive(m, s, p);
     if (s.targets && m.targets) {
       const left = m.targets.filter((q) => !q.dead);
       targetMarkers.forEach((tm, i) => {
