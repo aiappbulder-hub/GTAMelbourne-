@@ -306,6 +306,16 @@
       "gain": 1,
       "refDistance": 6,
       "maxDistance": 60
+    },
+    "nan": {
+      "name": "Nan",
+      "role": "mission",
+      "voice": {
+        "model": "VoxCPM2, a designed voice"
+      },
+      "gain": 1,
+      "refDistance": 6,
+      "maxDistance": 60
     }
   },
   "lines": [
@@ -5662,6 +5672,226 @@
       "text": "I'm not saying we're rich. I'm just saying after tonight nobody's ever going to see us again.",
       "file": "dialogue/brayden/brayden_n034.mp3",
       "duration": 5.36,
+      "take": "designed"
+    },
+    {
+      "id": "tess_n035",
+      "character": "tess",
+      "category": "story",
+      "folder": "dialogue/tess",
+      "text": "Drink your beer, Brayden.",
+      "file": "dialogue/tess/tess_n035.mp3",
+      "duration": 1.28,
+      "take": "designed"
+    },
+    {
+      "id": "marsh_n036",
+      "character": "marsh",
+      "category": "story",
+      "folder": "dialogue/marsh",
+      "text": "Huh.",
+      "file": "dialogue/marsh/marsh_n036.mp3",
+      "duration": 0.73,
+      "take": "designed"
+    },
+    {
+      "id": "marsh_n038",
+      "character": "marsh",
+      "category": "story",
+      "folder": "dialogue/marsh",
+      "text": "Who was with you?",
+      "file": "dialogue/marsh/marsh_n038.mp3",
+      "duration": 1.02,
+      "take": "designed"
+    },
+    {
+      "id": "player_n039",
+      "character": "player",
+      "category": "story",
+      "folder": "dialogue/player",
+      "text": "Nobody.",
+      "file": "dialogue/player/player_n039.mp3",
+      "duration": 0.91,
+      "take": "designed"
+    },
+    {
+      "id": "marsh_n040",
+      "character": "marsh",
+      "category": "story",
+      "folder": "dialogue/marsh",
+      "text": "Your mate at the pub's got a big mouth. But he didn't know the berth. Somebody else did.",
+      "file": "dialogue/marsh/marsh_n040.mp3",
+      "duration": 5.09,
+      "take": "designed"
+    },
+    {
+      "id": "player_n042",
+      "character": "player",
+      "category": "story",
+      "folder": "dialogue/player",
+      "text": "Who told you?",
+      "file": "dialogue/player/player_n042.mp3",
+      "duration": 0.97,
+      "take": "designed"
+    },
+    {
+      "id": "player_n044",
+      "character": "player",
+      "category": "story",
+      "folder": "dialogue/player",
+      "text": "Who's driving?",
+      "file": "dialogue/player/player_n044.mp3",
+      "duration": 1.2,
+      "take": "designed"
+    },
+    {
+      "id": "player_n047",
+      "character": "player",
+      "category": "story",
+      "folder": "dialogue/player",
+      "text": "Tell him I'll drop in.",
+      "file": "dialogue/player/player_n047.mp3",
+      "duration": 1.2,
+      "take": "designed"
+    },
+    {
+      "id": "brayden_n048",
+      "character": "brayden",
+      "category": "story",
+      "folder": "dialogue/brayden",
+      "text": "Hey, mate! You look heaps old!",
+      "file": "dialogue/brayden/brayden_n048.mp3",
+      "duration": 2.3,
+      "take": "designed"
+    },
+    {
+      "id": "marsh_n050",
+      "character": "marsh",
+      "category": "story",
+      "folder": "dialogue/marsh",
+      "text": "Reid's out. All cars. And somebody tell me why his getaway driver just indicated.",
+      "file": "dialogue/marsh/marsh_n050.mp3",
+      "duration": 5.09,
+      "take": "designed"
+    },
+    {
+      "id": "player_n051",
+      "character": "player",
+      "category": "story",
+      "folder": "dialogue/player",
+      "text": "Davo got me that boat. Davo told me to turn my phone off.",
+      "file": "dialogue/player/player_n051.mp3",
+      "duration": 4.31,
+      "take": "designed"
+    },
+    {
+      "id": "nan_n053",
+      "character": "nan",
+      "category": "story",
+      "folder": "dialogue/nan",
+      "text": "Sit. You're thin. Didn't they feed you?",
+      "file": "dialogue/nan/nan_n053.mp3",
+      "duration": 2.53,
+      "take": "designed"
+    },
+    {
+      "id": "nan_n054",
+      "character": "nan",
+      "category": "story",
+      "folder": "dialogue/nan",
+      "text": "Shoes.",
+      "file": "dialogue/nan/nan_n054.mp3",
+      "duration": 1.31,
+      "take": "designed"
+    },
+    {
+      "id": "player_n055",
+      "character": "player",
+      "category": "story",
+      "folder": "dialogue/player",
+      "text": "Davo sold me out, G. Had to be.",
+      "file": "dialogue/player/player_n055.mp3",
+      "duration": 2.35,
+      "take": "designed"
+    },
+    {
+      "id": "marsh_n057",
+      "character": "marsh",
+      "category": "story",
+      "folder": "dialogue/marsh",
+      "text": "Your housemate waved at me the whole way home. Mind if I run your name?",
+      "file": "dialogue/marsh/marsh_n057.mp3",
+      "duration": 4.18,
+      "take": "designed"
+    },
+    {
+      "id": "marsh_n059",
+      "character": "marsh",
+      "category": "story",
+      "folder": "dialogue/marsh",
+      "text": "Hosier Lane. Possession. One bong, shaped like a dolphin. That's still open, you know.",
+      "file": "dialogue/marsh/marsh_n059.mp3",
+      "duration": 5.88,
+      "take": "designed"
+    },
+    {
+      "id": "marsh_n061",
+      "character": "marsh",
+      "category": "story",
+      "folder": "dialogue/marsh",
+      "text": "Which boat, son?",
+      "file": "dialogue/marsh/marsh_n061.mp3",
+      "duration": 1.15,
+      "take": "designed"
+    },
+    {
+      "id": "player_n063",
+      "character": "player",
+      "category": "story",
+      "folder": "dialogue/player",
+      "text": "Ten years. Over a bong.",
+      "file": "dialogue/player/player_n063.mp3",
+      "duration": 2.19,
+      "take": "designed"
+    },
+    {
+      "id": "davo_n065",
+      "character": "davo",
+      "category": "story",
+      "folder": "dialogue/davo",
+      "text": "It was Vince's boat. I didn't know, I swear on my mum. On the recliner. He had three blokes in the cabin and a bag of cement.",
+      "file": "dialogue/davo/davo_n065.mp3",
+      "duration": 7.21,
+      "take": "designed"
+    },
+    {
+      "id": "player_n066",
+      "character": "player",
+      "category": "story",
+      "folder": "dialogue/player",
+      "text": "So if I'd got on...",
+      "file": "dialogue/player/player_n066.mp3",
+      "duration": 1.33,
+      "take": "designed"
+    },
+    {
+      "id": "davo_n067",
+      "character": "davo",
+      "category": "story",
+      "folder": "dialogue/davo",
+      "text": "You'd still be out there, mate. Bottom of the bay.",
+      "file": "dialogue/davo/davo_n067.mp3",
+      "duration": 2.56,
+      "take": "designed"
+    },
+    {
+      "id": "player_n068",
+      "character": "player",
+      "category": "story",
+      "folder": "dialogue/player",
+      "text": "You dobbed me in and you saved my life.",
+      "file": "dialogue/player/player_n068.mp3",
+      "duration": 2.53,
       "take": "designed"
     }
   ]
