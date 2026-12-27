@@ -357,13 +357,14 @@ function crew(ctx, q, z, waiting) {
   act(cast, B, STORY_CAST.Brayden, { ...bray, reach: waiting ? [ // the belt: from beside his shoulder down to the buckle at his hip, and again, always in front of his chest
     by(bray, 0.36 - Math.abs(tug) * 0.04, 0.2 - tug * 0.06, 0.28 - tug * 0.13),
     { ...by(bray, 0.34, -0.2, 0.3 + tug * 0.1), left: true }] : null }, 'sit');
-  const lg = { x: a.x - 0.6, y: a.y + 0.68, z: a.z - 0.72, heading: -Math.PI / 2, hips: true, upright: 0.35 };
-  fill(cast, B, 2.6); fill(cast, G, 3.2);
+  // (sat on the back seat, hips at the driver's height, turned to the window and leaning his shoulders out over the sill; the knees
+  // stay inside the door. Driving off he sits back)
+  const lg = { x: a.x - 0.52, y: a.y + 0.53, z: a.z - 0.72, heading: waiting ? -1.15 : -0.3, hips: true, upright: waiting ? 0.5 : 0.08 };
+  fill(cast, B, 2.6); fill(cast, G, 3.6);
   giveProp(G, waiting ? 'vape' : null, 'left');
-  // (not sat: a sitting pose puts his knees out through the door. Stood in the seat, his legs are inside; the left hand rests on the sill)
-  const sill = { x: a.x - 0.93, y: a.y + 1.02, z: a.z - 0.5, left: true };
-  act(cast, G, STORY_CAST['Little G'], { ...lg, reach: waiting ? [ // beckoning
-    { x: a.x - 1.35, y: a.y + 1.3 + Math.max(0, tug) * 0.25, z: a.z - 0.95 - tug * 0.15 }, sill] : [sill] }, 'idle');
+  const sill = { x: a.x - 0.93, y: a.y + 1.02, z: a.z - 0.3, left: true };
+  act(cast, G, STORY_CAST['Little G'], { ...lg, reach: waiting ? [ // beckoning out to the rear, elbow bent, clear of his face
+    { x: a.x - 1.3, y: a.y + 1.24 + Math.max(0, tug) * 0.18, z: a.z - 1.04 - tug * 0.1 }, sill] : [sill] }, 'sit');
 }
 function clearCar(ctx) { giveProp(G, null, 'left'); for (const k of [B, G]) act(ctx.cast, k, null, null); }
 
