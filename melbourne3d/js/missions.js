@@ -1780,6 +1780,29 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
       then();
     }));
   }
+  /** ?rat keeps the film moving: 300 m into a long drive, once its talk is over, fade to a street 200 m short of the goal */
+  function longDrive(m, s, p) {
+    const g = resolve(s.at);
+    if (Math.hypot(p.x - m.from.x, p.z - m.from.z) < 300 || Math.hypot(p.x - g.x, p.z - g.z) < 350) return;
+    if (m.said < (s.lines?.length || 0) || (chain.busy && nowS() < chain.hard)) return;
+    m.cutDone = true;
+    let best = null, bd = Infinity;
+    const aim = { x: g.x + (p.x - g.x) * (200 / Math.hypot(p.x - g.x, p.z - g.z)), z: g.z + (p.z - g.z) * (200 / Math.hypot(p.x - g.x, p.z - g.z)) };
+    for (const r of ROADS) {
+      if (/FREEWAY|LINK|BRIDGE|TUNNEL/.test(r.raw)) continue;
+      for (let k = 1; k < r.pts.length; k++) {
+        const a = r.pts[k - 1], b = r.pts[k], x = (a.x + b.x) / 2, z = (a.z + b.z) / 2, d = Math.hypot(x - aim.x, z - aim.z);
+        if (d < bd) { bd = d; const h = Math.atan2(b.x - a.x, b.z - a.z); best = { x, z, h: (b.x - a.x) * (g.x - x) + (b.z - a.z) * (g.z - z) < 0 ? h + Math.PI : h }; }
+      }
+    }
+    if (!best || bd > 200) return;
+    const here = () => mission === m && m.def.steps[m.si] === s;
+    m.blackout = true;
+    elBlack.innerHTML = '';
+    elBlack.classList.add('on');
+    later(0.8, () => { if (here()) window.__city?.teleportTo?.(best.x, best.z, best.h); });
+    later(2, () => { if (!here()) return; m.blackout = false; elBlack.classList.remove('on'); });
+  }
   function nextStep(arrived = false) {
     const m = mission;
     if (arrived === true) m.si--;
@@ -1807,6 +1830,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
         Promise.resolve(gameplay?.boardCar?.(car, at.x, at.z, near ? c.heading : m.def.begin?.car?.heading || 0)).catch(() => {});
       }
       m.check = { x: m.from.x, z: m.from.z, car };
+      m.cutDone = false;
     }
     { const g = s.at && s.at !== 'lead' && s.at !== 'roo' ? resolve(s.at) : null; m.metres = g ? Math.hypot(m.from.x - g.x, m.from.z - g.z) : 0; }
     m.count0 = { talk: counters.talk, rob: counters.rob };
@@ -2451,6 +2475,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
       if (!elObjective.textContent.endsWith(meter)) elObjective.textContent = s.text + meter;
     } else if (s.watch && elObjective.textContent !== s.text && !/Get out/.test(elObjective.textContent)) elObjective.textContent = s.text;
     const stealOk = !s.steal || (gameplay && gameplay.driving && (s.steal === 'any' || gameplay.driving.bodyType === s.steal));
+    if (RAT && !m.cutDone && s.at && s.car && !s.lead && !s.evade && m.metres > 650 && driving()) longDrive(m, s, p);
     if (s.targets && m.targets) {
       const left = m.targets.filter((q) => !q.dead);
       targetMarkers.forEach((tm, i) => {
