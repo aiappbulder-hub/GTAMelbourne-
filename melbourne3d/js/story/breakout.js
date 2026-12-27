@@ -365,8 +365,8 @@ function crew(ctx, q, z, waiting) {
   shins(cast, B, false); shins(cast, G, false);
   giveProp(G, waiting ? 'vape' : null, 'left');
   const sill = { x: a.x - 0.93, y: a.y + 1.02, z: a.z - 0.3, left: true };
-  act(cast, G, STORY_CAST['Little G'], { ...lg, reach: waiting ? [ // beckoning out to the rear, elbow bent, clear of his face
-    { x: a.x - 1.3, y: a.y + 1.24 + Math.max(0, tug) * 0.18, z: a.z - 1.04 - tug * 0.1 }, sill] : [sill] }, 'sit');
+  act(cast, G, STORY_CAST['Little G'], { ...lg, reach: waiting ? [ // beckoning straight out of the window, elbow bent, clear of his face and of the panel behind the window
+    { x: a.x - 1.36 + tug * 0.07, y: a.y + 1.2 + tug * 0.08, z: a.z - 0.8 }, sill] : [sill] }, 'sit');
 }
 /** The people in the car have no floor under them: their shins and feet are put away, not left hanging out underneath */
 function shins(cast, key, show) {
