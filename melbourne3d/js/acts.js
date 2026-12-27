@@ -83,6 +83,8 @@ export function poseAct(a, s) {
     if (BODY.test(n)) { // the movement since the action began, on top of their own posture
       sample(s.act, n, s.f, _d, s.mirror);
       _d.multiply(sample(s.act, n, 0, _w, s.mirror).invert());
+      // (at part strength: a bottle's full head-back tilt was too much for a glass, and it swung the resting arm up with it)
+      _d.slerp(_w.identity(), n.startsWith('Spine') ? 0.6 : 0.4);
       _w.copy(_g).multiply(_d).multiply(_gi).multiply(r.was);
     } else {
       if (!r.fit) continue;
