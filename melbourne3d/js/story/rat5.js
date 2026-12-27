@@ -22,7 +22,7 @@ const CALL = () => {
     at,
     shots: [
       { seconds: 4, phone: true, cam: { from: [1.1, 1.65, 2.6], look: [0, 1.4, 0.4], to: [0.9, 1.6, 2.2], lookTo: [0, 1.45, 1.2] },
-        people: [{ who: 'You', at: [0, 0], path: [[0, 1.6], [0, 0.2], [0, 1.6]], speed: 0.8, reach: onEar('You') }],
+        people: [{ who: 'You', at: [0, 0], path: [[0, 0.7], [0, -0.6], [0, 0.7]], speed: 0.8, reach: onEar('You') }],
         lines: [['Davo', "Vince knows, mate. It was his casino. I've got you a boat, friend of a friend, leaves tonight. Turn your phone off so they can't track you."]] },
       { seconds: 2.5, cam: { from: [-0.55, 1.7, 2.3], look: [0, 1.15, 1.2] },
         people: [{ who: 'You', face: 0, hold: 'phone', bow: 0.55, reach: (t, api) => { const p = api.person('You'); return { x: p.x + Math.sin(p.h) * 0.32, y: p.y + 1.18, z: p.z + Math.cos(p.h) * 0.32, w: 1, left: false }; } }] }
