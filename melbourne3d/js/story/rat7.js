@@ -132,7 +132,11 @@ const BACK = {
   shots: cuts({ You: YOU, Nan: NAN, Brayden: BRAY, 'Little G': { at: [1.35, 0.6], face: 'You', reach: fidget } }, [
     { seconds: 2.5, cam: ON_YOU, set: { Nan: { reach: overCup } }, update: teaTime, lines: [['You', 'Ten years. Over a bong.']] },
     { seconds: 3, cam: ON_G, set: { 'Little G': { bow: 0.15, path: [[1.35, 0.3]], speed: 0.4, hold: 'vape', reach: puff } }, update: (t, api) => { shut(t, api); const s = K.get('tea'); if (s) s.visible = false; const p = K.get('pot'); if (p) p.visible = false; }, lines: [['Little G', 'I know. I counted. I counted every fucking day of it.']] },
-    { seconds: 2.6, cam: ON_DAVO, set: { Davo: { ...DAVO, path: [[1.9, -0.95]], speed: 0.8 }, Brayden: {}, 'Little G': { bow: 0, face: 'Davo', at: [1.45, 0.75] }, Nan: { face: 'Davo', reach: ladling } }, update: shut },
+    // Nan has the vape off him without looking up; he has another one out
+    { seconds: 3.6, cam: { from: [-0.15, 1.6, -1.05], look: [-0.85, 1.2, 0.15], fov: 48 }, update: shut, set: {
+      'Little G': { at: [-0.55, 0.15], face: -90, bow: 0, path: [], loop: null, hold: 'vape', reach: puff, do: [[1.3, { hold: null, reach: null }], [2.5, { hold: 'vape', reach: puff }]] },
+      Nan: { bow: 0.45, reach: (t, api) => [ladling(t, api), t > 0.5 && t < 2.2 ? at(api, -0.75, 1.3, 0.15, Math.min(1, (t - 0.5) * 2), true) : null].filter(Boolean), do: [[1.3, { hold: ['vape', 'left'] }]] } } },
+    { seconds: 2.6, cam: ON_DAVO, set: { Davo: { ...DAVO, path: [[1.9, -0.95]], speed: 0.8 }, Brayden: {}, 'Little G': { bow: 0, face: 'Davo', at: [1.45, 0.75] }, Nan: { face: 'Davo', reach: ladling, bow: 0 } }, update: shut },
     { seconds: 6, cam: ON_DAVO, update: shut, lines: [['Davo', "It was Vince's boat. I didn't know, I swear on my mum. On the recliner. He had three blokes in the cabin and a bag of cement."]] },
     { seconds: 2.5, cam: ON_YOU, set: { You: { face: 'Davo' }, Nan: { face: 90 } }, update: shut, lines: [['You', "So if I'd got on..."]] },
     { seconds: 3, cam: ON_DAVO, set: { Davo: { path: [[1.7, -0.75]], speed: 0.4 } }, update: shut, lines: [['Davo', "You'd still be out there, mate. Bottom of the bay."]] },
