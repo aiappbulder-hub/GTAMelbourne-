@@ -283,7 +283,7 @@ export function createShots({ scene, cast, cameraSystem, controllerManager, voic
     const near = c.close && closeUp(s);
     // the net under it all: never from inside a car or a wall, and whoever speaks is in sight (decided once a line, so it holds still)
     const who = run.people.find((p) => p.n === run.line?.who) || run.people[0];
-    if (who) {
+    if (who && !c.free) { // (free: a camera put exactly, close to or inside a car)
       const key = `${run.k}|${who.n}|${near}`;
       if (run.safeKey !== key) {
         run.safeKey = key;

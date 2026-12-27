@@ -171,10 +171,10 @@ function door(side, k) {
 function onSeat(on, t = 0, o) {
   V.bag.visible = V.belt.visible = on;
   if (!on) return;
-  V.bag.position.set(-SEAT.x, SEAT.y - 0.34, SEAT.z + 0.1);
+  V.bag.position.set(-SEAT.x, SEAT.y - 0.16, SEAT.z + 0.1);
   dressBag(V.bag, { t, ...o });
   if (V.belt.children.length) return;
-  const x = -SEAT.x, y = SEAT.y - 0.34, z = SEAT.z + 0.1, belt = lamp(0x9a9da4);
+  const x = -SEAT.x, y = SEAT.y - 0.16, z = SEAT.z + 0.1, belt = lamp(0x9a9da4);
   const strap = (a, b, w) => {
     const A = new THREE.Vector3(...a), d = new THREE.Vector3(...b).sub(A), o2 = box(V.belt, w, d.length(), 0.012, belt);
     o2.position.copy(A).addScaledVector(d, 0.5); o2.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
@@ -200,7 +200,7 @@ function park() {
 function boxes() {
   const list = [];
   for (const [key, o, speed] of [['r8-vince', V.car, 0], ['r8-wreck', V.wreck, 0], ['r8-mine', V.mine, 0], ['r8-queue', V.ahead, 0]]) {
-    if (!o?.parent || !o.visible) continue;
+    if (!o?.parent || !o.visible || !Number.isFinite(o.position.x + o.position.z + o.rotation.y)) continue;
     list.push({ key, kind: 'parked', x: o.position.x, y: o.position.y, z: o.position.z, yaw: o.rotation.y, halfL: 2.42, halfW: 1.02, speed, mass: 0, still: true });
   }
   return list;
@@ -352,8 +352,10 @@ function burning(t) {
 }
 
 // ---- the table --------------------------------------------------------------------------------------------------------
-const YOU = { at: [0, 0.75], face: 0, anim: 'sit' };
-const VIN = { at: [0, 2.38], face: 180, anim: 'sit' };
+// (sitting: `at` is the middle of the chair's seat and `hips` how high the hips go; set hips back to undefined to stand up)
+const HIPS = 0.54;
+const YOU = { at: [0, 0.72], face: 0, anim: 'sit', hips: HIPS };
+const VIN = { at: [0, 2.38], face: 180, anim: 'sit', hips: HIPS };
 const TESS = { at: [-0.85, 1.55], face: 90 };
 const OVER_YOU = { from: [-0.75, 1.6, 0.05], look: [0.2, 1.05, 2.7], to: [-0.6, 1.55, 0.2], fov: 52 };
 const ON_VINCE = { from: [0.62, 1.4, 0.75], look: [-0.1, 1.12, 2.35], fov: 42 };
@@ -397,18 +399,18 @@ const bomb = (t, api) => {
 const SNAKE_AT = { at: [-9.22, 4.3], face: 90, bow: 0.25 };
 const overBag = (dx, dy) => (t, api) => at(api, BOOT[0] + dx, BOOT[1] + dy, BOOT[2], 1);
 const SNAKE = [
-  { seconds: 3.2, cam: { from: [-9.4, 1.75, 2.0], look: [-8.3, 1.15, 4.4], fov: 46 }, set: { Snake: { at: [-10.6, 3.3], path: [[-9.22, 4.3]], speed: 0.85, face: 90, reach: (t, api) => by(api, 'Snake', 0.2, 1.12, 0.35) } },
+  { seconds: 3.2, cam: { free: true, from: [-9.4, 1.75, 2.0], look: [-8.3, 1.15, 4.4], fov: 46 }, set: { Snake: { at: [-10.6, 3.3], path: [[-9.22, 4.3]], speed: 0.85, face: 90, reach: (t, api) => by(api, 'Snake', 0.2, 1.12, 0.35) } },
     update: (t, api) => { set(t, api); onBoot(t, api, { open: true, armed: false }); K.hold('Snake', bomb(t, api), 'right', 'pinch'); } },
   // close: his hand, the bomb, the light
-  { seconds: 3.6, cam: { from: [-8.28, 1.93, 3.82], look: [-8.52, 1.17, 4.4], to: [-8.32, 1.84, 3.9], fov: 40 }, set: { Snake: { ...SNAKE_AT, path: [], reach: (t, api) => overBag(-0.08, 0.3 - 0.3 * Math.min(1, t / 1.8))(t, api) } },
+  { seconds: 3.6, cam: { free: true, from: [-8.28, 1.93, 3.82], look: [-8.52, 1.17, 4.4], to: [-8.32, 1.84, 3.9], fov: 40 }, set: { Snake: { ...SNAKE_AT, path: [], reach: (t, api) => overBag(-0.08, 0.3 - 0.3 * Math.min(1, t / 1.8))(t, api) } },
     update: (t, api) => {
       set(t, api); onBoot(t, api, { open: true, armed: false });
       const bm = bomb(t, api), k = Math.min(1, t / 1.8);
       bm.visible = true; bm.position.copy(api.world(BOOT[0], BOOT[1] + 0.22 - 0.36 * k, BOOT[2]));
     } },
-  { seconds: 2.6, cam: { from: [-8.05, 1.75, 3.75], look: [-8.55, 1.25, 4.4], fov: 42 }, set: { Snake: { reach: (t, api) => overBag(-0.18 + 0.34 * Math.min(1, t / 1.4), 0.03)(t, api) } },
+  { seconds: 2.6, cam: { free: true, from: [-8.05, 1.75, 3.75], look: [-8.55, 1.25, 4.4], fov: 42 }, set: { Snake: { reach: (t, api) => overBag(-0.18 + 0.34 * Math.min(1, t / 1.4), 0.03)(t, api) } },
     update: (t, api) => { set(t, api); onBoot(t, api, { open: t < 1.4, t }); const bm = bomb(t, api); bm.visible = t < 1.4; bm.position.copy(api.world(BOOT[0], BOOT[1] - 0.14, BOOT[2])); } },
-  { seconds: 3, cam: { from: [-7.7, 1.6, 3.2], look: [-9.3, 1.2, 4.0], fov: 46 }, set: { Snake: { path: [[-9.6, 3.6], [-13, 3.4]], speed: 1.4, face: undefined, reach: null, bow: 0 } },
+  { seconds: 3, cam: { free: true, from: [-7.7, 1.6, 3.2], look: [-9.3, 1.2, 4.0], fov: 46 }, set: { Snake: { path: [[-9.6, 3.6], [-13, 3.4]], speed: 1.4, face: undefined, reach: null, bow: 0 } },
     update: (t, api) => { set(t, api); onBoot(t, api, { t }); } }
 ];
 
@@ -421,7 +423,7 @@ const CARRY = [
   { seconds: 3.4, cam: OVER_YOU, props: PROPS, set: { Brayden: { at: [-1.6, 3.4], path: [[2.15, 3.35]], wait: 0, speed: 1.5, face: undefined, reach: null }, Vince: { reach: null } },
     update: tableTick((t, api) => { bag(api, 'Brayden', { t: api.time() }); door(1, (t - 2.2) * 1.2); }), lines: [['You', "It's in the car.", 0.5]] },
   // on the seat it goes, and the belt over it
-  { seconds: 4, cam: { from: [4.2, 1.85, 2.55], look: [2.65, 0.85, 4.55], to: [4.0, 1.8, 2.7], fov: 40 }, props: PROPS,
+  { seconds: 4, cam: { free: true, from: [4.2, 1.85, 2.55], look: [2.65, 0.85, 4.55], to: [4.0, 1.8, 2.7], fov: 40 }, props: PROPS,
     set: { Brayden: { at: [2.1, 3.42], path: [], face: 20, bow: 0.65, reach: (t, api) => at(api, PASS() - 0.2 + Math.min(0.3, Math.max(0, t - 1.4) * 0.4), 0.92, 4.2) } },
     update: tableTick((t, api) => { K.get('bag')?.removeFromParent(); onSeat(true, api.time()); V.belt.visible = t > 1.6; door(1, t < 3 ? 1 : 1 - (t - 3) * 2); }) }
 ];
@@ -460,17 +462,17 @@ const inHisCar = (t, api) => { set(t, api); onSeat(true, api.time()); };
 const WALK = scene(cuts({ You: { ...YOU, hold: 'glass' }, Vince: VIN, Tess: { at: [-1.25, 1.1], face: 90 } }, [
   // he sees it, there in his own car, and smiles
   { seconds: 3, cam: ON_VINCE, props: PROPS, set: { Vince: { face: [2.6, 4.5], bow: 0 } }, update: (t, api) => { inHisCar(t, api); api.cast.setExpression(api.key('Vince'), 'amused'); } },
-  { seconds: 2, cam: { from: [2.1, 1.75, 2.75], look: [3.0, 0.7, 4.8], fov: 40 }, update: inHisCar },
+  { seconds: 2, cam: { free: true, from: [2.1, 1.75, 2.75], look: [3.0, 0.7, 4.8], fov: 40 }, update: inHisCar },
   // up, round the back of it, and the door opens
-  { seconds: 4.2, cam: { from: [4.9, 1.75, 8.3], look: [1.2, 1.0, 5.2], fov: 50 }, set: { Vince: { at: [-0.45, 4.0], anim: null, path: [[-0.45, 6.45], [2.3, 6.4]], speed: 1.15, face: undefined }, You: { anim: null, face: [6, 5] } },
+  { seconds: 4.2, cam: { free: true, from: [4.9, 1.75, 8.3], look: [1.2, 1.0, 5.2], fov: 50 }, set: { Vince: { at: [-0.45, 4.0], anim: null, hips: undefined, path: [[-0.45, 6.45], [2.3, 6.4]], speed: 1.15, face: undefined }, You: { anim: null, hips: undefined, face: [6, 5] } },
     update: (t, api) => { inHisCar(t, api); door(-1, (t - 2.6) * 1.1); } },
   // in he gets: the door shuts on him
-  { seconds: 3.6, cam: { from: [5.6, 1.55, 7.1], look: [2.7, 1.0, 5.1], to: [5.4, 1.5, 6.9], fov: 40 }, set: { Vince: { at: [2.6, 5.3], path: [], anim: 'sit', bow: 0, reach: (t, api) => atWheel(api) } },
+  { seconds: 3.6, cam: { free: true, from: [5.6, 1.55, 7.1], look: [2.7, 1.0, 5.1], to: [5.4, 1.5, 6.9], fov: 40 }, set: { Vince: { at: [2.6, 5.3], path: [], anim: 'sit', bow: 0, reach: (t, api) => atWheel(api) } },
     update: (t, api) => { inHisCar(t, api); door(-1, t < 1.2 ? 1 : 1 - (t - 1.2) * 1.4); } },
   // a nod to the back of the restaurant
-  { seconds: 2.6, cam: { from: [3.9, 1.45, 6.9], look: [2.3, 1.15, 4.9], fov: 40 }, set: { Vince: { reach: (t, api) => { const h = atWheel(api); api.person('Vince').cfg.bow = t > 0.7 && t < 1.5 ? 0.45 : 0; return h; } } }, update: inHisCar },
+  { seconds: 2.6, cam: { free: true, from: [3.9, 1.45, 6.9], look: [2.3, 1.15, 4.9], fov: 40 }, set: { Vince: { reach: (t, api) => { const h = atWheel(api); api.person('Vince').cfg.bow = t > 0.7 && t < 1.5 ? 0.45 : 0; return h; } } }, update: inHisCar },
   // away he goes, and out they come
-  { seconds: AWAY, cam: { from: [-3.4, 2.3, 8.6], look: [2.6, 1.0, 4.4], fov: 54 }, set: { Vince: { reach: (t, api) => { driveTo(t); return atWheel(api); } }, You: { at: [-0.6, 1.2], face: [4, 4] }, Tess: { at: [-1.6, 1.0], face: [4, 4] }, ...Object.fromEntries(MEN.map(man)) },
+  { seconds: AWAY, cam: { free: true, from: [-3.4, 2.3, 8.6], look: [2.6, 1.0, 4.4], fov: 54 }, set: { Vince: { reach: (t, api) => { driveTo(t); return atWheel(api); } }, You: { at: [-0.6, 1.2], face: [4, 4] }, Tess: { at: [-1.6, 1.0], face: [4, 4] }, ...Object.fromEntries(MEN.map(man)) },
     enter: () => driveTo(0), update: (t, api) => { inHisCar(t, api); gunmen(t, api); } }
 ]));
 
@@ -508,8 +510,8 @@ const clearStreet = () => {
   for (const q of T?.peds || []) if (q.placed && Math.hypot(q.x - c.x, q.z - c.z) < 30) q.placed = false;
   for (const v of T?.cars || []) if (!v.driven && !v.sceneHidden && Math.hypot(v.x - c.x, v.z - c.z) < 30) { v.sceneHidden = true; V.hidden.push(v); }
 };
-const INSIDE = { from: [0, 1.4, 0], look: [0, 1, 0], fov: 62 };
-const WIDE = { from: [-4.5, 2.2, 5.6], look: [50, 3, 5], fov: 30 };
+const INSIDE = { free: true, from: [0, 1.4, 0], look: [0, 1, 0], fov: 62 };
+const WIDE = { free: true, from: [-5.5, 2.3, 7.6], look: [50, 3, 7], fov: 24 };
 let nearWas = null;
 const lens = (near) => { const c = window.__city.cameraSystem.camera; if (near) { nearWas ??= c.near; c.near = near; } else if (nearWas !== null) { c.near = nearWas; nearWas = null; } c.updateProjectionMatrix(); };
 const BOOM = {
@@ -526,13 +528,13 @@ const BOOM = {
         INSIDE.look = inCarLoc(api, -0.02, SEAT.y - 0.24, SEAT.z);
       },
       update: (t, api) => { set(t, api); onSeat(true, t, { open: t > 2.2 }); V.belt.visible = t < 1.8; clearStreet(); if (t > 2.6) api.cast.setExpression(api.key('Vince'), 'surprised'); }, lines: [['Vince', 'Newspaper?', 2.8]] },
-    { seconds: 3.4, cam: { from: [3.7, 1.6, 1.9], look: [-0.2, 1.45, 3.1], fov: 40 }, people: [{ who: 'You', at: [0.1, 3.2], face: 90 }, { who: 'Tess', at: [-0.75, 2.85], face: 90 }],
+    { seconds: 3.4, cam: { free: true, from: [3.7, 1.6, 4.3], look: [-0.2, 1.45, 5.7], fov: 40 }, people: [{ who: 'You', at: [0.1, 6.0], face: 90 }, { who: 'Tess', at: [-0.3, 5.3], face: 90 }],
       update: (t, api) => { lens(0); set(t, api); }, lines: [['You', 'Read the obituaries.', 0.6]] },
-    { seconds: 6.5, cam: WIDE, people: [{ who: 'You', at: [0.1, 3.2], face: 90 }, { who: 'Tess', at: [-0.75, 2.85], face: 90 }],
+    { seconds: 6.5, cam: WIDE, people: [{ who: 'You', at: [0.1, 6.0], face: 90 }, { who: 'Tess', at: [-0.3, 5.3], face: 90 }],
       enter: (api) => {
         driveTo(60);
         const c = loc(api, V.car.position);
-        V.wide = { from: [-4.2, 2.3, 2.6 - Math.sign(c[2] - 1.5) * 1.2], look: [c[0], c[1] + 3.5, c[2]] };
+        V.wide = { from: [-5.5, 2.3, 7.6], look: [c[0], c[1] + 3, c[2]] }; // (out in the road: the street trees are in the way from the footpath)
         Object.assign(WIDE, V.wide);
         V.bang = false; V.heard = false;
       },
