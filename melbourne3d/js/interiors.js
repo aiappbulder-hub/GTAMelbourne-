@@ -225,7 +225,13 @@ export function createInteriors({ scene, controllerManager, cameraSystem, lighti
   B.box([-204.4, Y + 1.0, 133.05], [-202.85, Y + 1.1, 141.15], TOP, { step: 0.4 }); // top
   B.box([-204.24, Y + 0.16, 133.4], [-204.1, Y + 0.2, 140.8], BRASS, { step: 1, faces: '-x+y' }); // the foot rail
   for (let z = 133.7; z < 140.9; z += 1.8) B.box([-204.3, Y + 0.12, z - 0.02], [-204.18, Y + 0.24, z + 0.02], BRASS, { step: 1, faces: '-x' });
-  for (const z of [135.4, 136.2, 137.0]) { B.box([-203.7, Y + 1.1, z - 0.03], [-203.64, Y + 1.38, z + 0.03], BRASS, { step: 1 }); B.box([-203.76, Y + 1.34, z - 0.03], [-203.52, Y + 1.4, z + 0.03], BRASS, { step: 1 }); } // taps
+  { // a chrome font on two posts with four small taps, over a drip tray
+    const c = 0xcfd4dc, x = -203.67;
+    for (const z of [135.9, 136.9]) B.box([x - 0.025, Y + 1.1, z - 0.025], [x + 0.025, Y + 1.3, z + 0.025], c, { step: 1 });
+    B.box([x - 0.035, Y + 1.27, 135.85], [x + 0.035, Y + 1.34, 136.95], c, { step: 1 });
+    for (const z of [136.04, 136.28, 136.52, 136.76]) { B.box([x - 0.01, Y + 1.22, z - 0.012], [x + 0.01, Y + 1.27, z + 0.012], c, { step: 1 }); B.box([x - 0.016, Y + 1.34, z - 0.016], [x + 0.016, Y + 1.43, z + 0.016], 0x17110e, { step: 1 }); }
+    B.box([x - 0.11, Y + 1.1, 135.85], [x + 0.11, Y + 1.115, 136.95], 0x5a5f66, { step: 1 });
+  }
   for (const [x, z] of STOOLS) { // stools: a seat on a post and a foot ring
     B.cyl(x, z, Y + 0.7, Y + 0.78, 0.23, 0.23, C(0x7a1f1f), { seg: 10 });
     B.cyl(x, z, Y, Y + 0.7, 0.03, 0.03, BRASS, { seg: 6, cap: false });

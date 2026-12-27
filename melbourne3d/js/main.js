@@ -642,12 +642,13 @@ async function initApp() {
     const hint = document.createElement('button');
     hint.type = 'button'; hint.id = 'potato-hint';
     hint.textContent = 'Running slow? Try GFX Potato  \u2715';
-    hint.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);z-index:120;min-height:44px;max-width:92vw;font:600 13px system-ui,sans-serif;color:#fff;background:#000d;border:1px solid #f5c518;padding:8px 14px;border-radius:8px;cursor:pointer';
+    hint.style.cssText = 'position:fixed;left:calc(8px + env(safe-area-inset-left));z-index:40;min-height:32px;max-width:60vw;font:600 11px system-ui,sans-serif;color:#fff;background:#000c;border:1px solid #f5c518;padding:4px 8px;border-radius:8px;cursor:pointer';
     // upright, the toolbar is two rows with the map under it: the note goes below them, and moves when the phone is turned
     const place = () => { hint.style.top = `calc(${innerHeight > innerWidth ? 236 : 64}px + env(safe-area-inset-top))`; };
     place(); addEventListener('resize', place);
     hint.addEventListener('click', () => { hint.remove(); removeEventListener('resize', place); });
     document.body.appendChild(hint);
+    setTimeout(() => { hint.remove(); removeEventListener('resize', place); }, 12000); // (said once, then out of the way)
   };
   /** Called every frame with the real frame time */
   const governorFrame = (rawDt) => {

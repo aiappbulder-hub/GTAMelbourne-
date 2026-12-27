@@ -27,7 +27,14 @@ const KINDS = {
   glass(g) { cyl(g, 0.038, 0.032, 0.13, mat(0xcfe6ee, { transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false }), 0, 0, 0, true); const beer = cyl(g, 0.033, 0.029, 0.11, mat(0xd8941c), 0, 0, 0); const head = cyl(g, 0.034, 0.034, 0.015, mat(0xf4ecd8)); g.userData.level = (k) => { beer.visible = head.visible = k > 0.02; beer.scale.y = Math.max(0.02, k); beer.position.y = -0.055 + 0.055 * k; head.position.y = -0.055 + 0.11 * k; }; g.userData.level(0.7); },
   cup(g) { cyl(g, 0.038, 0.032, 0.085, mat(0xf0ece2)); box(g, 0.012, 0.045, 0.028, mat(0xf0ece2), 0, 0, 0.048); },
   bottle(g) { cyl(g, 0.034, 0.034, 0.2, mat(0x2c5a34), 0, -0.04, 0); cyl(g, 0.012, 0.032, 0.05, mat(0x2c5a34), 0, 0.085, 0); cyl(g, 0.012, 0.012, 0.06, mat(0x2c5a34), 0, 0.14, 0); box(g, 0.07, 0.07, 0.07, mat(0xe8dfc4), 0, -0.05, 0); g.userData.mouth = 0.17; },
-  tap(g) { cyl(g, 0.018, 0.022, 0.32, mat(0xb8bcc2, { metalness: 0.8, roughness: 0.3 }), 0, 0.16, 0); box(g, 0.026, 0.09, 0.026, mat(0x8a2a20), 0, 0.36, 0); box(g, 0.02, 0.02, 0.09, mat(0xb8bcc2, { metalness: 0.8, roughness: 0.3 }), 0, 0.28, 0.05); },
+  // a chrome beer tap on its own drip tray: the spout reaches 0.15 to +z and pours from 0.19 up (js/story/rat5.js's stream)
+  tap(g) {
+    const chrome = mat(0xd4d8de, { metalness: 0.85, roughness: 0.22 }), black = mat(0x14100e, { roughness: 0.4 });
+    cyl(g, 0.032, 0.036, 0.02, chrome, 0, 0.01, 0); cyl(g, 0.019, 0.022, 0.24, chrome, 0, 0.14, 0); cyl(g, 0.026, 0.026, 0.035, chrome, 0, 0.265, 0);
+    box(g, 0.018, 0.018, 0.14, chrome, 0, 0.245, 0.08); box(g, 0.016, 0.04, 0.016, chrome, 0, 0.212, 0.15);
+    cyl(g, 0.014, 0.009, 0.08, black, 0, 0.325, 0.02);
+    box(g, 0.2, 0.012, 0.12, mat(0x8c9096, { metalness: 0.8, roughness: 0.4 }), 0, 0.006, 0.15);
+  },
   phone(g) { box(g, 0.072, 0.145, 0.01, mat(0x0c0d10)); box(g, 0.062, 0.128, 0.002, glow(0x7fb4ff), 0, 0, 0.0062); },
   vape(g) { box(g, 0.022, 0.1, 0.014, mat(0xe0b63c)); box(g, 0.012, 0.02, 0.012, mat(0x2b2b2e), 0, 0.058, 0); },
   notes(g) { box(g, 0.16, 0.022, 0.075, mat(0x4f9a78)); box(g, 0.035, 0.024, 0.077, mat(0xf2efe4)); },

@@ -4,10 +4,13 @@
 // east service gate.
 // Dark bluestone walls 6 m high, a gatehouse with two octagonal towers, corner watch towers, D Division, the exercise
 // yard, the laundry and the east gate. Nothing is built until somebody is within BUILD_AT metres or ensure() is called.
-// Eight draw calls: stone, painted things, the laundry roof, lit glass, razor wire, the gate leaves, spot pools, beams.
+// Ten draw calls: stone, painted things, the laundry roof, lit glass, razor wire, the gate leaves, spot pools, beams, and
+// the two inside the laundry.
 import * as THREE from 'three/webgpu';
 import { terrainHeight } from './terrain.js';
+import { materialOpacity, uv, normalView, positionViewDirection, smoothstep, float } from 'three/tsl';
 import { Kit, solid, addColliders } from './place-kit.js';
+import { buildLaundry } from './story/laundry.js';
 
 export const PENTRIDGE_CENTRE = { x: -70, z: -4306 };
 const CX = PENTRIDGE_CENTRE.x, CZ = PENTRIDGE_CENTRE.z;
@@ -280,7 +283,7 @@ export function createPentridge({ scene, controllerManager, night = null }) {
     for (const x of [-2.5, 0.2, 1.7]) for (const z of [8.05, 10.35]) paint(x - 0.45, x + 0.45, 0, 0.9, z - 0.18, z + 0.18, DARK, '');
     block(-3.3, 2.6, 8, 10.4, 3);
     stack(7, 3.6); // cover 5
-    trolley(20, 5); // cover 6 (inside the laundry)
+    block(19.2, 20.8, 4.5, 5.5, 1.45); // cover 6 (the laundry's trolley)
     lowWall(-12, -7, 16, 16.6); lowWall(4, 4.6, -19, -13);
     for (const [x, z] of [[-14, 20], [10, -22]]) { paint(x - 1.1, x + 1.1, 0.45, 0.55, z - 0.25, z + 0.25, TIMBER, ''); for (const d of [-0.9, 0.9]) paint(x + d - 0.06, x + d + 0.06, 0, 0.45, z - 0.2, z + 0.2, IRON); block(x - 1.1, x + 1.1, z - 0.25, z + 0.25, 0.55); }
 
@@ -293,21 +296,9 @@ export function createPentridge({ scene, controllerManager, night = null }) {
     flat(lx0, lx1, lz0, lz1, 0.06, 0x9a9690);
     R.box(X(lx0 - 0.3), X(lx1 + 0.3), Y + LH, Y + LH + 0.3, Z(lz0 - 0.3), Z(lz1 + 0.3), 0x454b52, '');
     for (const z of [6, 11, 16]) R.box(X(16), X(24), Y + LH + 0.3, Y + LH + 0.8, Z(z - 0.6), Z(z + 0.6), METAL);
-    for (let i = 0; i < 6; i++) { // washers along the north wall, driers along the south
-      const x = 14 + i * 2.2;
-      for (const [z, d] of [[lz0 + 1, 1], [lz1 - 1, -1]]) {
-        paint(x - 0.8, x + 0.8, 0, 1.6, z - 0.6, z + 0.6, METAL);
-        P.quad(...[[-0.35, 0.45], [0.35, 0.45], [0.35, 1.15], [-0.35, 1.15]].map(([dx, y]) => v(x + dx * d, y, z + 0.61 * d)), DARK);
-      }
-    }
-    // their round doors: a chrome rim and dark glass, on the faces toward the room
-    for (let i = 0; i < 6; i++) for (const [z, d] of [[lz0 + 1.6, 1], [lz1 - 1.6, -1]]) {
-      const x = 14 + i * 2.2, ring = (r, c, out) => { for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2, b = (k + 1) / 10 * Math.PI * 2; P.tri(v(x, 0.8, z + out * d), v(x + Math.cos(a) * r, 0.8 + Math.sin(a) * r, z + out * d), v(x + Math.cos(b) * r, 0.8 + Math.sin(b) * r, z + out * d), c); } };
-      ring(0.52, 0xe4e8ec, 0.02); ring(0.38, 0x1a2430, 0.035); ring(0.16, 0x6a86a8, 0.05);
-    }
+    // (the machines, benches, sheets and linings are js/story/laundry.js)
     block(13.2, 25.8, lz0 + T, lz0 + 1.6, 1.6); block(13.2, 25.8, lz1 - 1.6, lz1 - T, 1.6);
-    for (const x of [15, 21]) { paint(x, x + 3, 0.85, 0.95, 16, 17, METAL, ''); paint(x + 0.3, x + 1.6, 0.95, 1.2, 16.1, 16.9, LINEN); for (const dx of [0.1, 2.9]) paint(x + dx - 0.05, x + dx + 0.05, 0, 0.85, 16.1, 16.9, IRON); block(x, x + 3, 16, 17, 1.2); }
-    for (const x of [15, 20, 25]) glass(x - 0.6, x + 0.6, 3.6, 3.75, 10.9, 11.1, 0xf2f6ff);
+    for (const x of [15, 21]) block(x, x + 3, 16, 17, 1.2);
     const STEELDOOR = 0x2b333b;
     const doorway = (x0, x1, z0, z1) => { for (const z of [z0 - 0.14, z1]) paint(x0, x1, 0, 2.74, z, z + 0.14, STEELDOOR); paint(x0, x1, 2.6, 2.74, z0, z1, STEELDOOR, ''); };
     doorway(lx0 - 0.06, lx0 + T + 0.06, 9, 11.2); doorway(lx1 - T - 0.06, lx1 + 0.06, 12, 14.2);
@@ -327,7 +318,7 @@ export function createPentridge({ scene, controllerManager, night = null }) {
     root.add(S.mesh((stoneMat = new THREE.MeshLambertNodeMaterial({ vertexColors: true, map: tex, emissiveMap: tex, emissive: 0x404040 })), 'Pentridge-stone'), P.mesh(paintMat, 'Pentridge-paint'));
     roof = R.mesh(paintMat, 'Pentridge-laundry-roof');
     glowMat = new THREE.MeshBasicNodeMaterial({ vertexColors: true });
-    root.add(roof, G.mesh(glowMat, 'Pentridge-glass'));
+    root.add(roof, G.mesh(glowMat, 'Pentridge-glass'), ...buildLaundry({ x: CX, y: Y, z: CZ }, tex));
     const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(wire, 3)); wg.computeBoundingSphere();
     const wm = new THREE.LineSegments(wg, new THREE.LineBasicNodeMaterial({ color: 0x9aa3ab })); wm.name = 'Pentridge-wire';
     root.add(wm);
@@ -342,11 +333,13 @@ export function createPentridge({ scene, controllerManager, night = null }) {
     root.add(leaves);
 
     const n = LIGHTS.length;
-    const add = (o) => new THREE.MeshBasicNodeMaterial({ color: 0xfff1c4, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: o, side: THREE.DoubleSide });
-    const disc = new THREE.CircleGeometry(1, 28).rotateX(-Math.PI / 2);
-    discs = new THREE.InstancedMesh(disc, add(0.3), n); discs.name = 'Pentridge-pools';
-    const cone = new THREE.CylinderGeometry(0.06, 1, 1, 16, 1, true).translate(0, -0.5, 0);
-    beams = new THREE.InstancedMesh(cone, add(0.07), n); beams.name = 'Pentridge-beams';
+    // soft light: the pools fade out to their rim; the beams fade at their silhouette and die away before the ground
+    const add = (o, fade) => { const m = new THREE.MeshBasicNodeMaterial({ color: 0xfff1c4, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: o, side: THREE.DoubleSide }); m.opacityNode = materialOpacity.mul(fade); m.forceSinglePass = true; return m; };
+    const disc = new THREE.CircleGeometry(1.12, 28).rotateX(-Math.PI / 2);
+    discs = new THREE.InstancedMesh(disc, add(0.3, float(1).sub(smoothstep(0.45, 1, uv().sub(0.5).length().mul(2)))), n); discs.name = 'Pentridge-pools';
+    const cone = new THREE.CylinderGeometry(0.06, 1, 1, 24, 1, true).translate(0, -0.5, 0);
+    const rim = normalView.dot(positionViewDirection).abs().pow(3), along = smoothstep(0.02, 0.7, uv().y).mul(uv().y.mul(0.6).add(0.4));
+    beams = new THREE.InstancedMesh(cone, add(0.1, rim.mul(along)), n); beams.name = 'Pentridge-beams';
     discs.frustumCulled = beams.frustumCulled = false;
     root.add(discs, beams);
 
@@ -431,7 +424,7 @@ export function createPentridge({ scene, controllerManager, night = null }) {
       const n = night ? night.value : 0;
       glowMat.color.setScalar(0.22 + 1.6 * n);
       stoneMat.emissive.setScalar(0.06 * (1 - 0.85 * n)); // (the joints still read on a wall in shade)
-      discs.material.opacity = 0.14 + 0.3 * n; beams.material.opacity = 0.015 + 0.08 * n;
+      discs.material.opacity = 0.16 + 0.34 * n; beams.material.opacity = 0.02 + 0.2 * n;
       placeLights();
     }
   };

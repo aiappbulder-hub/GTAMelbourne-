@@ -322,6 +322,8 @@ export function createCast({ scene, controllerManager, night = null }) {
             if (night && m.map && !m.emissiveMap) m.emissiveNode = mapTexture(m.map).rgb.mul(vec3(0.85, 0.92, 1.1)).mul(night.mul(NIGHT_FILL));
             if (/opacity/.test(m.name)) { m.alphaTest = 0.45; m.side = THREE.DoubleSide; } // hair and lashes
             if (ara && m.name === 'Outfit' && /kaz|cons/.test(id)) m.side = THREE.DoubleSide; // a skirt is open underneath: its inside shows, not a hole
+            if (m.name === 'new_nan_curls') { m.color.setHex(0xaaa49e); m.roughness = 1; } // Nan's set: soft grey, no shine
+            if (id === 'New_Female_Nan' && /^f009_(head|opacity)$/.test(m.name)) m.roughness = 0.95;
             if (ara && m.alphaTest > 0) m.alphaToCoverage = true; // Ara's hair cards: soft strand edges with MSAA, not a hard cut
           }
         });

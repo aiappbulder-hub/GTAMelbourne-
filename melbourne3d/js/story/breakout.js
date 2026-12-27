@@ -2,6 +2,8 @@
 // phone hidden at his ear while guards smoke and shine torches, Snake folds a sheet before he turns round, Brayden is still doing
 // up his seatbelt. A step's `run` (js/missions.js) is one of these; the sneaking rules are js/story/sneak.js.
 import * as THREE from 'three/webgpu';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { QUALITY } from '../quality.js';
 import { STORY_CAST } from '../people.js';
 import { createSneak, hitAt } from './sneak.js';
 import { giveProp, act } from './props.js';
@@ -19,7 +21,7 @@ function fill(cast, key, k) {
     if (/hair|curl|opacity|lash|brow/i.test(`${o.name} ${o.material.name} ${o.parent?.name}`)) return; // (hair cards burn out white: they stay as they are)
     if (!o.userData.unlit) { o.userData.unlit = o.material; o.userData.lit = o.material.clone(); }
     const m = o.userData.lit;
-    m.emissiveMap = m.map; m.emissive.copy(m.color).multiplyScalar(k); // (tinted as the material is: black hair stays black) m.needsUpdate = true;
+    m.emissiveMap = m.map; m.emissive.copy(m.color).multiplyScalar(k); m.emissive.g *= 0.9; m.emissive.b *= 0.76; // (lamp warm; tinted as the material is: black hair stays black) m.needsUpdate = true;
     o.material = k ? m : o.userData.unlit;
   });
 }
@@ -31,13 +33,17 @@ function soft() {
   g.fillStyle = r; g.fillRect(0, 0, 64, 64);
   return new THREE.CanvasTexture(c);
 }
-/** Painted light (no real lamps): pools on walls and floor, lamp lenses, washing on a line and steam */
+/** Painted light (no real lamps): pools on walls and floor, lamp lenses and steam. The pools are one mesh. */
 function dress(scene, at) {
-  const tex = soft(), root = new THREE.Group(), steam = [];
+  const tex = soft(), root = new THREE.Group(), steam = [], flats = [], col = new THREE.Color();
+  const add = (o) => new THREE.MeshBasicNodeMaterial({ map: tex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, ...o });
   const pool = (color, opacity, w, h, x, z, up, ry = 0, flat = false) => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicNodeMaterial({ color, map: tex, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
-    m.position.copy(at(x, z, up)); m.rotation.set(flat ? -Math.PI / 2 : 0, ry, 0); root.add(m);
-    return m;
+    const g = new THREE.PlaneGeometry(w, h);
+    if (flat) g.rotateX(-Math.PI / 2);
+    const p = at(x, z, up); g.rotateY(ry).translate(p.x, p.y, p.z);
+    col.set(color).multiplyScalar(opacity);
+    g.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: 4 }, () => [col.r, col.g, col.b]).flat(), 3));
+    flats.push(g);
   };
   const block = (color, w, h, d, x, z, up, basic = false) => {
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new (basic ? THREE.MeshBasicNodeMaterial : THREE.MeshLambertNodeMaterial)({ color }));
@@ -47,20 +53,18 @@ function dress(scene, at) {
   pool(0xfff0c8, 0.62, 12, 9, -17.8, -20.5, 2.2, Math.PI / 2); pool(0xfff0c8, 0.26, 10, 10, -15.5, -20.5, 0.1, 0, true);
   block(0xfff6dc, 0.2, 0.18, 0.5, -17.8, -20.5, 3.9, true);
   // the laundry's warm lamps
-  for (const x of [15, 20, 25]) {
-    pool(0xffc070, 0.22, 5, 5, x, 11, 0.12, 0, true); pool(0xffb860, 0.5, 4.5, 4, x, 19.55, 2.3); pool(0xffb860, 0.4, 4.5, 4, x, 2.45, 2.3);
-    block(0xffe2ae, 0.5, 0.08, 0.3, x, 19.5, 3.4, true);
-  }
-  // sheets on a line behind the folding tables
-  block(0x3a3f45, 12, 0.02, 0.02, 20, 17.7, 2.95);
-  for (let i = 0; i < 6; i++) block(i % 3 === 1 ? 0xc8d4e6 : 0xece9df, 1.25, 1.15 + (i % 2) * 0.25, 0.025, 15.2 + i * 1.85, 17.7, 2.34 - (i % 2) * 0.12);
-  for (let i = 0; i < 10; i++) { const m = pool(0xdfe6f0, 0.1, 1.2, 1.2, 14 + (i % 5) * 2.4, i < 5 ? 17.2 : 3.8, 1.8); m.userData.p = i * 0.37; steam.push(m); }
+  for (const x of [15, 20, 25]) { pool(0xffb860, 0.22, 4.5, 4.5, x, 11, 0.12, 0, true); pool(0xffb860, 0.14, 4, 3, x, 19.52, 2.6); pool(0xffb860, 0.12, 4, 3, x, 2.48, 2.6); }
   // a street lamp over the getaway car
   block(0x2a2f35, 0.14, 4.4, 0.14, 47.2, 12.8, 2.2); block(0xfff1c8, 0.55, 0.16, 0.35, 46.8, 12.6, 4.4, true);
-  pool(0xffdc9a, 0.3, 7, 7, 44.3, 10.3, 0.1, 0, true);
+  pool(0xffdc9a, 0.55, 8, 8, 44.3, 10.3, 0.1, 0, true); pool(0xffdc9a, 0.2, 2.2, 2.2, 46.7, 12.5, 4.35, -Math.PI / 4);
+  root.add(new THREE.Mesh(mergeGeometries(flats), add({ vertexColors: true })));
+  for (let i = 0; i < (QUALITY === 'low' ? 4 : 10); i++) {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 1.2), add({ color: 0xe6e0d4, opacity: 0.1 }));
+    m.position.copy(at(14 + (i % 5) * 2.4, i < 5 ? 17.2 : 3.8, 1.8)); m.userData.p = i * 0.37; root.add(m); steam.push(m);
+  }
   scene.add(root);
   const low = at(14, 4, 1.7).y;
-  return { root, tick(t, cam) { for (const m of steam) { const k = (t * 0.25 + m.userData.p) % 1; m.position.y = low + k * 1.6; m.scale.setScalar(0.6 + k); m.material.opacity = 0.18 * Math.sin(k * Math.PI); m.lookAt(cam.position); } } };
+  return { root, tick(t, cam) { for (const m of steam) { const k = (t * 0.25 + m.userData.p) % 1; m.position.y = low + k * 1.6; m.scale.setScalar(0.6 + k); m.material.opacity = 0.12 * Math.sin(k * Math.PI); m.lookAt(cam.position); } } };
 }
 /** No toast, skip-mission button or speed box over the picture while sneaking and filming */
 const clean = (yes, film = false) => { document.body.classList.toggle('r6-clean', yes); document.body.classList.toggle('r6-film', yes && film); };
@@ -204,7 +208,7 @@ const SCENES = {
       const W = world, cast = ctx.cast, s = q.snake, m = q.me;
       q.pt += dt;
       const stop = W.at(16.4, 12.6);
-      let speed = 0, fall = 0, mReach = null, sReach = null;
+      let speed = 0, fall = 0, mReach = null, sReach = null, bow = 0, stagger = 0;
       if (q.phase === 'in') {
         const d = Math.hypot(stop.x - m.x, stop.z - m.z), v = Math.min(d, 1.3 * dt);
         if (d > 0.05) { m.heading = face(m, stop); m.x += (stop.x - m.x) / d * v; m.z += (stop.z - m.z) / d * v; speed = 1.3; } else m.heading = face(m, s);
@@ -219,28 +223,34 @@ const SCENES = {
         m.heading = face(m, s);
       }
       if (q.phase !== 'shove') {
+        q.sh = { ...s }; q.s0 = null;
         const span = 0.14 + fold * 0.34, h = 1.18 + fold * 0.12;
         sReach = [by(s, 0.42, span, h), { ...by(s, 0.42, -span, h), left: true }];
         const c = by(s, 0.45, 0, h - 0.33);
         W.sheet.position.set(c.x, c.y, c.z); W.sheet.rotation.set(0, s.heading, 0); W.sheet.scale.set(span * 2, 0.66, 1);
       } else {
-        // the shove: Callum takes a step in, the sheet goes over Snake's head, Snake topples, Callum is past him
-        const t = q.pt, k = Math.min(1, t / 0.6);
-        if (t < 0.5) { const want = by(s, 0.7, 0, 0); m.x += (want.x - m.x) * Math.min(1, dt * 7); m.z += (want.z - m.z) * Math.min(1, dt * 7); speed = 2.5; }
-        fall = Math.max(0, Math.min(1, (t - 0.6) / 0.6));
-        if (t < 1) mReach = [by(m, 0.55, 0.18, 1.6), { ...by(m, 0.55, -0.18, 1.6), left: true }];
-        sReach = t < 0.9 ? [by(s, 0.15, 0.2, 1.75), { ...by(s, 0.15, -0.2, 1.75), left: true }] : null;
-        const from = by(s, 0.45, 0, 0.9), headY = s.y + 1.55 - fall * 1.25;
+        // the shove: the sheet goes over Snake's head, two hands on his chest, Callum's weight behind them; Snake staggers back and over
+        const t = q.pt, k = Math.min(1, t / 0.4), ease = (a, b) => { const v = Math.max(0, Math.min(1, (t - a) / (b - a))); return v * v * (3 - 2 * v); };
+        q.s0 ||= { x: s.x, z: s.z };
+        const back = ease(0.6, 1.3) * 0.85;
+        s.x = q.s0.x - Math.sin(s.heading) * back; s.z = q.s0.z - Math.cos(s.heading) * back;
+        stagger = t > 0.6 && t < 1.1 ? 1.2 : 0;
+        fall = ease(0.85, 1.5);
+        if (t < 1.05) { const want = by(s, 0.62 - 0.14 * ease(0.45, 0.75), 0, 0); m.x += (want.x - m.x) * Math.min(1, dt * 9); m.z += (want.z - m.z) * Math.min(1, dt * 9); speed = t < 0.45 || stagger ? 2 : 0; }
+        bow = 0.32 * ease(0.3, 0.65) * (1 - ease(1.2, 1.6));
+        if (t > 0.3 && t < 1.05) mReach = [by(s, 0.17, -0.13, 1.32), { ...by(s, 0.17, 0.13, 1.32), left: true }];
+        sReach = t < 1.6 ? [by(s, 0.2 - fall * 0.2, 0.42, 1.55 - fall * 0.6), { ...by(s, 0.2 - fall * 0.2, -0.42, 1.55 - fall * 0.6), left: true }] : null;
+        const from = by(q.sh, 0.45, 0, 0.9), headY = s.y + 1.55 - fall * 1.25;
         const hx = s.x - Math.sin(s.heading) * fall * 0.9, hz = s.z - Math.cos(s.heading) * fall * 0.9;
         W.sheet.position.set(from.x + (hx - from.x) * k, from.y + (headY + 0.1 - from.y) * k, from.z + (hz - from.z) * k);
         W.sheet.rotation.set(-1.35 * k, s.heading, 0, 'YXZ'); W.sheet.scale.set(0.95, 1.05, 1);
-        if (t > 1.5) { const to = W.at(22, 12.4), d = Math.hypot(to.x - m.x, to.z - m.z) || 1; m.heading = face(m, to); m.x += (to.x - m.x) / d * 3.6 * dt; m.z += (to.z - m.z) / d * 3.6 * dt; speed = 3.6; mReach = null; }
-        if (t > 2.7) { movePlayer(ctx, m, face(m, W.at(29, 13))); return true; }
+        if (t > 1.6) { const to = W.at(22, 12.4), d = Math.hypot(to.x - m.x, to.z - m.z) || 1; m.heading = face(m, to); m.x += (to.x - m.x) / d * 3.6 * dt; m.z += (to.z - m.z) / d * 3.6 * dt; speed = 3.6; mReach = null; bow = 0; }
+        if (t > 2.8) { movePlayer(ctx, m, face(m, W.at(29, 13))); return true; }
       }
       m.y = ctx.controllerManager.getGroundHeight(m.x, m.z, 'person');
-      act(cast, ME, cast.playerModel, { ...m, speed, reach: mReach }, 'idle');
-      act(cast, S, STORY_CAST.Snake, { ...s, fall, reach: sReach }, 'idle');
-      fill(cast, ME, 0.42); fill(cast, S, 0.36);
+      act(cast, ME, cast.playerModel, { ...m, speed, bow, reach: mReach }, 'idle');
+      act(cast, S, STORY_CAST.Snake, { ...s, fall, speed: stagger, reach: sReach }, 'idle');
+      fill(cast, ME, 0.55); fill(cast, S, 0.5);
       if (ctx.cutting()) talk(ctx, q.lines, ctx.cutting().k, q.lt, (w) => (w === 'Snake' ? 'You' : 'Snake'));
     },
     camera(ctx, q, cut) {
@@ -306,7 +316,7 @@ const SCENES = {
         putCar(ctx, Math.min(33, q.z));
         if (q.pt > 3.4) return true;
       }
-      fill(cast, ME, 0.28);
+      fill(cast, ME, 0.75);
       if (show) { m.y = ctx.controllerManager.getGroundHeight(m.x, m.z, 'person'); act(cast, ME, cast.playerModel, { ...m, speed }, 'idle'); }
       else act(cast, ME, null, null);
       crew(ctx, q, Math.min(33, q.z), q.phase !== 'away');
@@ -348,7 +358,7 @@ function crew(ctx, q, z, waiting) {
     by(bray, 0.36 - Math.abs(tug) * 0.04, 0.2 - tug * 0.06, 0.28 - tug * 0.13),
     { ...by(bray, 0.34, -0.2, 0.3 + tug * 0.1), left: true }] : null }, 'sit');
   const lg = { x: a.x - 0.6, y: a.y + 0.68, z: a.z - 0.72, heading: -Math.PI / 2, hips: true, upright: 0.35 };
-  fill(cast, B, 1.5); fill(cast, G, 2.2);
+  fill(cast, B, 2.6); fill(cast, G, 3.2);
   giveProp(G, waiting ? 'vape' : null, 'left');
   // (not sat: a sitting pose puts his knees out through the door. Stood in the seat, his legs are inside; the left hand rests on the sill)
   const sill = { x: a.x - 0.93, y: a.y + 1.02, z: a.z - 0.5, left: true };
