@@ -140,13 +140,15 @@ const SCENES = {
       const W = world, cast = ctx.cast, o = q.me;
       if (q.t > 0.1 && !q.hidden) { hideMe(ctx, true); q.hidden = true; }
       const sway = Math.sin(q.t * 2.6);
-      const low = by(o, 0.42 + sway * 0.06, -0.05 + sway * 0.1, 0.92), head = by(o, 0.02, 0.14, 1.56);
-      act(cast, ME, cast.playerModel, { ...o, heading: o.heading + sway * 0.05, reach: [head, { ...low, left: true }] }, 'idle');
+      const head = by(o, 0.02, 0.14, 1.56);
+      act(cast, ME, cast.playerModel, { ...o, heading: o.heading + sway * 0.05, reach: [head], act: { name: 'mop', t: q.t, arms: 'L' } }, 'idle');
       giveProp(ME, 'phone');
       fill(cast, ME, 0.3); fill(cast, 'r6_walker', 0.2); fill(cast, 'r6_smoker', 0.2);
       // the mop: from his left hand down to the boards, sliding to and fro
       const foot = by(o, 1.0 + sway * 0.22, sway * 0.5, 0.05);
-      const top = new THREE.Vector3(low.x, low.y + 0.3, low.z), end = new THREE.Vector3(foot.x, foot.y, foot.z), dir = top.clone().sub(end).normalize();
+      const low = by(o, 0.42, -0.05, 0.92), grip = new THREE.Vector3(low.x, low.y, low.z);
+      cast.handPos(ME, true, grip);
+      const top = grip.clone().setY(grip.y + 0.3), end = new THREE.Vector3(foot.x, foot.y, foot.z), dir = top.clone().sub(end).normalize();
       W.mop.position.copy(end);
       W.mop.children[0].quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
       W.mop.children[1].rotation.y = o.heading;

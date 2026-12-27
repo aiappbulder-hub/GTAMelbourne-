@@ -2,6 +2,7 @@
 // Lygon Street, the drive to Gertrude Street, the man with the envelope, and back to the table. Filmed with js/story/shots.js.
 import { makeProp, pour } from './props.js';
 import { terrainHeight } from '../terrain.js';
+import { PASS_AT } from '../acts.js';
 
 // Vince's restaurant (part 8 uses it too): a spot on the wall on the east side of Lygon St by Argyle Square. TURN: degrees,
 // out from the wall to the road. In a scene, x runs along the footpath, z out from the wall (the kerb is about 4.8 m out).
@@ -120,13 +121,13 @@ function meet() {
       // and pours himself a red while you answer
       { seconds: 4, cam: { from: [-0.6, 1.6, 3.15], look: [0.15, 1.22, 0.8], to: [-0.5, 1.56, 2.95] }, props: set('bottle'),
         update: lunch.update,
-        people: [{ who: 'You' }, { who: 'Davo' }, vince({ bow: 0.35, hold: 'bottle', reach: lunch.reach })],
+        people: [{ who: 'You' }, { who: 'Davo' }, vince({ bow: 0.35, hold: 'bottle', reach: lunch.reach, act: { name: 'pour', at: 0.2, arms: '' } })],
         lines: [['You', "I talk. I just don't rat."]] },
       // now he looks up
-      { seconds: 6, cam: { from: [-0.5, 1.22, 2.1], look: [0, 1.12, 0.45], to: [-0.4, 1.2, 1.75] }, props: set(),
+      { seconds: 7.5, cam: { from: [-0.5, 1.22, 2.1], look: [0, 1.12, 0.45], to: [-0.4, 1.2, 1.75] }, props: set(),
         enter: (api) => api.prop('wine').userData.level(0.85),
-        people: [{ who: 'You' }, { who: 'Davo', face: 'Vince' }, vince({ face: 25, hold: ['wine', 'left'], reach: (t, api) => [P(api, 0.34, 0.86, 0.95, true)] })],
-        lines: [['Vince', "Good. A man in Fitzroy has an envelope of mine. He's had it since Tuesday. It's Thursday."]] }
+        people: [{ who: 'You' }, { who: 'Davo', face: 'Vince' }, vince({ face: 25, hold: ['wine', 'left'], act: { name: 'drink', at: 0.1, mirror: true, speed: 1.3 }, reach: (t, api) => [P(api, 0.34, 0.86, 0.95, true, 1 - ramp(t, 0.1, 0.5) + ramp(t, 3, 3.6))] })],
+        lines: [['Vince', "Good. A man in Fitzroy has an envelope of mine. He's had it since Tuesday. It's Thursday.", 2.6]] }
     ]
   };
 }
@@ -149,13 +150,14 @@ function mark() {
 /** Caught: he holds it out, you take it (where you have got him) */
 function handover() {
   const p = window.__city.controllerManager.entities.person.position;
-  const meetAt = (t, api, a, b, y) => (t > a && t < b ? P(api, 0, 1.12, y, false, ramp(t, a, a + 0.7) * (1 - ramp(t, b - 0.5, b))) : null);
+  // (GO + PASS_AT = 2.1 s, when the envelope changes hands)
+  const GO = 2.1 - PASS_AT, meetAt = (t, api, y) => { const w = ramp(t, 1.5, 2.05) * (1 - ramp(t, 2.25, 2.8)); return w > 0 ? P(api, 0, 1.16, y, false, w) : null; };
   const mark = { who: 'Man', as: 'mark', id: 'Male_Adult_12', face: 'You' };
   return {
     at: { x: p.x, z: p.z }, turn: 153,
     shots: [{ seconds: 4.4, cam: { from: [0.35, 1.55, 2.4], look: [0, 1.15, 0], to: [0.15, 1.5, 2.05] },
-      people: [{ ...mark, at: [-0.55, 0], hold: ['envelope', 'right'], reach: (t, api) => meetAt(t, api, 0.5, 2.8, -0.04), do: [[2.1, { hold: null }]] },
-        { who: 'You', at: [0.55, 0], face: 'mark', reach: (t, api) => meetAt(t, api, 1.2, 3.4, 0.04), do: [[2.1, { hold: ['envelope', 'right'] }]] }] }]
+      people: [{ ...mark, at: [-0.55, 0], hold: ['envelope', 'right'], act: { name: 'give', at: GO }, reach: (t, api) => meetAt(t, api, -0.02), do: [[2.1, { hold: null }]] },
+        { who: 'You', at: [0.55, 0], face: 'mark', act: { name: 'take', at: GO }, reach: (t, api) => meetAt(t, api, 0.02), do: [[2.1, { hold: ['envelope', 'right'] }]] }] }]
   };
 }
 
@@ -176,7 +178,7 @@ function payday() {
     at: AT, turn: R1_TURN,
     shots: [
       { seconds: 5, cam: { from: [1.95, 1.75, 2.5], look: [-0.15, 0.95, 1.0], to: [1.6, 1.65, 2.2] }, props: [...set(), env], update: carry,
-        people: [{ who: 'You', at: [0.15, 2.0], face: 'Vince', reach: (t, api) => (t < 1.8 ? [P(api, -0.06, 0.86, 1.3, false, ramp(t, 0.4, 1.1) * (1 - ramp(t, 1.4, 1.8)))] : null) },
+        people: [{ who: 'You', at: [0.15, 2.0], face: 'Vince', act: { name: 'give', at: 0, arms: '' }, reach: (t, api) => (t < 1.8 ? [P(api, -0.06, 0.86, 1.3, false, ramp(t, 0.4, 1.1) * (1 - ramp(t, 1.4, 1.8)))] : null) },
           { who: 'Davo', at: [-1.0, 1.55], face: 'Vince', reach: collar },
           snake(), vince({ bow: 0.3, reach: (t, api) => (t > 2.4 ? [P(api, -0.06, 0.82, 1.2 - 0.3 * ramp(t, 3, 4), false, ramp(t, 2.4, 3) * (1 - ramp(t, 4.3, 4.9)))] : null) })],
         lines: [['Vince', 'You brought it all back. Most people count it first.', 1.2]] },

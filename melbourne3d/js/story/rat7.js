@@ -130,7 +130,7 @@ const BACK = {
   at: KITCHEN,
   end: () => K.end(),
   shots: cuts({ You: YOU, Nan: NAN, Brayden: BRAY, 'Little G': { at: [1.35, 0.6], face: 'You', reach: fidget } }, [
-    { seconds: 2.5, cam: ON_YOU, set: { Nan: { reach: overCup } }, update: teaTime, lines: [['You', 'Ten years. Over a bong.']] },
+    { seconds: 2.5, cam: ON_YOU, set: { Nan: { reach: overCup, act: { name: 'pour', arms: '' } } }, update: teaTime, lines: [['You', 'Ten years. Over a bong.']] },
     { seconds: 3, cam: ON_G, set: { 'Little G': { bow: 0.15, path: [[1.35, 0.3]], speed: 0.4, hold: 'vape', reach: puff } }, update: (t, api) => { shut(t, api); const s = K.get('tea'); if (s) s.visible = false; const p = K.get('pot'); if (p) p.visible = false; }, lines: [['Little G', 'I know. I counted. I counted every fucking day of it.']] },
     // Nan has the vape off him without looking up; he has another one out
     { seconds: 3.6, cam: { from: [-0.15, 1.6, -1.05], look: [-0.85, 1.2, 0.15], fov: 48 }, update: shut, set: {

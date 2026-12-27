@@ -224,6 +224,8 @@ export function createShots({ scene, cast, cameraSystem, controllerManager, voic
       const pose = { x: q.x, y: q.y, z: q.z, heading: q.h, reach: reach ? [].concat(reach) : undefined };
       if (c.hips !== undefined) { pose.hips = true; pose.y = world(0, c.hips, 0).y; } // (sitting: where the hips go)
       if (speed) pose.speed = speed;
+      // a motion-captured action (js/acts.js): { name, at (s into the shot it starts), ... }, or (t, api) => the request
+      if (c.act) pose.act = typeof c.act === 'function' ? c.act(q.t, api) : { ...c.act, t: q.t - (c.act.at || 0) };
       const actor = cast.actor(keyOf(n));
       if (actor && (c.uniform || /^ara:(sgt|cons)/.test(c.id || STORY_CAST[c.who] || ''))) dress(actor);
       if (actor) actor.inScene = true;
