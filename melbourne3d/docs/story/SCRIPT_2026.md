@@ -163,11 +163,12 @@ Little G lifts a floorboard.
 ## 8. Peace Talks (Lygon Street) - about 3 min
 - Davo (riding with you after Nan's; he takes a call, then tells you): Vince said yes. Lygon Street, his table. I don't like it, mate.
 The bag in Callum's car is full of newspaper; the real money stays under Brayden's bed. Only Callum, Davo and Little G know: nobody has told Brayden. Drive to Vince's restaurant with Davo; Little G and Brayden watch the cars.
-While Callum is inside, Snake, on Vince's orders, slips a bomb into the bag so Callum's car blows up on the way home (the player sees his hand and a red light). Brayden, trying to be useful, has already carried "the money" over to Vince's car.
+While Callum is at the table, Snake, on Vince's orders, slips a bomb into the bag on Callum's boot so his car blows up on the way home (close on his hand and the blinking red light; he zips it and walks off). After that, behind Vince's back, Brayden, trying to be useful, lifts that same bag off the boot, carries "the money" over to Vince's car, puts it on the passenger seat and buckles the belt over it.
 - Vince: You know my niece. She'll fix you a drink.
 - Tess (quietly, pouring): He's got six men out the back. I can count.
 - Vince: Ten years. You got old.
 - Callum: You were already old.
+(Snake and the bag.)
 - Vince: The money, and it's finished. My word.
 - Callum: It's in the car.
 - Little G (ear): Bro. BRO. Snake just put something in our bag. It's fucking beeping!
@@ -176,16 +177,19 @@ While Callum is inside, Snake, on Vince's orders, slips a bomb into the bag so C
 - Brayden (ear): In Vince's car. You said it was for Vince!
 - Little G (ear): That's not the money, Brayden! It's newspaper! And a fucking BOMB!
 - Brayden (ear): ...So I shouldn't have put the seatbelt on it?
-Vince sees the bag sitting in his own black car, smiles, and goes out to it. He gets in and unzips it.
-- Vince: Newspaper?
-- Callum: Read the obituaries.
-The car goes up with Vince in it, killed by his own bomb. The restaurant windows go. His last men open fire: a short shoot-out.
+Vince sees the bag sitting in his own black car and smiles. He gets up, walks round, gets in behind the wheel (the door shuts), nods to his men and pulls away. As he goes, his men come out and open fire.
+PLAYABLE: a short shoot-out while Vince's car drives off up Lygon Street and sits held in the queue about 110 m away. "Vince is getting away. Get through his men."
 Tess, who Vince had called in to pour the drinks, takes a handgun out of her apron and fights beside Callum. She only shoots Vince's men, never Vince.
+Held at the lights, one hand on the wheel, Vince unzips the bag.
+- Vince (ear): Newspaper?
+On the pavement, Callum looks up the road, Tess beside him.
+- Callum: Read the obituaries.
+Up Lygon Street the car goes up with Vince in it, killed by his own bomb: fireball, bonnet and doors in the air, a burning wreck and a column of smoke. The bang reaches the restaurant a moment later and its windows rattle. No bystanders near it.
 - Callum: He's your uncle.
 - Tess: He told me he had nothing to do with it. Looked me in the eye at Christmas, ten years running.
 - Callum: I can afford the stool now.
 - Tess: ...I knock off at ten.
-Snake walks out of the smoke and drops the detonator.
+Snake walks back down the road from the smoke, up to them, and drops the detonator.
 - Snake: So. Who do I work for now?
 
 ## The End (the penthouse, night) - about 1 min
@@ -217,7 +221,7 @@ In every cut scene people do something while they talk. Nobody just stands there
 | 5 | Vince leans in to a screen and taps the face. Tess pulls a beer and wipes the bar, Brayden slaps down notes, Marsh folds his paper. Brayden wobbles home and waves. At the yacht Marsh walks down the dock, cuffs you, looks at his shoes |
 | 6 | Phone hidden behind a book or a mop. Guards smoke and shine torches. Snake folds a sheet in the laundry before he turns round. Brayden is still doing up his seatbelt |
 | 7 | Nan ladles lasagne on to plates the whole scene and slaps Brayden's hand off the bread. Little G can't sit still. Davo comes in wringing his cap. You stop eating at "It wasn't Davo". Little G levers up the board |
-| 8 | Tess pours and slides the glass across. Vince folds his napkin. Out of the window behind him, Brayden is seen carrying the bag across the road, giving it a seatbelt. Tess reloads while she talks about Christmas |
+| 8 | Tess pours and slides the glass across. Vince folds his napkin. Snake drops the bomb into the bag and zips it. Behind Vince, Brayden carries the bag from your boot to Vince's car and gives it a seatbelt. Vince gets in and unzips it at the lights. Tess reloads while she talks about Christmas |
 | 9 | Tess shakes a drink, Nan knits or dusts, Brayden opens every cupboard looking for a dishwasher, Snake eats an olive at the door. You pick up the phone and walk to the window |
 
 Wherever it fits they talk while driving, or while a drink is poured:

@@ -622,7 +622,7 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
   function paint() {
     { const q = wp(), e0 = cm.getActiveEntity(); if (q?.custom && !on && Math.hypot(q.x - e0.position.x, q.z - e0.position.z) < 14) mapSystem.waypoint = q.back || null; }
     const w = wp(), e = cm.getActiveEntity(), d = w ? Math.hypot(w.x - e.position.x, w.z - e.position.z) : 0;
-    const show = on || (!!w && d > 45 && !busy() && !step()?.lead && !step()?.roo?.chase && cm.activeMode !== 'helicopter');
+    const show = on || (!!w && d > 45 && !busy() && !step()?.noDrive && !step()?.lead && !step()?.roo?.chase && cm.activeMode !== 'helicopter');
     const s = `${show}|${on}|${film}|${canSkip()}|${fast}|${plainDrive()}`;
     if (s === painted) return;
     painted = s;

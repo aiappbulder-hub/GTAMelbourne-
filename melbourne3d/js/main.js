@@ -50,7 +50,7 @@ function pushOutOfBoxes(p, r, boxes) {
     const dx = p.x - b.x, dz = p.z - b.z;
     const a = dx * fx + dz * fz, s = dx * fz - dz * fx;
     const pa = b.halfL + r - Math.abs(a), ps = b.halfW + r - Math.abs(s);
-    if (pa <= 0 || ps <= 0) continue;
+    if (!(pa > 0 && ps > 0)) continue; // (and a box that isn't a number yet moves nobody)
     // out along the shallower side
     if (ps < pa) { const k = Math.sign(s || 1) * ps; p.x += fz * k; p.z -= fx * k; }
     else { const k = Math.sign(a || 1) * pa; p.x += fx * k; p.z += fz * k; }

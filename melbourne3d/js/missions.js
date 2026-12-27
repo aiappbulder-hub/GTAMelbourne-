@@ -2497,7 +2497,8 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     }
     if (m.replyT > 0) { m.replyT -= dt; if (m.replyT <= 0) nextStep(); return; }
     if (s.choice || s.talk) return;
-    ally.update(dt, s.ally, m.targets);
+    ally.update(dt, s.ally, m.targets, s.keepOut);
+    s.tick?.(dt, m.stepT); // (a step's own goings-on while it is played: Vince driving off, js/story/rat8.js)
     leader.update(dt);
     if (s.ride) return stepRide(m, s, dt);
     if (s.roo?.chase && roo?.active) {
@@ -2570,7 +2571,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
       });
       if (left[0] && mapSystem) mapSystem.waypoint = { x: left[0].x, z: left[0].z, name: 'Target' };
       elObjective.textContent = `${s.text} ${left.length} left.`;
-      done = left.length === 0;
+      done = left.length === 0 || (!!s.enough && m.stepT > s.enough.after && left.length <= s.enough.left); // (or long enough, with most of them down)
       if (done) for (const tm of targetMarkers) tm.visible = false;
     } else if (s.talkTo) {
       const n = counters.talk - m.count0.talk;
@@ -2688,7 +2689,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     get plainDrive() { return isPlainDrive(); },
     get beastBody() { return roo?.active ? roo.kangaroo.group : null; },
     get rooState() { return { hits: rooHits, flat: rooFlat }; },
-    carBoxes() { return [pursuer.box(), leader.box()].filter(Boolean); },
+    carBoxes() { return [pursuer.box(), leader.box(), ...(mission?.def.boxes?.() || [])].filter(Boolean); }, // (and a job's own cars: rat8.js)
     /** For scripted checks: where the job is up to */
     get littleG() { return calls; },
     /** for checks: every step driven to a place, how far from the one before, and why Little G can't ring on it */
