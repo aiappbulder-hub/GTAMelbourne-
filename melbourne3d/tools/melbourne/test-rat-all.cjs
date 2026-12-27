@@ -1,6 +1,7 @@
 // The joins of the new story (?rat): from the end of each part into the first thing you do in the next (the insides are skipped).
 // Serve the repo root: python3 -m http.server 8843. PORT=, OUT=/dir, JOIN=6 (one join: from part 6 into 7; 9 = into the credits
-// and free roam), TIMING=1 (instead: how long each part takes a player, worked out from the data).
+// and free roam), REAL=1 (the call joins: really drive and wait for the phone, not Skip), SKIP=1 (skip the screen links), SHEET=1
+// (screenshots of each moment, OUT/j<join>-<k>-<moment>.jpg), TIMING=1 (instead: how long each part takes a player, worked out from the data).
 const { chromium } = require('playwright');
 const OUT = process.env.OUT || '/tmp', JOIN = +process.env.JOIN || 0;
 const BASE = `http://localhost:${process.env.PORT || 8843}/melbourne3d/index.html?rat&webgl&quality=low&nogovern&nointro&nofilm&nopolice`;
@@ -23,7 +24,8 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
     const at = cm.getActiveEntity().position, car = cm.entities.car.position;
     return { name: M.jobName, step: d.step, text: s?.text, needCar: !!(s?.car || s?.evade), mode: cm.activeMode, blackout: d.blackout, shot: S?.active ? S.shot : null,
       carAway: Math.round(Math.hypot(car.x - at.x, car.z - at.z)), goal: !!d.goal || !!s?.evade, stars: C.wanted?.stars || 0, sky: C.weather?.mode, time: C.timeId?.(),
-      card: document.querySelector('.gm-black.on')?.innerText || '', ring: C.phone?.state === 'ringing' ? C.phone.from : null, progress: M.progress };
+      card: document.querySelector('.gm-black.on')?.innerText || '', wait: C.bridge?.wait || null, link: C.bridge?.phase || null, linkLog: C.bridge?.log || [],
+      nearCar: cm.activeMode === 'car' || (C.gameplay.sportsBoxes?.() || []).some((q) => Math.hypot(q.x - at.x, q.z - at.z) < 30), ring: C.phone?.state === 'ringing' ? C.phone.from : null, progress: M.progress };
   });
   for (let n = 1; n <= 9; n++) {
     if (JOIN && JOIN !== n) continue;
@@ -39,16 +41,43 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
       if (k === 249) throw new Error(`part ${n} never got to its first step: ${JSON.stringify(await state(p))}`);
       await p.waitForTimeout(700);
     }
+    let shot = 0;
+    const snap = async (label) => { if (!process.env.SHEET) return; await p.screenshot({ path: `${OUT}/j${n}-${++shot}-${label}.jpg`, type: 'jpeg', quality: 80, timeout: 120000 }).catch(() => {}); log('  shot', n, label); };
+    const called = [1, 2, 3, 4, 7].includes(n);
     await p.evaluate(() => { __city.wanted?.setStars?.(2); const M = __city.missions; M.debugGotoStep(M.steps.length - 1); });
     // finish the last step, whatever it is
     const t0 = Date.now();
     let seen = '', cards = [], d;
-    while (Date.now() - t0 < 300000) {
+    const seenPhase = new Set();
+    const once = async (k) => { if (!seenPhase.has(k)) { seenPhase.add(k); await snap(k); } };
+    let last = false, flip = 0;
+    while (Date.now() - t0 < (process.env.REAL ? 1500000 : 400000)) {
       d = await state(p);
+      if (d.link) { await once(d.link); if (d.link === 'card') await p.waitForTimeout(200); if (process.env.SKIP && d.link !== 'card') await p.evaluate(() => __city.bridge.skip()); await p.waitForTimeout(300); if (d.link !== null) continue; }
+      if (d.wait) {
+        if (d.wait.phase === 'drive') {
+          await once('free');
+          if (process.env.REAL) {
+            if (d.mode !== 'car') await p.keyboard.press('KeyF');
+            const key = Math.floor(flip++ / 4) % 2 ? 'KeyS' : 'KeyW';
+            await p.keyboard.up(key === 'KeyW' ? 'KeyS' : 'KeyW'); await p.keyboard.down(key);
+            if (flip % 8 === 0) log('  waiting', JSON.stringify(d.wait), d.mode);
+          } else { ok(d.nearCar, `${n}->${n + 1}: a car beside the player`); await p.evaluate(() => __city.bridge.skip()); }
+        } else {
+          if (process.env.REAL) { await p.keyboard.up('KeyW'); await p.keyboard.up('KeyS'); }
+          if (!seenPhase.has(d.wait.phase) && d.wait.phase === 'ring') log('  ringing after', JSON.stringify(d.wait), d.ring);
+          await once(d.wait.phase);
+          if (d.wait.phase === 'ring' && !process.env.REAL) await p.evaluate(() => __city.phone.answer());
+        }
+        await p.waitForTimeout(700);
+        continue;
+      }
       if (d.card && d.card !== cards[cards.length - 1]) { cards.push(d.card); if (/TEN YEARS|2026/.test(d.card)) await p.screenshot({ path: `${OUT}/card${n}-${cards.length}.jpg`, timeout: 90000 }).catch(() => {}); }
       const now = `${d.name} ${d.step} ${d.shot}`;
       if (now !== seen) { seen = now; log(`  join ${n}:`, now, d.text || ''); }
       if (d.progress > i && (n === 9 || (d.name && d.step >= 0 && !d.blackout))) break;
+      // (the last moment before the part is finished)
+      if (!last && d.progress <= i && d.name && !d.blackout && (d.shot !== null || d.step >= 0)) { last = true; await snap('last'); }
       if (d.progress <= i && d.name) await p.evaluate(() => {
         const C = __city, M = C.missions, S = C.shots, s = M.step;
         if (S?.active) return S.skip();
@@ -62,7 +91,21 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
       });
       await p.waitForTimeout(700);
     }
-    if (n < 9) {
+    if (called) {
+      d = await state(p);
+      log(`  join ${n} trip`, JSON.stringify(d));
+      ok(d.linkLog.some((e) => e.call), `${n}->${n + 1}: the call came`);
+      ok(d.progress > i && d.name && d.goal && !d.blackout && !d.card && d.shot === null, `${n}->${n + 1}: a waypoint to drive to, no black card, no film`);
+      await snap('trip');
+      // arrive
+      await p.evaluate(async () => { const C = __city, g = C.missions.debug().goal; if (C.controllerManager.activeMode !== 'car') { const q = C.controllerManager.getActiveEntity().position; await C.gameplay.boardCar('comodo', q.x, q.z, 0); } C.teleportTo(g.x + 4, g.z, 0); });
+      for (let k = 0; k < 60; k++) { d = await state(p); if (d.step > 0 || d.shot !== null) break; await p.waitForTimeout(700); }
+      await p.waitForTimeout(4000);
+      await snap('arrived');
+      d = await state(p);
+      log(`  join ${n} arrived`, JSON.stringify(d));
+      ok(d.name && (d.step > 0 || d.shot !== null || d.card), `${n}->${n + 1}: arriving carries the part on`);
+    } else if (n < 9) {
       await p.waitForTimeout(3000);
       // into the next part: past its opening scenes to the first thing the player does, if it has one
       for (let k = 0; k < 40; k++) {
@@ -79,7 +122,8 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
       ok(d.progress > i && d.name && d.name !== null, `${n}->${n + 1}: the next part started by itself`);
       ok(!d.needCar || d.mode === 'car' || d.carAway < 30, `${n}->${n + 1}: car ${d.mode === 'car' ? 'boarded' : `${d.carAway} m away`}`);
       ok(!d.stars && !d.ring, `${n}->${n + 1}: no wanted level, no phone ringing`);
-      await p.screenshot({ path: `${OUT}/join${n}.jpg`, timeout: 90000 }).catch(() => {});
+      ok(d.linkLog.some((e) => e.link), `${n}->${n + 1}: the link played`);
+      await snap('playing');
     } else {
       await p.waitForTimeout(12000);
       await p.screenshot({ path: `${OUT}/credits.jpg`, timeout: 90000 }).catch(() => {});
