@@ -6203,6 +6203,186 @@
       "file": "dialogue/marsh/marsh_n116.mp3",
       "duration": 3.4,
       "take": "designed"
+    },
+    {
+      "id": "little_g_n021",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "You did a week. On dishes. YOU.",
+      "file": "dialogue/little-g/little_g_n021.mp3",
+      "duration": 2.69,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_n028",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "Left, bro! Left! Your other fucking left!",
+      "file": "dialogue/little-g/little_g_n028.mp3",
+      "duration": 3.11,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_n041",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "Bro, don't talk, just listen. Snake's in there. He's in there for you.",
+      "file": "dialogue/little-g/little_g_n041.mp3",
+      "duration": 3.84,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_n043",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "Tess. From the pub. She heard Vince paying him. She said to say you still owe her a stool.",
+      "file": "dialogue/little-g/little_g_n043.mp3",
+      "duration": 5.28,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_n045",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "...Don't worry about who's driving.",
+      "file": "dialogue/little-g/little_g_n045.mp3",
+      "duration": 2.01,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_n052",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "...Yeah. Look, bro, let's just get to Nan's.",
+      "file": "dialogue/little-g/little_g_n052.mp3",
+      "duration": 2.87,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_n056",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "...It wasn't Davo, bro.",
+      "file": "dialogue/little-g/little_g_n056.mp3",
+      "duration": 1.75,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_n058",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "Yeah, I do fucking mind.",
+      "file": "dialogue/little-g/little_g_n058.mp3",
+      "duration": 1.72,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_n060",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "It was a gift!",
+      "file": "dialogue/little-g/little_g_n060.mp3",
+      "duration": 1.96,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_n062",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "...Berth nine. It's berth nine. Oh, fuck. Oh, fuck me.",
+      "file": "dialogue/little-g/little_g_n062.mp3",
+      "duration": 3.97,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_n064",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "I know. I counted. I counted every fucking day of it.",
+      "file": "dialogue/little-g/little_g_n064.mp3",
+      "duration": 3.55,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_n069",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "...So are we good, or...?",
+      "file": "dialogue/little-g/little_g_n069.mp3",
+      "duration": 1.88,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_n071",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "It's all there. Every dollar. Brayden's been sleeping on top of it for ten years, he's got no idea.",
+      "file": "dialogue/little-g/little_g_n071.mp3",
+      "duration": 5.2,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_n094",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "Hang on. Are you two...? Since fucking WHEN?",
+      "file": "dialogue/little-g/little_g_n094.mp3",
+      "duration": 2.72,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_n101",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "Bro. BRO. Snake just put something in our bag. It's fucking beeping!",
+      "file": "dialogue/little-g/little_g_n101.mp3",
+      "duration": 3.92,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_n103",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "Dropped it off WHERE?",
+      "file": "dialogue/little-g/little_g_n103.mp3",
+      "duration": 1.83,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_n105",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "That's not the money, Brayden! It's newspaper! And a fucking BOMB!",
+      "file": "dialogue/little-g/little_g_n105.mp3",
+      "duration": 4.75,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_n113",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "Not if he gets you tonight, bro. East wall, ten minutes. Bring nothing. What would you fucking bring?",
+      "file": "dialogue/little-g/little_g_n113.mp3",
+      "duration": 5.43,
+      "take": "clone"
     }
   ]
 }
