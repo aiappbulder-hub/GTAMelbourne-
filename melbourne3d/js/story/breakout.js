@@ -7,6 +7,7 @@ import { QUALITY } from '../quality.js';
 import { STORY_CAST } from '../people.js';
 import { createSneak, hitAt } from './sneak.js';
 import { giveProp, act } from './props.js';
+import { onEar } from './rat-kit.js';
 
 const ME = 'cut_You', G = 'cut_Little G', B = 'cut_Brayden', S = 'cut_Snake';
 let world = null; // the things shared by the steps: made with the first one
@@ -126,8 +127,8 @@ function talk(ctx, lines, k, t, who) {
 }
 
 const SCENES = {
-  // ---- the phone call: Callum mops the yard with the phone wedged between ear and shoulder, both hands on the mop, a look round for
-  // the guards now and then; one walks past behind him with a torch, another smokes
+  // ---- the phone call: Callum pushes a mop with one hand and holds the phone to his ear with the other, a look round for
+  // the guards now and then; one walks past behind him with a torch, another stands watch
   phone: {
     start(ctx, q) {
       const W = world;
@@ -142,34 +143,29 @@ const SCENES = {
       if (q.t > 0.1 && !q.hidden) { hideMe(ctx, true); q.hidden = true; }
       // a look over his shoulder every seven seconds, eased there and back
       const c = (q.t + 3) % 7, k = Math.max(0, Math.min(1, c / 0.5, (1.9 - c) / 0.6)), glance = k * k * (3 - 2 * k);
-      // both hands on the pole in short even strokes, the right one at chest height, the left one lower by the hip (his back stays as
-      // he stands: the recorded mop action's lean hunched the free shoulder up to his ear)
-      const sway = Math.sin(q.t * 2.3), upper = by(o, 0.27 + sway * 0.05, 0.0 + sway * 0.02, 1.13), lower = by(o, 0.37 + sway * 0.07, -0.08 + sway * 0.03, 0.92);
-      act(cast, ME, cast.playerModel, { ...o, reach: [upper, { ...lower, left: true }], tilt: { roll: 0.28 - glance * 0.07, yaw: glance * 0.75 * (Math.floor((q.t + 3) / 7) % 2 ? -1 : 1), shrug: 0.26, phone: 'right' } }, 'idle');
+      // the right hand holds the phone at his ear (the pose every scene uses: rat-kit.js onEar), the left pushes the mop to and fro
+      const sway = Math.sin(q.t * 1.9), me = { cast, key: () => ME, person: () => ({ x: o.x, y: o.y, z: o.z, h: o.heading }) };
+      const ear = (q.ear ||= onEar('Callum'))(q.t, me);
+      act(cast, ME, cast.playerModel, { ...o, reach: [ear, { ...by(o, 0.36 + sway * 0.06, -0.17, 1.06), left: true }].filter(Boolean), tilt: { yaw: glance * 0.6 * (Math.floor((q.t + 3) / 7) % 2 ? -1 : 1) } }, 'idle');
       fill(cast, ME, 0.3); fill(cast, 'r6_walker', 0.2); fill(cast, 'r6_smoker', 0.2);
-      // the mop: through both fists, its head on the ground ahead of them
-      cast.setHand(ME, 'left', 'fist'); cast.setHand(ME, 'right', 'fist');
-      const hl = new THREE.Vector3(o.x, o.y + 1, o.z), hr = hl.clone();
-      cast.handPos(ME, true, hl); cast.handPos(ME, false, hr);
-      const top = hl.y > hr.y ? hl : hr, low = top === hl ? hr : hl, dir = top.clone().sub(low);
-      if (dir.lengthSq() < 1e-4) dir.set(-Math.sin(o.heading) * 0.5, 0.8, -Math.cos(o.heading) * 0.5);
+      // the mop: up through the left fist, its head on the ground ahead, sliding with the push
+      cast.setHand(ME, 'left', 'fist'); cast.setHand(ME, 'right', 'phone');
+      const hl = new THREE.Vector3(o.x, o.y + 1, o.z);
+      cast.handPos(ME, true, hl);
+      const e = by(o, 0.86 + sway * 0.2, -0.27, 0.05), end = new THREE.Vector3(e.x, e.y, e.z), dir = hl.clone().sub(end), long = dir.length() + 0.3;
       dir.normalize();
-      // (hands level with each other would lay the pole flat: never more than about 55 degrees off upright)
-      if (dir.y < 0.58) { const flat = Math.hypot(dir.x, dir.z) || 1; dir.set(dir.x / flat * 0.815, 0.58, dir.z / flat * 0.815); }
-      const end = low.clone().addScaledVector(dir, -(low.y - o.y - 0.05) / dir.y), long = top.distanceTo(end) + 0.16;
       W.mop.children[0].scale.y = long / 1.5;
       W.mop.position.copy(end);
       W.mop.children[0].quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
       W.mop.children[1].rotation.y = o.heading;
-      // one guard strolls by behind him, torch swinging; one stands further off having a smoke
+      // one guard strolls by behind him, torch swinging; one stands further off, torch in hand (no hand going up to his face: it read as scratching)
       const walk = Math.min(1, q.t / 22), a = W.at(-16.7, -24), b = W.at(-16.7, -16);
       const g = { x: a.x + (b.x - a.x) * walk, y: a.y, z: a.z + (b.z - a.z) * walk, heading: face(a, b) };
       act(cast, 'r6_walker', 'Police_Male_01', { ...g, speed: walk < 1 ? 0.5 : 0, reach: [by(g, 0.45, 0.2 + Math.sin(q.t * 1.7) * 0.35, 1.1)] }, 'idle');
       giveProp('r6_walker', 'torch');
       const s = { ...W.at(-16.4, -20.9), heading: 1.1 };
-      const puff = Math.max(0, Math.sin(q.t * 1.5));
-      act(cast, 'r6_smoker', 'Police_Male_03', { ...s, reach: [{ ...by(s, 0.22, -0.06, 1.0 + puff * 0.52), left: true }, by(s, 0.4, 0.22, 1.05)] }, 'look');
-      giveProp('r6_smoker', 'torch'); giveProp('r6_smoker', 'cigarette', 'left');
+      act(cast, 'r6_smoker', 'Police_Male_03', { ...s, reach: [by(s, 0.42, 0.24, 1.05 + Math.sin(q.t * 0.6) * 0.03)] }, 'idle');
+      giveProp('r6_smoker', 'torch');
       if (ctx.cutting()) talk(ctx, q.lines, ctx.cutting().k, q.lt, () => 'Little G');
     },
     camera(ctx, q, cut) {

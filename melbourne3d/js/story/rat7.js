@@ -25,9 +25,19 @@ function room(t, api, lid = 0) {
   const b = K.once('lid', () => { board = buildBoard(); board.lid.position.copy(api.world(BOARD.x, 0.01, BOARD.z - 0.35)); return board.lid; });
   b.rotation.x = -lid * 1.25;
   K.once('cash', () => { board.cash.position.copy(api.world(BOARD.x, 0, BOARD.z)); return board.cash; });
-  if (api.person('Nan')) K.hold('Nan', K.thing('ladle', 'ladle'), 'right', 'fist', { lean: 0.5 });
+  serve(api);
 }
-// Nan ladles the whole scene: tray, plate, tray, plate
+// the flip in Nan's right fist, kept level so the lasagne stays on it
+const fist = new THREE.Vector3();
+function serve(api) {
+  const q = api.person('Nan'), o = K.thing('flip', 'flip'), c = window.__city.cast;
+  o.visible = !!q;
+  if (!q) return;
+  K.hold('Nan', null, 'right', 'fist');
+  c.handPos(api.key('Nan'), false, fist);
+  o.position.copy(fist); o.rotation.set(0, q.h, 0);
+}
+// Nan dishes up the whole scene: tray, plate, tray, plate
 const ladling = (t, api) => {
   const k = (Math.sin(t * 2.2) + 1) / 2;
   return at(api, -0.56 + 0.14 * k, 1.02 + Math.sin(Math.PI * k) * 0.14, -0.04 + 0.28 * k);
@@ -123,7 +133,7 @@ const overCup = (t, api) => at(api, CUP[0] - 0.13, 1.08, CUP[1] - 0.04, Math.min
 const teaTime = (t, api) => {
   shut(t, api);
   api.cast.setHand(api.key('Nan'), 'right', null);
-  const k = K.get('ladle'); if (k) k.visible = false;
+  const k = K.get('flip'); if (k) k.visible = false;
   const pot = K.thing('pot', 'teapot'), s = K.once('tea', () => { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 1, 5), lamp(0x8a4a1c)); return m; });
   K.hold('Nan', pot, 'right', 'fist', { lean: 1.1 });
   const from = pot.position, to = api.world(CUP[0], 0.84, CUP[1]);

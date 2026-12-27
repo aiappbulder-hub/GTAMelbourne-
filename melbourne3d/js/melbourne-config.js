@@ -345,9 +345,10 @@ const NYC_LANDMARKS = [
   ['musicbowl', 'Sidney Myer Music Bowl', 'Music Bowl', 'Sidney Myer Music Bowl'],
   ['star', 'Melbourne Star', 'Melbourne Star', 'Melbourne Star'],
   ['policehq', 'Russell Street Police HQ', 'Police HQ', 'Russell Street Police HQ'],
-  ['zoo', 'Melbourne Zoo', 'Zoo', 'Melbourne Zoo']
+  ['zoo', 'Melbourne Zoo', 'Zoo', 'Melbourne Zoo'],
+  ['pentridge', 'Pentridge Prison', 'Pentridge Prison', 'Pentridge Prison']
 ].map(([id, name, short, osm]) => {
-  const s = site(osm, id === 'musicbowl' ? { x: 390, z: 1006 } : id === 'policehq' ? { x: 261.5, z: -743 } : id === 'zoo' ? { x: 0, z: -3522 } : { x: 0, z: 0 }); // (the Bowl's lot is a park, js/music-bowl.js)
+  const s = site(osm, id === 'musicbowl' ? { x: 390, z: 1006 } : id === 'policehq' ? { x: 261.5, z: -743 } : id === 'zoo' ? { x: 0, z: -3522 } : id === 'pentridge' ? { x: -70, z: -4306 } /* (js/pentridge.js) */ : { x: 0, z: 0 }); // (the Bowl's lot is a park, js/music-bowl.js)
   return { id, name, short, x: s.x, z: s.z, district: DISTRICT_NAMES[districtAt(s.x, s.z)] };
 });
 
@@ -355,6 +356,7 @@ const NYC_LANDMARKS = [
 const swan = avenueX('swanston'), eliz = avenueX('elizabeth'), spencer = avenueX('spencer'), spring = avenueX('spring');
 const zOf = (name) => (G.streets.find((s) => s.name === name) || G.little.find((s) => s.name === name) || { at: 0 }).at;
 const TELEPORT_LOCATIONS = {
+  pentridge: { x: -78, z: -4265.5, heading: Math.PI, name: 'Pentridge Prison', sub: 'Poplar Rd · Parkville', foot: { x: -78, z: -4262, heading: Math.PI } },
   airport: { x: -2850, z: -3588.5, heading: Math.PI / 2, name: 'Melbourne Airport', sub: 'Airport Dr · planes, and one you can fly', foot: { x: -3304, z: -3701.5, heading: 2.41 } }, // (js/airport-data.js KERB; foot: beside the light plane, STAND)
   balloon: { x: 925, z: 60, heading: -Math.PI / 2, name: 'Hot Air Balloon', sub: 'Yarra parklands · climb in and float over the city', foot: { x: 924, z: 60, heading: -Math.PI / 2 } }, // (js/balloon-ride.js HOME)
   zoo: { x: 10, z: -3502, heading: -2.703, name: 'Melbourne Zoo', sub: 'Parkville · drive straight in at the gate' }, // (square on to the gate, js/zoo-plan.js GATE)

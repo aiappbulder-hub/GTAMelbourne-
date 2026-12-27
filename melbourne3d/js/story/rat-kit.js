@@ -46,7 +46,14 @@ export const box = (g, w, h, d, m, x = 0, y = 0, z = 0) => { const o = new THREE
 export const cyl = (g, r0, r1, h, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, h, 10), typeof m === 'number' ? mat(m) : m); o.position.set(x, y, z); g.add(o); return o; };
 
 const THINGS = {
-  ladle: (g) => { cyl(g, 0.008, 0.008, 0.26, 0xb9bec6, 0, 0.09, 0); cyl(g, 0.048, 0.03, 0.05, 0xb9bec6, 0, 0.23, 0); cyl(g, 0.04, 0.04, 0.012, 0xc2602a, 0, 0.255, 0); },
+  // an egg flip with a slab of lasagne on it (origin: the hand; the blade lies level ahead along +z and a little below)
+  flip: (g) => {
+    const steel = 0xb9bec6, h = cyl(g, 0.009, 0.011, 0.13, 0x1c1c20, 0, 0.005, 0.0), n = cyl(g, 0.004, 0.004, 0.13, steel, 0, -0.056, 0.112);
+    h.rotation.x = n.rotation.x = Math.PI / 2 + 0.55;
+    box(g, 0.085, 0.003, 0.11, steel, 0, -0.092, 0.222);
+    [[0xe2b562, 0.012], [0xa93a1c, 0.01], [0xe8c274, 0.008], [0x9c3216, 0.011], [0xf0d48a, 0.01]].reduce((y, [c, t], k) => { box(g, 0.092 - (k % 2) * 0.006, t, 0.098 - (k % 2) * 0.006, c, 0, y + t / 2, 0.224); return y + t; }, -0.09);
+    for (const [x, z] of [[-0.02, 0.2], [0.024, 0.236], [-0.012, 0.252]]) box(g, 0.026, 0.004, 0.02, 0x8a3a14, x, -0.038, z); // (the baked bits on top)
+  },
   teapot: (g) => { cyl(g, 0.07, 0.085, 0.12, 0x7a2f2a); cyl(g, 0.045, 0.07, 0.03, 0x7a2f2a, 0, 0.075, 0); box(g, 0.025, 0.025, 0.025, 0x2a1a14, 0, 0.1, 0); cyl(g, 0.012, 0.022, 0.12, 0x7a2f2a, 0.11, 0.02, 0).rotation.z = -0.9; box(g, 0.02, 0.09, 0.02, 0x2a1a14, -0.11, 0, 0); g.userData.mouth = 0.1; },
   fork: (g) => { box(g, 0.012, 0.15, 0.006, 0xc9ccd2, 0, 0.03, 0); box(g, 0.028, 0.04, 0.006, 0xc9ccd2, 0, 0.12, 0); },
   cap: (g) => { cyl(g, 0.085, 0.1, 0.05, 0x33445c, 0, 0.02, 0); box(g, 0.14, 0.012, 0.09, 0x2a3a52, 0, 0, 0.1); },
@@ -58,7 +65,24 @@ const THINGS = {
   napkin: (g) => { box(g, 0.17, 0.01, 0.15, 0xfbfaf6, 0, 0.02, 0); },
   olive: (g) => { box(g, 0.026, 0.032, 0.026, 0x5a6b25, 0, 0.03, 0); box(g, 0.005, 0.09, 0.005, 0xd9b77a, 0, 0.06, 0); },
   shaker: (g) => { cyl(g, 0.048, 0.038, 0.16, mat(0xc3c8d0, { metalness: 0.7, roughness: 0.3 }), 0, 0.02, 0); cyl(g, 0.028, 0.048, 0.06, mat(0xdfe3e8, { metalness: 0.7, roughness: 0.3 }), 0, 0.13, 0); },
-  needle: (g) => { cyl(g, 0.005, 0.005, 0.3, 0xd9b77a, 0, 0.08, 0); box(g, 0.14, 0.09, 0.012, 0xc94f7c, 0.05, -0.03, 0); },
+  // knitting: two wooden needles crossed between the hands, and a striped scarf hanging off them in folds (origin: where the needles
+  // cross; +x towards the right hand, +z away from the knitter)
+  knitting: (g) => {
+    for (const s of [-1, 1]) {
+      const n = new THREE.Group(); cyl(n, 0.0045, 0.0045, 0.3, 0xd9b77a, 0, 0, 0); cyl(n, 0.011, 0.011, 0.012, 0x8a2f4a, 0, -0.15, 0);
+      n.rotation.z = s * 0.95; n.position.set(s * 0.06, -0.005, s * 0.008); g.add(n);
+    }
+    const c = document.createElement('canvas'); c.width = 64; c.height = 128; const x = c.getContext('2d');
+    for (let r = 0; r < 32; r++) for (let k = 0; k < 16; k++) { // rows of little V stitches
+      x.fillStyle = Math.floor(r / 4) % 3 === 2 ? '#efe3d0' : '#c4476f'; x.fillRect(k * 4, r * 4, 4, 4);
+      x.fillStyle = 'rgba(0,0,0,.22)'; x.fillRect(k * 4, r * 4 + 3, 4, 1); x.fillRect(k * 4 + 1 + (r % 2), r * 4, 1, 3);
+    }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    const p = new THREE.PlaneGeometry(0.17, 0.36, 10, 14).translate(0, -0.185, 0), v = p.attributes.position;
+    for (let i = 0; i < v.count; i++) { const d = -v.getY(i) / 0.36; v.setXYZ(i, v.getX(i) * (1 - 0.18 * d), v.getY(i), Math.sin(v.getX(i) * 62) * 0.013 * (0.3 + d) + 0.05 * d * d); }
+    p.computeVertexNormals();
+    g.add(new THREE.Mesh(p, new THREE.MeshStandardNodeMaterial({ map: t, roughness: 1, side: THREE.DoubleSide })));
+  },
   plate: (g) => { cyl(g, 0.13, 0.1, 0.015, 0xf4f2ea); box(g, 0.11, 0.04, 0.09, 0xc9702c, 0, 0.025, 0); box(g, 0.11, 0.01, 0.09, 0xf0c862, 0, 0.05, 0); }
 };
 /** A scene's own loose things and hands: kit.thing(key, kind), kit.hold(name, object, side, pose) every frame, kit.end() */
@@ -76,7 +100,7 @@ export function kit() {
     },
     get: (key) => made.get(key),
     once(key, fn) { let o = made.get(key); if (!o) { o = fn(); made.set(key, o); } if (!o.parent) k.add(o); return o; },
-    hold(n, prop, side = 'right', pose = 'fist', opts = {}) { hands.add(`${who(n)}|${side}`); city().cast.setHand(who(n), side, pose, { prop, ...opts }); prop.visible = true; /* (shots.js empties the hand just before) */ },
+    hold(n, prop, side = 'right', pose = 'fist', opts = {}) { hands.add(`${who(n)}|${side}`); city().cast.setHand(who(n), side, pose, { prop, ...opts }); if (prop) prop.visible = true; /* (shots.js empties the hand just before) */ },
     /** each frame of a shot: the dials away, the faces lit */
     frame(hemi, sun) {
       if (!styled) { styled = true; if (!document.getElementById('rat-kit-css')) { const s = document.createElement('style'); s.id = 'rat-kit-css'; s.textContent = CSS; document.head.append(s); } }
