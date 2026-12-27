@@ -71,7 +71,7 @@ const TABLE = [
   { key: 'plate', kind: 'plate', at: [-0.04, 0.762, 0.93] },
   { key: 'bread', kind: 'bread', at: [0.02, 0.79, 1.16], turn: 30 },
   { key: 'bottle', kind: 'bottle', at: [0.28, 0.89, 1.06] },
-  { key: 'wine', kind: 'wine', at: [-0.3, 0.836, 0.9] } // (by Vince's right hand: he picks it up)
+  { key: 'wine', kind: 'wine', at: [-0.26, 0.836, 0.93] } // (by Vince's right hand: he picks it up)
 ];
 // Snake, having a smoke by the door
 const snake = () => ({ who: 'Snake', at: [-2.5, 0.75], face: 12, hold: 'cigarette', reach: (t, api) => {
@@ -102,10 +102,10 @@ const collar = (t, api) => {
 /** Vince takes his glass off the table (GRAB s into the shot), sips, and puts it back (BACK); the left hand stays on the cloth */
 const GRAB = 0.8, BACK = 4.2;
 const toGlass = (t, api) => {
-  const w = t < BACK ? Math.max(ramp(t, 0.2, GRAB) * (1 - ramp(t, GRAB, GRAB + 0.6)), ramp(t, 3.4, BACK - 0.1)) : 1 - ramp(t, BACK, BACK + 0.7);
+  const w = t < BACK ? Math.max(ramp(t, 0.15, GRAB - 0.15) * (1 - ramp(t, GRAB, GRAB + 0.6)), ramp(t, 3.4, BACK - 0.1)) : 1 - ramp(t, BACK, BACK + 0.7);
   const rest = P(api, 0.27, 0.85, 0.8, true), q = api.person('Vince');
   if (w <= 0 || !q) return [rest];
-  const at = api.world(-0.3, 0.796, 0.9), f = { x: Math.sin(q.h), y: 0, z: Math.cos(q.h) };
+  const at = api.world(-0.26, 0.796, 0.93), f = { x: Math.sin(q.h), y: 0, z: Math.cos(q.h) };
   return [rest, { x: at.x, y: at.y, z: at.z, w, left: false, grip: 'pinch', f, p: { x: Math.cos(q.h), y: 0, z: -Math.sin(q.h) }, along: { x: 0, y: 1, z: 0 } }];
 };
 const sip = (t, api) => {
@@ -172,7 +172,7 @@ function handover() {
     at: { x: p.x, z: p.z }, turn: 153,
     shots: [{ seconds: 4.4, cam: { from: [0.35, 1.55, 2.4], look: [0, 1.15, 0], to: [0.15, 1.5, 2.05] },
       people: [{ ...mark, at: [-0.55, 0], hold: ['envelope', 'right'], act: { name: 'give', at: GO }, reach: (t, api) => meetAt(t, api, -0.02), do: [[2.1, { hold: null }]] },
-        { who: 'You', at: [0.55, 0], face: 'mark', act: (t) => ({ name: 'take', t: t - GO, hold: PASS_AT + 0.5 }), reach: (t, api) => meetAt(t, api, 0.02), do: [[2.1, { hold: ['envelope', 'right'] }]] }] }]
+        { who: 'You', at: [0.55, 0], face: 'mark', act: { name: 'take', at: GO }, reach: (t, api) => { const w = ramp(t, 2.3, 2.9); return [meetAt(t, api, 0.02), w > 0 ? P(api, 0.27, 1.03, -0.16, false, w) : null].filter(Boolean); }, do: [[2.1, { hold: ['envelope', 'right'] }]] }] }]
   };
 }
 

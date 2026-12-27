@@ -57,7 +57,7 @@ def smooth(q):
 def pack(a):
     return base64.b64encode(np.round(np.asarray(a) * 32767).astype('<i2').tobytes()).decode()
 
-def act(q, near, arms, loop=False, **more):
+def act(q, near, arms, loop=False, sip=False, **more):
     q = {b: smooth(v) for b, v in q.items()}
     if loop:  # the last half second runs into the first
         k = FPS // 2; w = np.linspace(0, 1, k); w = (w * w * (3 - 2 * w))[:, None]
@@ -70,7 +70,7 @@ def act(q, near, arms, loop=False, **more):
     n = len(q[NAMES[0]])
     out = dict(n=n, arms=arms, loop=loop, q=pack(np.stack([q[b] for b in NAMES], 1)), **more)
     for S, v in near.items():
-        if v[:n].max() > 0.05 and S[0] in arms: out['near' + S[0]] = [round(float(x), 2) for x in v[:n]]
+        if sip and v[:n].max() > 0.05 and S[0] in arms:  # (only drinking brings a hand to the lips) out['near' + S[0]] = [round(float(x), 2) for x in v[:n]]
     return out
 
 def pour():
@@ -93,10 +93,10 @@ def pour():
 
 def main():
     A = {}
-    A['drink'] = act(*cut('79_38', 0.3, 4.4), 'R')
+    A['drink'] = act(*cut('79_38', 0.3, 4.4), 'R', sip=True)
     # the soda pass, both halves on one clock (they were recorded together): the hands meet `contact` s in
     A['give'] = act(*cut('22_13', 1.7, 4.0, mirror=True), 'R', contact=0.55)  # (from where the can is down at the waist)
-    A['take'] = act(*cut('23_13', 1.7, 6.6), 'R', contact=0.55)
+    A['take'] = act(*cut('23_13', 1.7, 2.8), 'R', contact=0.55)  # (ends once it is in the hand: the recording goes on to drink)
     A['shakeA'] = act(*cut('18_01', 0.0, 2.5), 'R', contact=1.0)
     A['shakeB'] = act(*cut('19_01', 0.0, 2.5), 'R', contact=1.0)
     A['talk1'] = act(*cut('18_08', 3.0, 8.0), 'LR', loop=True)
