@@ -353,7 +353,7 @@ function burning(t) {
 
 // ---- the table --------------------------------------------------------------------------------------------------------
 // (sitting: `at` is the middle of the chair's seat and `hips` how high the hips go; set hips back to undefined to stand up)
-const HIPS = 0.54;
+const HIPS = 0.53;
 const YOU = { at: [0, 0.72], face: 0, anim: 'sit', hips: HIPS };
 const VIN = { at: [0, 2.38], face: 180, anim: 'sit', hips: HIPS };
 const TESS = { at: [-0.85, 1.55], face: 90 };
