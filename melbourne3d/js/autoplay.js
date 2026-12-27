@@ -52,6 +52,16 @@ export function createAutoplay({ cm, missions, gameplay, autoDrive, phone, mapSy
 
   // ---------------------------------------------------------------- walking
   let route = null, routeKey = '', routeAge = 0;
+  // what is solid round (x, z): the story's own clearance test (js/staging.js); indoors, the room's walls and furniture too
+  // (the rooms stand high above the city, and that test only looks near the ground)
+  function ground(x, z, r) {
+    const A = M().staging.around(x, z, r), y = me().y;
+    if (y < 1000) return A;
+    const W = (cm.nearColliders?.(x, z, r) || []).filter((c) => (c.minY ?? -1e9) < y + 1.5 && (c.maxY ?? 1e9) > y + 0.5);
+    const clear = (px, pz, m = 0.45) => !W.some((c) => px > c.minX - m && px < c.maxX + m && pz > c.minZ - m && pz < c.maxZ + m);
+    const line = (ax, az, bx, bz) => { const n = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.3); for (let i = 0; i <= n; i++) if (!clear(ax + ((bx - ax) * i) / n, az + ((bz - az) * i) / n, 0.2)) return false; return true; };
+    return { clear, line, wall: (px, pz, m = 0) => !clear(px, pz, m) };
+  }
   // A* over a grid of the ground round the walker: walls, cars and water are solid (js/staging.js's clearance test)
   // (`wide`: for a car: a coarser grid over a much bigger patch, for the long way round a building)
   function findPath(from, to, margin, wide = false) {
@@ -59,7 +69,7 @@ export function createAutoplay({ cm, missions, gameplay, autoDrive, phone, mapSy
     const goal = d > reach ? { x: from.x + (to.x - from.x) * reach / d, z: from.z + (to.z - from.z) * reach / d } : to;
     const x0 = Math.min(from.x, goal.x) - pad, z0 = Math.min(from.z, goal.z) - pad;
     const W = Math.ceil((Math.abs(goal.x - from.x) + pad * 2) / CELL), H = Math.ceil((Math.abs(goal.z - from.z) + pad * 2) / CELL);
-    const A = M().staging.around((from.x + goal.x) / 2, (from.z + goal.z) / 2, Math.hypot(W, H) * CELL / 2 + 1);
+    const A = ground((from.x + goal.x) / 2, (from.z + goal.z) / 2, Math.hypot(W, H) * CELL / 2 + 1);
     const free = new Int8Array(W * H);
     const cx = (i) => x0 + (i + 0.5) * CELL, cz = (j) => z0 + (j + 0.5) * CELL;
     const open = (i, j) => { const k = j * W + i; if (!free[k]) { const x = cx(i), z = cz(j); free[k] = A.clear(x, z, margin) && !cm.water?.wet(x, z, cm.getGroundHeight(x, z, 'person')) ? 1 : -1; } return free[k] > 0; };
