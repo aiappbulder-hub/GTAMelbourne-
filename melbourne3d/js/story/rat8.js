@@ -370,22 +370,9 @@ function blow() {
   g.position.copy(c);
   V.baseY = V.wreck.position.y;
   V.bits = [[1.6, 0.05, 1.2, 1.5, 10, 1], [0.06, 0.8, 1.1, -5, 6, -1], [0.06, 0.8, 1.1, 5, 7, 0.5], [1.4, 0.05, 0.8, -1, 8, -4]].map(([w, h, d, vx, vy, vz]) => { const o = box(g, w, h, d, mat(0x141210, { roughness: 1 }), 0, 0.9, 0); o.userData.v = new THREE.Vector3(vx, vy, vz); return o; });
-  const basic = (color, opacity, add) => new THREE.MeshBasicNodeMaterial({ color, transparent: true, opacity, depthWrite: false, ...(add ? { blending: THREE.AdditiveBlending } : {}) });
-  V.balls = [0xff5a10, 0xffb020, 0xfff0a0].map((col, i) => { const o = new THREE.Mesh(new THREE.SphereGeometry(1.6 - i * 0.4, 10, 8), basic(col, 0.95, true)); g.add(o); return o; });
-  const puff = new THREE.SphereGeometry(1, 7, 6), flame = new THREE.SphereGeometry(0.25, 6, 5);
-  V.smoke = Array.from({ length: 30 }, (_, i) => { const o = new THREE.Mesh(puff, lamp(i % 3 ? 0x151518 : 0x2a2a2e)); g.add(o); return o; });
-  V.flames = Array.from({ length: 10 }, (_, i) => { const o = new THREE.Mesh(flame, basic(i % 2 ? 0xff5a10 : 0xff9a20, 0.8, true)); g.add(o); return o; });
-  const lump = new THREE.IcosahedronGeometry(1, 1);
-  V.fire = Array.from({ length: 18 }, (_, i) => { const o = new THREE.Mesh(lump, lamp([0xff6a10, 0xffa51e, 0xd93a08, 0x151518][i % 4])); g.add(o); return o; });
-  V.over = false;
+  V.second = false; V.at = null; V.smokeT = V.flameT = 0;
   window.__city.scene.add(g);
-  window.__city.gameplay?.carFire?.cfx?.burst(c.x, c.y + 0.8, c.z, 6);
-}
-const over = new Map();
-function overhead(i) {
-  const c = i % 3 ? 0x151518 : 0x2a2a2e;
-  if (!over.has(c)) over.set(c, new THREE.MeshBasicNodeMaterial({ color: c, depthTest: false, depthWrite: false, transparent: true, opacity: 1 }));
-  return over.get(c);
+  window.__city.gameplay?.carFire?.cfx?.burst(c.x, c.y + 0.8, c.z, 11, [0.1, 0.02, 0.02]); // (the game's own explosion: js/car-fire.js)
 }
 /** The wreck burning: fireball, what was flung off it, the column of smoke that stays (t: s since the bang) */
 function burning(t) {
@@ -394,25 +381,18 @@ function burning(t) {
   V.wreck.position.y = V.baseY + up;
   V.wreck.rotation.z = up * 0.12; V.wreck.rotation.x = -up * 0.08;
   for (const b of V.bits) { const v = b.userData.v, air = (v.y + Math.sqrt(v.y * v.y + 4 * 4.9 * 0.85)) / 9.8, u = Math.min(t, air); b.position.set(v.x * u, Math.max(0.05, 0.9 + v.y * u - 4.9 * u * u), v.z * u); b.rotation.set(u * 4, u * 2, u * 3); }
-  V.balls.forEach((o, i) => { o.visible = t < 0.4; o.scale.setScalar(1 + t * 9 + i * 0.1); o.position.y = 1.5 + t * 2.2; o.material.opacity = Math.max(0, 0.9 * (1 - t / 0.4)); });
-  V.fire.forEach((o, i) => { // lumps of fire and soot thrown out from the car, gone in a second and a half
-    const k = t / (0.9 + (i % 5) * 0.14), a = i * 2.4, r = 1.2 + (i % 3) * 1.3;
-    o.visible = k < 1;
-    if (!o.visible) return;
-    const out2 = Math.sqrt(k);
-    o.position.set(Math.cos(a) * r * out2, 1 + (0.8 + (i % 4) * 1.1) * out2, Math.sin(a) * r * out2);
-    o.rotation.set(a + t * 3, t * 2, a);
-    o.scale.setScalar((1.6 - (i % 3) * 0.3) * Math.sin(Math.PI * Math.min(0.97, 0.2 + k * 0.8)));
-  });
-  V.smoke.forEach((o, i) => {
-    const k = (t * 0.05 + i / V.smoke.length) % 1;
-    o.visible = t > 0.3 + i * 0.06;
-    // (from up the road the top of the column stands over the street trees, which would hide nearly all of it)
-    if (V.over && o.position.y > 9) o.material = overhead(i);
-    o.position.set(Math.sin(i * 2.4) * 0.9 + k * 4, 1 + k * 46, Math.cos(i * 1.7) * 0.9);
-    o.scale.setScalar((2 + k * 8) * (k > 0.85 ? (1 - k) / 0.15 : 1)); // (thinning away at the top)
-  });
-  V.flames.forEach((o, i) => { const k = (t * 0.9 + i * 0.37) % 1; o.position.set(Math.sin(i * 2.1) * 0.6, 0.8 + k * 0.9, Math.cos(i * 3.7) * 1.4); o.scale.setScalar((1 - k) * (1.6 + 0.5 * Math.sin(t * (7 + i) + i))); });
+  const cfx = window.__city.gameplay?.carFire?.cfx, c = V.car.position;
+  if (!cfx) return;
+  const from = V.at ?? 0, dt = t < from ? 0 : Math.min(0.1, t - from), rnd = (a, b) => a + Math.random() * (b - a);
+  // cut to later: the column is already standing
+  if (t > 1 && Math.abs(t - from) > 1) for (let i = 0; i < 26; i++) cfx.puff(c.x + rnd(-1, 1) + i * 0.12, c.y + 2 + i * 0.75, c.z + rnd(-1, 1), 2 + i * 0.14, 0.95, 4.5 - i * 0.07, 0, [0, 1.6, 0]);
+  V.at = t;
+  // the petrol goes a moment after the bomb
+  if (t > 0.35 && !V.second) { V.second = true; if (t < 1) cfx.burst(c.x + 0.6, c.y + 1.2, c.z + 1.2, 8); }
+  V.smokeT -= dt; V.flameT -= dt;
+  if (V.smokeT <= 0) { V.smokeT = cfx.fx.low ? 0.14 : 0.08; cfx.puff(c.x, c.y + 1.4, c.z, rnd(2, 3), 0.95, 4.2, Math.random() < 0.3 ? 0.4 : 0, [rnd(-0.3, 0.3), rnd(2.5, 4), rnd(-0.3, 0.3)]); }
+  if (V.flameT <= 0) { V.flameT = 0.13; cfx.flame(c.x + rnd(-0.6, 0.6), c.y + 1 + rnd(0, 0.6), c.z + rnd(-1.4, 1.4), rnd(2.6, 3.8)); }
+  cfx.setFire(c.x, c.y, c.z);
 }
 
 // ---- the table --------------------------------------------------------------------------------------------------------
@@ -599,7 +579,7 @@ function newsInCar(on) {
 }
 const INSIDE = { free: true, from: [0, 1.4, 0], look: [0, 1, 0], fov: 46 };
 const NEAR = { free: true, from: [0, 1, 0], look: [1, 1, 0], fov: 34 };
-const WIDE = { free: true, from: [-5.5, 2.3, 7.6], look: [50, 3, 7], fov: 36 };
+const WIDE = { free: true, from: [-5.5, 2.3, 7.6], look: [50, 3, 7], fov: 21 };
 let nearWas = null;
 const lens = (near) => { const c = window.__city.cameraSystem.camera; if (near) { nearWas ??= c.near; c.near = near; } else if (nearWas !== null) { c.near = nearWas; nearWas = null; } c.updateProjectionMatrix(); };
 const BOOM = {
@@ -637,12 +617,12 @@ const BOOM = {
     { seconds: 4.5, cam: WIDE, people: [{ who: 'You', at: [0.1, 6.0], face: 90 }, { who: 'Tess', at: [-0.3, 5.3], face: 90 }],
       enter: (api) => {
         const c = loc(api, V.car.position);
-        V.wide = { from: [-5.5, 2.3, 7.6], look: [c[0], c[1] + 11, c[2]] }; // (out in the road: the street trees are in the way from the footpath)
+        V.wide = { from: [-5.5, 2.3, 7.6], look: [c[0], c[1] + 4, c[2]] }; // (out in the road: the street trees are in the way from the footpath)
         Object.assign(WIDE, V.wide);
         V.heard = false;
       },
       update: (t, api) => {
-        set(t, api); clearStreet(); V.over = true; burning(3.2 + t);
+        set(t, api); clearStreet(); burning(3.2 + t);
         const k = t - 0.3;
         if (k > 0 && !V.heard) { V.heard = true; boom(); window.__city.cameraSystem?.shake?.(0.7); }
         rattle(k);
@@ -667,7 +647,7 @@ function haze(t, api) {
   }
 }
 // up the road it is still burning
-const wreck = (t, api) => { set(t, api); if (!V.fx) { driveTo(60); blow(); } V.car.visible = false; V.wreck.visible = true; V.over = true; burning(8 + api.time()); };
+const wreck = (t, api) => { set(t, api); if (!V.fx) { driveTo(60); blow(); } V.car.visible = false; V.wreck.visible = true; burning(8 + api.time()); };
 const reload = (t, api) => {
   const k = (t % 2) / 2;
   K.hold('Tess', K.thing('gun', 'pistol'), 'right', 'fist');
