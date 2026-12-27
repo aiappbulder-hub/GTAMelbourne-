@@ -1863,11 +1863,11 @@ export function createCast({ scene, controllerManager, night = null }) {
     if (!side) return;
     if (had && had.userData.side === side) { had.visible = true; return; }
     had?.removeFromParent();
-    let mesh = null;
-    a.root.traverse((o) => { if (o.isSkinnedMesh && !mesh && o.skeleton.bones.some((b) => /^(Head|Bip01_Head)$/.test(b.name))) mesh = o; });
-    if (!mesh) return;
-    const i = mesh.skeleton.bones.findIndex((b) => /^(Head|Bip01_Head)$/.test(b.name)), inv = mesh.skeleton.boneInverses[i];
-    const at = new THREE.Vector3().setFromMatrixPosition(inv.clone().invert()), s = side === 'left' ? 1 : -1;
+    // (measured on the untouched template: the skin's own bone matrices are in another space on the Rocketbox people)
+    const tpl = templates.get(a.id), ref = tpl?.getObjectByName('Head') || tpl?.getObjectByName('Bip01_Head'), head = ref && a.root.getObjectByName(ref.name);
+    if (!head) return;
+    tpl.updateMatrixWorld(true);
+    const rest = tpl.matrixWorld.clone().invert().multiply(ref.matrixWorld), at = new THREE.Vector3().setFromMatrixPosition(rest), s = side === 'left' ? 1 : -1;
     if (!phoneMesh) {
       phoneMesh = new THREE.Group();
       phoneMesh.add(new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.15, 0.012), new THREE.MeshStandardNodeMaterial({ color: 0x0c0d10, roughness: 0.4 })));
@@ -1877,12 +1877,12 @@ export function createCast({ scene, controllerManager, night = null }) {
     }
     // where it sits on the person as modelled (facing +z, their right is -x), then carried into the head bone's own frame: the
     // top at the ear, the lower end forward by the mouth
-    const rest = new THREE.Matrix4().compose(new THREE.Vector3(at.x + s * 0.095, at.y + 0.035, at.z + 0.04),
-      new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.8, s * Math.PI / 2, 0, 'YXZ')), new THREE.Vector3(1.1, 1.1, 1.1));
+    const put = new THREE.Matrix4().compose(new THREE.Vector3(at.x + s * 0.1, at.y + 0.035, at.z + 0.08),
+      new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.7, s * 0.85, 0, 'YXZ')), new THREE.Vector3(1.15, 1.15, 1.15));
     const phone = phoneMesh.clone();
     phone.userData.side = side;
-    new THREE.Matrix4().copy(inv).multiply(rest).decompose(phone.position, phone.quaternion, phone.scale);
-    mesh.skeleton.bones[i].add(phone);
+    rest.invert().multiply(put).decompose(phone.position, phone.quaternion, phone.scale);
+    head.add(phone);
     a.ear = phone;
   }
   /** Someone in a car seat sits back in it: the captured sitting clips rock up to 28 cm forward over the knees. The torso is brought

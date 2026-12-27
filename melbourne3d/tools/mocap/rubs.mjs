@@ -12,7 +12,7 @@ const json = (f) => JSON.parse(readFileSync(new URL(f, A)));
 
 function glb(file) {
   const b = readFileSync(new URL(file, A)), n = b.readUInt32LE(12), j = JSON.parse(b.subarray(20, 20 + n)), bin = b.subarray(28 + n);
-  const nodes = j.nodes.map((d) => { const o = new THREE.Object3D(); o.name = THREE.PropertyBinding.sanitizeNodeName(d.name || ''); if (d.translation) o.position.fromArray(d.translation); if (d.rotation) o.quaternion.fromArray(d.rotation); if (d.scale) o.scale.fromArray(d.scale); if (d.matrix) o.applyMatrix4(new THREE.Matrix4().fromArray(d.matrix)); return o; });
+  const nodes = j.nodes.map((d) => { const o = new THREE.Bone(); o.name = THREE.PropertyBinding.sanitizeNodeName(d.name || ''); if (d.translation) o.position.fromArray(d.translation); if (d.rotation) o.quaternion.fromArray(d.rotation); if (d.scale) o.scale.fromArray(d.scale); if (d.matrix) o.applyMatrix4(new THREE.Matrix4().fromArray(d.matrix)); return o; });
   j.nodes.forEach((d, i) => (d.children || []).forEach((c) => nodes[i].add(nodes[c])));
   const scene = new THREE.Object3D();
   for (const i of j.scenes[0].nodes) scene.add(nodes[i]);
@@ -22,11 +22,6 @@ function glb(file) {
     for (let k = 0; k < a.count; k++) for (let c = 0; c < size; c++) { const p = o + k * stride; out[k * size + c] = a.componentType === 5126 ? bin.readFloatLE(p + c * 4) : a.componentType === 5122 ? Math.max(bin.readInt16LE(p + c * 2) / 32767, -1) : Math.max(bin.readInt8(p + c) / 127, -1); }
     return out; };
   const clips = (j.animations || []).map((an) => new THREE.AnimationClip(an.name, -1, an.channels.filter((c) => c.target.path !== 'weights').map((c) => { const s = an.samplers[c.sampler], name = `${nodes[c.target.node].name}.${c.target.path === 'rotation' ? 'quaternion' : c.target.path === 'translation' ? 'position' : 'scale'}`; return new (c.target.path === 'rotation' ? THREE.QuaternionKeyframeTrack : THREE.VectorKeyframeTrack)(name, read(s.input), read(s.output)); })));
-  // (the rest pose stands in for the bind pose)
-  const bones = nodes.filter((o) => o.name), skin = new THREE.Object3D();
-  skin.isSkinnedMesh = true;
-  skin.skeleton = { bones, boneInverses: bones.map((o) => o.matrixWorld.clone().invert()) };
-  scene.add(skin);
   return { scene, clips };
 }
 const parse = (f) => json(f).clips.map((c) => { const a = THREE.AnimationClip.parse(c); a.tracks = a.tracks.filter((t) => !t.name.startsWith('MotionExtractionHelper')); return a; });

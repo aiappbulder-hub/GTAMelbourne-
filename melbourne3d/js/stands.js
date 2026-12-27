@@ -37,14 +37,11 @@ export function standClips(data, template, base) {
   if (!data || !base.idle) return null;
   const root = template.clone(true);
   root.updateMatrixWorld(true);
+  // the bind pose is the template's own untouched nodes, seen from the person (the skin's bone matrices are no use here: the
+  // Rocketbox skins are bound Z-up in centimetres, and laid on by those the guards doubled over)
   const bind = new Map();
-  template.traverse((o) => {
-    if (o.isSkinnedMesh) o.skeleton.bones.forEach((b, i) => {
-      if (bind.has(b.name)) return;
-      const p = new THREE.Vector3(), q = new THREE.Quaternion();
-      new THREE.Matrix4().copy(o.skeleton.boneInverses[i]).invert().decompose(p, q, new THREE.Vector3());
-      bind.set(b.name, { p: p.applyQuaternion(template.quaternion), q: q.premultiply(template.quaternion) });
-    });
+  root.traverse((o) => {
+    if (o.isBone && !bind.has(o.name)) bind.set(o.name, { p: o.getWorldPosition(new THREE.Vector3()), q: o.getWorldQuaternion(new THREE.Quaternion()) });
   });
   // the standing pose everything sits on: the old idle's first frame
   const still = new Map();
