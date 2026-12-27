@@ -45,7 +45,7 @@ export const lamp = (color) => { const k = `g${color}`; if (!mats.has(k)) mats.s
 export const box = (g, w, h, d, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), typeof m === 'number' ? mat(m) : m); o.position.set(x, y, z); g.add(o); return o; };
 export const cyl = (g, r0, r1, h, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, h, 10), typeof m === 'number' ? mat(m) : m); o.position.set(x, y, z); g.add(o); return o; };
 
-const THINGS = {
+export const THINGS = {
   // an egg flip with a slab of lasagne on it (origin: the hand; the blade lies level ahead along +z and a little below)
   flip: (g) => {
     const steel = 0xb9bec6, h = cyl(g, 0.009, 0.011, 0.13, 0x1c1c20, 0, 0.005, 0.0), n = cyl(g, 0.004, 0.004, 0.13, steel, 0, -0.056, 0.112);
@@ -54,7 +54,7 @@ const THINGS = {
     [[0xe2b562, 0.012], [0xa93a1c, 0.01], [0xe8c274, 0.008], [0x9c3216, 0.011], [0xf0d48a, 0.01]].reduce((y, [c, t], k) => { box(g, 0.092 - (k % 2) * 0.006, t, 0.098 - (k % 2) * 0.006, c, 0, y + t / 2, 0.224); return y + t; }, -0.09);
     for (const [x, z] of [[-0.02, 0.2], [0.024, 0.236], [-0.012, 0.252]]) box(g, 0.026, 0.004, 0.02, 0x8a3a14, x, -0.038, z); // (the baked bits on top)
   },
-  teapot: (g) => { cyl(g, 0.07, 0.085, 0.12, 0x7a2f2a); cyl(g, 0.045, 0.07, 0.03, 0x7a2f2a, 0, 0.075, 0); box(g, 0.025, 0.025, 0.025, 0x2a1a14, 0, 0.1, 0); cyl(g, 0.012, 0.022, 0.12, 0x7a2f2a, 0.11, 0.02, 0).rotation.z = -0.9; box(g, 0.02, 0.09, 0.02, 0x2a1a14, -0.11, 0, 0); g.userData.mouth = 0.1; },
+  teapot: (g) => { cyl(g, 0.07, 0.085, 0.12, 0x7a2f2a); cyl(g, 0.045, 0.07, 0.03, 0x7a2f2a, 0, 0.075, 0); box(g, 0.025, 0.025, 0.025, 0x2a1a14, 0, 0.1, 0); cyl(g, 0.012, 0.022, 0.12, 0x7a2f2a, 0, 0.02, 0.11).rotation.x = 0.9; box(g, 0.018, 0.076, 0.018, 0x2a1a14, 0, 0, -0.137); for (const y of [-0.033, 0.033]) box(g, 0.012, 0.012, 0.06, 0x2a1a14, 0, y, -0.105); g.userData.mouth = 0.1; },
   fork: (g) => { box(g, 0.012, 0.15, 0.006, 0xc9ccd2, 0, 0.03, 0); box(g, 0.028, 0.04, 0.006, 0xc9ccd2, 0, 0.12, 0); },
   cap: (g) => { cyl(g, 0.085, 0.1, 0.05, 0x33445c, 0, 0.02, 0); box(g, 0.14, 0.012, 0.09, 0x2a3a52, 0, 0, 0.1); },
   bag: (g) => { box(g, 0.42, 0.2, 0.22, 0x23262b, 0, -0.14, 0); box(g, 0.16, 0.02, 0.03, 0x101114); for (const x of [-0.07, 0.07]) box(g, 0.02, 0.05, 0.02, 0x101114, x, -0.02, 0); box(g, 0.43, 0.015, 0.02, 0x8c8f96, 0, -0.038, 0); },
