@@ -11,7 +11,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   const errs = [];
   const ok = (c, w) => { log(c ? 'PASS' : 'FAIL', w); if (!c) process.exitCode = 1; };
   async function open() {
-    const ctx = await b.newContext({ viewport: { width: 640, height: 360 } });
+    const ctx = await b.newContext({ viewport: { width: +process.env.W || 800, height: +process.env.H || 450 } });
     await ctx.addInitScript(() => Object.defineProperty(window, 'speechSynthesis', { value: undefined }));
     const p = await ctx.newPage();
     p.on('pageerror', (e) => { errs.push(e.message.slice(0, 200)); log('PAGEERROR', e.message.slice(0, 200)); });
