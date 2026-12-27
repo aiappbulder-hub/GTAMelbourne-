@@ -61,7 +61,9 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
       for (let k = 0; k < 40; k++) {
         d = await state(p);
         if (d.shot === null && !d.blackout && d.step >= 0) break;
+        if (n === 8 && d.shot >= 0) break; // (part 9 is all film: skipping it would end it)
         if (d.shot !== null && d.shot >= 0) await p.evaluate(() => __city.shots.skip());
+        else if (d.step < 0 && !d.blackout) { await p.keyboard.press('Escape'); await p.evaluate(() => __city.missions.skipCut()); }
         await p.waitForTimeout(700);
       }
       await p.waitForTimeout(2500);
