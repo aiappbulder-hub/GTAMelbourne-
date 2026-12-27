@@ -8,7 +8,7 @@
 //   seconds: at least this long (it also waits for its lines),
 //   cam: { from: [x, y, z], look: [x, y, z], to?: [..], lookTo?: [..], fov?, close? }   (moves from -> to over the shot; close:
 //          head and shoulders on whoever speaks while they do)
-//   people: [{ who: 'Davo' | 'You', id?: model, as?: key (a second unnamed one), at: [x, z], y?, path: [[x, z], ...], speed: m/s,
+//   people: [{ who: 'Davo' | 'You', lean?: rad, id?: model, as?: key (a second unnamed one), at: [x, z], y?, path: [[x, z], ...], speed: m/s,
 //              wait: s before setting off, face: deg | 'Name' | 'cam' | [x, z], anim, hold: 'cup' | ['cup', 'left'],
 //              do: [[t, patch]] (change any of these t seconds in) }]     (someone listed with no `at` carries on from the shot before)
 //   props: [{ key, kind (js/story/props.js), at: [x, y, z], turn: deg }]
@@ -225,6 +225,7 @@ export function createShots({ scene, cast, cameraSystem, controllerManager, voic
       if (speed) pose.speed = speed;
       const actor = cast.actor(keyOf(n));
       if (actor && (c.uniform || /^ara:(sgt|cons)/.test(c.id || STORY_CAST[c.who] || ''))) dress(actor);
+      if (actor) actor.inScene = true;
       if (actor?.root) { fill(actor.root, true, c.glow); filled.add(actor.root); }
       if (n === 'You') { playerIn = true; cast.setPlayerPose({ ...pose, anim, speed: speed || undefined }); } else cast.setActor(keyOf(n), c.id || STORY_CAST[c.who], pose, anim);
       const hands = { right: null, left: null };
@@ -297,6 +298,19 @@ export function createShots({ scene, cast, cameraSystem, controllerManager, voic
     cam.updateMatrixWorld();
     // heads bowed (`bow`: rad, in a person): after the clips have posed them
     for (const { n, q } of run.people) {
+      // and leaning out sideways (`lean`: rad, to their left when positive): Davo peering round a corner
+      q.leanK = (q.leanK || 0) + ((q.cfg.lean || 0) - (q.leanK || 0)) * 0.05;
+      if (Math.abs(q.leanK) > 0.01) {
+        const root = cast.actor(keyOf(n))?.root;
+        for (const [name, share] of [['Spine', 0.4], ['Spine1', 0.35], ['Spine2', 0.25], ['Head', -0.4]]) {
+          const bone = root?.getObjectByName(name);
+          if (!bone) continue;
+          bone.parent.updateWorldMatrix(true, false);
+          const pq = bone.parent.getWorldQuaternion(new THREE.Quaternion());
+          const turn = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(Math.sin(q.h), 0, Math.cos(q.h)), -q.leanK * share);
+          bone.quaternion.premultiply(pq.clone().invert().multiply(turn).multiply(pq));
+        }
+      }
       q.bowK = (q.bowK || 0) + ((q.cfg.bow || 0) - (q.bowK || 0)) * 0.06;
       if (q.bowK < 0.02) continue;
       const root = cast.actor(keyOf(n))?.root;
