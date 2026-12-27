@@ -187,7 +187,7 @@ function openBoot() {
   box(lid, 1.42, 0.05, 0.64, 0x6a1c16, 0, 0, -0.32);
   box(lid, 1.3, 0.012, 0.54, 0x1b1d21, 0, -0.032, -0.32);
   V.mine.add(V.boot);
-  BOOT[1] = V.mine.position.y + h + 0.15 - flatY(spot().x, spot().z); // (the bag sits down in it)
+  BOOT[1] = V.mine.position.y + h + 0.25 - flatY(spot().x, spot().z); // (the bag sits down in it)
 }
 /** The door on side -1 (the driver's) or 1, k of the way open */
 function door(side, k) {
@@ -378,6 +378,12 @@ function blow() {
   window.__city.scene.add(g);
   window.__city.gameplay?.carFire?.cfx?.burst(c.x, c.y + 0.8, c.z, 6);
 }
+const over = new Map();
+function overhead(i) {
+  const c = i % 3 ? 0x151518 : 0x2a2a2e;
+  if (!over.has(c)) over.set(c, new THREE.MeshBasicNodeMaterial({ color: c, depthTest: false, depthWrite: false, transparent: true, opacity: 0.82 }));
+  return over.get(c);
+}
 /** The wreck burning: fireball, what was flung off it, the column of smoke that stays (t: s since the bang) */
 function burning(t) {
   if (!V.fx) return;
@@ -389,8 +395,10 @@ function burning(t) {
   V.smoke.forEach((o, i) => {
     const k = (t * 0.05 + i / V.smoke.length) % 1;
     o.visible = t > 0.3 + i * 0.06;
-    o.position.set(Math.sin(i * 2.4) * 0.9 + k * 4, 1 + k * 40, Math.cos(i * 1.7) * 0.9);
-    o.scale.setScalar((1.4 + k * 6.5) * (k > 0.85 ? (1 - k) / 0.15 : 1)); // (thinning away at the top)
+    // (from up the road the top of the column stands over the street trees, which would hide nearly all of it)
+    if (o.position.y > 9) o.material = overhead(i);
+    o.position.set(Math.sin(i * 2.4) * 0.9 + k * 4, 1 + k * 46, Math.cos(i * 1.7) * 0.9);
+    o.scale.setScalar((2 + k * 8) * (k > 0.85 ? (1 - k) / 0.15 : 1)); // (thinning away at the top)
   });
   V.flames.forEach((o, i) => { const k = (t * 0.9 + i * 0.37) % 1; o.position.set(Math.sin(i * 2.1) * 0.6, 0.8 + k * 0.9, Math.cos(i * 3.7) * 1.4); o.scale.setScalar((1 - k) * (1.6 + 0.5 * Math.sin(t * (7 + i) + i))); });
 }
