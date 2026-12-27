@@ -96,6 +96,11 @@ bones = [T.name[i] for i in T.order if T.name[i] in INV]
 tlocal = {b: np.array(T.N[T.id[b]].get('rotation', [0, 0, 0, 1.0]), float) for b in bones}
 CHILD = {'Arm': 'ForeArm', 'ForeArm': 'Hand', 'UpLeg': 'Leg', 'Leg': 'Foot', 'Foot': 'ToeBase'}
 
+def game_turn(path, F):
+    """the turn js/story/shots.js gives the body over a turn clip (rad): a smoothstep to 90 or 180 degrees"""
+    k = np.linspace(0, 1, F)
+    return (np.pi if '180' in path else np.pi / 2) * (1 if 'left' in path else -1) * k * k * (3 - 2 * k)
+
 def build(path):
     S = GLB(path)
     anim = S.clip()
@@ -152,6 +157,28 @@ def build(path):
     if turn:  # the hips' heading through the clip
         fwd = qv(qm(Q['pelvis'], qc(np.tile(bq['pelvis'], (F, 1)))), np.tile([0, 0, 1.0], (F, 1)))
         yaw = np.unwrap(np.arctan2(fwd[:, 0], fwd[:, 2])); yaw -= yaw[0]
+    goals = {s: (P[f'foot_{s}'] - bp[f'foot_{s}']) * scale + TP[side + 'Foot'] for side, s in (('Left', 'l'), ('Right', 'r'))}
+    if turn:
+        # the game turns the body a set 90 or 180 degrees, eased over the clip: take exactly that back off, and hold each standing
+        # foot where it stands in the world meanwhile
+        yaw = game_turn(path, F)
+        for s, g in goals.items():
+            low = g[:, 1] < g[:, 1].min() + 0.03
+            slow = np.r_[True, np.linalg.norm(np.diff(g[:, [0, 2]], axis=0), axis=1) * 30 < 0.3]
+            planted = low & slow
+            fixed, w = g.copy(), np.zeros(F)
+            i = 0
+            while i < F:
+                if not planted[i]: i += 1; continue
+                k = i
+                while k < F and planted[k]: k += 1
+                fixed[i:k] = g[i:k].mean(0); w[i:k] = 1; i = k
+            for _ in range(2): w[1:-1] = np.maximum(w[1:-1] * (w[1:-1] == 1), (w[:-2] + w[1:-1] * 2 + w[2:]) / 4)
+            for i in range(1, F):  # (in the blend at a stretch's end, lean to the nearest held spot)
+                if not planted[i] and planted[i-1]: fixed[i] = fixed[i-1]
+            for i in range(F - 2, -1, -1):
+                if not planted[i] and planted[i+1]: fixed[i] = fixed[i+1]
+            goals[s] = g + (fixed - g) * w[:, None]
     U = np.stack([np.zeros(F), np.sin(-yaw / 2), np.zeros(F), np.cos(-yaw / 2)], -1)
     W = {}; L = {}; pos = {}
     hips = TP['Hips'] + (P['pelvis'] - bp['pelvis']) * scale
@@ -194,7 +221,7 @@ def build(path):
 
     # the legs solved for the source's ankles
     for side, s in (('Left', 'l'), ('Right', 'r')):
-        ik(side + 'UpLeg', side + 'Leg', side + 'Foot', qv(U, TP[side + 'Foot'] + (P[f'foot_{s}'] - bp[f'foot_{s}']) * scale))
+        ik(side + 'UpLeg', side + 'Leg', side + 'Foot', qv(U, goals[s]))
         pos[side + 'ToeBase'] = pos[side + 'Foot'] + qv(W[side + 'Foot'], np.tile(T.N[T.id[side + 'ToeBase']]['translation'], (F, 1)))
 
     # hands kept out of the thighs and the body (Ara is thicker there than the source's mannequin): the wrist is moved, the elbow follows
@@ -266,6 +293,15 @@ if __name__ == '__main__':
             if np.all(np.abs(q @ tlocal[b]) > np.cos(np.radians(0.4))): continue  # never leaves the rest pose
             add(T.id[b], 'rotation', q, 'VEC4', 5122)
         add(T.id['Hips'], 'translation', hips, 'VEC3', 5126)
+        if 'turn' in name:  # the planted feet's slide with the game turning the body
+            yw = game_turn(name, len(times))
+            R = np.stack([np.zeros_like(yw), np.sin(yw / 2), np.zeros_like(yw), np.cos(yw / 2)], -1)
+            sl = []
+            for sd in ('Left', 'Right'):
+                p = qv(R, pos[sd + 'ToeBase']); low = p[:, 1] < p[:, 1].min() + 0.02
+                v = np.linalg.norm(np.diff(p[:, [0, 2]], axis=0), axis=1) / np.diff(times)
+                sl += list(v[low[1:] & low[:-1]])
+            print(f'  {name}: planted toes slide {np.mean(sl):.3f} m/s (median {np.median(sl):.3f})')
         anims.append({'name': name, 'channels': chans, 'samplers': samps})
         # what the game needs to know of it
         fy = pos['LeftFoot']
