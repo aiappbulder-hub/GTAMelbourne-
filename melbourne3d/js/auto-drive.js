@@ -105,7 +105,7 @@ export function createAutoDrive({ cm, cameraSystem, mapSystem, trafficSystem, ga
       gps = mapSystem.gps || (mapSystem.gps = createGps());
       // streets of the map that are only paving in the game (footpaths, plazas): kept out of the way there
       for (const l of gps.links) {
-        if (l.fwy) continue;
+        if (l.fwy || l.track) continue; // (a track is meant to be off the streets: js/gps.js)
         let n = 0, on = 0;
         for (let k = 0; k + 1 < l.xs.length; k++) {
           const len = l.cum[k + 1] - l.cum[k], m = Math.max(1, Math.ceil(len / 9));

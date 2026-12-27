@@ -58,9 +58,45 @@ let freewayWays = null;
 export function setFreeways(ways) { freewayWays = ways; }
 const FAST = 0.62; // what a metre of freeway counts as, next to one of street
 
+// Ways a car can take that are no street: the prison's gravel drive and the promenade past the casino, where the story sends you.
+// [x, z, ...] along open ground; an end within 30 m of a street is joined to it there. They cost far more than a street, so a route
+// only takes one to get to or from somewhere on it.
+const TRACK = 6;
+const TRACKS = [
+  [-25.5, -4296, -25.5, -4265.5, -131, -4265.5],
+  [-1141, 543, -1120, 545, -1072, 545, -1054, 537, -1024, 533, -994, 525, -979, 523, -952, 515, -916, 511, -904, 503, -832, 488, -818, 479, -802, 474, -770, 463, -690, 463, -664, 474]
+];
+export function withTracks(RG) {
+  const nodes = RG.nodes.slice(), links = RG.links.slice(), add = (x, z) => { nodes.push(x, z); return nodes.length / 2 - 1; };
+  const join = (x, z) => { // the street at (x, z), cut in two there
+    let best = null;
+    links.forEach((l, i) => {
+      if (l.track) return;
+      const [a, b, , , , , inner] = l, p = [nodes[2 * a], nodes[2 * a + 1], ...inner, nodes[2 * b], nodes[2 * b + 1]];
+      for (let k = 0; k + 3 < p.length; k += 2) {
+        const dx = p[k + 2] - p[k], dz = p[k + 3] - p[k + 1], t = Math.max(0, Math.min(1, ((x - p[k]) * dx + (z - p[k + 1]) * dz) / (dx * dx + dz * dz || 1)));
+        const X = p[k] + dx * t, Z = p[k + 1] + dz * t, d = Math.hypot(X - x, Z - z);
+        if (d < (best?.d ?? 30)) best = { d, i, k, X, Z };
+      }
+    });
+    if (!best) return add(x, z);
+    const [a, b, c, w, lanes, dir, inner] = links[best.i];
+    for (const e of [a, b]) if (Math.hypot(nodes[2 * e] - best.X, nodes[2 * e + 1] - best.Z) < 3) return e;
+    const n = add(best.X, best.Z);
+    links[best.i] = [a, n, c, w, lanes, dir, inner.slice(0, best.k)];
+    links.push([n, b, c, w, lanes, dir, inner.slice(best.k)]);
+    return n;
+  };
+  for (const t of TRACKS) {
+    const l = [join(t[0], t[1]), join(t[t.length - 2], t[t.length - 1]), -1, 6, 2, 0, t];
+    l.track = true; links.push(l);
+  }
+  return { ...RG, nodes, links };
+}
+
 export function createGps(roadGraph = GEO.roadGraph) {
   if (!roadGraph) return { route: () => null, snap: () => null };
-  const RG = roadGraph === GEO.roadGraph && GEO.city === 'melbourne' ? withAirport(roadGraph) : roadGraph; // (Airport Drive: js/airport-data.js)
+  const RG = roadGraph === GEO.roadGraph && GEO.city === 'melbourne' ? withTracks(withAirport(roadGraph)) : roadGraph; // (Airport Drive: js/airport-data.js)
   const streets = RG.nodes.length / 2;
   const fwy = freewayWays && roadGraph === GEO.roadGraph ? freewayGraph(freewayWays, RG, streets) : { nodes: [], links: [] };
   const nn = streets + fwy.nodes.length / 2, N = fwy.nodes.length ? [...RG.nodes, ...fwy.nodes] : RG.nodes;
@@ -70,7 +106,8 @@ export function createGps(roadGraph = GEO.roadGraph) {
   const links = [];
   const out = Array.from({ length: nn }, () => []); // node -> [{ link, fwd }] the ways to leave it
   const outAny = Array.from({ length: nn }, () => []); // the same ignoring one-way signs
-  for (const [a, b, , w, lanes, dir, inner] of RG.links) {
+  for (const l of RG.links) {
+    const [a, b, , w, lanes, dir, inner] = l;
     const xs = [nx(a)], zs = [nz(a)];
     for (let k = 0; k < inner.length; k += 2) { xs.push(inner[k]); zs.push(inner[k + 1]); }
     xs.push(nx(b)); zs.push(nz(b));
@@ -78,7 +115,7 @@ export function createGps(roadGraph = GEO.roadGraph) {
     for (let k = 1; k < xs.length; k++) cum.push(cum[k - 1] + Math.hypot(xs[k] - xs[k - 1], zs[k] - zs[k - 1]));
     const L = cum[cum.length - 1];
     if (!(L > 0.01) || a === b) continue;
-    const link = { a, b, w, lanes, dir, xs, zs, cum, L, cost: L, bad: false };
+    const link = { a, b, w, lanes, dir, xs, zs, cum, L, cost: l.track ? L * TRACK : L, bad: false, track: !!l.track };
     // (cost: what a way along it counts as; bad: never start or end on it. js/auto-drive.js marks streets with no roadway in the game)
     links.push(link);
     outAny[a].push({ link, fwd: true });

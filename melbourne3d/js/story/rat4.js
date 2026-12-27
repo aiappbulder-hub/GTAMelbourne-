@@ -5,7 +5,7 @@ import { handToMouth, clearSpot } from './stage.js';
 import { makeProp } from './props.js';
 
 export const PLACES = {
-  R4_PARK: { x: -800, z: 485, label: 'Southbank, by the casino' },
+  R4_PARK: { x: -806, z: 478, label: 'Southbank, by the casino' },
   R4_GETAWAY: { x: -862, z: 500, label: 'Southbank promenade, by the casino' }, // (open ground: a retry's car)
   R4_CLEAR: { x: -1150, z: 700, label: 'Clarendon Street, South Melbourne' }
 };
