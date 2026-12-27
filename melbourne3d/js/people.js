@@ -888,7 +888,7 @@ export function createCast({ scene, controllerManager, night = null }) {
   }
   // Drinking: where the performer's hand was at their mouth, the cup's rim goes to this person's own lips, tipped towards
   // them, and the arm is solved so the fingers stay on it. (tipCup after placeProps: the cup itself)
-  const _hp = new THREE.Vector3(), _up = new THREE.Vector3(), _at = new THREE.Vector3(), _cq = new THREE.Quaternion(), _pin = {};
+  const _hp = new THREE.Vector3(), _up = new THREE.Vector3(), _at = new THREE.Vector3(), _tipQ = new THREE.Quaternion(), _pin = {};
   const TILT = 0.75, RIM = 0.038; // rad, m
   function cupAtLips(a, prop, out) {
     if (!mouthOf(a, out)) return null;
@@ -917,7 +917,7 @@ export function createCast({ scene, controllerManager, night = null }) {
       const k = act.near[s], prop = a.handPose?.[s]?.prop;
       if (!(k > 0.05) || !prop || !cupAtLips(a, prop, _at)) continue;
       prop.position.lerp(_at, k);
-      prop.quaternion.slerp(_cq.setFromUnitVectors(_hp.set(0, 1, 0), _up), k);
+      prop.quaternion.slerp(_tipQ.setFromUnitVectors(_hp.set(0, 1, 0), _up), k);
     }
   }
   // A scene may take a reach away all at once (they stop vaping and walk off): the hand comes down over a third of a second
