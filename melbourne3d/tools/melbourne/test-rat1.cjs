@@ -141,6 +141,8 @@ const check = (ok, name, extra = '') => { if (!ok) failed++; console.log(`${ok ?
     part = 2;
     await until('part 2 to follow on', (s) => s.job === 'Bikie Trouble', 90);
     check(true, 'part 2 follows on');
+    // (after part 1 Davo has already rung while you drove, so the job opens on the drive: started afresh, it opens with his call)
+    if (process.env.ONLY !== '2') await page.evaluate(() => window.__city.missions.startNow(1));
     await until('the call', (s) => s.shots);
     await film('1-call');
     await until('the drive to the pub', (s) => s.step === 1);

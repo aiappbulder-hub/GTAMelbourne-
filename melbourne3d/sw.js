@@ -25,7 +25,9 @@ async function cacheFirst(req) {
   const cache = await caches.open(CACHE);
   const hit = await cache.match(req);
   if (hit) return hit;
-  const res = await fetch(req);
+  // (ask the server whether the browser's own copy is still good: for ten minutes after an update that copy may be the last version's,
+  // and would otherwise be kept here until the next one: new voices silent, old scenes. The three.js files never change)
+  const res = await fetch(req, req.url.startsWith(self.location.origin) ? { cache: 'no-cache' } : undefined);
   if (res.ok && res.status === 200) cache.put(req, res.clone());
   return res;
 }
