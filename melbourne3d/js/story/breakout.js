@@ -350,8 +350,10 @@ function crew(ctx, q, z, waiting) {
   const lg = { x: a.x - 0.6, y: a.y + 0.68, z: a.z - 0.72, heading: -Math.PI / 2, hips: true, upright: 0.35 };
   fill(cast, B, 1.5); fill(cast, G, 2.2);
   giveProp(G, waiting ? 'vape' : null, 'left');
+  // (not sat: a sitting pose puts his knees out through the door. Stood in the seat, his legs are inside; the left hand rests on the sill)
+  const sill = { x: a.x - 0.93, y: a.y + 1.02, z: a.z - 0.5, left: true };
   act(cast, G, STORY_CAST['Little G'], { ...lg, reach: waiting ? [ // beckoning
-    { x: a.x - 1.35, y: a.y + 1.3 + Math.max(0, tug) * 0.25, z: a.z - 0.95 - tug * 0.15 }] : null }, 'sit');
+    { x: a.x - 1.35, y: a.y + 1.3 + Math.max(0, tug) * 0.25, z: a.z - 0.95 - tug * 0.15 }, sill] : [sill] }, 'idle');
 }
 function clearCar(ctx) { giveProp(G, null, 'left'); for (const k of [B, G]) act(ctx.cast, k, null, null); }
 

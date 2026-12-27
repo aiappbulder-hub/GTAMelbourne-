@@ -1,6 +1,7 @@
 // js/story/uniform.js: Victoria Police blues on the game's own officer bodies ('ara:sgt' / 'ara:cons'), for filmed scenes: navy
 // shirt and trousers, a POLICE vest, the cap with the blue and white checked band, a black belt. dress(actor) once; safe to repeat.
 import * as THREE from 'three/webgpu';
+import { texture, select, vec3 } from 'three/tsl';
 
 let kit = null;
 function parts() {
@@ -15,11 +16,21 @@ export function dress(a) {
   if (!a?.root || a.blues) return;
   a.blues = true;
   kit ||= parts();
+  let own = false; // (the game's Police_Male bodies have a uniform and cap of their own: only its blue is taken down to navy)
   a.root.traverse((o) => {
     const m = o.isMesh && o.material;
-    if (!m?.name || !/outfit|body|shoe/i.test(m.name)) return;
+    if (!m?.map || !/^m\d+_body$/.test(m.name)) return;
+    own = true;
     let c = kit.tinted.get(m);
-    if (!c) { c = m.clone(); c.color.setHex(/shoe/i.test(m.name) ? 0x101012 : 0x2a3a6c); kit.tinted.set(m, c); }
+    if (!c) { c = new THREE.MeshStandardNodeMaterial({ normalMap: m.normalMap, roughness: 0.8 }); c.name = m.name; const t = texture(m.map); c.colorNode = t.rgb.mul(select(t.b.greaterThan(t.r.mul(1.15)), vec3(0.2, 0.24, 0.38), vec3(1, 1, 1))); kit.tinted.set(m, c); }
+    o.material = c;
+  });
+  if (own) return;
+  a.root.traverse((o) => {
+    const m = o.isMesh && o.material;
+    if (!m?.name || !/outfit|body|shoe|heel/i.test(m.name)) return;
+    let c = kit.tinted.get(m);
+    if (!c) { c = m.clone(); c.map = null; c.color.setHex(/shoe|heel/i.test(m.name) ? 0x0b0b0d : 0x141d36); kit.tinted.set(m, c); } // (no map: jeans and all become the one navy, the folds stay in the normal map)
     o.material = c;
   });
   a.group.updateMatrixWorld(true);
@@ -35,15 +46,18 @@ export function dress(a) {
   };
   const add = (h, geo, mat, x, y, z) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); h.add(o); return o; };
   const head = hold('Head'), chest = hold('Spine1'), hips = hold('Hips');
-  if (head) {
-    add(head, new THREE.CylinderGeometry(0.112, 0.1, 0.066, 18), kit.navy, 0, 0.185, 0.015);
-    add(head, new THREE.CylinderGeometry(0.102, 0.102, 0.034, 18, 1, true), kit.band, 0, 0.148, 0.015);
-    add(head, new THREE.BoxGeometry(0.17, 0.008, 0.08), kit.black, 0, 0.133, 0.118).rotation.x = 0.16;
+  if (head) { // the cap is set down from the top of this head, whatever its size
+    const bone = (n) => a.root.getObjectByName(n) || a.root.getObjectByName(`Bip01_${n}`), v = new THREE.Vector3();
+    const end = bone('HeadTop_End');
+    const top = end ? end.getWorldPosition(v).y - bone('Head').getWorldPosition(new THREE.Vector3()).y : 0.155;
+    add(head, new THREE.CylinderGeometry(0.103, 0.093, 0.042, 18), kit.navy, 0, top + 0.002, 0.012);
+    add(head, new THREE.CylinderGeometry(0.094, 0.094, 0.032, 18, 1, true), kit.band, 0, top - 0.035, 0.012);
+    add(head, new THREE.BoxGeometry(0.15, 0.007, 0.065), kit.black, 0, top - 0.052, 0.108).rotation.x = 0.2;
   }
   if (chest) {
-    add(chest, new THREE.BoxGeometry(0.35, 0.3, 0.27), kit.navy, 0, 0.04, 0.035);
-    add(chest, new THREE.PlaneGeometry(0.25, 0.08), kit.sign, 0, 0.1, 0.172);
-    add(chest, new THREE.PlaneGeometry(0.3, 0.095), kit.sign, 0, 0.1, -0.102).rotation.y = Math.PI;
+    add(chest, new THREE.BoxGeometry(0.33, 0.27, 0.235), kit.navy, 0, 0.04, 0.025);
+    add(chest, new THREE.PlaneGeometry(0.25, 0.08), kit.sign, 0, 0.1, 0.1435);
+    add(chest, new THREE.PlaneGeometry(0.3, 0.095), kit.sign, 0, 0.1, -0.0935).rotation.y = Math.PI;
   }
   if (hips) add(hips, new THREE.BoxGeometry(0.34, 0.05, 0.24), kit.black, 0, 0.1, 0);
 }

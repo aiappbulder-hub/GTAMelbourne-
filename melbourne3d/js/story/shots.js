@@ -193,7 +193,7 @@ export function createShots({ scene, cast, cameraSystem, controllerManager, voic
       if (c.hips !== undefined) { pose.hips = true; pose.y = world(0, c.hips, 0).y; } // (sitting: where the hips go)
       if (speed) pose.speed = speed;
       const actor = cast.actor(keyOf(n));
-      if (actor && /^ara:(sgt|cons)/.test(c.id || STORY_CAST[c.who] || '')) dress(actor);
+      if (actor && (c.uniform || /^ara:(sgt|cons)/.test(c.id || STORY_CAST[c.who] || ''))) dress(actor);
       if (actor?.root) { fill(actor.root, true, c.glow); filled.add(actor.root); }
       if (n === 'You') { playerIn = true; cast.setPlayerPose({ ...pose, anim, speed: speed || undefined }); } else cast.setActor(keyOf(n), c.id || STORY_CAST[c.who], pose, anim);
       const hands = { right: null, left: null };

@@ -144,8 +144,8 @@ const cuffed = (t, api) => { // the cuffs ride on your wrists
 };
 // Marsh walks up from the city side and stands north of you, along the quay: the cameras are on the city side, looking back at
 // the boat and the water (the quay's edge is at x -2.4 from the gangway's foot)
-const COPS = [['cop1', 'ara:cons', [9, -5], [-1.4, -3.7]], ['cop2', 'ara:sgt', [10, -3], [0.2, -3.2]]];
-const coppers = (first) => COPS.map(([as, id, from, to]) => ({ who: 'copper', as, id, at: first ? from : undefined, path: first ? [to] : undefined, speed: 3.2, face: 'You' }));
+const COPS = [['cop1', 'ara:mick', [9, -5], [-1.4, -3.7]], ['cop2', 'Police_Male_01', [10, -3], [0.2, -3.2]]] // (not Marsh's face);
+const coppers = (first) => COPS.map(([as, id, from, to]) => ({ who: 'copper', as, id, uniform: true, at: first ? from : undefined, path: first ? [to] : undefined, speed: 3.2, face: 'You' }));
 const CAR = [{ key: 'car', kind: 'policecar', at: [4.6, 0, -8.5], turn: -35 }];
 const CUFFED = [...CAR, { key: 'cuffs', kind: 'cuffs', at: [0, -4, 0] }];
 const me = { who: 'You', at: [0, 0] };
