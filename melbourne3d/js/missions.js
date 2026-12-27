@@ -2647,7 +2647,9 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
       } catch { /* storage unavailable */ }
       save = clean(null);
       persist = () => {}; // (nothing written between here and the reload)
-      location.reload();
+      const u = new URL(location.href);
+      if (u.searchParams.get('rat')) { u.searchParams.delete('rat'); location.href = u.href; } // (from the first part, not the one in the address)
+      else location.reload();
     },
     /** The player fired (gameplay.js): shots during a stealth step blow the job */
     onGunfire() {

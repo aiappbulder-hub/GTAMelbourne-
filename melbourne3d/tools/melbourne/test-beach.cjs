@@ -1,7 +1,7 @@
 // tools/melbourne/test-beach.cjs: St Kilda beach (js/beach-life.js). Serve the repository root, then
 // PORT=8765 node melbourne3d/tools/melbourne/test-beach.cjs. Exits 1 on a FAIL. About a minute.
 const { chromium } = require('playwright');
-const URL_ = `http://localhost:${process.env.PORT || 8765}/melbourne3d/index.html?webgl&quality=low&nogovern&nointro&nofilm&freeroam`;
+const URL_ = `http://localhost:${process.env.PORT || 8765}/melbourne3d/index.html?old&webgl&quality=low&nogovern&nointro&nofilm&freeroam`;
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   try {

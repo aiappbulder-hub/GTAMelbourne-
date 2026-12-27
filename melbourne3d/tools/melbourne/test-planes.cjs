@@ -6,7 +6,7 @@ const { chromium } = require('playwright');
 const fs = require('fs');
 const PORT = process.env.PORT || 8765;
 const OUT = process.env.OUT || '/tmp/claude-0/s/730792368869/scratchpad/planes';
-const URL_ = `http://localhost:${PORT}/melbourne3d/index.html?webgl&quality=low&nointro&nofilm`;
+const URL_ = `http://localhost:${PORT}/melbourne3d/index.html?old&webgl&quality=low&nointro&nofilm`;
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });

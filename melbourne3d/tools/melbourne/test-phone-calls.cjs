@@ -22,7 +22,7 @@ const ok = (c, what) => { console.log(c ? 'PASS' : 'FAIL', what); if (!c) failed
       await draw(false);
     };
     const until = (fn) => p.waitForFunction(fn, null, { timeout: 120000, polling: 500 }).then(() => true, () => false);
-    await p.goto(`http://localhost:${PORT}/melbourne3d/index.html?webgl&quality=low&nogovern&nointro&nofilm&nopolice&story`, { timeout: 300000 });
+    await p.goto(`http://localhost:${PORT}/melbourne3d/index.html?old&webgl&quality=low&nogovern&nointro&nofilm&nopolice&story`, { timeout: 300000 });
     await p.waitForFunction(() => window.__city?.phone && __city.missions && __city.gameplay, null, { timeout: 300000, polling: 1000 });
     // (software rendering runs a frame or two a second and the game's clock with it: nothing is drawn while we wait)
     const draw = (on) => p.evaluate((on) => { const r = __city.renderer; window.__render ||= r.render; r.render = on ? window.__render : () => {}; }, on);

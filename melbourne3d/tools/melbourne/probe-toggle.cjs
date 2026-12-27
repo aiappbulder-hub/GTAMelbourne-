@@ -13,7 +13,7 @@ const PATHS = process.argv.slice(2).length ? process.argv.slice(2) : ['-1150,239
   const ctx = await b.newContext({ viewport: { width: 960, height: 600 } });
   const p = await ctx.newPage();
   const errs = []; p.on('pageerror', (e) => errs.push(e.message.slice(0, 160)));
-  await p.goto('http://localhost:' + (process.env.PORT || 8765) + '/melbourne3d/index.html?webgl&nointro&nofilm&nogovern' + (process.env.Q || ''), { timeout: 120000 });
+  await p.goto('http://localhost:' + (process.env.PORT || 8765) + '/melbourne3d/index.html?old&webgl&nointro&nofilm&nogovern' + (process.env.Q || ''), { timeout: 120000 });
   await p.waitForFunction(() => window.__city && __city.gameplay, null, { timeout: 480000 });
   await p.waitForTimeout(6000);
   for (const path of PATHS) {

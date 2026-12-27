@@ -11,7 +11,7 @@ const { chromium } = require('playwright');
   const errs = [];
   p.on('pageerror', (e) => errs.push(e.message.slice(0, 200)));
   p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text().slice(0, 200)); });
-  await p.goto(`http://localhost:${process.env.PORT || 8777}/melbourne3d/index.html?webgl&quality=low&nointro&nofilm`, { timeout: 120000 });
+  await p.goto(`http://localhost:${process.env.PORT || 8777}/melbourne3d/index.html?old&webgl&quality=low&nointro&nofilm`, { timeout: 120000 });
   await p.waitForFunction(() => window.__city && __city.gameplay && __city.spawnMustang && __city.gameplay.carDrives, null, { timeout: 600000 });
   await p.waitForFunction(() => !!__city.scene.getObjectByName('SkylineMustang')?.parent?.parent, null, { timeout: 300000 });
   const ok = (c, w) => { console.log(c ? 'PASS' : 'FAIL', w); if (!c) process.exitCode = 1; };

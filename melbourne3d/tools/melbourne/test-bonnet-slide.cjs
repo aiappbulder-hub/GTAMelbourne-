@@ -11,7 +11,7 @@ const OUT = process.env.OUT; if (OUT) fs.mkdirSync(OUT, { recursive: true });
   const p = await (await b.newContext({ viewport: { width: 800, height: 500 } })).newPage();
   const errs = []; p.on('pageerror', (e) => errs.push(e.message.slice(0, 200)));
   const ok = (c, w) => { console.log(c ? 'PASS' : 'FAIL', w); if (!c) process.exitCode = 1; };
-  await p.goto(`http://localhost:${process.env.PORT || 8765}/melbourne3d/index.html?webgl&quality=low&nointro&nofilm`, { timeout: 120000 });
+  await p.goto(`http://localhost:${process.env.PORT || 8765}/melbourne3d/index.html?old&webgl&quality=low&nointro&nofilm`, { timeout: 120000 });
   await p.waitForFunction(() => window.__city && __city.gameplay && __city.cast?.ready, null, { timeout: 480000 });
   await p.evaluate(() => document.querySelector('[data-time="midday"]').click());
   await p.waitForTimeout(3000);

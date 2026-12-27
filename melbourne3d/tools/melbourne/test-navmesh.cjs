@@ -10,7 +10,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   const shots = process.env.SHOTS;
   const p = await (await b.newContext({ viewport: shots ? { width: 900, height: 560 } : { width: 360, height: 230 } })).newPage();
   const errs = []; p.on('pageerror', (e) => errs.push(e.message.slice(0, 200)));
-  await p.goto('http://localhost:' + (process.env.PORT || 8765) + '/melbourne3d/index.html?webgl&quality=low&nointro&nofilm&story&navmesh', { timeout: 120000 });
+  await p.goto('http://localhost:' + (process.env.PORT || 8765) + '/melbourne3d/index.html?old&webgl&quality=low&nointro&nofilm&story&navmesh', { timeout: 120000 });
   await p.waitForFunction(() => window.__city && __city.gameplay && __city.cast && __city.cast.ready, null, { timeout: 480000 }); await p.waitForTimeout(3000);
   const ok = (c, w) => { log(c ? 'PASS' : 'FAIL', w); if (!c) process.exitCode = 1; };
   const sim = (secs) => p.evaluate((secs) => { for (let t = 0; t < secs; t += 0.05) { __city.gameplay.update(0.05); __city.cast.posePlayer(0.05); } }, secs);

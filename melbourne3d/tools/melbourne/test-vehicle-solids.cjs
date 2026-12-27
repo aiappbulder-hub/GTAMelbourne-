@@ -10,7 +10,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   const errs = [];
   p.on('pageerror', (e) => errs.push('PE ' + e.message.slice(0, 200)));
   p.on('console', (m) => { if (m.type() === 'error') errs.push('CE ' + m.text().slice(0, 200)); });
-  await p.goto(`http://localhost:${process.env.PORT || 8823}/melbourne3d/index.html?webgl&quality=low&nointro&nofilm&freeroam`, { timeout: 120000 });
+  await p.goto(`http://localhost:${process.env.PORT || 8823}/melbourne3d/index.html?old&webgl&quality=low&nointro&nofilm&freeroam`, { timeout: 120000 });
   await p.waitForFunction(() => window.__city && __city.gameplay && __city.solids, null, { timeout: 600000 });
   log('loaded');
   await p.waitForTimeout(3000);

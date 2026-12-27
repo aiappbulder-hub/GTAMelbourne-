@@ -10,7 +10,7 @@ const { chromium } = require('playwright');
   const errs = [];
   p.on('pageerror', (e) => { errs.push(e.message.slice(0, 200)); if (process.env.V) console.log('[pageerror]', e.message.slice(0, 300)); });
   p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text().slice(0, 200)); if (process.env.V) console.log('[page]', m.text().slice(0, 200)); });
-  await p.goto(`http://localhost:${process.env.PORT || 8777}/melbourne3d/index.html?webgl&quality=${process.env.Q || 'high'}&nointro&nofilm`, { timeout: 120000 });
+  await p.goto(`http://localhost:${process.env.PORT || 8777}/melbourne3d/index.html?old&webgl&quality=${process.env.Q || 'high'}&nointro&nofilm`, { timeout: 120000 });
   await p.waitForFunction(() => window.__city && __city.gameplay && __city.spawnMustang, null, { timeout: 600000 });
   await p.waitForTimeout(2000);
   const ok = (c, w) => { console.log(c ? 'PASS' : 'FAIL', w); if (!c) process.exitCode = 1; };

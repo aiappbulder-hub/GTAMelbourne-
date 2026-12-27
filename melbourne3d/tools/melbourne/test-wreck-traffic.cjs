@@ -1,6 +1,6 @@
 // tools/melbourne/test-wreck-traffic.cjs: traffic stops for, and goes round, cars standing in the road (blown up, stalled, left behind)
 // instead of driving into them. Serve the repo root on 8765. OUT=/dir: a screenshot.
-const { chromium } = require('playwright'); const OUT = process.env.OUT || '/tmp', URL0 = process.env.URL0 || 'http://localhost:8765/melbourne3d/index.html';
+const { chromium } = require('playwright'); const OUT = process.env.OUT || '/tmp', URL0 = process.env.URL0 || 'http://localhost:8765/melbourne3d/index.html?old';
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
   const p = await b.newPage({ viewport: { width: 960, height: 540 } }); const errs = []; p.on('pageerror', (e) => errs.push(e.message.slice(0, 200)));

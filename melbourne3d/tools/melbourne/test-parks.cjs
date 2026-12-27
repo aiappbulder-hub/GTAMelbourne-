@@ -5,7 +5,7 @@
 const { chromium } = require('playwright');
 const PORT = process.env.PORT || 8765;
 const BASE_PARK_TREES = 6194; // the count with the old jittered lattice, low quality
-const url = (extra) => `http://localhost:${PORT}/melbourne3d/index.html?webgl&quality=low&nointro&nofilm${extra}`;
+const url = (extra) => `http://localhost:${PORT}/melbourne3d/index.html?old&webgl&quality=low&nointro&nofilm${extra}`;
 const ok = (c, w) => { console.log(c ? 'PASS' : 'FAIL', w); if (!c) process.exitCode = 1; };
 async function load(b, extra, logs) {
   const p = await (await b.newContext({ viewport: { width: 480, height: 270 } })).newPage();

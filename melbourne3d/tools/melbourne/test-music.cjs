@@ -2,7 +2,7 @@
 //   node tools/melbourne/test-music.cjs      (PORT=8963 by default)
 const { chromium } = require('playwright');
 const PORT = process.env.PORT || 8963;
-const URL_ = `http://localhost:${PORT}/index.html?webgl&nofilm&nointro&quality=low`;
+const URL_ = `http://localhost:${PORT}/index.html?old&webgl&nofilm&nointro&quality=low`;
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });

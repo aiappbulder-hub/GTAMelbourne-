@@ -10,7 +10,7 @@ const OUT = process.env.OUT, T0 = Date.now(), log = (...a) => console.log(((Date
   const until = (f, a, ms = 90000) => p.waitForFunction(f, a, { timeout: ms, polling: 100 }).then(() => true, () => false);
   const shot = (n) => (OUT ? p.screenshot({ path: `${OUT}/${n}.jpg`, type: 'jpeg', quality: 88, timeout: 60000 }).catch(() => {}) : null);
   const key = (code, down) => p.evaluate(([c, d]) => window.dispatchEvent(new KeyboardEvent(d ? 'keydown' : 'keyup', { code: c, key: c, bubbles: true })), [code, down]);
-  await p.goto(`http://localhost:${process.env.PORT || 8765}/melbourne3d/index.html?webgl&quality=${process.env.Q || 'potato'}&nogovern&nointro`, { timeout: 200000 });
+  await p.goto(`http://localhost:${process.env.PORT || 8765}/melbourne3d/index.html?old&webgl&quality=${process.env.Q || 'potato'}&nogovern&nointro`, { timeout: 200000 });
   ok(await until(() => window.__city?.pub && __city.missions && __city.gameplay, null, 200000), 'the game is up');
   await p.evaluate(() => { window.__fixedDt = 0.05; const c = __city; c.selectMode('person'); c.teleportTo(-17.4, 220, -Math.PI * 0.75); });
   ok(await until(() => __city.pub.ready), 'the room is built when you are near'); await p.waitForTimeout(500); await shot('t0-door');

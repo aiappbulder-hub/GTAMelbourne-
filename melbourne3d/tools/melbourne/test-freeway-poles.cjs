@@ -1,7 +1,7 @@
 // The freeways' light poles and small signs fall when the car hits them at speed (js/knockdown.js, js/freeways.js posts).
 // Serve the repo root, then: URL=... node tools/melbourne/test-freeway-poles.cjs   (SHOT=file.png for a picture)
 const { chromium } = require('playwright');
-const BASE = process.env.URL || `http://localhost:${process.env.PORT || 8790}/melbourne3d/index.html`;
+const BASE = process.env.URL || `http://localhost:${process.env.PORT || 8790}/melbourne3d/index.html?old`;
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const p = await (await b.newContext({ viewport: { width: 844, height: 390 } })).newPage();

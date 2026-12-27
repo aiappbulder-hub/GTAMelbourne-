@@ -12,7 +12,7 @@ const MOD = { casino: 'casino', penthouse: 'penthouse', quiet: 'interiors' }[WHI
   const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
   const p = await (await b.newContext({ viewport: { width: 800, height: 500 } })).newPage();
   const errs = []; p.on('pageerror', (e) => errs.push(e.message));
-  await p.goto(`http://localhost:${PORT}/melbourne3d/index.html?webgl&quality=low&nointro&nofilm`, { timeout: 120000 });
+  await p.goto(`http://localhost:${PORT}/melbourne3d/index.html?old&webgl&quality=low&nointro&nofilm`, { timeout: 120000 });
   await p.waitForFunction((m) => window.__city && __city[m] && __city.gameplay && __city.doorScene, MOD, { timeout: 480000 });
   await p.waitForTimeout(3000);
   const frames = async (tag) => {

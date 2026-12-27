@@ -2,7 +2,7 @@
 // Serve the repository root (python3 -m http.server 8781), then: PORT=8781 node tools/melbourne/test-radio.cjs
 const { chromium } = require('playwright');
 const PORT = process.env.PORT || 8781;
-const URL_ = `http://localhost:${PORT}/melbourne3d/index.html?webgl&quality=low&nointro&nofilm`;
+const URL_ = `http://localhost:${PORT}/melbourne3d/index.html?old&webgl&quality=low&nointro&nofilm`;
 const SHOTS = process.env.SHOTS || '/tmp/claude-0/s/730792368869/scratchpad/radio';
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 (async () => {

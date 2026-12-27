@@ -8,7 +8,7 @@
 // A same-speaker pair in the ride (Davo's own lines far apart in time) is authored pacing and is only logged.
 // If headless audio never fires `ended`, the clip's length (buffer duration / rate) is used for its end and it says so.
 const { chromium } = require('playwright');
-const URL_ = `http://localhost:${process.env.PORT || 8765}/melbourne3d/index.html?webgl&quality=low&nofilm&nointro`;
+const URL_ = `http://localhost:${process.env.PORT || 8765}/melbourne3d/index.html?old&webgl&quality=low&nofilm&nointro`;
 const CAP = Number(process.env.CAP_MIN || 15) * 60000;
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 (async () => {

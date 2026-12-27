@@ -8,7 +8,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
   const p = await (await b.newContext({ viewport: { width: 640, height: 400 }, deviceScaleFactor: 1 })).newPage();
   p.on('pageerror', (e) => { log('PAGEERROR', e.message.slice(0, 200)); process.exitCode = 1; });
-  await p.goto('http://localhost:' + (process.env.PORT || 8765) + (process.env.PAGE || '/melbourne3d/index.html') + '?webgl&quality=low&nointro&nofilm&story', { timeout: 120000 });
+  await p.goto('http://localhost:' + (process.env.PORT || 8765) + (process.env.PAGE || '/melbourne3d/index.html') + '?old&webgl&quality=low&nointro&nofilm&story', { timeout: 120000 });
   await p.waitForFunction(() => window.__city && __city.gameplay && __city.trafficSystem && __city.cast && __city.cast.ready, null, { timeout: 480000 }); await p.waitForTimeout(3000);
   const ok = (c, w) => { log(c ? 'PASS' : 'FAIL', w); if (!c) process.exitCode = 1; };
   const sim = (secs) => p.evaluate((secs) => { for (let t = 0; t < secs; t += 0.05) { __city.gameplay.update(0.05); __city.cast.posePlayer(0.05); } }, secs);

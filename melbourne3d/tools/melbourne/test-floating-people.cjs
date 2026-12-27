@@ -15,7 +15,7 @@ const PLACES = { youngjackson: [0, 236], station: [-15, 245], fedsq: [60, 240], 
   const p = await (await b.newContext({ viewport: { width: 720, height: 405 } })).newPage();
   const errs = []; p.on('pageerror', (e) => errs.push(e.message.slice(0, 200)));
   p.on('pageerror', (e) => console.log('PAGE', e.message.slice(0, 200)));
-  await p.goto('http://localhost:' + (process.env.PORT || 8765) + '/melbourne3d/index.html?webgl&quality=low&nogovern&nointro&nofilm&nopolice', { timeout: 120000 });
+  await p.goto('http://localhost:' + (process.env.PORT || 8765) + '/melbourne3d/index.html?old&webgl&quality=low&nogovern&nointro&nofilm&nopolice', { timeout: 120000 });
   await p.waitForFunction(() => window.__city && __city.gameplay && document.elementFromPoint(360, 200)?.tagName === 'CANVAS', null, { timeout: 480000 });
   const ok = (c, w) => { log(c ? 'PASS' : 'FAIL', w); if (!c) process.exitCode = 1; };
   await p.evaluate(async () => {

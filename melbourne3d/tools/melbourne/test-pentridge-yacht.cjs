@@ -11,7 +11,7 @@ const check = (ok, name, extra = '') => { if (!ok) failed++; console.log(`${ok ?
   const errs = [];
   page.on('pageerror', (e) => errs.push(e.message)); page.on('console', (m) => { if (m.type() === 'error' && !/404|Failed to load/.test(m.text())) errs.push(m.text().slice(0, 200)); });
   await page.addInitScript(() => { window.__fixedDt = 0.04; });
-  await page.goto(`${base}/melbourne3d/index.html?webgl&quality=${quality}&nogovern&nointro`);
+  await page.goto(`${base}/melbourne3d/index.html?old&webgl&quality=${quality}&nogovern&nointro`);
   await page.waitForFunction(() => window.__city?.yacht && window.__city.jetskis && window.__city.cameraSystem.initialized && document.getElementById('loading-overlay')?.classList.contains('hidden'), null, { timeout: 300000 });
   check(!(await page.evaluate(() => window.__city.pentridge.built || window.__city.yacht.built)), 'nothing is built while the player is far away');
   await page.evaluate(() => {

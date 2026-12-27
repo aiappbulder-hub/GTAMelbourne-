@@ -4,7 +4,7 @@
 //   URL=... overrides the page; ROUTES=cbd,long picks routes; MODES=auto,fast; OUT=file.json keeps the numbers and paths
 const { chromium } = require('playwright');
 const fs = require('fs');
-const BASE = process.env.URL || `http://localhost:${process.env.PORT || 8790}/melbourne3d/index.html`;
+const BASE = process.env.URL || `http://localhost:${process.env.PORT || 8790}/melbourne3d/index.html?old`;
 const ROUTES = {
   cbd: [[5, 250], [-700, -420]],
   long: [[-1500, 100], [900, -900]],
