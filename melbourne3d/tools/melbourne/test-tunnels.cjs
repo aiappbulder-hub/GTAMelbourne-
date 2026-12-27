@@ -16,7 +16,7 @@ const TRIPS = [ // from (x, z, heading or a freeway way's name), to, what it mus
   const p = await b.newPage({ viewport: process.env.OUT ? { width: 640, height: 360 } : { width: 320, height: 180 } });
   p.on('pageerror', (e) => errs.push(e.message.slice(0, 200)));
   const ok = (c, w) => { log(c ? 'PASS' : 'FAIL', w); if (!c) process.exitCode = 1; };
-  await p.goto(`http://localhost:${process.env.PORT || 8765}/melbourne3d/index.html?webgl&quality=${process.env.Q || 'potato'}&nogovern&nointro`, { timeout: 120000 });
+  await p.goto(`http://localhost:${process.env.PORT || 8765}/melbourne3d/index.html?old&webgl&quality=${process.env.Q || 'potato'}&nogovern&nointro`, { timeout: 120000 });
   await p.waitForFunction(() => window.__city?.autoDrive && window.__city?.gameplay, null, { timeout: 200000 });
   log('loaded');
   for (const T of TRIPS) {

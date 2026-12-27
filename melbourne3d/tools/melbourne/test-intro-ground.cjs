@@ -6,7 +6,7 @@ const { chromium } = require('playwright');
   const p = await (await b.newContext({ viewport: { width: 480, height: 240 }, serviceWorkers: 'block' })).newPage(), errs = [];
   p.on('pageerror', (e) => errs.push(e.message.slice(0, 200)));
   const ok = (c, w) => { console.log(c ? 'PASS' : 'FAIL', w); if (!c) process.exitCode = 1; };
-  await p.goto(`http://localhost:${process.env.PORT || 8765}/melbourne3d/index.html?webgl&quality=low&nogovern&nointro&nofilm`);
+  await p.goto(`http://localhost:${process.env.PORT || 8765}/melbourne3d/index.html?old&webgl&quality=low&nogovern&nointro&nofilm`);
   await p.waitForFunction(() => window.__city?.intro && __city.cast?.ready && __city.gameplay, null, { timeout: 300000 });
   await p.evaluate(() => __city.intro.jump(0));
   let people = 0;

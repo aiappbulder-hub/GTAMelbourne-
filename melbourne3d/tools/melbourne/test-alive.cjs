@@ -3,7 +3,7 @@
 // without page errors, and takes 3 screenshots (960x540) into SHOTDIR.
 const { chromium } = require('playwright');
 const fs = require('fs');
-const URL_ = `http://localhost:${process.env.PORT || 8765}/melbourne3d/index.html?webgl&quality=low&nofilm`;
+const URL_ = `http://localhost:${process.env.PORT || 8765}/melbourne3d/index.html?old&webgl&quality=low&nofilm`;
 const DIR = process.env.SHOTDIR || '/tmp/claude-0/-home-user-GTAMelbourne-/84b0ea80-0da6-56ae-9d81-972de89b72c7/scratchpad/alive';
 fs.mkdirSync(DIR, { recursive: true });
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);

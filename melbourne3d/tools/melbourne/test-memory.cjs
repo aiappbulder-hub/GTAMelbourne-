@@ -148,7 +148,7 @@ function collect() {
     })();
     // Live memory (after a forced collection) as each loading step begins
     await p.exposeFunction('__memStage', async (label) => { if (!loading) return; await cdp.send('HeapProfiler.collectGarbage'); console.log(`  ${level} live ${await use()} MB at: ${label}`); });
-    await p.goto(`http://localhost:${PORT}/melbourne3d/index.html?webgl&quality=${level}&nogovern&nointro&nofilm&freeroam`, { timeout: 300000 });
+    await p.goto(`http://localhost:${PORT}/melbourne3d/index.html?old&webgl&quality=${level}&nogovern&nointro&nofilm&freeroam`, { timeout: 300000 });
     await p.waitForFunction(() => window.__city && __city.gameplay && document.querySelector('.hidden#loading-overlay, #loading-overlay.hidden, .loading-overlay.hidden'), null, { timeout: 480000, polling: 1000 });
     const spots = await p.evaluate(async () => { const tl = (await import('./js/melbourne-config.js')).TELEPORT_LOCATIONS; return { swanston: [tl.flinders.x, tl.flinders.z, 0], bourke: [tl.bourke.x - 30, tl.bourke.z - 40, Math.PI / 2] }; });
     let wait = WAIT;

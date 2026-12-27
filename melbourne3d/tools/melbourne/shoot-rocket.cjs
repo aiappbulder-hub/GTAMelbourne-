@@ -14,7 +14,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   const p = await ctx.newPage();
   const errs = []; p.on('pageerror', (e) => { errs.push(e.message.slice(0, 200)); log('PAGEERROR', e.message.slice(0, 200)); });
   const ok = (c, w) => { log(c ? 'PASS' : 'FAIL', w); if (!c) process.exitCode = 1; };
-  await p.goto(`http://localhost:${process.env.PORT || 8786}/melbourne3d/index.html?webgl&quality=low&nointro&nofilm`, { timeout: 120000 });
+  await p.goto(`http://localhost:${process.env.PORT || 8786}/melbourne3d/index.html?old&webgl&quality=low&nointro&nofilm`, { timeout: 120000 });
   await p.waitForFunction(() => window.__city && __city.gameplay && __city.trafficSystem && __city.cast && __city.cast.ready && __city.vehiclePicker && __city.missions, null, { timeout: 480000 });
   await p.waitForTimeout(3000);
   const snap = async (f) => { // (a frame can come out blank in the software renderer: keep the fullest of a few)

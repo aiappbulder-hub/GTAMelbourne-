@@ -18,7 +18,7 @@ const { chromium } = require('playwright');
       if (W !== w) window.__sizes.push(W); w = W; window.__blank.push(sum === 0 ? 1 : 0);
     } raf(look); }; raf(look); };
   });
-  await p.goto(`http://localhost:${process.env.PORT || 8765}/melbourne3d/index.html?webgl&quality=low&nointro&nofilm&freeroam&nopolice`, { timeout: 200000 });
+  await p.goto(`http://localhost:${process.env.PORT || 8765}/melbourne3d/index.html?old&webgl&quality=low&nointro&nofilm&freeroam&nopolice`, { timeout: 200000 });
   await p.waitForFunction(() => window.__city?.missions && document.getElementById('loading-overlay')?.classList.contains('hidden'), null, { timeout: 240000 });
   await p.evaluate(() => window.__watch());
   // (this machine draws far under 45 fps, so the governor steps down by itself)

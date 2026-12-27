@@ -5,7 +5,7 @@
 const { chromium } = require('playwright');
 const PORT = process.env.PORT || 8765;
 const SHOTS = process.argv[2] || null;
-const URL_ = `http://localhost:${PORT}/melbourne3d/index.html?webgl&quality=low&nointro&nofilm&story`;
+const URL_ = `http://localhost:${PORT}/melbourne3d/index.html?old&webgl&quality=low&nointro&nofilm&story`;
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 const HEIST = 17;
 (async () => {

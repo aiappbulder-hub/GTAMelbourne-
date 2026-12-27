@@ -13,7 +13,7 @@ const t0 = Date.now(), log = (...a) => console.log(`[${((Date.now() - t0) / 1000
   const shot = (n) => (OUT ? p.screenshot({ path: `${OUT}/${n}.jpg`, type: 'jpeg', quality: 85, timeout: 60000 }).catch(() => {}) : null);
   const ev = (f, a) => p.evaluate(f, a);
   const frames = (n) => ev(async (n) => { while (n-- > 0) await new Promise((r) => requestAnimationFrame(r)); }, n);
-  await p.goto(base + 'index.html?webgl&quality=low&nogovern&nointro&nofilm', { timeout: 200000 });
+  await p.goto(base + 'index.html?old&webgl&quality=low&nogovern&nointro&nofilm', { timeout: 200000 });
   ok(await until(() => window.__city?.gameplay && __city.wanted && __city.missions, null, 300000), 'the game is up');
   await ev(async () => {
     window.__fixedDt = 0.05; __city.selectMode('person');

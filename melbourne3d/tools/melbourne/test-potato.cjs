@@ -2,7 +2,7 @@
 // most half of Low's draw calls and triangles. Serve the repo root, then: PORT=8765 node melbourne3d/tools/melbourne/test-potato.cjs
 const { chromium } = require('playwright');
 const PORT = process.env.PORT || 8765;
-const URL_ = `http://localhost:${PORT}/melbourne3d/index.html?webgl&nogovern&nointro&nofilm&freeroam`;
+const URL_ = `http://localhost:${PORT}/melbourne3d/index.html?old&webgl&nogovern&nointro&nofilm&freeroam`;
 const ok = (c, what) => { console.log(c ? 'PASS' : 'FAIL', what); if (!c) process.exitCode = 1; };
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });

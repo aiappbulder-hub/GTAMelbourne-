@@ -2,7 +2,7 @@
 // node tools/melbourne/test-freeroam.cjs. Fresh load spawns in a car, no job, no phone ring; the area card shows after a
 // teleport to St Kilda; a rideshare shift starts and generates a fare. Screenshot: SHOT env or the default path.
 const { chromium } = require('playwright');
-const URL_ = `http://localhost:${process.env.PORT || 8765}/melbourne3d/index.html?webgl&quality=low&nofilm`;
+const URL_ = `http://localhost:${process.env.PORT || 8765}/melbourne3d/index.html?old&webgl&quality=low&nofilm`;
 const SHOT = process.env.SHOT || '/tmp/claude-0/-home-user-GTAMelbourne-/84b0ea80-0da6-56ae-9d81-972de89b72c7/scratchpad/spawn.png';
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 (async () => {

@@ -10,7 +10,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   const p = await (await b.newContext({ viewport: { width: 720, height: 405 } })).newPage();
   const errs = []; p.on('pageerror', (e) => errs.push(e.message.slice(0, 200)));
   const ok = (c, w) => { log(c ? 'PASS' : 'FAIL', w); if (!c) process.exitCode = 1; };
-  await p.goto(`http://localhost:${process.env.PORT || 8765}/melbourne3d/index.html?webgl&quality=low&nogovern&nointro&nofilm`, { timeout: 200000 });
+  await p.goto(`http://localhost:${process.env.PORT || 8765}/melbourne3d/index.html?old&webgl&quality=low&nogovern&nointro&nofilm`, { timeout: 200000 });
   await p.waitForFunction(() => window.__city && __city.shops && __city.wanted && __city.gameplay && __city.missions && document.elementFromPoint(360, 200)?.tagName === 'CANVAS', null, { timeout: 400000, polling: 1000 });
   await p.evaluate(() => { __city.selectMode('person'); __city.shops.update(0); });
   const ev = (f, a) => p.evaluate(f, a);

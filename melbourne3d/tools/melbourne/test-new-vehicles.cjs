@@ -15,7 +15,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   const p = await ctx.newPage();
   const errs = []; p.on('pageerror', (e) => errs.push(e.message.slice(0, 200)));
   const ok = (c, w) => { log(c ? 'PASS' : 'FAIL', w); if (!c) process.exitCode = 1; };
-  await p.goto(`http://localhost:${process.env.PORT || 8765}/melbourne3d/index.html?webgl&quality=low&nointro&nofilm`, { timeout: 120000 });
+  await p.goto(`http://localhost:${process.env.PORT || 8765}/melbourne3d/index.html?old&webgl&quality=low&nointro&nofilm`, { timeout: 120000 });
   await p.waitForFunction(() => window.__city && __city.gameplay && __city.trafficSystem && __city.gameplay.carDrives, null, { timeout: 480000 });
   await p.waitForTimeout(3000);
   try { await p.getByText(/^\s*Midday\s*$/i).first().click({ timeout: 3000, force: true }); } catch (e) { await p.evaluate(() => { const b = [...document.querySelectorAll('button')].find((x) => /midday/i.test(x.textContent + x.id + x.dataset.preset)); b?.click(); }); }

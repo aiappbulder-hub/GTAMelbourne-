@@ -1523,17 +1523,17 @@ async function initApp() {
         const b = document.createElement('button'), n = document.createElement('span'), d = document.createElement('span');
         b.className = 'pop-item tp-btn'; b.type = 'button'; b.dataset.rat = part ?? '';
         n.className = 'pop-name'; d.className = 'pop-sub'; n.textContent = name; d.textContent = sub; b.append(n, d);
-        b.addEventListener('click', () => { const u = new URL(location.href); if (part) u.searchParams.set('rat', part); else u.searchParams.delete('rat'); if (u.href === location.href) location.reload(); else location.href = u.href; });
+        b.addEventListener('click', () => { const u = new URL(location.href); if (part) { u.searchParams.set('rat', part); u.searchParams.delete('old'); } else { u.searchParams.delete('rat'); u.searchParams.set('old', ''); } if (u.href === location.href) location.reload(); else location.href = u.href; });
         return b;
       };
       const lazy = { R3: 'The Tip', R4: 'The Casino' }; // (these two are only filled in when the new story is on)
-      const parts = RAT_JOBS.map((j) => { const k = j.id.slice(1); return row(`New story ${k}: ${j.name || lazy[j.id]}`, `${j.act || '2016'} \u00B7 early version, not all the voices yet`, k); });
-      if (RAT) parts.push(row('Back to the normal game', 'Your own save, as you left it', null));
+      const parts = RAT_JOBS.map((j) => { const k = j.id.slice(1); return row(`${k}. ${j.name || lazy[j.id]}`, `${j.act || '2016'} \u00B7 play the story from here`, k); });
       rooBtn.before(...parts);
+      if (RAT) queueMicrotask(() => storyBtn.parentElement.append(row('The old game', 'The Ferryman story and its jobs, on its own save', null)));
     }
     const rows = [];
     missionSystem.missions.forEach((m, i) => {
-      if (m.retired) return; // (Big Kev's old chase: the kangaroo row above is Big Kev now)
+      if (m.retired || RAT) return; // (the story's nine parts have their own rows above; the old story's jobs are another game: ?old) (Big Kev's old chase: the kangaroo row above is Big Kev now)
       const b = document.createElement('button');
       b.className = 'pop-item tp-btn job-row';
       b.type = 'button';
@@ -1558,7 +1558,7 @@ async function initApp() {
       const isDone = (i) => i < pr || missionSystem.openState(i) === 'done'; // (side stories count too, whenever they are played)
       const done = rows.filter((r) => isDone(r.i)).length;
       const next = pr < total && !isDone(pr) ? rows[pr] : rows.find((r) => !isDone(r.i) && missionSystem.openState(r.i) !== 'locked');
-      const line = done >= total ? `All ${total} jobs done` : `${done} of ${total} jobs done.${next ? ` Next: ${next.m.name}` : ''}`;
+      const line = RAT ? (pr >= RAT_JOBS.length ? 'Story finished' : `Part ${pr + 1} of ${RAT_JOBS.length}`) : done >= total ? `All ${total} jobs done` : `${done} of ${total} jobs done.${next ? ` Next: ${next.m.name}` : ''}`;
       if (prog.textContent !== line) prog.textContent = line;
       const found = missionSystem.clues();
       clues.hidden = !found.length;

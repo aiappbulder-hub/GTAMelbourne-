@@ -19,7 +19,7 @@ const ok = (c, w) => { log(c ? 'PASS' : 'FAIL', w); if (!c) failed = true; };
     const p = await (await b.newContext({ viewport: { width: 960, height: 600 }, deviceScaleFactor: 1 })).newPage();
     const errs = []; p.on('pageerror', (e) => errs.push(e.message.slice(0, 200)));
     const warns = []; p.on('console', (m) => { if (/city-clutter.*failed/.test(m.text())) warns.push(m.text().slice(0, 200)); });
-    await p.goto(`http://localhost:${PORT}/melbourne3d/index.html?webgl&quality=${tier}&nointro&nofilm&story`, { timeout: 120000 });
+    await p.goto(`http://localhost:${PORT}/melbourne3d/index.html?old&webgl&quality=${tier}&nointro&nofilm&story`, { timeout: 120000 });
     await p.waitForFunction(() => window.__city && __city.cityClutter && __city.cityClutter.group.userData.tris && __city.controllerManager, null, { timeout: 600000 });
     await p.waitForTimeout(3000);
     const r = await p.evaluate(async () => {

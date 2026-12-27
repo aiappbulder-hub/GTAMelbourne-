@@ -11,7 +11,7 @@
 const { chromium, devices } = require('playwright');
 const fs = require('fs');
 const PORT = process.env.PORT || 8786, TIER = process.env.TIER || 'low', SECS = +(process.env.SECS || 30), DT = 0.05;
-const URL_ = `http://localhost:${PORT}/melbourne3d/index.html?webgl&nointro&nofilm&nogovern&quality=${TIER}${process.env.EXTRA || ''}`;
+const URL_ = `http://localhost:${PORT}/melbourne3d/index.html?old&webgl&nointro&nofilm&nogovern&quality=${TIER}${process.env.EXTRA || ''}`;
 const log = (...a) => console.error(new Date().toISOString().slice(11, 19), ...a);
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });

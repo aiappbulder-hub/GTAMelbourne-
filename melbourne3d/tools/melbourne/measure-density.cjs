@@ -10,7 +10,7 @@ const R = 200; // m: the disc the blocks and the people are counted in
   const errs = [];
   p.on('pageerror', (e) => errs.push(e.message.slice(0, 200)));
   p.on('console', (m) => { if (m.type() === 'error') errs.push('CE ' + m.text().slice(0, 200)); });
-  await p.goto(`http://localhost:${process.env.PORT || 8823}/melbourne3d/index.html?webgl&quality=${process.env.Q || 'high'}&nointro&nofilm`, { timeout: 120000 });
+  await p.goto(`http://localhost:${process.env.PORT || 8823}/melbourne3d/index.html?old&webgl&quality=${process.env.Q || 'high'}&nointro&nofilm`, { timeout: 120000 });
   await p.waitForFunction(() => window.__city && __city.gameplay && __city.trafficSystem, null, { timeout: 600000 });
   console.log('loaded'); await p.waitForTimeout(2000);
   await p.evaluate(() => {

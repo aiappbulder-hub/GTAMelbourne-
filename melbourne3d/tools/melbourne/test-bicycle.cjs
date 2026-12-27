@@ -7,7 +7,7 @@ const { chromium } = require('playwright'); const OUT = process.env.OUT || '';
   const p = await b.newPage({ viewport: { width: 640, height: 400 } }); const errs = []; p.on('pageerror', (e) => errs.push(e.message.slice(0, 200)));
   const ok = (c, w) => { console.log(c ? 'PASS' : 'FAIL', w); if (!c) process.exitCode = 1; };
   const shot = async (n) => { if (OUT) await p.screenshot({ path: `${OUT}/${n}.jpg`, type: 'jpeg', quality: 85, timeout: 60000 }); };
-  await p.goto(`http://localhost:${process.env.PORT || 8765}/melbourne3d/index.html?webgl&quality=low&nogovern&nointro&nofilm&nopolice`, { timeout: 200000 });
+  await p.goto(`http://localhost:${process.env.PORT || 8765}/melbourne3d/index.html?old&webgl&quality=low&nogovern&nointro&nofilm&nopolice`, { timeout: 200000 });
   await p.waitForFunction(() => window.__city && __city.gameplay && __city.bicycles && __city.cast?.ready && document.elementFromPoint(320, 200)?.tagName === 'CANVAS', null, { timeout: 300000 });
   const st = () => p.evaluate(() => { const cm = __city.controllerManager, B = cm.entities.cyclist; return { mode: cm.activeMode, v: +B.speed.toFixed(2), x: +B.position.x.toFixed(1), z: +B.position.z.toFixed(1), shown: B.mesh.visible, label: cm.getActiveEntity().label, prompt: document.querySelector('.gp-prompt').textContent }; });
   const mode = (m, t = 60000) => p.waitForFunction((m) => __city.controllerManager.activeMode === m, m, { timeout: t }).catch(() => {});

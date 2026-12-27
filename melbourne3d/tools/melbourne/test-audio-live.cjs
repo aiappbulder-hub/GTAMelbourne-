@@ -8,7 +8,7 @@
 //   PORT=9093 FILM=1 node ...                                                  (the live default: with the intro film)
 const { chromium } = require('playwright');
 const PORT = process.env.PORT || 9093;
-const URL_ = `http://localhost:${PORT}/melbourne3d/index.html?webgl&quality=low${process.env.FILM ? '' : '&nofilm'}`;
+const URL_ = `http://localhost:${PORT}/melbourne3d/index.html?old&webgl&quality=low${process.env.FILM ? '' : '&nofilm'}`;
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 (async () => {
   const args = ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'];

@@ -4,7 +4,7 @@
 // Serve the repository root (python3 -m http.server 8765), then: node tools/melbourne/test-live-weather.cjs
 const { chromium } = require('playwright');
 const PORT = process.env.PORT || 8765;
-const BASE = `http://localhost:${PORT}/melbourne3d/index.html?webgl&quality=low&nointro&nofilm`;
+const BASE = `http://localhost:${PORT}/melbourne3d/index.html?old&webgl&quality=low&nointro&nofilm`;
 const SHOTS = process.env.SHOTS || '/tmp/claude-0/s/730792368869/scratchpad/wx';
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 const reply = (code, cloud, precip) => JSON.stringify({ current: { weather_code: code, cloud_cover: cloud, precipitation: precip, rain: precip, wind_speed_10m: 12, is_day: 1 } });

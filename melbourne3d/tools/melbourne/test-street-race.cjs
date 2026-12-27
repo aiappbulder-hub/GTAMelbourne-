@@ -17,7 +17,7 @@ const SHOTS = process.env.SHOTS || '';
     window.requestAnimationFrame = (f) => (window.__hold ? (held.push(f), 0) : raf(f));
     window.__go = () => { window.__hold = false; const h = held; held = []; h.forEach((f) => raf(f)); };
   });
-  await p.goto(`http://localhost:${process.env.PORT || 8952}/melbourne3d/index.html?webgl&quality=low&nogovern&nointro&nofilm&nopolice&norival`, { timeout: 120000 });
+  await p.goto(`http://localhost:${process.env.PORT || 8952}/melbourne3d/index.html?old&webgl&quality=low&nogovern&nointro&nofilm&nopolice&norival`, { timeout: 120000 });
   await p.waitForFunction(() => window.__city && __city.streetRace && __city.gameplay && document.elementFromPoint(360, 200)?.tagName === 'CANVAS', null, { polling: 1000 });
   await p.waitForTimeout(2000);
   const ok = (c, w) => { console.log(c ? 'PASS' : 'FAIL', w); if (!c) process.exitCode = 1; };

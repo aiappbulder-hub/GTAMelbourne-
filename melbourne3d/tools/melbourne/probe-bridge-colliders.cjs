@@ -16,7 +16,7 @@ const log = (...a) => console.log(...a);
   const errs = [];
   p.on('pageerror', (e) => errs.push(e.message.slice(0, 200)));
   const root = process.env.ROOT || '';
-  await p.goto(`http://localhost:${process.env.PORT || 8765}${root}/index.html?webgl&quality=low&nointro&nofilm&story`, { timeout: 120000 });
+  await p.goto(`http://localhost:${process.env.PORT || 8765}${root}/index.html?old&webgl&quality=low&nointro&nofilm&story`, { timeout: 120000 });
   await p.waitForFunction(() => window.__city && __city.bridges && __city.freeways && __city.missions, null, { timeout: 480000 });
   await p.waitForTimeout(2000);
 

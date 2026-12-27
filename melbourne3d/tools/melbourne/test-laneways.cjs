@@ -1,7 +1,7 @@
 // tools/melbourne/test-laneways.cjs: laneway life (js/laneway-life.js). Serve the repository root, then
 // PORT=8765 node tools/melbourne/test-laneways.cjs. PICS=dir also saves pictures. Exits 1 on a FAIL.
 const { chromium } = require('playwright');
-const URL_ = `http://localhost:${process.env.PORT || 8765}/melbourne3d/index.html?webgl&quality=low&nogovern&nointro&nofilm&freeroam`;
+const URL_ = `http://localhost:${process.env.PORT || 8765}/melbourne3d/index.html?old&webgl&quality=low&nogovern&nointro&nofilm&freeroam`;
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 const PICS = process.env.PICS;
 (async () => {
