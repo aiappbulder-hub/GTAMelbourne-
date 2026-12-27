@@ -237,7 +237,7 @@ export function createShots({ scene, cast, cameraSystem, controllerManager, voic
       const talking = run.line?.who === n && run.busy;
       const nth = [...String(n)].reduce((s, ch) => s + ch.charCodeAt(0), 0);
       let anim = q.turn?.clip || c.anim || (talking ? TALK[nth % TALK.length] : STAND[nth % STAND.length]);
-      if (anim === 'sit' && c.hips !== undefined && cast.hasClip?.(keyOf(n), 'm_sitting_idle')) anim = talking ? 'm_sitting_talking' : 'm_sitting_idle';
+      if (anim === 'sit' && c.hips !== undefined && cast.hasClip?.(n === 'You' ? 'player' : keyOf(n), 'm_sitting_idle')) anim = talking ? 'm_sitting_talking' : 'm_sitting_idle';
       const reach = c.reach ? c.reach(q.t, api) : null;
       const pose = { x: q.x, y: q.y, z: q.z, heading: q.h, reach: reach ? [].concat(reach) : undefined };
       if (c.hips !== undefined) { pose.hips = true; pose.y = world(0, c.hips, 0).y; } // (sitting: where the hips go)

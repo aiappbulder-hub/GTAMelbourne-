@@ -88,8 +88,8 @@ function doorFlash() {
     shots: cuts({ 'Little G': LG, Marsh: MARSH }, [
       { card: ['TEN YEARS EARLIER', 'The front door'], seconds: 2, cam: both, props: s.props, update: (t, api) => open(t, api, 0) },
       // Marsh's knock, before anybody opens up
-      { seconds: 2.9, cam: both, html: sepia, props: s.props, set: { Marsh: { at: [0.55, 1.35], face: 'Little G', anim: 'm_knock', hold: null, reach: null } }, update: (t, api) => open(t, api, 0) },
-      { seconds: 4, cam: both, html: sepia, props: s.props, set: { Marsh: { anim: null, hold: 'notebook', reach: MARSH.reach, at: [1.9, 1.6], path: [[0.55, 1.35]], speed: 1 } }, update: (t, api) => open(t, api, Math.min(1, t / 0.8)), lines: [['Marsh', 'Your housemate waved at me the whole way home. Mind if I run your name?', 0.6]] },
+      { seconds: 2.9, cam: both, html: sepia, props: s.props, set: { 'Little G': null, Marsh: { at: [0.55, 1.35], face: [-0.1, 0.3], anim: 'm_knock', hold: null, reach: null } }, update: (t, api) => open(t, api, 0) },
+      { seconds: 4, cam: both, html: sepia, props: s.props, set: { 'Little G': LG, Marsh: { face: 'Little G', anim: null, hold: 'notebook', reach: MARSH.reach, at: [1.9, 1.6], path: [[0.55, 1.35]], speed: 1 } }, update: (t, api) => open(t, api, Math.min(1, t / 0.8)), lines: [['Marsh', 'Your housemate waved at me the whole way home. Mind if I run your name?', 0.6]] },
       line(onG, 'Little G', 'Yeah, I do fucking mind.'),
       line(onMarsh, 'Marsh', "Hosier Lane. Possession. One bong, shaped like a dolphin. That's still open, you know.", { set: { Marsh: { path: [[0.5, 1.15]], speed: 0.3 } } }),
       line(onG, 'Little G', 'It was a gift!', { set: { 'Little G': { reach: null } } }),
