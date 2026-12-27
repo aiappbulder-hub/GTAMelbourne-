@@ -1728,7 +1728,8 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     startMarker.visible = false;
     const m = mission;
     const sky = window.__city?.weather;
-    if (opts?.bridge?.sky && sky) { skyWas = sky.mode; sky.set(opts.bridge.sky, { persist: false, instant: true }); }
+    const tint = opts?.bridge?.sky || opts?.link?.sky;
+    if (tint && sky) { skyWas = sky.mode; sky.set(tint, { persist: false, instant: !opts.link }); }
     if (def.weather && sky) { skyWas = sky.mode; sky.set(def.weather, { persist: false, instant: !opts?.link }); }
     if (opts?.again && redo?.i === i) { // (?rat: where you stood, and in what, when that step began)
       const r = redo; redo = null; delete resume[i];

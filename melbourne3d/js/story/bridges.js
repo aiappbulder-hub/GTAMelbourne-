@@ -31,7 +31,7 @@ export const BRIDGES = {
       actors: [{ key: 'davo_wait', who: 'Davo', at: { x: RUSSELL.x + 9, z: RUSSELL.z + 9 }, face: 'player' }] }, ...s]
   },
   R4: { // (the drive to the dock is part 5's own, so it comes first; then "Meanwhile", then the walk to the boat)
-    call: { from: 'Davo', part: 0 }, steps: (s) => [s[2], s[1], ...s.slice(3)]
+    sky: 'midnight', call: { from: 'Davo', part: 0 }, steps: (s) => [s[2], s[1], ...s.slice(3)]
   },
   // (the arrest ends on its own TEN YEARS LATER card and the phone in the evidence bag: no second card, straight to the walls)
   R5: { out: null, card: null, caption: ['2026', 'Pentridge Prison · D Division'], ring: true,
@@ -53,7 +53,7 @@ const CSS = `
 .br .br-card small, .br-title small { display: block; margin-top: 8px; font: 500 12px/1.3 Inter, system-ui, sans-serif; letter-spacing: .24em; text-transform: uppercase; opacity: .75; }
 .br .br-card.low { justify-content: flex-end; align-items: flex-start; padding: 0 5vw 14vh; text-shadow: 0 2px 8px #000; }
 .br-title { position: fixed; left: 4vw; bottom: 22vh; z-index: 31; color: #fff; text-shadow: 0 2px 8px #000; pointer-events: none; opacity: 0; transition: opacity .6s; }
-.br-money { position: fixed; left: 50%; transform: translateX(-50%); top: 74px; z-index: 31; font: 700 16px Inter, system-ui, sans-serif; color: #8ee07a; text-shadow: 0 1px 4px #000; pointer-events: none; }
+.br-money { position: fixed; left: 18px; top: 208px; z-index: 31; font: 700 16px Inter, system-ui, sans-serif; color: #8ee07a; text-shadow: 0 1px 4px #000; pointer-events: none; }
 .br-skip { position: fixed; right: 18px; top: 190px; z-index: 81; padding: 8px 14px; border: 1px solid rgba(255,255,255,.5); border-radius: 999px; background: rgba(0,0,0,.45); color: #fff; font: 600 13px Inter, system-ui, sans-serif; cursor: pointer; }
 .br-skip.film { top: auto; bottom: calc(11vh + 12px); }
 .br-skip[hidden], .br[hidden] { display: none; }
