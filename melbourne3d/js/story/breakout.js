@@ -144,8 +144,8 @@ const SCENES = {
       const c = (q.t + 3) % 7, k = Math.max(0, Math.min(1, c / 0.5, (1.9 - c) / 0.6)), glance = k * k * (3 - 2 * k);
       // both hands on the pole, pushing and drawing it: the right one higher on it, the left one lower and further out (the recorded
       // mop action is still the back's movement; its arms swung up over his head)
-      const sway = Math.sin(q.t * 2.3), top = by(o, 0.26 + sway * 0.07, 0.02 + sway * 0.05, 1.17), low = by(o, 0.42 + sway * 0.13, -0.16 + sway * 0.1, 0.95);
-      act(cast, ME, cast.playerModel, { ...o, reach: [top, { ...low, left: true }], act: { name: 'mop', t: q.t, arms: '' }, tilt: { roll: 0.42 - glance * 0.1, yaw: glance * 0.75 * (Math.floor((q.t + 3) / 7) % 2 ? -1 : 1), shrug: 0.22, phone: 'right' } }, 'idle');
+      const sway = Math.sin(q.t * 2.3), upper = by(o, 0.27 + sway * 0.05, 0.0 + sway * 0.02, 1.13), lower = by(o, 0.37 + sway * 0.07, -0.08 + sway * 0.03, 0.92);
+      act(cast, ME, cast.playerModel, { ...o, reach: [upper, { ...lower, left: true }], act: { name: 'mop', t: q.t, arms: '' }, tilt: { roll: 0.42 - glance * 0.1, yaw: glance * 0.75 * (Math.floor((q.t + 3) / 7) % 2 ? -1 : 1), shrug: 0.22, phone: 'right' } }, 'idle');
       fill(cast, ME, 0.3); fill(cast, 'r6_walker', 0.2); fill(cast, 'r6_smoker', 0.2);
       // the mop: through both fists, its head on the ground ahead of them
       cast.setHand(ME, 'left', 'fist'); cast.setHand(ME, 'right', 'fist');
