@@ -420,7 +420,8 @@ export function createAutoplay({ cm, missions, gameplay, autoDrive, phone, mapSy
     hp = g.dead ? 0 : g.health;
     if (inCar()) {
       const c = car(), v = Math.abs(c.speed);
-      if (speed - v > 7 && !d.blackout && !m.inCut) { // (not the game setting the car down for a scene) crashes++; note('crash', `${crashes}: ${speed.toFixed(0)} to ${v.toFixed(0)} m/s, ${at()}`); }
+      if (speed - v > 7 && !d.blackout && !m.inCut) { // (not the game setting the car down for a scene)
+        crashes++; note('crash', `${crashes}: ${speed.toFixed(0)} to ${v.toFixed(0)} m/s, ${at()}`); }
       speed = v;
       const b = blockAt(c.position.x, c.position.z);
       if (v > 2 && b && !b.median) path += dt;

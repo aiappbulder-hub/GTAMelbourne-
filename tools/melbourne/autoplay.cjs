@@ -20,6 +20,8 @@ const PORT = process.env.PORT || 8852, OUT = process.env.OUT || 'autoplay-shots'
     });
   };
   page.on('requestfailed', (r) => console.log('REQFAILED', r.url().slice(0, 160), r.failure()?.errorText));
+  page.on('response', (r) => { if (r.status() >= 400) console.log('HTTP', r.status(), r.url().slice(0, 160)); });
+  if (process.env.DEBUG) page.on('console', (m) => { if (!m.text().startsWith('[autoplay]')) console.log('PAGE', m.text().slice(0, 200)); });
   page.on('pageerror', (e) => { errors.push(e.message); console.log('PAGEERROR', e.message.slice(0, 300)); });
   page.on('console', (m) => {
     const s = m.text();
