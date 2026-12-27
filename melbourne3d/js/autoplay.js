@@ -51,13 +51,13 @@ export function createAutoplay({ cm, missions, gameplay, autoDrive, phone, mapSy
   const ready = (name, secs) => { if (cool[name] > 0) return false; cool[name] = secs; return true; };
 
   // ---------------------------------------------------------------- walking
-  const CELL = 0.6;
   let route = null, routeKey = '', routeAge = 0;
   // A* over a grid of the ground round the walker: walls, cars and water are solid (js/staging.js's clearance test)
-  function findPath(from, to, margin) {
-    const d = dist(from, to), reach = 55;
+  // (`wide`: for a car: a coarser grid over a much bigger patch, for the long way round a building)
+  function findPath(from, to, margin, wide = false) {
+    const d = dist(from, to), reach = wide ? 260 : 55, CELL = wide ? 2 : 0.6, pad = wide ? 150 : 16, most = wide ? 40000 : 9000;
     const goal = d > reach ? { x: from.x + (to.x - from.x) * reach / d, z: from.z + (to.z - from.z) * reach / d } : to;
-    const pad = 16, x0 = Math.min(from.x, goal.x) - pad, z0 = Math.min(from.z, goal.z) - pad;
+    const x0 = Math.min(from.x, goal.x) - pad, z0 = Math.min(from.z, goal.z) - pad;
     const W = Math.ceil((Math.abs(goal.x - from.x) + pad * 2) / CELL), H = Math.ceil((Math.abs(goal.z - from.z) + pad * 2) / CELL);
     const A = M().staging.around((from.x + goal.x) / 2, (from.z + goal.z) / 2, Math.hypot(W, H) * CELL / 2 + 1);
     const free = new Int8Array(W * H);
@@ -75,7 +75,7 @@ export function createAutoplay({ cm, missions, gameplay, autoDrive, phone, mapSy
     const h = (i, j) => Math.hypot(cx(i) - goal.x, cz(j) - goal.z) / CELL;
     gScore[sj * W + si] = 0; push(h(si, sj), sj * W + si);
     let best = sj * W + si, bh = h(si, sj), n = 0;
-    while (heap.length && n++ < 9000) {
+    while (heap.length && n++ < most) {
       const k = pop()[1];
       if (done[k]) continue;
       done[k] = 1;
@@ -96,7 +96,7 @@ export function createAutoplay({ cm, missions, gameplay, autoDrive, phone, mapSy
     // straightened: from each point, on to the furthest one in clear sight
     const out = [];
     for (let i = 0; i < cells.length - 1;) {
-      let j = Math.min(cells.length - 1, i + 14);
+      let j = Math.min(cells.length - 1, i + (wide ? 6 : 14));
       while (j > i + 1 && !A.line(cells[i].x, cells[i].z, cells[j].x, cells[j].z)) j--;
       out.push(cells[j]); i = j;
     }
@@ -158,7 +158,7 @@ export function createAutoplay({ cm, missions, gameplay, autoDrive, phone, mapSy
     if (direct && d < 220) {
       driveOff();
       routeAge += 1;
-      if (!route?.length || routeAge > 30) { route = findPath(p, to, 1.3); routeAge = 0; }
+      if (!route?.length || routeAge > 200) { route = findPath(p, to, 1.1, true); routeAge = 0; }
       while (route.length > 1 && dist(p, route[0]) < 6) route.shift();
       steerCar(route[0] || to, d < r * 0.6 ? 0 : clamp(d * 0.45, 3, 8));
       return;
@@ -400,6 +400,7 @@ export function createAutoplay({ cm, missions, gameplay, autoDrive, phone, mapSy
   function watchStuck(dt) {
     const moving = goal && !/waiting|watching|hiding|shooting|cover|chasing|choosing/.test(state);
     if (!moving) { idle = 0; bestD = Infinity; return; }
+    if (direct && inCar() && Math.abs(car().speed) > 2) { idle = 0; return; }
     const d = dist(me(), goal);
     if (d < bestD - 2.5 || d < 3 || Math.abs(d - bestD) > 120) { bestD = d; idle = 0; return; }
     idle += dt;
