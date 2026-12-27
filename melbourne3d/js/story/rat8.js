@@ -687,7 +687,7 @@ export const JOBS = [{
     { text: "Vince's table.", shots: TABLE },
     { text: 'In your ear.', shots: EARS },
     { text: 'The money.', shots: WALK },
-    { text: 'Vince is getting away. Get through his men.', targets: 5, spawn: men, tick: chase, enough: { after: 60, left: 2 }, noDrive: true, keepOut, give: 'pistol', ally: 'Tess', retry: { at: 'R8_VINCE' } },
+    { text: 'Vince is getting away. Get through his men.', targets: 5, spawn: men, during: chase, enough: { after: 60, left: 2 }, noDrive: true, keepOut, give: 'pistol', ally: 'Tess', retry: { at: 'R8_VINCE' } },
     { text: 'Newspaper.', shots: BOOM },
     { text: 'Smoke.', shots: AFTER }
   ]

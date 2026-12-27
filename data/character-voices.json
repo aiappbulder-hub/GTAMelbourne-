@@ -6413,6 +6413,56 @@
       "file": "dialogue/davo/davo_n121.mp3",
       "duration": 3.94,
       "take": "designed"
+    },
+    {
+      "id": "little_g_n125",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "I'm not telling you sh... Hang on. Nonna's Share. That's Vince's fucking boat.",
+      "file": "dialogue/little-g/little_g_n125.mp3",
+      "duration": 3.68,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_n126",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "It wasn't the bong, bro. It was Vince's boat. I couldn't get you on the phone.",
+      "file": "dialogue/little-g/little_g_n126.mp3",
+      "duration": 3.84,
+      "take": "clone"
+    },
+    {
+      "id": "marsh_n123",
+      "character": "marsh",
+      "category": "story",
+      "folder": "dialogue/marsh",
+      "text": "Your mate Callum robbed Vince Lombardo. Vince will have a hit out on him by now. He's leaving tonight. Tell me where he is, or you're going down for the bong.",
+      "file": "dialogue/marsh/marsh_n123.mp3",
+      "duration": 9.04,
+      "take": "designed"
+    },
+    {
+      "id": "marsh_n124",
+      "character": "marsh",
+      "category": "story",
+      "folder": "dialogue/marsh",
+      "text": "What boat?",
+      "file": "dialogue/marsh/marsh_n124.mp3",
+      "duration": 0.86,
+      "take": "designed"
+    },
+    {
+      "id": "brayden_n127",
+      "character": "brayden",
+      "category": "story",
+      "folder": "dialogue/brayden",
+      "text": "I'm not saying we're rich. I'm just saying after tonight nobody's ever going to see me and Callum again.",
+      "file": "dialogue/brayden/brayden_n127.mp3",
+      "duration": 5.8,
+      "take": "designed"
     }
   ]
 }
