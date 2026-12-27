@@ -66,12 +66,14 @@ Play: fight four bikies outside the pub; one rides off, chase him down.
 - Davo: Told them. Should I not have? ...I shouldn't have, should I.
 
 ## 3. Little G (West Gate, then Fitzroy) - about 3 min
+- Little G (call, as part 2 ends and you have driven a while; you then drive there): Bro, meet me on Clarendon Street. It's about Brayden.
 S1 as it is, with his real recordings: the filmed West Gate opening, the drive, Brayden and the air fryer (always the fryer). New last lines:
 - Brayden: Hey, you blokes want to know something? Casino on the river. The cage door doesn't lock. I did a week there on dishes.
 - Little G: You did a week. On dishes. YOU.
 - Brayden: Yeah, they let me go.
 
 ## 4. The Casino (Crown's inside, called just "the casino") - about 3 min
+- Davo (call, before you pick him up and drive him to the casino): It's tonight, mate. The casino. Come and get me, and wear something nice.
 B5's heist, with Davo, Little G and Brayden in the ear in place of Ruby. The four meet on the promenade.
 - Callum: Who owns this place?
 - Davo: Some company. It's always some company.
@@ -154,6 +156,7 @@ Little G lifts a floorboard.
 - Callum: Davo. Get me a meeting with Vince.
 
 ## 8. Peace Talks (Lygon Street) - about 3 min
+- Davo (riding with you after Nan's; he takes a call, then tells you): Vince said yes. Lygon Street, his table. I don't like it, mate.
 The bag in Callum's car is full of newspaper; the real money stays under Brayden's bed. Only Callum, Davo and Little G know: nobody has told Brayden. Drive to Vince's restaurant with Davo; Little G and Brayden watch the cars.
 While Callum is inside, Snake, on Vince's orders, slips a bomb into the bag so Callum's car blows up on the way home (the player sees his hand and a red light). Brayden, trying to be useful, has already carried "the money" over to Vince's car.
 - Vince: You know my niece. She'll fix you a drink.
