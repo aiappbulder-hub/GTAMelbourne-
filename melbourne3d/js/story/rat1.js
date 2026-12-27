@@ -102,7 +102,7 @@ const collar = (t, api) => {
 /** Vince takes his glass off the table (GRAB s into the shot), sips, and puts it back (BACK); the left hand stays on the cloth */
 const GRAB = 0.8, BACK = 4.2;
 const toGlass = (t, api) => {
-  const w = t < BACK ? Math.max(ramp(t, 0.15, GRAB - 0.15) * (1 - ramp(t, GRAB, GRAB + 0.6)), ramp(t, 3.4, BACK - 0.1)) : 1 - ramp(t, BACK, BACK + 0.7);
+  const w = t < BACK ? Math.max(ramp(t, 0.15, GRAB - 0.15) * (1 - ramp(t, GRAB + 0.3, GRAB + 0.9)), ramp(t, 3.2, BACK - 0.1)) : 1 - ramp(t, BACK, BACK + 0.7);
   const rest = P(api, 0.27, 0.85, 0.8, true), q = api.person('Vince');
   if (w <= 0 || !q) return [rest];
   const at = api.world(-0.26, 0.796, 0.93), f = { x: Math.sin(q.h), y: 0, z: Math.cos(q.h) };

@@ -912,14 +912,17 @@ export function createCast({ scene, controllerManager, night = null }) {
       }
     }
   }
+  const _level = new THREE.Quaternion();
   function tipCup(a, act) {
+    if (!(act.act.nearR || act.act.nearL)) return; // (only a drinking action has a cup to keep level)
     for (const s of act.arms) {
       const k = act.near[s], prop = a.handPose?.[s]?.prop;
-      if (!(k > 0.05) || !prop || !cupAtLips(a, prop, _at)) continue;
+      if (!prop || !cupAtLips(a, prop, _at)) continue;
       const grip = a.handPose[s].grip || 0; // (tipped about where the fingers hold it, so it never leaves them)
       _hp.set(0, 1, 0).applyQuaternion(prop.quaternion);
       prop.position.addScaledVector(_hp, grip);
-      prop.quaternion.slerp(_tipQ.setFromUnitVectors(_hp.set(0, 1, 0), _up), k);
+      // (upright on the way up and down, so nothing spills; tipped to the lips at the sip)
+      prop.quaternion.slerp(_level.identity().slerp(_tipQ.setFromUnitVectors(_hp.set(0, 1, 0), _up), k), act.w);
       prop.position.addScaledVector(_hp.set(0, 1, 0).applyQuaternion(prop.quaternion), -grip);
     }
   }
