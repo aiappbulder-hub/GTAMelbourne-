@@ -25,6 +25,12 @@ import { makeProp, giveProp, dropProps } from './props.js';
 import { dress } from './uniform.js';
 import { clearSet, safeCamera } from './clear-set.js';
 
+// how each of them walks (js/people.js M2M_WALK; `walk` on a person in a shot says otherwise)
+const WALKS = { Vince: 'formal', Marsh: 'formal', 'Little G': 'relaxed', Brayden: 'happy', Tess: 'female' };
+// ways of standing while others talk, and of talking: by who it is, so no two beside each other move alike
+const STAND = ['idle', 'm_idle_subtle', 'm_idle_listening', 'm_idle_a'];
+const TALK = ['talk', 'm_idle_talking'];
+
 const CSS = `
 body.cutscene .gp-hp, body.cutscene .gp-shield, body.cutscene .gp-name, body.cutscene .gm-sub, body.cutscene #potato-hint { display: none !important; }
 body.cutscene .gm-cut.shot-line { background: rgba(10,10,14,.86); border: 1px solid rgba(255,255,255,.16); border-radius: 12px; box-sizing: border-box; height: auto; line-height: 1.35; }`;
@@ -218,12 +224,25 @@ export function createShots({ scene, cast, cameraSystem, controllerManager, voic
       if (c.y !== undefined) q.y = world(0, c.y, 0).y;
       if (c.yAt) q.y = c.yAt(q.x, q.z);
       const want = h ?? (c.face !== undefined ? heading(q, c.face) : q.h ?? run.turn);
-      q.h = q.h === null ? want : q.h + Math.atan2(Math.sin(want - q.h), Math.cos(want - q.h)) * Math.min(1, dt * 7);
-      const anim = c.anim || (run.line?.who === n && run.busy ? 'talk' : 'idle');
+      // a big turn on the spot is stepped round (a turn clip while the heading follows), not spun
+      const off = q.h === null ? 0 : Math.atan2(Math.sin(want - q.h), Math.cos(want - q.h));
+      if (!q.turn && !speed && c.hips === undefined && !c.anim && Math.abs(off) > 0.9 && cast.hasClip?.(keyOf(n), 'm_turn_left_90'))
+        q.turn = { from: q.h, by: off, t: 0, dur: Math.abs(off) > 2.4 ? 1.7 : 1.15, clip: `m_turn_${off > 0 ? 'left' : 'right'}_${Math.abs(off) > 2.4 ? 180 : 90}` };
+      if (q.turn && speed) q.turn = null;
+      if (q.turn) {
+        q.turn.t += dt;
+        const k = Math.min(1, q.turn.t / q.turn.dur);
+        q.h = q.turn.from + q.turn.by * k * k * (3 - 2 * k);
+      } else q.h = q.h === null ? want : q.h + off * Math.min(1, dt * 7);
+      const talking = run.line?.who === n && run.busy;
+      const nth = [...String(n)].reduce((s, ch) => s + ch.charCodeAt(0), 0);
+      let anim = q.turn?.clip || c.anim || (talking ? TALK[nth % TALK.length] : STAND[nth % STAND.length]);
+      if (anim === 'sit' && c.hips !== undefined && cast.hasClip?.(keyOf(n), 'm_sitting_idle')) anim = talking ? 'm_sitting_talking' : 'm_sitting_idle';
       const reach = c.reach ? c.reach(q.t, api) : null;
       const pose = { x: q.x, y: q.y, z: q.z, heading: q.h, reach: reach ? [].concat(reach) : undefined };
       if (c.hips !== undefined) { pose.hips = true; pose.y = world(0, c.hips, 0).y; } // (sitting: where the hips go)
-      if (speed) pose.speed = speed;
+      if (speed) { pose.speed = speed; pose.walk = c.walk ?? WALKS[n]; }
+      if (q.turn) { pose.rate = 1.98 / q.turn.dur; if (q.turn.t >= q.turn.dur) q.turn = null; }
       // a motion-captured action (js/acts.js): { name, at (s into the shot it starts), ... }, or (t, api) => the request
       if (c.act) pose.act = typeof c.act === 'function' ? c.act(q.t, api) : { ...c.act, t: q.t - (c.act.at || 0) };
       const actor = cast.actor(keyOf(n));

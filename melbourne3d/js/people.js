@@ -61,6 +61,10 @@ const UPPER_BONES = /^(Spine|Spine1|Spine2|Neck|Head|(Left|Right)(Shoulder|Arm|F
 const TALK_URL = new URL('talk-clips.glb', ARA_BASE);
 const TALK_KEYS = { 'UAL talk': ['talk', 'talk_cool', 'talk_assured', 'talk_angry', 'talk_excited', 'talk_nervous'], 'UAL fold arms': ['listen', 'listen_angry'],
   'UAL yes': ['nod'], 'UAL no': ['deny', 'no'], 'UAL phone': ['phone'], 'UAL sit talk': ['sit_talk'], 'UAL rail call': ['call'] };
+// Mesh2Motion's clips (CC0), retargeted with their fingers by tools/ara/retarget_m2m.py: 'walk-formal' there is 'm_walk_formal' here
+const M2M_URL = new URL('m2m-clips.glb', ARA_BASE);
+// the ground speed (m/s) each of their walks steps at (the planted foot's, printed by the retargeter)
+const M2M_WALK = { formal: 0.8, relaxed: 0.88, happy: 1.21, drunk: 0.69, female: 0.91 };
 const JOG_STRIDE = 5.75 * 0.866, SPRINT_STRIDE = 7.2 * 0.6667; // metres a left-foot cycle covers (the planted foot's speed on Ara's legs, tools/ara/run-sheet.html)
 // Recoil per weapon: how far the muzzle flips up (rad), the gun is pulled back (m) and the torso rocks back (rad) at a shot
 const RECOIL = { pistol: { rise: 0.17, back: 0.05, torso: 0.07 }, uzi: { rise: 0.05, back: 0.03, torso: 0.02 }, shotgun: { rise: 0.3, back: 0.13, torso: 0.17 },
@@ -246,6 +250,9 @@ export function createCast({ scene, controllerManager, night = null }) {
     }
     return out;
   }).catch((e) => { console.warn('[people] no talk clips', e); return null; }));
+  let m2mLoad = null;
+  const loadM2M = () => m2mLoad || (m2mLoad = loader.loadAsync(M2M_URL.href).then((g) => Object.fromEntries(g.animations.map((c) => [`m_${c.name.replace(/-/g, '_')}`, c])))
+    .catch((e) => { console.warn('[people] no Mesh2Motion clips', e); return null; }));
   /** The seated talk: the clip's upper body over the chair idle's pose at its first frame (legs, pelvis) held still */
   function seatedTalk(talk, sit) {
     const c = talk.clone();
@@ -282,6 +289,7 @@ export function createCast({ scene, controllerManager, night = null }) {
           if (walk) { ARA_GAIT.walk = walk.stride / walk.duration; ARA_PHASE.walk = 0; WALK_STRIDE = walk.stride; }
           const ual = await loadUal(); // (the others borrow the player's, so the player's set has them all before they're copied)
           if (ual) { Object.assign(ownClips.get(id), ual); if (ual.jump_land) { calmJump(ownClips.get(id), ual); softLanding(ownClips.get(id), ual.jump_land); } }
+          Object.assign(ownClips.get(id), await loadM2M());
           const talk = await loadTalk();
           if (talk) {
             const mine = ownClips.get(id);
@@ -384,7 +392,8 @@ export function createCast({ scene, controllerManager, night = null }) {
   // gestures that play once and then hand back to whatever the person was doing
   const ONCE = new Set(['wave', 'nod', 'deny', 'no', 'shrug', 'laugh', 'cheer', 'die']);
   // clips that play once from their start (the jump's take-off and landing) without the gesture rules of ONCE
-  const ONESHOT = new Set(['jump_start', 'jump_land', 'roll']);
+  const ONESHOT = new Set(['jump_start', 'jump_land', 'roll', ...['sitting_enter', 'sitting_exit', 'knock', 'open_door', 'pickup_table', 'pick_up', 'reject', 'confused',
+    'angry', 'insult', 'greeting', 'head_nod', 'yes', 'turn_left_90', 'turn_right_90', 'turn_left_180', 'turn_right_180'].map((n) => `m_${n}`)]);
   const oneShot = (n) => ONCE.has(n) || ONESHOT.has(n) || n.endsWith('_up');
   // Clips that would visibly come round again (idles, talking, listening, sitting: motion capture cut to a length, not
   // made to loop): just before one ends, the person drifts into another from its group instead
@@ -1826,7 +1835,9 @@ export function createCast({ scene, controllerManager, night = null }) {
     // pose.speed (m/s): a walker, stepping at the pace they really move and standing in `anim` once they arrive.
     // pose.ease (rad/s): the heading turns towards pose.heading at most that fast (and settles) instead of snapping
     a.cname = key.startsWith('cut_') ? key.slice(4) : null;
-    if (pose.speed !== undefined) gait(a, pose.speed, anim); else play(a, anim, talkRate(anim)); // (a mood they've no clip for plays the idle, but stays their mood: the phone comes out for 'phone')
+    const style = pose.speed > 0.15 && M2M_WALK[pose.walk] ? `m_walk_${pose.walk}` : null; // (their own way of walking)
+    if (style && has(a, style)) play(a, style, THREE.MathUtils.clamp(pose.speed / M2M_WALK[pose.walk], 0.6, 1.6));
+    else if (pose.speed !== undefined) gait(a, pose.speed, anim); else play(a, anim, pose.rate || talkRate(anim)); // (a mood they've no clip for plays the idle, but stays their mood: the phone comes out for 'phone')
     // pose.fall (0..1): tipped over backwards as the crowd's dead go down (a carjacked driver dragged out lands on
     // their back; 0 stands them up again)
     a.fall = pose.fall || 0;
@@ -2283,6 +2294,8 @@ export function createCast({ scene, controllerManager, night = null }) {
     /** Draw the player at a pose of the car sequence's (js/gameplay.js) while on foot: { x, y, z, heading, anim,
      *  timeScale, reach }, reach an arm's target { x, y, z, w (0..1), left }; null hands back to the controller */
     setPlayerPose(o) { playerPose = o; },
+    /** Has whoever this is (a story key, or 'player') got that clip? */
+    hasClip(key, name) { const a = key === 'player' ? playerActor : extras.get(key); return !!a && has(a, name); },
     setPlayerPhone(on) { playerPhone = !!on; },
     /** for checks: a body's actor (the player's, a story character's, an extra's or a gunman's by key) */
     actor(who) { return who === 'player' ? playerActor : story[who] || extras.get(who) || gunmen.get(who) || null; },
