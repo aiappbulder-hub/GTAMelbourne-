@@ -859,15 +859,16 @@ export function createCast({ scene, controllerManager, night = null }) {
     if ((a.phoneW || 0) > 0.3 && !a.handPose?.R.pose) { setHand(a, 'right', 'phone'); a.phoneHand = true; } else if (a.phoneHand && (a.phoneW || 0) <= 0.3) { a.phoneHand = false; setHand(a, 'right', null); }
     applyHands(a, dt, { talk: _talk });
     // (in a filmed scene, or just after a line: elbows that bend, breathe and talk; and a moment's grace between lines)
-    if (convo && a.cname) a.sceneT = clock;
+    if ((convo || a.inScene) && a.cname) a.sceneT = clock;
+    a.inScene = false; // (js/story/shots.js sets it every frame)
     a.flexW = (a.flexW || 0) + ((a.sceneT !== undefined && clock - a.sceneT < 2 && !(a.vs > 0.3) ? 1 : 0) - (a.flexW || 0)) * (1 - Math.exp(-dt * 3));
     if (a.flexW > 0.5) reach = letDown(a, dt, reach);
     if (reach || a.flexW > 0.01) {
-      const B = bonesOf(a), m = a.solved || (a.solved = new Map(Object.values(B).filter(Boolean).map((b) => [b, { pre: new THREE.Quaternion(), post: new THREE.Quaternion(), on: false }])));
+      const B = bonesOf(a), S = skelOf(a), m = a.solved || (a.solved = new Map([...Object.values(B), S.Spine1, S.Neck, S.LeftUpLeg, S.LeftLeg, S.LeftFoot, S.RightUpLeg, S.RightLeg, S.RightFoot].filter(Boolean).map((b) => [b, { pre: new THREE.Quaternion(), post: new THREE.Quaternion(), on: false }])));
       unsolve(a);
       for (const [b, q] of m) q.pre.copy(b.quaternion);
       a.group.updateMatrixWorld(true);
-      if (a.flexW > 0.01) bendElbows(a, dt, reach ? [].concat(reach) : []);
+      if (a.flexW > 0.01 && a.cname) stance(a, dt, reach ? [].concat(reach) : []);
       for (const r of reach ? [].concat(reach) : []) if (r.w > 0.01) reachWith(a, r, Math.min(1, r.w), (t, w) => reachArm(a, t, w));
       for (const [b, q] of m) { q.post.copy(b.quaternion); q.on = true; }
     }
@@ -887,30 +888,75 @@ export function createCast({ scene, controllerManager, night = null }) {
     }
     return list.length ? list : null;
   }
-  // The clips hold the elbows nearly locked. Never quite straight (and breathing), and whoever is talking gestures from the forearm:
-  // one hand more than the other, each person at their own pace. An arm that is reaching for something is left to the reach
-  const _eS = new THREE.Vector3(), _eE = new THREE.Vector3(), _eH = new THREE.Vector3(), _eF = new THREE.Vector3();
-  function bendElbows(a, dt, reaches) {
-    const B = bonesOf(a), seed = hash1(a.cname), h = a.heading, t = clock + seed * 40;
+  // The clips hold the elbows nearly locked and everyone the same way. In a filmed scene each person has their own way of standing:
+  // arms hanging with a bend (and breathing), a hand in a pocket, a thumb in the belt, arms folded, the weight moved from leg to leg
+  // now and then; whoever is talking gestures from the forearm instead. An arm that reaches for or holds something is left to that
+  const _eS = new THREE.Vector3(), _eE = new THREE.Vector3(), _eH = new THREE.Vector3(), _eF = new THREE.Vector3(), _hip = new THREE.Vector3();
+  const _to = new THREE.Vector3(), _pole = new THREE.Vector3(), _fw = new THREE.Vector3(), _lf = new THREE.Vector3(), _tq = new THREE.Quaternion(), _tp = new THREE.Quaternion(), _ti = new THREE.Quaternion();
+  const STANCES = {
+    You: ['hang', 'pocket', 'hang', 'belt'], Davo: ['belt', 'hang', 'pocket', 'cross'], Brayden: ['pocket', 'hang', 'cross', 'hang'],
+    Vince: ['hang', 'cross', 'hang', 'belt'], Tess: ['cross', 'hang', 'pocket', 'hang']
+  };
+  const OTHERS = [['hang', 'belt', 'hang', 'cross'], ['pocket', 'hang', 'belt', 'hang'], ['cross', 'hang', 'pocket', 'hang']];
+  // (a turn about a world axis, of a bone that is put back before the next frame)
+  function turnBone(bone, axis, ang) {
+    bone.parent.updateWorldMatrix(true, false);
+    bone.parent.getWorldQuaternion(_tp);
+    bone.quaternion.premultiply(_tq.setFromAxisAngle(axis, ang).premultiply(_ti.copy(_tp).invert()).multiply(_tp));
+    bone.updateWorldMatrix(false, true);
+  }
+  function stance(a, dt, reaches) {
+    const B = bonesOf(a), S = skelOf(a), seed = hash1(a.cname), h = a.heading, t = clock + seed * 40;
     const talks = !!convo && convo.speaker === a.cname;
     a.gesture = (a.gesture || 0) + ((talks ? 1 : 0) - (a.gesture || 0)) * (1 - Math.exp(-dt * 3));
+    const list = STANCES[a.cname] || OTHERS[Math.floor(seed * 997) % OTHERS.length];
+    const st = a.st || (a.st = { i: 0, t: 4 + seed * 3, arm: [{ k: 'hang', w: 0 }, { k: 'hang', w: 0 }], lean: 0, side: seed > 0.5 ? 1 : -1 });
+    st.t -= dt;
+    if (st.t <= 0 && !talks) { st.i = (st.i + 1) % list.length; st.t = 4 + ((seed * 31 + st.i * 0.37) % 1) * 4; st.side = -st.side; }
+    const still = !(a.vs > 0.3) && !((a.loco?.s || 0) > 0.3) && !/^(sit|phone|crouch|die)/.test(a.logical || '');
+    st.lean += ((still ? st.side : 0) - st.lean) * (1 - Math.exp(-dt * 1.6));
+    // the weight on one leg: the other knee eases, the chest leans a touch over the standing one
+    _fw.set(Math.sin(h), 0, Math.cos(h));
+    _lf.set(Math.cos(h), 0, -Math.sin(h));
+    const sh = st.lean * a.flexW, easy = sh > 0 ? 'Right' : 'Left', k = Math.abs(sh), up = S[`${easy}UpLeg`], leg = S[`${easy}Leg`], foot = S[`${easy}Foot`];
+    if (still && k > 0.01 && up && leg && foot) { turnBone(up, _lf, -0.07 * k); turnBone(leg, _lf, 0.15 * k); turnBone(foot, _lf, -0.08 * k); }
+    if (still && S.Spine1 && S.Neck) { turnBone(S.Spine1, _fw, sh * 0.035); turnBone(S.Neck, _fw, -sh * 0.02); }
+    const want = list[st.i], oneSide = (seed > 0.5) === (st.i % 4 < 2);
     for (const left of [false, true]) {
       const U = left ? B.L_UpperArm : B.R_UpperArm, F = left ? B.L_Forearm : B.R_Forearm, H = left ? B.L_Hand : B.R_Hand;
       if (!U || !F || !H || (!left && (a.phoneW || 0) > 0.3)) continue;
       const free = 1 - Math.min(1, reaches.reduce((w, r) => (!!r.left === left ? Math.max(w, r.w) : w), 0));
+      const holds = !!a.handPose?.[left ? 'L' : 'R']?.prop || free < 0.99;
+      const arm = st.arm[left ? 1 : 0];
+      let kind = want === 'cross' ? 'cross' : (want === 'pocket' || want === 'belt') && left === oneSide ? want : 'hang';
+      if (!still || holds || (kind === 'cross' && st.arm[left ? 0 : 1].holds)) kind = 'hang';
+      if (talks && ((seed > 0.5) === left || kind === 'cross')) kind = 'hang';
+      arm.holds = holds;
+      // one way of standing eases out before the next eases in
+      if (arm.k !== kind) { arm.w = Math.max(0, arm.w - dt / 0.8); if (arm.w <= 0) arm.k = kind; } else arm.w = Math.min(1, arm.w + dt / 0.9);
       U.getWorldPosition(_eS); F.getWorldPosition(_eE); H.getWorldPosition(_eH);
       _eS.sub(_eE); _eH.sub(_eE);
       const bent = Math.PI - _eS.angleTo(_eH); // (0: straight)
-      const rest = 0.4, breath = 0.05 * Math.sin(t * 1.5 + (left ? 0.7 : 0));
+      const rest = 0.45 + 0.17 * ((seed * 7 + (left ? 0.45 : 0)) % 1), breath = 0.06 * Math.sin(t * 1.5 + (left ? 0.7 : 0));
       const lead = (seed > 0.5) === left ? 1 : 0.45, p = left ? 2.1 : 0;
       const beat = 0.42 + 0.3 * Math.sin(t * (1.6 + seed) + p) + 0.16 * Math.sin(t * (3 + seed * 1.3) + p * 2);
-      let add = (Math.max(0, rest - bent) + (breath + 0.05) * 1.4 + a.gesture * lead * beat * Math.max(0, 1 - bent / 1.8)) * a.flexW * free;
-      if (add < 0.005) continue;
-      const out = left ? 0.2 : -0.2; // (+x of the body is its left)
-      _eF.set(Math.sin(h) + Math.cos(h) * out, 0.35, Math.cos(h) - Math.sin(h) * out).normalize();
-      _eF.crossVectors(_eH.normalize(), _eF).normalize();
-      swing(a, F, _eF, add);
-      F.updateWorldMatrix(false, true);
+      const add = (Math.max(0, rest - bent) + breath + a.gesture * lead * beat * Math.max(0, 1 - bent / 1.8)) * a.flexW * free;
+      if (add > 0.005) {
+        const out = left ? 0.2 : -0.2; // (+x of the body is its left)
+        _eF.set(Math.sin(h) + Math.cos(h) * out, 0.35, Math.cos(h) - Math.sin(h) * out).normalize();
+        _eF.crossVectors(_eH.normalize(), _eF).normalize();
+        swing(a, F, _eF, add);
+        F.updateWorldMatrix(false, true);
+      }
+      const w = smoothK(arm.w) * a.flexW * free * (holds ? 0 : 1);
+      if (arm.k === 'hang' || w < 0.01 || !S.Hips) continue;
+      const sg = left ? 1 : -1;
+      S.Hips.getWorldPosition(_hip);
+      U.getWorldPosition(_eS);
+      if (arm.k === 'pocket') { _to.copy(_hip).addScaledVector(_lf, sg * 0.19).addScaledVector(_fw, 0.07); _to.y -= 0.01; _pole.copy(_lf).multiplyScalar(sg).addScaledVector(_fw, -0.7); }
+      else if (arm.k === 'belt') { _to.copy(_hip).addScaledVector(_lf, sg * 0.09).addScaledVector(_fw, 0.17); _to.y += 0.07; _pole.copy(_lf).multiplyScalar(sg).addScaledVector(_fw, -0.2); _pole.y = -0.3; }
+      else { _to.copy(_eS).addScaledVector(_lf, -sg * 0.29).addScaledVector(_fw, left ? 0.18 : 0.24); _to.y -= left ? 0.3 : 0.25; _pole.copy(_lf).multiplyScalar(sg * 0.7).addScaledVector(_fw, 0.25); _pole.y = -1; }
+      reachArm(a, { x: _to.x, y: _to.y, z: _to.z, left, pole: _pole }, w);
     }
   }
   // How fast the talking clip runs: the hands start on a stressed word and settle after it, so the capture never goes round and round
@@ -960,7 +1006,7 @@ export function createCast({ scene, controllerManager, night = null }) {
     if (m.size) all.set(clip, m);
     return all.get(clip);
   }
-  const _cm = new THREE.Quaternion(), _cq = new THREE.Quaternion(), _cv = new THREE.Vector3(), _cL = new THREE.Vector3(), _cF = new THREE.Vector3();
+  const _cm2 = new THREE.Vector3(), _cm = new THREE.Quaternion(), _cq = new THREE.Quaternion(), _cv = new THREE.Vector3(), _cL = new THREE.Vector3(), _cF = new THREE.Vector3();
   /** Run after the actor's mixer update. `own`: nothing else layers this actor's bones this frame (the story people, the extras) */
   function convoLayer(a, dt, own) {
     if (!a.cname || dt <= 0) return;
@@ -969,7 +1015,8 @@ export function createCast({ scene, controllerManager, night = null }) {
     const g = a.gz || (a.gz = { w: 0, hy: 0, hp: 0, ey: 0, ep: 0, sx: 0, sy: 0, sT: 0, gl: 0, glS: 1, glT: 2, nod: -1, nodN: 1, nodK: -1, amp: 1, lean: 0, shrug: 0, roll: 0, seed: hash1(a.cname) });
     const live = !!convo && a.group.visible;
     if (live) convoActors.set(a.cname, a);
-    if (!live && g.w < 0.01 && !(g.down > 0.01) && Math.abs(g.amp - 1) < 0.015 && Math.abs(g.lean) < 0.004 && g.nod < 0 && Math.abs(g.roll) < 0.002 && g.shrug < 0.01) { g.w = 0; return; }
+    const staged = a.ara && a.sceneT !== undefined && clock - a.sceneT < 0.3;
+    if (!staged && Math.abs(g.lv || 0) < 0.01 && !live && g.w < 0.01 && !(g.down > 0.01) && Math.abs(g.amp - 1) < 0.015 && Math.abs(g.lean) < 0.004 && g.nod < 0 && Math.abs(g.roll) < 0.002 && g.shrug < 0.01) { g.w = 0; return; }
     if (own) unlayer(a);
     const speaker = live && convo.speaker === a.cname;
     const style = speaker && /^(sit_)?talk/.test(a.logical || '') ? TALK_STYLE[convo.mood] || TALK_STYLE[a.logical] : null;
@@ -999,6 +1046,10 @@ export function createCast({ scene, controllerManager, night = null }) {
       }
     }
     a.group.updateMatrixWorld(true);
+    // in a filmed scene the head is held level (the captured idles have it hanging, eyes on the floor): how far off it is now
+    let level = 0;
+    if (staged) { head.localToWorld(_cv.set(0, 0, 1)).sub(head.getWorldPosition(_cm2)).normalize(); level = -Math.asin(THREE.MathUtils.clamp(_cv.y, -1, 1)); }
+    g.lv = (g.lv || 0) + (THREE.MathUtils.clamp(level, -0.55, 0.55) - (g.lv || 0)) * (1 - Math.exp(-dt * 5));
     const h = a.heading;
     _cF.set(Math.sin(h), 0, Math.cos(h));
     _cL.set(Math.cos(h), 0, -Math.sin(h));
@@ -1009,7 +1060,12 @@ export function createCast({ scene, controllerManager, night = null }) {
     // who they look at: the speaker at who they address, everyone else at the speaker
     let tgt = null;
     if (live) {
-      const t = convoActors.get(speaker ? convo.addressee : convo.speaker);
+      let t = convoActors.get(speaker ? convo.addressee : convo.speaker);
+      // whoever is talking looks to the others now and then, and back
+      if (speaker && convo.lineT % 3.4 > 2.2) {
+        const others = [...convoActors.values()].filter((o) => o !== a && o !== t && o.group.visible && o.headAt);
+        if (others.length) t = others[(convo.k || 0) % others.length];
+      }
       if (t && t !== a && t.group.visible && t.headAt) tgt = t.headAt;
     }
     g.w += ((tgt ? 1 : 0) - g.w) * Math.min(1, dt * 5);
@@ -1060,7 +1116,8 @@ export function createCast({ scene, controllerManager, night = null }) {
     swing(a, S.Neck, _cF, g.roll * 0.4 + g.shrug * 0.03); swing(a, S.Head, _cF, g.roll * 0.6 + g.shrug * 0.05);
     const ft = fx ? fx.turn : 0;
     swing(a, S.Neck, AX.up, g.hy * w * 0.4 + ft * 0.4); swing(a, S.Head, AX.up, g.hy * w * 0.6 + ft * 0.6);
-    swing(a, S.Neck, _cL, -g.hp * w * 0.4 + nod * 0.4 + g.shrug * 0.05); swing(a, S.Head, _cL, -g.hp * w * 0.6 + nod * 0.6 + g.shrug * 0.08);
+    swing(a, S.Spine1, AX.up, g.hy * w * 0.08); swing(a, S.Spine2, AX.up, g.hy * w * 0.14); // (and a little of the chest goes with it)
+    swing(a, S.Neck, _cL, -g.hp * w * 0.4 + nod * 0.4 + g.shrug * 0.05 - g.lv * 0.4); swing(a, S.Head, _cL, -g.hp * w * 0.6 + nod * 0.6 + g.shrug * 0.08 - g.lv * 0.6);
     if (fx && fx.breath > 0.01 && own) { // (the chest and shoulders fill before a phrase)
       swing(a, S.Spine2, _cL, -0.02 * fx.breath); swing(a, S.Neck, _cL, 0.015 * fx.breath);
       swing(a, S.LeftShoulder, _cF, -0.03 * fx.breath); swing(a, S.RightShoulder, _cF, 0.03 * fx.breath);
@@ -1409,6 +1466,7 @@ export function createCast({ scene, controllerManager, night = null }) {
       a.vh = a.poseH;
       place(a, o.x, o.y, o.z, a.poseH, dt, false);
       tickActor(a, dt);
+      if (!o.mantle && !a.poseMantle) convoLayer(a, dt, true); // (in a filmed scene: they look at whoever speaks)
       if (o.mantle || a.poseMantle) bodyLayer(a, { mantle: o.mantle || null }); // (sliding over a bonnet; once more after it, to put the bones back)
       a.poseMantle = !!o.mantle;
       faceLife(a, dt);

@@ -100,29 +100,32 @@ const collar = (t, api) => {
 
 function meet() {
   const lunch = wine('wine', 0.2);
-  const tear = (t, api) => { const k = ramp(t, 0.6, 1.8); return [P(api, -0.06 - k * 0.2, 0.98, 0.95, false), P(api, 0.06 + k * 0.2, 0.98, 0.95, true)]; };
+  // (the loaf held up over the plate, pulled well apart, and the halves dropped to the sides)
+  const tear = (t, api) => { const up = ramp(t, 0.1, 0.7), k = ramp(t, 0.8, 1.5), down = ramp(t, 2.1, 2.8); return [false, true].map((l) => P(api, (l ? 1 : -1) * (0.06 + k * 0.25), 0.94 + 0.2 * up - 0.14 * down, 0.95, l)); };
+  // beside the table, turned half to the camera (their backs were all you saw)
+  const you = { who: 'You', at: [1.1, 1.05], face: -62 }, davo = { who: 'Davo', at: [-1.15, 0.8], face: 58, reach: null };
   return {
     at: AT, turn: R1_TURN,
     shots: [
       // Davo walks you up the footpath, fussing with his collar
       { seconds: 5, cam: { from: [-1.4, 1.6, 3.9], look: [-4.6, 1.2, 2.2], to: [1.3, 1.6, 4.0], lookTo: [-1.3, 1.15, 1.9] }, props: set(),
-        people: [{ who: 'You', at: [-6, 2.7], path: [[-1.2, 2.45]], speed: 1.05, face: 'Vince' },
-          { who: 'Davo', at: [-5.6, 1.7], path: [[-1.0, 1.55]], speed: 1.05, face: 'Vince', reach: collar },
+        people: [{ who: 'You', at: [-6, 2.7], path: [[-1.5, 2.45]], speed: 1.05, face: 75 },
+          { who: 'Davo', at: [-5.6, 1.7], path: [[-1.3, 1.55]], speed: 1.05, face: 75, reach: collar },
           vince({ bow: 0.4, hold: [['bread', 'left'], ['bread', 'right']], reach: tear }), snake()],
         lines: [['Davo', "Whatever he says, just nod. And don't touch the bread till he does."]] },
       // Vince, head down, tears his bread
-      { seconds: 3.5, cam: { from: [0.8, 1.3, 2.3], look: [-0.05, 1.05, 0.6], to: [0.65, 1.28, 2.1] }, props: set('bread'),
-        people: [{ who: 'You' }, { who: 'Davo', reach: null }, vince({ bow: 0.45, hold: [['bread', 'left'], ['bread', 'right']], reach: tear })],
+      { seconds: 3.5, cam: { from: [0.45, 1.32, 1.95], look: [-0.02, 1.05, 0.65], to: [0.35, 1.3, 1.8] }, props: set('bread'),
+        people: [you, davo, vince({ bow: 0.45, hold: [['bread', 'left'], ['bread', 'right']], reach: tear })],
         lines: [['Vince', "So this is the one who doesn't talk."]] },
       // and pours himself a red while you answer
-      { seconds: 4, cam: { from: [1.8, 1.65, 4.0], look: [-0.55, 1.1, 1.2], to: [1.55, 1.6, 3.7] }, props: set('bottle'),
+      { seconds: 4, cam: { from: [-0.6, 1.6, 3.15], look: [0.15, 1.22, 0.8], to: [-0.5, 1.56, 2.95] }, props: set('bottle'),
         update: lunch.update,
-        people: [{ who: 'You' }, { who: 'Davo', face: 'You' }, vince({ bow: 0.35, hold: 'bottle', reach: lunch.reach })],
+        people: [{ who: 'You' }, { who: 'Davo' }, vince({ bow: 0.35, hold: 'bottle', reach: lunch.reach })],
         lines: [['You', "I talk. I just don't rat."]] },
       // now he looks up
       { seconds: 6, cam: { from: [-0.5, 1.22, 2.1], look: [0, 1.12, 0.45], to: [-0.4, 1.2, 1.75] }, props: set(),
         enter: (api) => api.prop('wine').userData.level(0.85),
-        people: [{ who: 'You' }, { who: 'Davo', face: 'Vince' }, vince({ face: 'You', hold: ['wine', 'left'], reach: (t, api) => [P(api, 0.34, 0.86, 0.95, true)] })],
+        people: [{ who: 'You' }, { who: 'Davo', face: 'Vince' }, vince({ face: 25, hold: ['wine', 'left'], reach: (t, api) => [P(api, 0.34, 0.86, 0.95, true)] })],
         lines: [['Vince', "Good. A man in Fitzroy has an envelope of mine. He's had it since Tuesday. It's Thursday."]] }
     ]
   };
@@ -140,6 +143,19 @@ function mark() {
       { seconds: 1.6, cam: { from: [2.4, 1.7, 1.6], look: [-1.5, 1.1, 0] },
         people: [{ who: 'Man', as: 'mark', id: 'Male_Adult_12', path: [[-9, 0]], speed: 4.5, hold: ['envelope', 'right'], bow: 0 }] }
     ]
+  };
+}
+
+/** Caught: he holds it out, you take it (where you have got him) */
+function handover() {
+  const p = window.__city.controllerManager.entities.person.position;
+  const meetAt = (t, api, a, b, y) => (t > a && t < b ? P(api, 0, 1.12, y, false, ramp(t, a, a + 0.7) * (1 - ramp(t, b - 0.5, b))) : null);
+  const mark = { who: 'Man', as: 'mark', id: 'Male_Adult_12', face: 'You' };
+  return {
+    at: { x: p.x, z: p.z }, turn: 153,
+    shots: [{ seconds: 4.4, cam: { from: [0.35, 1.55, 2.4], look: [0, 1.15, 0], to: [0.15, 1.5, 2.05] },
+      people: [{ ...mark, at: [-0.55, 0], hold: ['envelope', 'right'], reach: (t, api) => meetAt(t, api, 0.5, 2.8, -0.04), do: [[2.1, { hold: null }]] },
+        { who: 'You', at: [0.55, 0], face: 'mark', reach: (t, api) => meetAt(t, api, 1.2, 3.4, 0.04), do: [[2.1, { hold: ['envelope', 'right'] }]] }] }]
   };
 }
 
@@ -185,6 +201,7 @@ export const JOBS = [{
     { text: "That's him with the envelope.", shots: mark },
     { text: "He's running with Vince's envelope. Catch him, on foot or in the car.", retry: { at: 'R1_GERT', car: 'comodo' },
       lead: { id: 'R1_RUN', person: 'Male_Adult_12', speed: 3.6, far: 75, end: 9, catch: 3.2, lostText: 'He got away with the envelope.' } },
+    { text: 'He hands it over.', shots: handover },
     { text: "You've got the envelope. Drive back to Vince on Lygon St.", at: { place: 'R1_CAR' }, r: 12, car: true, passenger: 'Davo', ride2: 'comodo', tick: () => nonnas.show() },
     { text: 'Give Vince his envelope.', shots: payday, tick: () => nonnas.show() }
   ]
