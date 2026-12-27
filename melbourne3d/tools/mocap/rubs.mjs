@@ -88,7 +88,7 @@ export function measure(template, clip, seconds = clip.duration) {
   return out;
 }
 
-const data = unpackStands(json('mocap/stands.json'));
+const data = unpackStands(json('mocap/stands.json'), json('mocap/talk-twh.json'));
 const times = process.argv.includes('--times');
 for (const b of bodies()) {
   const after = standClips(data, b.t, b.base);

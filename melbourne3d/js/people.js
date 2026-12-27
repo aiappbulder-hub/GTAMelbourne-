@@ -22,7 +22,7 @@ import { actFace, faceState, EXPRESSION } from './face-acting.js';
 import { setHand, applyHands, reachWith, placeProps, pinchOf } from './hand-poses.js';
 import { applyMocap, MOCAP_URL } from './mocap-clips.js';
 import { stepAct, poseAct } from './acts.js';
-import { standClips, unpackStands, STANDS_URL } from './stands.js';
+import { standClips, unpackStands, STANDS_URL, TALK_TWH_URL } from './stands.js';
 
 const BASE = new URL('../assets/people/', import.meta.url);
 
@@ -356,7 +356,8 @@ export function createCast({ scene, controllerManager, night = null }) {
   // standing, talking and listening from recorded motion (js/stands.js), made once for each body and laid over its set
   let standData = null;
   const standSets = new Map();
-  const standsReady = fetch(STANDS_URL).then((r) => r.json()).then((j) => { standData = unpackStands(j); }).catch((e) => console.warn('[people] no standing motion', e));
+  const getJson = (url) => fetch(url).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  const standsReady = Promise.all([getJson(STANDS_URL), getJson(TALK_TWH_URL)]).then(([j, t]) => { if (j) standData = unpackStands(j, t); else console.warn('[people] no standing motion'); });
   function standSet(id, tpl, base) {
     if (!standData) return base;
     let set = standSets.get(id);
@@ -1833,6 +1834,19 @@ export function createCast({ scene, controllerManager, night = null }) {
     if (pose.hips) a.group.position.add(a.hipOff || (a.hipOff = new THREE.Vector3())); else a.hipOff = null;
     a.hipsAt = pose.hips ? (a.hipsAt || new THREE.Vector3()).set(pose.x, pose.y, pose.z) : null;
     a.upright = pose.upright; // (rad: see sitUp)
+    a.tilt = pose.tilt || null; // (see tiltHead)
+  }
+  /** pose.tilt: { roll (rad, the head over to their right), yaw (rad, a glance to their left), shrug (rad, the right shoulder up) }, over
+   *  everything else: a phone held between ear and shoulder */
+  const _tf = new THREE.Vector3(), _tu = new THREE.Vector3(0, 1, 0);
+  function tiltHead(a) {
+    const t = a.tilt, S = t && skelOf(a);
+    if (!t || !a.group.visible || !S.Neck || !S.Head) return;
+    a.group.updateMatrixWorld(true);
+    _tf.set(Math.sin(a.heading), 0, Math.cos(a.heading));
+    turnBone(S.Neck, _tu, (t.yaw || 0) * 0.45); turnBone(S.Head, _tu, (t.yaw || 0) * 0.55);
+    turnBone(S.Neck, _tf, (t.roll || 0) * 0.45); turnBone(S.Head, _tf, (t.roll || 0) * 0.55);
+    if (t.shrug && S.RightShoulder) turnBone(S.RightShoulder, _tf, -t.shrug);
   }
   /** Someone in a car seat sits back in it: the captured sitting clips rock up to 28 cm forward over the knees. The torso is brought
    *  to a.upright (rad forward of straight up) with a little of the clip's sway left, the neck and head turned back so the look stays */
@@ -2241,7 +2255,7 @@ export function createCast({ scene, controllerManager, night = null }) {
     /** The line being spoken now (js/voice-manager.js `utterance`) or null, and where it is seen from: the lips of whoever says it follow it */
     setUtterance(u, from = null) { utter = u || null; eyeAt = from; },
     /** advance the cast's clock (gestures time out on it) */
-    tick(dt) { clock += dt; animateSeated(dt); for (const a of extras.values()) { if (a.group.visible) { tickActor(a, dt); convoLayer(a, dt, true); sitUp(a); seatHips(a); faceLife(a, dt, false); hands(a, dt, a.reach); } posePhone(a, dt); } } // (extras' lips stay still: the voice over them is the narrator's)
+    tick(dt) { clock += dt; animateSeated(dt); for (const a of extras.values()) { if (a.group.visible) { tickActor(a, dt); convoLayer(a, dt, true); sitUp(a); seatHips(a); faceLife(a, dt, false); hands(a, dt, a.reach); tiltHead(a); } posePhone(a, dt); } } // (extras' lips stay still: the voice over them is the narrator's)
   };
 }
 

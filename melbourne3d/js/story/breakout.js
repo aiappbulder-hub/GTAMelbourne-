@@ -6,7 +6,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { QUALITY } from '../quality.js';
 import { STORY_CAST } from '../people.js';
 import { createSneak, hitAt } from './sneak.js';
-import { giveProp, act } from './props.js';
+import { giveProp, act, makeProp } from './props.js';
 
 const ME = 'cut_You', G = 'cut_Little G', B = 'cut_Brayden', S = 'cut_Snake';
 let world = null; // the things shared by the steps: made with the first one
@@ -125,8 +125,30 @@ function talk(ctx, lines, k, t, who) {
   ctx.cast.setConversation?.({ k, speaker, addressee: who(speaker), mood: 'talk', question: /\?\s*$/.test(text), lineT: t, left: Math.max(0, 3 - t) });
 }
 
+/** A phone wedged between the right ear and shoulder: a child of the head bone, so it goes where the head goes (screen out, so it shows) */
+function wedgePhone(cast, key, show) {
+  const a = cast.actor(key);
+  if (!a) return;
+  if (a.wedge) { a.wedge.visible = show; return; }
+  if (!show) return;
+  let mesh = null;
+  a.root.traverse((o) => { if (o.isSkinnedMesh && !mesh && o.skeleton.bones.some((b) => b.name === 'Head')) mesh = o; });
+  if (!mesh) return;
+  const i = mesh.skeleton.bones.findIndex((b) => b.name === 'Head'), head = mesh.skeleton.bones[i];
+  const bind = mesh.skeleton.boneInverses[i].clone().invert(), at = new THREE.Vector3(), q = new THREE.Quaternion(), size = new THREE.Vector3();
+  bind.decompose(at, q, size);
+  // where it sits on the person as modelled (facing +z, their right is -x), then carried into the head bone's own frame
+  const rest = new THREE.Matrix4().compose(new THREE.Vector3(at.x - 0.098, at.y + 0.02, at.z + 0.035),
+    new THREE.Quaternion().setFromEuler(new THREE.Euler(0.75, -Math.PI / 2, 0, 'XYZ')), new THREE.Vector3(1.15, 1.15, 1.15));
+  const phone = makeProp('phone');
+  new THREE.Matrix4().copy(mesh.skeleton.boneInverses[i]).multiply(rest).decompose(phone.position, phone.quaternion, phone.scale);
+  head.add(phone);
+  a.wedge = phone;
+}
+
 const SCENES = {
-  // ---- the phone call: Callum mops the yard with the phone at his ear; a guard walks past behind him with a torch, another smokes
+  // ---- the phone call: Callum mops the yard with the phone wedged between ear and shoulder, both hands on the mop, a look round for
+  // the guards now and then; one walks past behind him with a torch, another smokes
   phone: {
     start(ctx, q) {
       const W = world;
@@ -139,19 +161,21 @@ const SCENES = {
     update(ctx, q, dt) {
       const W = world, cast = ctx.cast, o = q.me;
       if (q.t > 0.1 && !q.hidden) { hideMe(ctx, true); q.hidden = true; }
-      const sway = Math.sin(q.t * 2.6);
-      const head = by(o, 0.02, 0.14, 1.56), push = by(o, 0.38 + sway * 0.14, -0.14 + sway * 0.1, 0.98); // (the mop hand pushes and pulls)
-      act(cast, ME, cast.playerModel, { ...o, heading: o.heading + sway * 0.05, reach: [head, { ...push, left: true, w: 0.85 }], act: { name: 'mop', t: q.t, arms: 'L' } }, 'idle');
-      giveProp(ME, 'phone');
+      // a look over his shoulder every seven seconds, eased there and back
+      const c = (q.t + 3) % 7, k = Math.max(0, Math.min(1, c / 0.5, (1.9 - c) / 0.6)), glance = k * k * (3 - 2 * k);
+      act(cast, ME, cast.playerModel, { ...o, act: { name: 'mop', t: q.t, arms: 'LR' }, tilt: { roll: 0.42 - glance * 0.1, yaw: glance * 0.75 * (Math.floor((q.t + 3) / 7) % 2 ? -1 : 1), shrug: 0.22 } }, 'idle');
+      wedgePhone(cast, ME, true);
       fill(cast, ME, 0.3); fill(cast, 'r6_walker', 0.2); fill(cast, 'r6_smoker', 0.2);
-      // the mop: from his left hand down to the boards, sliding to and fro
-      const foot = by(o, 0.8 + sway * 0.28, -0.3 + sway * 0.32, 0.05);
-      // (the pole runs through the left fist, its head on the ground)
-      const grip = new THREE.Vector3(push.x, push.y, push.z);
-      cast.setHand(ME, 'left', 'fist');
-      cast.handPos(ME, true, grip);
-      const end = new THREE.Vector3(foot.x, foot.y, foot.z), dir = grip.clone().sub(end), long = dir.length() + 0.16;
+      // the mop: through both fists, its head on the ground ahead of them
+      cast.setHand(ME, 'left', 'fist'); cast.setHand(ME, 'right', 'fist');
+      const hl = new THREE.Vector3(o.x, o.y + 1, o.z), hr = hl.clone();
+      cast.handPos(ME, true, hl); cast.handPos(ME, false, hr);
+      const top = hl.y > hr.y ? hl : hr, low = top === hl ? hr : hl, dir = top.clone().sub(low);
+      if (dir.lengthSq() < 1e-4) dir.set(-Math.sin(o.heading) * 0.5, 0.8, -Math.cos(o.heading) * 0.5);
       dir.normalize();
+      // (hands level with each other would lay the pole flat: never more than about 55 degrees off upright)
+      if (dir.y < 0.58) { const flat = Math.hypot(dir.x, dir.z) || 1; dir.set(dir.x / flat * 0.815, 0.58, dir.z / flat * 0.815); }
+      const end = low.clone().addScaledVector(dir, -(low.y - o.y - 0.05) / dir.y), long = top.distanceTo(end) + 0.16;
       W.mop.children[0].scale.y = long / 1.5;
       W.mop.position.copy(end);
       W.mop.children[0].quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
@@ -176,7 +200,7 @@ const SCENES = {
     },
     stop(ctx) {
       world.mop.visible = false;
-      giveProp(ME, null); giveProp('r6_walker', null); giveProp('r6_smoker', null); giveProp('r6_smoker', null, 'left');
+      wedgePhone(ctx.cast, ME, false); ctx.cast.setHand(ME, 'left', null); ctx.cast.setHand(ME, 'right', null); giveProp('r6_walker', null); giveProp('r6_smoker', null); giveProp('r6_smoker', null, 'left');
       for (const k of [ME, 'r6_walker', 'r6_smoker']) act(ctx.cast, k, null, null);
       ctx.cast.setConversation?.(null);
       hideMe(ctx, false);
