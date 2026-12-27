@@ -2791,6 +2791,16 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
       out.push(...wrecks.boxes()); // (burnt-out police cars and cars of theirs)
       return out;
     },
+    /** One of sportsBoxes(), stood somewhere else (a filmed scene wants its spot: js/story/clear-set.js). False: not one that moves */
+    moveParked(box, x, z, heading) {
+      const k = box.key, y = cm.getGroundHeight(x, z, 'car');
+      if (k === sports) { Object.assign(sports, { x, y, z, heading, pitch: 0, roll: 0 }); placeSports(); }
+      else if (shownCars.includes(k)) { Object.assign(k, { x, y, z, heading, pitch: 0, roll: 0 }); placeShown(k); }
+      else if (k && k === taxiClone) { k.position.set(x, y, z); k.rotation.set(0, heading, 0); k.updateMatrixWorld(true); }
+      else if (k === carMesh) { placeCarEntity(x, z, heading); carMesh.position.copy(car.position); carMesh.rotation.set(0, heading, 0); carMesh.updateMatrixWorld(true); }
+      else return false;
+      return true;
+    },
     /** The body root drawn for the car being driven (js/car-damage.js hangs its panels on it); null for a car taken from the traffic */
     /** Shops (js/shops.js): what the player is driving { id, own, bodyType, isPolice, v } or null on foot */
     carInfo() {

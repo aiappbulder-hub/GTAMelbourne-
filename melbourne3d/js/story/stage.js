@@ -33,13 +33,14 @@ const _m = new THREE.Vector3();
 /** A person's `reach`: every `period` s the hand comes up to their mouth (from `dip` [x, y, z] in the scene, if given) */
 export function handToMouth(who, period = 3, dip = null) {
   return (t, api) => {
-    const k = (t % period) / period;
+    const k = ((api.time?.() ?? t) % period) / period;
     const mouth = api.cast.mouthAt(api.key(who), _m);
     if (!mouth) return null;
-    if (dip && k < 0.35) { const p = api.world(...dip); return { x: p.x, y: p.y, z: p.z, w: Math.sin((k / 0.35) * Math.PI), left: false }; }
-    const u = (k - (dip ? 0.4 : 0.1)) / 0.5;
+    const ease = (x) => { const c = Math.min(1, Math.max(0, x)); return c * c * (3 - 2 * c); };
+    if (dip && k < 0.38) { const p = api.world(...dip); return { x: p.x, y: p.y, z: p.z, w: Math.sin((k / 0.38) * Math.PI) ** 2, left: false }; }
+    const u = (k - (dip ? 0.4 : 0.06)) / (dip ? 0.58 : 0.8);
     if (u <= 0 || u >= 1) return null;
-    return { x: mouth.x, y: mouth.y - 0.06, z: mouth.z, w: Math.min(1, Math.sin(u * Math.PI) * 1.5), left: false };
+    return { x: mouth.x, y: mouth.y - 0.06, z: mouth.z, w: ease(u / 0.38) * ease((1 - u) / 0.38), left: false, out: true };
   };
 }
 /** What stands about a front door: a wheelie bin, a couch left on the nature strip and a bit of hedge (props for a scene) */

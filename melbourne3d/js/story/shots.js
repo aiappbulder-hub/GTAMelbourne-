@@ -23,6 +23,7 @@ import * as THREE from 'three/webgpu';
 import { STORY_CAST } from '../people.js';
 import { makeProp, giveProp, dropProps } from './props.js';
 import { dress } from './uniform.js';
+import { clearSet, safeCamera } from './clear-set.js';
 
 const CSS = `
 body.cutscene .gp-hp, body.cutscene .gp-shield, body.cutscene .gp-name, body.cutscene .gm-sub, body.cutscene #potato-hint { display: none !important; }
@@ -69,6 +70,7 @@ export function createShots({ scene, cast, cameraSystem, controllerManager, voic
     cast,
     world,
     key: keyOf,
+    time: () => run?.clock, // (s since the scene began: it doesn't start again with each shot)
     pos(n) { const q = state.get(n); return q ? new THREE.Vector3(q.x, q.y, q.z) : world(0, 0, 0); },
     hand(n, left = false) { const v = new THREE.Vector3(); return cast.handPos(keyOf(n), left, v) ? v : api.pos(n).add(new THREE.Vector3(0, 1, 0)); },
     prop: (k) => props.get(k) || null,
@@ -94,6 +96,33 @@ export function createShots({ scene, cast, cameraSystem, controllerManager, voic
     run = { def, done, k: -1, t: 0, wait: 0, names: [...names], fov: cameraSystem.camera.fov, origin: resolve(def.at || { x: 0, z: 0 }), turn: R(def.turn || 0) };
     if (def.time) { run.timeWas = window.__city?.timeId?.() || 'golden'; window.__city?.selectTime?.(def.time); }
     voices?.preload?.(def.shots.flatMap((s) => (s.lines || []).map((l) => l[1])).slice(0, 4));
+  }
+
+  // where this scene puts people and its camera, over all its shots: nothing on wheels may stand there (js/story/clear-set.js)
+  function makeRoom() {
+    const set = [], was = { origin: run.origin, turn: run.turn };
+    let marks = new Map(), centre = null;
+    for (const s of run.def.shots) {
+      run.origin = resolve(s.at || run.def.at || { x: 0, z: 0 });
+      run.turn = R(s.turn ?? run.def.turn ?? 0);
+      const at = (p) => world(p[0], 0, p[1]), seg = (a, b, r) => set.push({ a, b, r });
+      centre ||= at([0, 0]);
+      const here = new Map();
+      for (const p of s.people || []) {
+        const n = p.as || p.who, pts = p.at ? [at(p.at)] : [...(marks.get(n) || [at([0, 0])])].slice(-1);
+        for (const path of [p.path, ...(p.do || []).map((d) => d[1].path)]) for (const q of path || []) pts.push(at(q));
+        pts.forEach((q, i) => seg(pts[Math.max(0, i - 1)], q, 0.6));
+        here.set(n, pts);
+      }
+      marks = here;
+      for (const p of s.props || []) { const q = at([p.at[0], p.at[2]]); seg(q, q, 0.4); }
+      if (!s.cam) continue;
+      const from = at([s.cam.from[0], s.cam.from[2]]), to = s.cam.to ? at([s.cam.to[0], s.cam.to[2]]) : from;
+      seg(from, to, 0.6);
+      for (const pts of here.values()) for (const q of pts) { seg(from, q, 0.3); seg(to, q, 0.3); }
+    }
+    Object.assign(run, was);
+    return clearSet(set, centre || world(0, 0, 0));
   }
 
   function enter(k) {
@@ -144,10 +173,13 @@ export function createShots({ scene, cast, cameraSystem, controllerManager, voic
     if (run.k < 0) { // waiting for the people (12 s at most)
       run.wait += dt;
       if (run.wait < 12 && run.names.some((id) => !cast.isLoaded(id))) return;
+      if (controllerManager.activeMode === 'car') window.__city?.gameplay?.leaveCarNow?.();
+      run.room = makeRoom();
       enter(0);
     }
     const s = run.def.shots[run.k];
     run.t += dt;
+    run.clock = (run.clock || 0) + dt;
     const time = s.time || run.def.time;
     // (and once more shortly after: a room just left puts back the light it found, under the same name)
     if (time && (window.__city?.timeId?.() !== time || (run.relit !== run.k && run.t > 0.4))) { window.__city?.selectTime?.(time); if (run.t > 0.4) run.relit = run.k; }
@@ -246,6 +278,19 @@ export function createShots({ scene, cast, cameraSystem, controllerManager, voic
     _a.copy(world(...c.from)); if (c.to) _a.lerp(world(...c.to), e);
     _b.copy(world(...c.look)); if (c.lookTo) _b.lerp(world(...c.lookTo), e);
     const near = c.close && closeUp(s);
+    // the net under it all: never from inside a car or a wall, and whoever speaks is in sight (decided once a line, so it holds still)
+    const who = run.people.find((p) => p.n === run.line?.who) || run.people[0];
+    if (who) {
+      const key = `${run.k}|${who.n}|${near}`;
+      if (run.safeKey !== key) {
+        run.safeKey = key;
+        const head = new THREE.Vector3(who.q.x, who.q.y + (who.q.cfg.hips !== undefined ? 0.68 : 1.56), who.q.z);
+        const from = near ? _a.clone() : world(...c.from), to = near || !c.to ? from : world(...c.to);
+        run.safe = safeCamera(from, to, head, run.origin.y === undefined);
+        run.safeLook = run.safe && head.setY(head.y - 0.25);
+      }
+      if (run.safe) { _a.copy(run.safe); _b.copy(run.safeLook); }
+    }
     cameraSystem.currentPos.copy(_a); cameraSystem.currentLookAt.copy(_b);
     cam.position.copy(_a); cam.lookAt(_b);
     const fov = near ? 40 : c.fov || run.fov;
@@ -286,6 +331,7 @@ export function createShots({ scene, cast, cameraSystem, controllerManager, voic
     document.body.classList.remove('cinematic', 'cutscene');
     voices?.stopStory?.();
     if (run.timeWas) window.__city?.selectTime?.(run.timeWas);
+    run.room?.release();
     run.def.end?.(api);
     run = null;
   }
