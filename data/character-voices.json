@@ -5633,6 +5633,36 @@
       "file": "dialogue/vince/vince_n107.mp3",
       "duration": 0.97,
       "take": "designed"
+    },
+    {
+      "id": "davo_n032",
+      "character": "davo",
+      "category": "story",
+      "folder": "dialogue/davo",
+      "text": "Vince knows, mate. It was his casino. I've got you a boat, friend of a friend, leaves tonight. Turn your phone off so they can't track you.",
+      "file": "dialogue/davo/davo_n032.mp3",
+      "duration": 7.26,
+      "take": "designed"
+    },
+    {
+      "id": "vince_n033",
+      "character": "vince",
+      "category": "story",
+      "folder": "dialogue/vince",
+      "text": "The one who doesn't rat.",
+      "file": "dialogue/vince/vince_n033.mp3",
+      "duration": 1.72,
+      "take": "designed"
+    },
+    {
+      "id": "brayden_n034",
+      "character": "brayden",
+      "category": "story",
+      "folder": "dialogue/brayden",
+      "text": "I'm not saying we're rich. I'm just saying after tonight nobody's ever going to see us again.",
+      "file": "dialogue/brayden/brayden_n034.mp3",
+      "duration": 5.36,
+      "take": "designed"
     }
   ]
 }
