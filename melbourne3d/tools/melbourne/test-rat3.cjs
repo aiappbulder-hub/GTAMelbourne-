@@ -160,6 +160,28 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
     ok(!unseen.length, `${id} everyone in a shot is in its picture ${unseen.join(' ')}`);
     ok(!dark.length, `${id} no shot is all but black ${dark.splice(0).join(', ')}`);
   }
+  // the player's car left right where the doorstep scene's camera stands: it is moved off, and the speaker's head is in sight
+  async function parked() {
+    await p.evaluate(async () => {
+      const { findDoorstep } = await import('./js/story/stage.js');
+      const d = findDoorstep(965, -853), a = d.turn * Math.PI / 180, x = d.x + 2.2 * Math.cos(a) + 2 * Math.sin(a), z = d.z - 2.2 * Math.sin(a) + 2 * Math.cos(a);
+      __city.gameplay.leaveCarNow();
+      await __city.gameplay.placeCar('territorial', x, z, a + Math.PI / 2);
+      __city.teleportTo(x + 3, z + 3, 0);
+      __city.shots.play(__city.missions.missions.find((m) => m.id === 'R3').steps[3].shots, () => {});
+    });
+    await p.waitForFunction(() => __city.shots.shot === 0 && __city.shots.at > 1, null, { timeout: 120000, polling: 100 });
+    const r = await p.evaluate(async () => {
+      const { vehiclesNear, sees } = await import('./js/story/clear-set.js');
+      const cam = __city.cameraSystem.camera.position, head = __city.cast.actor('cut_Brayden').group.position.clone();
+      head.y += 1.56;
+      const inside = vehiclesNear(cam.x, cam.z, 20).filter((b) => { const f = Math.sin(b.yaw), c = Math.cos(b.yaw), dx = cam.x - b.x, dz = cam.z - b.z; return Math.abs(dx * f + dz * c) < b.halfL && Math.abs(dx * c - dz * f) < b.halfW && cam.y < b.y + 2.2; }).length;
+      return { inside, sees: sees(cam, head) };
+    });
+    await p.evaluate(() => __city.shots.stop());
+    ok(!r.inside && r.sees, `a car parked on the camera spot: camera outside every car, speaker in sight ${JSON.stringify(r)}`);
+  }
+  if (!PART || PART === 3) await parked();
   for (const part of PART ? [PART] : [3, 4, 5]) await play(part);
   ok(!errs.length, `no page errors ${errs.slice(0, 6).join(' | ')}`);
   if (warn.length) log('warnings', warn.slice(0, 6).join(' | '));
