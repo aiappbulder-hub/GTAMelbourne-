@@ -1,6 +1,7 @@
 // js/story/uniform.js: Victoria Police blues on the game's own officer bodies ('ara:sgt' / 'ara:cons'), for filmed scenes: navy
 // shirt and trousers, a POLICE vest, the cap with the blue and white checked band, a black belt. dress(actor) once; safe to repeat.
 import * as THREE from 'three/webgpu';
+import { texture, select, vec3 } from 'three/tsl';
 
 let kit = null;
 function parts() {
@@ -15,6 +16,16 @@ export function dress(a) {
   if (!a?.root || a.blues) return;
   a.blues = true;
   kit ||= parts();
+  let own = false; // (the game's Police_Male bodies have a uniform and cap of their own: only its blue is taken down to navy)
+  a.root.traverse((o) => {
+    const m = o.isMesh && o.material;
+    if (!m?.map || !/^m\d+_body$/.test(m.name)) return;
+    own = true;
+    let c = kit.tinted.get(m);
+    if (!c) { c = m.clone(); const t = texture(m.map); c.colorNode = t.rgb.mul(select(t.b.greaterThan(t.r.mul(1.15)), vec3(0.2, 0.24, 0.38), vec3(1, 1, 1))); kit.tinted.set(m, c); }
+    o.material = c;
+  });
+  if (own) return;
   a.root.traverse((o) => {
     const m = o.isMesh && o.material;
     if (!m?.name || !/outfit|body|shoe|heel/i.test(m.name)) return;
