@@ -1265,8 +1265,8 @@ export function createCast({ scene, controllerManager, night = null }) {
     const H = head.getWorldPosition(new THREE.Vector3());
     // the wrist: below and just in front of the ear (the hand lies up the cheek), or texting, a forearm's length in front of the chest
     const T = texting ? H.clone().addScaledVector(fwd, 0.3).addScaledVector(right, 0.04).add(_e.set(0, -0.3, 0))
-      : H.clone().addScaledVector(right, 0.115).addScaledVector(fwd, 0.085).add(_e.set(0, -0.055, 0));
-    const pole = new THREE.Vector3(0, -1, 0).addScaledVector(right, texting ? 0.35 : 0.3).addScaledVector(fwd, texting ? -0.3 : 0.45);
+      : H.clone().addScaledVector(right, 0.125).addScaledVector(fwd, 0.035).add(_e.set(0, -0.145, 0)); // (at the jaw: any higher lifts the elbow to the shoulder and puts the hand over the forehead)
+    const pole = new THREE.Vector3(0, -1, 0).addScaledVector(right, texting ? 0.35 : 0.5).addScaledVector(fwd, texting ? -0.3 : 0.15);
     onTheWay(S, E0, H0, T, pole, fwd, a.phoneW);
     // the elbow: low by the ribs, a little forward and out, on the circle the two lengths allow
     const d = Math.min(S.distanceTo(T), L1 + L2 - 1e-3), dir = new THREE.Vector3().subVectors(T, S).normalize();
@@ -1277,7 +1277,7 @@ export function createCast({ scene, controllerManager, night = null }) {
     const E = B.R_Forearm.getWorldPosition(new THREE.Vector3());
     pointBone(B.R_Forearm, B.R_Hand, T.clone().sub(E).normalize(), 1);
     const mid = a.midFinger || (a.midFinger = a.root.getObjectByName('RightHandMiddle1') || a.root.getObjectByName('Bip01_R_Finger2'));
-    const lie = texting ? fwd.clone().add(_e.set(0, 0.35, 0)).normalize() : _u.clone().addScaledVector(fwd, -0.55).addScaledVector(right, -0.12).normalize();
+    const lie = texting ? fwd.clone().add(_e.set(0, 0.35, 0)).normalize() : _u.clone().addScaledVector(fwd, -0.3).addScaledVector(right, -0.12).normalize();
     if (mid) pointBone(B.R_Hand, mid, lie, a.phoneW);
     if (!texting) twistHand(a, B, a.phoneW, fwd.clone().negate());
     B.R_Hand.updateWorldMatrix(true, false);
