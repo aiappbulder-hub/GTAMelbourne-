@@ -1855,7 +1855,7 @@ export function createCast({ scene, controllerManager, night = null }) {
     turnBone(S.Neck, _tf, (t.roll || 0) * 0.45); turnBone(S.Head, _tf, (t.roll || 0) * 0.55);
     if (t.shrug && S.RightShoulder) turnBone(S.RightShoulder, _tf, -t.shrug);
   }
-  /** The phone at the ear: a child of the head bone, so it lies along the cheek wherever the head goes (screen out, so it shows) */
+  /** The phone at the ear: a child of the head bone, so it lies along the cheek wherever the head goes (its back showing) */
   let phoneMesh = null;
   function earPhone(a, side) {
     const had = a.ear;
@@ -1870,15 +1870,15 @@ export function createCast({ scene, controllerManager, night = null }) {
     const rest = tpl.matrixWorld.clone().invert().multiply(ref.matrixWorld), at = new THREE.Vector3().setFromMatrixPosition(rest), s = side === 'left' ? 1 : -1;
     if (!phoneMesh) {
       phoneMesh = new THREE.Group();
-      phoneMesh.add(new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.15, 0.012), new THREE.MeshStandardNodeMaterial({ color: 0x0c0d10, roughness: 0.4 })));
-      const screen = new THREE.Mesh(new THREE.BoxGeometry(0.062, 0.128, 0.003), new THREE.MeshBasicNodeMaterial({ color: 0x8fc4ff }));
-      screen.position.z = 0.0075;
+      phoneMesh.add(new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.14, 0.01), new THREE.MeshStandardNodeMaterial({ color: 0x2b2f36, roughness: 0.35, metalness: 0.4 })));
+      const screen = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.126, 0.002), new THREE.MeshBasicNodeMaterial({ color: 0x16222e }));
+      screen.position.z = -0.006; // (towards the cheek: what shows is the back)
       phoneMesh.add(screen);
     }
     // where it sits on the person as modelled (facing +z, their right is -x), then carried into the head bone's own frame: the
     // top at the ear, the lower end forward by the mouth
-    const put = new THREE.Matrix4().compose(new THREE.Vector3(at.x + s * 0.1, at.y + 0.035, at.z + 0.08),
-      new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.7, s * 0.85, 0, 'YXZ')), new THREE.Vector3(1.15, 1.15, 1.15));
+    const put = new THREE.Matrix4().compose(new THREE.Vector3(at.x + s * 0.086, at.y + 0.012, at.z + 0.05),
+      new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.7, s * 1.4, 0, 'YXZ')), new THREE.Vector3(1, 1, 1));
     const phone = phoneMesh.clone();
     phone.userData.side = side;
     rest.invert().multiply(put).decompose(phone.position, phone.quaternion, phone.scale);
