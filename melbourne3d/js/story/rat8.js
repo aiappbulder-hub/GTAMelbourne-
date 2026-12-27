@@ -160,6 +160,7 @@ function cars() {
       box(leaf, 0.012, 0.44, 0.92, mat(0x1a2632, { transparent: true, opacity: 0.35, depthWrite: false }), -side * 0.05, 1.14, -0.55);
       box(leaf, 0.04, 0.04, 0.86, 0x08080a, -side * 0.14, 1.36, -0.62);
       box(leaf, 0.02, 0.4, 0.9, 0x2b2e33, -side * 0.035, 0.66, -0.53);
+      for (const z of [-0.2, -1.03]) box(leaf, 0.035, 0.44, 0.05, 0x08080a, -side * 0.08, 1.15, z).rotation.z = side * 0.3;
       box(leaf, 0.02, 0.03, 0.14, 0xc9ccd2, side * 0.035, 0.86, -0.9);
       box(hole, 0.01, 0.56, 1.02, 0x0b0b0e, 0, 0.66, -0.53);
       leaf.position.x = side * 1.04; hole.position.x = side * 1.0;
@@ -341,7 +342,7 @@ function atWheel(api, hands = null) {
   V.car.updateMatrixWorld(true);
   const L = (x, y, z) => V.car.localToWorld(new THREE.Vector3(x, y, z));
   const hip = L(SEAT.x, SEAT.y - 0.66, SEAT.z - 0.06);
-  q.x = hip.x; q.z = hip.z; q.h = V.car.rotation.y; q.cfg.face = (q.h * 180) / Math.PI - spot().turn; q.cfg.hips = hip.y - api.world(0, 0, 0).y;
+  q.x = hip.x; q.z = hip.z; q.h = V.car.rotation.y; q.cfg.face = (q.h * 180) / Math.PI - spot().turn; q.cfg.hips = hip.y - api.world(0, 0, 0).y; q.cfg.upright = 0.08;
   return (hands || [[SEAT.x - 0.15, SEAT.y - 0.28, SEAT.z + 0.43, false], [SEAT.x + 0.15, SEAT.y - 0.28, SEAT.z + 0.43, true]])
     .map(([x, y, z, left]) => { const p = L(x, y, z); return { x: p.x, y: p.y, z: p.z, w: 1, left }; });
 }
@@ -369,7 +370,7 @@ function blow() {
   const basic = (color, opacity, add) => new THREE.MeshBasicNodeMaterial({ color, transparent: true, opacity, depthWrite: false, ...(add ? { blending: THREE.AdditiveBlending } : {}) });
   V.balls = [0xff5a10, 0xffb020, 0xfff0a0].map((col, i) => { const o = new THREE.Mesh(new THREE.SphereGeometry(1.6 - i * 0.4, 10, 8), basic(col, 0.95, true)); g.add(o); return o; });
   const puff = new THREE.SphereGeometry(1, 7, 6), flame = new THREE.SphereGeometry(0.25, 6, 5);
-  V.smoke = Array.from({ length: 22 }, () => { const o = new THREE.Mesh(puff, basic(0x3a3a3e, 0.6)); g.add(o); return o; });
+  V.smoke = Array.from({ length: 22 }, () => { const o = new THREE.Mesh(puff, lamp(i % 3 ? 0x26262a : 0x3b3b40)); g.add(o); return o; });
   V.flames = Array.from({ length: 10 }, (_, i) => { const o = new THREE.Mesh(flame, basic(i % 2 ? 0xff5a10 : 0xff9a20, 0.8, true)); g.add(o); return o; });
   window.__city.scene.add(g);
   window.__city.gameplay?.carFire?.cfx?.burst(c.x, c.y + 0.8, c.z, 6);
@@ -378,13 +379,12 @@ function blow() {
 function burning(t) {
   if (!V.fx) return;
   for (const b of V.bits) { const v = b.userData.v, air = (v.y + Math.sqrt(v.y * v.y + 4 * 4.9 * 0.85)) / 9.8, u = Math.min(t, air); b.position.set(v.x * u, Math.max(0.05, 0.9 + v.y * u - 4.9 * u * u), v.z * u); b.rotation.set(u * 4, u * 2, u * 3); }
-  V.balls.forEach((o, i) => { o.visible = t < 3.2; o.scale.setScalar(0.8 + Math.min(t, 0.6) * 5.5 + i * 0.1); o.position.y = 1.5 + t * 2.2; o.material.opacity = Math.max(0, 0.95 * Math.min(1, (3.2 - t) / 1.8)); });
+  V.balls.forEach((o, i) => { o.visible = t < 3.2; o.scale.setScalar(1 + Math.min(t, 0.6) * 8 + i * 0.1); o.position.y = 1.5 + t * 2.2; o.material.opacity = Math.max(0, 0.95 * Math.min(1, (3.2 - t) / 1.8)); });
   V.smoke.forEach((o, i) => {
     const k = (t * 0.09 + i / V.smoke.length) % 1;
-    o.visible = t > i * 0.12 || t > 4;
+    o.visible = t > 0.3 + i * 0.1;
     o.position.set(Math.sin(i * 2.4) * 0.6 + k * 3, 1 + k * 17, Math.cos(i * 1.7) * 0.6);
-    o.scale.setScalar(0.8 + k * 3);
-    o.material.opacity = 0.7 * (1 - k * 0.85);
+    o.scale.setScalar((0.9 + k * 3) * (k > 0.85 ? (1 - k) / 0.15 : 1)); // (thinning away at the top)
   });
   V.flames.forEach((o, i) => { const k = (t * 0.9 + i * 0.37) % 1; o.position.set(Math.sin(i * 2.1) * 0.6, 0.8 + k * 0.9, Math.cos(i * 3.7) * 1.4); o.scale.setScalar((1 - k) * (1.6 + 0.5 * Math.sin(t * (7 + i) + i))); });
 }
@@ -550,7 +550,7 @@ const clearStreet = () => {
   for (const v of T?.cars || []) if (!v.driven && !v.sceneHidden && Math.hypot(v.x - c.x, v.z - c.z) < 30) { v.sceneHidden = true; V.hidden.push(v); }
 };
 const INSIDE = { free: true, from: [0, 1.4, 0], look: [0, 1, 0], fov: 62 };
-const WIDE = { free: true, from: [-5.5, 2.3, 7.6], look: [50, 3, 7], fov: 24 };
+const WIDE = { free: true, from: [-5.5, 2.3, 7.6], look: [50, 3, 7], fov: 18 };
 let nearWas = null;
 const lens = (near) => { const c = window.__city.cameraSystem.camera; if (near) { nearWas ??= c.near; c.near = near; } else if (nearWas !== null) { c.near = nearWas; nearWas = null; } c.updateProjectionMatrix(); };
 const BOOM = {

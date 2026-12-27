@@ -37,12 +37,6 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
     const c1 = await vince(), gone = Math.hypot(c1.x - c0.x, c1.z - c0.z);
     log('car', JSON.stringify([c0.x, c0.z].map(Math.round)), '->', JSON.stringify([c1.x, c1.z].map(Math.round)), Math.round(gone), 'm on');
     ok(gone > 70 && gone < 130, `R8: Vince's car stopped ${Math.round(gone)} m up the road`);
-    // close pictures through its windows, from each side
-    for (const [n, side] of [['win-driver', -1], ['win-passenger', 1]]) {
-      await p.evaluate(([b, side]) => __city.shots.play({ at: { x: b.x, z: b.z }, turn: (b.yaw * 180) / Math.PI, shots: [{ seconds: 600, cam: { from: [side * 2.3, 1.6, 0.9], look: [0, 0.95, -0.05], fov: 45 } }] }), [c1, side]);
-      await p.waitForTimeout(6000); await shot(`${dir}/${n}`);
-      await p.evaluate(() => __city.shots.stop());
-    }
     // you and a passer-by walk into it from the side
     const inBox = (b, x, z) => { const f = Math.sin(b.yaw), c = Math.cos(b.yaw), dx = x - b.x, dz = z - b.z; return { along: dx * f + dz * c, side: dx * c - dz * f }; };
     await go(c1.x - Math.cos(c1.yaw) * 3, c1.z + Math.sin(c1.yaw) * 3, 'person');
