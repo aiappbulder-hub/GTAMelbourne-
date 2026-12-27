@@ -2620,6 +2620,8 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
 
   const api = {
     update,
+    /** A call is on its way (js/story/bridges.js): 'drive' (take a drive), 'ring' or 'talk' (js/autoplay.js) */
+    get waiting() { return bridge.waiting ? bridge.wait.phase : null; },
     /** Skip the current job (HUD button, pause menu): see skipJob() */
     skipMission() { return skipJob(); },
     /** The job a skip would apply to (index), or -1 */
