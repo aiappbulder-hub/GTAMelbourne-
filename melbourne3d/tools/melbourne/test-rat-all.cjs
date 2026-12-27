@@ -24,7 +24,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
     const at = cm.getActiveEntity().position, car = cm.entities.car.position;
     return { name: M.jobName, step: d.step, text: s?.text, needCar: !!(s?.car || s?.evade), mode: cm.activeMode, blackout: d.blackout, shot: S?.active ? S.shot : null,
       carAway: Math.round(Math.hypot(car.x - at.x, car.z - at.z)), goal: !!d.goal || !!s?.evade, stars: C.wanted?.stars || 0, sky: C.weather?.mode, time: C.timeId?.(),
-      card: document.querySelector('.gm-black.on')?.innerText || '', wait: C.bridge?.wait || null, link: C.bridge?.phase || null, linkLog: C.bridge?.log || [],
+      card: document.querySelector('.gm-black.on')?.innerText || '', inCut: !!d.inCut, wait: C.bridge?.wait || null, link: C.bridge?.phase || null, linkLog: C.bridge?.log || [],
       nearCar: cm.activeMode === 'car' || (C.gameplay.sportsBoxes?.() || []).some((q) => Math.hypot(q.x - at.x, q.z - at.z) < 30), ring: C.phone?.state === 'ringing' ? C.phone.from : null, progress: M.progress };
   });
   for (let n = 1; n <= 9; n++) {
@@ -99,12 +99,12 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
       await snap('trip');
       // arrive
       await p.evaluate(async () => { const C = __city, g = C.missions.debug().goal; if (C.controllerManager.activeMode !== 'car') { const q = C.controllerManager.getActiveEntity().position; await C.gameplay.boardCar('comodo', q.x, q.z, 0); } C.teleportTo(g.x + 4, g.z, 0); });
-      for (let k = 0; k < 60; k++) { d = await state(p); if (d.step > 0 || d.shot !== null) break; await p.waitForTimeout(700); }
+      for (let k = 0; k < 60; k++) { d = await state(p); if (d.step > 0 || d.shot !== null || d.inCut || d.card) break; await p.waitForTimeout(700); }
       await p.waitForTimeout(4000);
       await snap('arrived');
       d = await state(p);
       log(`  join ${n} arrived`, JSON.stringify(d));
-      ok(d.name && (d.step > 0 || d.shot !== null || d.card), `${n}->${n + 1}: arriving carries the part on`);
+      ok(d.name && (d.step > 0 || d.shot !== null || d.inCut || d.card), `${n}->${n + 1}: arriving carries the part on`);
     } else if (n < 9) {
       await p.waitForTimeout(3000);
       // into the next part: past its opening scenes to the first thing the player does, if it has one

@@ -53,12 +53,12 @@ const CSS = `
 .br .br-card small, .br-title small { display: block; margin-top: 8px; font: 500 12px/1.3 Inter, system-ui, sans-serif; letter-spacing: .24em; text-transform: uppercase; opacity: .75; }
 .br .br-card.low { justify-content: flex-end; align-items: flex-start; padding: 0 5vw 14vh; text-shadow: 0 2px 8px #000; }
 .br-title { position: fixed; left: 4vw; bottom: 22vh; z-index: 31; color: #fff; text-shadow: 0 2px 8px #000; pointer-events: none; opacity: 0; transition: opacity .6s; }
-.br-money { position: fixed; right: 18px; top: 92px; z-index: 31; font: 700 16px Inter, system-ui, sans-serif; color: #8ee07a; text-shadow: 0 1px 4px #000; pointer-events: none; }
-.br-skip { position: fixed; right: 18px; top: 128px; z-index: 81; padding: 8px 14px; border: 1px solid rgba(255,255,255,.5); border-radius: 999px; background: rgba(0,0,0,.45); color: #fff; font: 600 13px Inter, system-ui, sans-serif; cursor: pointer; }
+.br-money { position: fixed; left: 50%; transform: translateX(-50%); top: 74px; z-index: 31; font: 700 16px Inter, system-ui, sans-serif; color: #8ee07a; text-shadow: 0 1px 4px #000; pointer-events: none; }
+.br-skip { position: fixed; right: 18px; top: 190px; z-index: 81; padding: 8px 14px; border: 1px solid rgba(255,255,255,.5); border-radius: 999px; background: rgba(0,0,0,.45); color: #fff; font: 600 13px Inter, system-ui, sans-serif; cursor: pointer; }
 .br-skip.film { top: auto; bottom: calc(11vh + 12px); }
 .br-skip[hidden], .br[hidden] { display: none; }
 body.bridging :is(#hud-cluster, #minimap-card, .gp-speedo, .gp-prompt, .gp-weapon, .gp-hp, .gp-shield, .gp-name, .gm-money, .gm-timer, .gm-objective, .gm-pointer, #touch-controls, .mu-touch, header, .toolbar) { opacity: 0 !important; transition: opacity .6s; }
-body.bridging :is(.gm-sub, .shot-line, .gm-skip, .gm-skipjob, .mu-toast, #potato-hint) { display: none !important; }`;
+body.bridging :is(.gm-big, .gm-sub, .shot-line, .gm-skip, .gm-skipjob, .mu-toast, #potato-hint) { display: none !important; }`;
 
 const smooth = (k) => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
 
@@ -190,6 +190,7 @@ export function createBridge({ cameraSystem, controllerManager, phone, voices, s
     root.classList.add('bars');
     ui.black.style.opacity = '1';
     words(skipped ? null : data.card);
+    ui.money.textContent = '';
     sound(0);
   }
   function release() {

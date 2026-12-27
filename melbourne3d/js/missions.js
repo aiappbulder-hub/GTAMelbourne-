@@ -1838,6 +1838,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     elObjective.textContent = ''; goalMarker.visible = false;
     bridge.out(data, { alive: () => mission === m, money: `+$${m.def.reward.toLocaleString('en-AU')}`, black: () => {
       m.linking = false;
+      window.__city?.wanted?.setStars?.(0); // (years, or a night, go by: nobody is still after you)
       shots?.stop();
       nextStep();
       if (MISSIONS[m.i + 1]) start(m.i + 1, { chain: true, bridge: data });
