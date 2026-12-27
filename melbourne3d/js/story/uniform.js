@@ -22,7 +22,7 @@ export function dress(a) {
     if (!m?.map || !/^m\d+_body$/.test(m.name)) return;
     own = true;
     let c = kit.tinted.get(m);
-    if (!c) { c = m.clone(); const t = texture(m.map); c.colorNode = t.rgb.mul(select(t.b.greaterThan(t.r.mul(1.15)), vec3(0.2, 0.24, 0.38), vec3(1, 1, 1))); kit.tinted.set(m, c); }
+    if (!c) { c = new THREE.MeshStandardNodeMaterial({ normalMap: m.normalMap, roughness: 0.8 }); c.name = m.name; const t = texture(m.map); c.colorNode = t.rgb.mul(select(t.b.greaterThan(t.r.mul(1.15)), vec3(0.2, 0.24, 0.38), vec3(1, 1, 1))); kit.tinted.set(m, c); }
     o.material = c;
   });
   if (own) return;
