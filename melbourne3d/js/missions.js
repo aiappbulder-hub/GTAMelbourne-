@@ -2498,7 +2498,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     if (m.replyT > 0) { m.replyT -= dt; if (m.replyT <= 0) nextStep(); return; }
     if (s.choice || s.talk) return;
     ally.update(dt, s.ally, m.targets, s.keepOut);
-    s.tick?.(dt, m.stepT); // (a step's own goings-on while it is played: Vince driving off, js/story/rat8.js)
+    s.during?.(dt, m.stepT); // (a step's own goings-on while it is played: Vince driving off, js/story/rat8.js)
     leader.update(dt);
     if (s.ride) return stepRide(m, s, dt);
     if (s.roo?.chase && roo?.active) {
