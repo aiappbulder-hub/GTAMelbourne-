@@ -1,6 +1,6 @@
 // tools/melbourne/test-ram.cjs: a car the player drives into gets out of the way: the player is through it, not stuck behind it.
 // Serve the repo root on 8765 (URL0= for another copy).
-const { chromium } = require('playwright'); const URL0 = process.env.URL0 || 'http://localhost:8765/melbourne3d/index.html';
+const { chromium } = require('playwright'); const URL0 = process.env.URL0 || 'http://localhost:8765/melbourne3d/index.html?old';
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
   const p = await b.newPage({ viewport: { width: 720, height: 405 } }); const errs = []; p.on('pageerror', (e) => errs.push(e.message.slice(0, 200)));

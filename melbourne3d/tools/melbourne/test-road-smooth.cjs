@@ -9,7 +9,7 @@ const { chromium } = require('playwright'); const PORT = process.env.PORT || 876
   const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
   const p = await b.newPage({ viewport: { width: 640, height: 360 } }); const errs = []; p.on('pageerror', (e) => errs.push(e.message.slice(0, 200)));
   const ok = (c, w) => { console.log(c ? 'PASS' : 'FAIL', w); if (!c) process.exitCode = 1; };
-  const html = await (await fetch(AT + 'index.html')).text(), map = html.match(/<script type="importmap">[\s\S]*?<\/script>/)[0];
+  const html = await (await fetch(AT + 'index.html?old')).text(), map = html.match(/<script type="importmap">[\s\S]*?<\/script>/)[0];
   await p.route('**/road-smooth-blank.html*', (r) => r.fulfill({ contentType: 'text/html', body: map }));
   await p.goto(AT + 'road-smooth-blank.html?quality=low');
   const m = await p.evaluate(async () => (await import('/melbourne3d/tools/melbourne/road-smooth-measure.mjs')).measure('/melbourne3d/js/'));
@@ -17,7 +17,7 @@ const { chromium } = require('playwright'); const PORT = process.env.PORT || 876
   ok(m.streets.jumpsPerKm['>0.5%'] < 0.1, 'streets: no grade kinks'); ok(m.freeways.jumpsPerKm['>1%'] < 0.5 && m.freeways.steps < 20, 'freeways: no bumps in any lane');
   ok(m.edge.wobble < 60 && m.edge.over4 < 15 && m.edge.joins === 0, 'freeway edges: no wobble, corners or steps at the joins');
   if (!process.env.NODRIVE) {
-    await p.goto(AT + 'index.html?webgl&quality=low&nogovern&nointro&nofilm', { timeout: 120000 });
+    await p.goto(AT + 'index.html?old&webgl&quality=low&nogovern&nointro&nofilm', { timeout: 120000 });
     await p.waitForFunction(() => window.__city && __city.gameplay, null, { timeout: 300000 });
     const r = await p.evaluate(async () => {
       const c = __city, C = c.controllerManager, { GEO } = await import('/melbourne3d/js/melbourne-geodata.js'); c.renderer.setAnimationLoop(null); c.selectMode('car');

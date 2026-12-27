@@ -9,7 +9,7 @@ const { chromium } = require('playwright');
   if (process.env.DISK) await require('./disk-route.cjs')(ctx, process.env.PORT || 8765); // (no web server: files from disk)
   const p = await ctx.newPage();
   const errs = []; p.on('pageerror', (e) => errs.push(e.message.slice(0, 160)));
-  await p.goto('http://localhost:' + (process.env.PORT || 8765) + '/melbourne3d/index.html?webgl&nointro&nofilm' + (process.env.Q || ''), { timeout: 120000 });
+  await p.goto('http://localhost:' + (process.env.PORT || 8765) + '/melbourne3d/index.html?old&webgl&nointro&nofilm' + (process.env.Q || ''), { timeout: 120000 });
   await p.waitForFunction(() => window.__city && __city.gameplay, null, { timeout: 480000 });
   await p.waitForTimeout(8000); // (the first frames after loading come out black)
   for (const v of views) {

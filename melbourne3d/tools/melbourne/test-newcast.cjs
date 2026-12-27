@@ -4,7 +4,7 @@
 const { chromium } = require('playwright');
 const OUT = process.env.OUT || '/tmp';
 const [OLD, NEW] = (process.env.WHO || 'Female_Adult_04,New_Female_Tess').split(',');
-const URL_ = `http://localhost:${process.env.PORT || 8765}/melbourne3d/index.html?webgl&quality=low&nogovern&nointro&nofilm&nopolice`;
+const URL_ = `http://localhost:${process.env.PORT || 8765}/melbourne3d/index.html?old&webgl&quality=low&nogovern&nointro&nofilm&nopolice`;
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
   const p = await (await b.newContext({ viewport: { width: 960, height: 540 } })).newPage();

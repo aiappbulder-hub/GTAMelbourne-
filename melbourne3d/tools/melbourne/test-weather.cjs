@@ -8,7 +8,7 @@ const out = process.env.SHOTS || '/tmp';
   const errs = [];
   p.on('pageerror', (e) => errs.push(e.message.slice(0, 200)));
   p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text().slice(0, 200)); });
-  await p.goto('http://localhost:' + (process.env.PORT || 8765) + '/melbourne3d/index.html?webgl&quality=low&nointro&nofilm', { timeout: 120000 });
+  await p.goto('http://localhost:' + (process.env.PORT || 8765) + '/melbourne3d/index.html?old&webgl&quality=low&nointro&nofilm', { timeout: 120000 });
   await p.waitForFunction(() => window.__city && __city.weather && __city.gameplay, null, { timeout: 480000 });
   await p.waitForTimeout(3000);
   const shot = ['midnight', 'midday', 'thunderstorm', 'sunset-rain'];

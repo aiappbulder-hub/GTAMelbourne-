@@ -38,7 +38,7 @@ const ok = (c, w) => { console.log(c ? 'PASS' : 'FAIL', w); if (!c) process.exit
   const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
   const p = await (await b.newContext({ viewport: { width: 720, height: 405 } })).newPage();
   const errs = []; p.on('pageerror', (e) => errs.push(e.message.slice(0, 200)));
-  await p.goto(`http://localhost:${process.env.PORT || 8765}/melbourne3d/index.html?webgl&quality=low&nogovern&nointro&nofilm&nopolice`);
+  await p.goto(`http://localhost:${process.env.PORT || 8765}/melbourne3d/index.html?old&webgl&quality=low&nogovern&nointro&nofilm&nopolice`);
   await p.waitForFunction(() => window.__city && __city.gameplay && __city.cast?.ready && document.elementFromPoint(360, 200)?.tagName === 'CANVAS', null, { timeout: 300000 });
   const r = await p.evaluate(async () => {
     const L = await import('./js/lipsync.js'), C = __city.cast, ids = { ara: 'ara:kaz', bones: 'Little_G#curls' }, out = {};

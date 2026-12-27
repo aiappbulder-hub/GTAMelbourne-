@@ -17,7 +17,7 @@ const base = `http://localhost:${process.env.PORT || 8765}/melbourne3d/`;
     if (g.speed > 2) ok(g.elbow < 110 && g.lean > 5 && g.lean < 18 && g.armSwingCm > 18 && g.air > 0.1, `${g.speed} m/s runs: elbows ${g.elbow} deg, lean ${g.lean} deg, elbows swing ${g.armSwingCm} cm`);
   }
   if (!process.env.GAIT) {
-    await p.goto(base + 'index.html?webgl&quality=low&nogovern&nointro&nofilm', { timeout: 200000 });
+    await p.goto(base + 'index.html?old&webgl&quality=low&nogovern&nointro&nofilm', { timeout: 200000 });
     await p.waitForFunction(() => window.__city?.autoDrive && __city.peopleSolid, null, { timeout: 400000, polling: 500 });
     const R = await p.evaluate(async () => {
       window.__fixedDt = 0.05;

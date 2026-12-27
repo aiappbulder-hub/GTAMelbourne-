@@ -4,7 +4,7 @@ const { chromium } = require('playwright');
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const p = await b.newPage({ viewport: { width: 844, height: 390 } });
   let bad = 0; const check = (n, ok, x = '') => { if (!ok) bad++; console.log(ok ? 'PASS' : 'FAIL', n, x); };
-  const url = `http://localhost:${process.env.PORT || 8765}/melbourne3d/index.html?webgl`;
+  const url = `http://localhost:${process.env.PORT || 8765}/melbourne3d/index.html?old&webgl`;
   const ready = () => p.waitForFunction(() => window.__city?.peopleSolid, null, { timeout: 240000 });
   await p.goto(url + '&quality=low'); await ready(); await p.waitForTimeout(3000);
   const nav = p.waitForNavigation({ timeout: 60000 });

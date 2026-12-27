@@ -11,7 +11,7 @@ const { chromium } = require('playwright');
   const p = await ctx.newPage();
   const errs = []; p.on('pageerror', (e) => errs.push(e.message.slice(0, 160)));
   p.on('console', (m) => { if (/\[init\]|\[overlaps\]/.test(m.text())) console.log(m.text().slice(0, 600)); });
-  await p.goto('http://localhost:' + (process.env.PORT || 8765) + '/melbourne3d/index.html?webgl&nointro&nofilm' + (process.env.Q || ''), { timeout: 120000 });
+  await p.goto('http://localhost:' + (process.env.PORT || 8765) + '/melbourne3d/index.html?old&webgl&nointro&nofilm' + (process.env.Q || ''), { timeout: 120000 });
   await p.waitForFunction(() => window.__city && __city.gameplay, null, { timeout: 480000 });
   console.log('loaded', Math.round((Date.now() - T0) / 1000) + 's');
   await p.waitForTimeout(4000);

@@ -6,7 +6,7 @@ let bad = 0; const errs = []; const ok = (c, m) => { console.log(c ? 'PASS' : 'F
   const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
   const p = await b.newPage({ viewport: { width: 720, height: 405 } });
   p.on('pageerror', (e) => errs.push(e.message.slice(0, 200))); p.on('response', (r) => { if (/audio\/real/.test(r.url()) && r.status() >= 400) errs.push(r.status() + r.url()); });
-  await p.goto(`http://localhost:${process.env.PORT || 8765}/melbourne3d/index.html?webgl&quality=low&nogovern&nointro&nofilm&nopolice`);
+  await p.goto(`http://localhost:${process.env.PORT || 8765}/melbourne3d/index.html?old&webgl&quality=low&nogovern&nointro&nofilm&nopolice`);
   await p.waitForFunction(() => window.__city && __city.gameplay && __city.cast?.ready && document.elementFromPoint(360, 200)?.tagName === 'CANVAS', null, { timeout: 240000 });
   await p.evaluate(() => { __city.selectMode('person'); __city.teleportTo(-520, 6, 0); }); await p.mouse.click(360, 200);
   const n = await p.evaluate(async () => { const R = await import('/melbourne3d/js/real-sounds.js'); window.__R = R; const t = performance.now(); while (R.realSoundState().loaded.length < 42 && performance.now() - t < 150000) await new Promise((r) => setTimeout(r, 200)); return R.realSoundState().loaded.length; });

@@ -8,7 +8,7 @@ const { chromium } = require('playwright'); const OUT = process.env.OUT || '/tmp
   const errs = []; p.on('pageerror', (e) => errs.push(e.message.slice(0, 220) + (e.stack || '').split('\n')[1]));
   const ok = (c, w) => { console.log(c ? 'PASS' : 'FAIL', w); if (!c) process.exitCode = 1; };
   const until = (f, a, ms = 60000) => p.waitForFunction(f, a, { timeout: ms, polling: 100 }).then(() => true, () => false);
-  await p.goto(`http://localhost:8765/melbourne3d/index.html?webgl&quality=low&nogovern&nointro&nofilm&idle`);
+  await p.goto(`http://localhost:8765/melbourne3d/index.html?old&webgl&quality=low&nogovern&nointro&nofilm&idle`);
   await p.waitForFunction(() => window.__city && __city.gameplay && __city.police && document.elementFromPoint(360, 200)?.tagName === 'CANVAS', null, { timeout: 200000 });
   await p.evaluate(() => { const c = __city; c.selectMode('person'); c.teleportTo(-520, 6, 0); c.gameplay.health = 100; });
   await p.waitForTimeout(1500);

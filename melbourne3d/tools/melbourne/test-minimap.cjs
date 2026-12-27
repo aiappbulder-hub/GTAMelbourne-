@@ -20,7 +20,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
     const p = await ctx.newPage();
     const errs = [];
     p.on('pageerror', (e) => errs.push(e.message.slice(0, 200)));
-    await p.goto(`http://localhost:${process.env.PORT || 8801}/index.html?webgl&quality=low&nointro&nofilm&police=1`, { timeout: 120000 });
+    await p.goto(`http://localhost:${process.env.PORT || 8801}/index.html?old&webgl&quality=low&nointro&nofilm&police=1`, { timeout: 120000 });
     await p.waitForFunction(() => window.__city && __city.gameplay && __city.map && __city.wanted, null, { timeout: 480000 });
     await p.waitForTimeout(4000);
     const tag = phone ? 'phone' : 'desktop';

@@ -1,7 +1,7 @@
 // The racing line to the waypoint (js/road-line.js): in the left lane, on the road, one draw call, hidden when it should be.
 // Serve the repo root, then: URL=... node tools/melbourne/test-road-line.cjs   (SHOTS=dir for pictures)
 const { chromium } = require('playwright');
-const BASE = process.env.URL || `http://localhost:${process.env.PORT || 8790}/melbourne3d/index.html`;
+const BASE = process.env.URL || `http://localhost:${process.env.PORT || 8790}/melbourne3d/index.html?old`;
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const p = await (await b.newContext({ viewport: { width: 844, height: 390 } })).newPage();

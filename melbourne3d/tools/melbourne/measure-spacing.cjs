@@ -6,7 +6,7 @@ const { chromium } = require('playwright'), fs = require('fs');
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const p = await b.newPage({ viewport: { width: 160, height: 90 } }); p.on('pageerror', (e) => console.log('ERR', e.message.slice(0, 200)));
   if (process.env.OLD) for (const f of fs.readdirSync(process.env.OLD)) await p.route(`**/js/${f}*`, (r) => r.fulfill({ contentType: 'text/javascript', body: fs.readFileSync(`${process.env.OLD}/${f}`, 'utf8') }));
-  await p.goto(`http://localhost:${process.env.PORT || 8765}/melbourne3d/index.html?webgl&quality=low&nogovern&nointro&nofilm`, { timeout: 200000 });
+  await p.goto(`http://localhost:${process.env.PORT || 8765}/melbourne3d/index.html?old&webgl&quality=low&nogovern&nointro&nofilm`, { timeout: 200000 });
   await p.waitForFunction(() => window.__city && __city.gameplay, null, { timeout: 400000, polling: 300 });
   const r = await p.evaluate(async () => {
     const { blockAt } = await import('./js/city-config.js'), T = __city.trafficSystem, P = T.peds, cam = __city.cameraSystem.camera, out = {};

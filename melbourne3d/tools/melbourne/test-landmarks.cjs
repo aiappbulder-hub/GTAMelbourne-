@@ -17,7 +17,7 @@ const PATHS = { 'MCG gate 1': [[1229, 1085], [1229, 1000]], 'Town Hall porch, al
 (async () => {
   const t0 = Date.now(), b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] }), p = await b.newPage({ viewport: { width: 720, height: 405 } }), errs = new Set();
   p.on('pageerror', (e) => errs.add(e.message.slice(0, 300))); p.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errs.add(m.text().slice(0, 300)); });
-  await p.goto(`http://localhost:${PORT}/melbourne3d/index.html?webgl&quality=low&nogovern&nointro&nofilm&nopolice`, { timeout: 200000 });
+  await p.goto(`http://localhost:${PORT}/melbourne3d/index.html?old&webgl&quality=low&nogovern&nointro&nofilm&nopolice`, { timeout: 200000 });
   await p.waitForFunction(() => window.__city && __city.gameplay && document.elementFromPoint(360, 200)?.tagName === 'CANVAS', null, { timeout: 420000 }).catch((e) => { console.log('NOT READY', [...errs]); throw e; });
   console.log('loaded', (Date.now() - t0) / 1000 | 0, 's');
   const facts = await p.evaluate(async (paths) => {

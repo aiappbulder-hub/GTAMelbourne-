@@ -4,7 +4,7 @@ const { chromium } = require('playwright'); const D = process.env.OUT || '/tmp';
 (async () => {
   const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 720, height: 405 } }), bad = [], ok = (c, w) => { console.log(c ? 'PASS' : 'FAIL', w); if (!c) process.exitCode = 1; };
   p.on('pageerror', (e) => bad.push(e.message.slice(0, 200)));
-  await p.goto(`http://localhost:${process.env.PORT || 8765}/melbourne3d/index.html?webgl&quality=low&nogovern&nointro&nofilm&nopolice`, { timeout: 100000 });
+  await p.goto(`http://localhost:${process.env.PORT || 8765}/melbourne3d/index.html?old&webgl&quality=low&nogovern&nointro&nofilm&nopolice`, { timeout: 100000 });
   await p.waitForFunction(() => window.__city?.missions && document.elementFromPoint(360, 200)?.tagName === 'CANVAS', null, { timeout: 150000, polling: 500 });
   ok((await p.evaluate(() => [...document.querySelectorAll('[data-teleport]')].findIndex((e) => e.dataset.teleport === 'zoo'))) < 3, 'near the top of the places (after the airport and the balloon)');
   const at = () => p.evaluate(() => { const e = __city.controllerManager.getActiveEntity().position; return [+e.x.toFixed(1), +e.z.toFixed(1)]; });

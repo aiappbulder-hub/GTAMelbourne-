@@ -7,7 +7,7 @@ const { chromium } = require('playwright'); const OUT = process.env.OUT || '/tmp
   const p = await (await b.newContext({ viewport: { width: 480, height: 280 } })).newPage();
   const errs = []; p.on('pageerror', (e) => errs.push(e.message.slice(0, 200)));
   const ok = (c, w) => { console.log(c ? 'PASS' : 'FAIL', w); if (!c) process.exitCode = 1; };
-  await p.goto(`http://localhost:${process.env.PORT || 8765}/melbourne3d/index.html?webgl&quality=low&nointro&nofilm&story`);
+  await p.goto(`http://localhost:${process.env.PORT || 8765}/melbourne3d/index.html?old&webgl&quality=low&nointro&nofilm&story`);
   await p.waitForFunction(() => window.__city && __city.gameplay && __city.cast?.ready && document.elementFromPoint(240, 140)?.tagName === 'CANVAS', null, { timeout: 300000 });
   await p.evaluate(() => { __city.controllerManager.setMode('person'); __city.teleportTo(-242, -221, 0); }); await p.waitForTimeout(2500);
   await p.mouse.move(240, 140); await p.mouse.down(); await p.mouse.up(); await p.waitForFunction(() => __city.gameplay.gun.locked, null, { timeout: 20000 }).catch(() => {});
