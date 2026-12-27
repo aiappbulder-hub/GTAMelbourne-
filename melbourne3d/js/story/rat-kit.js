@@ -141,13 +141,21 @@ export function by(api, who, right, up, ahead, w = 1, left = false) {
  *  down and a little forward by the ribs, the phone flat along the cheek and the head a touch over to it (js/people.js does
  *  those two for a reach with `phone`). The other hand is left alone. */
 export function onEar(who, side = 'right') {
-  const mouth = new THREE.Vector3(), pole = new THREE.Vector3(), left = side === 'left';
+  const mouth = new THREE.Vector3(), pole = new THREE.Vector3(), on = new THREE.Vector3(), left = side === 'left';
   return (t, api) => {
     const q = api.person(who);
     if (!q) return null;
     const m = api.cast.mouthAt(who === 'You' ? 'player' : api.key(who), mouth), sg = left ? 1 : -1;
     const lx = Math.cos(q.h) * sg, lz = -Math.sin(q.h) * sg, fx = Math.sin(q.h), fz = Math.cos(q.h);
     pole.set(fx * 0.45 + lx * 0.12, -1, fz * 0.45 + lz * 0.12);
-    return { x: q.x + lx * 0.15 + fx * 0.07, y: m ? m.y - 0.1 : q.y + 1.47, z: q.z + lz * 0.15 + fz * 0.07, w: 1, left, pole, phone: side };
+    const to = { x: q.x + lx * 0.15 + fx * 0.07, y: m ? m.y - 0.1 : q.y + 1.47, z: q.z + lz * 0.15 + fz * 0.07, w: 1, left, pole, phone: side };
+    // the phone rides on the head (js/people.js earPhone): the hand goes with it when the head turns or tips
+    const ear = api.cast.actor?.(who === 'You' ? 'player' : api.key(who))?.ear;
+    if (ear?.visible && ear.parent) {
+      ear.getWorldPosition(on);
+      const px = on.x + lx * 0.055 + fx * 0.01, py = on.y - 0.135, pz = on.z + lz * 0.055 + fz * 0.01;
+      if (Math.hypot(px - to.x, py - to.y, pz - to.z) < 0.22) { to.x = px; to.y = py; to.z = pz; }
+    }
+    return to;
   };
 }

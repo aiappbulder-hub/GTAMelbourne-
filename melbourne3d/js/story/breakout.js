@@ -146,7 +146,7 @@ const SCENES = {
       // the right hand holds the phone at his ear (the pose every scene uses: rat-kit.js onEar), the left pushes the mop to and fro
       const sway = Math.sin(q.t * 1.9), me = { cast, key: () => ME, person: () => ({ x: o.x, y: o.y, z: o.z, h: o.heading }) };
       const ear = (q.ear ||= onEar('Callum'))(q.t, me);
-      act(cast, ME, cast.playerModel, { ...o, reach: [ear, { ...by(o, 0.36 + sway * 0.06, -0.17, 1.06), left: true }].filter(Boolean), tilt: { yaw: glance * 0.6 * (Math.floor((q.t + 3) / 7) % 2 ? -1 : 1) } }, 'idle');
+      act(cast, ME, cast.playerModel, { ...o, reach: [ear, { ...by(o, 0.36 + sway * 0.06, -0.17, 1.06), left: true }].filter(Boolean), tilt: { roll: 0.14, yaw: glance * 0.16 * (Math.floor((q.t + 3) / 7) % 2 ? -1 : 1), phone: 'right' } }, 'idle');
       fill(cast, ME, 0.3); fill(cast, 'r6_walker', 0.2); fill(cast, 'r6_smoker', 0.2);
       // the mop: up through the left fist, its head on the ground ahead, sliding with the push
       cast.setHand(ME, 'left', 'fist'); cast.setHand(ME, 'right', 'phone');
