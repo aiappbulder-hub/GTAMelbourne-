@@ -56,6 +56,7 @@ export function standClips(data, template, base) {
   root.updateMatrixWorld(true);
   const rig = [];
   for (const [i, n] of data.bones.entries()) {
+    if (n.endsWith('Shoulder')) continue; // (the recordings' collar bones point up: laid on these they hunched everyone's shoulders by 9 cm)
     const bone = root.getObjectByName(n) || root.getObjectByName(bip(n));
     const b = bone && bind.get(bone.name);
     if (!b) continue;
@@ -71,7 +72,7 @@ export function standClips(data, template, base) {
     }
     rig.push({ i, n, bone, share, dir, bind: b.q, fit: b.q, was: bone.quaternion.clone() });
   }
-  if (rig.length < 10) return null;
+  if (rig.length < 8) return null;
   const made = {}, q = new THREE.Quaternion(), pq = new THREE.Quaternion(), bow = new THREE.Quaternion(), X = new THREE.Vector3(1, 0, 0), one = new THREE.Quaternion();
   for (const [name, [rec, speed = 1, head = 0]] of Object.entries(PLAN)) {
     const [a, b = a] = rec.split('|');
