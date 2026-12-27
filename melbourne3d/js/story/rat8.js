@@ -7,7 +7,7 @@ import { color, mix, smoothstep, mx_noise_float, positionLocal } from 'three/tsl
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { findDoorstep, handToMouth } from './stage.js';
 import { pour, makeProp } from './props.js';
-import { cuts, kit, boom, at, by, box, cyl, mat, lamp } from './rat-kit.js';
+import { cuts, kit, boom, at, by, box, cyl, mat, lamp, onEar } from './rat-kit.js';
 import { signTexture } from '../interiors.js';
 import { furnish } from '../occupants.js';
 import { STORY_CAST } from '../people.js';
@@ -502,12 +502,15 @@ const TABLE = scene(cuts({ You: YOU, Vince: VIN, Tess: TESS }, [
   ...CARRY
 ]));
 
+// Little G on the phone: it stays at his right ear, the other hand does the arguing (a chop, a rest, a chop)
+const gEar = onEar('Little G');
+const onThePhone = (t, api) => { const k = Math.max(0, Math.sin(t * 2.6)) ** 2; return [gEar(t, api), by(api, 'Little G', -0.3, 1.12 + k * 0.16, 0.26 + k * 0.08, 1, true)].filter(Boolean); };
 const EARS = scene(cuts({ You: { ...YOU, hold: 'glass' }, Vince: VIN, Tess: { at: [-1.25, 1.1], face: 90 } }, [
-  { seconds: 3, phone: true, cam: { from: [-5.6, 1.65, 2.2], look: [-6.9, 1.35, 3.6], fov: 44 }, set: { 'Little G': { at: [-6.9, 3.4], face: 'cam', reach: (t, api) => [by(api, 'Little G', 0.35 + Math.sin(t * 9) * 0.12, 1.45, 0.2), by(api, 'Little G', -0.35 - Math.sin(t * 9) * 0.12, 1.45, 0.2, 1, true)] } }, update: seated, lines: [['Little G', "Bro. BRO. Snake just put something in our bag. It's fucking beeping!"]] },
+  { seconds: 3, phone: true, cam: { from: [-5.6, 1.65, 2.2], look: [-6.9, 1.35, 3.6], fov: 44 }, set: { 'Little G': { at: [-6.9, 3.4], face: 'cam', hold: 'phone', reach: onThePhone } }, update: seated, lines: [['Little G', "Bro. BRO. Snake just put something in our bag. It's fucking beeping!"]] },
   { seconds: 2.6, phone: true, cam: { from: [0.2, 1.55, 1.9], look: [1.5, 1.35, 3.4], fov: 40 }, set: { 'Little G': null, Brayden: { at: [1.5, 3.4], face: 'cam', reach: handToMouth('Brayden', 2.2) } }, update: seated, lines: [['Brayden', 'What, the money? I already dropped it off.']] },
-  earPiece('Little G', { from: [-5.3, 1.65, 2.1], look: [-6.8, 1.4, 3.4], fov: 40 }, 'Dropped it off WHERE?', 'Little G', { set: { Brayden: null, 'Little G': { at: [-6.8, 3.4], face: 'cam', reach: (t, api) => by(api, 'Little G', 0.2, 1.62, 0.02) } }, update: seated }),
+  earPiece('Little G', { from: [-5.3, 1.65, 2.1], look: [-6.8, 1.4, 3.4], fov: 40 }, 'Dropped it off WHERE?', 'Little G', { set: { Brayden: null, 'Little G': { at: [-6.8, 3.4], face: 'cam', hold: 'phone', reach: onThePhone } }, update: seated }),
   { seconds: 3, phone: true, cam: { from: [0.3, 1.55, 1.8], look: [1.9, 1.25, 3.6], fov: 46 }, set: { 'Little G': null, Brayden: { at: [1.6, 3.4], face: 'cam', reach: (t, api) => at(api, PASS(), 1.1, 3.9, 1) } }, update: seated, lines: [['Brayden', "In Vince's car. You said it was for Vince!"]] },
-  { seconds: 3.4, phone: true, cam: { from: [-5.2, 1.6, 2.0], look: [-6.8, 1.3, 3.4], fov: 46 }, set: { Brayden: null, 'Little G': { at: [-6.8, 3.4], face: 'cam', reach: (t, api) => [by(api, 'Little G', 0.4, 1.5 + Math.sin(t * 9) * 0.15, 0.25), by(api, 'Little G', -0.4, 1.5 - Math.sin(t * 9) * 0.15, 0.25, 1, true)] } }, update: seated, lines: [['Little G', "That's not the money, Brayden! It's newspaper! And a fucking BOMB!"]] },
+  { seconds: 3.4, phone: true, cam: { from: [-5.2, 1.6, 2.0], look: [-6.8, 1.3, 3.4], fov: 46 }, set: { Brayden: null, 'Little G': { at: [-6.8, 3.4], face: 'cam', hold: 'phone', reach: onThePhone } }, update: seated, lines: [['Little G', "That's not the money, Brayden! It's newspaper! And a fucking BOMB!"]] },
   { seconds: 3.6, phone: true, cam: { from: [0.3, 1.55, 1.8], look: [1.6, 1.35, 3.4], fov: 40 }, set: { 'Little G': null, Brayden: { at: [1.6, 3.4], face: 'cam', bow: 0.2, reach: null } }, update: seated, lines: [['Brayden', "...So I shouldn't have put the seatbelt on it?", 0.5]] }
 ]));
 

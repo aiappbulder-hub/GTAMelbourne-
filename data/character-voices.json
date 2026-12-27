@@ -6389,21 +6389,30 @@
       "character": "little_g",
       "category": "story",
       "folder": "dialogue/little-g",
-      "text": "Bro, meet me on Clarendon Street. It's about Brayden."
+      "text": "Bro, meet me on Clarendon Street. It's about Brayden.",
+      "file": "dialogue/little-g/little_g_n122.mp3",
+      "duration": 3.03,
+      "take": "clone"
     },
     {
       "id": "davo_n068",
       "character": "davo",
       "category": "story",
       "folder": "dialogue/davo",
-      "text": "It's tonight, mate. The casino. Come and get me, and wear something nice."
+      "text": "It's tonight, mate. The casino. Come and get me, and wear something nice.",
+      "file": "dialogue/davo/davo_n120.mp3",
+      "duration": 4.6,
+      "take": "designed"
     },
     {
       "id": "davo_n069",
       "character": "davo",
       "category": "story",
       "folder": "dialogue/davo",
-      "text": "Vince said yes. Lygon Street, his table. I don't like it, mate."
+      "text": "Vince said yes. Lygon Street, his table. I don't like it, mate.",
+      "file": "dialogue/davo/davo_n121.mp3",
+      "duration": 3.94,
+      "take": "designed"
     }
   ]
 }
