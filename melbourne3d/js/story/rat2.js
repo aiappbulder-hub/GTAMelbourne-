@@ -81,7 +81,7 @@ function peek() {
     shots: [
       // from behind Davo at the corner: he edges out for a look
       { seconds: 5, cam: { from: [9.4, 1.8, -1.9], look: [3.6, 1.1, 2.6], to: [8.9, 1.75, -1.5] },
-        people: [{ ...lean, at: [7.3, -0.6], path: [[6.95, 0.25]], speed: 0.35, face: [-1, 3.6], do: [[1.1, { lean: 0.5 }], [3.8, { lean: 0.2 }]] }, { who: 'You', at: [8.4, -0.8], face: 'Davo' }, ...gang],
+        people: [{ ...lean, at: [7.1, -0.85], path: [[6.8, -0.05]], speed: 0.35, face: [-1, 3.6], do: [[1.1, { lean: 0.5 }], [3.8, { lean: 0.2 }]] }, { who: 'You', at: [8.4, -0.8], face: 'Davo' }, ...gang],
         lines: [['Davo', "Four of them. They've parked across the disabled spot, the animals."]] },
       // the pair of you, and you stepping out
       { seconds: 3, cam: { from: [4.6, 1.6, 3.4], look: [7.4, 1.25, 0], to: [4.9, 1.55, 3.0] },
@@ -127,7 +127,7 @@ function tess() {
       { seconds: 4.5, cam: { from: [-2.5, 1.5, 2.9], look: [-0.45, 1.0, 0.95], to: [-2.2, 1.45, 2.6] }, props: [...base, leaning], ...door, update: stool,
         people: [{ who: 'Tess', at: [-0.55, 0.65], face: [-0.55, 3], bow: 0.35, reach: tug }, hold],
         lines: [['Tess', "You've bent my bar stool. The bikies I don't mind.", 1.0]] },
-      { seconds: 4, cam: { from: [-1.9, 1.55, 3.0], look: [0.55, 1.25, 1.2], to: [-1.65, 1.53, 2.8] }, props: [...base, leaning], ...door,
+      { seconds: 4, cam: { from: [-1.7, 1.75, 4.1], look: [-0.15, 0.75, 1.35], to: [-1.55, 1.7, 3.85] }, props: [...base, leaning], ...door,
         update: (t, api) => {
           const s = api.prop('stool'); s.rotation.set(0, 0, 0.12); s.userData.legs[0].rotation.z = 0.7;
           const g = api.prop('glass'); g.position.copy(api.world(-0.55 + 0.3 * ramp(t, 0.5, 3.5), 0.01, 1.7 + Math.sin(t * 4) * 0.05));

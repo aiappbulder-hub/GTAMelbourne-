@@ -206,6 +206,7 @@ export function createShots({ scene, cast, cameraSystem, controllerManager, voic
     for (const { n, q } of run.people) {
       q.t += dt;
       const c = q.cfg;
+      q.leanK = (q.leanK || 0) + ((c.lean || 0) - (q.leanK || 0)) * (1 - Math.exp(-dt * 3));
       while (c.do && q.done < c.do.length && q.t >= c.do[q.done][0]) { const patch = c.do[q.done++][1]; Object.assign(c, patch); if (patch.path) q.path = [...patch.path]; }
       let speed = 0, h = null;
       if (q.path.length && q.t >= (c.wait || 0)) {
@@ -299,8 +300,7 @@ export function createShots({ scene, cast, cameraSystem, controllerManager, voic
     // heads bowed (`bow`: rad, in a person): after the clips have posed them
     for (const { n, q } of run.people) {
       // and leaning out sideways (`lean`: rad, to their left when positive): Davo peering round a corner
-      q.leanK = (q.leanK || 0) + ((q.cfg.lean || 0) - (q.leanK || 0)) * 0.05;
-      if (Math.abs(q.leanK) > 0.01) {
+      if (Math.abs(q.leanK || 0) > 0.01) {
         const root = cast.actor(keyOf(n))?.root;
         for (const [name, share] of [['Spine', 0.4], ['Spine1', 0.35], ['Spine2', 0.25], ['Head', -0.4]]) {
           const bone = root?.getObjectByName(name);
