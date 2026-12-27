@@ -123,7 +123,10 @@ const check = (ok, name, extra = '') => { if (!ok) failed++; console.log(`${ok ?
       await film('4-man');
       await until('the chase', (s) => s.step === 3);
       await chase('5-chase', 3);
-      await driveStep('6-back', 'R1_CAR', 4);
+      await until('the hand-over', (s) => s.shots);
+      await film('5-handover');
+      await until('the drive back', (s) => s.step === 5 && !s.blackout);
+      await driveStep('6-back', 'R1_CAR', 5);
       await until('the table', (s) => s.shots);
       await film('7-table');
       await until('part 1 passed', (s) => s.progress >= 1, 60);
