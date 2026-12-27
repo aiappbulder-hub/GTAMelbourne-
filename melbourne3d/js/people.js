@@ -872,11 +872,14 @@ export function createCast({ scene, controllerManager, night = null }) {
   const _talk = [0, 0];
   function hands(a, dt, reach = null) {
     const act = stepAct(a, a.actReq, dt); // (a motion-captured action over the body: js/acts.js)
-    if (a.near === false && !reach && !act && !a.handPose?.R.prop && !a.handPose?.L.prop) return; // (nobody sees fingers from there)
+    const call = reach ? [].concat(reach).find((r) => r.phone && r.w > 0.5) : null;
+    const tilt = a.tilt || (call ? { roll: call.phone === 'left' ? -0.14 : 0.14, phone: call.phone } : null);
+    if (a.near === false && !reach && !act && !tilt && !a.handPose?.R.prop && !a.handPose?.L.prop) { earPhone(a, null); return; } // (nobody sees fingers from there)
     const talks = /^(sit_)?talk/.test(a.logical || '');
     a.handTalk = (a.handTalk || 0) + ((talks ? (utter ? a.fx?.gest || 0 : 0.6) : 0) - (a.handTalk || 0)) * Math.min(1, dt * 2.5);
     _talk[0] = _talk[1] = Math.min(1, a.handTalk);
     if ((a.phoneW || 0) > 0.3 && !a.handPose?.R.pose) { setHand(a, 'right', 'phone'); a.phoneHand = true; } else if (a.phoneHand && (a.phoneW || 0) <= 0.3) { a.phoneHand = false; setHand(a, 'right', null); }
+    for (const r of reach ? [].concat(reach) : []) if (r.hand && r.w > 0.3) setHand(a, r.left ? 'left' : 'right', r.hand); // (open fingers on raised hands)
     applyHands(a, dt, { talk: _talk });
     // (in a filmed scene, or just after a line: elbows that bend, breathe and talk; and a moment's grace between lines)
     if ((convo || a.inScene) && a.cname) a.sceneT = clock;
@@ -894,6 +897,7 @@ export function createCast({ scene, controllerManager, night = null }) {
       for (const [b, q] of m) { q.post.copy(b.quaternion); q.on = true; }
     }
     calmHands(a, dt, !!a.cname && !act && (!!convo || a.flexW > 0.5)); // (and through the gaps between lines: a reach let go of doesn't drop)
+    tiltHead(a, tilt);
     placeProps(a);
     if (act) tipCup(a, act);
   }
@@ -1694,7 +1698,8 @@ export function createCast({ scene, controllerManager, night = null }) {
     a.group.updateMatrixWorld(true);
     if (!p.move) clearArms(a, dt, playerPose?.anim === 'sit');
     poseGun(a, weapon, dt);
-    if (playerReach) { a.group.updateMatrixWorld(true); for (const r of playerReach) if (r.w > 0.01) reachArm(a, r, Math.min(1, r.w)); }
+    earPhone(a, null);
+      if (playerReach) { a.group.updateMatrixWorld(true); for (const r of playerReach) if (r.w > 0.01) reachArm(a, r, Math.min(1, r.w)); }
     easeArms(a, !!playerReach?.some((r) => r.w > 0.5) || (gs.armed && !spec?.melee), dt);
     posePhone(a, dt, playerPhone && !gs.aiming && !(gs.punch > 0) && !playerHidden && !p.move);
     if (a.phoneW > 0.02) hideGuns(weapon); // (the gun is put away for the call)
@@ -1836,17 +1841,49 @@ export function createCast({ scene, controllerManager, night = null }) {
     a.upright = pose.upright; // (rad: see sitUp)
     a.tilt = pose.tilt || null; // (see tiltHead)
   }
-  /** pose.tilt: { roll (rad, the head over to their right), yaw (rad, a glance to their left), shrug (rad, the right shoulder up) }, over
-   *  everything else: a phone held between ear and shoulder */
+  /** A head tilt over everything else, { roll (rad, over to their right), yaw (rad, a glance to their left), shrug (rad, the right shoulder
+   *  up), phone: 'right' | 'left' (flat along that cheek) }: from pose.tilt (a phone wedged at the shoulder), or a reach with `phone`
+   *  (js/story/rat-kit.js onEar: a phone held to the ear) */
   const _tf = new THREE.Vector3(), _tu = new THREE.Vector3(0, 1, 0);
-  function tiltHead(a) {
-    const t = a.tilt, S = t && skelOf(a);
+  function tiltHead(a, t) {
+    earPhone(a, t?.phone);
+    const S = t && skelOf(a);
     if (!t || !a.group.visible || !S.Neck || !S.Head) return;
     a.group.updateMatrixWorld(true);
     _tf.set(Math.sin(a.heading), 0, Math.cos(a.heading));
     turnBone(S.Neck, _tu, (t.yaw || 0) * 0.45); turnBone(S.Head, _tu, (t.yaw || 0) * 0.55);
     turnBone(S.Neck, _tf, (t.roll || 0) * 0.45); turnBone(S.Head, _tf, (t.roll || 0) * 0.55);
     if (t.shrug && S.RightShoulder) turnBone(S.RightShoulder, _tf, -t.shrug);
+  }
+  /** The phone at the ear: a child of the head bone, so it lies along the cheek wherever the head goes (screen out, so it shows) */
+  let phoneMesh = null;
+  function earPhone(a, side) {
+    const had = a.ear;
+    if (had) had.visible = false;
+    if (!side) return;
+    if (had && had.userData.side === side) { had.visible = true; return; }
+    had?.removeFromParent();
+    let mesh = null;
+    a.root.traverse((o) => { if (o.isSkinnedMesh && !mesh && o.skeleton.bones.some((b) => /^(Head|Bip01_Head)$/.test(b.name))) mesh = o; });
+    if (!mesh) return;
+    const i = mesh.skeleton.bones.findIndex((b) => /^(Head|Bip01_Head)$/.test(b.name)), inv = mesh.skeleton.boneInverses[i];
+    const at = new THREE.Vector3().setFromMatrixPosition(inv.clone().invert()), s = side === 'left' ? 1 : -1;
+    if (!phoneMesh) {
+      phoneMesh = new THREE.Group();
+      phoneMesh.add(new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.15, 0.012), new THREE.MeshStandardNodeMaterial({ color: 0x0c0d10, roughness: 0.4 })));
+      const screen = new THREE.Mesh(new THREE.BoxGeometry(0.062, 0.128, 0.003), new THREE.MeshBasicNodeMaterial({ color: 0x8fc4ff }));
+      screen.position.z = 0.0075;
+      phoneMesh.add(screen);
+    }
+    // where it sits on the person as modelled (facing +z, their right is -x), then carried into the head bone's own frame: the
+    // top at the ear, the lower end forward by the mouth
+    const rest = new THREE.Matrix4().compose(new THREE.Vector3(at.x + s * 0.095, at.y + 0.035, at.z + 0.04),
+      new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.8, s * Math.PI / 2, 0, 'YXZ')), new THREE.Vector3(1.1, 1.1, 1.1));
+    const phone = phoneMesh.clone();
+    phone.userData.side = side;
+    new THREE.Matrix4().copy(inv).multiply(rest).decompose(phone.position, phone.quaternion, phone.scale);
+    mesh.skeleton.bones[i].add(phone);
+    a.ear = phone;
   }
   /** Someone in a car seat sits back in it: the captured sitting clips rock up to 28 cm forward over the knees. The torso is brought
    *  to a.upright (rad forward of straight up) with a little of the clip's sway left, the neck and head turned back so the look stays */
@@ -2255,7 +2292,7 @@ export function createCast({ scene, controllerManager, night = null }) {
     /** The line being spoken now (js/voice-manager.js `utterance`) or null, and where it is seen from: the lips of whoever says it follow it */
     setUtterance(u, from = null) { utter = u || null; eyeAt = from; },
     /** advance the cast's clock (gestures time out on it) */
-    tick(dt) { clock += dt; animateSeated(dt); for (const a of extras.values()) { if (a.group.visible) { tickActor(a, dt); convoLayer(a, dt, true); sitUp(a); seatHips(a); faceLife(a, dt, false); hands(a, dt, a.reach); tiltHead(a); } posePhone(a, dt); } } // (extras' lips stay still: the voice over them is the narrator's)
+    tick(dt) { clock += dt; animateSeated(dt); for (const a of extras.values()) { if (a.group.visible) { tickActor(a, dt); convoLayer(a, dt, true); sitUp(a); seatHips(a); faceLife(a, dt, false); hands(a, dt, a.reach); } posePhone(a, dt); } } // (extras' lips stay still: the voice over them is the narrator's)
   };
 }
 

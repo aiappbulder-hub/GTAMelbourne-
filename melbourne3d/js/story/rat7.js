@@ -3,7 +3,7 @@
 // words (part 5's DOOR_SCENE), Davo, and the loose board.
 import { DOOR_SCENE } from './rat5.js';
 import { findDoorstep, handToMouth, clasp } from './stage.js';
-import { cuts, kit, box, by, lamp } from './rat-kit.js';
+import { cuts, kit, box, by, lamp, onEar } from './rat-kit.js';
 import { buildKitchen, buildBoard, BOARD } from './nans-kitchen.js';
 import * as THREE from 'three/webgpu';
 
@@ -79,7 +79,7 @@ function doorFlash() {
   const onG = { from: [-1.35, 1.62, 1.75], look: [-0.02, 1.42, 0.35], fov: 40 };
   const line = (cam, who, text, extra = {}) => ({ seconds: 2, cam, html: sepia, props: s.props, update: (t, api) => { open(t, api); gx(t, api); }, lines: [[who, text]], ...extra });
   const phone = (n) => `${sepia}<div style="position:absolute;left:50%;top:14%;transform:translateX(-50%);font:800 15px Inter,sans-serif;color:#fff;background:rgba(10,12,16,.8);padding:8px 16px;border-radius:999px">CALLING CALLUM\u2026 ${n}</div>`;
-  const ear = (t, api) => { const h = api.cast.mouthAt(api.key('Little G'), new THREE.Vector3()), q = api.person('Little G'); return h ? { x: h.x - Math.cos(q.h) * 0.14 - Math.sin(q.h) * 0.08, y: h.y, z: h.z + Math.sin(q.h) * 0.14 - Math.cos(q.h) * 0.08, w: 1, left: false } : null; };
+  const ear = onEar('Little G', 'left');
   return {
     at: s.at, turn: s.turn,
     end: () => K.end(),
@@ -92,7 +92,7 @@ function doorFlash() {
       line(onMarsh, 'Marsh', 'Which boat, son?'),
       line(onG, 'Little G', "...Berth nine. It's berth nine. Oh, fuck. Oh, fuck me.", { set: { 'Little G': { bow: 0.45 } } }),
       // Marsh goes; the phone comes out; and again, and again
-      { seconds: 4, cam: both, html: phone(1), props: s.props, update: (t, api) => open(t, api), set: { Marsh: { path: [[4.5, 2.2]], speed: 1.2, face: undefined, reach: null }, 'Little G': { bow: 0, hold: 'phone', reach: ear, path: [[-0.1, 0.9], [0.7, 0.9], [-0.5, 0.9], [0.5, 0.9]], speed: 0.9, face: 0 } } },
+      { seconds: 4, cam: both, html: phone(1), props: s.props, update: (t, api) => open(t, api), set: { Marsh: { path: [[4.5, 2.2]], speed: 1.2, face: undefined, reach: null }, 'Little G': { bow: 0, hold: null, reach: ear, path: [[-0.1, 0.9], [0.7, 0.9], [-0.5, 0.9], [0.5, 0.9]], speed: 0.9, face: 0 } } },
       { seconds: 1.6, cam: onG, html: phone(4), props: s.props, set: { Marsh: null, 'Little G': { at: [-0.3, 0.6], face: 30 } }, update: (t, api) => open(t, api) },
       { seconds: 1.4, cam: both, html: phone(7), props: s.props, set: { 'Little G': { at: [0.8, 1.0], face: -40 } }, update: (t, api) => open(t, api) },
       { seconds: 2.4, cam: onG, html: phone(11), props: s.props, set: { 'Little G': { at: [-0.1, 0.3], face: 'cam', bow: 0.4 } }, update: (t, api) => { open(t, api); gx(t, api); } }
