@@ -1,6 +1,6 @@
 // Autoplay's hand-over, in a headless browser: it plays; a key, a click or a touch takes it back at once with no jump; the
 // Menu's row turns it off and on; the pill is hidden in films and the "Click the game" hint while it plays.
-//   PORT=8852 [OUT=dir] node [-r a preload that serves three.js locally] tools/melbourne/test-autoplay.cjs
+//   PORT=8852 [OUT=dir] node [-r a preload that serves three.js locally] melbourne3d/tools/melbourne/test-autoplay.cjs
 const { chromium } = require('playwright');
 const PORT = process.env.PORT || 8852, OUT = process.env.OUT || '.';
 (async () => {

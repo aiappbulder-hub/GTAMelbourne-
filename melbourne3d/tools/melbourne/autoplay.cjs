@@ -1,6 +1,6 @@
 // Plays the story in a headless browser with js/autoplay.js and reports what happened.
 //   (cdn.jsdelivr.net failing: CDN=dir, or node -r a preload that serves three.js locally)
-//   PORT=8852 [OUT=dir] [PART=1] [PARTS=1] [MINUTES=30] [CDN=dir of three@0.187.0] node tools/melbourne/autoplay.cjs
+//   PORT=8852 [OUT=dir] [PART=1] [PARTS=1] [MINUTES=30] [CDN=dir of three@0.187.0] node melbourne3d/tools/melbourne/autoplay.cjs
 // Serve the repo's root first (python3 -m http.server PORT). A screenshot at each step's start and at every stuck or fail;
 // the log as it goes, then a table per part: time (game and real), tries, stuck, crashes, health lost.
 const { chromium } = require('playwright');
