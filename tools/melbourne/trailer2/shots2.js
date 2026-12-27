@@ -83,7 +83,7 @@ function gunInFist(shot) {
     if (!q || !k) return;
     // (every other copy of the gun's two boxes: what the hand itself holds sits askew)
     C.scene.traverse((o) => { const p = o.geometry?.parameters; if (p && ((p.width === 0.03 && p.height === 0.1 && p.depth === 0.045) || (p.width === 0.034 && p.depth === 0.18))) { let h = o; while (h && h.name !== 'held') h = h.parent; if (!h) o.visible = false; } });
-    if (!gun) { gun = k.clone(true); gun.name = 'held'; C.scene.add(gun); }
+    if (!gun) { gun = k.clone(true); gun.name = 'held'; gun.traverse((o) => { o.visible = true; }); C.scene.add(gun); }
     const h = C.shots.api.hand('Tess');
     gun.visible = true; gun.position.set(h.x + Math.sin(q.h) * 0.075, h.y + 0.005, h.z + Math.cos(q.h) * 0.075); gun.rotation.set(0, q.h, 0);
   };
@@ -122,7 +122,7 @@ window.SHOTS = {
   casino: { dur: 0.9, pre: 40, setup: async () => { await startJob('R4'); await goInside(-952.5, 564.8); await wait(60); },
     cam: (t, S, k) => [[-952.5 - 1 - k * 2, 1603.0, 564.8 + 8], [-956, 1601.2, 578], 62] },
   yard: { dur: 0.9, pre: 30, setup: async () => { await startJob('R6'); C.missions.debugGotoStep(1); await wait(60); await addLight(); },
-    tick: (t) => { const c = C.pentridge.ensure().centre, e = cm.entities.person, x = c.x + 4.6 - t * 0.3, z = c.z - 3.8 + t * 1.3; e.position.set(x, cm.getGroundHeight(x, z, 'person'), z); e.heading = 0; e.speed = 1.3; e.mesh?.position.copy(e.position); if (e.mesh) e.mesh.rotation.y = 0; fillAt(1.5); },
+    tick: (t) => { const c = C.pentridge.ensure().centre, e = cm.entities.person, x = c.x + 5.9 - t * 0.2, z = c.z - 4.0 + t * 1.1; e.position.set(x, cm.getGroundHeight(x, z, 'person'), z); e.heading = 0; e.speed = 1.3; e.mesh?.position.copy(e.position); if (e.mesh) e.mesh.rotation.y = 0; fillAt(1.5); },
     cam: (t) => yardCam(t, [10, 1.7, -4], [-30, 6, 4]), end: () => fillAt(0) },
   snake: { dur: 2.3, pre: 1, setup: async () => { await startJob('R6'); await addLight(); await mouth('n046'); clock = -9; C.missions.debugGotoStep(2);
       for (let i = 0; i < 200 && C.missions.step?.run?.q.phase !== 'talk'; i++) { window.__fixedDt = 0.05; await raf(); } },
