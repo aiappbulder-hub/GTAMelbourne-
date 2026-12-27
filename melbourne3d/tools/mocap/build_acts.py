@@ -95,8 +95,8 @@ def main():
     A = {}
     A['drink'] = act(*cut('79_38', 0.3, 4.4), 'R')
     # the soda pass, both halves on one clock (they were recorded together): the hands meet `contact` s in
-    A['give'] = act(*cut('22_13', 0.8, 4.0, mirror=True), 'R', contact=1.45)
-    A['take'] = act(*cut('23_13', 0.8, 6.6), 'R', contact=1.45)
+    A['give'] = act(*cut('22_13', 1.7, 4.0, mirror=True), 'R', contact=0.55)  # (from where the can is down at the waist)
+    A['take'] = act(*cut('23_13', 1.7, 6.6), 'R', contact=0.55)
     A['shakeA'] = act(*cut('18_01', 0.0, 2.5), 'R', contact=1.0)
     A['shakeB'] = act(*cut('19_01', 0.0, 2.5), 'R', contact=1.0)
     A['talk1'] = act(*cut('18_08', 3.0, 8.0), 'LR', loop=True)

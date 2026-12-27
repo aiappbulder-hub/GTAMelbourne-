@@ -1,6 +1,6 @@
 // js/story/rat1.js: "First Job", part 1 of the main story (docs/story/SCRIPT_2026.md): Davo walks you to Vince's table on
 // Lygon Street, the drive to Gertrude Street, the man with the envelope, and back to the table. Filmed with js/story/shots.js.
-import { makeProp, pour } from './props.js';
+import { makeProp, pour, giveProp } from './props.js';
 import { terrainHeight } from '../terrain.js';
 import { PASS_AT } from '../acts.js';
 
@@ -69,9 +69,9 @@ export const nonnas = dressing({ x: R1_VINCE.x, z: R1_VINCE.z }, R1_TURN, [
 const AT = { x: R1_VINCE.x, z: R1_VINCE.z };
 const TABLE = [
   { key: 'plate', kind: 'plate', at: [-0.04, 0.762, 0.93] },
-  { key: 'bread', kind: 'bread', at: [-0.27, 0.79, 1.1], turn: 30 },
+  { key: 'bread', kind: 'bread', at: [0.02, 0.79, 1.16], turn: 30 },
   { key: 'bottle', kind: 'bottle', at: [0.28, 0.89, 1.06] },
-  { key: 'wine', kind: 'wine', at: [0.18, 0.836, 1.3] }
+  { key: 'wine', kind: 'wine', at: [-0.3, 0.836, 0.9] } // (by Vince's right hand: he picks it up)
 ];
 // Snake, having a smoke by the door
 const snake = () => ({ who: 'Snake', at: [-2.5, 0.75], face: 12, hold: 'cigarette', reach: (t, api) => {
@@ -97,6 +97,21 @@ const collar = (t, api) => {
   const fx = Math.sin(d.h), fz = Math.cos(d.h), tug = Math.sin(t * 7) * 0.025, w = ramp(t, 0.3, 0.8) * (1 - ramp(t, 1.6, 2.1));
   if (w <= 0) return null;
   return [1, -1].map((s) => ({ x: d.x + fx * 0.17 + fz * 0.085 * s, y: d.y + 1.47 + tug * s, z: d.z + fz * 0.17 - fx * 0.085 * s, w, left: s > 0 }));
+};
+
+/** Vince takes his glass off the table (GRAB s into the shot), sips, and puts it back (BACK); the left hand stays on the cloth */
+const GRAB = 0.8, BACK = 4.2;
+const toGlass = (t, api) => {
+  const w = t < BACK ? Math.max(ramp(t, 0.2, GRAB) * (1 - ramp(t, GRAB, GRAB + 0.6)), ramp(t, 3.4, BACK - 0.1)) : 1 - ramp(t, BACK, BACK + 0.7);
+  const rest = P(api, 0.27, 0.85, 0.8, true), q = api.person('Vince');
+  if (w <= 0 || !q) return [rest];
+  const at = api.world(-0.3, 0.796, 0.9), f = { x: Math.sin(q.h), y: 0, z: Math.cos(q.h) };
+  return [rest, { x: at.x, y: at.y, z: at.z, w, left: false, grip: 'pinch', f, p: { x: Math.cos(q.h), y: 0, z: -Math.sin(q.h) }, along: { x: 0, y: 1, z: 0 } }];
+};
+const sip = (t, api) => {
+  const held = t >= GRAB && t < BACK;
+  api.prop('wine').visible = !held;
+  if (held) giveProp('cut_Vince', 'wine', 'right')?.userData.level(0.7);
 };
 
 function meet() {
@@ -125,9 +140,9 @@ function meet() {
         lines: [['You', "I talk. I just don't rat."]] },
       // now he looks up
       { seconds: 7.5, cam: { from: [-0.5, 1.22, 2.1], look: [0, 1.12, 0.45], to: [-0.4, 1.2, 1.75] }, props: set(),
-        enter: (api) => api.prop('wine').userData.level(0.85),
-        people: [{ who: 'You' }, { who: 'Davo', face: 'Vince' }, vince({ face: 25, hold: ['wine', 'left'], act: { name: 'drink', at: 0.1, mirror: true, speed: 1.3 }, reach: (t, api) => [P(api, 0.34, 0.86, 0.95, true, 1 - ramp(t, 0.1, 0.5) + ramp(t, 3, 3.6))] })],
-        lines: [['Vince', "Good. A man in Fitzroy has an envelope of mine. He's had it since Tuesday. It's Thursday.", 2.6]] }
+        enter: (api) => api.prop('wine').userData.level(0.7), update: sip,
+        people: [{ who: 'You' }, { who: 'Davo', face: 'Vince' }, vince({ face: 10, act: { name: 'drink', at: GRAB, speed: 1.2 }, reach: toGlass, do: [[GRAB, { hold: ['wine', 'right'] }], [BACK, { hold: null }]] })],
+        lines: [['Vince', "Good. A man in Fitzroy has an envelope of mine. He's had it since Tuesday. It's Thursday.", 3.4]] }
     ]
   };
 }
@@ -150,14 +165,14 @@ function mark() {
 /** Caught: he holds it out, you take it (where you have got him) */
 function handover() {
   const p = window.__city.controllerManager.entities.person.position;
-  // (GO + PASS_AT = 2.1 s, when the envelope changes hands)
+  // (GO + PASS_AT = 2.1 s, when the envelope changes hands; the receiver's arm then stays out with it)
   const GO = 2.1 - PASS_AT, meetAt = (t, api, y) => { const w = ramp(t, 1.5, 2.05) * (1 - ramp(t, 2.25, 2.8)); return w > 0 ? P(api, 0, 1.16, y, false, w) : null; };
   const mark = { who: 'Man', as: 'mark', id: 'Male_Adult_12', face: 'You' };
   return {
     at: { x: p.x, z: p.z }, turn: 153,
     shots: [{ seconds: 4.4, cam: { from: [0.35, 1.55, 2.4], look: [0, 1.15, 0], to: [0.15, 1.5, 2.05] },
       people: [{ ...mark, at: [-0.55, 0], hold: ['envelope', 'right'], act: { name: 'give', at: GO }, reach: (t, api) => meetAt(t, api, -0.02), do: [[2.1, { hold: null }]] },
-        { who: 'You', at: [0.55, 0], face: 'mark', act: { name: 'take', at: GO }, reach: (t, api) => meetAt(t, api, 0.02), do: [[2.1, { hold: ['envelope', 'right'] }]] }] }]
+        { who: 'You', at: [0.55, 0], face: 'mark', act: (t) => ({ name: 'take', t: t - GO, hold: PASS_AT + 0.5 }), reach: (t, api) => meetAt(t, api, 0.02), do: [[2.1, { hold: ['envelope', 'right'] }]] }] }]
   };
 }
 

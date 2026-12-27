@@ -812,6 +812,7 @@ def vince():
     m.paint('head', h.face() * (1 - hair) * .2, h.tex[..., :3] * np.array([.96, .83, .72]))
     op = m.tex['opacity'][1]
     rehair(op, (op[..., 3] > .02).astype(np.float32), silver, .9)
+    op[..., :3] = np.maximum(op[..., :3], np.array([.54, .54, .57]))  # (no dark tips: they read as marks on his head)
     on, pos, nrm, hands = body_maps(m)
     x, y, z = pos[..., 0], pos[..., 1], pos[..., 2]
     ax = np.abs(x)

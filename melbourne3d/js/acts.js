@@ -1,10 +1,10 @@
 // Motion-captured upper-body actions (drinking, passing, pouring, talking, mopping) from the CMU capture: the data and how to
 // cut it is in tools/mocap/build_acts.py. They play over whatever the body is doing (sitting, standing): the spine, neck and head
 // take the performer's *movement* on top of the person's own posture, the acting arm takes the performer's pose.
-// A request is { name, t (s into the action), mirror (the other hand), speed, w (0..1), arms ('R', 'L', 'LR', '': body only) }.
+// A request is { name, t (s into the action), mirror (the other hand), speed, hold (s: stop there and stay), w (0..1), arms ('R', 'L', 'LR', '': body only) }.
 import * as THREE from 'three/webgpu';
 
-export const PASS_AT = 1.45; // s into 'give' and 'take' when the hands meet
+export const PASS_AT = 0.55; // s into 'give' and 'take' when the hands meet
 let DATA = null;
 if (typeof fetch === 'function') {
   fetch(new URL('../assets/mocap/acts.json', import.meta.url)).then((r) => r.json()).then((j) => {
@@ -16,6 +16,7 @@ const swap = (n) => (n.startsWith('Left') ? 'Right' + n.slice(4) : n.startsWith(
 const BIP = { Spine1: 'Spine1', Spine2: 'Spine2', Neck: 'Neck', Head: 'Head', Shoulder: 'Clavicle', Arm: 'UpperArm', ForeArm: 'Forearm', Hand: 'Hand' };
 const bip = (n) => { const side = n.startsWith('Left') ? 'L_' : n.startsWith('Right') ? 'R_' : ''; return `Bip01_${side}${BIP[n.replace(/^(Left|Right)/, '')]}`; };
 const BODY = /^(Spine|Neck|Head|.*Shoulder)/; // (these move by how much the performer moved; the arms take the pose itself)
+const MOST = { Spine1: 0.06, Spine2: 0.1, Neck: 0.18, Head: 0.26 }; // rad from where it was
 const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _v = new THREE.Vector3();
 const _d = new THREE.Quaternion(), _d0 = new THREE.Quaternion(), _g = new THREE.Quaternion(), _gi = new THREE.Quaternion(), _w = new THREE.Quaternion(), _pq = new THREE.Quaternion();
 
@@ -57,7 +58,7 @@ export function stepAct(a, req, dt) {
   let s = null;
   const act = DATA && req && DATA.acts[req.name];
   if (act) {
-    const t = req.t * (req.speed || 1), len = act.n / DATA.fps;
+    const t = Math.min(req.t * (req.speed || 1), req.hold ?? Infinity), len = act.n / DATA.fps;
     if (t >= 0 && (act.loop || t < len)) {
       const w = (req.w ?? 1) * ease(t / 0.3) * (act.loop ? 1 : ease((len - t) / 0.35));
       const arms = req.arms ?? (req.mirror && act.arms === 'R' ? 'L' : act.arms);
@@ -85,6 +86,8 @@ export function poseAct(a, s) {
       _d.multiply(sample(s.act, n, 0, _w, s.mirror).invert());
       // (at part strength: a bottle's full head-back tilt was too much for a glass, and it swung the resting arm up with it)
       _d.slerp(_w.identity(), n.startsWith('Spine') ? 0.6 : 0.4);
+      const most = MOST[n], ang = 2 * Math.acos(Math.min(1, Math.abs(_d.w))); // (and never further than a person at a table goes)
+      if (most && ang > most) _d.slerp(_w.identity(), 1 - most / ang);
       _w.copy(_g).multiply(_d).multiply(_gi).multiply(r.was);
     } else {
       if (!r.fit) continue;
