@@ -6055,27 +6055,6 @@
       "take": "designed"
     },
     {
-<<<<<<< HEAD
-      "id": "little_g_n100",
-      "character": "little_g",
-      "category": "story",
-      "folder": "dialogue/little-g",
-      "text": "Bro, meet me on Clarendon Street. It's about Brayden."
-    },
-    {
-      "id": "davo_n068",
-      "character": "davo",
-      "category": "story",
-      "folder": "dialogue/davo",
-      "text": "It's tonight, mate. The casino. Come and get me, and wear something nice."
-    },
-    {
-      "id": "davo_n069",
-      "character": "davo",
-      "category": "story",
-      "folder": "dialogue/davo",
-      "text": "Vince said yes. Lygon Street, his table. I don't like it, mate."
-=======
       "id": "tess_n095",
       "character": "tess",
       "category": "story",
@@ -6404,7 +6383,27 @@
       "file": "dialogue/little-g/little_g_n113.mp3",
       "duration": 5.43,
       "take": "clone"
->>>>>>> claude/eloquent-rubin-q1t7z9
+    },
+    {
+      "id": "little_g_n100",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "Bro, meet me on Clarendon Street. It's about Brayden."
+    },
+    {
+      "id": "davo_n068",
+      "character": "davo",
+      "category": "story",
+      "folder": "dialogue/davo",
+      "text": "It's tonight, mate. The casino. Come and get me, and wear something nice."
+    },
+    {
+      "id": "davo_n069",
+      "character": "davo",
+      "category": "story",
+      "folder": "dialogue/davo",
+      "text": "Vince said yes. Lygon Street, his table. I don't like it, mate."
     }
   ]
 }
