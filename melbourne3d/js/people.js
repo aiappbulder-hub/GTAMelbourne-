@@ -1516,7 +1516,10 @@ export function createCast({ scene, controllerManager, night = null }) {
       a.poseH += THREE.MathUtils.clamp(wrapPi(o.heading - a.poseH) * Math.min(1, dt * 20), -9 * dt, 9 * dt);
       a.vh = a.poseH;
       place(a, o.x, o.y, o.z, a.poseH, dt, false);
+      // (o.hips: seated in a scene, the pose is where the hips go, as in setActor)
+      if (o.hips) { a.group.position.add(a.hipOff ||= new THREE.Vector3()); a.hipsAt = (a.hipsAt || new THREE.Vector3()).set(o.x, o.y, o.z); } else { a.hipOff = null; a.hipsAt = null; }
       tickActor(a, dt);
+      if (o.hips) seatHips(a);
       if (!o.mantle && !a.poseMantle) convoLayer(a, dt, true); // (in a filmed scene: they look at whoever speaks)
       if (o.mantle || a.poseMantle) bodyLayer(a, { mantle: o.mantle || null }); // (sliding over a bonnet; once more after it, to put the bones back)
       a.poseMantle = !!o.mantle;
@@ -1528,6 +1531,7 @@ export function createCast({ scene, controllerManager, night = null }) {
       hideGuns(weapon); // (the gun is away while both hands are busy)
       return;
     }
+    if (playerActor.hipsAt) { playerActor.hipsAt = null; playerActor.hipOff = null; }
     if (playerActor.barHands && controllerManager.activeMode !== 'cyclist') { playerActor.barHands = false; setHand(playerActor, 'right', null); setHand(playerActor, 'left', null); }
     playerActor.poseH = undefined;
     const bike = controllerManager.entities.cyclist;
