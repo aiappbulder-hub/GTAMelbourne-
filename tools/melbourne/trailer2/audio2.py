@@ -93,6 +93,7 @@ def mix(out, clean):
     duck = np.convolve(1 - speech * (1 - 10 ** (-9 / 20)), np.ones(3840) / 3840, 'same')[:, None]
     music *= duck; fx *= duck ** .7
     low = gate([(11.05, 12.1)], .1); music *= .4 + .6 * low; fx *= .4 + .6 * low  # (the ham is the joke: room for it)
+    g = .65 + .35 * gate([(18.25, 20.05)], .08); music *= g; fx *= g
     bed = (music * .52 + fx * .55)
     s = speech > 0
     print('voice over music+effects while speaking: %.1f dB' % (10 * np.log10((voice[s] ** 2).mean() / (bed[s] ** 2).mean())))

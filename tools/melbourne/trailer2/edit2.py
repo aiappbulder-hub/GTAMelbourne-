@@ -9,7 +9,7 @@ FPS, W, H, BAR = 24, 1920, 1080, 131
 CUT = [(None, 0, .25, 0), ('vince', .25, 2.35, 7, 1, 1.05, 1.05), ('callum', 2.35, 4.75, 3, .95, 1.05, 1.05),
        ('drone', 4.75, 5.5, 0, 1.15, 1.12, 1.18), ('drift', 5.5, 6.25, 6, 1.05, 1.08, 1.1), ('casino', 6.25, 7, 0, 1.05, 1.06, 1.05),
        ('brayden', 7, 11, 2, .95, 1.05, 1.05), ('ham', 11, 12.1, 1, 1.08, 1.08, 1.05), ('arrest', 12.1, 14.25, 2, 1, 1.06, 1.05),
-       ('=TEN YEARS LATER', 14.25, 15.35, 0), ('yard', 15.35, 16.1, 0, .82, 1.08, 1.05), ('snake', 16.1, 18.2, 2, .9, 1.08, 1.05),
+       ('=TEN YEARS LATER', 14.25, 15.35, 0), ('yard', 15.35, 16.1, 0, 1.08, 1.08, 1.05), ('snake', 16.1, 18.2, 2, .9, 1.08, 1.05),
        ('car', 18.2, 20.1, 1, .88, 1.08, 1.08), ('police', 20.1, 21, 2, .9, 1.08, 1.1), ('tess', 21, 21.75, 0, 1, 1.06, 1.05),
        ('paper', 21.75, 22.75, 2, .95, 1.06, 1.05), ('boom', 22.75, 23.75, 2, 1, 1.08, 1.1), ('dish', 23.75, 25.75, 1, 1, 1.05, 1.05),
        ('gee', 25.75, 28.25, 2, 1, 1.05, 1.05), ('night', 28.25, 30, 0, 1, 1.06, 1.08)]
@@ -43,6 +43,7 @@ for cut in CUT:
             if im.size != (W, H): im = im.resize((W, H), Image.LANCZOS)
             im = Image.fromarray((grade(np.asarray(im, np.float32) / 255, *cut[4:]) * 255 + .5).astype(np.uint8))
         if card: im.paste(card, (0, 0), card)
+        if name == 'ham': sub = text([(H - BAR - 70, 'Do we want a ham?', font(40, False), 1, (255, 255, 255, 255))]); im.paste(sub, (0, 0), sub)  # (the one line that's hard to catch)
         fade = 1.0
         if name == 'vince': fade = min(1, (i + 1) / 10)
         if name == 'night':
