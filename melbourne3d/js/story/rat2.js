@@ -139,11 +139,17 @@ function tess() {
         update: (t, api) => api.prop('stool').rotation.set(0, 0, 0.12),
         people: [{ who: 'Tess', at: [-0.85, 1.6], face: 'You', hold: ['broom', 'left'], reach: own('Tess', 0.22, 1.1, 0.22) }, hold],
         lines: [['Tess', "He's my uncle. Everything's on Vince's tab. That's the problem with it."]] },
-      { seconds: 6.5, cam: { from: [1.9, 1.6, 3.6], look: [-0.05, 1.1, 1.7], to: [1.5, 1.55, 3.2] },
+      { seconds: 7.8, cam: { from: [1.9, 1.6, 3.6], look: [-0.05, 1.1, 1.7], to: [1.5, 1.55, 3.2] },
         props: [...base, table, { key: 'beer', kind: 'glass', at: [0.1, 1.085, 2.0] }],
         enter: (api) => { api.prop('door')?.userData.open(0.75); api.prop('beer').userData.level(0); beer = null; },
-        update: (t, api, dt) => { if (t > 1.6) (beer ||= pour('cut_Tess', 'bottle', api.prop('beer'), 2.6))(dt); },
-        people: [{ who: 'Tess', at: [-0.42, 2.0], face: 'You', hold: 'bottle', reach: () => beer?.reach || null }, { who: 'You', path: [[0.75, 2.15]], speed: 0.9, face: 'Tess', reach: null }],
+        update: (t, api, dt) => {
+          if (t > 1.6) (beer ||= pour('cut_Tess', 'bottle', api.prop('beer'), 2.6))(dt);
+          // (and pushed across the bar to you as her hand comes out)
+          api.prop('beer').position.copy(api.world(0.1 + 0.26 * ramp(t, 5.6, 6.3), 1.085, 2.0 + 0.06 * ramp(t, 5.6, 6.3)));
+        },
+        people: [{ who: 'Tess', at: [-0.42, 2.0], face: 'You', hold: 'bottle', act: (t) => (t < 4.85 ? { name: 'pour', t: t - 1.5, arms: '' } : { name: 'give', t: t - 4.85 }),
+          reach: (t, api) => { if (t < 4.85) return beer?.reach || null; const w = ramp(t, 5.4, 5.8) * (1 - ramp(t, 6.4, 7)), p = api.prop('beer').position; return w > 0 ? { x: p.x - 0.04, y: p.y + 0.03, z: p.z, w, left: false } : null; },
+          do: [[4.8, { hold: null }]] }, { who: 'You', path: [[0.75, 2.15]], speed: 0.9, face: 'Tess', reach: null, act: { name: 'take', at: 4.85 } }],
         lines: [['You', 'What time do you knock off?'], ['Tess', 'When you can afford the stool.']] }
     ]
   };

@@ -449,3 +449,11 @@ grouped into ten shapes, thinned; `tools/melbourne/build-council-trees.py`).
 Ten lines each, made offline with **VoxCPM2** (OpenBMB, Apache-2.0) from two invented voices, designed from written
 descriptions with VoxCPM2 (Tess) and **Qwen3-TTS VoiceDesign** (Alibaba Qwen, Apache-2.0; the player). No real person's voice.
 Clips: `assets/audio/dialogue/tess/` and `assets/audio/dialogue/player/`.
+
+## Motion-captured actions (`assets/mocap/acts.json`)
+
+Drinking, passing, handshakes, talk and argument gestures, sweeping, mopping and the reach used for pouring are cut from the
+**CMU Graphics Lab Motion Capture Database** (mocap.cs.cmu.edu), free for use in research and commercial projects.
+"The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217."
+The BVH conversion is by **Bruce Hahne** (cgspeed.com; no additional restrictions), fetched from
+https://github.com/una-dinosauria/cmu-mocap. Cut by `tools/mocap/build_acts.py`.

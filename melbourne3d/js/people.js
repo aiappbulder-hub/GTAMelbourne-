@@ -19,8 +19,9 @@ import { terrainHeight } from './terrain.js';
 import { holdGun, relaxHands } from './arms.js';
 import { addCurls } from './curls.js';
 import { actFace, faceState, EXPRESSION } from './face-acting.js';
-import { setHand, applyHands, reachWith, placeProps } from './hand-poses.js';
+import { setHand, applyHands, reachWith, placeProps, pinchOf } from './hand-poses.js';
 import { applyMocap, MOCAP_URL } from './mocap-clips.js';
+import { stepAct, poseAct } from './acts.js';
 
 const BASE = new URL('../assets/people/', import.meta.url);
 
@@ -852,7 +853,8 @@ export function createCast({ scene, controllerManager, night = null }) {
   // Hands (js/hand-poses.js), last of all: the fingers' poses, the arms that reach for something, and what the fingers hold
   const _talk = [0, 0];
   function hands(a, dt, reach = null) {
-    if (a.near === false && !reach && !a.handPose?.R.prop && !a.handPose?.L.prop) return; // (nobody sees fingers from there)
+    const act = stepAct(a, a.actReq, dt); // (a motion-captured action over the body: js/acts.js)
+    if (a.near === false && !reach && !act && !a.handPose?.R.prop && !a.handPose?.L.prop) return; // (nobody sees fingers from there)
     const talks = /^(sit_)?talk/.test(a.logical || '');
     a.handTalk = (a.handTalk || 0) + ((talks ? (utter ? a.fx?.gest || 0 : 0.6) : 0) - (a.handTalk || 0)) * Math.min(1, dt * 2.5);
     _talk[0] = _talk[1] = Math.min(1, a.handTalk);
@@ -863,17 +865,66 @@ export function createCast({ scene, controllerManager, night = null }) {
     a.inScene = false; // (js/story/shots.js sets it every frame)
     a.flexW = (a.flexW || 0) + ((a.sceneT !== undefined && clock - a.sceneT < 2 && !(a.vs > 0.3) ? 1 : 0) - (a.flexW || 0)) * (1 - Math.exp(-dt * 3));
     if (a.flexW > 0.5) reach = letDown(a, dt, reach);
-    if (reach || a.flexW > 0.01) {
+    if (reach || act || a.flexW > 0.01) {
       const B = bonesOf(a), S = skelOf(a), m = a.solved || (a.solved = new Map([...Object.values(B), S.Spine1, S.Neck, S.LeftUpLeg, S.LeftLeg, S.LeftFoot, S.RightUpLeg, S.RightLeg, S.RightFoot].filter(Boolean).map((b) => [b, { pre: new THREE.Quaternion(), post: new THREE.Quaternion(), on: false }])));
       unsolve(a);
       for (const [b, q] of m) q.pre.copy(b.quaternion);
       a.group.updateMatrixWorld(true);
-      if (a.flexW > 0.01 && a.cname) stance(a, dt, reach ? [].concat(reach) : []);
+      if (a.flexW > 0.01 && a.cname) stance(a, dt, [...(reach ? [].concat(reach) : []), ...(act ? [...act.arms].map((s) => ({ left: s === 'L', w: act.w })) : [])]);
+      if (act) { poseAct(a, act); toMouth(a, act); }
       for (const r of reach ? [].concat(reach) : []) if (r.w > 0.01) reachWith(a, r, Math.min(1, r.w), (t, w) => reachArm(a, t, w));
       for (const [b, q] of m) { q.post.copy(b.quaternion); q.on = true; }
     }
-    calmHands(a, dt, !!a.cname && (!!convo || a.flexW > 0.5)); // (and through the gaps between lines: a reach let go of doesn't drop)
+    calmHands(a, dt, !!a.cname && !act && (!!convo || a.flexW > 0.5)); // (and through the gaps between lines: a reach let go of doesn't drop)
     placeProps(a);
+    if (act) tipCup(a, act);
+  }
+  const _lip = new THREE.Vector3();
+  function mouthOf(a, out) {
+    const u = a.root.getObjectByName('Bip01_MUpperLip'), l = a.root.getObjectByName('Bip01_MBottomLip');
+    if (u && l) { u.getWorldPosition(out); return out.lerp(l.getWorldPosition(_lip), 0.5); }
+    const h = a.root.getObjectByName('Head');
+    return h ? h.localToWorld(out.set(0, -0.012, 0.105)) : null;
+  }
+  // Drinking: where the performer's hand was at their mouth, the cup's rim goes to this person's own lips, tipped towards
+  // them, and the arm is solved so the fingers stay on it. (tipCup after placeProps: the cup itself)
+  const _hp = new THREE.Vector3(), _up = new THREE.Vector3(), _at = new THREE.Vector3(), _tipQ = new THREE.Quaternion(), _pin = {};
+  const TILT = 0.75, RIM = 0.038; // rad, m
+  function cupAtLips(a, prop, out) {
+    if (!mouthOf(a, out)) return null;
+    const h = a.heading, top = prop.userData.top ?? 0.065, sn = Math.sin(TILT), cs = Math.cos(TILT), bx = -Math.sin(h), bz = -Math.cos(h);
+    _up.set(bx * sn, cs, bz * sn);
+    out.addScaledVector(_up, -top);
+    out.x -= bx * cs * RIM; out.y += sn * RIM; out.z -= bz * cs * RIM;
+    return out;
+  }
+  function toMouth(a, act) {
+    for (const s of act.arms) {
+      const k = act.near[s], held = a.handPose?.[s], H = s === 'L' ? bonesOf(a).L_Hand : bonesOf(a).R_Hand;
+      if (!(k > 0.05) || !H || !held?.prop || !cupAtLips(a, held.prop, _at)) continue;
+      _at.addScaledVector(_up, held.grip || 0); // (where the fingers close on it)
+      for (let n = 0; n < 2; n++) { // (the fingers turn with the arm: a second go closes on it)
+        const g = pinchOf(a, s, _pin);
+        if (!g) break;
+        H.getWorldPosition(_hp);
+        const to = _at.clone().sub(g.at).add(_hp);
+        reachArm(a, { x: to.x, y: to.y, z: to.z, left: s === 'L', out: true }, k);
+      }
+    }
+  }
+  const _level = new THREE.Quaternion();
+  function tipCup(a, act) {
+    if (!(act.act.nearR || act.act.nearL)) return; // (only a drinking action has a cup to keep level)
+    for (const s of act.arms) {
+      const k = act.near[s], prop = a.handPose?.[s]?.prop;
+      if (!prop || !cupAtLips(a, prop, _at)) continue;
+      const grip = a.handPose[s].grip || 0; // (tipped about where the fingers hold it, so it never leaves them)
+      _hp.set(0, 1, 0).applyQuaternion(prop.quaternion);
+      prop.position.addScaledVector(_hp, grip);
+      // (upright on the way up and down, so nothing spills; tipped to the lips at the sip)
+      prop.quaternion.slerp(_level.identity().slerp(_tipQ.setFromUnitVectors(_hp.set(0, 1, 0), _up), k), act.w);
+      prop.position.addScaledVector(_hp.set(0, 1, 0).applyQuaternion(prop.quaternion), -grip);
+    }
   }
   // A scene may take a reach away all at once (they stop vaping and walk off): the hand comes down over a third of a second
   function letDown(a, dt, reach) {
@@ -1471,6 +1522,7 @@ export function createCast({ scene, controllerManager, night = null }) {
       a.poseMantle = !!o.mantle;
       faceLife(a, dt);
       a.group.updateMatrixWorld(true);
+      a.actReq = o.act || null;
       hands(a, dt, o.reach || null); // (one hand, or both)
       easeArms(a, [].concat(o.reach || []).some((r) => r.w > 0.5), dt);
       hideGuns(weapon); // (the gun is away while both hands are busy)
@@ -1756,6 +1808,7 @@ export function createCast({ scene, controllerManager, night = null }) {
     // pose.fall (0..1): tipped over backwards as the crowd's dead go down (a carjacked driver dragged out lands on
     // their back; 0 stands them up again)
     a.fall = pose.fall || 0;
+    a.actReq = pose.act || null;
     a.reach = pose.reach?.length ? pose.reach : null; // arms reaching for points (a carjack's grab, hands thrown up): after the mixer, in tick()
     if (pose.ease && a.group.visible) {
       const dt = Math.min(0.1, Math.max(0, clock - (a.poseT ?? clock)));
@@ -2150,10 +2203,7 @@ export function createCast({ scene, controllerManager, night = null }) {
     mouthAt(who, out) {
       const a = this.actor(who);
       if (!a) return null;
-      const u = a.root.getObjectByName('Bip01_MUpperLip'), l = a.root.getObjectByName('Bip01_MBottomLip');
-      if (u && l) { u.getWorldPosition(out); return out.lerp(l.getWorldPosition(_fp), 0.5); }
-      const h = a.root.getObjectByName('Head');
-      return h ? h.localToWorld(out.set(0, -0.012, 0.105)) : null;
+      return mouthOf(a, out);
     },
     flinch,
     /** Draw the player at a pose of the car sequence's (js/gameplay.js) while on foot: { x, y, z, heading, anim,

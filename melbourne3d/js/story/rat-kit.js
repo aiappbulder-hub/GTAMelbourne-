@@ -5,7 +5,7 @@ import * as THREE from 'three/webgpu';
 const city = () => window.__city;
 
 // ---- shots ------------------------------------------------------------------------------------------------------------
-const ONCE = ['at', 'path', 'do', 'speed', 'wait', 'loop'];
+const ONCE = ['at', 'path', 'do', 'speed', 'wait', 'loop', 'act'];
 /** people: { name: { ...shots.js person } }; cuts: [{ set: { name: changes | null }, ...shot }]. Each shot keeps the people of
  *  the one before; `at`, `path` and `do` are only for the shot that says them. */
 export function cuts(people, list) {

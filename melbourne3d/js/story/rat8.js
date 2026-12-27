@@ -182,8 +182,8 @@ const SNAKE = {
 
 const TABLE = scene(cuts({ You: YOU, Vince: VIN, Tess: TESS }, [
   { seconds: 3.2, cam: OVER_YOU, props: PROPS, set: { Tess: { hold: 'bottle' } }, update: tableTick((t, api) => { api.prop('glass').userData.level(0); }), lines: [['Vince', "You know my niece. She'll fix you a drink.", 0.5]] },
-  { seconds: 4.5, cam: ON_TESS, props: PROPS, set: { Tess: { reach: overGlass, bow: 0.15 } }, enter: () => { pouring = null; }, update: tableTick(tessPour), lines: [['Tess', "He's got six men out the back. I can count.", 1.2]] },
-  { seconds: 3.4, cam: ON_YOU, props: PROPS, set: { Tess: { hold: null, bow: 0, reach: (t, api) => at(api, -0.3 + 0.24 * Math.min(1, Math.max(0, (t - 0.6) / 1.1)), 0.9, 1.5 - 0.28 * Math.min(1, Math.max(0, (t - 0.6) / 1.1)), t < 2 ? Math.min(1, t * 2) : 0) } }, update: tableTick(slide), lines: [['Vince', 'Ten years. You got old.', 1.4]] },
+  { seconds: 4.5, cam: ON_TESS, props: PROPS, set: { Tess: { reach: overGlass, bow: 0.15, act: { name: 'pour', at: 0.3, arms: '' } } }, enter: () => { pouring = null; }, update: tableTick(tessPour), lines: [['Tess', "He's got six men out the back. I can count.", 1.2]] },
+  { seconds: 3.4, cam: ON_YOU, props: PROPS, set: { Tess: { hold: null, bow: 0, act: { name: 'give', arms: '' }, reach: (t, api) => at(api, -0.3 + 0.24 * Math.min(1, Math.max(0, (t - 0.6) / 1.1)), 0.9, 1.5 - 0.28 * Math.min(1, Math.max(0, (t - 0.6) / 1.1)), t < 2 ? Math.min(1, t * 2) : 0) } }, update: tableTick(slide), lines: [['Vince', 'Ten years. You got old.', 1.4]] },
   { seconds: 2.6, cam: ON_VINCE, props: PROPS, set: { Tess: { reach: null, at: [-1.25, 1.1] }, Vince: { reach: napkin, bow: 0.15 } }, update: tableTick(), lines: [['You', 'You were already old.']] },
   // behind him: over the road comes the bag
   { seconds: 6, cam: OVER_YOU, props: PROPS, set: { Brayden: BRAY, Vince: { bow: 0 } }, update: carried, lines: [['Vince', "The money, and it's finished. My word.", 1.2]] },
