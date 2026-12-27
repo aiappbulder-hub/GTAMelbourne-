@@ -81,6 +81,7 @@ function doorFlash() {
   const line = (cam, who, text, extra = {}) => ({ seconds: 2, cam, html: sepia, props: s.props, update: (t, api) => { open(t, api); gx(t, api); }, lines: [[who, text]], ...extra });
   const phone = (n) => `${sepia}<div style="position:absolute;left:50%;top:14%;transform:translateX(-50%);font:800 15px Inter,sans-serif;color:#fff;background:rgba(10,12,16,.8);padding:8px 16px;border-radius:999px">CALLING CALLUM\u2026 ${n}</div>`;
   const ear = onEar('Little G', 'left');
+  const watch = (t, api) => (t > 0.8 ? by(api, 'Marsh', -0.04, 1.28, 0.3, Math.min(1, (t - 0.8) * 2), true) : null); // (his left wrist up)
   return {
     at: s.at, turn: s.turn,
     end: () => K.end(),
@@ -90,13 +91,18 @@ function doorFlash() {
       line(onG, 'Little G', 'Yeah, I do fucking mind.'),
       line(onMarsh, 'Marsh', "Hosier Lane. Possession. One bong, shaped like a dolphin. That's still open, you know.", { set: { Marsh: { path: [[0.5, 1.15]], speed: 0.3 } } }),
       line(onG, 'Little G', 'It was a gift!', { set: { 'Little G': { reach: null } } }),
-      line(onMarsh, 'Marsh', 'Which boat, son?'),
-      line(onG, 'Little G', "...Berth nine. It's berth nine. Oh, fuck. Oh, fuck me.", { set: { 'Little G': { bow: 0.45 } } }),
-      // Marsh goes; the phone comes out; and again, and again
-      { seconds: 4, cam: both, html: phone(1), props: s.props, update: (t, api) => open(t, api), set: { Marsh: { path: [[4.5, 2.2]], speed: 1.2, face: undefined, reach: null }, 'Little G': { bow: 0, hold: null, reach: ear, path: [[-0.1, 0.9], [0.7, 0.9], [-0.5, 0.9], [0.5, 0.9]], speed: 0.9, face: 0 } } },
-      { seconds: 1.6, cam: onG, html: phone(4), props: s.props, set: { Marsh: null, 'Little G': { at: [-0.3, 0.6], face: 30 } }, update: (t, api) => open(t, api) },
-      { seconds: 1.4, cam: both, html: phone(7), props: s.props, set: { 'Little G': { at: [0.8, 1.0], face: -40 } }, update: (t, api) => open(t, api) },
-      { seconds: 2.4, cam: onG, html: phone(11), props: s.props, set: { 'Little G': { at: [-0.1, 0.3], face: 'cam', bow: 0.4 } }, update: (t, api) => { open(t, api); gx(t, api); } }
+      line(onMarsh, 'Marsh', "Your mate Callum robbed Vince Lombardo. Vince will have a hit out on him by now. He's leaving tonight. Tell me where he is, or you're going down for the bong."),
+      // it comes to him while he says it: the boat is the trap
+      line(onG, 'Little G', "I'm not telling you sh... Hang on. Nonna's Share. That's Vince's fucking boat.", { set: { 'Little G': { face: 'cam', bow: 0.1 } } }),
+      line(onMarsh, 'Marsh', 'What boat?', { seconds: 1.6, set: { 'Little G': { bow: 0, face: 'Marsh' }, Marsh: { bow: 0.12 } } }),
+      // he rings to stop you getting on it, again and again, while Marsh waits and looks at his watch
+      { seconds: 3.4, cam: both, html: phone(1), props: s.props, update: (t, api) => { open(t, api); gx(t, api); }, set: { Marsh: { at: [1.25, 1.45], bow: 0, hold: null, reach: watch }, 'Little G': { hold: 'phone', reach: ear, path: [[-0.75, 0.75], [-0.1, 0.45]], speed: 0.8, face: 60 } } },
+      { seconds: 1.6, cam: onG, html: phone(4), props: s.props, set: { 'Little G': { at: [-0.2, 0.5], path: [], face: 30 } }, update: (t, api) => { open(t, api); gx(t, api); } },
+      { seconds: 1.6, cam: both, html: phone(7), props: s.props, set: { 'Little G': { at: [-0.6, 0.8], face: -40 } }, update: (t, api) => { open(t, api); gx(t, api); } },
+      { seconds: 2.4, cam: onG, html: phone(11), props: s.props, set: { 'Little G': { at: [-0.1, 0.35], face: 'cam', bow: 0.15, do: [[1.5, { reach: null, bow: 0.4 }]] } }, update: (t, api) => { open(t, api); gx(t, api); } },
+      // no way left to warn you but the copper in front of him
+      line(onG, 'Little G', "...Berth nine. It's berth nine. Oh, fuck. Oh, fuck me.", { set: { 'Little G': { face: 'Marsh', bow: 0.2 } } }),
+      { seconds: 2.6, cam: both, html: sepia, props: s.props, set: { Marsh: { path: [[4.8, 2.3]], speed: 2.2, face: undefined, reach: null }, 'Little G': { bow: 0.5 } }, update: (t, api) => { open(t, api); gx(t, api); } }
     ])
   };
 }
@@ -132,6 +138,7 @@ const BACK = {
   shots: cuts({ You: YOU, Nan: NAN, Brayden: BRAY, 'Little G': { at: [1.35, 0.6], face: 'You', reach: fidget } }, [
     { seconds: 2.5, cam: ON_YOU, set: { Nan: { reach: overCup, act: { name: 'pour', arms: '' } } }, update: teaTime, lines: [['You', 'Ten years. Over a bong.']] },
     { seconds: 3, cam: ON_G, set: { 'Little G': { bow: 0.15, path: [[1.35, 0.3]], speed: 0.4, hold: 'vape', reach: puff } }, update: (t, api) => { shut(t, api); const s = K.get('tea'); if (s) s.visible = false; const p = K.get('pot'); if (p) p.visible = false; }, lines: [['Little G', 'I know. I counted. I counted every fucking day of it.']] },
+    { seconds: 3, cam: ON_G, set: { 'Little G': { bow: 0.05, hold: null, reach: fidget } }, update: shut, lines: [['Little G', "It wasn't the bong, bro. It was Vince's boat. I couldn't get you on the phone.", 0.4]] },
     // Nan has the vape off him without looking up; he has another one out
     { seconds: 3.6, cam: { from: [-0.15, 1.6, -1.05], look: [-0.85, 1.2, 0.15], fov: 48 }, update: shut, set: {
       'Little G': { at: [-0.55, 0.15], face: -90, bow: 0, path: [], loop: null, hold: 'vape', reach: puff, do: [[1.3, { hold: null, reach: null }], [2.5, { hold: 'vape', reach: puff }]] },

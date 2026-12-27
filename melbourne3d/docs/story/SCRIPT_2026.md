@@ -6,10 +6,10 @@ This replaces the plot in SYNOPSIS.md and EMPIRE_DESIGN.md wherever they disagre
 
 ## The plot in one go
 2016: Callum does jobs for Vince, the old king of Lygon Street, with his mate Davo. He gets ambitious and robs a casino, not knowing Vince owns
-it. Vince sees Callum on his own security cameras and puts a hit on him. Brayden brags in Tess's pub, and Marsh, on the next stool, overhears that they're flush and leaving tonight, but not which boat. Davo, in good faith, borrows a yacht for him to lie low on. It is
+it. Vince sees Callum on his own security cameras and puts a hit on him. Brayden brags in Tess's pub, and Marsh, on the next stool, overhears that they're flush and leaving tonight, but nothing about a boat. Davo, in good faith, borrows a yacht for him to lie low on. It is
 Vince's yacht, and men are waiting on it.
-Marsh tails Brayden home, which links him to Little G. He runs Little G's name, finds an old drug charge from a laneway, and leans on him. Little G cracks and gives up the boat. Callum is arrested on the gangway. Ten years. Nobody knows it yet, but that arrest saved his life.
-2026: Tess hears Snake has been paid to finish it inside, and tells Little G, who has felt sick about it for ten years. He and Brayden break Callum out. Callum thinks Davo set him up. At Nan's, Little G owns up, Davo works out whose boat it was, and
+Marsh tails Brayden home, which links him to Little G. He runs Little G's name, finds an old drug charge from a laneway, and leans on him. Marsh knows Callum robbed Vince and is leaving tonight, not how. Little G won't talk, then realises the boat Davo found, Nonna's Share, is Vince's: a trap. Callum's phone is off (eleven calls), so the only way left to save him is to have him arrested, and he gives Marsh the berth. Callum is arrested on the gangway. Ten years. Nobody knows it yet, but that arrest saved his life.
+2026: Tess hears Snake has been paid to finish it inside, and tells Little G, who has felt sick about it for ten years. He and Brayden break Callum out. Callum thinks Davo set him up. At Nan's, Little G owns up, Davo says who was waiting on the boat, and
 Callum's share is under her floor, every dollar. Vince offers peace for the money; it's a trap and it blows up on Vince. Callum is the new king.
 
 ## Who's who
@@ -17,7 +17,7 @@ Callum's share is under her floor, every dollar. Vince offers peace for the mone
 |---|---|
 | Callum | You. Deep, calm, dry. Never dobs anyone in |
 | Davo | Best mate. Worrier. Worked for Vince first. Looks guilty, isn't |
-| Little G | Vapes, yells, loves his nan. Cracked over a drug charge and gave Marsh the boat. Guilty for ten years. It turns out he saved your life |
+| Little G | Vapes, yells, loves his nan. Worked out the boat was Vince's trap, couldn't reach you, and gave Marsh the berth so you'd be arrested and not killed. Guilty for ten years about what it cost you |
 | Brayden | Useless, cheerful, can't shut up. His big mouth puts Marsh on to them; he comes good twice |
 | Marsh | A sergeant, then an inspector. A bloke in his fifties. Straight, tired, very dry. Tails Brayden home, leans on Little G over an old Hosier Lane drug charge, gets the berth, and keeps his name out of it |
 | Vince | The old king. Polite. Owns the restaurant, the casino and the yacht |
@@ -33,8 +33,8 @@ Callum's share is under her floor, every dollar. Vince offers peace for the mone
 - How did Vince know who did it? His own security cameras. Tess never told him a thing.
 - Is Tess innocent? Yes, all the way through (owner's rule). She doesn't know the mates robbed anything, tells Brayden to shut up, tells Vince and Marsh nothing, and believes her uncle until she hears him paying Snake. Then she warns Little G straight away.
 - How did Marsh get to Little G? He tailed Brayden home from the pub. He ran Little G's name, and up came an old drug charge from Hosier Lane.
-- Why did Little G talk? Marsh had him on the old charge and he panicked. Nobody tipped him off about the trap. He finds out he saved Callum at the same moment Callum does.
-- How do they find out about the trap? Davo. He asked for the boat; years later one of Vince's men got drunk and told him who had been waiting on it.
+- Why did Little G talk? Not for the bong. Marsh tells him Vince has a hit out on Callum; Little G remembers the boat's name, knows it is Vince's, and can't reach Callum because his phone is off (Davo told him to). Being arrested is the only thing that keeps him alive.
+- How do they find out about the trap? Little G knows it is Vince's boat; Davo knows who was on it. He asked for the boat; years later one of Vince's men got drunk and told him who had been waiting on it.
 - Why did Marsh need Little G if he heard Brayden? Brayden only said they were rich and leaving. No boat, no berth, no proof.
 - Why did the cops never find the money? Little G had it. It never left Nan's.
 - Did Marsh tell Callum? No. He kept Little G's name out of the file and only says somebody knew the berth.
@@ -135,12 +135,16 @@ At Nan's kitchen table:
 - Little G: Yeah, I do fucking mind.
 - Marsh: Hosier Lane. Possession. One bong, shaped like a dolphin. That's still open, you know.
 - Little G: It was a gift!
-- Marsh: Which boat, son?
+- Marsh: Your mate Callum robbed Vince Lombardo. Vince will have a hit out on him by now. He's leaving tonight. Tell me where he is, or you're going down for the bong.
+- Little G: I'm not telling you sh... Hang on. Nonna's Share. That's Vince's fucking boat.
+- Marsh: What boat?
+(Little G rings Callum to stop him getting on. Phone's off. Again, and again, eleven times, while Marsh waits and looks at his watch. He looks at the phone, then at Marsh.)
 - Little G: ...Berth nine. It's berth nine. Oh, fuck. Oh, fuck me.
-(Marsh goes. Little G rings Callum. And again. And again. Eleven times.)
+(Marsh runs for his car.)
 (Back at the table.)
 - Callum: Ten years. Over a bong.
 - Little G: I know. I counted. I counted every fucking day of it.
+- Little G: It wasn't the bong, bro. It was Vince's boat. I couldn't get you on the phone.
 Davo is at the door.
 - Davo: It was Vince's boat. I didn't know, I swear on my mum. On the recliner. He had three blokes in the cabin and a bag of cement.
 - Callum: So if I'd got on...
