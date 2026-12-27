@@ -7,7 +7,7 @@
 // click or touch of the player's (outside the menus) stops it where it is. Off, it costs one early return a frame.
 import { createGps } from './gps.js';
 import { blockAt } from './city-config.js';
-import { PENTRIDGE_SPOTS, PENTRIDGE_CENTRE, onPentridge } from './pentridge.js';
+import { PENTRIDGE_SPOTS, PENTRIDGE_CENTRE } from './pentridge.js';
 
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -155,14 +155,6 @@ export function createAutoplay({ cm, missions, gameplay, autoDrive, phone, mapSy
   // to a place by road: the auto drive as far as it goes, and the last bit by hand
   function drive(to, r, fast) {
     const p = car().position, d = dist(p, to);
-    // out of the prison by its gravel drive (south from the east gate, then west): the GPS doesn't have it
-    if (onPentridge(p.x, p.z) && !onPentridge(to.x, to.z)) {
-      const x = p.x - PENTRIDGE_CENTRE.x, z = p.z - PENTRIDGE_CENTRE.z;
-      const n = z < 34 ? { x: 44.5, z: 40.5 } : { x: x - 14, z: 40.5 };
-      driveOff();
-      steerCar({ x: PENTRIDGE_CENTRE.x + n.x, z: PENTRIDGE_CENTRE.z + n.z }, 9);
-      return;
-    }
     // the roads didn't get it there (a marker off every street: the auto drive only goes round): the rest of the way by
     // the clear ground, as it walks
     directT -= 0.05;
