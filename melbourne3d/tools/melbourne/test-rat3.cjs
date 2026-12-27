@@ -89,6 +89,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
       ok(!w.bad.length && w.boxes > 20, `the casino can be walked (${w.boxes} boxes) ${w.bad.join(', ')}`);
     }
     const money = await p.evaluate(() => __city.missions.money);
+    const own = await p.evaluate((i) => __city.missions.missions[i].name, i);
     await p.evaluate((i) => __city.missions.startNow(i), i);
     if (await p.waitForFunction(() => document.body.classList.contains('gm-titling'), null, { timeout: 120000, polling: 100 }).then(() => true, () => false)) {
       await snap(part, `${id}-title`);
@@ -99,7 +100,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
     let last = -2, n = 0;
     while (Date.now() - t0 < 900000) {
       const d = await state();
-      if (d.name === null) break;
+      if (d.name === null || (d.name !== own && done.size)) break; // (part 5 goes straight on into the breakout)
       if (d.blackout) { await p.waitForTimeout(700); continue; }
       if (d.inCut) { // Little G's drive on the West Gate
         await p.waitForTimeout(3000);
@@ -152,7 +153,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
       await p.waitForTimeout(500);
     }
     const end = await state();
-    ok(end.name === null && !failed.length, `${id} played to the end ${failed} ${end.name ? JSON.stringify(end) : ''}`);
+    ok(end.name !== own && !failed.length, `${id} played to the end ${failed} ${end.name ? JSON.stringify(end) : ''}`);
     const paid = await p.evaluate(() => __city.missions.money) - money;
     ok(paid > 0, `${id} passed and paid $${paid}`);
     ok(!bad.size, `${id} everyone on clear ground ${[...bad].slice(0, 12).join('; ')}`);

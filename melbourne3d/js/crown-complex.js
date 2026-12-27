@@ -2,7 +2,7 @@
 //  - the casino podium (OSM's outline of the whole block, held to 26 m by js/city-buildings.js): dark shopfront glass,
 //    a bronze-gold band and a white light-box parapet, wrapped round the plain building just outside its walls;
 //  - the Whiteman St face washed purple with a row of neon crowns, and the red CROWN canopy over its driveway;
-//  - the drum on the Clarendon St corner wrapped in the giant sunburst crown sign;
+//  - the drum over the Clarendon St corner wrapped in the giant sunburst crown sign, with an awning round its foot;
 //  - purple neon-ringed drums on the roof by the river (the gas fire towers on the promenade are js/melb-night.js);
 //  - Crown Towers, the curved cream hotel tower with a lit crown at its top, and a crown on Crown Metropol.
 // Everything is drawn in a few meshes; the signs are canvas textures. createCrownComplex({ scene }) returns
@@ -174,11 +174,25 @@ export function createCrownComplex({ scene }) {
     let corner = R[0];
     for (const p of R) if (p[1] - p[0] > corner[1] - corner[0]) corner = p;
     const dir = Math.atan2(-0.72, 0.69); // facing south-west (out from the corner)
-    const cx = corner[0] - 0.72 * 4, cz = corner[1] + 0.69 * 4, RAD = 11, top = 36;
+    const cx = corner[0] - 0.72 * 4, cz = corner[1] + 0.69 * 4, RAD = 11;
+    // it hangs over the slip lane and the footpath, so it starts above them: an awning goes round its foot, and cars, trams and
+    // people pass underneath
+    const LIFT = terrainHeight(cx, cz) + 7.6, OUT = RAD + 1.9, top = LIFT + 27;
     const drumM = new THREE.MeshStandardNodeMaterial({ color: 0x4a3426, roughness: 0.35, metalness: 0.5 });
-    const drum = new THREE.Mesh(new THREE.CylinderGeometry(RAD, RAD, top, 40), drumM); drum.position.set(cx, top / 2, cz); group.add(drum);
-    const lit = new THREE.Mesh(new THREE.CylinderGeometry(RAD + 0.05, RAD + 0.05, 7, 40, 1, true), new THREE.MeshBasicNodeMaterial({ color: 0x9a6a3a }));
-    lit.position.set(cx, 4.5, cz); group.add(lit);
+    const drum = new THREE.Mesh(new THREE.CylinderGeometry(RAD, RAD, top - LIFT, 40), drumM); drum.position.set(cx, (top + LIFT) / 2, cz); group.add(drum);
+    const awning = new THREE.Mesh(new THREE.CylinderGeometry(RAD + 0.4, OUT, 0.9, 48), new THREE.MeshStandardNodeMaterial({ color: 0xa87b3a, roughness: 0.35, metalness: 0.6 }));
+    awning.position.set(cx, LIFT - 0.15, cz); group.add(awning);
+    const lip = new THREE.Mesh(new THREE.CylinderGeometry(OUT + 0.05, OUT + 0.05, 0.22, 48, 1, true), new THREE.MeshBasicNodeMaterial({ color: 0xffd58a })); // (a line of light round its edge)
+    lip.position.set(cx, LIFT - 0.52, cz); group.add(lip);
+    const soffitTex = canvasTex(512, 512, (g, w) => { // its underside: gold ribs and rings of lamps
+      g.fillStyle = '#6b4a24'; g.fillRect(0, 0, w, w);
+      g.translate(w / 2, w / 2); g.strokeStyle = '#a87b3a'; g.lineWidth = 3;
+      for (let i = 0; i < 32; i++) { const a = (i / 32) * Math.PI * 2; g.beginPath(); g.moveTo(Math.cos(a) * 40, Math.sin(a) * 40); g.lineTo(Math.cos(a) * 256, Math.sin(a) * 256); g.stroke(); }
+      g.fillStyle = '#fff0c8'; g.shadowColor = '#ffd58a'; g.shadowBlur = 14;
+      for (const [rad, n] of [[70, 8], [140, 16], [212, 32]]) for (let i = 0; i < n; i++) { const a = ((i + 0.5) / n) * Math.PI * 2; g.beginPath(); g.arc(Math.cos(a) * rad, Math.sin(a) * rad, 6, 0, 7); g.fill(); }
+    });
+    const soffit = new THREE.Mesh(new THREE.CircleGeometry(OUT, 48), new THREE.MeshBasicNodeMaterial({ map: soffitTex }));
+    soffit.rotation.x = Math.PI / 2; soffit.position.set(cx, LIFT - 0.62, cz); group.add(soffit);
     const sunTex = canvasTex(1024, 1280, (g, w, h) => {
       g.fillStyle = '#1d2a8a'; g.fillRect(0, 0, w, h);
       const ox = w / 2, oy = h * 0.47;
@@ -200,14 +214,14 @@ export function createCrownComplex({ scene }) {
     const ARC = 1.55; // radians of the drum the sign wraps
     const signGeo = new THREE.CylinderGeometry(RAD + 0.35, RAD + 0.35, 24, 32, 1, true, -ARC / 2, ARC);
     const sign = new THREE.Mesh(signGeo, new THREE.MeshBasicNodeMaterial({ map: sunTex }));
-    sign.position.set(cx, 21, cz); sign.rotation.y = dir; group.add(sign);
+    sign.position.set(cx, LIFT + 13, cz); sign.rotation.y = dir; group.add(sign);
     // the steel frame round the sign
     const frameM = new THREE.MeshStandardNodeMaterial({ color: 0x8c8f94, metalness: 0.8, roughness: 0.35 });
     for (const a of [-ARC / 2 - 0.08, ARC / 2 + 0.08]) {
-      const post = new THREE.Mesh(new THREE.BoxGeometry(0.6, top + 4, 0.6), frameM);
-      post.position.set(cx + Math.sin(dir + a) * (RAD + 0.9), (top + 4) / 2, cz + Math.cos(dir + a) * (RAD + 0.9)); group.add(post);
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.6, top + 4 - LIFT, 0.6), frameM);
+      post.position.set(cx + Math.sin(dir + a) * (RAD + 0.9), (top + 4 + LIFT) / 2, cz + Math.cos(dir + a) * (RAD + 0.9)); group.add(post);
     }
-    colliders.push({ minX: cx - RAD, maxX: cx + RAD, minZ: cz - RAD, maxZ: cz + RAD, minY: 0, maxY: top, landmark: 'Crown sign drum' });
+    for (const [hx, hz] of [[RAD, RAD * 0.38], [RAD * 0.71, RAD * 0.71], [RAD * 0.38, RAD]]) colliders.push({ minX: cx - hx, maxX: cx + hx, minZ: cz - hz, maxZ: cz + hz, minY: LIFT - 0.7, maxY: top, landmark: 'Crown sign drum' }); // (round, and only up there)
   }
 
   // ---- 4. purple neon-ringed drums on the roof by the river ---------------------------------------------------------

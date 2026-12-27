@@ -32,7 +32,7 @@ const STAND = ['idle', 'm_idle_subtle', 'm_idle_listening', 'm_idle_a'];
 const TALK = ['talk', 'm_idle_talking'];
 
 const CSS = `
-body.cutscene .gp-hp, body.cutscene .gp-shield, body.cutscene .gp-name, body.cutscene .gm-sub, body.cutscene #potato-hint { display: none !important; }
+body.cutscene .gp-hp, body.cutscene .gp-shield, body.cutscene .gp-name, body.cutscene .gm-sub, body.cutscene #potato-hint, body.cutscene .gm-event, body.cutscene .mu-toast { display: none !important; }
 body.cutscene .gm-cut.shot-line { background: rgba(10,10,14,.86); border: 1px solid rgba(255,255,255,.16); border-radius: 12px; box-sizing: border-box; height: auto; line-height: 1.35; }`;
 // a soft fill on whoever is in a scene: their own colours glow a little (no light added: it costs nothing on Low)
 const FILL = 0.2;

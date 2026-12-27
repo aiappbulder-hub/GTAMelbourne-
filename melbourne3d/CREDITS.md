@@ -493,3 +493,8 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
+
+## three.js
+
+`vendor/three/`: unchanged files of [three.js](https://github.com/mrdoob/three.js) r187 (npm `three@0.187.0`), MIT, Copyright 2010-2026 three.js authors
+(`vendor/three/LICENSE`). Only the modules the game imports, copied by `tools/vendor-three.py`.
