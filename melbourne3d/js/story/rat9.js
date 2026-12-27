@@ -67,6 +67,19 @@ const WINDOW = L(-392.9, 597.4);
 const AT_WINDOW = cam([-390.4, 1.7, 598.9], [-393.1, 1.5, 597.2], { fov: 48 });
 const FROM_OUT = cam([-393.6, 1.65, 595.4], [-392.6, 1.55, 597.6], { fov: 44 });
 
+// a smoke alarm's three chirps
+function beeps() {
+  try {
+    const A = window.__city?.audio?.ctx || (beeps.ctx ||= new (window.AudioContext || window.webkitAudioContext)());
+    for (let i = 0; i < 3; i++) {
+      const o = A.createOscillator(), g = A.createGain(), t = A.currentTime + 0.1 + i * 0.3;
+      o.type = 'square'; o.frequency.value = 3100;
+      g.gain.setValueAtTime(0.12, t); g.gain.setValueAtTime(0, t + 0.15);
+      o.connect(g).connect(A.destination); o.start(t); o.stop(t + 0.16);
+    }
+  } catch { /* no sound */ }
+}
+
 const party = () => ({
   at: { x: O.x, y: P().Y, z: O.z },
   end: () => { K.end(); P().film(false); P().leave(); },
@@ -89,6 +102,8 @@ const party = () => ({
     { seconds: 4.6, cam: ON_TESS, props: PROPS, enter: () => { pouring = null; }, set: { Davo: DAVO, Tess: { at: TESS.at, face: 180, hold: 'bottle', reach: (t, api) => at(api, L(-389.55, 601.5)[0], 1.42, L(-389.55, 601.5)[1], Math.min(1, t * 2)) }, You: { at: L(-392.2, 599.4), face: 0 }, 'Little G': { ...LG } },
       update: tick((t, api, dt) => { api.cast.setHand(api.key('Tess'), 'right', null); if (t > 0.4) (pouring ||= pour('cut_Tess', 'bottle', api.prop('whisky'), 2.6))(dt); }), lines: [['Tess', "Whisky, or are we doing Nan's tea?", 0.8]] },
     { seconds: 3, cam: ON_NAN, props: PROPS, set: { Tess: { hold: null, reach: shake }, You: { at: YOU.at }, Nan: { face: 'cam', hold: 'cup', reach: (t, api) => by(api, 'Nan', 0.1, 1.2 + Math.min(0.12, t * 0.1), 0.34) } }, update: tick((t, api) => { K.hold('Nan', K.thing('pot', 'teapot'), 'left', 'fist', { lean: 0.9 }); }), lines: [['Nan', 'Tea.', 0.9]] },
+    // one puff too many: the smoke alarm, for a second
+    { seconds: 1.6, cam: ON_G, props: PROPS, enter: () => beeps(), html: '<style>@keyframes al{50%{opacity:0}}</style><div style="position:absolute;inset:0;background:rgba(255,30,20,.22);animation:al .4s steps(1,end) 4"></div>', update: tick() },
     { seconds: 4.4, cam: ON_BRAY, props: PROPS, set: { Brayden: { path: [L(-380.7, 604.3), L(-379.4, 604.3)], speed: 0.55, face: 0, bow: 0.5, reach: (t, api) => by(api, 'Brayden', 0.1, 0.6, 0.45), do: [[2.6, { face: 'cam', bow: 0, reach: null }]] } }, update: tick((t) => doors(t)), lines: [['Brayden', 'Has this place got a dishwasher?', 3]] },
     { seconds: 4, cam: ON_G, props: PROPS, set: { 'Little G': { at: L(-387.6, 599.0), face: 'cam', hold: null, reach: (t, api) => [by(api, 'Little G', 0.4, 1.5 + Math.sin(t * 9) * 0.15, 0.2), by(api, 'Little G', -0.4, 1.5 - Math.sin(t * 9) * 0.15, 0.2, 1, true)] } }, update: tick((t) => doors(9)), lines: [['Little G', "IT'S YOU, BRAYDEN! YOU'RE THE FUCKING DISHWASHER!"]] },
     // and his face
@@ -106,7 +121,7 @@ const balcony = () => ({
     { seconds: 4, cam: cam([-398.3, 1.75, 589.2], [-400.5, 1.45, 590.8], { to: bar(-398.0, 1.85, 589.0), fov: 50 }), update: inside },
     // back, and up, over the city
     { seconds: 9, cam: cam([-398.0, 1.85, 589.0], [-400.5, 1.4, 590.8], { to: bar(-372, 26, 566), lookTo: bar(-430, -30, 620), fov: 56 }), update: inside },
-    { seconds: 7, card: ['GTA MELBOURNE', 'You run Melbourne now. The pan is still soaking.'], cam: cam([-372, 26, 566], [-430, -30, 620]), update: inside }
+    { seconds: 7, card: ['MELBOURNE', 'You run Melbourne now. The pan is still soaking.'], cam: cam([-372, 26, 566], [-430, -30, 620]), update: inside }
   ])
 });
 

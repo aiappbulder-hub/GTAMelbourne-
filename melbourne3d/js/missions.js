@@ -22,6 +22,7 @@ import { createLittleGCalls, driveBar } from './little-g-calls.js';
 import { settings } from './settings.js';
 import { FINALE_JOBS, FINALE_PLACES, FINALE_CHOICE_INFO, clueLines, showEndCard } from './finale.js';
 import { RAT, RAT_CAST, RAT_JOBS, RAT_PLACES, RAT_ROUTES } from './story/rat.js';
+import { playCredits } from './story/credits.js';
 import { createShots } from './story/shots.js';
 import { createAlly } from './story/ally.js';
 import { ARBORY_PLACES } from './arbory-afloat.js';
@@ -678,7 +679,7 @@ MISSIONS.push(...HOUSEMATE_JOBS, ...GIRLFRIEND_JOBS, ...ZOO_JOBS);
 MISSIONS.splice(MISSIONS.findIndex((m) => m.id === 'B5') + 1, 0, ...FINALE_JOBS);
 if (RAT) MISSIONS.unshift(...RAT_JOBS.map((j) => (j.build ? j.build(MISSIONS) : j))); // (build: a part made from one of the old jobs' data)
 const C1 = MISSIONS.findIndex((m) => m.id === 'C1'), ACT3 = FINALE_JOBS.length;
-const TOTAL = MISSIONS.filter((m) => !m.retired).length; // (the jobs on offer: the retired ones are last)
+const TOTAL = RAT ? RAT_JOBS.length : MISSIONS.filter((m) => !m.retired).length; // (?rat: the nine parts, then free roam; the old jobs only from the Jobs list) // (the jobs on offer: the retired ones are last)
 
 
 const SAVE_KEY = 'gta-melbourne3d-save-v2' + (RAT ? '-rat' : '');
@@ -927,7 +928,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
   // One job leads to the next in free roam too: passing (or failing, or skipping) one puts the player on the trail, where the
   // phone rings and the marker shows as in story mode, until they decline the call
   let trail = false;
-  const onStory = () => storyMode || (trail && !kidsMode());
+  const onStory = () => (RAT && cur() >= TOTAL ? false : storyMode || (trail && !kidsMode())); // (?rat: never on to an old job)
   /** After job `def`: the next of its own side story, else the story's next job, else a side story not yet played */
   function leadOn(def) {
     const open = (m, i) => m.open && !m.retired && !isDone(i) && (!m.needs || isDone(MISSIONS.findIndex((x) => x.id === m.needs)));
@@ -1393,6 +1394,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
   const ally = createAlly({ controllerManager, cast, gameplay: () => gameplay }); // (a step's `ally`: js/story/ally.js)
   let held = null; // the people of a talk that has just ended, kept in place (and in the picture) for the choice that follows it
   let mission = null; // { def, i, si, timer, data }
+  let redo = null; // (?rat: the checkpoint a failed step goes back to)
   // seconds from one line being said to the next one starting (a little longer after a question)
   const lineGap = (text) => (/\?["')]*\s*$/.test(text) ? 0.5 : 0.25);
   // Timed lines (a ride, a step's `lines`) are said one at a time, in turn: a line never starts over the one before
@@ -1714,6 +1716,10 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     const m = mission;
     const sky = window.__city?.weather;
     if (def.weather && sky) { skyWas = sky.mode; sky.set(def.weather, { persist: false, instant: true }); }
+    if (opts?.again && redo?.i === i) { // (?rat: where you stood, and in what, when that step began)
+      const r = redo; redo = null; delete resume[i];
+      return goTo(m, { at: r, car: r.car }, [def.name, 'Again'], () => { m.si = r.si - 1; nextStep(); });
+    }
     const back = def.steps.findLastIndex((s, k) => s.retry && k <= (resume[i] ?? -1) && flagsMatch(s.when));
     if (back >= 0) { delete resume[i]; return goTo(m, def.steps[back].retry, [def.name, 'Picking up where you were'], () => { m.si = back - 1; nextStep(); }); }
     const open = () => {
@@ -1764,7 +1770,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     blackCard(card);
     if (arrivedSky(m)) { window.__city?.weather?.set(skyWas, { persist: false }); skyWas = null; } // (a later scene: the job's own sky is over)
     gameplay?.leaveCarNow?.();
-    const c = resolve({ place: to.at });
+    const c = typeof to.at === 'string' ? resolve({ place: to.at }) : to.at;
     if (controllerManager.activeMode !== 'person') window.__city?.selectMode?.('person');
     window.__city?.teleportTo?.(c.x, c.z, 0);
     Promise.resolve(to.car ? gameplay?.boardCar?.(to.car, c.x, c.z, 0) : null).then(() => later(1.8, () => {
@@ -1773,6 +1779,29 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
       elBlack.classList.remove('on');
       then();
     }));
+  }
+  /** ?rat keeps the film moving: 300 m into a long drive, once its talk is over, fade to a street 200 m short of the goal */
+  function longDrive(m, s, p) {
+    const g = resolve(s.at);
+    if (Math.hypot(p.x - m.from.x, p.z - m.from.z) < 300 || Math.hypot(p.x - g.x, p.z - g.z) < 350) return;
+    if (m.said < (s.lines?.length || 0) || (chain.busy && nowS() < chain.hard)) return;
+    m.cutDone = true;
+    let best = null, bd = Infinity;
+    const aim = { x: g.x + (p.x - g.x) * (200 / Math.hypot(p.x - g.x, p.z - g.z)), z: g.z + (p.z - g.z) * (200 / Math.hypot(p.x - g.x, p.z - g.z)) };
+    for (const r of ROADS) {
+      if (/FREEWAY|LINK|BRIDGE|TUNNEL/.test(r.raw)) continue;
+      for (let k = 1; k < r.pts.length; k++) {
+        const a = r.pts[k - 1], b = r.pts[k], x = (a.x + b.x) / 2, z = (a.z + b.z) / 2, d = Math.hypot(x - aim.x, z - aim.z);
+        if (d < bd) { bd = d; const h = Math.atan2(b.x - a.x, b.z - a.z); best = { x, z, h: (b.x - a.x) * (g.x - x) + (b.z - a.z) * (g.z - z) < 0 ? h + Math.PI : h }; }
+      }
+    }
+    if (!best || bd > 200) return;
+    const here = () => mission === m && m.def.steps[m.si] === s;
+    m.blackout = true;
+    elBlack.innerHTML = '';
+    elBlack.classList.add('on');
+    later(0.8, () => { if (here()) window.__city?.teleportTo?.(best.x, best.z, best.h); });
+    later(2, () => { if (!here()) return; m.blackout = false; elBlack.classList.remove('on'); });
   }
   function nextStep(arrived = false) {
     const m = mission;
@@ -1790,6 +1819,19 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     if (!s.time && !s.keepTime) m.timer = 0;
     m.wait = 0;
     m.from = { x: playerPos().x, z: playerPos().z };
+    if (RAT) {
+      // (after a scene, or as a part opens, a drive starts at the wheel: nobody is left on foot looking for the car)
+      const before = m.def.steps[m.si - 1];
+      let car = driving() ? (s.ride2 || m.def.begin?.car?.id || 'comodo') : null;
+      if (!car && (s.car || s.lead?.file) && !s.shots && (!before || before.shots || before.talk || before.run)) {
+        car = s.ride2 || m.def.begin?.car?.id || 'comodo';
+        const p = playerPos(), c = controllerManager.entities.car, near = Math.hypot(c.position.x - p.x, c.position.z - p.z) < 40;
+        const at = m.def.begin?.car && !before ? resolve({ place: m.def.begin.car.place }) : near ? { x: c.position.x, z: c.position.z } : p;
+        Promise.resolve(gameplay?.boardCar?.(car, at.x, at.z, near ? c.heading : m.def.begin?.car?.heading || 0)).catch(() => {});
+      }
+      m.check = { x: m.from.x, z: m.from.z, car };
+      m.cutDone = false;
+    }
     { const g = s.at && s.at !== 'lead' && s.at !== 'roo' ? resolve(s.at) : null; m.metres = g ? Math.hypot(m.from.x - g.x, m.from.z - g.z) : 0; }
     m.count0 = { talk: counters.talk, rob: counters.rob };
     m.targets = null;
@@ -1969,6 +2011,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     } else big('MISSION PASSED', '#ffd23f', 3.5, `Job ${Math.min(n, TOTAL)} of ${TOTAL} \u00B7 ${rew}`);
     delete resume[n - 1];
     if (def.ending) later(4, () => ending(n - 1));
+    if (RAT && n === TOTAL && shots) { trail = false; focus = null; elBig.style.opacity = '0'; bigT = 0; document.body.classList.remove('gm-titling'); elSub.textContent = ''; playCredits(shots, roam); return; }
     // the next job runs on from this one (def.chain): it starts by itself once MISSION PASSED has been read
     const nxt = MISSIONS[n];
     if (onStory() && focus === null && nxt && nxt.chain && save.progress === n) {
@@ -1977,6 +2020,13 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     }
     // a cheer on passing a job (on foot)
     if (cast && controllerManager.activeMode === 'person') { cast.setPlayerAction('cheer'); later(3.5, () => cast.setPlayerAction(null)); }
+  }
+  /** ?rat, after the credits: free roam, at the wheel on Southbank */
+  function roam() {
+    gameplay?.leaveCarNow?.();
+    const c = resolve({ place: 'R9_START' });
+    window.__city?.teleportTo?.(c.x, c.z, 0);
+    Promise.resolve(gameplay?.boardCar?.('comodo', c.x, c.z, 0)).catch(() => {});
   }
   /** The title card after the last job; its second button goes back to the choice */
   function ending(i) {
@@ -1988,6 +2038,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     } });
   }
   function fail(why, count = true) {
+    const again = RAT && count && mission && mission.i < TOTAL ? mission : null;
     if (mission && count) {
       fails[mission.i] = (fails[mission.i] || 0) + 1; resume[mission.i] = mission.si;
       if (!mission.def.retired) { trail = true; called = mission.i; callT = 0; } // (its marker stays up in free roam too; no call straight away)
@@ -2001,6 +2052,13 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     for (const t of targetMarkers) t.visible = false;
     rooArrow.visible = false;
     if (mapSystem) mapSystem.waypoint = null;
+    if (again) { // (the movie goes on: back to just before the bit that was failed, by itself)
+      const { i, si, def, check } = again;
+      if (!def.steps[si]?.retry && check) redo = { i, si, ...check };
+      later(2.5, () => { if (!mission) start(i, { again: true }); });
+      big('FAILED', '#e5383b', 2, 'Again');
+      return sub(why, 3);
+    }
     big('MISSION FAILED', '#e5383b', 3, 'Nothing is lost: walk back into the pink marker to try again');
     sub(why, 5);
   }
@@ -2163,6 +2221,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     else if (!mission && startMarker.visible) point(startMarker.position, '#ff3d9a');
     else point(null);
 
+    if (!mission && shots?.active) { startMarker.visible = false; showActors([]); return shots.update(dt); } // (?rat: the credits play between jobs)
     if (chainJob) {
       if (mission || focus !== null && focus !== chainJob.n || cur() !== chainJob.n) chainJob = null;
       else if (!cut && !choiceOpen && !cardUp && bigT <= 0 && (chainJob.t -= dt) <= 0) { const n = chainJob.n; chainJob = null; start(n, { chain: true }); }
@@ -2416,6 +2475,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
       if (!elObjective.textContent.endsWith(meter)) elObjective.textContent = s.text + meter;
     } else if (s.watch && elObjective.textContent !== s.text && !/Get out/.test(elObjective.textContent)) elObjective.textContent = s.text;
     const stealOk = !s.steal || (gameplay && gameplay.driving && (s.steal === 'any' || gameplay.driving.bodyType === s.steal));
+    if (RAT && !m.cutDone && s.at && s.car && !s.lead && !s.evade && m.metres > 650 && driving()) longDrive(m, s, p);
     if (s.targets && m.targets) {
       const left = m.targets.filter((q) => !q.dead);
       targetMarkers.forEach((tm, i) => {
@@ -2487,7 +2547,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
       gameplay = g; traffic = t;
       if (RAT && MISSIONS[0].opener && save.progress === 0 && !new URLSearchParams(location.search).get('rat')) { // (?rat=N starts its own part: js/main.js)
         storyMode = true; chainJob = { n: 0, t: 2 }; } // (the new story opens by itself)
-      else if (RAT) storyMode = true;
+      else if (RAT) { storyMode = true; if (!new URLSearchParams(location.search).get('rat') && save.progress > 0 && save.progress < TOTAL) chainJob = { n: save.progress, t: 2 }; } // (carried on where it was, by itself)
       // a new game was asked for (below): on foot at the story's first spot, whatever the last game left behind
       let fresh = false;
       try { fresh = sessionStorage.getItem(NEW_KEY) === '1'; sessionStorage.removeItem(NEW_KEY); } catch { /* storage unavailable */ }
@@ -2608,6 +2668,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     startNow(i) {
       if (mission) fail('You walked off the job.', false);
       if (i > save.progress && !MISSIONS[i].open) { save.progress = i; persist(); } // (ahead of the story: for checks; the Jobs list keeps these locked)
+      if (RAT && i < TOTAL && save.progress > i) { save.progress = i; persist(); } // (?rat: play on from here, part after part)
       focus = i < save.progress || MISSIONS[i].open ? i : null;
       start(i);
       return resolve(MISSIONS[i].start);
