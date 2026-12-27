@@ -133,8 +133,8 @@ function makeBag() {
   box(lid, 0.245, 0.022, 0.03, trim, 0, 0.02, 0);
   // the light, big enough for a phone: a bulb through the zip and its glow
   const led = new THREE.Group(); led.name = 'led'; led.position.set(0.02, -0.02, 0); led.visible = false; g.add(led);
-  led.add(new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 6), lamp(0xff2020)));
-  led.add(new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 6), new THREE.MeshBasicNodeMaterial({ color: 0xff1010, transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending })));
+  led.add(new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 6), lamp(0xff2020)));
+  led.add(new THREE.Mesh(new THREE.SphereGeometry(0.03, 10, 8), new THREE.MeshBasicNodeMaterial({ color: 0xff1010, transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending })));
   return g;
 }
 /** open: the zip; armed: the red light (it blinks) */
@@ -375,13 +375,16 @@ function blow() {
   const puff = new THREE.SphereGeometry(1, 7, 6), flame = new THREE.SphereGeometry(0.25, 6, 5);
   V.smoke = Array.from({ length: 30 }, (_, i) => { const o = new THREE.Mesh(puff, lamp(i % 3 ? 0x151518 : 0x2a2a2e)); g.add(o); return o; });
   V.flames = Array.from({ length: 10 }, (_, i) => { const o = new THREE.Mesh(flame, basic(i % 2 ? 0xff5a10 : 0xff9a20, 0.8, true)); g.add(o); return o; });
+  const lump = new THREE.IcosahedronGeometry(1, 1);
+  V.fire = Array.from({ length: 18 }, (_, i) => { const o = new THREE.Mesh(lump, lamp([0xff6a10, 0xffa51e, 0xd93a08, 0x151518][i % 4])); g.add(o); return o; });
+  V.over = false;
   window.__city.scene.add(g);
   window.__city.gameplay?.carFire?.cfx?.burst(c.x, c.y + 0.8, c.z, 6);
 }
 const over = new Map();
 function overhead(i) {
   const c = i % 3 ? 0x151518 : 0x2a2a2e;
-  if (!over.has(c)) over.set(c, new THREE.MeshBasicNodeMaterial({ color: c, depthTest: false, depthWrite: false, transparent: true, opacity: 0.82 }));
+  if (!over.has(c)) over.set(c, new THREE.MeshBasicNodeMaterial({ color: c, depthTest: false, depthWrite: false, transparent: true, opacity: 1 }));
   return over.get(c);
 }
 /** The wreck burning: fireball, what was flung off it, the column of smoke that stays (t: s since the bang) */
@@ -391,12 +394,21 @@ function burning(t) {
   V.wreck.position.y = V.baseY + up;
   V.wreck.rotation.z = up * 0.12; V.wreck.rotation.x = -up * 0.08;
   for (const b of V.bits) { const v = b.userData.v, air = (v.y + Math.sqrt(v.y * v.y + 4 * 4.9 * 0.85)) / 9.8, u = Math.min(t, air); b.position.set(v.x * u, Math.max(0.05, 0.9 + v.y * u - 4.9 * u * u), v.z * u); b.rotation.set(u * 4, u * 2, u * 3); }
-  V.balls.forEach((o, i) => { o.visible = t < 3.2; o.scale.setScalar(1 + Math.min(t, 0.6) * 8 + i * 0.1); o.position.y = 1.5 + t * 2.2; o.material.opacity = Math.max(0, 0.95 * Math.min(1, (3.2 - t) / 1.8)); });
+  V.balls.forEach((o, i) => { o.visible = t < 0.4; o.scale.setScalar(1 + t * 9 + i * 0.1); o.position.y = 1.5 + t * 2.2; o.material.opacity = Math.max(0, 0.9 * (1 - t / 0.4)); });
+  V.fire.forEach((o, i) => { // lumps of fire and soot thrown out from the car, gone in a second and a half
+    const k = t / (0.9 + (i % 5) * 0.14), a = i * 2.4, r = 1.2 + (i % 3) * 1.3;
+    o.visible = k < 1;
+    if (!o.visible) return;
+    const out2 = Math.sqrt(k);
+    o.position.set(Math.cos(a) * r * out2, 1 + (0.8 + (i % 4) * 1.1) * out2, Math.sin(a) * r * out2);
+    o.rotation.set(a + t * 3, t * 2, a);
+    o.scale.setScalar((1.6 - (i % 3) * 0.3) * Math.sin(Math.PI * Math.min(0.97, 0.2 + k * 0.8)));
+  });
   V.smoke.forEach((o, i) => {
     const k = (t * 0.05 + i / V.smoke.length) % 1;
     o.visible = t > 0.3 + i * 0.06;
     // (from up the road the top of the column stands over the street trees, which would hide nearly all of it)
-    if (o.position.y > 9) o.material = overhead(i);
+    if (V.over && o.position.y > 9) o.material = overhead(i);
     o.position.set(Math.sin(i * 2.4) * 0.9 + k * 4, 1 + k * 46, Math.cos(i * 1.7) * 0.9);
     o.scale.setScalar((2 + k * 8) * (k > 0.85 ? (1 - k) / 0.15 : 1)); // (thinning away at the top)
   });
@@ -543,6 +555,7 @@ function men(gameplay) {
   return list;
 }
 function chase(dt, stepT) {
+  if (stepT < 8) hush();
   if (!V.car) park();
   cars();
   driveTo(AWAY + stepT);
@@ -554,6 +567,12 @@ function chase(dt, stepT) {
   const hip = car.localToWorld(new THREE.Vector3(SEAT.x, SEAT.y - 0.66, SEAT.z - 0.06));
   const hands = [-0.15, 0.15].map((dx) => { const p = car.localToWorld(new THREE.Vector3(SEAT.x + dx, SEAT.y - 0.28, SEAT.z + 0.43)); return { x: p.x, y: p.y, z: p.z, w: 1, left: dx > 0 }; });
   window.__city.cast.setActor('cut_Vince', STORY_CAST.Vince, { x: hip.x, y: hip.y, z: hip.z, heading: car.rotation.y, hips: true, upright: 0.1, reach: hands }, 'sit');
+}
+let hushed;
+function hush() {
+  if (!document.getElementById('r8-hush')) { const s = document.createElement('style'); s.id = 'r8-hush'; s.textContent = 'body.r8-fight :is(.gm-big, .gm-sub, .mu-toast) { visibility: hidden !important; }'; document.head.append(s); }
+  document.body.classList.add('r8-fight');
+  clearTimeout(hushed); hushed = setTimeout(() => document.body.classList.remove('r8-fight'), 3000);
 }
 const restaurantStays = () => { if (R && !R.g.parent) window.__city.scene.add(R.g); };
 
@@ -620,7 +639,7 @@ const BOOM = {
         V.heard = false;
       },
       update: (t, api) => {
-        set(t, api); clearStreet(); burning(3.2 + t);
+        set(t, api); clearStreet(); V.over = true; burning(3.2 + t);
         const k = t - 0.3;
         if (k > 0 && !V.heard) { V.heard = true; boom(); window.__city.cameraSystem?.shake?.(0.7); }
         rattle(k);
@@ -645,7 +664,7 @@ function haze(t, api) {
   }
 }
 // up the road it is still burning
-const wreck = (t, api) => { set(t, api); if (!V.fx) { driveTo(60); blow(); } V.car.visible = false; V.wreck.visible = true; burning(8 + api.time()); };
+const wreck = (t, api) => { set(t, api); if (!V.fx) { driveTo(60); blow(); } V.car.visible = false; V.wreck.visible = true; V.over = true; burning(8 + api.time()); };
 const reload = (t, api) => {
   const k = (t % 2) / 2;
   K.hold('Tess', K.thing('gun', 'pistol'), 'right', 'fist');
