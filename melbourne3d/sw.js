@@ -1,6 +1,6 @@
 // Service worker: caches the game for fast repeat loads and offline start. Relative URLs only (works under /<repo>/melbourne3d/).
 // Bump VERSION on each deploy: old caches are deleted on activate, and skipWaiting + clients.claim apply the new worker at once.
-const VERSION = 'v205';
+const VERSION = 'v206';
 const CACHE = `gta-melb-${VERSION}`;
 const CDN = 'https://cdn.jsdelivr.net/';
 
@@ -26,7 +26,7 @@ async function cacheFirst(req) {
   const hit = await cache.match(req);
   if (hit) return hit;
   // (ask the server whether the browser's own copy is still good: for ten minutes after an update that copy may be the last version's,
-  // and would otherwise be kept here until the next one: new voices silent, old scenes. The three.js files never change)
+  // and would otherwise be kept here until the next one: new voices silent, old scenes.)
   const res = await fetch(req, req.url.startsWith(self.location.origin) ? { cache: 'no-cache' } : undefined);
   if (res.ok && res.status === 200) cache.put(req, res.clone());
   return res;

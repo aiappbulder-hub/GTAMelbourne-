@@ -13,7 +13,6 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="GTA Melb" />
   <meta name="description" content="GTA Melbourne: the Melbourne CBD, Southbank, Docklands and the inner suburbs at real scale, built from OpenStreetMap on Slop New York's three.js WebGPU engine. Walk, drive, ride or fly." />
-  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <script>
     // Loading screen: one of these at random, never the same twice running (at: what an upright phone keeps in view)
     (() => {
@@ -29,18 +28,20 @@
       document.head.append(l);
     })();
   </script>
-  <!-- three.js r187 release (npm package, served by jsDelivr) -->
+  <!-- three.js r187: our own copy of the parts the game uses (tools/vendor-three.py), so nothing here waits on another site -->
   <script type="importmap">
     {
       "imports": {
-        "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.webgpu.js",
-        "three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.webgpu.js",
-        "three/tsl": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.tsl.js",
-        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+        "three": "./vendor/three/build/three.webgpu.js",
+        "three/webgpu": "./vendor/three/build/three.webgpu.js",
+        "three/tsl": "./vendor/three/build/three.tsl.js",
+        "three/addons/": "./vendor/three/examples/jsm/"
       }
     }
   </script>
   <!-- Fetch the city modules in parallel before stylesheets; the module graph controls evaluation order. -->
+  <link rel="modulepreload" href="./vendor/three/build/three.core.js" />
+  <link rel="modulepreload" href="./vendor/three/build/three.webgpu.js" />
   <link rel="modulepreload" href="./js/city-config.js" />
   <link rel="modulepreload" href="./js/tsl-materials.js" />
   <link rel="modulepreload" href="./js/trees.js" />
