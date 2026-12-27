@@ -1,0 +1,68 @@
+<!doctype html>
+<meta charset="utf-8"><title>Mesh2Motion clips on Ara</title>
+<style>body{margin:0;background:#666}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.webgpu.js","three/webgpu":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.webgpu.js","three/tsl":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.tsl.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
+<script type="module">
+// One person on a plain floor. window.sheet(['knock', ...]) draws a row of 8 moments per clip of assets/ara/m2m-clips.glb
+// (or of the player's own clips); window.measure() checks every clip: shoulder height against the idle's, toes against the
+// floor, planted feet's slide and how near the hands come to the body's middle.
+import * as THREE from 'three/webgpu';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+const W = 190, H = 280;
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x8a8a8a);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x444444, 1.6));
+const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.position.set(3, 5, 4); scene.add(sun);
+const grid = new THREE.GridHelper(20, 40, 0x666666, 0x777777); scene.add(grid);
+const renderer = new THREE.WebGPURenderer({ antialias: true, forceWebGL: true });
+renderer.setSize(W, H); await renderer.init();
+const cam = new THREE.PerspectiveCamera(28, W / H, 0.05, 80);
+const loader = new GLTFLoader();
+const body = await loader.loadAsync('../../assets/ara/player.glb'), m2m = await loader.loadAsync('../../assets/ara/m2m-clips.glb');
+scene.add(body.scene);
+body.scene.traverse((o) => { if (o.isSkinnedMesh) o.frustumCulled = false; if (o.material?.name === 'Skin details') o.visible = false; });
+const clips = Object.fromEntries([...body.animations, ...m2m.animations].map((c) => [c.name, c]));
+const mixer = new THREE.AnimationMixer(body.scene);
+const pose = (name, t) => { mixer.stopAllAction(); const a = mixer.clipAction(clips[name]); a.play(); a.time = Math.min(t, clips[name].duration - 1e-4); mixer.update(0); body.scene.updateMatrixWorld(true); };
+const bone = (n) => body.scene.getObjectByName(n);
+const at = (n) => bone(n).getWorldPosition(new THREE.Vector3());
+const out = document.createElement('canvas'); document.body.appendChild(out);
+window.sheet = async (names, { view = 0.6, dist = 4.6, y = 0.95, focus = null, cols = 8 } = {}) => {
+  out.width = cols * W; out.height = names.length * H;
+  const g = out.getContext('2d');
+  for (let r = 0; r < names.length; r++) for (let c = 0; c < cols; c++) {
+    const t = clips[names[r]].duration * (c + 0.5) / cols;
+    pose(names[r], t);
+    const look = focus ? at(focus) : new THREE.Vector3(0, y, 0);
+    cam.position.set(Math.sin(view) * dist, 0.15, Math.cos(view) * dist).add(look); cam.lookAt(look);
+    await new Promise((res) => requestAnimationFrame(res));
+    renderer.render(scene, cam);
+    g.drawImage(renderer.domElement, c * W, r * H);
+    g.fillStyle = '#fff'; g.font = '12px sans-serif'; if (!c) g.fillText(`${names[r]} ${clips[names[r]].duration.toFixed(2)}s`, 4, r * H + 14);
+    g.strokeStyle = '#222'; g.strokeRect(c * W + 0.5, r * H + 0.5, W - 1, H - 1);
+  }
+};
+window.measure = () => {
+  const sh = () => (at('LeftArm').y + at('RightArm').y) / 2 - at('Hips').y;
+  pose('Idle', 0.1);
+  const idle = sh(), collar = () => ['Left', 'Right'].reduce((q, s) => q + at(`${s}Arm`).sub(at('Spine2')).dot(at('Neck').sub(at('Spine2')).normalize()) / 2, 0), c0 = collar(), floor = Math.min(at('LeftToeBase').y, at('RightToeBase').y), rows = [];
+  for (const c of m2m.animations) {
+    let s0, low = 9, slide = 0, nt = 0, hand = 9, high = -9, low2 = 9, shrug = 0; const prev = {};
+    const N = Math.max(2, Math.round(c.duration * 30));
+    for (let i = 0; i < N; i++) {
+      pose(c.name, i / 30);
+      const d = sh() - idle; if (!i) s0 = d; const cl = collar() - c0; if (Math.abs(cl) > Math.abs(shrug)) shrug = cl; high = Math.max(high, d); low2 = Math.min(low2, d);
+      for (const s of ['Left', 'Right']) {
+        const p = at(`${s}ToeBase`); low = Math.min(low, p.y - floor);
+        if (prev[s] && p.y - floor < 0.02 && prev[s].y - floor < 0.02) { slide += Math.hypot(p.x - prev[s].x, p.z - prev[s].z) * 30; nt++; }
+        prev[s] = p;
+        const h = at(`${s}Hand`).lerp(at(`${s}HandMiddle1`), 1);
+        const a = at('Hips'), b = at('Neck'), ab = b.sub(a), k = THREE.MathUtils.clamp(h.clone().sub(a).dot(ab) / ab.lengthSq(), 0, 1);
+        hand = Math.min(hand, h.distanceTo(a.addScaledVector(ab, k)));
+      }
+    }
+    rows.push([c.name, +(s0 * 100).toFixed(1), +(low2 * 100).toFixed(1), +(high * 100).toFixed(1), +(low * 100).toFixed(1), nt ? +(slide / nt).toFixed(2) : null, +(hand * 100).toFixed(1), +(shrug * 100).toFixed(1)]);
+  }
+  return rows;
+};
+window.__ready = true;
+</script>
