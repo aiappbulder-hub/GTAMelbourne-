@@ -1529,16 +1529,16 @@ async function initApp() {
       const lazy = { R3: 'The Tip', R4: 'The Casino' }; // (these two are only filled in when the new story is on)
       const parts = RAT_JOBS.map((j) => { const k = j.id.slice(1); return row(`${k}. ${j.name || lazy[j.id]}`, `${j.act || '2016'} \u00B7 play the story from here`, k); });
       rooBtn.before(...parts);
-      if (RAT) { // Autoplay (js/autoplay.js): on and off, above the story's parts
-        const ap = document.createElement('button'), n = document.createElement('span'), d = document.createElement('span');
-        ap.className = 'pop-item tp-btn'; ap.type = 'button'; n.className = 'pop-name'; d.className = 'pop-sub'; ap.append(n, d);
-        const paint = () => { const on = !!window.__city.autoplay?.on; n.textContent = `Autoplay: ${on ? 'ON' : 'OFF'}`; d.textContent = on ? 'Tap to take the wheel back' : 'Watch it play itself'; };
-        paint();
-        ap.addEventListener('click', () => { const a = window.__city.autoplay; if (!a) return; closePopovers(); if (a.on) a.stop(); else a.start(); paint(); });
-        pop.addEventListener('toggle', paint);
-        parts[0].before(ap);
-      }
       if (RAT) queueMicrotask(() => storyBtn.parentElement.append(row('The old game', 'The Ferryman story and its jobs, on its own save', null)));
+    }
+    if (RAT) { // Autoplay (js/autoplay.js): on and off, above the story's parts
+      const ap = document.createElement('button'), n = document.createElement('span'), d = document.createElement('span');
+      ap.className = 'pop-item tp-btn'; ap.type = 'button'; n.className = 'pop-name'; d.className = 'pop-sub'; ap.append(n, d);
+      const paint = () => { const on = !!window.__city.autoplay?.on; n.textContent = `Autoplay: ${on ? 'ON' : 'OFF'}`; d.textContent = on ? 'Tap to take the wheel back' : 'Watch it play itself'; };
+      paint();
+      ap.addEventListener('click', () => { const a = window.__city.autoplay; if (!a) return; closePopovers(); if (a.on) a.stop(); else a.start(); paint(); });
+      pop.addEventListener('toggle', paint);
+      (rooBtn.parentElement.querySelector('[data-rat]') || rooBtn).before(ap); // (above the story's parts; in kids mode too)
     }
     const rows = [];
     missionSystem.missions.forEach((m, i) => {

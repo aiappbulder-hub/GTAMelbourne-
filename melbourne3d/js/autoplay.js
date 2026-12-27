@@ -4,7 +4,7 @@
 //   ap.on, ap.state (what it is doing now), ap.log ([{ t, part, step, ev, text }])
 // It never teleports and never calls the checks' skip or step-jump functions: it drives (js/auto-drive.js, or the car's own
 // keys), walks, aims with a finger's drag, pulls the trigger, answers the phone and picks choices. Films play out. Any key,
-// click, stick or button of the player's stops it where it is. Off, it costs one early return a frame.
+// click or touch of the player's (outside the menus) stops it where it is. Off, it costs one early return a frame.
 import { createGps } from './gps.js';
 import { blockAt } from './city-config.js';
 import { PENTRIDGE_SPOTS, PENTRIDGE_CENTRE } from './pentridge.js';
@@ -12,11 +12,12 @@ import { PENTRIDGE_SPOTS, PENTRIDGE_CENTRE } from './pentridge.js';
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
-const TAKEOVER = /^(Key[WASDFJGQERCTB]|Arrow|Space|Shift|Tab|Digit|Escape)/;
 const CSS = `
 .ap-pill { position: fixed; left: 50%; bottom: 8px; transform: translateX(-50%); z-index: 44; padding: 7px 14px; border: 1px solid rgba(255,255,255,.4); border-radius: 999px;
   background: rgba(10,12,16,.7); color: #fff; font: 700 12px/1 Inter, system-ui, sans-serif; letter-spacing: .08em; white-space: nowrap; cursor: pointer; touch-action: manipulation; }
-body.cinematic .ap-pill, body.cutscene .ap-pill, body.bridging .ap-pill, .ap-pill[hidden] { display: none; }`;
+body.cinematic .ap-pill, body.cutscene .ap-pill, body.bridging .ap-pill, .ap-pill[hidden] { display: none; }
+/* while it plays: not "click the game to play", and no auto drive buttons under the pill */
+body.ap-on :is(.gp-mouse, .ad-bar) { display: none !important; }`;
 
 export function createAutoplay({ cm, missions, gameplay, autoDrive, phone, mapSystem, trafficSystem, cast = null, cameraSystem }) {
   let on = false, pill = null, t = 0, wall0 = 0, state = 'off';
@@ -150,7 +151,7 @@ export function createAutoplay({ cm, missions, gameplay, autoDrive, phone, mapSy
       return;
     }
     if (!autoDrive.on) {
-      if (!mapSystem.waypoint) mapSystem.waypoint = { x: to.x, z: to.z, name: 'Autoplay', custom: true };
+      if (!mapSystem.waypoint) mapSystem.waypoint = { x: to.x, z: to.z, name: 'Autoplay', custom: true, ap: true };
       if (ready('autodrive', 2) && !autoDrive.start(fast, { honest: true })) steerCar(to, 9);
     }
   }
@@ -338,7 +339,7 @@ export function createAutoplay({ cm, missions, gameplay, autoDrive, phone, mapSy
         state = 'taking a drive till the phone rings';
         if (m.waiting !== 'drive') { driveOff(); if (inCar()) steerCar(car().position, 0); return; }
         if (!inCar()) return getIn(dt);
-        if (!awayGoal || dist(me(), awayGoal) < 40) { awayGoal = roadPoint(600); driveOff(); mapSystem.waypoint = { x: awayGoal.x, z: awayGoal.z, name: 'A drive', custom: true }; }
+        if (!awayGoal || dist(me(), awayGoal) < 40) { awayGoal = roadPoint(600); driveOff(); mapSystem.waypoint = { x: awayGoal.x, z: awayGoal.z, name: 'A drive', custom: true, ap: true }; }
         goal = awayGoal; drive(awayGoal, 10, false);
         return;
       }
@@ -355,7 +356,7 @@ export function createAutoplay({ cm, missions, gameplay, autoDrive, phone, mapSy
     if (s.evade) {
       if (!inCar()) return getIn(dt);
       state = 'losing them';
-      if (!awayGoal || dist(me(), awayGoal) < 60) { awayGoal = roadPoint(700, d.tail); driveOff(); mapSystem.waypoint = { x: awayGoal.x, z: awayGoal.z, name: 'Away', custom: true }; }
+      if (!awayGoal || dist(me(), awayGoal) < 60) { awayGoal = roadPoint(700, d.tail); driveOff(); mapSystem.waypoint = { x: awayGoal.x, z: awayGoal.z, name: 'Away', custom: true, ap: true }; }
       goal = awayGoal; drive(awayGoal, 10, true);
       return;
     }
@@ -369,7 +370,7 @@ export function createAutoplay({ cm, missions, gameplay, autoDrive, phone, mapSy
     if (s.away) {
       if (!inCar()) return getIn(dt);
       state = 'driving off';
-      if (!awayGoal) { awayGoal = roadPoint(s.away + 150); mapSystem.waypoint = { x: awayGoal.x, z: awayGoal.z, name: 'Away', custom: true }; }
+      if (!awayGoal) { awayGoal = roadPoint(s.away + 150); mapSystem.waypoint = { x: awayGoal.x, z: awayGoal.z, name: 'Away', custom: true, ap: true }; }
       goal = awayGoal; drive(awayGoal, 10, false);
       return;
     }
@@ -458,9 +459,9 @@ export function createAutoplay({ cm, missions, gameplay, autoDrive, phone, mapSy
   // ---------------------------------------------------------------- on and off
   const theirs = (e) => {
     if (!e.isTrusted || !on) return;
-    if (e.type === 'keydown') { if (TAKEOVER.test(e.code) && !e.repeat) stop('You have the wheel.'); return; }
-    const el = e.target;
-    if (el === pill || el.tagName === 'CANVAS' || el.closest?.('#touch-controls, .gp-fire, .gp-gun')) stop('You have the wheel.');
+    if (e.type === 'keydown') { if (!e.repeat && !e.ctrlKey && !e.metaKey && !/^(F\d|Control|Meta|Alt)/.test(e.code)) stop('You have the wheel.'); return; }
+    // (the menus and the toolbar are left alone: the menu's own row turns it off)
+    if (!e.target.closest?.('#hud-toolbar, .popover')) stop('You have the wheel.');
   };
   function start() {
     if (on) return;
@@ -470,6 +471,7 @@ export function createAutoplay({ cm, missions, gameplay, autoDrive, phone, mapSy
       document.body.append(pill);
     }
     pill.hidden = false;
+    body.add('ap-on');
     on = true; wall0 = performance.now(); state = 'starting';
     stepKey = partKey = ''; stuckFails = {}; progress = M()?.progress || 0; fails = Object.values(M()?.failCounts || {}).reduce((a, b) => a + b, 0);
     window.addEventListener('keydown', theirs, true);
@@ -483,6 +485,8 @@ export function createAutoplay({ cm, missions, gameplay, autoDrive, phone, mapSy
     window.removeEventListener('keydown', theirs, true);
     window.removeEventListener('pointerdown', theirs, true);
     shoot(false); driveOff(); release();
+    body.remove('ap-on');
+    if (mapSystem.waypoint?.ap) mapSystem.waypoint = null; // (its own drive's marker)
     if (pill) pill.hidden = true;
     if (why) M()?.note?.(why, 2.5);
   }

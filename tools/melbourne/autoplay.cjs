@@ -76,5 +76,6 @@ const PORT = process.env.PORT || 8852, OUT = process.env.OUT || 'autoplay-shots'
   for (const [name, q] of Object.entries(parts)) console.log(`${name} | ${q.done ? 'yes' : 'NO'} | ${(q.to - q.from).toFixed(0)} | ${q.wall1 - q.wall} | ${q.tries} | ${q.stuck} | ${q.unstick} | ${q.crashes} | ${q.health}`);
   console.log(`page errors: ${errors.length}; pictures: ${shots.length} in ${path.resolve(OUT)}`);
   fs.writeFileSync(path.join(OUT, `p${PART}-log.json`), JSON.stringify({ log, errors }, null, 1));
-  await browser.close();
-})();
+  await Promise.race([browser.close(), new Promise((r) => setTimeout(r, 20000))]);
+  process.exit(0); // (a closed browser has been seen to leave the run hanging)
+})().catch((e) => { console.error(e); process.exit(1); });
