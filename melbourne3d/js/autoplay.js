@@ -153,6 +153,16 @@ export function createAutoplay({ cm, missions, gameplay, autoDrive, phone, mapSy
       steerCar({ x: PENTRIDGE_CENTRE.x + n.x, z: PENTRIDGE_CENTRE.z + n.z }, 9);
       return;
     }
+    // the roads didn't get it there (a marker off every street: the auto drive only goes round): the rest of the way by
+    // the clear ground, as it walks
+    if (direct && d < 220) {
+      driveOff();
+      routeAge += 1;
+      if (!route?.length || routeAge > 30) { route = findPath(p, to, 1.3); routeAge = 0; }
+      while (route.length > 1 && dist(p, route[0]) < 6) route.shift();
+      steerCar(route[0] || to, d < r * 0.6 ? 0 : clamp(d * 0.45, 3, 8));
+      return;
+    }
     if (d < Math.max(30, r + 14)) {
       driveOff();
       steerCar(to, d < r * 0.6 ? 0 : clamp(d * 0.45, 3, 11));
@@ -321,9 +331,9 @@ export function createAutoplay({ cm, missions, gameplay, autoDrive, phone, mapSy
   }
 
   // ---------------------------------------------------------------- what to do now
-  let goal = null, awayGoal = null, stepKey = '', partKey = '', progressAt = 0, bestD = Infinity, idle = 0, tries = 0, unstick = 0, unstickDir = 1, stuckFails = {};
+  let direct = false, goal = null, awayGoal = null, stepKey = '', partKey = '', progressAt = 0, bestD = Infinity, idle = 0, tries = 0, unstick = 0, unstickDir = 1, stuckFails = {};
   function newStep() {
-    goal = awayGoal = null; crumbs = []; crumbAt = 0; route = null; hideAt = null; foe = null;
+    goal = awayGoal = null; direct = false; crumbs = []; crumbAt = 0; route = null; hideAt = null; foe = null;
     sneakAt = 0; sneakGo = false; idle = 0; tries = 0; bestD = Infinity; unstick = 0;
     driveOff();
   }
@@ -398,7 +408,7 @@ export function createAutoplay({ cm, missions, gameplay, autoDrive, phone, mapSy
     if (tries <= 3) {
       note('unstick', `try ${tries}: ${state}, ${at()}, ${d.toFixed(0)} m to go`);
       unstick = inCar() ? 1.8 + tries * 0.5 : 1 + tries * 0.4; unstickDir = tries % 2 ? 1 : -1;
-      driveOff(); route = null;
+      driveOff(); route = null; direct = inCar();
       return;
     }
     tries = 0;
