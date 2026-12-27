@@ -1,0 +1,56 @@
+<!doctype html>
+<meta charset="utf-8"><title>Grips close up</title>
+<style>body{margin:0;background:#666}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.webgpu.js","three/webgpu":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.webgpu.js","three/tsl":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.tsl.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
+<script type="module">
+// The right hand with each prop, two views a prop. ?old=1 takes the finger curls of js/hand-poses.js without the fitted grips
+import * as THREE from 'three/webgpu';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+const Poses = await import('../../js/hand-poses.js');
+const { makeProp } = await import('../../js/story/props.js');
+const { THINGS } = await import('../../js/story/rat-kit.js');
+const W = 300, H = 300, old = location.search.includes('old');
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x8a8a8a);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x444444, 1.8));
+const sun = new THREE.DirectionalLight(0xffffff, 2); sun.position.set(2, 3, 4); scene.add(sun);
+const renderer = new THREE.WebGPURenderer({ antialias: true, forceWebGL: true }); renderer.setSize(W, H); await renderer.init();
+const cam = new THREE.PerspectiveCamera(24, 1, 0.01, 20);
+const body = await new GLTFLoader().loadAsync('../../assets/ara/player.glb');
+scene.add(body.scene);
+body.scene.traverse((o) => { if (o.isSkinnedMesh) o.frustumCulled = false; });
+body.scene.updateMatrixWorld(true);
+const a = { root: body.scene, group: body.scene };
+const LIST = [['phone', 'phone'], ['vape', 'vape'], ['tumbler', 'cup'], ['cup', 'cup'], ['teapot', 'fist'], ['bottle', 'cup'], ['envelope', 'pinch'], ['wheel', 'wheel'], ['pistol', 'fist'], ['notebook', 'cup']];
+const out = document.createElement('canvas'); document.body.appendChild(out); out.width = W * 4; out.height = H * 5;
+const g = out.getContext('2d');
+for (let i = 0; i < LIST.length; i++) {
+  const [kind, pose] = LIST[i];
+  let prop = null;
+  if (kind === 'wheel') prop = null;
+  else if (THINGS?.[kind] && (kind === 'teapot' || kind === 'pistol')) { prop = new THREE.Group(); THINGS[kind](prop); prop.name = `Prop:${kind}`; }
+  else prop = makeProp(kind);
+  if (prop) { scene.add(prop); if (old) prop.name = 'old'; }
+  Poses.setHand(a, 'right', pose, { prop, blend: 0.01 });
+  if (old) a.handPose.R.fit = null;
+  for (let k = 0; k < 30; k++) Poses.applyHands(a, 0.05);
+  body.scene.updateMatrixWorld(true);
+  Poses.placeProps(a);
+  const at = body.scene.getObjectByName('RightHandMiddle1').getWorldPosition(new THREE.Vector3());
+  const wheel = kind === 'wheel' ? new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.25, 12), new THREE.MeshStandardMaterial({ color: 0x222222 })) : null;
+  if (wheel) { a.handPose.R.fit = old ? null : 'wheel'; const h = { ...a.handPose.R, prop: wheel, fit: 'wheel', lean: 0 }; a.handPose.R = h; Poses.placeProps(a); scene.add(wheel); }
+  for (const v of [0, 1]) {
+    // (from the thumb's side and above, and from the palm's side)
+    const dir = v ? new THREE.Vector3(0.75, 0.15, 0.65) : new THREE.Vector3(-0.8, 0.25, 0.55);
+    cam.position.copy(at).addScaledVector(dir.normalize(), 0.85); cam.lookAt(at);
+    await new Promise((r) => requestAnimationFrame(r));
+    renderer.render(scene, cam);
+    const x = ((i % 2) * 2 + v) * W, y = Math.floor(i / 2) * H;
+    g.drawImage(renderer.domElement, x, y);
+    g.fillStyle = '#fff'; g.font = '16px sans-serif'; if (!v) g.fillText(`${kind} ${old ? 'BEFORE' : 'AFTER'}`, x + 6, y + 18);
+    g.strokeStyle = '#222'; g.strokeRect(x + 0.5, y + 0.5, W - 1, H - 1);
+  }
+  if (prop) scene.remove(prop); if (wheel) scene.remove(wheel);
+  a.handPose = null;
+}
+window.__ready = true;
+</script>

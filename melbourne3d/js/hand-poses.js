@@ -10,6 +10,13 @@
 // it swings across the palm
 import * as THREE from 'three/webgpu';
 import { handRig, poseFingers, handWorldQuat, orientHand, wristFor, HAND_POSE } from './arms.js';
+import { GRIPS } from './hand-grips.js';
+
+// The things with a fitted grip (js/hand-grips.js, written by tools/ara/fit_grips.py from Handcraft's finger poses, MIT): a prop's
+// kind (its name, 'Prop:kind') to the grip it takes. The finger curls of the pose asked for are replaced, and the thing sits where
+// the grip was fitted to it
+const GRIP_FOR = { phone: 'phone', vape: 'vape', tumbler: 'tumbler', glass: 'tumbler', cup: 'mug', bottle: 'bottle', teapot: 'teapot', envelope: 'envelope', pistol: 'pistol', notebook: 'notebook' };
+const gripOf = (pose, prop) => (prop ? GRIP_FOR[prop.name.slice(5)] : pose === 'wheel' ? 'wheel' : null) || null;
 
 Object.assign(HAND_POSE, {
   // hanging or resting: each finger a little more curled than the one before it, the thumb beside the first
@@ -42,6 +49,7 @@ export function setHand(a, side, pose, { blend = 0.22, prop = null, lean = 0, gr
   const h = handsOf(a)[SIDE(side)];
   if (h.prop && h.prop !== prop) h.prop.visible = false;
   h.pose = pose; h.blend = blend; h.prop = prop; h.lean = lean; h.grip = grip;
+  h.fit = pose ? gripOf(pose, prop) : null;
 }
 /** One frame: both hands towards their poses. o: { fist (0..1: closing as a run quickens), talk [left, right] (0..1: opened by a gesture), skip ('R', 'L': solved elsewhere) } */
 export function applyHands(a, dt, o = {}) {
@@ -64,7 +72,34 @@ export function applyHands(a, dt, o = {}) {
     for (let f = 0; f < 5; f++) { const d = live * Math.sin(h.t * (0.5 + f * 0.13) + h.seed + f * 1.7); for (let i = 0; i < 3; i++) P[NAMES[f]][i] = c[f * 3 + i] + (f ? d : 0); }
     P.opp = c[15]; P.spread = c[16];
     poseFingers(a, side, P, 1);
+    h.fitW = Math.max(0, Math.min(1, (h.fitW || 0) + (h.fit ? dt : -dt) / Math.max(0.05, h.blend)));
+    if (h.fit) h.fitLast = h.fit;
+    if (h.fitW > 0) for (const [b, q] of fitted(a, side, h.fitLast)) b.quaternion.slerp(q, h.fitW);
   }
+}
+
+/** The finger bones' turns for a grip on this body: [bone, quaternion] (worked out once a body) */
+function fitted(a, side, name) {
+  const key = side + name, cache = a.fitted || (a.fitted = new Map());
+  let out = cache.get(key);
+  if (out) return out;
+  cache.set(key, out = []);
+  const h = handRig(a)[side];
+  for (const fg of h.fingers) {
+    const qp = new THREE.Quaternion(); // (the bone above, in the hand's own space)
+    let along = null;
+    fg.segs.forEach((s, i) => {
+      const next = fg.segs[i + 1]?.b || s.b.children.find((o) => o.isBone);
+      if (next) along = next.position.clone().normalize(); // (the way the bone runs, in its own space)
+      const d = GRIPS[name][fg.name][i];
+      const want = new THREE.Vector3().addScaledVector(h.t, d[0]).addScaledVector(h.f, d[1]).addScaledVector(h.p, d[2]).normalize();
+      const q = qp.clone().multiply(s.bindQ);
+      q.premultiply(_q.setFromUnitVectors(_a.copy(along).applyQuaternion(q), want));
+      out.push([s.b, qp.clone().invert().multiply(q)]);
+      qp.copy(q);
+    });
+  }
+  return out;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------
@@ -130,7 +165,30 @@ export function placeProps(a) {
   if (!a.handPose) return;
   for (const side of ['R', 'L']) { const h = a.handPose[side]; if (h.prop) { h.prop.visible = a.group.visible; placeProp(a, side, h); } }
 }
+const _hq = new THREE.Quaternion(), _x = new THREE.Vector3(), _y = new THREE.Vector3(), _z = new THREE.Vector3(), _r = new THREE.Quaternion();
+const PIVOT = { teapot: new THREE.Vector3(0, 0, -0.137) }; // (a leaned thing tips about where it is held)
+/** A thing with a fitted grip: fixed in the hand where the grip was made for it */
+function placeFitted(a, side, h) {
+  const r = handRig(a)[side], g = GRIPS[h.fit], [qx, qy, qz, qw] = g.q;
+  r.hand.updateWorldMatrix(true, false);
+  r.hand.getWorldPosition(h.prop.position);
+  r.hand.getWorldQuaternion(_hq);
+  const world = (v, out) => out.set(0, 0, 0).addScaledVector(r.t, v.x).addScaledVector(r.f, v.y).addScaledVector(r.p, v.z).applyQuaternion(_hq);
+  h.prop.position.add(world(_x.set(g.at[0], g.at[1], g.at[2]), _z));
+  _r.set(qx, qy, qz, qw);
+  world(_x.set(0, 1, 0).applyQuaternion(_r), _y);
+  world(_x.set(0, 0, 1).applyQuaternion(_r), _z);
+  _m.makeBasis(_a.crossVectors(_y, _z), _y, _z);
+  h.prop.quaternion.setFromRotationMatrix(_m);
+  if (h.lean) {
+    const pivot = PIVOT[h.fit] || _x.set(0, 0, 0);
+    h.prop.position.add(_b.copy(pivot).applyQuaternion(h.prop.quaternion));
+    h.prop.quaternion.multiply(_r.setFromAxisAngle(_c.set(1, 0, 0), h.lean));
+    h.prop.position.sub(_b.copy(pivot).applyQuaternion(h.prop.quaternion));
+  }
+}
 function placeProp(a, side, h) {
+  if (h.fit) { placeFitted(a, side, h); return; }
   const g = pinchOf(a, side, _g);
   if (!g) return;
   // the prop's own +y runs along the grip (out past the first finger), +z from the thumb to the fingers; `lean` tips it towards the fingers' far side

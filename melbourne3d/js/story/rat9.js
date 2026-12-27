@@ -1,6 +1,7 @@
 // js/story/rat9.js: "The End", part 9 of the main story (docs/story/SCRIPT_2026.md). The Eureka penthouse at night
 // (js/penthouse.js): Tess shakes drinks and pours, Nan pours tea, Brayden goes through the cupboards looking for a dishwasher,
 // Snake eats an olive by the lift; Marsh rings; the balcony, the pull back over the city and the last card.
+import * as THREE from 'three/webgpu';
 import { handToMouth } from './stage.js';
 import { pour, makeProp } from './props.js';
 import { cuts, kit, at, by, box, onEar } from './rat-kit.js';
@@ -33,7 +34,7 @@ const doors = (t) => K.get('cupboards')?.userData.doors.forEach((d, i) => { d.ro
 const TESS = { at: L(-390, 601.95), face: 180 };
 const YOU = { at: L(-389.2, 600.35), face: 0 };
 const DAVO = { at: L(-391.3, 600.2), face: 'You', hold: 'glass' };
-const NAN = { at: L(-388.1, 600.5), face: -20, hold: 'cup' };
+const NAN = { at: L(-388.1, 600.5), face: -20, bow: 0.12, reach: (t, api) => knitHands(t, api) };
 const LG = { at: L(-387.6, 599.0), face: 'You', hold: 'vape', reach: handToMouth('Little G', 3.4) };
 const BRAY = { at: L(-379.4, 604.3), face: 0, bow: 0.6 };
 const SNAKE = { at: L(-375.6, 601.2), face: 'You' };
@@ -53,11 +54,25 @@ const shake = (t, api) => by(api, 'Tess', 0.12, 1.3 + Math.sin(t * 11) * 0.09, 0
 // you pick the phone up off the bar; after that it's at your ear
 const ear = onEar('You');
 let pouring = null;
+// Nan knits: a needle in each fist, the scarf hanging between them, a stitch about every second
+const knitHands = (t, api) => { const k = Math.sin(t * 5.5); return [by(api, 'Nan', 0.09, 1.08 + k * 0.012, 0.31 + k * 0.012), by(api, 'Nan', -0.09, 1.08 - k * 0.012, 0.31 - k * 0.008, 1, true)]; };
+const kl = new THREE.Vector3(), kr = new THREE.Vector3();
+let tea = false; // (once she has poured, the knitting is put down)
+function knit(t, api, on = !tea) {
+  const q = api.person('Nan'), o = K.thing('knitting', 'knitting');
+  o.visible = !!q && on;
+  if (!q || !on) return;
+  const c = window.__city.cast, id = api.key('Nan');
+  c.setHand(id, 'left', 'fist'); c.setHand(id, 'right', 'fist');
+  c.handPos(id, true, kl); c.handPos(id, false, kr);
+  o.position.copy(kl).add(kr).multiplyScalar(0.5); o.position.x += Math.sin(q.h) * 0.05; o.position.z += Math.cos(q.h) * 0.05; o.position.y += 0.02;
+  o.rotation.set(0, q.h + Math.PI, Math.sin(t * 5.5) * 0.06);
+}
 const tick = (extra) => (t, api, dt) => {
   inside(t, api);
   doors(0);
   if (api.person('Tess')) K.hold('Tess', K.thing('shaker', 'shaker'), 'right', 'cup');
-  if (api.person('Nan')) K.hold('Nan', K.thing('duster', 'needle'), 'left', 'pinch');
+  knit(t, api);
   if (api.person('Snake')) K.hold('Snake', K.thing('olive', 'olive'), 'right', 'pinch');
   extra?.(t, api, dt);
 };
@@ -84,7 +99,7 @@ const party = () => ({
   at: { x: O.x, y: P().Y, z: O.z },
   end: () => { K.end(); P().film(false); P().leave(); },
   shots: cuts({ You: YOU, Tess: { ...TESS, reach: shake }, Davo: DAVO, Nan: NAN, 'Little G': LG, Brayden: BRAY, Snake: { ...SNAKE, reach: handToMouth('Snake', 3) } }, [
-    { card: ['THAT NIGHT', 'Eureka, level 88'], seconds: 2.4, cam: WIDE, props: PROPS, update: tick() },
+    { card: ['THAT NIGHT', 'Eureka, level 88'], enter: () => { tea = false; }, seconds: 2.4, cam: WIDE, props: PROPS, update: tick() },
     { seconds: 3.5, cam: WIDE, props: PROPS, update: tick(), lines: [] },
     // the phone rings on the bar; you pick it up and walk to the window
     { seconds: 3.4, cam: ON_YOU, props: PROPS, html: '<div style="position:absolute;top:16%;font:800 15px Inter,sans-serif;color:#fff;background:rgba(10,12,16,.8);padding:8px 18px;border-radius:999px">MARSH is calling\u2026</div>', set: { You: { face: 0, reach: (t, api) => by(api, 'You', 0.15, 1.18, 0.45, Math.min(1, t)) } }, update: tick() },
@@ -101,7 +116,7 @@ const party = () => ({
     // back behind it, pouring
     { seconds: 4.6, cam: ON_TESS, props: PROPS, enter: () => { pouring = null; }, set: { Davo: DAVO, Tess: { at: TESS.at, face: 180, hold: 'bottle', reach: (t, api) => at(api, L(-389.55, 601.5)[0], 1.42, L(-389.55, 601.5)[1], Math.min(1, t * 2)) }, You: { at: L(-392.2, 599.4), face: 0 }, 'Little G': { ...LG } },
       update: tick((t, api, dt) => { api.cast.setHand(api.key('Tess'), 'right', null); if (t > 0.4) (pouring ||= pour('cut_Tess', 'bottle', api.prop('whisky'), 2.6))(dt); }), lines: [['Tess', "Whisky, or are we doing Nan's tea?", 0.8]] },
-    { seconds: 3, cam: ON_NAN, props: PROPS, set: { Tess: { hold: null, reach: shake }, You: { at: YOU.at }, Nan: { face: 'cam', hold: 'cup', reach: (t, api) => by(api, 'Nan', 0.1, 1.2 + Math.min(0.12, t * 0.1), 0.34) } }, update: tick((t, api) => { K.hold('Nan', K.thing('pot', 'teapot'), 'left', 'fist', { lean: 0.9 }); }), lines: [['Nan', 'Tea.', 0.9]] },
+    { seconds: 3, cam: ON_NAN, props: PROPS, set: { Tess: { hold: null, reach: shake }, You: { at: YOU.at }, Nan: { face: 'cam', hold: 'cup', reach: (t, api) => by(api, 'Nan', 0.1, 1.2 + Math.min(0.12, t * 0.1), 0.34) } }, update: tick((t, api) => { tea = true; knit(t, api); K.hold('Nan', K.thing('pot', 'teapot'), 'left', 'fist', { lean: 0.9 }); }), lines: [['Nan', 'Tea.', 0.9]] },
     // one puff too many: the smoke alarm, for a second
     { seconds: 1.6, cam: ON_G, props: PROPS, enter: () => beeps(), html: '<style>@keyframes al{50%{opacity:0}}</style><div style="position:absolute;inset:0;background:rgba(255,30,20,.22);animation:al .4s steps(1,end) 4"></div>', update: tick() },
     { seconds: 4.4, cam: ON_BRAY, props: PROPS, set: { Brayden: { path: [L(-380.7, 604.3), L(-379.4, 604.3)], speed: 0.55, face: 0, bow: 0.5, reach: (t, api) => by(api, 'Brayden', 0.1, 0.6, 0.45), do: [[2.6, { face: 'cam', bow: 0, reach: null }]] } }, update: tick((t) => doors(t)), lines: [['Brayden', 'Has this place got a dishwasher?', 3]] },

@@ -1,3 +1,4 @@
+import { PENTRIDGE_CENTRE } from './pentridge.js';
 import { GEO } from './geodata.js';
 import { IS_MELBOURNE } from './city.js';
 import { createGps } from './gps.js';
@@ -363,6 +364,13 @@ function mapLayers() {
   for (const name of MODELLED_LANDMARKS) {
     const s = LANDMARK_SITES[name];
     if (s && s.ring) addRing(L.landmarks, s.ring);
+  }
+
+  // Pentridge Prison (js/pentridge.js; no real lot here): its walls, D Division, the laundry, and the gravel drive to Poplar Road
+  if (IS_MELBOURNE) {
+    const { x, z } = PENTRIDGE_CENTRE, box = (x0, x1, z0, z1) => { const p = new Path2D(); p.rect(x + x0, z + z0, x1 - x0, z1 - z0); return p; };
+    L.prison = { walls: box(-38, 38, -32, 32), blocks: [box(-32, -18, -27, 9), box(12, 28, 2, 20), box(-16.5, 0.5, 28, 37)], drive: new Path2D() };
+    L.prison.drive.moveTo(x - 66, z + 40.5); L.prison.drive.lineTo(x + 44.5, z + 40.5); L.prison.drive.lineTo(x + 44.5, z + 2);
   }
 
   // Bridges, Manhattan landing to the far landing, deck width to scale
@@ -1136,6 +1144,13 @@ class NYCMapSystem {
       ctx.strokeStyle = MAP.landmarkEdge;
       ctx.lineWidth = px(Math.max(0.9, Math.min(1.6, 1.4 * s)));
       ctx.stroke(L.landmarks);
+    }
+
+    if (L.prison && s >= 0.05) {
+      ctx.strokeStyle = MAP.road; ctx.lineWidth = Math.max(7, px(1.1)); ctx.stroke(L.prison.drive);
+      ctx.fillStyle = MAP.block; ctx.fill(L.prison.walls); ctx.fillStyle = MAP.landmarkFill; ctx.fill(L.prison.walls);
+      ctx.fillStyle = MAP.buildings[2]; for (const p of L.prison.blocks) ctx.fill(p);
+      ctx.strokeStyle = '#ffffffb0'; ctx.lineWidth = Math.max(1.6, px(1.4)); ctx.stroke(L.prison.walls);
     }
 
     // 7. Melbourne: every street at its real width (a pixel or more), the arterials lighter; the bridges over the Yarra
