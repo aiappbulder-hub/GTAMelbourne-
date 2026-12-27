@@ -24,6 +24,11 @@ buildings, animations. One small, finished, tested improvement at a time; the ow
 The owner can only play what is on `main`. When a change is finished and tested, merge the working branch into the default branch (`ccr-c003ea14-x4uzks`, the repo has no `main`)
 and push it (as well as the working branch). Do this every time, without asking.
 
+## Free resources (owner's list, 2026-12-27)
+
+`melbourne3d/docs/RESOURCE_INDEX.md` maps jobs (hands, water, smoke, models) to free resources. Treat it as a baseline, not a cage: check it
+before building a new system, read only the one to three rows that fit, and use something better if there is one.
+
 ## Licensing (owner's decision)
 
 The owner is fine with the game being GPL-3.0 (it's a free fun game, never sold). Code may be ported from GPL-3

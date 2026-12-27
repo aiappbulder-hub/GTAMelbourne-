@@ -1246,6 +1246,17 @@ export function createCast({ scene, controllerManager, night = null }) {
       bone.updateWorldMatrix(false, true);
     }
   }
+  // An arm part of the way (w 0 to 1) to a target: the hand travels there in front of the body and the elbow comes round with
+  // it, both solved whole. (Turning each bone part of the way instead sent a forearm, hanging down and wanted up, round the
+  // back: down to up is half a turn, and the shortest way is whichever side it happens to lean to.)
+  function onTheWay(S, E0, H0, T, pole, fwd, w) {
+    if (w >= 0.999) return;
+    const far = H0.distanceTo(T), chord = new THREE.Vector3().subVectors(H0, S).normalize();
+    const bent = new THREE.Vector3().subVectors(E0, S);
+    bent.addScaledVector(chord, -bent.dot(chord));
+    if (bent.lengthSq() > 1e-6) pole.normalize().lerp(bent.normalize(), 1 - w);
+    T.lerpVectors(H0, T, w).addScaledVector(fwd, Math.sin(Math.PI * w) * Math.min(0.16, far * 0.3));
+  }
   // `on`: the player on a call. Story characters follow their own anim
   function posePhone(a, dt, on = false) {
     const texting = !on && a.logical === 'text';
@@ -1263,18 +1274,19 @@ export function createCast({ scene, controllerManager, night = null }) {
     const H = head.getWorldPosition(new THREE.Vector3());
     // the wrist: below and just in front of the ear (the hand lies up the cheek), or texting, a forearm's length in front of the chest
     const T = texting ? H.clone().addScaledVector(fwd, 0.3).addScaledVector(right, 0.04).add(_e.set(0, -0.3, 0))
-      : H.clone().addScaledVector(right, 0.115).addScaledVector(fwd, 0.085).add(_e.set(0, -0.055, 0));
+      : H.clone().addScaledVector(right, 0.125).addScaledVector(fwd, 0.035).add(_e.set(0, -0.145, 0)); // (at the jaw: any higher lifts the elbow to the shoulder and puts the hand over the forehead)
+    const pole = new THREE.Vector3(0, -1, 0).addScaledVector(right, texting ? 0.35 : 0.5).addScaledVector(fwd, texting ? -0.3 : 0.15);
+    onTheWay(S, E0, H0, T, pole, fwd, a.phoneW);
     // the elbow: low by the ribs, a little forward and out, on the circle the two lengths allow
     const d = Math.min(S.distanceTo(T), L1 + L2 - 1e-3), dir = new THREE.Vector3().subVectors(T, S).normalize();
     const along = (L1 * L1 - L2 * L2 + d * d) / (2 * d), up = Math.sqrt(Math.max(0, L1 * L1 - along * along));
-    const pole = new THREE.Vector3(0, -1, 0).addScaledVector(right, texting ? 0.35 : 0.3).addScaledVector(fwd, texting ? -0.3 : 0.45);
     pole.addScaledVector(dir, -pole.dot(dir)).normalize();
     const elbow = S.clone().addScaledVector(dir, along).addScaledVector(pole, up);
-    pointBone(B.R_UpperArm, B.R_Forearm, elbow.sub(S).normalize(), a.phoneW);
+    pointBone(B.R_UpperArm, B.R_Forearm, elbow.sub(S).normalize(), 1);
     const E = B.R_Forearm.getWorldPosition(new THREE.Vector3());
-    pointBone(B.R_Forearm, B.R_Hand, T.clone().sub(E).normalize(), a.phoneW);
+    pointBone(B.R_Forearm, B.R_Hand, T.clone().sub(E).normalize(), 1);
     const mid = a.midFinger || (a.midFinger = a.root.getObjectByName('RightHandMiddle1') || a.root.getObjectByName('Bip01_R_Finger2'));
-    const lie = texting ? fwd.clone().add(_e.set(0, 0.35, 0)).normalize() : _u.clone().addScaledVector(fwd, -0.55).addScaledVector(right, -0.12).normalize();
+    const lie = texting ? fwd.clone().add(_e.set(0, 0.35, 0)).normalize() : _u.clone().addScaledVector(fwd, -0.3).addScaledVector(right, -0.12).normalize();
     if (mid) pointBone(B.R_Hand, mid, lie, a.phoneW);
     if (!texting) twistHand(a, B, a.phoneW, fwd.clone().negate());
     B.R_Hand.updateWorldMatrix(true, false);
@@ -1384,15 +1396,16 @@ export function createCast({ scene, controllerManager, night = null }) {
     const S = U.getWorldPosition(new THREE.Vector3()), E0 = F.getWorldPosition(new THREE.Vector3()), H0 = H.getWorldPosition(new THREE.Vector3());
     const L1 = S.distanceTo(E0), L2 = E0.distanceTo(H0);
     const T = new THREE.Vector3(target.x, target.y, target.z);
-    const d = Math.max(1e-3, Math.min(S.distanceTo(T), L1 + L2 - 1e-3)), dir = new THREE.Vector3().subVectors(T, S).normalize();
-    const along = (L1 * L1 - L2 * L2 + d * d) / (2 * d), up = Math.sqrt(Math.max(0, L1 * L1 - along * along));
     const lift = target.out ? w : 0; // (a hand going to the mouth: the elbow comes up and out as it does)
     const pole = target.pole ? new THREE.Vector3().copy(target.pole) : new THREE.Vector3(0, -1 + 0.4 * lift, 0).addScaledVector(side, 0.6 + 0.4 * lift).addScaledVector(fwd, -0.2);
+    onTheWay(S, E0, H0, T, pole, fwd, w);
+    const d = Math.max(1e-3, Math.min(S.distanceTo(T), L1 + L2 - 1e-3)), dir = new THREE.Vector3().subVectors(T, S).normalize();
+    const along = (L1 * L1 - L2 * L2 + d * d) / (2 * d), up = Math.sqrt(Math.max(0, L1 * L1 - along * along));
     pole.addScaledVector(dir, -pole.dot(dir)).normalize();
     const elbow = S.clone().addScaledVector(dir, along).addScaledVector(pole, up);
-    pointBone(U, F, elbow.sub(S).normalize(), w);
+    pointBone(U, F, elbow.sub(S).normalize(), 1);
     const E = F.getWorldPosition(new THREE.Vector3());
-    pointBone(F, H, T.sub(E).normalize(), w);
+    pointBone(F, H, T.sub(E).normalize(), 1);
   }
 
   // ---------------------------------------------------------------------------------------------------------------

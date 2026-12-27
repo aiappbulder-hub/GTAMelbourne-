@@ -58,6 +58,7 @@ const CSS = `
 .br-skip.film { left: auto; right: 18px; top: auto; bottom: calc(11vh + 12px); }
 body.br-call :is(.gm-big, .br-money, .br-title, .gp-prompt, .gm-event, .mu-toast, #potato-hint) { visibility: hidden !important; }
 /* (small screens: the story's Skip mission button goes down the left, clear of the job's box, the money and the arrow) */
+body.br-story .gm-skipjob { top: 176px; } /* (clear of the money) */
 @media (max-width: 1000px) { body.br-story .gm-skipjob { right: auto; left: 18px; top: 214px; } }
 .br-skip[hidden], .br[hidden] { display: none; }
 body.bridging :is(#hud-cluster, #minimap-card, .gp-speedo, .gp-prompt, .gp-weapon, .gp-hp, .gp-shield, .gp-name, .gm-money, .gm-timer, .gm-objective, .gm-pointer, #touch-controls, .mu-touch, header, .toolbar) { opacity: 0 !important; transition: opacity .6s; }

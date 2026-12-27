@@ -243,6 +243,7 @@ export function createShots({ scene, cast, cameraSystem, controllerManager, voic
       if (c.hips !== undefined) { pose.hips = true; pose.y = world(0, c.hips, 0).y; } // (sitting: where the hips go)
       if (speed) { pose.speed = speed; pose.walk = c.walk ?? WALKS[n]; }
       if (q.turn) { pose.rate = 1.98 / q.turn.dur; if (q.turn.t >= q.turn.dur) q.turn = null; }
+      if (c.upright !== undefined) pose.upright = c.upright; // (sat back in a car seat: js/people.js sitUp)
       // a motion-captured action (js/acts.js): { name, at (s into the shot it starts), ... }, or (t, api) => the request
       if (c.act) pose.act = typeof c.act === 'function' ? c.act(q.t, api) : { ...c.act, t: q.t - (c.act.at || 0) };
       const actor = cast.actor(keyOf(n));
@@ -302,7 +303,7 @@ export function createShots({ scene, cast, cameraSystem, controllerManager, voic
     const near = c.close && closeUp(s);
     // the net under it all: never from inside a car or a wall, and whoever speaks is in sight (decided once a line, so it holds still)
     const who = run.people.find((p) => p.n === run.line?.who) || run.people[0];
-    if (who) {
+    if (who && !c.free) { // (free: a camera put exactly, close to or inside a car)
       const key = `${run.k}|${who.n}|${near}`;
       if (run.safeKey !== key) {
         run.safeKey = key;

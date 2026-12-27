@@ -56,10 +56,16 @@ export function standClips(data, template, base) {
   root.updateMatrixWorld(true);
   const rig = [];
   for (const [i, n] of data.bones.entries()) {
-    if (n.endsWith('Shoulder')) continue; // (the recordings' collar bones point up: laid on these they hunched everyone's shoulders by 9 cm)
     const bone = root.getObjectByName(n) || root.getObjectByName(bip(n));
     const b = bone && bind.get(bone.name);
     if (!b) continue;
+    // the collar bones are not taken from the recordings (theirs point up: they hunched everyone's shoulders by 9 cm): they stay as
+    // they stood, carried by the chest (not by the neck, which is their parent on the Rocketbox skeleton)
+    if (n.endsWith('Shoulder')) {
+      const chest = rig.find((r) => r.n === 'Spine2')?.bone;
+      if (chest) rig.push({ i, n, bone, chest, follow: chest.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(bone.getWorldQuaternion(new THREE.Quaternion())), was: bone.quaternion.clone() });
+      continue;
+    }
     const share = SHARE[n];
     let dir = null;
     if (!share) {
@@ -87,13 +93,14 @@ export function standClips(data, template, base) {
       for (const [k, r] of rig.entries()) {
         const o = ((f % act.n) * data.bones.length + r.i) * 4;
         q.fromArray(act.data, o).normalize();
-        if (r.share) {
+        if (r.follow) r.chest.getWorldQuaternion(q).multiply(r.follow);
+        else if (r.share) {
           q.slerp(one.identity(), 1 - r.share);
           if (head && (r.n === 'Neck' || r.n === 'Head' || r.n === 'Spine2')) q.premultiply(bow.setFromAxisAngle(X, head * (r.n === 'Head' ? 1 : r.n === 'Neck' ? 0.6 : 0.3)));
         }
         r.bone.parent.updateWorldMatrix(true, false);
         r.bone.parent.getWorldQuaternion(pq).invert();
-        r.bone.quaternion.copy(pq.multiply(q.multiply(r.fit)));
+        r.bone.quaternion.copy(pq.multiply(r.follow ? q : q.multiply(r.fit)));
         r.bone.updateWorldMatrix(false, false);
         r.bone.quaternion.toArray(values[k], f * 4);
       }
