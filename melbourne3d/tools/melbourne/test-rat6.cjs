@@ -97,7 +97,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   await wait(1200); await shot('5-car-getin'); 
   await until(() => __city.missions.step?.run?.q.phase === 'away' || !__city.missions.jobName);
   await wait(1500); await shot('5-car-away');
-  ok(await until(() => !__city.missions.jobName), 'passed');
+  ok(await until(() => __city.missions.progress >= 6 || !__city.missions.jobName), 'passed'); // (part 7 follows straight on)
   await wait(4000); await shot('6-passed');
   const end = await run(() => ({ mode: __city.controllerManager.activeMode, progress: __city.missions.progress, ...(() => { const C = __city.pentridge.centre, q = __city.controllerManager.getActiveEntity().position; return { x: q.x - C.x, z: q.z - C.z }; })() }));
   ok(end.mode === 'car', 'and you have the car', end);
