@@ -76,7 +76,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
       if (d.name === null) return true;
       if (d.shot !== null) {
         const key = `${d.step}-${d.shot}`;
-        const tag = d.at > Math.max(2.2, d.secs * 0.85) ? 'b' : d.secs === 6.5 && d.at > 1.6 && d.at < 3.2 ? 'm' : d.at > 0.7 ? 'a' : null;
+        const tag = d.at > Math.max(2.2, d.secs * 0.85) ? 'b' : d.secs === 4.2 && d.at > 1.6 && d.at < 3.4 ? 'm' : d.at > 0.7 ? 'a' : null;
         if (d.shot >= 0 && tag && !pics.has(key + tag)) { pics.add(key + tag); await shot(`${dir}/${key}${tag}`); }
         await p.waitForTimeout(150);
         continue;

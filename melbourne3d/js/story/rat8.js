@@ -221,6 +221,7 @@ function park() {
   for (const o of [V.car, V.wreck]) { o.position.set(P.a.x, y, P.a.z); o.rotation.y = P.turn; }
   V.car.visible = true; V.wreck.visible = false;
   door(-1, 0); door(1, 0);
+  if (V.news) V.news.visible = false;
   V.fx?.removeFromParent(); V.fx = null;
   V.ahead?.removeFromParent();
 }
@@ -361,16 +362,18 @@ function set(t, api) {
 
 // ---- the bang, and what is left ---------------------------------------------------------------------------------------
 function blow() {
+  if (V.news) V.news.visible = false;
   V.car.visible = false; V.wreck.visible = true;
   if (!V.wreck.parent) window.__city.scene.add(V.wreck);
   V.wreck.position.copy(V.car.position); V.wreck.rotation.copy(V.car.rotation);
   const g = V.fx = new THREE.Group(), c = V.car.position;
   g.position.copy(c);
+  V.baseY = V.wreck.position.y;
   V.bits = [[1.6, 0.05, 1.2, 1.5, 10, 1], [0.06, 0.8, 1.1, -5, 6, -1], [0.06, 0.8, 1.1, 5, 7, 0.5], [1.4, 0.05, 0.8, -1, 8, -4]].map(([w, h, d, vx, vy, vz]) => { const o = box(g, w, h, d, mat(0x141210, { roughness: 1 }), 0, 0.9, 0); o.userData.v = new THREE.Vector3(vx, vy, vz); return o; });
   const basic = (color, opacity, add) => new THREE.MeshBasicNodeMaterial({ color, transparent: true, opacity, depthWrite: false, ...(add ? { blending: THREE.AdditiveBlending } : {}) });
   V.balls = [0xff5a10, 0xffb020, 0xfff0a0].map((col, i) => { const o = new THREE.Mesh(new THREE.SphereGeometry(1.6 - i * 0.4, 10, 8), basic(col, 0.95, true)); g.add(o); return o; });
   const puff = new THREE.SphereGeometry(1, 7, 6), flame = new THREE.SphereGeometry(0.25, 6, 5);
-  V.smoke = Array.from({ length: 22 }, () => { const o = new THREE.Mesh(puff, lamp(i % 3 ? 0x26262a : 0x3b3b40)); g.add(o); return o; });
+  V.smoke = Array.from({ length: 22 }, (_, i) => { const o = new THREE.Mesh(puff, lamp(i % 3 ? 0x151518 : 0x2a2a2e)); g.add(o); return o; });
   V.flames = Array.from({ length: 10 }, (_, i) => { const o = new THREE.Mesh(flame, basic(i % 2 ? 0xff5a10 : 0xff9a20, 0.8, true)); g.add(o); return o; });
   window.__city.scene.add(g);
   window.__city.gameplay?.carFire?.cfx?.burst(c.x, c.y + 0.8, c.z, 6);
@@ -378,13 +381,16 @@ function blow() {
 /** The wreck burning: fireball, what was flung off it, the column of smoke that stays (t: s since the bang) */
 function burning(t) {
   if (!V.fx) return;
+  const up = Math.max(0, 6.5 * t - 7 * t * t); // (the bang lifts it off the road and drops it back)
+  V.wreck.position.y = V.baseY + up;
+  V.wreck.rotation.z = up * 0.12; V.wreck.rotation.x = -up * 0.08;
   for (const b of V.bits) { const v = b.userData.v, air = (v.y + Math.sqrt(v.y * v.y + 4 * 4.9 * 0.85)) / 9.8, u = Math.min(t, air); b.position.set(v.x * u, Math.max(0.05, 0.9 + v.y * u - 4.9 * u * u), v.z * u); b.rotation.set(u * 4, u * 2, u * 3); }
   V.balls.forEach((o, i) => { o.visible = t < 3.2; o.scale.setScalar(1 + Math.min(t, 0.6) * 8 + i * 0.1); o.position.y = 1.5 + t * 2.2; o.material.opacity = Math.max(0, 0.95 * Math.min(1, (3.2 - t) / 1.8)); });
   V.smoke.forEach((o, i) => {
     const k = (t * 0.09 + i / V.smoke.length) % 1;
     o.visible = t > 0.3 + i * 0.1;
-    o.position.set(Math.sin(i * 2.4) * 0.6 + k * 3, 1 + k * 17, Math.cos(i * 1.7) * 0.6);
-    o.scale.setScalar((0.9 + k * 3) * (k > 0.85 ? (1 - k) / 0.15 : 1)); // (thinning away at the top)
+    o.position.set(Math.sin(i * 2.4) * 0.9 + k * 4, 1 + k * 24, Math.cos(i * 1.7) * 0.9);
+    o.scale.setScalar((1.1 + k * 3.8) * (k > 0.85 ? (1 - k) / 0.15 : 1)); // (thinning away at the top)
   });
   V.flames.forEach((o, i) => { const k = (t * 0.9 + i * 0.37) % 1; o.position.set(Math.sin(i * 2.1) * 0.6, 0.8 + k * 0.9, Math.cos(i * 3.7) * 1.4); o.scale.setScalar((1 - k) * (1.6 + 0.5 * Math.sin(t * (7 + i) + i))); });
 }
@@ -549,8 +555,21 @@ const clearStreet = () => {
   for (const q of T?.peds || []) if (q.placed && Math.hypot(q.x - c.x, q.z - c.z) < 30) q.placed = false;
   for (const v of T?.cars || []) if (!v.driven && !v.sceneHidden && Math.hypot(v.x - c.x, v.z - c.z) < 30) { v.sceneHidden = true; V.hidden.push(v); }
 };
-const INSIDE = { free: true, from: [0, 1.4, 0], look: [0, 1, 0], fov: 62 };
-const WIDE = { free: true, from: [-5.5, 2.3, 7.6], look: [50, 3, 7], fov: 18 };
+function newsInCar(on) {
+  V.news ||= (() => {
+    const g = new THREE.Group();
+    box(g, 0.34, 0.25, 0.008, lamp(0xe6e2d4), 0, 0, 0);
+    box(g, 0.29, 0.038, 0.004, lamp(0x1a1a1c), 0, 0.085, 0.006);
+    for (let i = 0; i < 8; i++) box(g, 0.135, 0.008, 0.004, lamp(0x77746c), i % 2 ? 0.078 : -0.078, 0.03 - Math.floor(i / 2) * 0.035, 0.006);
+    V.car.add(g);
+    return g;
+  })();
+  V.news.visible = on;
+  V.news.position.set(SEAT.x + 0.25, SEAT.y - 0.24, SEAT.z + 0.36); V.news.rotation.x = -0.18;
+}
+const INSIDE = { free: true, from: [0, 1.4, 0], look: [0, 1, 0], fov: 46 };
+const NEAR = { free: true, from: [0, 1, 0], look: [1, 1, 0], fov: 34 };
+const WIDE = { free: true, from: [-5.5, 2.3, 7.6], look: [50, 3, 7], fov: 28 };
 let nearWas = null;
 const lens = (near) => { const c = window.__city.cameraSystem.camera; if (near) { nearWas ??= c.near; c.near = near; } else if (nearWas !== null) { c.near = nearWas; nearWas = null; } c.updateProjectionMatrix(); };
 const BOOM = {
@@ -558,31 +577,43 @@ const BOOM = {
   end: () => { lens(0); for (const v of V.hidden) v.sceneHidden = false; V.hidden = []; window.__city.cast.setActor('cut_Vince', null, null); K.end(); },
   shots: [
     // in the car, held at the lights: one hand on the wheel, the other on the zip
-    { seconds: 5.2, phone: true, cam: INSIDE, people: [{ who: 'Vince', anim: 'sit', hips: 0.6, reach: (t, api) => atWheel(api, [[SEAT.x - 0.15, SEAT.y - 0.28, SEAT.z + 0.43, false], t < 1.1 ? [SEAT.x + 0.15, SEAT.y - 0.28, SEAT.z + 0.43, true] : [-SEAT.x - 0.16 + 0.3 * Math.min(1, (t - 1.1) / 1.2), SEAT.y - 0.32, SEAT.z + 0.1, true]]) }],
+    { seconds: 5.2, phone: true, cam: INSIDE, people: [{ who: 'Vince', anim: 'sit', hips: 0.6, reach: (t, api) => atWheel(api, [[SEAT.x - 0.15, SEAT.y - 0.28, SEAT.z + 0.43, false], t < 0.5 ? [SEAT.x + 0.15, SEAT.y - 0.28, SEAT.z + 0.43, true] : t < 1.6 ? [-SEAT.x - 0.16 + 0.3 * Math.min(1, (t - 0.5) / 0.9), SEAT.y - 0.16, SEAT.z + 0.1, true] : [SEAT.x + 0.37, SEAT.y - 0.34, SEAT.z + 0.35, true]]) }],
       enter: (api) => {
         for (const g of [...window.__city.gameplay.combat.list]) if (!g.dead) window.__city.gameplay.combat.remove(g);
         V.hidden = [];
         driveTo(60); lens(0.04);
-        INSIDE.from = inCarLoc(api, 0.1, SEAT.y + 0.1, SEAT.z + 0.92);
-        INSIDE.look = inCarLoc(api, -0.02, SEAT.y - 0.24, SEAT.z);
+        INSIDE.from = inCarLoc(api, 0.05, SEAT.y + 0.22, SEAT.z + 1.85);
+        INSIDE.look = inCarLoc(api, -0.02, SEAT.y - 0.2, SEAT.z);
       },
-      update: (t, api) => { set(t, api); onSeat(true, t, { open: t > 2.2 }); V.belt.visible = t < 1.8; clearStreet(); if (t > 2.6) api.cast.setExpression(api.key('Vince'), 'surprised'); }, lines: [['Vince', 'Newspaper?', 2.8]] },
+      update: (t, api) => { set(t, api); K.frame(3.8, 1.6); newsInCar(t > 1.6); onSeat(true, t, { open: t > 0.9 }); V.belt.visible = t < 1.8; clearStreet(); if (t > 2.6) api.cast.setExpression(api.key('Vince'), 'surprised'); }, lines: [['Vince', 'Newspaper?', 2.8]] },
     { seconds: 3.4, cam: { free: true, from: [3.7, 1.6, 4.3], look: [-0.2, 1.45, 5.7], fov: 40 }, people: [{ who: 'You', at: [0.1, 6.0], face: 90 }, { who: 'Tess', at: [-0.3, 5.3], face: 90 }],
       update: (t, api) => { lens(0); set(t, api); }, lines: [['You', 'Read the obituaries.', 0.6]] },
-    { seconds: 6.5, cam: WIDE, people: [{ who: 'You', at: [0.1, 6.0], face: 90 }, { who: 'Tess', at: [-0.3, 5.3], face: 90 }],
+    // near, low on the footpath: it sits at the lights a moment, and goes
+    { seconds: 4.2, cam: NEAR,
       enter: (api) => {
-        driveTo(60);
-        const c = loc(api, V.car.position);
-        V.wide = { from: [-5.5, 2.3, 7.6], look: [c[0], c[1] + 3, c[2]] }; // (out in the road: the street trees are in the way from the footpath)
-        Object.assign(WIDE, V.wide);
-        V.bang = false; V.heard = false;
+        lens(0); driveTo(60); V.bang = false;
+        NEAR.from = inCarLoc(api, 1.6, 1.1, -17); NEAR.look = inCarLoc(api, 0, 2.3, 0);
+        V.near = [...NEAR.from];
       },
       update: (t, api) => {
         set(t, api); clearStreet();
         if (!V.bang) driveTo(60);
-        if (t > 0.9 && !V.bang) { V.bang = true; blow(); }
-        if (V.bang) { V.car.visible = false; V.wreck.visible = true; burning(t - 0.9); }
-        const k = t - 1.25; // (the sound and the shock take a moment to get back to you)
+        if (t > 1 && !V.bang) { V.bang = true; blow(); boom(); window.__city.cameraSystem?.shake?.(1); }
+        if (V.bang) burning(t - 1);
+        const j = t > 1 && t < 1.8 ? (1.8 - t) * 0.25 : 0;
+        NEAR.from = [V.near[0], V.near[1] + Math.sin(t * 61) * j, V.near[2] + Math.sin(t * 47) * j];
+      } },
+    // back past the two of you: the column stands over the street, and the shock reaches the windows
+    { seconds: 4.5, cam: WIDE, people: [{ who: 'You', at: [0.1, 6.0], face: 90 }, { who: 'Tess', at: [-0.3, 5.3], face: 90 }],
+      enter: (api) => {
+        const c = loc(api, V.car.position);
+        V.wide = { from: [-5.5, 2.3, 7.6], look: [c[0], c[1] + 6, c[2]] }; // (out in the road: the street trees are in the way from the footpath)
+        Object.assign(WIDE, V.wide);
+        V.heard = false;
+      },
+      update: (t, api) => {
+        set(t, api); clearStreet(); burning(3.2 + t);
+        const k = t - 0.3;
         if (k > 0 && !V.heard) { V.heard = true; boom(); window.__city.cameraSystem?.shake?.(0.7); }
         rattle(k);
         const j = k > 0 && k < 1 ? (1 - k) * 0.07 : 0;
@@ -623,14 +654,14 @@ const AFTER0 = scene(cuts(PAIR, [
   { seconds: 3.4, cam: C_YOU, update: tessTick, set: { Tess: { face: 'You' }, You: { path: [[-0.2, 1.05]], speed: 0.4 } }, lines: [['You', 'I can afford the stool now.']] },
   { seconds: 3.4, cam: C_TESS, update: (t, api) => { tessTick(t, api); api.cast.setExpression(api.key('Tess'), 'warm'); }, lines: [['Tess', '...I knock off at ten.', 0.9]] },
   // back down the road he comes, out of the smoke
-  { seconds: 6.5, cam: { from: [-2.6, 1.75, 0.2], look: [3.0, 1.25, 2.6], to: [-2.3, 1.7, 0.35], fov: 46 }, set: { You: { at: [-0.55, 1.0], face: 'Snake' }, Tess: { face: 'Snake', reach: (t, api) => by(api, 'Tess', 0.05, 1.3, 0.5) }, Snake: { at: [8.5, 3.4], path: [[2.2, 2.3]], speed: 1.35, face: 'You', reach: (t, api) => by(api, 'Snake', 0.3, t < 4.4 ? 1.1 : 0.9, 0.25, t < 5.2 ? 1 : 0) } },
+  { seconds: 6.5, cam: { free: true, from: [-3.0, 1.65, 3.7], look: [2.2, 1.3, 2.05], to: [-2.6, 1.6, 3.6], fov: 42 }, set: { You: { at: [-0.55, 1.0], face: 'Snake' }, Tess: { face: 'Snake', reach: (t, api) => by(api, 'Tess', 0.05, 1.3, 0.5) }, Snake: { at: [8.5, 3.4], path: [[2.2, 2.3]], speed: 1.35, face: 'You', reach: (t, api) => by(api, 'Snake', -0.3, t < 4.4 ? 1.3 : 0.9, 0.3, t < 5.2 ? 1 : 0, true) } },
     update: (t, api) => {
       wreck(t, api);
       haze(t, api);
       K.hold('Tess', K.thing('gun', 'pistol'), 'right', 'fist');
       const d = K.thing('det', 'detonator');
-      if (t < 4.7) K.hold('Snake', d, 'right', 'fist');
-      else { api.cast.setHand(api.key('Snake'), 'right', null); const q = api.person('Snake'), k = t - 4.7; d.visible = true; d.position.set(q.x - Math.cos(q.h) * 0.3 + Math.sin(q.h) * 0.3, Math.max(q.y + 0.04, q.y + 0.95 - 4.9 * k * k), q.z + Math.sin(q.h) * 0.3 + Math.cos(q.h) * 0.3); d.rotation.set(Math.min(1.5, k * 4), 0, 0); }
+      if (t < 4.7) K.hold('Snake', d, 'left', 'fist');
+      else { api.cast.setHand(api.key('Snake'), 'left', null); const q = api.person('Snake'), k = t - 4.7; d.visible = true; d.position.set(q.x - Math.cos(q.h) * 0.3 + Math.sin(q.h) * 0.3, Math.max(q.y + 0.04, q.y + 0.95 - 4.9 * k * k), q.z + Math.sin(q.h) * 0.3 + Math.cos(q.h) * 0.3); d.rotation.set(Math.min(1.5, k * 4), 0, 0); }
     }, lines: [['Snake', 'So. Who do I work for now?', 4.2]] }
 ]));
 const AFTER = { get at() { return here(); }, get turn() { return spot().turn; }, shots: AFTER0.shots, end: () => { clearCars(); K.end(); } };
@@ -646,7 +677,7 @@ export const JOBS = [{
     { text: "Vince's table.", shots: TABLE },
     { text: 'In your ear.', shots: EARS },
     { text: 'The money.', shots: WALK },
-    { text: 'Vince is getting away. Get through his men.', targets: 5, spawn: men, tick: chase, enough: { after: 60, left: 2 }, keepOut, give: 'pistol', ally: 'Tess', retry: { at: 'R8_VINCE' } },
+    { text: 'Vince is getting away. Get through his men.', targets: 5, spawn: men, tick: chase, enough: { after: 60, left: 2 }, noDrive: true, keepOut, give: 'pistol', ally: 'Tess', retry: { at: 'R8_VINCE' } },
     { text: 'Newspaper.', shots: BOOM },
     { text: 'Smoke.', shots: AFTER }
   ]
