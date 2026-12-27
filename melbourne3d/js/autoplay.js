@@ -401,7 +401,7 @@ export function createAutoplay({ cm, missions, gameplay, autoDrive, phone, mapSy
   }
 
   // ---------------------------------------------------------------- the report
-  let hp = 100, speed = 0, path = 0, pathNoted = 0, crashes = 0, fails = 0, progress = 0;
+  let hp = 100, armour = 100, caught = false, speed = 0, path = 0, pathNoted = 0, crashes = 0, fails = 0, progress = 0;
   function report(dt) {
     const m = M(), g = G();
     const part = m.jobName || '', d = m.debug(), key = part ? `${part} step ${d.step}` : '';
@@ -416,6 +416,11 @@ export function createAutoplay({ cm, missions, gameplay, autoDrive, phone, mapSy
       stepKey = key; newStep(); note('start', at());
     }
     if (g.health < hp - 4) note('damage', `health ${Math.round(g.health)} (${Math.round(hp - g.health)} lost)`);
+    if (g.shield < armour - 20) note('armour hit', `shield ${Math.round(g.shield)}`);
+    armour = g.shield;
+    const seen = !!document.querySelector('.sn-black') && document.querySelector('.sn-black').style.opacity === '1';
+    if (seen && !caught) { note('caught', `by a guard going to cover ${sneakAt + 1}, ${at()}`); sneakGo = false; }
+    caught = seen;
     if (g.dead && hp > 0) note('died', at());
     hp = g.dead ? 0 : g.health;
     if (inCar()) {
