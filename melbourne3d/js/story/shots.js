@@ -218,7 +218,7 @@ export function createShots({ scene, cast, cameraSystem, controllerManager, voic
       if (q.path.length && q.t >= (c.wait || 0)) {
         const to = world(q.path[0][0], 0, q.path[0][1]), dx = to.x - q.x, dz = to.z - q.z, d = Math.hypot(dx, dz), v = c.speed || 1.3, step = v * dt;
         if (d <= step) { q.x = to.x; q.z = to.z; q.path.shift(); if (!q.path.length && c.loop) q.path = [...c.loop]; } else { q.x += (dx / d) * step; q.z += (dz / d) * step; }
-        speed = v; h = Math.atan2(dx, dz);
+        speed = v; if (!c.back) h = Math.atan2(dx, dz); // (back: stepping away still facing `face`)
         if (c.y === undefined) q.y = groundAt(q.x, q.z);
       }
       if (c.y !== undefined) q.y = world(0, c.y, 0).y;
@@ -243,6 +243,7 @@ export function createShots({ scene, cast, cameraSystem, controllerManager, voic
       if (c.hips !== undefined) { pose.hips = true; pose.y = world(0, c.hips, 0).y; } // (sitting: where the hips go)
       if (speed) { pose.speed = speed; pose.walk = c.walk ?? WALKS[n]; }
       if (q.turn) { pose.rate = (/left_180/.test(q.turn.clip) ? 2.48 : /right_180/.test(q.turn.clip) ? 3.97 : 1.98) / q.turn.dur; if (q.turn.t >= q.turn.dur) q.turn = null; }
+      if (c.tilt) pose.tilt = c.tilt; // (js/people.js tiltHead)
       if (c.upright !== undefined) pose.upright = c.upright; // (sat back in a car seat: js/people.js sitUp)
       // a motion-captured action (js/acts.js): { name, at (s into the shot it starts), ... }, or (t, api) => the request
       if (c.act) pose.act = typeof c.act === 'function' ? c.act(q.t, api) : { ...c.act, t: q.t - (c.act.at || 0) };

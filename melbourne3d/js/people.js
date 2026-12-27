@@ -1565,6 +1565,7 @@ export function createCast({ scene, controllerManager, night = null }) {
       faceLife(a, dt);
       a.group.updateMatrixWorld(true);
       a.actReq = o.act || null;
+      a.tilt = o.tilt || null;
       hands(a, dt, o.reach || null); // (one hand, or both)
       easeArms(a, [].concat(o.reach || []).some((r) => r.w > 0.5), dt);
       hideGuns(weapon); // (the gun is away while both hands are busy)
@@ -1872,13 +1873,17 @@ export function createCast({ scene, controllerManager, night = null }) {
   /** A head tilt over everything else, { roll (rad, over to their right), yaw (rad, a glance to their left), shrug (rad, the right shoulder
    *  up), phone: 'right' | 'left' (flat along that cheek) }: from pose.tilt (a phone wedged at the shoulder), or a reach with `phone`
    *  (js/story/rat-kit.js onEar: a phone held to the ear) */
-  const _tf = new THREE.Vector3(), _tu = new THREE.Vector3(0, 1, 0);
+  const _tf = new THREE.Vector3(), _tu = new THREE.Vector3(0, 1, 0), _tl = new THREE.Vector3(), _tq1 = new THREE.Quaternion();
   function tiltHead(a, t) {
     earPhone(a, t?.phone);
     const S = t && skelOf(a);
     if (!t || !a.group.visible || !S.Neck || !S.Head) return;
     a.group.updateMatrixWorld(true);
     _tf.set(Math.sin(a.heading), 0, Math.cos(a.heading));
+    if (t.level) { // (the head held upright, whatever the clip and the looking about leave it at)
+      const up = _tl.set(0, 1, 0).applyQuaternion(S.Head.getWorldQuaternion(_tq1)), off = -Math.atan2(up.x * -_tf.z + up.z * _tf.x, up.y);
+      turnBone(S.Neck, _tf, off * 0.45); turnBone(S.Head, _tf, off * 0.55);
+    }
     turnBone(S.Neck, _tu, (t.yaw || 0) * 0.45); turnBone(S.Head, _tu, (t.yaw || 0) * 0.55);
     turnBone(S.Neck, _tf, (t.roll || 0) * 0.45); turnBone(S.Head, _tf, (t.roll || 0) * 0.55);
     if (t.shrug && S.RightShoulder) turnBone(S.RightShoulder, _tf, -t.shrug);
