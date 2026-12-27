@@ -373,7 +373,7 @@ function blow() {
   const basic = (color, opacity, add) => new THREE.MeshBasicNodeMaterial({ color, transparent: true, opacity, depthWrite: false, ...(add ? { blending: THREE.AdditiveBlending } : {}) });
   V.balls = [0xff5a10, 0xffb020, 0xfff0a0].map((col, i) => { const o = new THREE.Mesh(new THREE.SphereGeometry(1.6 - i * 0.4, 10, 8), basic(col, 0.95, true)); g.add(o); return o; });
   const puff = new THREE.SphereGeometry(1, 7, 6), flame = new THREE.SphereGeometry(0.25, 6, 5);
-  V.smoke = Array.from({ length: 22 }, (_, i) => { const o = new THREE.Mesh(puff, lamp(i % 3 ? 0x151518 : 0x2a2a2e)); g.add(o); return o; });
+  V.smoke = Array.from({ length: 30 }, (_, i) => { const o = new THREE.Mesh(puff, lamp(i % 3 ? 0x151518 : 0x2a2a2e)); g.add(o); return o; });
   V.flames = Array.from({ length: 10 }, (_, i) => { const o = new THREE.Mesh(flame, basic(i % 2 ? 0xff5a10 : 0xff9a20, 0.8, true)); g.add(o); return o; });
   window.__city.scene.add(g);
   window.__city.gameplay?.carFire?.cfx?.burst(c.x, c.y + 0.8, c.z, 6);
@@ -387,10 +387,10 @@ function burning(t) {
   for (const b of V.bits) { const v = b.userData.v, air = (v.y + Math.sqrt(v.y * v.y + 4 * 4.9 * 0.85)) / 9.8, u = Math.min(t, air); b.position.set(v.x * u, Math.max(0.05, 0.9 + v.y * u - 4.9 * u * u), v.z * u); b.rotation.set(u * 4, u * 2, u * 3); }
   V.balls.forEach((o, i) => { o.visible = t < 3.2; o.scale.setScalar(1 + Math.min(t, 0.6) * 8 + i * 0.1); o.position.y = 1.5 + t * 2.2; o.material.opacity = Math.max(0, 0.95 * Math.min(1, (3.2 - t) / 1.8)); });
   V.smoke.forEach((o, i) => {
-    const k = (t * 0.09 + i / V.smoke.length) % 1;
-    o.visible = t > 0.3 + i * 0.1;
-    o.position.set(Math.sin(i * 2.4) * 0.9 + k * 4, 1 + k * 24, Math.cos(i * 1.7) * 0.9);
-    o.scale.setScalar((1.1 + k * 3.8) * (k > 0.85 ? (1 - k) / 0.15 : 1)); // (thinning away at the top)
+    const k = (t * 0.05 + i / V.smoke.length) % 1;
+    o.visible = t > 0.3 + i * 0.06;
+    o.position.set(Math.sin(i * 2.4) * 0.9 + k * 4, 1 + k * 40, Math.cos(i * 1.7) * 0.9);
+    o.scale.setScalar((1.4 + k * 6.5) * (k > 0.85 ? (1 - k) / 0.15 : 1)); // (thinning away at the top)
   });
   V.flames.forEach((o, i) => { const k = (t * 0.9 + i * 0.37) % 1; o.position.set(Math.sin(i * 2.1) * 0.6, 0.8 + k * 0.9, Math.cos(i * 3.7) * 1.4); o.scale.setScalar((1 - k) * (1.6 + 0.5 * Math.sin(t * (7 + i) + i))); });
 }
@@ -569,7 +569,7 @@ function newsInCar(on) {
 }
 const INSIDE = { free: true, from: [0, 1.4, 0], look: [0, 1, 0], fov: 46 };
 const NEAR = { free: true, from: [0, 1, 0], look: [1, 1, 0], fov: 34 };
-const WIDE = { free: true, from: [-5.5, 2.3, 7.6], look: [50, 3, 7], fov: 28 };
+const WIDE = { free: true, from: [-5.5, 2.3, 7.6], look: [50, 3, 7], fov: 36 };
 let nearWas = null;
 const lens = (near) => { const c = window.__city.cameraSystem.camera; if (near) { nearWas ??= c.near; c.near = near; } else if (nearWas !== null) { c.near = nearWas; nearWas = null; } c.updateProjectionMatrix(); };
 const BOOM = {
@@ -607,7 +607,7 @@ const BOOM = {
     { seconds: 4.5, cam: WIDE, people: [{ who: 'You', at: [0.1, 6.0], face: 90 }, { who: 'Tess', at: [-0.3, 5.3], face: 90 }],
       enter: (api) => {
         const c = loc(api, V.car.position);
-        V.wide = { from: [-5.5, 2.3, 7.6], look: [c[0], c[1] + 6, c[2]] }; // (out in the road: the street trees are in the way from the footpath)
+        V.wide = { from: [-5.5, 2.3, 7.6], look: [c[0], c[1] + 11, c[2]] }; // (out in the road: the street trees are in the way from the footpath)
         Object.assign(WIDE, V.wide);
         V.heard = false;
       },
@@ -654,12 +654,12 @@ const AFTER0 = scene(cuts(PAIR, [
   { seconds: 3.4, cam: C_YOU, update: tessTick, set: { Tess: { face: 'You' }, You: { path: [[-0.2, 1.05]], speed: 0.4 } }, lines: [['You', 'I can afford the stool now.']] },
   { seconds: 3.4, cam: C_TESS, update: (t, api) => { tessTick(t, api); api.cast.setExpression(api.key('Tess'), 'warm'); }, lines: [['Tess', '...I knock off at ten.', 0.9]] },
   // back down the road he comes, out of the smoke
-  { seconds: 6.5, cam: { free: true, from: [-3.0, 1.65, 3.7], look: [2.2, 1.3, 2.05], to: [-2.6, 1.6, 3.6], fov: 42 }, set: { You: { at: [-0.55, 1.0], face: 'Snake' }, Tess: { face: 'Snake', reach: (t, api) => by(api, 'Tess', 0.05, 1.3, 0.5) }, Snake: { at: [8.5, 3.4], path: [[2.2, 2.3]], speed: 1.35, face: 'You', reach: (t, api) => by(api, 'Snake', -0.3, t < 4.4 ? 1.3 : 0.9, 0.3, t < 5.2 ? 1 : 0, true) } },
+  { seconds: 6.5, cam: { free: true, from: [-1.3, 1.65, 3.3], look: [2.2, 1.3, 2.15], to: [-1.0, 1.6, 3.25], fov: 44 }, set: { You: { at: [0.75, 0.65], face: 'Snake' }, Tess: { face: 'Snake', reach: (t, api) => by(api, 'Tess', 0.05, 1.3, 0.5) }, Snake: { at: [8.5, 3.4], path: [[2.2, 2.3]], speed: 1.35, face: 'You', reach: (t, api) => by(api, 'Snake', -0.3, t < 4.4 ? 1.3 : 0.9, 0.3, t < 5.2 ? 1 : 0, true) } },
     update: (t, api) => {
       wreck(t, api);
       haze(t, api);
       K.hold('Tess', K.thing('gun', 'pistol'), 'right', 'fist');
-      const d = K.thing('det', 'detonator');
+      const d = K.thing('det', 'detonator'); d.scale.setScalar(1.7);
       if (t < 4.7) K.hold('Snake', d, 'left', 'fist');
       else { api.cast.setHand(api.key('Snake'), 'left', null); const q = api.person('Snake'), k = t - 4.7; d.visible = true; d.position.set(q.x - Math.cos(q.h) * 0.3 + Math.sin(q.h) * 0.3, Math.max(q.y + 0.04, q.y + 0.95 - 4.9 * k * k), q.z + Math.sin(q.h) * 0.3 + Math.cos(q.h) * 0.3); d.rotation.set(Math.min(1.5, k * 4), 0, 0); }
     }, lines: [['Snake', 'So. Who do I work for now?', 4.2]] }
