@@ -286,6 +286,26 @@
       "gain": 1,
       "refDistance": 6,
       "maxDistance": 60
+    },
+    "brayden": {
+      "name": "Brayden",
+      "role": "mission",
+      "voice": {
+        "model": "VoxCPM2, a designed voice"
+      },
+      "gain": 1,
+      "refDistance": 6,
+      "maxDistance": 60
+    },
+    "snake": {
+      "name": "Snake",
+      "role": "mission",
+      "voice": {
+        "model": "VoxCPM2, a designed voice"
+      },
+      "gain": 1,
+      "refDistance": 6,
+      "maxDistance": 60
     }
   },
   "lines": [
@@ -5263,6 +5283,356 @@
       "file": "dialogue/little-g/little_g_212.mp3",
       "duration": 1.8,
       "take": "clone"
+    },
+    {
+      "id": "little_g_n026",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "Bro, there's a fucking ham in the staff fridge. Do we want a ham?",
+      "file": "dialogue/little-g/little_g_n026.mp3",
+      "duration": 4.0,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_n049",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "DRIVE THE FUCKING CAR, BRAYDEN!",
+      "file": "dialogue/little-g/little_g_n049.mp3",
+      "duration": 1.96,
+      "take": "clone"
+    },
+    {
+      "id": "little_g_n099",
+      "character": "little_g",
+      "category": "story",
+      "folder": "dialogue/little-g",
+      "text": "IT'S YOU, BRAYDEN! YOU'RE THE FUCKING DISHWASHER!",
+      "file": "dialogue/little-g/little_g_n099.mp3",
+      "duration": 2.85,
+      "take": "clone"
+    },
+    {
+      "id": "davo_n001",
+      "character": "davo",
+      "category": "story",
+      "folder": "dialogue/davo",
+      "text": "Whatever he says, just nod. And don't touch the bread till he does.",
+      "file": "dialogue/davo/davo_n001.mp3",
+      "duration": 3.45,
+      "take": "designed"
+    },
+    {
+      "id": "vince_n002",
+      "character": "vince",
+      "category": "story",
+      "folder": "dialogue/vince",
+      "text": "So this is the one who doesn't talk.",
+      "file": "dialogue/vince/vince_n002.mp3",
+      "duration": 2.19,
+      "take": "designed"
+    },
+    {
+      "id": "player_n003",
+      "character": "player",
+      "category": "story",
+      "folder": "dialogue/player",
+      "text": "I talk. I just don't rat.",
+      "file": "dialogue/player/player_n003.mp3",
+      "duration": 2.59,
+      "take": "designed"
+    },
+    {
+      "id": "vince_n004",
+      "character": "vince",
+      "category": "story",
+      "folder": "dialogue/vince",
+      "text": "Good. A man in Fitzroy has an envelope of mine. He's had it since Tuesday. It's Thursday.",
+      "file": "dialogue/vince/vince_n004.mp3",
+      "duration": 6.61,
+      "take": "designed"
+    },
+    {
+      "id": "davo_n005",
+      "character": "davo",
+      "category": "story",
+      "folder": "dialogue/davo",
+      "text": "I've done jobs for Vince six years. He's never once asked how my mum is. She's crook, too.",
+      "file": "dialogue/davo/davo_n005.mp3",
+      "duration": 4.86,
+      "take": "designed"
+    },
+    {
+      "id": "davo_n006",
+      "character": "davo",
+      "category": "story",
+      "folder": "dialogue/davo",
+      "text": "He owns half this street. The other half just thinks it doesn't owe him.",
+      "file": "dialogue/davo/davo_n006.mp3",
+      "duration": 3.42,
+      "take": "designed"
+    },
+    {
+      "id": "vince_n007",
+      "character": "vince",
+      "category": "story",
+      "folder": "dialogue/vince",
+      "text": "You brought it all back. Most people count it first.",
+      "file": "dialogue/vince/vince_n007.mp3",
+      "duration": 3.63,
+      "take": "designed"
+    },
+    {
+      "id": "player_n008",
+      "character": "player",
+      "category": "story",
+      "folder": "dialogue/player",
+      "text": "I counted it. I just brought it back.",
+      "file": "dialogue/player/player_n008.mp3",
+      "duration": 2.43,
+      "take": "designed"
+    },
+    {
+      "id": "davo_n009",
+      "character": "davo",
+      "category": "story",
+      "folder": "dialogue/davo",
+      "text": "It's Davo. Some bikies are leaning on Vince's pub on Smith Street. Bring your bad mood.",
+      "file": "dialogue/davo/davo_n009.mp3",
+      "duration": 5.38,
+      "take": "designed"
+    },
+    {
+      "id": "davo_n010",
+      "character": "davo",
+      "category": "story",
+      "folder": "dialogue/davo",
+      "text": "Four of them. They've parked across the disabled spot, the animals.",
+      "file": "dialogue/davo/davo_n010.mp3",
+      "duration": 4.0,
+      "take": "designed"
+    },
+    {
+      "id": "player_n011",
+      "character": "player",
+      "category": "story",
+      "folder": "dialogue/player",
+      "text": "Then they've got to go.",
+      "file": "dialogue/player/player_n011.mp3",
+      "duration": 1.38,
+      "take": "designed"
+    },
+    {
+      "id": "tess_n012",
+      "character": "tess",
+      "category": "story",
+      "folder": "dialogue/tess",
+      "text": "You've bent my bar stool. The bikies I don't mind.",
+      "file": "dialogue/tess/tess_n012.mp3",
+      "duration": 3.6,
+      "take": "designed"
+    },
+    {
+      "id": "player_n013",
+      "character": "player",
+      "category": "story",
+      "folder": "dialogue/player",
+      "text": "Put it on Vince's tab.",
+      "file": "dialogue/player/player_n013.mp3",
+      "duration": 1.7,
+      "take": "designed"
+    },
+    {
+      "id": "tess_n014",
+      "character": "tess",
+      "category": "story",
+      "folder": "dialogue/tess",
+      "text": "He's my uncle. Everything's on Vince's tab. That's the problem with it.",
+      "file": "dialogue/tess/tess_n014.mp3",
+      "duration": 3.45,
+      "take": "designed"
+    },
+    {
+      "id": "player_n015",
+      "character": "player",
+      "category": "story",
+      "folder": "dialogue/player",
+      "text": "What time do you knock off?",
+      "file": "dialogue/player/player_n015.mp3",
+      "duration": 1.67,
+      "take": "designed"
+    },
+    {
+      "id": "tess_n016",
+      "character": "tess",
+      "category": "story",
+      "folder": "dialogue/tess",
+      "text": "When you can afford the stool.",
+      "file": "dialogue/tess/tess_n016.mp3",
+      "duration": 1.49,
+      "take": "designed"
+    },
+    {
+      "id": "davo_n017",
+      "character": "davo",
+      "category": "story",
+      "folder": "dialogue/davo",
+      "text": "Everyone in that pub just asked me your name.",
+      "file": "dialogue/davo/davo_n017.mp3",
+      "duration": 2.25,
+      "take": "designed"
+    },
+    {
+      "id": "player_n018",
+      "character": "player",
+      "category": "story",
+      "folder": "dialogue/player",
+      "text": "What'd you tell them?",
+      "file": "dialogue/player/player_n018.mp3",
+      "duration": 0.97,
+      "take": "designed"
+    },
+    {
+      "id": "davo_n019",
+      "character": "davo",
+      "category": "story",
+      "folder": "dialogue/davo",
+      "text": "Told them. Should I not have? ...I shouldn't have, should I.",
+      "file": "dialogue/davo/davo_n019.mp3",
+      "duration": 4.65,
+      "take": "designed"
+    },
+    {
+      "id": "brayden_n020",
+      "character": "brayden",
+      "category": "story",
+      "folder": "dialogue/brayden",
+      "text": "Hey, you blokes want to know something? Casino on the river. The cage door doesn't lock. I did a week there on dishes.",
+      "file": "dialogue/brayden/brayden_n020.mp3",
+      "duration": 8.46,
+      "take": "designed"
+    },
+    {
+      "id": "brayden_n022",
+      "character": "brayden",
+      "category": "story",
+      "folder": "dialogue/brayden",
+      "text": "Yeah, they let me go.",
+      "file": "dialogue/brayden/brayden_n022.mp3",
+      "duration": 1.57,
+      "take": "designed"
+    },
+    {
+      "id": "player_n023",
+      "character": "player",
+      "category": "story",
+      "folder": "dialogue/player",
+      "text": "Who owns this place?",
+      "file": "dialogue/player/player_n023.mp3",
+      "duration": 1.46,
+      "take": "designed"
+    },
+    {
+      "id": "davo_n024",
+      "character": "davo",
+      "category": "story",
+      "folder": "dialogue/davo",
+      "text": "Some company. It's always some company.",
+      "file": "dialogue/davo/davo_n024.mp3",
+      "duration": 2.06,
+      "take": "designed"
+    },
+    {
+      "id": "brayden_n025",
+      "character": "brayden",
+      "category": "story",
+      "folder": "dialogue/brayden",
+      "text": "I've got a list of what could go wrong. It's just the word \"me\".",
+      "file": "dialogue/brayden/brayden_n025.mp3",
+      "duration": 4.08,
+      "take": "designed"
+    },
+    {
+      "id": "davo_n027",
+      "character": "davo",
+      "category": "story",
+      "folder": "dialogue/davo",
+      "text": "That's the alarm. Is that the alarm? Callum, that's the alarm!",
+      "file": "dialogue/davo/davo_n027.mp3",
+      "duration": 4.83,
+      "take": "designed"
+    },
+    {
+      "id": "davo_n029",
+      "character": "davo",
+      "category": "story",
+      "folder": "dialogue/davo",
+      "text": "Two hundred grand each. I'm going to buy Mum a recliner.",
+      "file": "dialogue/davo/davo_n029.mp3",
+      "duration": 3.6,
+      "take": "designed"
+    },
+    {
+      "id": "player_n030",
+      "character": "player",
+      "category": "story",
+      "folder": "dialogue/player",
+      "text": "Nobody spends it. Nobody says a word.",
+      "file": "dialogue/player/player_n030.mp3",
+      "duration": 3.42,
+      "take": "designed"
+    },
+    {
+      "id": "brayden_n031",
+      "character": "brayden",
+      "category": "story",
+      "folder": "dialogue/brayden",
+      "text": "Yep. Not a word. Who would I even tell?",
+      "file": "dialogue/brayden/brayden_n031.mp3",
+      "duration": 3.19,
+      "take": "designed"
+    },
+    {
+      "id": "marsh_n037",
+      "character": "marsh",
+      "category": "story",
+      "folder": "dialogue/marsh",
+      "text": "Callum Reid! Hands where I can see them. Not the water. I've got new shoes.",
+      "file": "dialogue/marsh/marsh_n037.mp3",
+      "duration": 5.07,
+      "take": "designed"
+    },
+    {
+      "id": "snake_n046",
+      "character": "snake",
+      "category": "story",
+      "folder": "dialogue/snake",
+      "text": "Callum. Vince says hello.",
+      "file": "dialogue/snake/snake_n046.mp3",
+      "duration": 2.19,
+      "take": "designed"
+    },
+    {
+      "id": "brayden_n098",
+      "character": "brayden",
+      "category": "story",
+      "folder": "dialogue/brayden",
+      "text": "Has this place got a dishwasher?",
+      "file": "dialogue/brayden/brayden_n098.mp3",
+      "duration": 1.96,
+      "take": "designed"
+    },
+    {
+      "id": "vince_n107",
+      "character": "vince",
+      "category": "story",
+      "folder": "dialogue/vince",
+      "text": "Newspaper?",
+      "file": "dialogue/vince/vince_n107.mp3",
+      "duration": 0.97,
+      "take": "designed"
     }
   ]
 }
