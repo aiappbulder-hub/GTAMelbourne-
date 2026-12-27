@@ -432,7 +432,7 @@ class CityAudioSystem {
       smooth(this.reflections.gain, 0.02 + enclosure * 0.22, now, 0.4);
       smooth(this.reflectionFilter.frequency, 2400 + enclosure * 3400, now, 0.4);
     }
-    smooth(this.master.gain, 0.65, now, 0.12);
+    smooth(this.master.gain, 0.65 * (this.duck ?? 1), now, 0.12); // (duck: the story's links, js/story/bridges.js)
     const snap = this.sources.collect(this.listener, elapsed);
     // the sound options (js/settings.js): your own engine, the city drone, sirens, footsteps, horns
     const sEngine = settings.get('engine'), sAmb = settings.get('ambience'), sSiren = settings.get('sirens') && settings.get('police');
