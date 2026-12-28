@@ -334,3 +334,30 @@ def boots(g, N, rng):
     nm = mix_normals(nm, normal_map(h, 1.0 / max(px, 1e-4)))
     bleed = distance_transform_edt(~hit, return_distances=False, return_indices=True)
     return np.clip(a[bleed[0], bleed[1]], 0, 1), nm[bleed[0], bleed[1]]
+
+
+def tuck_skin(g, under=.004):
+    """The chest skin that lies under the shirt's neckline, held a few millimetres below the cloth, so none of it shows
+    through as pale specks"""
+    sk, o = g.parts['Skin']['at'], g.parts['Outfit']
+    P, N = sk['POSITION'], sk['NORMAL']
+    Q = o['at']['POSITION'][o['idx']]
+    Q = Q[(Q[..., 1].max(1) > 1.30) & (np.abs(Q[..., 0]).min(1) < .17)]
+    a, e1, e2 = Q[:, 0], Q[:, 1] - Q[:, 0], Q[:, 2] - Q[:, 0]
+    moved = 0
+    for i in np.nonzero((P[:, 1] < 1.50) & (P[:, 1] > 1.30) & (np.abs(P[:, 0]) < .17))[0]:
+        d = N[i] / np.linalg.norm(N[i])
+        h = np.cross(d, e2)
+        det = (e1 * h).sum(1)
+        ok = np.abs(det) > 1e-12
+        f = 1 / np.where(ok, det, 1)
+        s = P[i] - a
+        u = f * (s * h).sum(1)
+        q = np.cross(s, e1)
+        v = f * (q @ d)
+        t = f * (e2 * q).sum(1)
+        hit = ok & (u > -.03) & (v > -.03) & (u + v < 1.03) & (t > -.012) & (t < under)  # cloth too close above, or below
+        if hit.any():
+            P[i] += d * (t[hit].min() - under)
+            moved += 1
+    return moved

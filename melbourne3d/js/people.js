@@ -1562,6 +1562,7 @@ export function createCast({ scene, controllerManager, night = null }) {
     bike.castModel = true;
   }
   function posePlayer(dt) {
+    if (playerActor?.phone) playerActor.phone.visible = false; // (posePhone shows it again; a sequence, a seat or a car mid-call mustn't leave it hanging in the air)
     const p = controllerManager?.entities?.person;
     if (!p) return;
     if (playerActor?.phone) playerActor.phone.visible = false;

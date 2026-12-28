@@ -59,6 +59,7 @@ def build(src, mid, low):
     img[tex(o['pbrMetallicRoughness']['baseColorTexture'])] = (image(col), 80 if low else 86)
     img[tex(o['normalTexture'])] = (image(nor), 78 if low else 84)
     o['pbrMetallicRoughness']['roughnessFactor'] = .9
+    print('skin tucked under the shirt:', clothes.tuck_skin(g))
 
     sh = g.material('Shoes')
     col, nor = clothes.boots(g, 512 if low else 1024, rng)
