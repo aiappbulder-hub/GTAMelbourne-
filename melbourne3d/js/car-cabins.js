@@ -91,6 +91,7 @@ export function cabinGeometry(kind) {
 }
 function buildCabin(S, seat, trim, glazed) {
   const dark = 0x1b1d21, mid = 0x2b2e33, sx = -seat.x, parts = [], panes = [];
+  const shade = (k) => tmp.setHex(trim).multiplyScalar(k).getHex(), inlay = S.fitted ? shade(0.72) : mid, card = S.fitted ? shade(0.5) : mid; // (seat fronts, door cards)
   const lerp = (a, b, t) => a + (b - a) * t;
   const box = (w, h, d, x, y, z, hex, rx = 0) => parts.push(dress(new THREE.BoxGeometry(w, h, d).rotateX(rx).translate(x, y, z), hex, 0));
   const belt = S.at(seat.z), wide = belt.beltX - 0.05, f = S.floor, dashZ = Math.min(S.cowl - 0.12, seat.z + 0.74);
@@ -99,7 +100,7 @@ function buildCabin(S, seat, trim, glazed) {
   parts.push(sheet([[[-wide, f, S.cowl], [wide, f, S.cowl]], [[-wide, f, S.back], [wide, f, S.back]]], dark));
   const zs = [S.cowl - 0.04, seat.z + 0.2, seat.z - 0.5, S.back].filter((z, i, a) => z >= S.back && a.indexOf(z) === i);
   for (const s of [-1, 1]) {
-    parts.push(sheet(zs.map((z) => { const c = S.at(z); return [[s * (c.beltX - 0.05), f, z], [s * (c.beltX - 0.07), c.beltY - 0.2, z], [s * (c.beltX - 0.03), c.beltY - 0.012, z]]; }), mid));
+    parts.push(sheet(zs.map((z) => { const c = S.at(z); return [[s * (c.beltX - 0.05), f, z], [s * (c.beltX - 0.07), c.beltY - 0.2, z], [s * (c.beltX - 0.03), c.beltY - 0.012, z]]; }), card));
     box(0.06, 0.05, 0.5, s * (wide - 0.06), belt.beltY - 0.24, seat.z + 0.15, trim); // arm rest
   }
   const cowl = S.at(S.cowl - 0.05), dashY = Math.min(cowl.beltY, S.at(dashZ).beltY) - 0.03;
@@ -115,7 +116,7 @@ function buildCabin(S, seat, trim, glazed) {
   const chair = (x, z, w, y) => {
     box(w, 0.14, 0.48, x, y, z + 0.12, trim, -0.08);
     box(w, 0.56, 0.12, x, y + 0.32, z - 0.17, trim, -0.16);
-    box(w * 0.62, 0.5, 0.02, x, y + 0.33, z - 0.105, mid, -0.16);
+    box(w * 0.62, 0.5, 0.02, x, y + 0.33, z - 0.105, inlay, -0.16);
   };
   const cushion = seat.y - 0.74;
   for (const s of [-1, 1]) { chair(s * sx, seat.z, 0.48, cushion); box(0.25, 0.17, 0.08, s * sx, seat.y - 0.02, seat.z - 0.235, trim, -0.1); }

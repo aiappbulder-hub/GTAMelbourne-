@@ -3,7 +3,7 @@
 // it costs next to nothing on a phone. A little of their own colour is emitted, or a dim cabin swallows them on Low.
 // Parked empty cars get none.
 import * as THREE from 'three/webgpu';
-import { attribute } from 'three/tsl';
+import { attribute, float, mix } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { fitCabin, makeFigure, seatIn, shapeFromGlass } from './car-cabins.js';
 
@@ -67,7 +67,7 @@ export function makeOccupants(n = 2) {
 
 /** The Blender cars (models/custom/*.json) are bare shells: seen through their glass they were hollow. A cabin fitted to the glass
  *  (js/car-cabins.js) goes in, and their glass becomes a light tint. Returns the seat (the driver's head), or null for a car with no glass */
-export function furnish(body, { glassName = /^glass$/i, cabin = true, opacity = 0.34, tint = 0x1a2632, floor = 0.34 } = {}) {
+export function furnish(body, { glassName = /^glass$/i, cabin = true, opacity = 0.4, tint = 0x1a2632, floor = 0.34, trim = 0x77706a } = {}) {
   body.updateMatrixWorld(true);
   const inv = body.matrixWorld.clone().invert(), list = [], m = new THREE.Matrix4();
   let glass = null;
@@ -80,7 +80,19 @@ export function furnish(body, { glassName = /^glass$/i, cabin = true, opacity = 
   const shape = shapeFromGlass(list, { floor });
   if (!shape) return null;
   if (!cabin) return seatIn(shape);
-  const { mesh, seat } = fitCabin(shape);
+  const { mesh, seat } = fitCabin(shape, trim);
+  // privacy glass from behind the front seats, and a shell with an inside to it: one skin of panels let the street show through
+  const split = seat.z - 0.32;
+  let k = 0;
+  body.traverse((o) => {
+    if (!o.isMesh) return;
+    if (o.material?.name === 'Interior') { o.visible = false; return; } // (the model's own black blocks, in the way of the seats)
+    if (o.material === glass) {
+      const g = o.geometry, a = list[k++].attributes.position;
+      if (!g.attributes.privacy) { const v = new Float32Array(a.count); for (let i = 0; i < a.count; i++) v[i] = a.getZ(i) < split ? 1 : 0; g.setAttribute('privacy', new THREE.BufferAttribute(v, 1)); }
+    } else if (/^body$/i.test(o.material?.name || '') && o.material.side !== THREE.DoubleSide) { o.material = o.material.clone(); o.material.side = THREE.DoubleSide; }
+  });
+  glass.opacityNode = mix(float(opacity), float(0.8), attribute('privacy', 'float'));
   body.add(mesh);
   return seat;
 }

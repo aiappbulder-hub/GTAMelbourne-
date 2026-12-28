@@ -7,7 +7,7 @@
 // click or touch of the player's (outside the menus) stops it where it is. Off, it costs one early return a frame.
 import { createGps } from './gps.js';
 import { blockAt } from './city-config.js';
-import { PENTRIDGE_SPOTS, PENTRIDGE_CENTRE, onPentridge } from './pentridge.js';
+import { PENTRIDGE_SPOTS, PENTRIDGE_CENTRE } from './pentridge.js';
 
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -155,14 +155,6 @@ export function createAutoplay({ cm, missions, gameplay, autoDrive, phone, mapSy
   // to a place by road: the auto drive as far as it goes, and the last bit by hand
   function drive(to, r, fast) {
     const p = car().position, d = dist(p, to);
-    // out of the prison by its gravel drive (south from the east gate, then west): the GPS doesn't have it
-    if (onPentridge(p.x, p.z) && !onPentridge(to.x, to.z)) {
-      const x = p.x - PENTRIDGE_CENTRE.x, z = p.z - PENTRIDGE_CENTRE.z;
-      const n = z < 34 ? { x: 44.5, z: 40.5 } : { x: x - 14, z: 40.5 };
-      driveOff();
-      steerCar({ x: PENTRIDGE_CENTRE.x + n.x, z: PENTRIDGE_CENTRE.z + n.z }, 9);
-      return;
-    }
     // the roads didn't get it there (a marker off every street: the auto drive only goes round): the rest of the way by
     // the clear ground, as it walks
     directT -= 0.05;
@@ -415,12 +407,14 @@ export function createAutoplay({ cm, missions, gameplay, autoDrive, phone, mapSy
     const d = dist(me(), goal);
     if (d < bestD - 2.5 || d < 3 || Math.abs(d - bestD) > 120) { bestD = d; idle = 0; return; }
     idle += dt;
-    if (idle < (inCar() ? 25 : 14)) return;
+    const lose = state === 'losing them'; // (any road will do, and there is no time to sit)
+    if (idle < (lose ? 8 : inCar() ? 25 : 14)) return;
     idle = 0; bestD = Infinity; tries++;
     if (tries <= 3) {
       note('unstick', `try ${tries}: ${state}, ${at()}, ${d.toFixed(0)} m to go`);
       unstick = inCar() ? 1.8 + tries * 0.5 : 1 + tries * 0.4; unstickDir = tries % 2 ? 1 : -1;
-      driveOff(); route = null; direct = inCar(); directT = 15;
+      driveOff(); route = null; direct = inCar() && !lose; directT = 15;
+      if (lose) { awayGoal = null; if (tries === 3) tries = 1; }
       return;
     }
     tries = 0;
