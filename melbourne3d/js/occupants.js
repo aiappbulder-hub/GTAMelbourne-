@@ -65,6 +65,22 @@ export function makeOccupants(n = 2) {
   return mesh;
 }
 
+/** The models have a steering wheel of their own in their trim, at the height of the driver's face: the trim without it (the fitted
+ *  cabin's wheel is where the hands are) */
+function withoutWheel(g, seat) {
+  const p = g.attributes.position, ix = g.index;
+  if (g.userData.noWheel || !ix) return g.userData.noWheel || g;
+  const on = (i) => Math.abs(p.getX(i) - seat.x) < 0.2 && p.getY(i) > seat.y - 0.35 && p.getY(i) < seat.y + 0.26 && p.getZ(i) > seat.z + 0.1 && p.getZ(i) < seat.z + 0.75;
+  const keep = [];
+  for (let i = 0; i < ix.count; i += 3) { const t = [ix.getX(i), ix.getX(i + 1), ix.getX(i + 2)]; if (!t.every(on)) keep.push(...t); }
+  const n = new THREE.BufferGeometry();
+  for (const k in g.attributes) n.setAttribute(k, g.attributes[k]);
+  n.setIndex(keep);
+  if (location.search.includes('carlook')) console.log('wheel triangles out:', (ix.count - keep.length) / 3, 'seat', JSON.stringify(seat));
+  g.userData.noWheel = n; n.userData.noWheel = n;
+  return n;
+}
+
 /** The Blender cars (models/custom/*.json) are bare shells: seen through their glass they were hollow. A cabin fitted to the glass
  *  (js/car-cabins.js) goes in, and their glass becomes a light tint. Returns the seat (the driver's head), or null for a car with no glass */
 export function furnish(body, { glassName = /^glass$/i, cabin = true, opacity = 0.4, tint = 0x1a2632, floor = 0.34, trim = 0x77706a } = {}) {
@@ -90,7 +106,8 @@ export function furnish(body, { glassName = /^glass$/i, cabin = true, opacity = 
     if (o.material === glass) {
       const g = o.geometry, a = list[k++].attributes.position;
       if (!g.attributes.privacy) { const v = new Float32Array(a.count); for (let i = 0; i < a.count; i++) v[i] = a.getZ(i) < split ? 1 : 0; g.setAttribute('privacy', new THREE.BufferAttribute(v, 1)); }
-    } else if (/^body$/i.test(o.material?.name || '') && o.material.side !== THREE.DoubleSide) { o.material = o.material.clone(); o.material.side = THREE.DoubleSide; }
+    } else if (o.material?.name === 'Trim') o.geometry = withoutWheel(o.geometry, seat);
+    else if (/^body$/i.test(o.material?.name || '') && o.material.side !== THREE.DoubleSide) { o.material = o.material.clone(); o.material.side = THREE.DoubleSide; }
   });
   glass.opacityNode = mix(float(opacity), float(0.8), attribute('privacy', 'float'));
   body.add(mesh);
