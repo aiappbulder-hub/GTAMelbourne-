@@ -14,9 +14,9 @@ def hairline(x, z):
     """The height of the hairline at each spot round the head: by bearing across the forehead and round the nape, and by how
     far forward along the sides (temple, sideburn, over the ear, down behind it)"""
     th = np.degrees(np.arctan2(np.abs(x), z - C[2]))
-    round_ = np.interp(th, [0, 18, 34, 46, 60, 110, 130, 150, 180], [1.6975, 1.7000, 1.7085, 1.7010, 1.6850, 1.6200, 1.5930, 1.5820, 1.5760])
-    side = np.interp(z, [-.040, -.012, .006, .018, .030, .050, .060, .067, .080, .086, .100],
-                     [1.586, 1.596, 1.616, 1.634, 1.6380, 1.6380, 1.6310, 1.6070, 1.6070, 1.670, 1.699])
+    round_ = np.interp(th, [0, 18, 34, 46, 60, 110, 130, 150, 180], [1.6845, 1.6870, 1.6955, 1.6920, 1.6790, 1.6200, 1.5930, 1.5820, 1.5760])
+    side = np.interp(z, [-.040, -.012, .006, .018, .030, .050, .060, .067, .076, .083, .090, .098, .110],
+                     [1.586, 1.596, 1.616, 1.634, 1.638, 1.638, 1.630, 1.612, 1.614, 1.634, 1.660, 1.678, 1.690])
     k = smooth(.048, .062, np.abs(x)) * smooth(-.040, -.020, z) * (1 - smooth(.095, .105, z))
     return round_ * (1 - k) + side * k
 
@@ -28,12 +28,19 @@ def above_hair(P):
     return np.where(ear, -.02, d)
 
 
+def sown(P, depth=.011):
+    """How far inside the hairline each spot starts to grow (metres, 0..depth): in streaks, so the edge thins out into
+    separate short hairs instead of ending on a line"""
+    n = vnoise(P * np.array([1, .3, 1]), .0011, 40) * .7 + vnoise(P, .0022, 41) * .5
+    return depth * smooth(-.42, .42, n)
+
+
 def ragged(P):
     """The hairline as it grows: uneven at two sizes"""
     return above_hair(P) + vnoise(P, .0065, 15) * .0022 + vnoise(P, .0021, 16) * .0016
 
 
-def skin(g, N, rng):
+def skin(g, N, rng, low=False):
     part = g.parts['Skin']
     old = repack(part)
     at, T = part['at'], part['idx']
@@ -125,7 +132,8 @@ def skin(g, N, rng):
     tache = smooth(.034, .022, ax) * smooth(1.5845, 1.5750, y + jit * .3) * smooth(1.562, 1.567, y) * smooth(.12, .13, z) * (1 - .5 * smooth(.004, .0015, ax))
     sole = smooth(.014, .006, ax) * smooth(1.548, 1.543, y) * smooth(1.534, 1.540, y) * smooth(.12, .13, z)
     mask = np.clip(np.maximum(np.maximum(beard, tache), sole) - lips * 2, 0, 1) * hit * head
-    a = a * (1 - (mask * .40)[..., None]) + np.array([.34, .30, .29]) * (mask * .40)[..., None]
+    shadow, weight = (np.array([.44, .31, .24]), .20) if low else (np.array([.34, .30, .29]), .40)
+    a = a * (1 - (mask * weight)[..., None]) + shadow * (mask * weight)[..., None]
     fv = T[(P[T, 1].max(1) > 1.47) & (P[T, 1].min(1) < 1.63) & (P[T, 2].max(1) > .01)]
     roots, tris, B = surface(P, fv, 150000, rng)
     keep = thin(roots, .0008, rng)
@@ -145,7 +153,7 @@ def skin(g, N, rng):
     down /= np.linalg.norm(down, axis=1, keepdims=True)
     length = rng.uniform(.0004, .0016, len(roots))
     grey = rng.random(len(roots)) < .06
-    for colour, sel, k in ((np.array([.14, .10, .08]), ~grey, .50), (np.array([.50, .46, .43]), grey, .45)):
+    for colour, sel, k in ((np.array([.27, .17, .11]) if low else np.array([.14, .10, .08]), ~grey, .34 if low else .50), (np.array([.50, .46, .43]), grey, .20 if low else .45)):
         pts = np.concatenate([roots[sel] + down[sel] * (length[sel] * t)[:, None] for t in (0, .25, .5, .75, 1)])
         d = dist_to(p, pts, .0012)
         ink = smooth(.00036, .00006, d) * k * (.6 + .4 * smooth(0, .4, mask))
@@ -167,14 +175,14 @@ def skin(g, N, rng):
 
     # ---- under the hair: dark roots, thinning out into short hairs below the hairline
     d = ragged(p)
-    root = smooth(-.006, .006, d) * head * (y > 1.56)
+    root = smooth(-.004, .013, d) * head * (y > 1.56)
     a = a * (1 - (root * .82)[..., None]) + BROWN * .8 * (root * .82)[..., None]
     # short hairs fading out below it, lying the way they grow (longest and thickest at the sideburns and nape)
     strands = smooth(.05, .55, vnoise(p * np.array([1, .28, 1]), .0010, 17))
     burn = np.exp(-((z - .0735) / .010) ** 2) * smooth(1.592, 1.618, y) * smooth(1.66, 1.64, y) * smooth(.05, .065, ax)
-    fine = np.maximum(strands * smooth(-.016, .001, d) * (z < .10) * (y > 1.565), burn * (.35 + .65 * strands)) * (1 - root) * head * (above_hair(p) > -.019)
+    fine = np.maximum(strands * smooth(-.014, .004, d) * (z < .10) * (y > 1.565), burn * (.35 + .65 * strands)) * (1 - root) * head * (above_hair(p) > -.019)
     a = a * (1 - (fine * .60)[..., None]) + BROWN * .75 * (fine * .60)[..., None]
-    frontfine = strands * smooth(-.005, .001, d) * (z >= .10) * (1 - root) * head
+    frontfine = strands * smooth(-.008, .004, d) * (z >= .10) * (1 - root) * head
     a = a * (1 - (frontfine * .35)[..., None]) + BROWN * (frontfine * .35)[..., None]
 
     nail = hands(g, p, n, a, h, hand)
@@ -294,12 +302,14 @@ def hair_texture(P, U, T, rng, W=1024, H=1024):
     q = A[:top, :, :3]
     cover = ragged(q)
     base = np.zeros((top, W, 4), np.float32)
-    base[..., :3] = BROWN * (.80 + .16 * vnoise(q, .006, 21) + .10 * vnoise(q, .002, 22))[..., None]
-    base[..., 3] = smooth(-.0035, .0085, cover + vnoise(q, .0011, 25) * .0035)
+    sides = 1 - smooth(1.668, 1.722, q[..., 1] + vnoise(q, .012, 42) * .012)
+    comb = vnoise(q * np.array([1, .2, .7]), .0015, 43) * .34 + vnoise(q * np.array([1, .3, .8]), .0034, 44) * .18
+    base[..., :3] = BROWN * ((.85 + .42 * sides) * (1 + comb) + .10 * vnoise(q, .006, 21))[..., None]
+    base[..., 3] = smooth(-.0015, .0015, cover - sown(q))
     img.paste(Image.fromarray((np.clip(base, 0, 1) * 255).astype(np.uint8), 'RGBA').resize((W * SS, top * SS), Image.BICUBIC), (0, 0))
     d = ImageDraw.Draw(img)
     ys, xs = np.nonzero(hit[:top] & (cover > -.002))
-    for k in rng.choice(len(ys), 13000):
+    for k in rng.choice(len(ys), 17000):
         i, j = ys[k], xs[k]
         a0 = np.array([j, i], float) + rng.uniform(-.5, .5, 2)
         longish = smooth(1.690, 1.722, A[i, j, 1])
@@ -319,8 +329,8 @@ def hair_texture(P, U, T, rng, W=1024, H=1024):
             pts.append(pts[-1] + v * rng.uniform(6, 10))
             cj, ci = np.clip(np.round(pts[-1]).astype(int), 0, [W - 1, top - 1])
         sheen = np.exp(-((A[i, j, 1] - 1.728 + .012 * vnoise(A[i, j, :3][None], .02, 23)[0]) / .013) ** 2)
-        shade = rng.choice([.62, .85, 1.05, 1.3, 1.65], p=[.18, .28, .28, .18, .08]) * (1 + .35 * sheen)
-        alpha = int(255 * smooth(-.002, .005, cover[i, j]))
+        shade = rng.choice([.62, .85, 1.05, 1.3, 1.75], p=[.16, .26, .28, .2, .10]) * (1 + .35 * sheen) * (1 + .22 * (1 - smooth(1.668, 1.722, A[i, j, 1])))
+        alpha = int(255 * smooth(.002, .009, cover[i, j]))
         d.line([tuple(v_ * SS) for v_ in pts], fill=tuple((np.clip(BROWN * shade, 0, 1) * 255).astype(int)) + (alpha,), width=2)
     # the locks: roots at the bottom (full width), drawing together toward soft tips at the top
     cw = W // 8
@@ -386,7 +396,7 @@ def hair(g, N, rng, cards=900):
     roots, tris, B = surface(cap, F, 60000, rng)
     nr = (bn[F[tris]] * B[..., None]).sum(1)
     base = (bp[F[tris]] * B[..., None]).sum(1)
-    ok = (above_hair(base) > .006) & (base[:, 1] > 1.692) & (base[:, 2] > -.030)  # the long hair on top
+    ok = (above_hair(base) > .009) & (rng.random(len(base)) < smooth(1.645, 1.718, base[:, 1]) ** 1.3)  # long on top, thinning down the sides
     roots, nr, base = roots[ok], nr[ok], base[ok]
     lo, hi = .002, .03
     for _ in range(14):  # spread them as far apart as `cards` of them allows
@@ -401,8 +411,10 @@ def hair(g, N, rng, cards=900):
     top = smooth(1.695, 1.722, base[:, 1])
     front = smooth(.080, .120, base[:, 2])
     L = (.020 + .014 * top + .008 * front) * rng.uniform(.85, 1.15, len(roots))
+    short = smooth(1.665, 1.720, base[:, 1])
+    L *= (.38 + .62 * short) * (.55 + .45 * smooth(.009, .022, above_hair(base)))
     wid = (.010 + .003 * (cards < 500)) * rng.uniform(.85, 1.2, len(roots))
-    lift = (.0012 + .0030 * top + .0075 * front) * rng.uniform(.7, 1.3, len(roots))
+    lift = (.0012 + .0030 * top + .0075 * front) * rng.uniform(.7, 1.3, len(roots)) * (.25 + .75 * short) * (.45 + .55 * smooth(.009, .022, above_hair(base)))
     side = np.cross(f, nr)
     cols = rng.integers(0, 8, len(roots))
     rows_q = (0, .33, .67, 1)

@@ -33,7 +33,7 @@ def build(src, mid, low):
     del g.parts['Skin details']  # the flat stubble shell, hidden by js/people.js: it is painted into the skin
     decimate(g.parts['Teeth'], 1500)
 
-    col, nor, ro = head.skin(g, 2048, rng)
+    col, nor, ro = head.skin(g, 2048, rng, low)
     s = g.material('Skin')
     tex = lambda t: g.j['textures'][t['index']].get('source')
     n = 1024 if low else 2048
