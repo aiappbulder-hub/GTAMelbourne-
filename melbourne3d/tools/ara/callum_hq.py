@@ -42,8 +42,8 @@ def build(src, mid, low):
     img[tex(s['normalTexture'])] = (sized(image(nor), n), 80 if low else 86)
 
     h = g.material('Hair')
-    img[tex(h['pbrMetallicRoughness']['baseColorTexture'])] = (head.hair(g, 512 if low else 1024, rng, cards=700 if low else 1150), 88)
-    h['pbrMetallicRoughness']['roughnessFactor'] = .8
+    img[tex(h['pbrMetallicRoughness']['baseColorTexture'])] = (head.hair(g, 512 if low else 1024, rng, cards=260 if low else 700), 88)
+    h['pbrMetallicRoughness']['roughnessFactor'] = .85
     h['alphaCutoff'] = .35
 
     e = g.material('Eyes')

@@ -11,17 +11,26 @@ C = np.array([0., 1.645, .045])  # the middle of the skull
 
 
 def hairline(x, z):
-    """The height of the hairline at each bearing round the head (0: straight ahead)"""
+    """The height of the hairline at each spot round the head: by bearing across the forehead and round the nape, and by how
+    far forward along the sides (temple, sideburn, over the ear, down behind it)"""
     th = np.degrees(np.arctan2(np.abs(x), z - C[2]))
-    return np.interp(th, [0, 18, 34, 45, 56, 66, 70, 78, 84, 100, 110, 122, 135, 150, 180],
-                     [1.6975, 1.7000, 1.7090, 1.7020, 1.6820, 1.6480, 1.6210, 1.6260, 1.6470, 1.6480, 1.6200, 1.5990, 1.5920, 1.5860, 1.5800])
+    round_ = np.interp(th, [0, 18, 34, 46, 60, 110, 130, 150, 180], [1.6975, 1.7000, 1.7085, 1.7010, 1.6850, 1.6200, 1.5930, 1.5820, 1.5760])
+    side = np.interp(z, [-.040, -.012, .006, .018, .030, .050, .060, .067, .080, .086, .100],
+                     [1.586, 1.596, 1.616, 1.634, 1.6380, 1.6380, 1.6310, 1.6070, 1.6070, 1.670, 1.699])
+    k = smooth(.048, .062, np.abs(x)) * smooth(-.040, -.020, z) * (1 - smooth(.095, .105, z))
+    return round_ * (1 - k) + side * k
 
 
 def above_hair(P):
     """Metres above the hairline (negative below it); the ears are never hair"""
     d = P[..., 1] - hairline(P[..., 0], P[..., 2])
-    ear = (np.abs(P[..., 0]) > .0705) & (P[..., 1] < 1.657) & (P[..., 2] > .012) & (P[..., 2] < .066)
+    ear = (np.abs(P[..., 0]) > .0745) & (P[..., 1] < 1.645) & (P[..., 2] > .010) & (P[..., 2] < .064)
     return np.where(ear, -.02, d)
+
+
+def ragged(P):
+    """The hairline as it grows: uneven at two sizes"""
+    return above_hair(P) + vnoise(P, .0065, 15) * .0022 + vnoise(P, .0021, 16) * .0016
 
 
 def skin(g, N, rng):
@@ -157,11 +166,16 @@ def skin(g, N, rng):
         h -= k * .00025
 
     # ---- under the hair: dark roots, thinning out into short hairs below the hairline
-    d = above_hair(p) + vnoise(p, .004, 15) * .0022 + vnoise(p, .0012, 16) * .0012
-    root = smooth(-.009, .004, d) * head * (y > 1.56)
-    a = a * (1 - (root * .80)[..., None]) + HAIR * .9 * (root * .80)[..., None]
-    fine = smooth(.2, .7, vnoise(p, .0008, 17)) * smooth(-.012, .001, d) * (1 - root) * head * (y > 1.575) * (z < .11)
-    a = a * (1 - (fine * .55)[..., None]) + HAIR * (fine * .55)[..., None]
+    d = ragged(p)
+    root = smooth(-.006, .006, d) * head * (y > 1.56)
+    a = a * (1 - (root * .82)[..., None]) + BROWN * .8 * (root * .82)[..., None]
+    # short hairs fading out below it, lying the way they grow (longest and thickest at the sideburns and nape)
+    strands = smooth(.05, .55, vnoise(p * np.array([1, .28, 1]), .0010, 17))
+    burn = np.exp(-((z - .0735) / .010) ** 2) * smooth(1.592, 1.618, y) * smooth(1.66, 1.64, y) * smooth(.05, .065, ax)
+    fine = np.maximum(strands * smooth(-.016, .001, d) * (z < .10) * (y > 1.565), burn * (.35 + .65 * strands)) * (1 - root) * head * (above_hair(p) > -.019)
+    a = a * (1 - (fine * .60)[..., None]) + BROWN * .75 * (fine * .60)[..., None]
+    frontfine = strands * smooth(-.005, .001, d) * (z >= .10) * (1 - root) * head
+    a = a * (1 - (frontfine * .35)[..., None]) + BROWN * (frontfine * .35)[..., None]
 
     nail = hands(g, p, n, a, h, hand)
 
@@ -267,81 +281,98 @@ def occlusion(P, Nr, T, rng):
 
 
 # ---------------------------------------------------------------- hair
+BROWN = np.array([.150, .100, .066])  # dark brown; the highlights go up from here
+
+
 def hair_texture(P, U, T, rng, W=1024, H=1024):
-    """Above: the under-layer, short strands painted over the skull (seen from the crown). Below: eight strand clumps for the cards"""
+    """Above: the solid under-layer, strands combed over the skull (seen from the crown). Below: eight locks for the cards.
+    Every texel, clear ones too, is hair coloured, so no pale fringe can bleed in at the edges or in the smaller mip levels"""
     SS = 2
-    img = Image.new('RGBA', (W * SS, H * SS), tuple((HAIR * 255 * .85).astype(int)) + (0,))
+    img = Image.new('RGBA', (W * SS, H * SS), tuple((BROWN * 255).astype(int)) + (0,))
     top = 768
-    # the under-layer: thousands of little strands along the way the hair lies
     A, _, hit = raster(U, T, [P], W)
-    d = ImageDraw.Draw(img)
-    cover = above_hair(A[:top, :, :3]) + vnoise(A[:top, :, :3], .0035, 20) * .0022
+    q = A[:top, :, :3]
+    cover = ragged(q)
     base = np.zeros((top, W, 4), np.float32)
-    base[..., :3] = HAIR * (.72 + .22 * vnoise(A[:top, :, :3], .003, 21))[..., None]
-    base[..., 3] = smooth(-.001, .0085, cover)
+    base[..., :3] = BROWN * (.80 + .16 * vnoise(q, .006, 21) + .10 * vnoise(q, .002, 22))[..., None]
+    base[..., 3] = smooth(-.0035, .0085, cover + vnoise(q, .0011, 25) * .0035)
     img.paste(Image.fromarray((np.clip(base, 0, 1) * 255).astype(np.uint8), 'RGBA').resize((W * SS, top * SS), Image.BICUBIC), (0, 0))
-    ys, xs = np.nonzero(hit[:top] & (cover > -.0035))
-    for k in rng.choice(len(ys), 16000):
+    d = ImageDraw.Draw(img)
+    ys, xs = np.nonzero(hit[:top] & (cover > -.002))
+    for k in rng.choice(len(ys), 13000):
         i, j = ys[k], xs[k]
-        p = A[i, j, :3]
-        f = flow(p[None])[0]
-        # the way the flow runs on the sheet: step along it in 3D and see which neighbouring texel got closer
-        r = 5
-        nb = A[max(i - r, 0):i + r + 1, max(j - r, 0):j + r + 1, :3] - p
-        ii, jj = np.mgrid[max(i - r, 0):min(i + r + 1, W), max(j - r, 0):min(j + r + 1, W)]
-        dist = np.linalg.norm(nb, axis=-1)
-        score = (nb @ f) / np.maximum(dist, 1e-6) - (dist > .012) * 9
-        m = np.unravel_index(np.argmax(score), score.shape)
-        v = np.array([jj[m] - j, ii[m] - i], float)
-        v /= max(np.linalg.norm(v), 1e-6)
-        L = rng.uniform(5, 16)
         a0 = np.array([j, i], float) + rng.uniform(-.5, .5, 2)
-        a1 = a0 + v * L + rng.normal(0, 1.2, 2)
-        shade = rng.choice([.55, .8, 1.0, 1.35, 1.9], p=[.2, .3, .25, .18, .07])
-        alpha = int(255 * smooth(-.0035, .003, cover[i, j]))
-        d.line([tuple(a0 * SS), tuple(a1 * SS)], fill=tuple((np.clip(HAIR * shade, 0, 1) * 255).astype(int)) + (alpha,), width=2)
-    # the clumps: roots at the bottom, tips at the top
+        longish = smooth(1.690, 1.722, A[i, j, 1])
+        pts = [a0]
+        ci, cj = i, j
+        for _ in range(1 + int(round(3 * longish))):  # follow the comb in short steps
+            p = A[ci, cj, :3]
+            f = flow(p[None])[0]
+            r = 6
+            y0_, x0_ = max(ci - r, 0), max(cj - r, 0)
+            nb = A[y0_:ci + r + 1, x0_:cj + r + 1, :3] - p
+            dist = np.linalg.norm(nb, axis=-1)
+            score = (nb @ f) / np.maximum(dist, 1e-6) - (dist > .014) * 9
+            m = np.unravel_index(np.argmax(score), score.shape)
+            v = np.array([x0_ + m[1] - cj, y0_ + m[0] - ci], float)
+            v /= max(np.linalg.norm(v), 1e-6)
+            pts.append(pts[-1] + v * rng.uniform(6, 10))
+            cj, ci = np.clip(np.round(pts[-1]).astype(int), 0, [W - 1, top - 1])
+        sheen = np.exp(-((A[i, j, 1] - 1.728 + .012 * vnoise(A[i, j, :3][None], .02, 23)[0]) / .013) ** 2)
+        shade = rng.choice([.62, .85, 1.05, 1.3, 1.65], p=[.18, .28, .28, .18, .08]) * (1 + .35 * sheen)
+        alpha = int(255 * smooth(-.002, .005, cover[i, j]))
+        d.line([tuple(v_ * SS) for v_ in pts], fill=tuple((np.clip(BROWN * shade, 0, 1) * 255).astype(int)) + (alpha,), width=2)
+    # the locks: roots at the bottom (full width), drawing together toward soft tips at the top
     cw = W // 8
     for c in range(8):
         x0 = c * cw
-        for s in range(46):
-            t0 = rng.normal(.5, .17)
-            bx = x0 + cw * np.clip(t0, .1, .9)
-            tipx = x0 + cw * np.clip(.5 + (t0 - .5) * .45 + rng.normal(0, .10) + (c - 3.5) * .025, .04, .96)
-            y1, y0 = H - rng.uniform(0, 30), top + 4 + rng.uniform(0, 110) ** 1.0
-            mid = (bx + tipx) / 2 + rng.normal(0, 7)
-            shade = rng.choice([.6, .85, 1.05, 1.45, 2.1], p=[.2, .3, .28, .17, .05])
+        lean = rng.normal(0, .09)
+        for s in range(85):
+            t0 = rng.uniform(.10, .90)
+            bx = x0 + cw * t0
+            tipx = x0 + cw * np.clip(.5 + (t0 - .5) * .55 + lean + rng.normal(0, .06), .06, .94)
+            y1, y0 = H - rng.uniform(0, 34), top + 6 + rng.uniform(0, 1) ** 1.6 * 130
+            mid = (bx + tipx) / 2 + lean * cw * .7 + rng.normal(0, 3)
+            shade = rng.choice([.65, .9, 1.1, 1.4, 1.85], p=[.18, .30, .28, .17, .07])
             prev = None
-            for q in np.linspace(0, 1, 14):
-                px_ = (1 - q) ** 2 * bx + 2 * q * (1 - q) * mid + q * q * tipx
-                py_ = y1 + (y0 - y1) * q
+            for t in np.linspace(0, 1, 16):
+                px_ = (1 - t) ** 2 * bx + 2 * t * (1 - t) * mid + t * t * tipx
+                py_ = y1 + (y0 - y1) * t
                 if prev:
-                    d.line([(prev[0] * SS, prev[1] * SS), (px_ * SS, py_ * SS)], width=max(1, int(round((3.3 - 2.6 * q) * SS))),
-                           fill=tuple((np.clip(HAIR * shade * (.8 + .45 * q), 0, 1) * 255).astype(int)) + (255,))
+                    d.line([(prev[0] * SS, prev[1] * SS), (px_ * SS, py_ * SS)], width=max(1, int(round((3.6 - 2.6 * t) * SS))),
+                           fill=tuple((np.clip(BROWN * shade * (.85 + .3 * np.sin(t * 2.4)), 0, 1) * 255).astype(int)) + (255,))
                 prev = (px_, py_)
     return img.resize((W, H), Image.LANCZOS)
 
 
 def flow(p):
-    """The way the hair lies at each point: forward and a touch up on top (a textured crop), down the sides and back"""
+    """The comb: on top up off the forehead and across to his right, short sides falling down and back"""
     y, z = p[:, 1], p[:, 2]
-    k = smooth(1.690, 1.722, y) * smooth(-.035, .02, z)
-    swirl = np.stack([p[:, 0] * 1.5 - .25, np.full(len(p), .12), np.ones(len(p))], 1)
-    down = np.stack([p[:, 0] * .8, -np.ones(len(p)), -.25 - (z < .03) * .1], 1)
-    f = swirl * k[:, None] + down * (1 - k)[:, None]
+    k = smooth(1.688, 1.716, y) * smooth(-.040, .010, z)
+    front = smooth(.075, .120, z)
+    n = len(p)
+    swept = np.stack([-np.ones(n), .10 + .75 * front, -.55 + .30 * front], 1)
+    down = np.stack([p[:, 0] * .5, -np.ones(n) * .8, -.75 * np.ones(n)], 1)
+    f = swept * k[:, None] + down * (1 - k)[:, None]
     return f / np.linalg.norm(f, axis=1, keepdims=True)
 
 
-def hair(g, N, rng, cards=1150):
+def hair(g, N, rng, cards=900):
     sk = g.parts['Skin']['at']
     P, Nr, T = sk['POSITION'].astype(np.float64), sk['NORMAL'].astype(np.float64), g.parts['Skin']['idx']
     d = above_hair(P)
-    sel = T[(d[T].max(1) > -.004) & (P[T, 1].min(1) > 1.56)]
+    sel = T[(d[T].max(1) > -.006) & (P[T, 1].min(1) > 1.555)]
     used, F = np.unique(sel, return_inverse=True)
     F = F.reshape(-1, 3)
     bp, bn = P[used], Nr[used]
-    thick = lambda p: .0006 + smooth(0, .016, above_hair(p)) * (.0014 + .0052 * smooth(1.685, 1.735, p[:, 1]) * smooth(-.02, .05, p[:, 2]))
+
+    def thick(p):  # thin and close at the sides, a full mass on top, highest just behind the front hairline
+        up = smooth(1.680, 1.735, p[:, 1]) * smooth(-.030, .040, p[:, 2])
+        quiff = np.exp(-((p[:, 2] - .118) / .032) ** 2) * smooth(1.698, 1.722, p[:, 1])
+        lumps = vnoise(p * np.array([1, 1, .45]), .016, 24) * .0022 * up
+        return .0005 + smooth(0, .018, above_hair(p)) * (.0016 + .0075 * up + .0055 * quiff + lumps)
     cap = bp + bn * thick(bp)[:, None]
+    cap[:, 0] -= .0035 * smooth(1.70, 1.735, bp[:, 1])  # leaning with the comb
     # the sheet the under-layer is painted on: the head seen from the crown (angle from straight up, bearing)
     v = bp - C
     phi = np.arccos(np.clip(v[:, 1] / np.linalg.norm(v, axis=1), -1, 1))
@@ -352,45 +383,46 @@ def hair(g, N, rng, cards=1150):
     V, Nn, UV, I = [cap], [bn], [uv], [F]
     count = len(cap)
 
-    roots, tris, B = surface(cap, F, 40000, rng)
+    roots, tris, B = surface(cap, F, 60000, rng)
     nr = (bn[F[tris]] * B[..., None]).sum(1)
     base = (bp[F[tris]] * B[..., None]).sum(1)
-    ok = above_hair(base) > .0025
+    ok = (above_hair(base) > .006) & (base[:, 1] > 1.692) & (base[:, 2] > -.030)  # the long hair on top
     roots, nr, base = roots[ok], nr[ok], base[ok]
-    lo, hi = .002, .02
+    lo, hi = .002, .03
     for _ in range(14):  # spread them as far apart as `cards` of them allows
         r = (lo + hi) / 2
         keep = thin(roots, r, np.random.default_rng(5))
         lo, hi = (r, hi) if len(keep) > cards else (lo, r)
     roots, nr, base = roots[keep], nr[keep], base[keep]
     nr /= np.linalg.norm(nr, axis=1, keepdims=True)
-    f = flow(base) + rng.normal(0, .16, (len(roots), 3))
+    f = flow(base) + rng.normal(0, .09, (len(roots), 3))
     f -= nr * (f * nr).sum(1, keepdims=True)
     f /= np.linalg.norm(f, axis=1, keepdims=True)
-    top = smooth(1.690, 1.725, base[:, 1]) * smooth(-.035, .02, base[:, 2])
-    edge = smooth(.002, .016, above_hair(base))
-    L = (.011 + .017 * top) * (.55 + .45 * edge) * rng.uniform(.8, 1.2, len(roots))
-    wid = (.0085 + .002 * top) * (.6 + .4 * edge) * rng.uniform(.85, 1.15, len(roots))
-    lift = (.0014 + .0075 * top) * rng.uniform(.6, 1.3, len(roots)) * (.4 + .6 * edge)
+    top = smooth(1.695, 1.722, base[:, 1])
+    front = smooth(.080, .120, base[:, 2])
+    L = (.020 + .014 * top + .008 * front) * rng.uniform(.85, 1.15, len(roots))
+    wid = (.010 + .003 * (cards < 500)) * rng.uniform(.85, 1.2, len(roots))
+    lift = (.0012 + .0030 * top + .0075 * front) * rng.uniform(.7, 1.3, len(roots))
     side = np.cross(f, nr)
+    cols = rng.integers(0, 8, len(roots))
+    rows_q = (0, .33, .67, 1)
     for i in range(len(roots)):
         rows = []
-        for q in (0, .5, 1):
-            c = roots[i] - f[i] * L[i] * .25 + f[i] * L[i] * q + nr[i] * (-.0004 + lift[i] * np.sin(q * 1.9) - .006 * (q * L[i] / .03) ** 2 * (1 - top[i]) * .15)
-            for s in (-.5, .5):
-                rows.append(c + side[i] * wid[i] * s * (1 - .25 * q))
+        for t in rows_q:
+            along = L[i] * (t - .2)
+            c = roots[i] + f[i] * along + nr[i] * (-.0012 + lift[i] * np.sin(t * 2.3) - along ** 2 / .19)
+            for s_ in (-.5, .5):
+                rows.append(c + side[i] * wid[i] * s_ * (1 - .2 * t) - nr[i] * .0008)
         V.append(np.array(rows))
-        nn = nr[i] + f[i] * .15 + rng.normal(0, .08, 3)
-        Nn.append(np.tile(nn / np.linalg.norm(nn), (6, 1)))
-        col = rng.integers(0, 8)
-        u0, u1 = col / 8 + .004, (col + 1) / 8 - .004
-        UV.append(np.array([[u, v_] for v_ in (.997, .875, .755) for u in (u0, u1)]))
-        quad = np.array([[0, 1, 2], [1, 3, 2], [2, 3, 4], [3, 5, 4]])
+        Nn.append(np.tile(nr[i], (8, 1)))  # lit like the skull under them: no glints off the flat cards
+        u0, u1 = cols[i] / 8 + .006, (cols[i] + 1) / 8 - .006
+        UV.append(np.array([[u, v_] for v_ in (.996, .916, .836, .756) for u in (u0, u1)]))
+        quad = np.array([[0, 1, 2], [1, 3, 2], [2, 3, 4], [3, 5, 4], [4, 5, 6], [5, 7, 6]])
         a_, b_, c_ = (V[-1][quad[0][j]] for j in range(3))
         if np.cross(b_ - a_, c_ - a_) @ nr[i] < 0:
             quad = quad[:, ::-1]
         I.append(quad + count)
-        count += 6
+        count += 8
     V, Nn, UV, I = (np.concatenate(v_) for v_ in (V, Nn, UV, I))
     near = cKDTree(P).query(V)[1]
     g.parts['Hair'] = dict(at={'POSITION': V.astype(np.float32), 'NORMAL': Nn.astype(np.float32), 'TEXCOORD_0': UV.astype(np.float32),

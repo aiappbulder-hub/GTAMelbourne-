@@ -99,7 +99,7 @@ def outfit(g, N, rng, what=('shirt', 'jeans')):
         h += fold * 2.4 * N / 2048
         a *= 1 + (fold * .018)[..., None]
         # seams: round every panel, and the shoulder line
-        stitch(S, d_edge - 7, along, navy * 1.75, width=1.0, strength=.55)
+        stitch(S, d_edge - 7, along, navy * 1.22, width=1.0, strength=.45)
         h -= S * np.exp(-((d_edge - 2.5) / 2.0) ** 2) * 1.6
         a *= 1 - (S * np.exp(-((d_edge - 2.5) / 2.0) ** 2) * .16)[..., None]
         # the buttons it had (pale spots down the front), and the band they sit on
@@ -124,7 +124,7 @@ def outfit(g, N, rng, what=('shirt', 'jeans')):
                 a *= 1 - (k * .25)[..., None]
                 h -= k * 2.4
                 k = np.where(band, np.exp(-((np.abs(off) - .0125) / .0007) ** 2) * (np.mod(y, .0065) < .0046), 0)
-                a = a * (1 - (k * .5)[..., None]) + navy * 1.8 * (k * .5)[..., None]
+                a = a * (1 - (k * .5)[..., None]) + navy * 1.22 * (k * .5)[..., None]
             h += np.where(band & (np.abs(off) < .0155), 1.4, 0)
             for b in buttons:  # the hole's shade round each
                 d = np.linalg.norm(p - b, axis=-1)
@@ -142,7 +142,7 @@ def outfit(g, N, rng, what=('shirt', 'jeans')):
             h -= k * 3
             for off in (end - .046, end - .008):
                 k = np.where(cuff, np.exp(-((t - off) / .0007) ** 2), 0)
-                a = a * (1 - (k * .5)[..., None]) + navy * 1.8 * (k * .5)[..., None]
+                a = a * (1 - (k * .5)[..., None]) + navy * 1.22 * (k * .5)[..., None]
             h += np.where(cuff & (t > end - .052), 1.2, 0)
 
     if 'jeans' in what:

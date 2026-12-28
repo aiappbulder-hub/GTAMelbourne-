@@ -33,6 +33,9 @@ export const PLAYER_MODEL = 'Male_Adult_09';
 const ARA_BASE = new URL('../assets/ara/', import.meta.url);
 const CLASSIC = typeof location !== 'undefined' && new URLSearchParams(location.search).has('classic');
 const PLAYER = CLASSIC ? PLAYER_MODEL : 'ara:player';
+// alphaToCoverage only where the canvas is multisampled (as js/main.js makes it): without MSAA the half-covered alpha is written
+// to the canvas and the page shows through every hair edge as white speckles
+const MSAA = Q.antialias && !(typeof navigator !== 'undefined' && /firefox/i.test(navigator.userAgent));
 // Ara's clip names for the game's. Several of the game's moods share one capture (all the talking to Talk, all the
 // sitting to the chair idle); anything not here (on the phone, listening, nods) plays the idle
 const ARA_CLIPS = { idle: 'Idle', walk: 'Walk', run: 'Run', sprint: 'Run', back: 'Walk backwards', strafe_left: 'Strafe left',
@@ -278,7 +281,7 @@ export function createCast({ scene, controllerManager, night = null }) {
         if (id === 'ara:player') g.scene.traverse((o) => { // (tools/ara/detail_player.py)
           if (!o.material) return;
           if (o.material.name === 'Skin details') o.visible = false; // the export's flat stubble: it is painted into the skin now
-          if (o.material.name === 'Hair') { o.material.alphaToCoverage = true; o.material.alphaTest = 0.3; } // soft hair ends where there is MSAA
+          if (o.material.name === 'Hair') o.material.alphaTest = 0.3; // (soft ends come from alphaToCoverage, below)
         });
         if (ara && g.animations.length) {
           const byName = Object.fromEntries(g.animations.map((c) => [c.name, c]));
@@ -334,7 +337,7 @@ export function createCast({ scene, controllerManager, night = null }) {
             if (ara && m.name === 'Outfit' && /kaz|cons/.test(id)) m.side = THREE.DoubleSide; // a skirt is open underneath: its inside shows, not a hole
             if (m.name === 'new_nan_curls') { m.color.setHex(0xaaa49e); m.roughness = 1; } // Nan's set: soft grey, no shine
             if (id === 'New_Female_Nan' && /^f009_(head|opacity)$/.test(m.name)) m.roughness = 0.95;
-            if (ara && m.alphaTest > 0) m.alphaToCoverage = true; // Ara's hair cards: soft strand edges with MSAA, not a hard cut
+            if (ara && m.alphaTest > 0) m.alphaToCoverage = MSAA; // Ara's hair cards: soft strand edges with MSAA, not a hard cut
           }
         });
         templates.set(id, g.scene);

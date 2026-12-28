@@ -138,7 +138,7 @@ class Glb:
         for i, im in enumerate(j['images']):
             pic, q = images[i]
             f = io.BytesIO()
-            pic.save(f, 'WEBP', quality=q, method=6, exact=False)
+            pic.save(f, 'WEBP', quality=q, method=6, exact=True)
             im['bufferView'], im['mimeType'] = view(f.getvalue()), 'image/webp'
         for t in j['textures']:
             src = t.pop('source', None)
