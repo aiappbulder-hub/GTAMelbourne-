@@ -15,6 +15,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import callum_clothes as clothes
 import callum_head as head
 from callum_glb import Glb, arr, decimate, image
 
@@ -25,7 +26,6 @@ def build(src, mid, low):
     rng = np.random.default_rng(11)
     g = Glb(src)
     g.mid_skin = arr(Image.open(mid))
-    g.hand_paint = lambda p, n, hit, a, h, hand: None
     img = {i: (im, 86) for i, im in enumerate(g.images)}
     sized = lambda im, n: im.resize((n, n), Image.LANCZOS) if im.width > n else im
     if low:  # (the game's low settings: everything at half size)
@@ -52,6 +52,19 @@ def build(src, mid, low):
     b = g.material('Eyebrows')
     img[tex(b['pbrMetallicRoughness']['baseColorTexture'])] = (Image.fromarray((head.brows(g, 256 if low else 512, rng) * 255).astype(np.uint8), 'RGBA'), 90)
     b['pbrMetallicRoughness']['baseColorFactor'] = [1, 1, 1, 1]
+
+    o = g.material('Outfit')
+    col, nor, count = clothes.outfit(g, 1024 if low else 2048, rng)
+    print('buttons', count)
+    img[tex(o['pbrMetallicRoughness']['baseColorTexture'])] = (image(col), 80 if low else 86)
+    img[tex(o['normalTexture'])] = (image(nor), 78 if low else 84)
+    o['pbrMetallicRoughness']['roughnessFactor'] = .9
+
+    sh = g.material('Shoes')
+    col, nor = clothes.boots(g, 512 if low else 1024, rng)
+    img[tex(sh['pbrMetallicRoughness']['baseColorTexture'])] = (image(col), 82 if low else 88)
+    img[tex(sh['normalTexture'])] = (image(nor), 80 if low else 86)
+    sh['pbrMetallicRoughness']['roughnessFactor'] = .62
 
     out = ARA / f'player{"-low" if low else ""}.glb'
     size = g.write(out, img)

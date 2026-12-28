@@ -158,12 +158,12 @@ def skin(g, N, rng):
 
     # ---- under the hair: dark roots, thinning out into short hairs below the hairline
     d = above_hair(p) + vnoise(p, .004, 15) * .0022 + vnoise(p, .0012, 16) * .0012
-    root = smooth(-.005, .004, d) * head * (y > 1.56)
+    root = smooth(-.009, .004, d) * head * (y > 1.56)
     a = a * (1 - (root * .80)[..., None]) + HAIR * .9 * (root * .80)[..., None]
     fine = smooth(.2, .7, vnoise(p, .0008, 17)) * smooth(-.012, .001, d) * (1 - root) * head * (y > 1.575) * (z < .11)
     a = a * (1 - (fine * .55)[..., None]) + HAIR * (fine * .55)[..., None]
 
-    g.hand_paint(p, n, hit, a, h, hand)
+    nail = hands(g, p, n, a, h, hand)
 
     # ---- soft shade where the skin faces into itself (nostrils, eyes, ears, under the jaw)
     ao = occlusion(P, at['NORMAL'], T, rng)
@@ -172,11 +172,77 @@ def skin(g, N, rng):
 
     nor = normal_map(h, 1.0 / px) * .5 + .5
     t_zone = np.clip(g2(0, 1.675, .035, .022) * front + g2(0, 1.597, .013, .02) * smooth(.13, .15, z) + g2(.04, 1.60, .018, .012) * front * .5, 0, 1)
-    r = .56 - t_zone * .13 - lips * .20 + mask * .12 + pore * .06 + vnoise(p, .004, 18) * .05 + root * .25 + crease * .1
+    r = .56 - t_zone * .13 - lips * .20 + mask * .12 + pore * .06 + vnoise(p, .004, 18) * .05 + root * .25 + crease * .1 - nail * .22
     ro = np.zeros_like(a)
     ro[..., 0] = 1
     ro[..., 1] = np.clip(r, .2, 1)
     return a, nor, ro
+
+
+def hands(g, p, n, a, h, hand):
+    """Nails, knuckle and finger creases and the backs of the hands, placed from the finger bones. Returns where the nails are"""
+    nail = np.zeros(hand.shape, np.float32)
+    mine = hand > 0
+    q, m, col, hh = p[mine], n[mine], a[mine], h[mine]
+    nl = np.zeros(len(q), np.float32)
+    for side, sx in (('Left', 1), ('Right', -1)):
+        b = lambda k: g.bone[f'{side}Hand{k}']
+        wrist = g.bone[f'{side}Hand']
+        back = np.cross(b('Middle1') - wrist, b('Index1') - b('Pinky1'))
+        back /= np.linalg.norm(back)
+        if (b('Thumb3') - b('Index1')) @ back > 0:  # the thumb sits on the palm's side
+            back = -back
+        k = q[:, 0] * sx > 0
+        for finger in ('Thumb', 'Index', 'Middle', 'Ring', 'Pinky'):
+            b3, b4 = b(f'{finger}3'), b(f'{finger}4')
+            axis = (b4 - b3) / np.linalg.norm(b4 - b3)
+            up = back.copy()
+            if finger == 'Thumb':  # its nail faces out and away from the fingers
+                out = b3 - b('Index1')
+                up = back * .5 + out / np.linalg.norm(out)
+            up = up - axis * (up @ axis)
+            up /= np.linalg.norm(up)
+            lat = np.cross(axis, up)
+            big = 1.18 if finger == 'Thumb' else .86 if finger == 'Pinky' else 1.0
+            rel = q - (b3 + (b4 - b3) * .68)
+            s, t = rel @ axis, rel @ lat
+            near = k & (np.linalg.norm(rel, axis=1) < .019)
+            facing = smooth(.15, .55, m @ up)
+            r = np.hypot(s / (.0080 * big), t / (.0054 * big))
+            plate = smooth(1.12, .92, r) * facing * near
+            rim = np.exp(-((r - 1.12) / .14) ** 2) * facing * near
+            tip = plate * smooth(.0042, .0062, s / big)
+            col[:] = col * (1 - (plate * .55)[:, None]) + np.array([.80, .53, .48]) * (plate * .55)[:, None]
+            col[:] = col * (1 - (tip * .65)[:, None]) + np.array([.86, .77, .68]) * (tip * .65)[:, None]
+            col *= 1 - (rim * .26)[:, None] * np.array([.7, 1, 1])
+            hh += plate * .0004 * (1 - r.clip(0, 1) ** 2 * .5) - rim * .00025
+            np.maximum(nl, plate.astype(np.float32), out=nl)
+            # creases across each joint: folds on the back, a line underneath
+            for joint, a0, a1, wide in ((f'{finger}2', b(f'{finger}1'), b(f'{finger}3'), 1.0), (f'{finger}3', b(f'{finger}2'), b4, .7)):
+                ax_ = (a1 - a0) / np.linalg.norm(a1 - a0)
+                rel = q - b(joint)
+                s = rel @ ax_ + vnoise(q, .004, 60) * .0008
+                near = k & (np.linalg.norm(rel, axis=1) < .0135)
+                top_ = smooth(0, .5, m @ back) * near
+                under = smooth(.1, .6, -(m @ back)) * near
+                fold = sum(np.exp(-((s - o) / .00055) ** 2) for o in (-.0024, 0, .0022)) * top_ * np.exp(-(s / .004) ** 2)
+                line = np.exp(-(s / .0007) ** 2) * under
+                col *= 1 - ((fold * .12 + line * .2) * wide)[:, None] * np.array([.6, 1, 1])
+                hh -= (fold * .00030 + line * .00035) * wide
+                col *= 1 - (np.exp(-(np.linalg.norm(rel, axis=1) / .009) ** 2) * top_ * .14 * wide)[:, None] * np.array([0, .8, .8])
+            d = np.linalg.norm(q - (b(f'{finger}1') + back * .010), axis=1)  # the knuckles
+            if finger != 'Thumb':
+                col *= 1 - (np.exp(-(d / .010) ** 2) * k * .16)[:, None] * np.array([0, .8, .7])
+                tendon = dist_to(q, polyline([wrist + back * .017, b(f'{finger}1') + back * .012]), .012)
+                hh += np.exp(-(tendon / .0030) ** 2) * k * smooth(.2, .7, m @ back) * .00040
+        # veins and the odd hair on the back of the hand
+        backness = smooth(.3, .8, m @ back) * k
+        vein = np.exp(-(vnoise(q, .016, 61) / .10) ** 2) * backness * np.exp(-(np.linalg.norm(q - (wrist + b('Middle1')) / 2, axis=1) / .040) ** 2)
+        col *= 1 - (vein * .10)[:, None] * np.array([1, .5, .2])
+        hh += vein * .00020
+        col *= 1 - (backness * .045)[:, None]  # browner than the palm
+    a[mine], h[mine], nail[mine] = col, hh, nl
+    return nail
 
 
 def occlusion(P, Nr, T, rng):
@@ -212,7 +278,7 @@ def hair_texture(P, U, T, rng, W=1024, H=1024):
     cover = above_hair(A[:top, :, :3]) + vnoise(A[:top, :, :3], .0035, 20) * .0022
     base = np.zeros((top, W, 4), np.float32)
     base[..., :3] = HAIR * (.72 + .22 * vnoise(A[:top, :, :3], .003, 21))[..., None]
-    base[..., 3] = smooth(.0005, .0055, cover)
+    base[..., 3] = smooth(-.001, .0085, cover)
     img.paste(Image.fromarray((np.clip(base, 0, 1) * 255).astype(np.uint8), 'RGBA').resize((W * SS, top * SS), Image.BICUBIC), (0, 0))
     ys, xs = np.nonzero(hit[:top] & (cover > -.0035))
     for k in rng.choice(len(ys), 16000):
