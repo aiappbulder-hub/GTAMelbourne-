@@ -407,12 +407,14 @@ export function createAutoplay({ cm, missions, gameplay, autoDrive, phone, mapSy
     const d = dist(me(), goal);
     if (d < bestD - 2.5 || d < 3 || Math.abs(d - bestD) > 120) { bestD = d; idle = 0; return; }
     idle += dt;
-    if (idle < (inCar() ? 25 : 14)) return;
+    const lose = state === 'losing them'; // (any road will do, and there is no time to sit)
+    if (idle < (lose ? 8 : inCar() ? 25 : 14)) return;
     idle = 0; bestD = Infinity; tries++;
     if (tries <= 3) {
       note('unstick', `try ${tries}: ${state}, ${at()}, ${d.toFixed(0)} m to go`);
       unstick = inCar() ? 1.8 + tries * 0.5 : 1 + tries * 0.4; unstickDir = tries % 2 ? 1 : -1;
-      driveOff(); route = null; direct = inCar(); directT = 15;
+      driveOff(); route = null; direct = inCar() && !lose; directT = 15;
+      if (lose) { awayGoal = null; if (tries === 3) tries = 1; }
       return;
     }
     tries = 0;
