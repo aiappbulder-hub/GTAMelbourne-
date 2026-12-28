@@ -88,14 +88,14 @@ function burntPaint() {
 // player's own cars get) fits seats, dash, wheel, door cards and a roof lining to its glass and tints that glass
 const SEAT = { x: -0.37, y: 1.21, z: 0 }; // the driver's head in the car (measured again once the model is in)
 let model = null;
-function sedan(tone) {
+function sedan(tone, trim) {
   const g = new THREE.Group();
   g.name = 'Prop:sedan';
   g.userData.wheels = [];
   model ||= new GLTFLoader().loadAsync(new URL('../../../models/custom/comodo.json', import.meta.url).href);
   model.then((gltf) => {
     const body = gltf.scene.clone(true);
-    const seat = furnish(body);
+    const seat = furnish(body, trim ? { trim } : {});
     if (seat) Object.assign(SEAT, seat);
     body.traverse((o) => {
       if (/^wheel-/.test(o.name)) g.userData.wheels.push(o);
@@ -149,7 +149,7 @@ const flatY = (x, z) => window.__city.controllerManager.getGroundHeight(x, z, 'p
 const PARK = () => ({ a: out(...CAR), turn: ((spot().turn + 90) * Math.PI) / 180 });
 function cars() {
   if (!V.car) {
-    V.car = sedan(0x08080a); V.mine = sedan(0x6a1c16); V.wreck = sedan(null);
+    V.car = sedan(0x08080a, 0x9a6a42); V.mine = sedan(0x6a1c16); V.wreck = sedan(null);
     for (const o of [V.car, V.mine, V.wreck]) window.__city.scene.add(o);
     const m = out(...MINE); V.mine.position.set(m.x, flatY(m.x, m.z), m.z); V.mine.rotation.y = PARK().turn;
     // doors that open (the shell is one piece: a leaf over it, and a dark doorway behind the leaf)
