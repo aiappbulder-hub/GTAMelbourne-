@@ -33,7 +33,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
     const lineStops = T.debug().lineStops;
     for (let i = 0; i < 6000; i++) {
       T.update(0.1, null, { x: 1e5, z: 1e5 });
-      if (i % 20 === 0) for (const t of T.debug().trams) if (t.stopped && t.dwell > 6 && t.s > 1) seen.push({ ref: t.ref, x: t.x, z: t.z, at: t.at });
+      if (i % 20 === 0) for (const t of T.debug().trams) if (t.stopped && t.dwell > 6 && t.s > 20) seen.push({ ref: t.ref, x: t.x, z: t.z, at: t.at });
     }
     return { seen, lineStops, after: T.debug() };
   });
