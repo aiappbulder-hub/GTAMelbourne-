@@ -50,3 +50,8 @@ After `optimize.py`, run `python3 tools/ara/add_low_shapes.py assets/ara`: it gi
 4. **The player's close-up textures**: `python3 tools/ara/detail_player.py raw.glb` puts sharper skin, clothes and shoes, pores, stubble
    that fades out, a soft hairline and skin normal and roughness maps into `player.glb` and `player-low.glb` (needs numpy, Pillow, scipy).
    Run it last, on the export step 1 makes with the player's `LOOK`.
+
+5. **The player, rebuilt close up** (replaces step 4 for him): `tools/ara/callum_hq.py` (head, hair, eyes in `callum_head.py`; shirt, jeans
+   and boots in `callum_clothes.py`) starts from the step 4 files and makes the new skin, strand-card hair, clothes detail and nails on the
+   same skeleton and clips, with WebP textures. See the script's header for the two input files. `-low` is built at half texture size with
+   fewer hair cards. Don't run step 4 over its output.

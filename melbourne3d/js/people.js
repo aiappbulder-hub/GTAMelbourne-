@@ -33,6 +33,9 @@ export const PLAYER_MODEL = 'Male_Adult_09';
 const ARA_BASE = new URL('../assets/ara/', import.meta.url);
 const CLASSIC = typeof location !== 'undefined' && new URLSearchParams(location.search).has('classic');
 const PLAYER = CLASSIC ? PLAYER_MODEL : 'ara:player';
+// alphaToCoverage only where the canvas is multisampled (as js/main.js makes it): without MSAA the half-covered alpha is written
+// to the canvas and the page shows through every hair edge as white speckles
+const MSAA = Q.antialias && !(typeof navigator !== 'undefined' && /firefox/i.test(navigator.userAgent));
 // Ara's clip names for the game's. Several of the game's moods share one capture (all the talking to Talk, all the
 // sitting to the chair idle); anything not here (on the phone, listening, nods) plays the idle
 const ARA_CLIPS = { idle: 'Idle', walk: 'Walk', run: 'Run', sprint: 'Run', back: 'Walk backwards', strafe_left: 'Strafe left',
@@ -278,7 +281,7 @@ export function createCast({ scene, controllerManager, night = null }) {
         if (id === 'ara:player') g.scene.traverse((o) => { // (tools/ara/detail_player.py)
           if (!o.material) return;
           if (o.material.name === 'Skin details') o.visible = false; // the export's flat stubble: it is painted into the skin now
-          if (o.material.name === 'Hair') { o.material.alphaToCoverage = true; o.material.alphaTest = 0.3; } // soft hair ends where there is MSAA
+          if (o.material.name === 'Hair') o.material.alphaTest = 0.3; // (soft ends come from alphaToCoverage, below)
         });
         if (ara && g.animations.length) {
           const byName = Object.fromEntries(g.animations.map((c) => [c.name, c]));
@@ -334,7 +337,7 @@ export function createCast({ scene, controllerManager, night = null }) {
             if (ara && m.name === 'Outfit' && /kaz|cons/.test(id)) m.side = THREE.DoubleSide; // a skirt is open underneath: its inside shows, not a hole
             if (m.name === 'new_nan_curls') { m.color.setHex(0xaaa49e); m.roughness = 1; } // Nan's set: soft grey, no shine
             if (id === 'New_Female_Nan' && /^f009_(head|opacity)$/.test(m.name)) m.roughness = 0.95;
-            if (ara && m.alphaTest > 0) m.alphaToCoverage = true; // Ara's hair cards: soft strand edges with MSAA, not a hard cut
+            if (ara && m.alphaTest > 0) m.alphaToCoverage = MSAA; // Ara's hair cards: soft strand edges with MSAA, not a hard cut
           }
         });
         templates.set(id, g.scene);
@@ -887,7 +890,7 @@ export function createCast({ scene, controllerManager, night = null }) {
     const talks = /^(sit_)?talk/.test(a.logical || '');
     a.handTalk = (a.handTalk || 0) + ((talks ? (utter ? a.fx?.gest || 0 : 0.6) : 0) - (a.handTalk || 0)) * Math.min(1, dt * 2.5);
     _talk[0] = _talk[1] = Math.min(1, a.handTalk);
-    if ((a.phoneW || 0) > 0.3 && !a.handPose?.R.pose) { setHand(a, 'right', 'phone'); a.phoneHand = true; } else if (a.phoneHand && (a.phoneW || 0) <= 0.3) { a.phoneHand = false; setHand(a, 'right', null); }
+    if ((a.phoneW || 0) > 0.3 && !a.handPose?.R.pose) { setHand(a, 'right', a.ara && a.logical !== 'text' ? 'relaxed' : 'phone'); a.phoneHand = true; } else if (a.phoneHand && (a.phoneW || 0) <= 0.3) { a.phoneHand = false; setHand(a, 'right', null); }
     for (const r of reach ? [].concat(reach) : []) if (r.hand && r.w > 0.3) setHand(a, r.left ? 'left' : 'right', r.hand); // (open fingers on raised hands)
     applyHands(a, dt, { talk: _talk });
     // (in a filmed scene, or just after a line: elbows that bend, breathe and talk; and a moment's grace between lines)
@@ -1257,6 +1260,39 @@ export function createCast({ scene, controllerManager, night = null }) {
     if (bent.lengthSq() > 1e-6) pole.normalize().lerp(bent.normalize(), 1 - w);
     T.lerpVectors(H0, T, w).addScaledVector(fwd, Math.sin(Math.PI * w) * Math.min(0.16, far * 0.3));
   }
+  // A call on an Ara head: the phone lies along the right cheek, earpiece at the ear, and the hand is behind it, thumb on the back
+  // edge (by the ear). Points in the head as modelled (from the Head bone, facing +z, his right -x), carried by the head's pose.
+  function earHold(a, head) {
+    const tpl = templates.get(a.id), ref = tpl?.getObjectByName(head.name);
+    if (!ref) return null;
+    tpl.updateMatrixWorld(true);
+    const rest = tpl.matrixWorld.clone().invert().multiply(ref.matrixWorld), o = new THREE.Vector3().setFromMatrixPosition(rest);
+    const m = head.matrixWorld.clone().multiply(rest.invert());
+    const at = (x, y, z) => new THREE.Vector3(o.x + x, o.y + y, o.z + z).applyMatrix4(m);
+    const dir = (x, y, z) => new THREE.Vector3(x, y, z).transformDirection(m);
+    const ear = at(-0.092, 0.035, 0.002), y = ear.clone().sub(at(-0.066, -0.047, 0.098)).normalize();
+    const lie = dir(0, 0.82, -0.57), thumb = dir(0, -0.57, -0.82), face = dir(1, 0, 0);
+    face.addScaledVector(y, -face.dot(y)).normalize();
+    return { phone: ear.addScaledVector(y, -0.057), y, face, lie, thumb, wrist: at(-0.108, -0.028, 0.048).addScaledVector(lie, -0.09) };
+  }
+  // the hand turned so its fingers run along `lie` and its thumb side faces `thumb`
+  function faceHand(a, B, hold, w) {
+    const mid = a.midFinger, i = a.indexRoot, k = a.pinkyRoot;
+    if (!mid || !i || !k) return;
+    B.R_Hand.updateWorldMatrix(true, true);
+    const at = (o) => o.getWorldPosition(new THREE.Vector3());
+    const basis = (f, t) => {
+      const y = f.clone().normalize(), x = t.clone().addScaledVector(y, -t.dot(y)).normalize();
+      return new THREE.Quaternion().setFromRotationMatrix(_pm.makeBasis(x, y, new THREE.Vector3().crossVectors(x, y)));
+    };
+    const turn = basis(hold.lie, hold.thumb).multiply(basis(at(mid).sub(at(B.R_Hand)), at(i).sub(at(k))).invert());
+    if (w < 1) turn.slerp(_qw.identity(), 1 - w);
+    B.R_Hand.getWorldQuaternion(_qw);
+    _qw.premultiply(turn);
+    B.R_Hand.parent.getWorldQuaternion(_qp);
+    B.R_Hand.quaternion.copy(_qp.invert().multiply(_qw));
+    B.R_Hand.updateWorldMatrix(false, true);
+  }
   // `on`: the player on a call. Story characters follow their own anim
   function posePhone(a, dt, on = false) {
     const texting = !on && a.logical === 'text';
@@ -1272,10 +1308,12 @@ export function createCast({ scene, controllerManager, night = null }) {
     const S = B.R_UpperArm.getWorldPosition(new THREE.Vector3()), E0 = B.R_Forearm.getWorldPosition(new THREE.Vector3()), H0 = B.R_Hand.getWorldPosition(new THREE.Vector3());
     const L1 = S.distanceTo(E0), L2 = E0.distanceTo(H0);
     const H = head.getWorldPosition(new THREE.Vector3());
+    const hold = a.ara && !texting ? earHold(a, head) : null;
     // the wrist: below and just in front of the ear (the hand lies up the cheek), or texting, a forearm's length in front of the chest
     const T = texting ? H.clone().addScaledVector(fwd, 0.3).addScaledVector(right, 0.04).add(_e.set(0, -0.3, 0))
       : H.clone().addScaledVector(right, 0.125).addScaledVector(fwd, 0.035).add(_e.set(0, -0.145, 0)); // (at the jaw: any higher lifts the elbow to the shoulder and puts the hand over the forehead)
-    const pole = new THREE.Vector3(0, -1, 0).addScaledVector(right, texting ? 0.35 : 0.5).addScaledVector(fwd, texting ? -0.3 : 0.15);
+    if (hold) T.copy(hold.wrist);
+    const pole = new THREE.Vector3(0, -1, 0).addScaledVector(right, texting ? 0.35 : hold ? 0.3 : 0.5).addScaledVector(fwd, texting ? -0.3 : hold ? 0.45 : 0.15);
     onTheWay(S, E0, H0, T, pole, fwd, a.phoneW);
     // the elbow: low by the ribs, a little forward and out, on the circle the two lengths allow
     const d = Math.min(S.distanceTo(T), L1 + L2 - 1e-3), dir = new THREE.Vector3().subVectors(T, S).normalize();
@@ -1287,8 +1325,9 @@ export function createCast({ scene, controllerManager, night = null }) {
     pointBone(B.R_Forearm, B.R_Hand, T.clone().sub(E).normalize(), 1);
     const mid = a.midFinger || (a.midFinger = a.root.getObjectByName('RightHandMiddle1') || a.root.getObjectByName('Bip01_R_Finger2'));
     const lie = texting ? fwd.clone().add(_e.set(0, 0.35, 0)).normalize() : _u.clone().addScaledVector(fwd, -0.3).addScaledVector(right, -0.12).normalize();
-    if (mid) pointBone(B.R_Hand, mid, lie, a.phoneW);
-    if (!texting) twistHand(a, B, a.phoneW, fwd.clone().negate());
+    if (mid) pointBone(B.R_Hand, mid, hold ? hold.lie : lie, a.phoneW);
+    if (hold) { twistHand(a, B, a.phoneW, hold.thumb); faceHand(a, B, hold, a.phoneW); }
+    else if (!texting) twistHand(a, B, a.phoneW, fwd.clone().negate());
     B.R_Hand.updateWorldMatrix(true, false);
     if (a.phoneW < 0.6) return;
     // the phone in the palm, screen to the face, top at the ear
@@ -1301,6 +1340,11 @@ export function createCast({ scene, controllerManager, night = null }) {
     _py.copy(handDir).addScaledVector(_pz, -handDir.dot(_pz)).normalize();
     _px.crossVectors(_py, _pz);
     ph.quaternion.setFromRotationMatrix(_pm.makeBasis(_px, _py, _pz));
+    if (hold) {
+      ph.position.copy(hold.phone);
+      _px.crossVectors(hold.y, hold.face);
+      ph.quaternion.setFromRotationMatrix(_pm.makeBasis(_px, hold.y, hold.face));
+    }
     ph.visible = a.group.visible;
     ph.updateMatrixWorld(true);
   }
@@ -1518,6 +1562,7 @@ export function createCast({ scene, controllerManager, night = null }) {
     bike.castModel = true;
   }
   function posePlayer(dt) {
+    if (playerActor?.phone) playerActor.phone.visible = false; // (posePhone shows it again; a sequence, a seat or a car mid-call mustn't leave it hanging in the air)
     const p = controllerManager?.entities?.person;
     if (!p) return;
     if (playerActor?.phone) playerActor.phone.visible = false;
