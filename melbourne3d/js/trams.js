@@ -80,7 +80,7 @@ function buildTracks(group, network) {
   const n = railGeo.attributes.normal;
   for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 1, 0);
   drapeGeometry(railGeo, { maxEdge: 6, lift: 0.03 }); // along the hills (js/terrain.js), within ~6 mm of the ground
-  const railMesh = new THREE.Mesh(railGeo, new THREE.MeshStandardNodeMaterial({ color: 0x8a8c8f, metalness: 0.85, roughness: 0.32 }));
+  const railMesh = new THREE.Mesh(railGeo, new THREE.MeshStandardNodeMaterial({ color: 0xb2b4b6, metalness: 0.25, roughness: 0.38 }));
   railMesh.receiveShadow = true;
   railMesh.name = 'TramRails';
   group.add(railMesh);
