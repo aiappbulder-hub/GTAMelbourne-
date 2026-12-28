@@ -123,18 +123,19 @@ function settleRails(scene) {
 
 /** The destination signs: one texture, a row per line (amber route number and where it's going) */
 function signAtlas(lines) {
-  const W = 256, H = 32, c = document.createElement('canvas');
+  const W = 192, H = 24, c = document.createElement('canvas');
   c.width = W; c.height = H * lines.length;
   const g = c.getContext('2d');
   g.fillStyle = '#07080a'; g.fillRect(0, 0, c.width, c.height);
   g.fillStyle = '#ffb31a'; g.textBaseline = 'middle';
   lines.forEach((l, i) => {
     const to = (l.name || '').split('=>').pop().replace(/^Tram \S+:|Shopping Centre|University|Campus/g, '').trim();
-    g.font = '700 26px sans-serif'; g.textAlign = 'left'; g.fillText(l.ref, 6, i * H + H / 2 + 1);
-    g.font = '600 18px sans-serif'; g.fillText(to, 60, i * H + H / 2 + 1, W - 66);
+    g.font = '700 20px sans-serif'; g.textAlign = 'left'; g.fillText(l.ref, 4, i * H + H / 2 + 1);
+    g.font = '600 14px sans-serif'; g.fillText(to, 45, i * H + H / 2 + 1, W - 49);
   });
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
+  t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; // (0.8 MB: Low's texture budget is tight)
   return t;
 }
 
