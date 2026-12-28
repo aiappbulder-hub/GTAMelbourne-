@@ -106,7 +106,7 @@ export function createStreetSounds({ audioSystem, camera, trams = null }) {
       if (!on || !trams) return;
       // a tram coming past rings its bell, once a pass
       for (const t of trams(p.x, p.z, 60)) {
-        const key = t.key, d = Math.hypot(t.x - p.x, t.z - p.z);
+        const key = t.tram || t.key, d = Math.hypot(t.x - p.x, t.z - p.z);
         if (d > 45 || Math.abs(t.speed || 0) < 2 || c.currentTime - (rung.get(key) ?? -99) < 40) continue;
         rung.set(key, c.currentTime);
         const e = camera.matrixWorld.elements, side = ((t.x - p.x) * e[0] + (t.z - p.z) * e[2]) / (d || 1);

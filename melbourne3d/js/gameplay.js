@@ -1272,11 +1272,11 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
       if (t !== null) { best = t; hit = { kind: 'bus', v }; }
     }
     big.bodyType = 'tram';
-    for (const v of window.__city?.trams?.trams || []) {
-      if (!v.active || v.cx === undefined || !near(v.cx, v.cz, 9)) continue;
-      big.x = v.cx; big.z = v.cz; big.yaw = v.yaw;
-      const e = v.m?.elements, hl = 6.6, t = rayCar(big, e ? e[13] : 0, hl, 1.35, ox, oy, oz, dx, dy, dz, s0, best);
-      if (t !== null) { best = t; hit = { kind: 'tram', v }; }
+    for (const f of window.__city?.trams?.footprints?.(ox, oz, range + 20) || []) { // (a box a section: they bend)
+      if (!near(f.x, f.z, f.halfL + f.halfW)) continue;
+      big.x = f.x; big.z = f.z; big.yaw = f.yaw;
+      const t = rayCar(big, f.key.y, f.halfL, f.halfW + 0.03, ox, oy, oz, dx, dy, dz, s0, best);
+      if (t !== null) { best = t; hit = { kind: 'tram', v: f.tram, part: f.key }; }
     }
     const pseudo = { x: 0, z: 0, yaw: 0, bodyType: 'sedan' };
     // the freeways' cars (js/traffic.js createHighwayTraffic)
@@ -1366,7 +1366,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
   }
   const _sr = [0, 0];
   // the ray against a car: a box turned with it, from just over the road to its roof
-  const CAR_TOP = { bus: 3.25, tram: 3.5, taxi: 1.5, sedan: 1.45, suv: 1.72, minivan: 1.75, pickup: 1.85, van: 2.1 };
+  const CAR_TOP = { bus: 3.25, tram: 3.6, taxi: 1.5, sedan: 1.45, suv: 1.72, minivan: 1.75, pickup: 1.85, van: 2.1 };
   function rayCar(v, fy, hl, hw, ox, oy, oz, dx, dy, dz, t0, t1) {
     const fx = Math.sin(v.yaw), fz = Math.cos(v.yaw);
     const rx = ox - v.x, rz = oz - v.z;
@@ -1747,7 +1747,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
   // Buses: windows and holes, passengers panic, a tyre or the driver stops it, enough damage blows it up. Trams take marks
   // and stand with their bell going.
   const busPose = (b, out) => { if (!(b.edge || b.parked)) return false; out.x = b.x; out.y = gyOf(b); out.z = b.z; out.yaw = b.yaw + (b.yawOffset || 0); return true; };
-  const tramPose = (v, out) => { if (!v.active || v.cx === undefined) return false; out.x = v.cx; out.y = v.m?.elements[13] || 0; out.z = v.cz; out.yaw = v.yaw; return true; };
+  const tramPose = (q, out) => { if (!q.tram.active) return false; out.x = q.x; out.y = q.y; out.z = q.z; out.yaw = q.yaw; return true; }; // (q: a tram's section)
   const BUS_HP = 650;
   function shootBus(hit, w, t) {
     const b = hit.v, p = { x: 0, y: 0, z: 0, yaw: 0 };
@@ -1775,7 +1775,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
   }
   function shootTram(hit) {
     const v = hit.v;
-    if (hit.y - (v.m?.elements[13] || 0) > 1.2) glass(hit, v, tramPose); else marks.add(v, tramPose, hit, hit.dx, hit.dz);
+    if (hit.y - hit.part.y > 1.2) glass(hit, hit.part, tramPose); else marks.add(hit.part, tramPose, hit, hit.dx, hit.dz);
     if (!(v.shotUntil > clock)) { bang('tram', earshot(v.cx, v.cz)); wanted?.crime('hit', v.cx, v.cz); }
     v.shotUntil = clock + 8;
     v.v = 0; v.dwell = Math.max(v.dwell, 20);

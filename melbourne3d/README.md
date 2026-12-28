@@ -672,7 +672,11 @@ modules still carry an `IS_MELBOURNE` branch for it (`js/city.js` is now a const
   them on viaducts. Trains stop ~30 s at platforms, brake for trains, cars, people and the player ahead, are solid (`footprints()`), and the traffic
   waits at level crossings while one approaches (`crossingBoxes()`; no boom gates or lights yet). Headway by the game's time of day (8/15/20 min,
   none 11 pm to 5 am), capped by quality (4 / 8 / 12). Rumble and horn are procedural Web Audio. Test: `tools/melbourne/test-trains.cjs`.
-- **Trams** (`js/trams.js`): 22 real routes from OpenStreetMap with rails and overhead wire, the old game's tram model.
+- **Trams** (`js/trams.js`): 22 real routes from OpenStreetMap with rails and overhead wire. The tram is our own real-size
+  E-class (`js/tram-model.js`: 33.45 m, three sections, built from public facts, no one else's model). The middle section
+  rides its two bogies on the line and each end hangs between its joint and its own bogie, each with its own collision box;
+  they stop clear of junctions, queue behind each other, and one jammed for 45 s out of sight is taken off. Low and far
+  trams are a 1.9k-triangle shell; the nearest 8 on Medium and High have glazing and an inside (4.3k).
   The rails are cut where they cross the terrain grid's lines (`terrainBreaks` in `js/terrain.js`, the bends of the
   bilinear ground) and draped in pieces of 6 m or less, so they no longer sag into crests (the road paint too); once the
   ground is draped they are raised onto the rendered surface (`settleRails`, through `js/ground-index.js`), so where
