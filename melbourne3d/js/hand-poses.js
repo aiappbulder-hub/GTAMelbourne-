@@ -143,7 +143,13 @@ export function reachWith(a, r, w, arm) {
   if (!h || !r.f || !r.p) { arm(r, w); return; }
   _F.copy(r.f); _P.copy(r.p);
   _w.set(r.x, r.y, r.z);
-  if (r.grip === 'pinch') {
+  if (r.grip === 'bottle') {
+    // Invert placeFitted: target the bottle origin, compensating for the wrist offset.
+    const [x, y, z] = GRIPS.bottle.at;
+    handWorldQuat(h, side, _F, _P, _qw);
+    _w.sub(_a.set(0, 0, 0).addScaledVector(h.t, x).addScaledVector(h.f, y)
+      .addScaledVector(h.p, z).applyQuaternion(_qw));
+  } else if (r.grip === 'pinch') {
     h.hand.updateWorldMatrix(true, true);
     const g = pinchOf(a, side, _k);
     h.hand.getWorldPosition(_a);
@@ -163,7 +169,7 @@ export function reachWith(a, r, w, arm) {
 /** Put what each hand holds in its fingers: the last thing in a frame, when the arms are where they will be */
 export function placeProps(a) {
   if (!a.handPose) return;
-  for (const side of ['R', 'L']) { const h = a.handPose[side]; if (h.prop) { h.prop.visible = a.group.visible; placeProp(a, side, h); } }
+  for (const side of ['R', 'L']) { const h = a.handPose[side]; if (h.prop) { h.prop.visible = a.group.visible; placeProp(a, side, h); h.prop.userData.afterPlacement?.(); } }
 }
 const _hq = new THREE.Quaternion(), _x = new THREE.Vector3(), _y = new THREE.Vector3(), _z = new THREE.Vector3(), _r = new THREE.Quaternion();
 const PIVOT = { teapot: new THREE.Vector3(0, 0, -0.137) }; // (a leaned thing tips about where it is held)

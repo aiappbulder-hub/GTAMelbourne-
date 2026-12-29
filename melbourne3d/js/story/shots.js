@@ -21,7 +21,7 @@
 // api: world(x, y, z) -> Vector3, pos(who) -> Vector3, hand(who, left) -> Vector3, key(who), prop(key), cast, person(who) -> its state
 import * as THREE from 'three/webgpu';
 import { STORY_CAST } from '../people.js';
-import { makeProp, giveProp, dropProps } from './props.js';
+import { makeProp, giveProp, dropProps, stopPours } from './props.js';
 import { dress } from './uniform.js';
 import { clearSet, safeCamera } from './clear-set.js';
 
@@ -131,6 +131,7 @@ export function createShots({ scene, cast, cameraSystem, controllerManager, voic
   }
 
   function enter(k) {
+    stopPours();
     const s = run.def.shots[k];
     run.k = k; run.t = 0; run.said = 0; run.endedAt = -1; run.line = null; run.busy = false; run.gap = 0;
     run.origin = resolve(s.at || run.def.at || { x: 0, z: 0 });
@@ -357,6 +358,7 @@ export function createShots({ scene, cast, cameraSystem, controllerManager, voic
     state.clear();
     for (const o of props.values()) o.removeFromParent();
     props.clear();
+    stopPours();
     dropProps();
     for (const root of filled) fill(root, false);
     filled.clear();

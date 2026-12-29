@@ -68,10 +68,10 @@ function knit(t, api, on = !tea) {
   o.position.copy(kl).add(kr).multiplyScalar(0.5); o.position.x += Math.sin(q.h) * 0.05; o.position.z += Math.cos(q.h) * 0.05; o.position.y += 0.02;
   o.rotation.set(0, q.h + Math.PI, Math.sin(t * 5.5) * 0.06);
 }
-const tick = (extra) => (t, api, dt) => {
+const tick = (extra, shaking = true) => (t, api, dt) => {
   inside(t, api);
   doors(0);
-  if (api.person('Tess')) K.hold('Tess', K.thing('shaker', 'shaker'), 'right', 'cup');
+  if (shaking && api.person('Tess')) K.hold('Tess', K.thing('shaker', 'shaker'), 'right', 'cup');
   knit(t, api);
   if (api.person('Snake')) K.hold('Snake', K.thing('olive', 'olive'), 'right', 'pinch');
   extra?.(t, api, dt);
@@ -114,8 +114,8 @@ const party = () => ({
     { seconds: 3.6, cam: ON_ROOM, props: PROPS, set: { You: { at: L(-389.0, 599.6), face: 'Little G', reach: null }, Tess: { at: L(-389.8, 599.7), face: 'Little G', reach: (t, api) => by(api, 'Tess', -0.42, 1.0, -0.02, 1, true) }, 'Little G': { reach: null, hold: null, path: [L(-388.0, 599.2)], speed: 0.6 } }, update: tick((t, api) => api.cast.setExpression(api.key('Little G'), 'surprised')), lines: [['Little G', 'Hang on. Are you two...? Since fucking WHEN?', 0.4]] },
     { seconds: 2.6, cam: cam([-388.4, 1.7, 598.3], [-389.6, 1.5, 599.7], { fov: 42 }), props: PROPS, set: { Davo: null }, update: tick(), lines: [['Tess', "Since ten o'clock.", 0.4]] },
     // back behind it, pouring
-    { seconds: 4.6, cam: ON_TESS, props: PROPS, enter: () => { pouring = null; }, set: { Davo: DAVO, Tess: { at: TESS.at, face: 180, hold: 'bottle', reach: (t, api) => at(api, L(-389.55, 601.5)[0], 1.42, L(-389.55, 601.5)[1], Math.min(1, t * 2)) }, You: { at: L(-392.2, 599.4), face: 0 }, 'Little G': { ...LG } },
-      update: tick((t, api, dt) => { api.cast.setHand(api.key('Tess'), 'right', null); if (t > 0.4) (pouring ||= pour('cut_Tess', 'bottle', api.prop('whisky'), 2.6))(dt); }), lines: [['Tess', "Whisky, or are we doing Nan's tea?", 0.8]] },
+    { seconds: 4.6, cam: ON_TESS, props: PROPS, enter: () => { pouring = null; }, set: { Davo: DAVO, Tess: { at: TESS.at, face: 180, hold: 'bottle', reach: () => pouring?.reach, bow: 0.14 }, You: { at: L(-392.2, 599.4), face: 0 }, 'Little G': { ...LG } },
+      update: tick((t, api, dt) => { if (t > 0.4) (pouring ||= pour('cut_Tess', 'bottle', api.prop('whisky'), 2.6))(dt); }, false), lines: [['Tess', "Whisky, or are we doing Nan's tea?", 0.8]] },
     { seconds: 3, cam: ON_NAN, props: PROPS, set: { Tess: { hold: null, reach: shake }, You: { at: YOU.at }, Nan: { face: 'cam', hold: 'cup', reach: (t, api) => by(api, 'Nan', 0.1, 1.2 + Math.min(0.12, t * 0.1), 0.34) } }, update: tick((t, api) => { tea = true; knit(t, api); K.hold('Nan', K.thing('pot', 'teapot'), 'left', 'fist', { lean: 0.9 }); }), lines: [['Nan', 'Tea.', 0.9]] },
     // one puff too many: the smoke alarm, for a second
     { seconds: 1.6, cam: ON_G, props: PROPS, enter: () => beeps(), html: '<style>@keyframes al{50%{opacity:0}}</style><div style="position:absolute;inset:0;background:rgba(255,30,20,.22);animation:al .4s steps(1,end) 4"></div>', update: tick() },
