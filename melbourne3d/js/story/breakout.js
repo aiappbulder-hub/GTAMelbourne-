@@ -83,6 +83,14 @@ function makeWorld(ctx) {
   const head = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.09, 0.16), lambert(0xb9b6a8));
   mop.add(stick, head);
   const sheet = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, 6, 6), lambert(0xe9e6dc));
+  // Soft folds in the hanging cloth, with both top corners pinned.
+  const vertices = sheet.geometry.attributes.position;
+  for (let i = 0; i < vertices.count; i++) {
+    const x = vertices.getX(i), y = vertices.getY(i);
+    vertices.setY(i, y - 0.08 * (1 - 4 * x * x));
+    vertices.setZ(i, 0.045 * Math.sin(18 * x) * (0.6 - y));
+  }
+  sheet.geometry.computeVertexNormals();
   mop.visible = sheet.visible = false;
   scene.add(mop, sheet);
   const lights = dress(scene, at);
@@ -205,7 +213,7 @@ const SCENES = {
     start(ctx, q) {
       const W = world;
       W.P.setGate('east', false, true);
-      q.phase = 'in'; q.pt = 0;
+      q.phase = 'in'; q.pt = 0; q.s0 = null;
       q.snake = { ...W.at(18.6, 14.6), heading: 0 };
       q.me = { ...W.at(13.6, 10.6), heading: Math.PI / 2 };
       movePlayer(ctx, { x: q.me.x + 1, z: q.me.z }, Math.PI / 2);
@@ -215,45 +223,70 @@ const SCENES = {
     update(ctx, q, dt) {
       const W = world, cast = ctx.cast, s = q.snake, m = q.me;
       q.pt += dt;
-      const stop = W.at(16.4, 12.6);
+      const stop = W.at(17.32, 13.42);
       let speed = 0, fall = 0, mReach = null, sReach = null, bow = 0, stagger = 0;
       if (q.phase === 'in') {
-        const d = Math.hypot(stop.x - m.x, stop.z - m.z), v = Math.min(d, 1.3 * dt);
-        if (d > 0.05) { m.heading = face(m, stop); m.x += (stop.x - m.x) / d * v; m.z += (stop.z - m.z) / d * v; speed = 1.3; } else m.heading = face(m, s);
+        const d = Math.hypot(stop.x - m.x, stop.z - m.z), v = Math.min(d, 1.6 * dt);
+        if (d > 0.05) { m.heading = face(m, stop); m.x += (stop.x - m.x) / d * v; m.z += (stop.z - m.z) / d * v; speed = 1.6; } else m.heading = face(m, s);
         if (q.pt > 3) { q.phase = 'talk'; q.pt = 0; ctx.cut(q.lines, () => { q.phase = 'shove'; q.pt = 0; }); }
       }
       // hands together and apart, a fold at a time
       const fold = 0.5 + 0.5 * Math.sin(q.t * 3.2);
       const turned = q.phase === 'talk' || q.phase === 'shove';
-      if (turned) { // he turns round as he speaks, the sheet still in his hands
+      if (turned && !q.s0) { // he turns round as he speaks, the sheet still in his hands
         const want = face(s, m), d = Math.atan2(Math.sin(want - s.heading), Math.cos(want - s.heading));
         s.heading += Math.max(-2.4 * dt, Math.min(2.4 * dt, d));
         m.heading = face(m, s);
       }
       if (q.phase !== 'shove') {
-        q.sh = { ...s }; q.s0 = null;
         const span = 0.14 + fold * 0.34, h = 1.18 + fold * 0.12;
         sReach = [by(s, 0.42, span, h), { ...by(s, 0.42, -span, h), left: true }];
+        q.span = span; q.height = h;
         const c = by(s, 0.45, 0, h - 0.33);
         W.sheet.position.set(c.x, c.y, c.z); W.sheet.rotation.set(0, s.heading, 0); W.sheet.scale.set(span * 2, 0.66, 1);
       } else {
         // the shove: the sheet goes over Snake's head, two hands on his chest, Callum's weight behind them; Snake staggers back and over
-        const t = q.pt, k = Math.min(1, t / 0.4), ease = (a, b) => { const v = Math.max(0, Math.min(1, (t - a) / (b - a))); return v * v * (3 - 2 * v); };
+        const t = q.pt, ease = (a, b) => { const v = Math.max(0, Math.min(1, (t - a) / (b - a))); return v * v * (3 - 2 * v); };
         q.s0 ||= { x: s.x, z: s.z };
-        const back = ease(0.6, 1.3) * 0.85;
+        const k = ease(0.25, 0.72);
+        const back = ease(0.59, 0.95) * 0.38 + ease(0.91, 1.35) * 0.27;
         s.x = q.s0.x - Math.sin(s.heading) * back; s.z = q.s0.z - Math.cos(s.heading) * back;
         stagger = t > 0.6 && t < 1.1 ? 1.2 : 0;
-        fall = ease(0.85, 1.5);
-        if (t < 1.05) { const want = by(s, 0.62 - 0.14 * ease(0.45, 0.75), 0, 0); m.x += (want.x - m.x) * Math.min(1, dt * 9); m.z += (want.z - m.z) * Math.min(1, dt * 9); speed = t < 0.45 || stagger ? 2 : 0; }
+        fall = ease(0.92, 1.55);
+        const brace = ease(0, 0.48) * (1 - ease(0.7, 1.18));
+        s.bow = 0.13 * brace;
+        const push = ease(0.15, 0.5) * (1 - ease(0.78, 1.08));
+        if (t < 1.05) {
+          const want = by(s, 0.62 - 0.14 * ease(0.45, 0.75), 0, 0);
+          const distance = Math.hypot(want.x - m.x, want.z - m.z);
+          const stride = Math.min(distance, 2.8 * dt);
+          if (distance > 0.001) {
+            m.x += (want.x - m.x) * stride / distance;
+            m.z += (want.z - m.z) * stride / distance;
+            speed = stride / Math.max(dt, 0.001);
+          }
+        }
         bow = 0.32 * ease(0.3, 0.65) * (1 - ease(1.2, 1.6));
-        if (t > 0.3 && t < 1.05) mReach = [by(s, 0.17, -0.13, 1.32), { ...by(s, 0.17, 0.13, 1.32), left: true }];
-        sReach = t < 1.6 ? [by(s, 0.2 - fall * 0.2, 0.42, 1.55 - fall * 0.6), { ...by(s, 0.2 - fall * 0.2, -0.42, 1.55 - fall * 0.6), left: true }] : null;
-        const from = by(q.sh, 0.45, 0, 0.9), headY = s.y + 1.55 - fall * 1.25;
-        const hx = s.x - Math.sin(s.heading) * fall * 0.9, hz = s.z - Math.cos(s.heading) * fall * 0.9;
-        W.sheet.position.set(from.x + (hx - from.x) * k, from.y + (headY + 0.1 - from.y) * k, from.z + (hz - from.z) * k);
-        W.sheet.rotation.set(-1.35 * k, s.heading, 0, 'YXZ'); W.sheet.scale.set(0.95, 1.05, 1);
+        if (push) mReach = [-1, 1].map(side => ({
+          ...by(s, 0.17, side * 0.13, 1.32), left: side > 0, w: push
+        }));
+        // Follow the same backward rotation and root lift as the actor in people.js.
+        const angle = fall * Math.PI / 2, sin = Math.sin(angle), cos = Math.cos(angle);
+        const lift = Math.sin(fall * Math.PI) * 0.15 + fall * 0.2;
+        const release = ease(0.25, 0.78);
+        sReach = [1, -1].map(side => ({
+          ...by(s, 0.42 - 0.22 * release - 1.25 * sin,
+            side * (q.span + (0.46 - q.span) * release),
+            lift + (q.height + (1.5 - q.height) * release) * cos),
+          left: side < 0, w: 1 - ease(0.96, 1.46)
+        }));
+        const sheet = by(s, 0.45 - 0.21 * k - 1.32 * sin, 0,
+          lift + (q.height - 0.33 + (1.65 - q.height) * k) * cos + 0.14 * sin);
+        W.sheet.position.copy(sheet);
+        W.sheet.rotation.set(-angle, s.heading, 0.09 * Math.sin(Math.PI * k), 'YXZ');
+        W.sheet.scale.set(q.span * 2 * (1 - k) + 0.92 * k, 0.66 + 0.28 * k, 1);
         if (t > 1.6) { const to = W.at(22, 12.4), d = Math.hypot(to.x - m.x, to.z - m.z) || 1; m.heading = face(m, to); m.x += (to.x - m.x) / d * 3.6 * dt; m.z += (to.z - m.z) / d * 3.6 * dt; speed = 3.6; mReach = null; bow = 0; }
-        if (t > 2.8) { movePlayer(ctx, m, face(m, W.at(29, 13))); return true; }
+        if (t > 2.8) { W.fallen = { ...s, fall: 1, bow: 0 }; movePlayer(ctx, m, face(m, W.at(29, 13))); return true; }
       }
       m.y = ctx.controllerManager.getGroundHeight(m.x, m.z, 'person');
       act(cast, ME, cast.playerModel, { ...m, speed, bow, reach: mReach }, 'idle');
@@ -267,12 +300,14 @@ const SCENES = {
       if (q.phase === 'in') { e = W.at(17, 12.3 - Math.min(0.5, q.pt * 0.2), 1.75); l = W.at(18.5, 14.7, 1.05); }
       else if (q.phase === 'talk' && cut?.k === 0) { e = by(s, 1.25, 0.45, 1.66); l = by(s, 0, 0, 1.45); }
       else if (q.phase === 'talk') { e = by(m, 1.15, -0.55, 1.7); l = by(m, 0, 0, 1.48); }
-      else { e = W.at(18.9, 11.7, 1.7); l = W.at(17.7, 14, 1.05); }
+      else { e = W.at(18.9, 11.7, 1.7); l = W.at(18.35, 14.6, 1.05);
+        const follow = Math.min(1, Math.max(0, (q.pt - 0.55) / 1.05));
+        l.x += 0.86 * follow; l.z += 0.64 * follow; l.y -= 0.41 * follow; }
       return shoot(ctx, new THREE.Vector3(e.x, e.y, e.z), new THREE.Vector3(l.x, l.y, l.z));
     },
-    stop(ctx) {
-      world.sheet.visible = false;
-      for (const k of [ME, S]) act(ctx.cast, k, null, null);
+    stop(ctx, q, next) {
+      act(ctx.cast, ME, null, null);
+      if (!next) clearLaundry(ctx);
       ctx.cast.setConversation?.(null);
       hideMe(ctx, false);
     }
@@ -287,12 +322,17 @@ const SCENES = {
       ctx.cast.preload?.([STORY_CAST['Little G'], STORY_CAST.Brayden]);
     },
     update(ctx, q) {
+      // Keep the same actor during the playable run, including a look back.
+      if (world.fallen) {
+        act(ctx.cast, S, STORY_CAST.Snake, world.fallen, 'idle');
+        fill(ctx.cast, S, 0.36);
+      }
       crew(ctx, q, 10, true);
       const p = ctx.controllerManager.entities.person.position;
       return p.x - world.C.x > 36.5 && Math.abs(p.z - world.C.z - 10) < 3;
     },
     camera(ctx) { return clearCamera(ctx); },
-    stop(ctx, q, next) { if (!next) clearCar(ctx); }
+    stop(ctx, q, next) { clearLaundry(ctx); if (!next) clearCar(ctx); }
   },
   // ---- the car: their lines, everybody in, and away south
   car: {
@@ -352,6 +392,13 @@ const SCENES = {
   }
 };
 
+function clearLaundry(ctx) {
+  world.fallen = null;
+  world.sheet.visible = false;
+  fill(ctx.cast, S, 0);
+  act(ctx.cast, S, null, null);
+}
+
 function putCar(ctx, z) {
   const a = world.at(44.5, z);
   world.car = a;
@@ -392,6 +439,7 @@ export function breakout(name, lines = null) {
     start(c) {
       ctx = c; on = true;
       world ||= makeWorld(c);
+      if (name === 'sneak' || name === 'snake') ctx.cast.preload?.([STORY_CAST.Snake]);
       world.lights.root.visible = true;
       Object.assign(q, { t: 0, lt: 0, k: -1, done: false, leg: 0, hidden: false });
       scene.start(ctx, q);

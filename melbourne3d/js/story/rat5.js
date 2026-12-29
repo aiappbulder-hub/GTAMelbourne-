@@ -43,8 +43,8 @@ function vince() {
   return [
     { at: VINCE_AT, turn: 180, seconds: 3.4, cam: { from: [1.95, 1.75, 0.55], look: [0, 1.22, 0.3], to: [1.7, 1.68, 0.45] }, props: desk,
       enter: (api) => { room('casino'); step = null; },
-      people: [{ who: 'Vince', at: [0.28, 0.66], face: 180, hold: 'bottle', glow: 0x4a6a8c, reach: (t, api) => at(api, 0.45, 1.13, 0.3, Math.min(1, t * 2)) }],
-      update: (t, api, dt) => { if (t > 0.5) (step ||= pour('cut_Vince', 'bottle', api.prop('glass'), 2.6))(dt); } },
+      people: [{ who: 'Vince', at: [0.28, 0.66], face: 180, hold: 'bottle', glow: 0x4a6a8c, reach: () => step?.reach }],
+      update: (t, api, dt) => { if (t > 0.5) (step ||= pour('cut_Vince', 'bottle', api.prop('glass'), 1.9))(dt); } },
     { at: VINCE_AT, turn: 180, seconds: 3.6, cam: { from: [1.35, 1.66, 0.3], look: [-0.1, 1.42, 0.2], to: [1.1, 1.62, 0.24], fov: 46 }, props: desk,
       enter: (api) => api.prop('glass').userData.level(0.85),
       people: [{ who: 'Vince', glow: 0x5a7ea8, path: [[0.05, 0.55]], speed: 0.6, face: 180, bow: 0.25,

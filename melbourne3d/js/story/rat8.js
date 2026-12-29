@@ -410,7 +410,7 @@ const napkin = (t, api) => [by(api, 'Vince', 0.1 + Math.sin(t * 1.2) * 0.02, 0.8
 const folding = (api) => { const q = api.person('Vince'); if (!q) return; const n = K.thing('napkin', 'napkin'); n.position.copy(api.world(0, 0.8, 2.02)); };
 let pouring = null;
 const tessPour = (t, api, dt) => { if (t > 0.3) (pouring ||= pour('cut_Tess', 'bottle', api.prop('glass'), 2.6))(dt); };
-const overGlass = (t, api) => at(api, -0.45, 1.12, 1.52, Math.min(1, t * 2));
+const overGlass = () => pouring?.reach;
 const slide = (t, api) => {
   const k = Math.min(1, Math.max(0, (t - 0.6) / 1.1));
   api.prop('glass').userData.level(0.85);

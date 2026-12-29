@@ -35,7 +35,7 @@ function limb(a, b, r, hex) {
 }
 // one person, the origin at the middle of the head, facing +z (wheel: with a steering wheel in hand; js/car-cabins.js has its own)
 export function personGeometry(look, driver, wheel = true) { return person(look, driver, wheel); }
-function person(look, driver, wheel = true) {
+function person(look, driver, wheel = true, head = null) {
   const parts = [
     tinted(new THREE.SphereGeometry(0.12, 9, 7).scale(0.95, 1.08, 1), look.skin),
     tinted(new THREE.SphereGeometry(0.132, 9, 4, 0, Math.PI * 2, 0, Math.PI * 0.52).rotateX(-0.45).translate(0, 0.012, -0.01), look.hair),
@@ -49,6 +49,7 @@ function person(look, driver, wheel = true) {
     parts.push(limb([s * 0.22, -0.25, 0], elbow, 0.058, look.top), limb(elbow, hand, 0.045, look.skin));
     parts.push(tinted(new THREE.SphereGeometry(0.048, 6, 4).translate(...hand), look.skin));
   }
+  if (head) parts.splice(0, 2, head);
   if (driver && wheel) parts.push(tinted(new THREE.TorusGeometry(0.17, 0.022, 4, 12).rotateX(-0.35).translate(0, -0.3, 0.44), 0x30343a)); // the wheel
   return mergeGeometries(parts);
 }
@@ -112,6 +113,60 @@ export function furnish(body, { glassName = /^glass$/i, cabin = true, opacity = 
   glass.opacityNode = mix(float(opacity), float(0.8), attribute('privacy', 'float'));
   body.add(mesh);
   return seat;
+}
+
+// Sample Callum's existing skin once. Keep the cabin's single vertex-coloured
+// draw and steering pose, including on Low. Coordinates are in the Ara bind pose.
+let callumGeometry;
+function driverGeometry(source) {
+  if (callumGeometry) return callumGeometry;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 128;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  const xyz = [], normals = [], colours = [], tint = new THREE.Color();
+  source.traverse(o => {
+    if (!o.isMesh || !['Skin', 'Eyes', 'Eyebrows', 'Hair'].includes(o.material.name)) return;
+    const { position: pos, normal, uv } = o.geometry.attributes;
+    const index = o.geometry.index, image = o.material.map?.image;
+    if (!index || !uv || !normal) return;
+    let rgba;
+    if (image && ctx) {
+      ctx.clearRect(0, 0, 128, 128);
+      ctx.drawImage(image, 0, 0, 128, 128);
+      rgba = ctx.getImageData(0, 0, 128, 128).data;
+    }
+    const dark = /Hair|Eyebrows/.test(o.material.name);
+    const offset = i => 4 * (Math.max(0, Math.min(127, Math.floor(128 * uv.getX(i)))) +
+      128 * Math.max(0, Math.min(127, Math.floor(128 * uv.getY(i)))));
+    for (let j = 0; j < index.count; j += 3) {
+      const a = index.getX(j), b = index.getX(j + 1), c = index.getX(j + 2);
+      if (Math.min(pos.getY(a), pos.getY(b), pos.getY(c)) < 1.445) continue;
+      if (dark && rgba && rgba[offset(a)+3] + rgba[offset(b)+3] + rgba[offset(c)+3] < 120) continue;
+      for (const i of [a,b,c]) {
+        xyz.push(pos.getX(i), pos.getY(i) - 1.61, pos.getZ(i) - 0.05);
+        normals.push(normal.getX(i), normal.getY(i), normal.getZ(i));
+        const k = offset(i);
+        if (dark) tint.setHex(0x382923);
+        else if (rgba) tint.setRGB(rgba[k]/255, rgba[k+1]/255, rgba[k+2]/255, THREE.SRGBColorSpace);
+        else tint.copy(o.material.color);
+        colours.push(tint.r, tint.g, tint.b);
+      }
+    }
+  });
+  if (!xyz.length) return null;
+  const head = new THREE.BufferGeometry();
+  for (const [key, data] of [['position', xyz], ['normal', normals], ['color', colours]])
+    head.setAttribute(key, new THREE.Float32BufferAttribute(data, 3));
+  callumGeometry = person({ skin: 0xc99072, top: 0x27395a, hair: 0x382923 }, true, false, head);
+  return callumGeometry;
+}
+
+export function fitCallum(driver, source) {
+  const g = driverGeometry(source);
+  if (!g) return;
+  driver.geometry = g;
+  driver.material = makeOccupants(1).material;
+  driver.name = 'CallumAtWheel';
 }
 
 /** One of the player's cars, furnished: a cabin if the model has none, glass to see through and a driver in root.userData.atWheel, shown

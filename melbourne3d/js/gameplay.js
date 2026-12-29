@@ -1,5 +1,5 @@
 import { sharedAudioContext } from './audio-context.js';
-import { furnishPlayerCar } from './occupants.js';
+import { furnishPlayerCar, fitCallum } from './occupants.js';
 import { createCarFire } from './car-fire.js';
 import { createWrecks } from './car-wreck.js';
 import { kidsMode } from './kids-mode.js';
@@ -2596,7 +2596,14 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
       sports.x = car.position.x; sports.z = car.position.z; sports.heading = car.heading;
     }
     // an open-topped car (js/rcc-cars.js: root.userData.driver) shows the player's own rig at the wheel, hands on it
-    { const me = sports.mesh?.userData.atWheel; if (me) me.visible = riding === 'sports' && cm.activeMode === 'car' && !seq; } // (a closed car: a figure at the wheel, js/occupants.js)
+    const me = sports.mesh?.userData.atWheel;
+    if (me) {
+      me.visible = riding === 'sports' && cm.activeMode === 'car' && !seq;
+      if (me.visible && sports.def.id === 'comodo' && !me.userData.fitted && cast?.driverSource) {
+        fitCallum(me, cast.driverSource);
+        me.userData.fitted = true;
+      }
+    }
     const dv = riding === 'sports' && cm.activeMode === 'car' && sports.mesh && !seq && sports.mesh.userData.driver;
     if (dv && cast?.setRider) {
       dv.spin.rotation.z = -(car.steerAngle || 0) * 4;

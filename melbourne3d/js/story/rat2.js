@@ -144,7 +144,7 @@ function tess() {
         props: [...base, table, { key: 'beer', kind: 'glass', at: [0.1, 1.085, 2.0] }],
         enter: (api) => { api.prop('door')?.userData.open(0.75); api.prop('beer').userData.level(0); beer = null; },
         update: (t, api, dt) => {
-          if (t > 1.6) (beer ||= pour('cut_Tess', 'bottle', api.prop('beer'), 2.6))(dt);
+          if (t > 1.6) (beer ||= pour('cut_Tess', 'bottle', api.prop('beer'), 2.2))(dt);
           // (and pushed across the bar to you as her hand comes out)
           api.prop('beer').position.copy(api.world(0.1 + 0.26 * ramp(t, 5.6, 6.3), 1.085, 2.0 + 0.06 * ramp(t, 5.6, 6.3)));
         },

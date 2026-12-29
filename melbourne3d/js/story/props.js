@@ -26,7 +26,8 @@ function vessel(g, color, r0, r1, h, y0) {
 const KINDS = {
   glass(g) { cyl(g, 0.038, 0.032, 0.13, mat(0xcfe6ee, { transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false }), 0, 0, 0, true); const beer = cyl(g, 0.033, 0.029, 0.11, mat(0xd8941c), 0, 0, 0); const head = cyl(g, 0.034, 0.034, 0.015, mat(0xf4ecd8)); g.userData.level = (k) => { beer.visible = head.visible = k > 0.02; beer.scale.y = Math.max(0.02, k); beer.position.y = -0.055 + 0.055 * k; head.position.y = -0.055 + 0.11 * k; }; g.userData.level(0.7); },
   cup(g) { cyl(g, 0.038, 0.032, 0.085, mat(0xf0ece2)); box(g, 0.012, 0.045, 0.028, mat(0xf0ece2), 0, 0, 0.048); },
-  bottle(g) { cyl(g, 0.034, 0.034, 0.2, mat(0x2c5a34), 0, -0.04, 0); cyl(g, 0.012, 0.032, 0.05, mat(0x2c5a34), 0, 0.085, 0); cyl(g, 0.012, 0.012, 0.06, mat(0x2c5a34), 0, 0.14, 0); box(g, 0.07, 0.07, 0.07, mat(0xe8dfc4), 0, -0.05, 0); g.userData.mouth = 0.17; },
+  bottle(g) { cyl(g, 0.034, 0.034, 0.2, mat(0x2c5a34), 0, -0.04, 0); cyl(g, 0.012, 0.032, 0.05, mat(0x2c5a34), 0, 0.085, 0); cyl(g, 0.012, 0.012, 0.06, mat(0x2c5a34), 0, 0.14, 0); cyl(g, 0.0345, 0.0345, 0.075, mat(0xe8dfc4), 0, -0.05, 0);
+    cyl(g, 0.014, 0.014, 0.012, mat(0x441827), 0, 0.162, 0); g.userData.mouth = 0.17; },
   // a chrome beer tap on its own drip tray: the spout reaches 0.15 to +z and pours from 0.19 up (js/story/rat5.js's stream)
   tap(g) {
     const chrome = mat(0xd4d8de, { metalness: 0.85, roughness: 0.22 }), black = mat(0x14100e, { roughness: 0.4 });
@@ -208,6 +209,10 @@ export function dropProps() {
 }
 
 const smooth = (k) => { const v = Math.max(0, Math.min(1, k)); return v * v * (3 - 2 * v); };
+const pours = new Set();
+export function stopPours() {
+  for (const step of pours) step.stop();
+}
 export function pour(person, vesselKind, glass, seconds = 3, { side = 'right', from = 0, to = 0.85 } = {}) {
   const actor = () => (typeof person === 'string' ? window.__city?.cast?.actor(person) : person);
   const stream = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 1, 5), glow(vesselKind === 'teapot' ? 0x7a4a1c : glass.userData.stream || 0xd8941c));
@@ -216,12 +221,31 @@ export function pour(person, vesselKind, glass, seconds = 3, { side = 'right', f
   let t = 0, done = false;
   const at = new THREE.Vector3(), tip = new THREE.Vector3(), d = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
   const along = new THREE.Vector3(), f = new THREE.Vector3(), p = new THREE.Vector3(), target = { x: 0, y: 0, z: 0, w: 0, left: side === 'left', f, p, along, grip: 'pinch' };
+  const bottle = vesselKind === 'bottle';
+  let heldVessel, level = from;
+  // The final bone transforms are only available after the hand solver.
+  const afterPlacement = () => {
+    const b = heldVessel;
+    stream.visible = false;
+    if (!b.visible || t <= 0.75 || t >= seconds + 0.1) return;
+    if (b.userData.spout) tip.copy(b.userData.spout);
+    else tip.set(0, b.userData.mouth || 0.17, 0);
+    b.localToWorld(tip);
+    glass.getWorldPosition(at);
+    if (tip.y <= at.y + (glass.userData.top ?? 0.065)) return;
+    at.y += glass.userData.top === 0.08 ? 0.055 * level : -0.055 + 0.11 * level;
+    const flow = smooth((t - 0.75) / 0.14) * smooth((seconds + 0.1 - t) / 0.15);
+    stream.visible = true;
+    stream.position.copy(tip).add(at).multiplyScalar(0.5);
+    stream.scale.set(flow, tip.distanceTo(at), flow);
+    stream.quaternion.setFromUnitVectors(up, d.subVectors(tip, at).normalize());
+  };
   glass.userData.level?.(from);
   const step = (dt) => {
     if (done) return true;
     const b = giveProp(person, vesselKind, side), a = actor();
     t += dt;
-    const tilt = smooth((t - 0.35) / 0.4) * smooth((seconds + 0.45 - t) / 0.35);
+    const tilt = smooth((t - 0.35) / 0.4) * smooth((seconds + 0.5 - t) / 0.35);
     if (a && b) { // where the hand has to be for the mouth of it to hang over the glass
       glass.getWorldPosition(at); at.y += (glass.userData.top ?? 0.065) + 0.05;
       d.set(at.x - a.group.position.x, 0, at.z - a.group.position.z).normalize();
@@ -231,25 +255,38 @@ export function pour(person, vesselKind, glass, seconds = 3, { side = 'right', f
       if (vesselKind === 'teapot') { at.addScaledVector(d, -0.13); at.y -= 0.04; } else at.addScaledVector(along, -(mouth - grip));
       const h = a.heading ?? a.group.rotation.y;
       f.set(Math.sin(h), 0, Math.cos(h)); p.set(Math.cos(h), 0, -Math.sin(h)).multiplyScalar(side === 'left' ? -1 : 1);
+      if (bottle) {
+        // The fitted bottle points along the thumb axis. Rotate fingers down
+        // as the neck tips forward, and lift clear of the rim on approach.
+        target.grip = 'bottle';
+        f.set(d.x * Math.cos(ang), -Math.sin(ang), d.z * Math.cos(ang));
+        p.set(d.z, 0, -d.x).multiplyScalar(side === 'left' ? -1 : 1);
+        at.addScaledVector(along, -grip);
+        at.addScaledVector(d, -0.31 * (1 - tilt));
+        at.y += 0.24 * (1 - tilt) + 0.055;
+      }
+      heldVessel = b;
+      b.userData.afterPlacement = afterPlacement;
       target.x = at.x; target.y = at.y; target.z = at.z;
       target.w = smooth(t / 0.45) * smooth((seconds + 0.9 - t) / 0.45);
       step.reach = target;
     }
-    const k = smooth((t - 0.75) / Math.max(0.3, seconds - 0.55));
-    glass.userData.level?.(from + (to - from) * k);
-    stream.visible = !!b?.visible && t > 0.75 && t < seconds + 0.2;
-    if (stream.visible) {
-      if (b.userData.spout) tip.copy(b.userData.spout); else tip.set(0, b.userData.mouth || 0.17, 0);
-      tip.applyQuaternion(b.quaternion).add(b.position);
-      glass.getWorldPosition(at); at.y += 0.02;
-      stream.position.copy(tip).add(at).multiplyScalar(0.5);
-      stream.scale.y = tip.distanceTo(at);
-      stream.quaternion.setFromUnitVectors(up, d.subVectors(tip, at).normalize());
-    }
+    const k = smooth((t - 0.75) / Math.max(0.3, seconds - 0.65));
+    level = from + (to - from) * k;
+    glass.userData.level?.(level);
     if (t > seconds + 0.9) step.stop();
     return done;
   };
   step.reach = null;
-  step.stop = () => { done = true; step.reach = null; stream.removeFromParent(); };
+  pours.add(step);
+  step.stop = () => {
+    if (done) return;
+    done = true;
+    pours.delete(step);
+    if (heldVessel?.userData.afterPlacement === afterPlacement) delete heldVessel.userData.afterPlacement;
+    step.reach = null;
+    stream.removeFromParent();
+    stream.geometry.dispose();
+  };
   return step;
 }

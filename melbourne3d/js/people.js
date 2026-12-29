@@ -2296,6 +2296,8 @@ export function createCast({ scene, controllerManager, night = null }) {
     get ready() { return templates.has(PLAYER) && !!clips.m; },
     /** which model plays the player */
     get playerModel() { return PLAYER; },
+    // The closed cabin only needs the bind-pose head, never another animated rig.
+    get driverSource() { return PLAYER === 'ara:player' ? templates.get(PLAYER) : null; },
     get loaded() { return [...templates.keys()]; },
     level: LEVEL,
     active: ACTIVE,

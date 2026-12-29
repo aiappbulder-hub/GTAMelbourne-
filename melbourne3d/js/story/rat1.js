@@ -86,7 +86,8 @@ const ramp = (t, a, b) => Math.max(0, Math.min(1, (t - a) / (b - a)));
 function wine(key, start) {
   let step = null;
   return {
-    update: (t, api, dt) => { if (t >= start) (step ||= pour('cut_Vince', 'bottle', api.prop(key), 2.2))(dt); },
+    update: (t, api, dt) => { if (t >= start) (step ||= pour('cut_Vince', 'bottle', api.prop(key), 2.2, { to: 0.7 }))(dt); },
+    reset: () => { step = null; },
     reach: () => step?.reach || null
   };
 }
@@ -135,7 +136,7 @@ function meet() {
         lines: [['Vince', "So this is the one who doesn't talk."]] },
       // and pours himself a red while you answer
       { seconds: 4, cam: { from: [-0.6, 1.6, 3.15], look: [0.15, 1.22, 0.8], to: [-0.5, 1.56, 2.95] }, props: set('bottle'),
-        update: lunch.update,
+        enter: lunch.reset, update: lunch.update,
         people: [{ who: 'You' }, { who: 'Davo' }, vince({ bow: 0.35, hold: 'bottle', reach: lunch.reach, act: { name: 'pour', at: 0.2, arms: '' } })],
         lines: [['You', "I talk. I just don't rat."]] },
       // now he looks up
@@ -198,8 +199,8 @@ function payday() {
           snake(), vince({ bow: 0.3, reach: (t, api) => (t > 2.4 ? [P(api, -0.06, 0.82, 1.2 - 0.3 * ramp(t, 3, 4), false, ramp(t, 2.4, 3) * (1 - ramp(t, 4.3, 4.9)))] : null) })],
         lines: [['Vince', 'You brought it all back. Most people count it first.', 1.2]] },
       { seconds: 4.6, cam: { from: [1.3, 1.45, 2.7], look: [-0.15, 1.1, 1.1], to: [1.1, 1.4, 2.4] }, props: [...set('bottle'), glass],
-        update: yours.update,
-        people: [{ who: 'You', face: 'Vince' }, { who: 'Davo', face: 'You', reach: null }, vince({ bow: 0, face: 'You', hold: 'bottle', reach: yours.reach })],
+        enter: yours.reset, update: yours.update,
+        people: [{ who: 'You', face: 'Vince' }, { who: 'Davo', face: 'You', reach: null }, vince({ bow: 0.25, face: 'You', hold: 'bottle', reach: yours.reach })],
         lines: [['You', 'I counted it. I just brought it back.']] }
     ]
   };
