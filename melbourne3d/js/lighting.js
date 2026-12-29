@@ -220,6 +220,8 @@ class LightingSystem {
         const disc = smoothstep(0.99985, 0.99997, dot(dir, sd)).mul(w.x.add(w.z)).mul(9.0);
         day = mix(dayCol, photo.add(vec3(disc, disc.mul(0.92), disc.mul(0.8))).mul(this.uSkyExposure).mul(5.0), hvMix.mul(0.92));
       }
+      // Cool the HDR backdrop too. Low renders this directly without a grade.
+      day = day.mul(cityUniforms.uSkyBalance);
       return vec4(mix(day, this.uNightSkyColor, this.uNightFactor), float(1.0));
     })();
     this.sky.material.colorNode = this.skyColorFn(null);
@@ -263,6 +265,10 @@ class LightingSystem {
     this.hemiLight.position.set(0, 300, 0);
     this.scene.add(this.hemiLight);
 
+    this.daySun = new THREE.Color(0xfffefd);
+    this.dayGround = new THREE.Color(0xaeb8c1);
+    this.dayBlue = new THREE.Color(0x3686d3);
+    this.dayHorizon = new THREE.Color(0x9dcdf5);
     this.applyPreset('golden');
 
     // Sky-matched aerial perspective (replaces the flat FogExp2 colour): distant surfaces fade into the baked sky
@@ -363,6 +369,26 @@ class LightingSystem {
     this.scene.environmentIntensity = this.baseEnvIntensity * this.hdriGain;
   }
 
+  // Both the time buttons and interpolated live weather use this path.
+  // Fade out before golden hour and thick cloud. Authored shots keep their own light.
+  daylight(dir, cloud, rain) {
+    const smooth = THREE.MathUtils.smoothstep;
+    const weight = window.__city?.missions?.onJob ? 0 :
+      smooth(dir.y, 0.63, 0.81) * (1 - smooth(cloud, 0.42, 0.85)) *
+      (1 - smooth(rain, 0, 0.2)) * (1 - this.uNightFactor.value);
+    cityUniforms.uDay.value = weight;
+    cityUniforms.uSkyBalance.value.set(1 - 0.49 * weight, 1 - 0.16 * weight, 1 + 0.28 * weight);
+    if (!weight) return;
+    this.sunLight.color.lerp(this.daySun, weight);
+    this.hemiLight.groundColor.lerp(this.dayGround, weight);
+    this.hemiLight.intensity *= 1 + 0.19 * weight;
+    cityUniforms.uSunColor.value.copy(this.sunLight.color);
+    cityUniforms.uSkyTopColor.value.lerp(this.dayBlue, weight);
+    cityUniforms.uSkyHorizonColor.value.lerp(this.dayHorizon, weight);
+    cityUniforms.uCanyonBounce.value *= 1 - 0.78 * weight;
+    this.sky.turbidity.value *= 1 - 0.38 * weight;
+  }
+
   applyPreset(presetId, force = false) {
     // A weather preset (js/weather-presets.js) owns the sky while selected: re-applies (interiors, casino) restore its look
     if (this.weatherCtl?.owns) { this.weatherCtl.reapply(); return; }
@@ -408,6 +434,7 @@ class LightingSystem {
     roadState.wet = w.wet; // (the player's cars lose grip on wet roads, js/vehicle-specs.js)
     cityUniforms.uCanyonBounce.value = p.canyonBounce;
 
+    this.daylight(p.sunDir, this.sky.cloudCoverage.value, w.rain ? 1 : 0);
     this.baseEnvIntensity = p.envIntensity * w.env;
     this.scene.environmentIntensity = this.baseEnvIntensity;
     if (this.rain) this.rain.visible = w.rain;
@@ -446,6 +473,7 @@ class LightingSystem {
     cityUniforms.uRoadWetness.value = s.wet; // (the one shared uniform behind every road, freeway and pavement sheen)
     roadState.wet = s.wet;
     cityUniforms.uCanyonBounce.value = s.canyonBounce;
+    this.daylight(s.sunDir, s.cloudCoverage, s.rain);
     this.baseEnvIntensity = s.envIntensity;
     this.scene.environmentIntensity = s.envIntensity * (this.hdriGain && this.scene.environment !== this.envRenderTarget?.texture ? this.hdriGain : 1) * (1 + f * 1.2);
     this.setRainAmount(s.rain);
@@ -518,6 +546,11 @@ class LightingSystem {
   }
 
   update(focusPos) {
+    const onJob = !!window.__city?.missions?.onJob;
+    if (this.wasOnJob !== onJob) {
+      this.wasOnJob = onJob;
+      if (this.activePresetId === 'midday') this.applyPreset('midday', true);
+    }
     this.updateRain(focusPos);
     if (this.weatherCtl?.owns) this.weatherCtl.update();
     // SunLightShadow automatically fits & texel-snaps its 2 cascades to the view camera frustum

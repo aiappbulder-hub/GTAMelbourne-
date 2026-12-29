@@ -82,6 +82,8 @@ const cityUniforms = {
   uSkySunDir: uniform(new THREE.Vector3(-0.66, 0.34, -0.67).normalize()),
   uInteriorGlow: uniform(0.78),
   uRoadWetness: uniform(0.38),
+  uDay: uniform(0),
+  uSkyBalance: uniform(new THREE.Vector3(1, 1, 1)),
   uCanyonBounce: uniform(0.52)
 };
 
@@ -851,7 +853,7 @@ function createCurtainWallMaterial(opts = {}) {
     );
 
     const skyReflect = mix(cityUniforms.uSkyHorizonColor, cityUniforms.uSkyTopColor, clamp(reflectElev.mul(1.4), 0.0, 1.0));
-    const envReflection = mix(skyReflect, reflectedBuildingCol, inReflectedTower.mul(0.62));
+    const envReflection = mix(skyReflect, reflectedBuildingCol, inReflectedTower.mul(float(0.62).sub(cityUniforms.uDay.mul(0.21))));
     const sunSpec = pow(max(dot(reflectDir, sunDir), 0.0), 48.0).mul(1.25);
 
     // Interior mapping behind the upper-floor glazing.
@@ -859,7 +861,7 @@ function createCurtainWallMaterial(opts = {}) {
     const grime = float(0.56).add(pooledDirt).clamp(0.0, 0.92);
     const glazedBase = mix(aptRoom.xyz.mul(color(0xb6c6bf)), cGlass, grime);
 
-    const glassColor = mix(glazedBase, envReflection, fresnel.mul(uReflectivity).add(0.18))
+    const glassColor = mix(glazedBase, envReflection, mix(fresnel.mul(uReflectivity).add(0.18), float(0.52).add(fresnel.mul(0.42)), cityUniforms.uDay))
       .add(cityUniforms.uSunColor.mul(sunSpec));
 
     const spandrelDark = cFrame.mul(0.52);
@@ -2110,7 +2112,8 @@ function createRoadSurfaceMaterial() {
     // Water filling the pores darkens the surface: damp stains & pools most, the overall wet film a little
     const wetDarkening = mix(mix(float(1.0), float(0.72), damp), float(0.6), puddle).mul(mix(float(1.0), float(0.8), film));
     const roadCol = mix(repaired, cManhole.mul(mhRings), isManhole).mul(wetDarkening);
-    return pbr ? roadCol.mul(pbr.colorRatio) : roadCol;
+    const grain = pbr ? roadCol.mul(pbr.colorRatio) : roadCol;
+    return mix(grain, vec3(dot(grain, vec3(0.2126, 0.7152, 0.0722))), cityUniforms.uDay.mul(0.72));
   })();
 
   mat.roughnessNode = Fn(() => {
@@ -2441,7 +2444,8 @@ function createSidewalkMaterial() {
     const footCol = withJoints
       .mul(mix(float(1.0), float(0.72), max(swWet.x, swPuddle)))
       .mul(mix(float(1.0), float(0.8), swWet.z));
-    return pbr ? footCol.mul(pbr.colorRatio) : footCol;
+    const grain = pbr ? footCol.mul(pbr.colorRatio) : footCol;
+    return mix(grain, vec3(dot(grain, vec3(0.2126, 0.7152, 0.0722))), cityUniforms.uDay.mul(0.88));
   })();
 
   mat.roughnessNode = Fn(() => {
