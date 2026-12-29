@@ -555,6 +555,13 @@ function facadeCell(windowWidth, floorHeight, boxLocal, cornerPier = 0, footprin
   };
 }
 
+// Restrict the baked wall shade to street level even on a tall tower.
+function streetLight(facade, footprintLocal) {
+  if (!footprintLocal) return float(1);
+  const h = facade.wallH.sub(facade.fromTop);
+  return float(1).sub(attribute('facadeWall', 'vec4').w.mul(float(1).sub(smoothstep(0.0, 6.5, h))));
+}
+
 // Rounded light along the top edge of a surveyed building's walls, as if the last 40 cm curved over (its corners are rounded in
 // js/building-footprints.js). At least two pixels wide, so it still softens the edge from a distance (up to 1.5 m).
 function softTop(normal, footprintLocal) {
@@ -881,7 +888,7 @@ function createCurtainWallMaterial(opts = {}) {
     const withCap = mix(finalWall, mix(cFrame, color(0xc9ced3), 0.45), coping);
 
     const surface = mix(mix(withCap, roofColor, isRoof), storefront.color, storefront.mask);
-    return mix(surface, entrance.color, entrance.mask);
+    return mix(surface, entrance.color, entrance.mask).mul(streetLight(facade, footprintLocal));
   })();
 
   mat.roughnessNode = Fn(() => {
@@ -1192,7 +1199,7 @@ function createPreWarBuildingMaterial(opts = {}) {
     const withFrames = mix(wallOrRoof, frameCol, isWindowOpening.mul(sashMask));
     const withGlass = mix(withFrames, glassCol, isWindowGlass);
     const surface = mix(mix(withGlass, acColor, inACBox), storefront.color, storefront.mask);
-    return mix(surface, entrance.color, entrance.mask);
+    return mix(surface, entrance.color, entrance.mask).mul(streetLight(facade, footprintLocal));
   })();
 
   mat.roughnessNode = Fn(() => {

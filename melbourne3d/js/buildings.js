@@ -352,7 +352,7 @@ function buildCityBlocks(scene, landmarkColliders = []) {
       colliders.push({ minX, maxX, minZ, maxZ, minY: b.groundY - 3, groundY: b.groundY - 3, maxY: top, polygon });
       detail.footprints.push({ h: top, pts: polygon.outer, holes: polygon.holes });
     }
-    const neighbours = nearbyReserves(b, 6);
+    record.awnings = detail.awnings;
     detailsToPlace.push({ b: record, detail, masonry: mat < 2 || mat >= 5, rand });
     allBlocks.push(detail);
   }
@@ -365,7 +365,7 @@ function buildCityBlocks(scene, landmarkColliders = []) {
   spreadSignThemes(allBlocks.flatMap((d) => d.awnings), 5); // (5: the signThemes below)
   surveyedBuckets.forEach((items, i) => {
     if (!items.length) return;
-    group.add(createBuildingFootprints(materials[i], items, (i < 2 || i >= 5) ? b => nearbyReserves(b, 2) : undefined));
+    group.add(createBuildingFootprints(materials[i], items, b => nearbyReserves(b, 12), i < 2 || i >= 5));
   });
   group.add(createRoofs(surveyedBuckets.flat()));
 

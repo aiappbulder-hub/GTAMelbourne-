@@ -44,10 +44,34 @@ function roundCorners(ring, joined) {
 const boxVertex = (list, ...values) => list.push(...values.map((v) => Math.min(65535, Math.round(v * 64))));
 // facadeWall in four bytes a corner (12 bytes as floats): along the wall (0 or 1), whether this corner is the building's
 // full height below the top (the shader multiplies by box.y), and the wall kind (read back as value * 255)
-const wallVertex = (list, along, full, kind) => list.push(along * 255, full ? 255 : 0, kind, 0);
+// The unused fourth byte carries occlusion. No extra geometry or texture.
+const wallVertex = (list, along, full, kind, shade = 0) => list.push(along * 255, full ? 255 : 0, kind, shade);
+
+// Trace a few short horizontal probes from the wall when building the mesh.
+// Reject neighbours by bounds before consulting the actual footprint and holes.
+function streetShade(record, a, b, width, nearby) {
+  const nx = (a.y - b.y) / width, nz = (b.x - a.x) / width;
+  const x = (a.x + b.x) / 2, z = (a.y + b.y) / 2;
+  let lane = 0, cover = 0;
+  for (const d of [3, 7, 11]) {
+    const px = x + d * nx, pz = z + d * nz;
+    for (const n of nearby) {
+      if (n.polygons === record.polygons || n.height < 3 || px < n.x0 || px > n.x1 || pz < n.z0 || pz > n.z1) continue;
+      if (n.polygons.some(p => polygonContains(p, px, pz))) {
+        lane = Math.max(lane, (14 - d) * 0.024 * Math.min(1, n.height / d));
+      }
+    }
+  }
+  for (const aw of record.awnings || []) {
+    const dx = aw.x - x, dz = aw.z - z;
+    if (Math.abs(dx * nx + dz * nz - 1) < 0.25 && Math.abs(dx * nz - dz * nx) < width / 2)
+      cover += aw.d / width;
+  }
+  return Math.round(255 * (0.16 + lane + 0.22 * Math.min(1, cover)));
+}
 
 // One merged facade/roof mesh per 1 km cell. Explicit wall coordinates keep window bays metre-sized on any angle.
-function createBuildingFootprints(material, records, getNeighbours) {
+function createBuildingFootprints(material, records, getNeighbours, masonry = true) {
   const cells = new Map();
   records.forEach((record, index) => {
     if (!(record.height > 0)) return;
@@ -57,7 +81,8 @@ function createBuildingFootprints(material, records, getNeighbours) {
     const base = record.baseY || 0; // lifted rigidly on a hill, with a skirt down to the ground on the low side
     const height = record.height, top = height + 0.22 + base, y0 = 0.22 + base;
     const seed = Math.floor(record.seed ?? index * 29) % 1000 + 0.1 + 0.8 * (record.tone ?? 0.5);
-    const neighbours = getNeighbours && height <= 60 ? getNeighbours(record) : [];
+    const nearby = getNeighbours ? getNeighbours(record) : [];
+    const neighbours = masonry && height <= 60 ? nearby : [];
 
     for (const polygon of record.polygons) {
       const rings = [polygon.outer, ...(polygon.holes || [])].map((ring, i) => {
@@ -77,6 +102,7 @@ function createBuildingFootprints(material, records, getNeighbours) {
           const adjacentHeight = !i && neighbours.length ? partyWallHeight(record, a, b, neighbours) : 0;
           const kind = i ? WALL_KINDS.rear : a.arc || adjacentHeight ? WALL_KINDS.lotLine
             : record.storefronts ? WALL_KINDS.shop : WALL_KINDS.front;
+          const shade = streetShade(record, a, b, width, nearby);
           const exposedHeight = adjacentHeight ? Math.max(0, top - adjacentHeight) : height;
           // Match the positive-world-axis tangent used by the shared interior-map view ray.
           const reverse = (Math.abs(dz) >= Math.abs(dx) ? dz : dx) < 0;
@@ -85,7 +111,7 @@ function createBuildingFootprints(material, records, getNeighbours) {
             if (a.arc) cell.normals.push(a.arc[k % 2 * 2], 0, a.arc[k % 2 * 2 + 1]); else cell.normals.push(-dz / width, 0, dx / width);
             // Footprint walls use the box's unused depth for the exposed height above adjoining roofs.
             boxVertex(cell.boxes, width, height, exposedHeight, seed);
-            wallVertex(cell.walls, reverse ? 1 - k % 2 : k % 2, k < 2, kind);
+            wallVertex(cell.walls, reverse ? 1 - k % 2 : k % 2, k < 2, kind, shade);
           }
           cell.indices.push(offset, offset + 1, offset + 2, offset + 2, offset + 1, offset + 3);
           // the skirt: a blank wall from the base down to the footpath on the ground (0.17 m under its top)
@@ -96,7 +122,7 @@ function createBuildingFootprints(material, records, getNeighbours) {
             for (let k = 0; k < 4; k++) {
               cell.normals.push(-dz / width, 0, dx / width);
               boxVertex(cell.boxes, width, height, 0, seed);
-              wallVertex(cell.walls, reverse ? 1 - k % 2 : k % 2, true, WALL_KINDS.lotLine);
+              wallVertex(cell.walls, reverse ? 1 - k % 2 : k % 2, true, WALL_KINDS.lotLine, shade);
             }
             cell.indices.push(so, so + 1, so + 2, so + 2, so + 1, so + 3);
           }
