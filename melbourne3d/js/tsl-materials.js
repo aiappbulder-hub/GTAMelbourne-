@@ -980,6 +980,10 @@ function createPreWarBuildingMaterial(opts = {}) {
 
   // The style's parameters are uniforms (not baked-in constants), so every masonry style compiles to one shader
   const cStone = uniform(new THREE.Color(stoneColor));
+  // Material constants, shared by the colour and relief calculations.
+  const isPanel = wallSet === 'panel', render = wallSet === 'paint';
+  const brickH = isPanel ? floorHeight : wallSet === 'bluestone' ? 0.34 : wallSet === 'brick' ? 0.105 : 0.24;
+  const brickL = isPanel ? windowWidth : wallSet === 'bluestone' ? 0.72 : wallSet === 'brick' ? 0.265 : 0.56;
   const cTrim = uniform(new THREE.Color(trimColor));
   const cGlass = uniform(new THREE.Color(windowGlassColor));
   const cCrown = uniform(new THREE.Color(crownGlowColor));
@@ -1076,11 +1080,9 @@ function createPreWarBuildingMaterial(opts = {}) {
     const isWindowGlass = isWindowOpening.mul(float(1.0).sub(sashMask)).mul(float(1.0).sub(inACBox));
 
     // Anti-Aliased Running-Bond Brickwork & Ashlar Stone Coursing
-    const brickH = 0.24;
-    const brickL = 0.56;
     const rowCoord = vCoord.div(brickH);
     const courseRow = floor(rowCoord);
-    const colCoord = uCoord.div(brickL).add(mod(courseRow, 2.0).mul(0.5));
+    const colCoord = uCoord.div(brickL).add(mod(courseRow, 2.0).mul(isPanel ? 0 : 0.5));
     // Courtyard and party walls use common brick, with weathered parging on some party walls.
     const backBrick = mix(
       mix(color(0x6c3d30), color(0x8a503e), fract(tone.mul(7.31))),
@@ -1092,8 +1094,10 @@ function createPreWarBuildingMaterial(opts = {}) {
       const patch = smoothstep(0.6, 0.76, bNoise2D(vec2(uCoord.mul(0.11), vCoord.mul(0.07)).add(tone.mul(37.0))));
       parged.assign(max(step(0.74, fract(tone.mul(3.7))), patch.mul(0.85)));
     });
-    const backTint = mix(backBrick, color(0x8f8b84), parged);
-    const mortarJoint = max(
+    // Keep the chosen material on returns and blank walls too.
+    const finish = cStone.mul(tone.mul(0.38).add(0.83));
+    const backTint = footprintLocal ? finish.mul(0.87) : mix(backBrick, color(0x8f8b84), parged);
+    const mortarJoint = render ? float(0) : max(
       gridLine(colCoord.mul(brickL), brickL, 0.016),
       gridLine(vCoord, brickH, 0.016)
     ).mul(float(1.0).sub(isRoof)).mul(float(1.0).sub(parged)).mul(float(1.0).sub(coping));
@@ -1164,14 +1168,14 @@ function createPreWarBuildingMaterial(opts = {}) {
       signPaint.assign(vec4(mix(ground, ink, max(letters, border)), cover));
     });
 
-    const wallTint = mix(mix(cStone, backTint, back), signPaint.xyz, signPaint.w);
+    const wallTint = mix(mix(footprintLocal ? finish : cStone, backTint, back), signPaint.xyz, signPaint.w);
     // Trim stone on the band courses, the storefront fascia and the coping capping every wall
     const trimMix = max(isCornice.mul(0.62).add(isGroundFloor.mul(0.28)), coping.mul(0.8));
     const masonryTint = mix(wallTint, cTrim, trimMix)
       .mul(brickRnd.mul(0.14).add(1.0))
       .mul(brickShiftVec)
       .mul(pbr ? pbr.colorRatio : vec3(1.0));
-    const masonryWithMortar = mix(masonryTint, masonryTint.mul(0.62), mortarJoint);
+    const masonryWithMortar = mix(masonryTint, masonryTint.mul(isPanel ? 0.8 : 0.7), mortarJoint);
     const masonryWeathered = mix(masonryWithMortar, cSoot, sootDirt)
       .mul(float(1.0).sub(corniceShadow))
       .mul(float(1.0).sub(isSillUnderShadow.mul(0.42)))
@@ -1233,14 +1237,12 @@ function createPreWarBuildingMaterial(opts = {}) {
     const inY = filteredPulse(cellUV.y, effHalfY, float(1.0).sub(effHalfY), ramp.y);
     const isWindow = inX.mul(inY);
 
-    const brickH = 0.24;
-    const brickL = 0.56;
     const rowCoord = vCoord.div(brickH);
     const courseRow = floor(rowCoord);
-    const colCoord = uCoord.div(brickL).add(mod(courseRow, 2.0).mul(0.5));
+    const colCoord = uCoord.div(brickL).add(mod(courseRow, 2.0).mul(isPanel ? 0 : 0.5));
     const distU = float(0.5).sub(abs(fract(colCoord).sub(0.5))).mul(brickL);
     const distV = float(0.5).sub(abs(fract(rowCoord).sub(0.5))).mul(brickH);
-    const brickDome = smoothstep(0.0, 0.018, distU).mul(smoothstep(0.0, 0.018, distV)).mul(0.0045)
+    const brickDome = render ? float(0) : smoothstep(0.0, 0.018, distU).mul(smoothstep(0.0, 0.018, distV)).mul(0.0045)
       .mul(float(1.0).sub(smoothstep(0.006, 0.012, footprint)));
 
     const sillLedge = filteredPulse(cellUV.y, effHalfY.sub(0.032), effHalfY, ramp.y).mul(inX).mul(0.016);
