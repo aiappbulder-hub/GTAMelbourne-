@@ -7,7 +7,7 @@ const CAPPED = QUALITY === 'low';
 // Longest side, in pixels
 const CAP = POTATO
   ? { plain: 256, near: 512, canvas: 512 }
-  : { plain: 512, near: 1024, canvas: 1024 };
+  : { plain: 448, near: 1024, canvas: 1024 }; // general maps use ~23% less area, faces and signs unchanged
 // Seen close up, so they get the larger cap: faces and bodies, Flinders St Station, the street art, the player's car
 const NEAR = /head|face|skin|body|hair|fss_|streetart|mustang\/(?!28|33)/i;
 

@@ -178,7 +178,7 @@ function buildCityBlocks(scene, landmarkColliders = []) {
     // 1: Historic Warm Red/Terracotta Brick (Garment District / Chelsea / SoHo / Upper West Side)
     [createPreWarBuildingMaterial, {
       wallSet: 'brick',
-      stoneColor: 0xa45a45,
+      stoneColor: 0xb85139,
       trimColor: 0xcab9a0,
       windowGlassColor: 0x16222e,
       windowWidth: 2.4,
@@ -200,7 +200,7 @@ function buildCityBlocks(scene, landmarkColliders = []) {
     }],
     // 3: Dark Bronze / Charcoal Miesian Glass (Avenue of the Americas / Midtown West)
     [createCurtainWallMaterial, {
-      glassTint: 0x242220,
+      glassTint: 0x345063,
       frameTint: 0x3c3631,
       windowWidth: 2.5,
       floorHeight: 3.8,
@@ -222,17 +222,17 @@ function buildCityBlocks(scene, landmarkColliders = []) {
     }],
     // 5: Melbourne painted render (Victorian/Edwardian terraces and shopfronts)
     [createPreWarBuildingMaterial, {
-      wallSet: 'paint', stoneColor: 0xcdbfa6, trimColor: 0xe8e0d0, windowGlassColor: 0x16222e,
+      wallSet: 'paint', stoneColor: 0xefdcb5, trimColor: 0xe8e0d0, windowGlassColor: 0x16222e,
       windowWidth: 2.5, floorHeight: 3.4, litProbability: 0.5, warmth: 0.84, seed: 41.3
     }],
     // 6: Bluestone (Melbourne's warehouses, banks and lane walls)
     [createPreWarBuildingMaterial, {
-      wallSet: 'bluestone', stoneColor: 0x6a675c, trimColor: 0x9a9484, windowGlassColor: 0x16222e,
+      wallSet: 'bluestone', stoneColor: 0x667789, trimColor: 0x9daeb9, windowGlassColor: 0x16222e,
       windowWidth: 2.4, floorHeight: 3.6, litProbability: 0.5, warmth: 0.8, seed: 55.1
     }],
     // 7: Concrete panel (post-war flats and offices)
     [createPreWarBuildingMaterial, {
-      wallSet: 'panel', stoneColor: 0x9a968c, trimColor: 0xb8b4aa, windowGlassColor: 0x1a2836,
+      wallSet: 'panel', stoneColor: 0xb4b9bd, trimColor: 0xb8b4aa, windowGlassColor: 0x1a2836,
       windowWidth: 2.8, floorHeight: 3.3, litProbability: 0.45, warmth: 0.7, seed: 72.9
     }]
   ];
@@ -322,6 +322,9 @@ function buildCityBlocks(scene, landmarkColliders = []) {
   }
   const surveyedBuckets = materials.map(() => []);
   const detailsToPlace = [];
+  // Keep the same material batches in each kilometre cell. A new finish can
+  // only use a batch the original survey already needed in that cell.
+  const batches = new Map();
   for (const b of surveyedBuildings) {
     // On a hill the building is lifted rigidly: its base at the highest footprint corner less up to 0.3 m, with a skirt
     // down to the ground on the low side (js/building-footprints.js). `groundY` is the lowest ground under it.
@@ -340,7 +343,20 @@ function buildCityBlocks(scene, landmarkColliders = []) {
     // The survey has no building-use data; choose retail independently of facade style and roof details.
     const storefronts = b.height >= 6 && mulberry32(seed ^ 0x53544f52)() < 0.55;
     const record = { ...b, tone, storefronts, roof: roofPlan(b, mulberry32(seed ^ 0x524f4f46)) };
-    surveyedBuckets[mat].push(record);
+    const cell = Math.floor(b.cx / 1000) + ',' + Math.floor(b.cz / 1000);
+    batches.set(cell, (batches.get(cell) || 0) | (1 << mat));
+    // Independent of iteration order, detail placement and traffic RNG.
+    const hash = Math.imul(Math.round(b.cx * 10), 73856093) ^ Math.imul(Math.round(b.cz * 10), 19349663);
+    const roll = mulberry32(hash);
+    const finish = roll();
+    record.tone = roll();
+    record.seed = (hash >>> 0) % 1000;
+    record.material = mat;
+    record.cell = cell;
+    if (b.height <= 45 && !(b.year && b.year < 1945)) {
+      record.preferred = finish < 0.22 ? 5 : finish < 0.43 ? 7 : finish < 0.61 ? 1 :
+        finish < 0.76 ? 6 : b.height >= 14 ? 2 : 0;
+    }
     const detail = {
       baseY: b.baseY, cx: b.cx, cz: b.cz, minX: b.minX, maxX: b.maxX, minZ: b.minZ, maxZ: b.maxZ,
       cornices: [], waterTowers: [], hvacUnits: [], awnings: [], scaffoldSheds: [], footprints: []
@@ -358,6 +374,8 @@ function buildCityBlocks(scene, landmarkColliders = []) {
   }
   // Reserve every fire escape before placing storefronts on neighbouring buildings.
   for (const { b, detail, masonry, rand } of detailsToPlace) {
+    const choice = b.preferred ?? b.material;
+    surveyedBuckets[(batches.get(b.cell) & (1 << choice)) ? choice : b.material].push(b);
     const neighbours = nearbyReserves(b, 6);
     for (const reserve of addBuildingDetails(b, detail, { masonry, rand, neighbours })) addReserve(reserve);
     quadtree.insert(detail);
