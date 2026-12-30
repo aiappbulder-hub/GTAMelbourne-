@@ -266,9 +266,10 @@ class LightingSystem {
     this.scene.add(this.hemiLight);
 
     this.daySun = new THREE.Color(0xfffefd);
-    this.dayGround = new THREE.Color(0xaeb8c1);
-    this.dayBlue = new THREE.Color(0x3686d3);
-    this.dayHorizon = new THREE.Color(0x9dcdf5);
+    this.dayGround = new THREE.Color(0xb4b2ac);
+    this.dayBlue = new THREE.Color(0x4f8cc4);
+    this.dayFill = new THREE.Color(0xd3dde6);
+    this.dayHorizon = new THREE.Color(0xc6d8e4);
     this.applyPreset('golden');
 
     // Sky-matched aerial perspective (replaces the flat FogExp2 colour): distant surfaces fade into the baked sky
@@ -377,11 +378,12 @@ class LightingSystem {
       smooth(dir.y, 0.63, 0.81) * (1 - smooth(cloud, 0.42, 0.85)) *
       (1 - smooth(rain, 0, 0.2)) * (1 - this.uNightFactor.value);
     cityUniforms.uDay.value = weight;
-    cityUniforms.uSkyBalance.value.set(1 - 0.49 * weight, 1 - 0.16 * weight, 1 + 0.28 * weight);
+    cityUniforms.uSkyBalance.value.set(1 - 0.26 * weight, 1 - 0.07 * weight, 1 + 0.08 * weight);
     if (!weight) return;
     this.sunLight.color.lerp(this.daySun, weight);
     this.hemiLight.groundColor.lerp(this.dayGround, weight);
-    this.hemiLight.intensity *= 1 + 0.19 * weight;
+    this.hemiLight.color.lerp(this.dayFill, weight); // (shade is a cool grey, not blue paint)
+    this.sunLight.intensity *= 1 - 0.14 * weight; // (pale paving keeps its joints)
     cityUniforms.uSunColor.value.copy(this.sunLight.color);
     cityUniforms.uSkyTopColor.value.lerp(this.dayBlue, weight);
     cityUniforms.uSkyHorizonColor.value.lerp(this.dayHorizon, weight);
