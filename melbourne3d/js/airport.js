@@ -275,11 +275,16 @@ export function createAirport({ scene, controllerManager: cm, mapSystem = null, 
     if (p) { const k = document.createElement('kbd'); k.textContent = p[0]; el.append(k, p[1]); }
   }
   const say = (t, s = 3) => missionSystem()?.sub?.(t, s);
-  const plane = createLightPlane({ scene, cm, selectMode, prompt, gameplay, say });
+  let planePrompt = null, jetPrompt = null;
+  const plane = createLightPlane({ scene, cm, selectMode, prompt: p => { planePrompt = p; }, gameplay, say });
+  let jet = null; // allocate the secret aircraft only on the first airport visit, never at normal city startup
+  const makeJet = () => (jet ||= createLightPlane({ scene, cm, selectMode, prompt: p => { jetPrompt = p; }, gameplay, say,
+    riverfire: true, stand: { x: -3380, z: -3690, heading: Math.PI } })); // beside hangars; no map icon
 
   let group = null, traffic = null, people = null, lights = null, wait = 0, told = false;
   const night = () => uNight?.value ?? 0;
   function make() {
+    makeJet();
     group = build({ uNight: uNight || float(0) }); lights = group.getObjectByName('AirportLights'); scene.add(group); group.updateMatrixWorld(true);
     traffic = createAirportTraffic({ parent: group, night, uNight: uNight || float(0), movers: POTATO ? 1 : 2, parked: QUALITY === 'low' ? 4 : 6 });
     const W = []; // travellers on the footpath and the crossings
@@ -297,11 +302,11 @@ export function createAirport({ scene, controllerManager: cm, mapSystem = null, 
       people.update(dt, cam);
       const e = cm.getActiveEntity();
       if (e && offPlatform(e.position.x, e.position.z) === 0 && e.position.y < Y + 9) {
-        if (e.plane ? traffic.solid(plane.state, 1.5) : traffic.solid(e.position, e.type === 'car' ? 1.2 : 0.4)) e.speed *= 0.4;
+        if (e.plane ? traffic.solid(e.riverfire ? jet.state : plane.state, 1.5) : traffic.solid(e.position, e.type === 'car' ? 1.2 : 0.4)) e.speed *= 0.4;
         carsSolid(e);
       }
     }
-    plane.update(dt, cam);
+    plane.update(dt, cam); jet?.update(dt, cam); prompt(jetPrompt || planePrompt);
     // driven in: say where the plane is, once a visit
     const off = offPlatform(cam.x, cam.z);
     if (off > 200) told = false;
@@ -319,5 +324,5 @@ export function createAirport({ scene, controllerManager: cm, mapSystem = null, 
       if (Math.abs(e.speed) > 2) e.speed *= 0.5;
     }
   }
-  return { update, plane, get built() { return !!group; }, get group() { return group; }, get traffic() { return traffic; } };
+  return { update, plane, get jet() { return jet; }, get built() { return !!group; }, get group() { return group; }, get traffic() { return traffic; } };
 }
