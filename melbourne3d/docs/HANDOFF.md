@@ -12,7 +12,7 @@ The owner should not have to pass messages between us. Read this file before you
 7. Tell the owner in a few plain sentences what changed. No jargon.
 
 ## Now
-WORKING: Claude, js/lighting.js (v211: toning down the blue daylight)
+WORKING: Claude, js/occupants.js and js/gameplay.js (is Callum drawn at the wheel of the Comodo?)
 
 ## Log
 - Codex, v210: prison laundry shove, bottle pours, Callum's head at the Comodo wheel, clear daylight, street shading, wall mix.
