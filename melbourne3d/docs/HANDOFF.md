@@ -22,6 +22,8 @@ FREE
 
 - Codex, v212: hidden original Riverfire show jet at the airport hangars, mobile Burn / keyboard Shift, pooled flame, water glow and temporary cosmetic glass shatter. Normal plane preserved; aircraft and effects lazy-loaded, no story or audio recordings changed. Low 197.8/200 MB; Potato max 94.5/110 MB, heap checks passed, no page errors. Targeted in-game Low tests passed: ordinary plane, hidden jet, takeoff, West Gate bridge, Burn, glass, stop/leave. Inspected Low model/effect and in-game airport captures. No physical phone performance claim.
 
+- Claude, v213: tap to play (story films opened by a page load had no sound), getaway car takes the corner to Poplar Road (R7_PR_CAR moved), Little G out of Nan's table, no giver waiting at the next part's start, phone Skip/job box/Skip drive tidied.
+
 ## Next, in order
 1. Flinders St Station, Princes Bridge and riverside: cafes, umbrellas, railings, green bike lanes, concrete tram-track bed.
 2. Real CBD building shapes from City of Melbourne "2023 Building Footprints" (CC BY 4.0, credit it).
