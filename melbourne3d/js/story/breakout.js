@@ -340,7 +340,7 @@ const SCENES = {
       const W = world;
       W.P.setGate('east', true, true);
       putCar(ctx, 10);
-      q.phase = 'talk'; q.pt = 0; q.z = 10;
+      q.phase = 'talk'; q.pt = 0; q.gone = 0;
       q.me = { ...W.at(40.2, 8.4), heading: 0.9 };
       movePlayer(ctx, W.at(33, 10), Math.PI / 2);
       hideMe(ctx, true);
@@ -360,14 +360,15 @@ const SCENES = {
       }
       if (q.phase === 'away') {
         show = false;
-        q.z = 10 + Math.max(0, q.pt - 0.6) ** 2 * 2.6;
-        putCar(ctx, Math.min(33, q.z));
-        if (q.pt > 3.4) return true;
+        const go = Math.max(0, q.pt - 0.6); // (up to 11 m/s, down the lane and round the corner to the road)
+        q.gone = Math.min(LANE_END, go < 2.1 ? go * go * 2.6 : 11.5 + (go - 2.1) * 11);
+        putCar(ctx, lane(q.gone));
+        if (q.gone >= LANE_END) return true;
       }
       fill(cast, ME, 0.45);
       if (show) { m.y = ctx.controllerManager.getGroundHeight(m.x, m.z, 'person'); act(cast, ME, cast.playerModel, { ...m, speed }, 'idle'); }
       else act(cast, ME, null, null);
-      crew(ctx, q, Math.min(33, q.z), q.phase !== 'away');
+      crew(ctx, q, lane(q.gone || 0), q.phase !== 'away');
       if (ctx.cutting()) talk(ctx, q.lines, ctx.cutting().k, q.lt, () => 'You');
     },
     camera(ctx, q, cut) {
@@ -376,7 +377,7 @@ const SCENES = {
       if (q.phase === 'talk' && !(cut?.k > 0)) { e = W.at(42.95, 10.45, 1.3); l = W.at(44.1, 10.12, 0.98); } // Brayden and his belt
       else if (q.phase === 'talk') { e = W.at(42.6, 8.85, 1.42); l = W.at(43.85, 9.3, 1.08); } // Little G out of the window
       else if (q.phase === 'in') { e = W.at(39.6, 3.6, 2.4); l = W.at(44.5, 10, 1); }
-      else { e = W.at(41.8, 3.4, 2.6); l = W.at(44.5, Math.min(33, q.z), 0.9); }
+      else { const c = lane(q.gone); e = q.gone < 17 ? W.at(41.8, 3.4, 2.6) : W.at(29, 45.5, 2.1); l = W.at(c.x, c.z, 0.9); } // (off down the lane, then from the corner as it comes round and past)
       return shoot(ctx, e, l);
     },
     stop(ctx, q) {
@@ -385,8 +386,8 @@ const SCENES = {
       hideMe(ctx, false);
       clearCar(ctx);
       if (q.done) { // passed: the player has the car, pointed at the city, for what comes next
-        const a = world.at(44.5, 33);
-        Promise.resolve(ctx.gameplay?.boardCar?.('comodo', a.x, a.z, 0)).catch(() => {});
+        const c = lane(LANE_END), a = world.at(c.x, c.z);
+        Promise.resolve(ctx.gameplay?.boardCar?.('comodo', a.x, a.z, c.h)).catch(() => {});
       }
     }
   }
@@ -399,26 +400,37 @@ function clearLaundry(ctx) {
   act(ctx.cast, S, null, null);
 }
 
-function putCar(ctx, z) {
-  const a = world.at(44.5, z);
+// the way out, `s` metres from the gate: down the lane by the east wall, round the corner to the right, along the south wall to
+// Poplar Road (the only road there is: straight on is the park)
+const LANE_END = 53, TURN = 4.5;
+function lane(s) {
+  if (s < 26) return { x: 44.5, z: 10 + s, h: 0 };
+  const a = Math.min(Math.PI / 2, (s - 26) / TURN), on = Math.max(0, s - 26 - TURN * Math.PI / 2);
+  return { x: 44.5 - TURN * (1 - Math.cos(a)) - on, z: 36 + TURN * Math.sin(a), h: -a };
+}
+function putCar(ctx, c) {
+  if (typeof c === 'number') c = { x: 44.5, z: c, h: 0 };
+  const a = world.at(c.x, c.z);
   world.car = a;
-  Promise.resolve(ctx.gameplay?.placeCar?.('comodo', a.x, a.z, 0)).catch(() => {});
+  Promise.resolve(ctx.gameplay?.placeCar?.('comodo', a.x, a.z, c.h)).catch(() => {});
 }
 /** Brayden at the wheel (the right-hand seat, the gate's side), fighting his seatbelt; Little G leaning out of the back window */
-function crew(ctx, q, z, waiting) {
-  const cast = ctx.cast, a = world.at(44.5, z);
+function crew(ctx, q, c, waiting) {
+  if (typeof c === 'number') c = { x: 44.5, z: c, h: 0 };
+  const cast = ctx.cast, a = world.at(c.x, c.z), C = Math.cos(c.h), N = Math.sin(c.h);
+  const inCar = (dx, dy, dz) => ({ x: a.x + dx * C + dz * N, y: a.y + dy, z: a.z - dx * N + dz * C });
   const tug = Math.sin(q.t * 2.2);
-  const bray = { x: a.x - 0.4, y: a.y + 0.45, z: a.z + 0.12, heading: waiting ? -0.75 : 0, hips: true, upright: 0.05 };
+  const bray = { ...inCar(-0.4, 0.45, 0.12), heading: waiting ? -0.75 : c.h, hips: true, upright: 0.05 };
   act(cast, B, STORY_CAST.Brayden, { ...bray, reach: waiting ? [ // the belt: from beside his shoulder down to the buckle at his hip, and again, always in front of his chest
     by(bray, 0.36 - Math.abs(tug) * 0.04, 0.2 - tug * 0.06, 0.28 - tug * 0.13),
     { ...by(bray, 0.34, -0.2, 0.3 + tug * 0.1), left: true }] : null }, 'sit');
   // (sat on the back seat, hips at the driver's height, turned to the window and leaning his shoulders out over the sill; the knees
   // stay inside the door. Driving off he sits back)
-  const lg = { x: a.x - 0.52, y: a.y + 0.53, z: a.z - 0.72, heading: waiting ? -1.15 : -0.3, hips: true, upright: waiting ? 0.5 : 0.08 };
+  const lg = { ...inCar(-0.52, 0.53, -0.72), heading: waiting ? -1.15 : c.h - 0.3, hips: true, upright: waiting ? 0.5 : 0.08 };
   fill(cast, B, 0.6); fill(cast, G, 0.75);
   shins(cast, B, false); shins(cast, G, false);
   giveProp(G, waiting ? 'vape' : null, 'left');
-  const sill = { x: a.x - 0.93, y: a.y + 1.02, z: a.z - 0.3, left: true };
+  const sill = { ...inCar(-0.93, 1.02, -0.3), left: true };
   act(cast, G, STORY_CAST['Little G'], { ...lg, reach: waiting ? [ // beckoning straight out of the window, elbow bent, clear of his face and of the panel behind the window
     { x: a.x - 1.36 + tug * 0.07, y: a.y + 1.2 + tug * 0.08, z: a.z - 0.8 }, sill] : [sill] }, 'sit');
 }

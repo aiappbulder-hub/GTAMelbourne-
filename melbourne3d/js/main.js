@@ -1306,6 +1306,22 @@ async function initApp() {
     selectMode('person'); teleportTo(at.x, at.z, at.heading ?? 0);
     missionSystem.startNow(ratJob);
   }
+  // A browser plays no sound until the page has been touched. A part of the story opens on a film straight after loading (the
+  // prison's phone call), so its first voices were silent: one tap first. Not needed once the page has been touched
+  function tapFirst(go) {
+    const q = new URLSearchParams(location.search);
+    if (!q.has('taptest') && (q.has('nointro') || q.has('autoplay') || !audioSystem.enabled || !navigator.userActivation || navigator.userActivation.hasBeenActive)) return go(); // (?taptest: always, for scripted checks, which count as a touch)
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'tap-first';
+    b.style.cssText = 'position:fixed;inset:0;z-index:130;width:100%;border:0;background:rgba(6,8,12,.72);color:#fff;cursor:pointer;touch-action:manipulation;font:800 clamp(24px,6vw,44px)/1.3 Inter,system-ui,sans-serif;letter-spacing:.06em';
+    b.innerHTML = 'TAP TO PLAY<br><small style="font:600 14px Inter,system-ui,sans-serif;letter-spacing:.02em;opacity:.8">Turns the sound and voices on</small>';
+    document.body.classList.add('tap-first-up');
+    const done = () => { if (!b.isConnected) return; b.remove(); window.removeEventListener('keydown', key, true); document.body.classList.remove('tap-first-up'); audioSystem.unlock(); go(); };
+    const key = (e) => { if (e.key !== 'Escape' && !e.metaKey && !e.ctrlKey && !e.altKey) done(); };
+    b.addEventListener('click', (e) => { e.stopPropagation(); done(); });
+    window.addEventListener('keydown', key, true);
+    document.body.append(b);
+  }
   // Kids mode (js/kids-mode.js): the card that goes straight to being Big Kev
   const kids = missionSystem ? (await import('./kids-mode.js')).createKidsMode({ kangaroo: beKangaroo }) : null;
   window.__city.kids = kids;
@@ -2138,7 +2154,8 @@ async function initApp() {
         if (loadingOverlay) loadingOverlay.classList.add('hidden');
         window.__loaderDoneResolve?.(); // (js/people.js: the story cast and clips download after this)
         if (new URLSearchParams(location.search).has('autoplay')) setTimeout(() => window.__city.autoplay?.start(), 1200); // (&autoplay: js/autoplay.js)
-        if (ratJob >= 0) setTimeout(playRat, 600);
+        if (ratJob < 0 && !kids && missionSystem?.opening) tapFirst(() => {}); // (starting or carrying on with the story: js/missions.js waits for .tap-first-up)
+        if (ratJob >= 0) setTimeout(() => tapFirst(playRat), 600);
         else if (kids) {
           if (intro) freeRoamStart(); // (not intro.skip(): that starts the first story job)
           if (new URLSearchParams(location.search).has('kangaroo')) beKangaroo(); else kids.show();

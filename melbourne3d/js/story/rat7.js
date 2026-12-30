@@ -8,7 +8,7 @@ import { buildKitchen, buildBoard, BOARD } from './nans-kitchen.js';
 import * as THREE from 'three/webgpu';
 
 export const PLACES = {
-  R7_PR_CAR: { x: -25.5, z: -4296, label: 'Pentridge: the getaway car', heading: 0 },
+  R7_PR_CAR: { x: -50, z: -4265.5, label: 'Pentridge: the getaway car', heading: -Math.PI / 2 } /* (round the corner, facing Poplar Road: where js/story/breakout.js leaves it) */,
   R7_NAN: { x: 560, z: -1470, label: "Nan's place, Carlton" }
 };
 export const ROUTES = {};
@@ -171,10 +171,10 @@ const BACK = {
     { seconds: 2.5, cam: ON_YOU, set: { Nan: { reach: overCup, act: { name: 'pour', arms: '' } } }, update: teaTime, lines: [['You', 'Ten years. Over a bong.']] },
     { seconds: 3, cam: ON_G, set: { 'Little G': { bow: 0.15, path: [[1.35, 0.3]], speed: 0.4, hold: 'vape', reach: puff } }, update: (t, api) => { shut(t, api); const s = K.get('tea'); if (s) s.visible = false; const p = K.get('pot'); if (p) p.visible = false; }, lines: [['Little G', 'I know. I counted. I counted every fucking day of it.']] },
     { seconds: 3, cam: ON_G, set: { 'Little G': { bow: 0.05, hold: null, reach: fidget } }, update: shut, lines: [['Little G', "It wasn't the bong, bro. It was Vince's boat. I couldn't get you on the phone.", 0.4]] },
-    // Nan has the vape off him without looking up; he has another one out
-    { seconds: 3.6, cam: { from: [-0.15, 1.6, -1.05], look: [-0.85, 1.2, 0.15], fov: 48 }, update: shut, set: {
-      'Little G': { at: [-0.55, 0.15], face: -90, bow: 0, path: [], loop: null, hold: 'vape', reach: puff, do: [[1.3, { hold: null, reach: null }], [2.5, { hold: 'vape', reach: puff }]] },
-      Nan: { bow: 0.45, reach: (t, api) => [ladling(t, api), t > 0.5 && t < 2.2 ? at(api, -0.75, 1.3, 0.15, Math.min(1, (t - 0.5) * 2), true) : null].filter(Boolean), do: [[1.3, { hold: ['vape', 'left'] }]] } } },
+    // (he stands beside her, north of the table: he used to be set down in the middle of it) Nan has the vape off him without looking up; he has another one out
+    { seconds: 3.6, cam: { from: [0.4, 1.65, 0.35], look: [-1.1, 1.3, -0.35], fov: 50 }, update: shut, set: {
+      'Little G': { at: [-1.2, -0.72], face: 'Nan', bow: 0, path: [], loop: null, hold: 'vape', reach: puff, do: [[1.3, { hold: null, reach: null }], [2.5, { hold: 'vape', reach: puff }]] },
+      Nan: { bow: 0.45, reach: (t, api) => [ladling(t, api), t > 0.5 && t < 2.2 ? at(api, -1.15, 1.3, -0.36, Math.min(1, (t - 0.5) * 2), true) : null].filter(Boolean), do: [[1.3, { hold: ['vape', 'left'] }]] } } },
     { seconds: 2.6, cam: ON_DAVO, set: { Davo: { ...DAVO, path: [[1.9, -0.95]], speed: 0.8 }, Brayden: {}, 'Little G': { bow: 0, face: 'Davo', at: [1.45, 0.75] }, Nan: { face: 'Davo', reach: ladling, bow: 0 } }, update: shut },
     { seconds: 6, cam: ON_DAVO, update: shut, lines: [['Davo', "It was Vince's boat. I didn't know, I swear on my mum. On the recliner. He had three blokes in the cabin and a bag of cement."]] },
     { seconds: 2.5, cam: ON_YOU, set: { You: { face: 150 }, Nan: { face: 90 } }, update: shut, lines: [['You', "So if I'd got on..."]] },
@@ -182,7 +182,7 @@ const BACK = {
     { seconds: 3.4, cam: ON_YOU, set: { You: { face: 145 } }, update: shut, lines: [['You', 'You dobbed me in and you saved my life.', 0.6]] },
     { seconds: 2.6, cam: ON_G, set: { 'Little G': { at: [1.35, 0.6], face: 'You', bow: 0.2 } }, update: shut, lines: [['Little G', '...So are we good, or...?']] },
     // up out of the chair, and the hug (HUG_AT)
-    { seconds: 6.6, cam: HUG, set: { You: { at: [-0.42, 0.42], anim: 'm_sitting_exit', hips: undefined, face: 180, reach: hugArms('You', 'Little G', true), tilt: null, do: [[1.3, { anim: null, face: 'Little G', path: [[0, 0.5], [0.7, 0.88]], speed: 0.9 }], [2.7, { path: [[1.09, 0.91]], speed: 0.6 }], [3.2, { tilt: { roll: 0.3, yaw: -0.45 } }], [5.5, { tilt: null, path: [[0.82, 0.9]], speed: 0.4, back: true }]] }, 'Little G': { bow: 0, hold: null, path: [], loop: null, at: [1.45, 0.74], face: 'You', reach: hugArms('Little G', 'You', false), do: [[3.2, { tilt: { roll: 0.3, yaw: -0.45 } }], [5.5, { tilt: null }]] } }, update: (t, api) => { shut(t, api); K.get('fork') && (K.get('fork').visible = false); }, lines: [['You', 'Come here, you idiot.']] },
+    { seconds: 6.6, cam: HUG, set: { You: { at: [-0.42, 0.42], anim: 'm_sitting_exit', hips: undefined, face: 180, reach: hugArms('You', 'Little G', true), tilt: null, do: [[1.3, { anim: null, face: 'Little G', path: [[-0.05, 0.52], [0, 1.1], [0.75, 1.08]], speed: 1.3 }], [2.7, { path: [[1.09, 0.91]], speed: 0.6 }], [3.2, { tilt: { roll: 0.3, yaw: -0.45 } }], [5.5, { tilt: null, path: [[0.82, 0.9]], speed: 0.4, back: true }]] }, 'Little G': { bow: 0, hold: null, path: [], loop: null, at: [1.45, 0.74], face: 'You', reach: hugArms('Little G', 'You', false), do: [[3.2, { tilt: { roll: 0.3, yaw: -0.45 } }], [5.5, { tilt: null }]] } }, update: (t, api) => { shut(t, api); K.get('fork') && (K.get('fork').visible = false); }, lines: [['You', 'Come here, you idiot.']] },
     { seconds: 4.5, cam: FLOOR, set: { You: { at: [0.95, 1.1], path: [], anim: null, back: false, reach: null, tilt: null, do: null, face: [BOARD.x, BOARD.z] }, 'Little G': { at: [1.9, 0.85], face: 0, bow: 0.45, reach: bend, tilt: null }, Brayden: { at: [0.62, -0.78] }, Davo: { at: [2.2, -0.3], face: [BOARD.x, BOARD.z] } }, update: rooms((t) => Math.min(1, Math.max(0, (t - 0.8) / 1.8))) },
     { seconds: 5, cam: FLOOR, update: open, lines: [['Little G', "It's all there. Every dollar. Brayden's been sleeping on top of it for ten years, he's got no idea."]] },
     { seconds: 2.6, cam: ON_BRAY, set: { Brayden: { face: 25 }, 'Little G': { at: [2.1, 0.7], face: 'You', bow: 0, reach: fidget } }, update: open, lines: [['Brayden', "...I've got no what?"]] },
@@ -197,10 +197,10 @@ const DOORSTEP = { get x() { const d = door(); return d.x + Math.sin((d.turn * M
 export const JOBS = [{
   id: 'R7', act: '2026', name: "Nan's Place", giver: 'Little G', crew: 'Callum', start: { place: 'R7_PR_CAR' }, reward: 1500, chain: true, weather: 'midday',
   call: ['Little G', "Nan's. Carlton."],
-  begin: { card: ["NAN'S PLACE", 'On the run'], quick: true, car: { id: 'comodo', place: 'R7_PR_CAR', heading: 0 } },
+  begin: { card: ["NAN'S PLACE", 'On the run'], quick: true, car: { id: 'comodo', place: 'R7_PR_CAR', heading: -Math.PI / 2 } },
   steps: [
     { text: 'Take the wheel (F to get in).', at: { place: 'R7_PR_CAR' }, r: 8, car: true },
-    { text: 'Lose Marsh and the police.', evade: { lose: 200, hold: 7, speed: 27, file: 'police', color: 0x70767e }, retry: { at: 'R7_PR_CAR', car: 'comodo' }, passenger: 'Little G',
+    { text: 'Lose Marsh and the police.', evade: { lose: 200, hold: 7, speed: 27, file: 'police', color: 0x70767e, from: { x: -25.5, z: -4284, heading: 0 } }, retry: { at: 'R7_PR_CAR', car: 'comodo', heading: -Math.PI / 2 }, passenger: 'Little G',
       lines: [[2, 'Marsh', "Reid's out. All cars. And somebody tell me why his getaway driver just indicated."]] },
     { text: "Drive to Nan's place in Carlton.", at: { place: 'R7_NAN' }, r: 30, car: true, passenger: 'Little G',
       lines: [[3, 'You', 'Davo got me that boat. Davo told me to turn my phone off.'], [10, 'Little G', "...Yeah. Look, bro, let's just get to Nan's."]] },

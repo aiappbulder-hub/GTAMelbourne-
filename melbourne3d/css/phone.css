@@ -115,3 +115,20 @@
   html body.touch-enabled.cinematic :is(.gp-fire, .gp-gun, .gp-aim, .gp-horn, .mu-touch, .gm-wanted) { visibility: hidden; }
   body.touch-enabled .hu-btns button small { display: none; } /* (keyboard and pad names) */
 }
+
+/* ---- the story's buttons and job box on a phone ----
+   Skip is one small pill, never stretched (js/story/bridges.js gives it a left edge, css/style.css a right one: both at once
+   ran it across the whole screen). The job box says its piece, then shrinks to one line (js/missions.js adds .calm). */
+@media (max-width: 620px), (max-height: 500px) {
+  html body.touch-enabled :is(.gm-skipjob, .br-skip, .gm-skip) { width: max-content; max-width: 132px; min-height: 44px; padding: 6px 12px; font-size: 12px; line-height: 1.15; opacity: .85; }
+  html body.touch-enabled .gm-objective { transition: opacity .4s; }
+  html body.touch-enabled .gm-objective.calm { padding: 4px 9px; font-size: 11.5px; line-height: 1.3; opacity: .85; border-radius: 9px; box-shadow: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  html body.touch-enabled .gm-objective.calm::before { display: none; }
+}
+@media (max-width: 620px) and (orientation: portrait) {
+  html body.touch-enabled .br-skip:not(.film) { top: 184px; left: 156px; right: auto; }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  html body.touch-enabled .gm-skipjob, html body.touch-enabled .br-skip:not(.film) { top: 146px; left: auto; right: var(--hx); }
+  html body.touch-enabled .gm-objective { max-width: min(360px, calc(100vw - 430px)); }
+}

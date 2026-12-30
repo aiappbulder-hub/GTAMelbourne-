@@ -832,12 +832,19 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
   const resume = {}; // the step a job was failed at: it picks up from the last `retry` step at or before it
   let skyWas = null; // the weather mode before a job set its own sky
   const skipTarget = () => (mission ? (mission.i === save.progress ? mission.i : -1) : (fails[save.progress] >= 2 && MISSIONS[save.progress] ? save.progress : -1));
+  const small = window.matchMedia('(max-width: 620px), (max-height: 500px)');
+  // the job box: full size when a step is new, one small line once it has been read (phones only: css/phone.css .calm)
+  let boxKey = '', boxT = 0;
+  function calmBox(dt) {
+    const key = `${mission?.i}|${mission?.si}|${elObjective.dataset.job || ''}`;
+    if (key !== boxKey) { boxKey = key; boxT = 0; elObjective.classList.remove('calm'); } else if ((boxT += dt) > 6 && boxT - dt <= 6) elObjective.classList.add('calm');
+  }
   function paintSkipJob() {
     const i = skipTarget(), ok = i >= 0 && !cut && !choiceOpen && !cardUp && !(mission && mission.blackout);
     if (elSkipJob.hidden === ok) elSkipJob.hidden = !ok;
     if (!ok) { skipSure = 0; return; }
     const full = fails[i] >= 2, pay = Math.round(MISSIONS[i].reward * (full ? 1 : 0.5));
-    const txt = skipSure > 0 ? `Tap again to skip (+$${pay.toLocaleString('en-AU')})` : full ? 'Skip mission' : 'Skip mission (half pay)';
+    const txt = small.matches ? (skipSure > 0 ? 'Tap again' : 'Skip \u25B8\u25B8') : skipSure > 0 ? `Tap again to skip (+$${pay.toLocaleString('en-AU')})` : full ? 'Skip mission' : 'Skip mission (half pay)';
     if (elSkipJob.textContent !== txt) elSkipJob.textContent = txt;
     elSkipJob.classList.toggle('sure', skipSure > 0);
   }
@@ -1954,7 +1961,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     }
     if (s.evade) {
       if (!pursuer.active) {
-        const p = playerPos(), o = { x: p.x - 30, z: p.z, heading: 0, speed: s.evade.speed || 29 };
+        const p = playerPos(), o = { x: p.x - 30, z: p.z, heading: 0, ...s.evade.from, speed: s.evade.speed || 29 }; // (from: where the chasing car starts)
         if (s.evade.file) o.file = s.evade.file;
         if (s.evade.color !== undefined) o.color = s.evade.color;
         pursuer.start(o);
@@ -2209,6 +2216,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
   function update(dt, elapsed) {
     phone.update(dt);
     bridge.update(dt);
+    calmBox(dt);
     if (talking > 0 && (talking -= dt) <= 0) { phone.end(); if (afterCall) sub(afterCall, 6); afterCall = ''; }
     calls.update(dt, driveNow());
     messages.update(dt);
@@ -2253,7 +2261,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
         const returning = mission && inScene && mission.si === def.steps.length - 1;
         stkilda.update(dt, inScene && cut ? 'cut' : inScene && near && (!mission || returning) ? 'waiting' : 'off', cut ? cut.lines[cut.k] : null);
       }
-      const show = def && !inScene && !filming && (!mission || cut || held) && (cut || held || !document.body.classList.contains('cinematic'));
+      const show = def && !inScene && !filming && ((!mission && !RAT) || cut || held) && (cut || held || !document.body.classList.contains('cinematic'));
       if (inScene) cast.setGiver(null);
       if (show) {
         const at = (cut || held)?.giver || giverSpot(def);
@@ -2310,7 +2318,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     }
     if (chainJob) {
       if (mission || focus !== null && focus !== chainJob.n || cur() !== chainJob.n) chainJob = null;
-      else if (!cut && !choiceOpen && !cardUp && bigT <= 0 && (chainJob.t -= dt) <= 0) { const n = chainJob.n; chainJob = null; start(n, { chain: true }); }
+      else if (!cut && !choiceOpen && !cardUp && bigT <= 0 && !document.body.classList.contains('tap-first-up') && (chainJob.t -= dt) <= 0) { const n = chainJob.n; chainJob = null; start(n, { chain: true }); }
     }
     if (!mission && !onStory()) {
       // free roam: nothing pink, no phone, no objective line until a job is started from the Jobs list
@@ -2623,6 +2631,8 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     update,
     /** A call is on its way (js/story/bridges.js): 'drive' (take a drive), 'ring' or 'talk' (js/autoplay.js) */
     get waiting() { return bridge.waiting ? bridge.wait.phase : null; },
+    /** A part of the story is about to open by itself */
+    get opening() { return !!chainJob; },
     /** Skip the current job (HUD button, pause menu): see skipJob() */
     skipMission() { return skipJob(); },
     /** The job a skip would apply to (index), or -1 */

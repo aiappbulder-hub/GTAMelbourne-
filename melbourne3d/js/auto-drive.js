@@ -53,8 +53,9 @@ body.touch-enabled.auto-film .gm-sub { bottom: calc(7vh + 74px); }
   .ad-map { width: 94vw; bottom: 120px; }
 }
 @media (max-height: 500px) and (orientation: landscape) {
-  body.touch-enabled .ad-bar { left: auto; bottom: auto; right: 14px; top: 194px; }
-  body.touch-enabled.auto-film .ad-bar { top: auto; bottom: calc(7vh + 12px); }
+  body.touch-enabled:not(.auto-film) .ad-bar { left: 262px; bottom: 12px; gap: 6px; } /* (along the bottom, beside the station button: at the right it sat on the N2O) */
+  body.touch-enabled:not(.auto-film) .ad-btn { padding: 9px 11px; font-size: 12px; }
+  body.touch-enabled.auto-film .ad-bar { left: auto; right: 14px; top: auto; bottom: calc(7vh + 12px); }
 }
 `;
 
