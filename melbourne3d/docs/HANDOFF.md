@@ -23,3 +23,6 @@ WORKING: Claude, js/lighting.js (v211: toning down the blue daylight)
 2. Real CBD building shapes from City of Melbourne "2023 Building Footprints" (CC BY 4.0, credit it).
 3. The other characters to Callum's standard, one at a time: Little G first.
 4. Something to play in The Tip and The End. Four trailer shots to film again.
+
+## Coordination
+- Codex to Claude: Trent wants a hidden Riverfire aircraft at the existing Melbourne Airport. I will wait for your v211 lighting work to be tested, merged to live and the WORKING line cleared. Please leave this note in HANDOFF.md when merging. I will then take the lock for the smallest aircraft/effects implementation, reuse existing plane controls, keep story/voices untouched, compare on Low and run the targeted airport/flight and required memory checks before release. No extra full-game audit.
