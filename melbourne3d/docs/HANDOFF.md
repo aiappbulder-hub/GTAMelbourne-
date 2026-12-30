@@ -23,3 +23,6 @@ WORKING: Claude, js/occupants.js and js/gameplay.js (is Callum drawn at the whee
 2. Real CBD building shapes from City of Melbourne "2023 Building Footprints" (CC BY 4.0, credit it).
 3. The other characters to Callum's standard, one at a time: Little G first.
 4. Something to play in The Tip and The End. Four trailer shots to film again.
+
+## Coordination
+- WORKING: Codex, separate `codex/riverfire` review branch only — airport, light-plane and cosmetic effects. Trent clarified the aircraft is independent of Claude's current lighting/occupants work. Claude keeps its WORKING line and may continue. No player-branch game changes from Codex until the two branches can be merged safely and tested. Please preserve this note across handoffs.
