@@ -155,6 +155,21 @@ export function lightPlaneGeometry(paint = 0xc8202c) {
   g.push(box(0.5, 0.16, 0.05, 0, 1.2, 2.71, DARK)); // cooling intake
   return mergeGeometries(g);
 }
+// The fictional, unarmed Riverfire show jet. One vertex-coloured mesh, no external assets.
+export function riverfireJetGeometry() {
+  const g = [], hull = 0x8d989d, dark = 0x26363f, trim = 0xd7e0e2, canopy = 0x163b50;
+  g.push(loft([[6.4,0.04,0.08,1.5],[5.4,0.32,0.3,1.55],[3.6,0.65,0.6,1.62],[1.8,0.92,0.75,1.63],[-1.0,1.0,0.72,1.58],[-3.5,0.88,0.64,1.5],[-5.4,0.6,0.52,1.45]], 14, hull));
+  g.push(loft([[3.7,0.2,0.06,2.03],[2.9,0.53,0.40,2.08],[1.7,0.59,0.48,2.12],[0.6,0.48,0.26,2.06],[-0.15,0.18,0.06,1.97]], 12, canopy));
+  for (const sign of [-1,1]) {
+    g.push(wing({x:sign*0.66,y:1.5,z:2.7,chord:6.1,t:0.37},{x:sign*4.25,y:1.55,z:-1.7,chord:1.55,t:0.12},hull));
+    g.push(wing({x:sign*0.5,y:1.55,z:-3.6,chord:2.0,t:0.2},{x:sign*2.2,y:1.63,z:-4.6,chord:0.75,t:0.1},trim));
+    g.push(wing({x:sign*0.56,y:1.8,z:-2.9,chord:2.65,t:0.18},{x:sign*1.35,y:3.6,z:-4.35,chord:0.9,t:0.11}, 0x546871,0,true));
+    g.push(cyl(0.39,0.43,0.55,'z',sign*0.47,1.45,-5.2,dark),box(0.17,0.73,0.14,sign*0.9,0.55,-1.1,trim),cyl(0.27,0.27,0.16,'x',sign*0.94,0.29,-1.1,dark));
+    g.push(box(0.09,0.055,0.68,sign*4.12,1.59,-2.13,sign>0?0x44d08a:0xe24136));
+  }
+  g.push(box(0.12,0.9,0.13,0,0.64,3.1,trim),cyl(0.21,0.21,0.14,'x',0,0.23,3.1,dark));
+  return mergeGeometries(g);
+}
 export function propGeometry() {
   const g = [noUv(loft([[0.34, 0.02, 0.02, 0], [0.18, 0.12, 0.12, 0], [0, 0.17, 0.17, 0]], 10, 0xc8202c))];
   for (const s of [1, -1]) { const b = box(0.13, 0.82, 0.03, 0, 0, 0, 0x1d1f22); b.rotateY(0.35).translate(0, 0.45, 0.08); if (s < 0) b.rotateZ(Math.PI); g.push(b, box(0.13, 0.1, 0.032, 0, s * 0.84, 0.08, 0xf2c230)); }

@@ -11,7 +11,8 @@ import * as THREE from 'three/webgpu';
 import { sharedAudioContext } from './audio-context.js';
 import { inWater, ISLAND_BOUNDS } from './melbourne-config.js';
 import { STAND, AP, airportGround, offPlatform } from './airport-data.js';
-import { lightPlaneGeometry, propGeometry, plainMaterial } from './airport-models.js';
+import { lightPlaneGeometry, riverfireJetGeometry, propGeometry, plainMaterial } from './airport-models.js';
+import { createRiverfireFx } from './riverfire.js';
 
 export const PLANE = { max: 78, rotate: 29, stall: 25, ceiling: 420, reach: 7, edge: 2200, hardLanding: 8.5, flare: 3 };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -61,29 +62,30 @@ export function stepPlane(p, keys, dt, floor) {
   return null;
 }
 
-export function createLightPlane({ scene, cm, selectMode, prompt, gameplay = () => null, say = () => {} }) {
+export function createLightPlane({ scene, cm, selectMode, prompt, gameplay = () => null, say = () => {}, stand = STAND, riverfire = false }) {
   const heli = cm.entities.helicopter;
   const mesh = new THREE.Group(), tilt = new THREE.Group(), prop = new THREE.Group();
-  mesh.name = 'LightPlane'; mesh.add(tilt);
+  mesh.name = riverfire ? 'RiverfireJet' : 'LightPlane'; mesh.add(tilt);
   const mat = plainMaterial(), disc = new THREE.Mesh(new THREE.CircleGeometry(0.92, 24), new THREE.MeshBasicNodeMaterial({ color: 0xb8c0c8, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false }));
-  tilt.add(new THREE.Mesh(lightPlaneGeometry(), mat));
+  tilt.add(new THREE.Mesh(riverfire ? riverfireJetGeometry() : lightPlaneGeometry(), mat));
   prop.position.set(0, 1.14, 2.76); prop.add(new THREE.Mesh(propGeometry(), mat)); disc.position.z = 0.1; prop.add(disc);
-  tilt.rotation.order = 'YXZ'; tilt.add(prop); mesh.visible = false; scene.add(mesh);
+  tilt.rotation.order = 'YXZ'; if (!riverfire) tilt.add(prop); mesh.visible = false; scene.add(mesh);
+  const riverFx = riverfire ? createRiverfireFx(scene, cm) : null;
   // a yellow arrow bobbing over it, so it is found from across the apron
   const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.7, 1.4, 4).rotateX(Math.PI), new THREE.MeshBasicNodeMaterial({ color: 0xffd23f, fog: false }));
   arrow.name = 'PlaneArrow'; arrow.visible = false; scene.add(arrow);
   const dummy = () => new THREE.Object3D();
   const ent = {
-    type: 'helicopter', label: 'Light Plane', plane: true, mesh, tiltPivot: tilt, mainRotorPivot: dummy(), tailRotorPivot: dummy(),
-    position: new THREE.Vector3(), heading: STAND.heading, speed: 0, verticalSpeed: 0, pitchAngle: 0, rollAngle: 0,
-    cameraTargetOffset: new THREE.Vector3(0, 1.7, 0), chaseDistance: 13, chaseHeight: 3.4
+    type: 'helicopter', label: riverfire ? 'Riverfire Jet' : 'Light Plane', plane: true, riverfire, mesh, tiltPivot: tilt, mainRotorPivot: dummy(), tailRotorPivot: dummy(),
+    position: new THREE.Vector3(), heading: stand.heading, speed: 0, verticalSpeed: 0, pitchAngle: 0, rollAngle: 0,
+    cameraTargetOffset: new THREE.Vector3(0, 1.7, 0), chaseDistance: riverfire ? 20 : 13, chaseHeight: riverfire ? 4.7 : 3.4
   };
   const P = { x: 0, y: 0, z: 0, heading: 0, speed: 0, vy: 0, pitch: 0, roll: 0, throttle: 0, air: false };
   const person = cm.entities.person;
   let wreck = 0, told = 0, spin = 0;
   const flying = () => cm.entities.helicopter === ent && cm.activeMode === 'helicopter';
   function park() {
-    Object.assign(P, { x: STAND.x, y: AP.y, z: STAND.z, heading: STAND.heading, speed: 0, vy: 0, pitch: 0, roll: 0, throttle: 0, air: false });
+    Object.assign(P, { x: stand.x, y: AP.y, z: stand.z, heading: stand.heading, speed: 0, vy: 0, pitch: 0, roll: 0, throttle: 0, air: false });
     put();
   }
   function put() {
@@ -98,7 +100,7 @@ export function createLightPlane({ scene, cm, selectMode, prompt, gameplay = () 
     cm.entities.helicopter = ent; P.throttle = 0; P.speed = 0; put();
     selectMode('helicopter');
     if (cm.activeMode !== 'helicopter') { cm.entities.helicopter = heli; return false; }
-    say(touch() ? 'Push the stick up to go. Hold Climb to take off' : 'Hold W for throttle, then Space to lift off', 8);
+    say(riverfire ? (touch() ? 'Riverfire Jet. Hold Climb to take off; hold Burn in the air.' : 'Riverfire Jet. Fly as usual; hold Shift for Dump & Burn.') : touch() ? 'Push the stick up to go. Hold Climb to take off' : 'Hold W for throttle, then Space to lift off', 8);
     return true;
   }
   const touch = () => matchMedia('(pointer: coarse)').matches;
@@ -122,7 +124,7 @@ export function createLightPlane({ scene, cm, selectMode, prompt, gameplay = () 
       const q = { x, y: cm.getGroundHeight(x, z, 'person') ?? 0, z }; cm.resolveHorizontalCollision(q, 0.6);
       if (Math.hypot(q.x - x, q.z - z) < 0.05) spot = q;
     }
-    cm.activeMode = old; spot ||= { x: STAND.x + 6, z: STAND.z };
+    cm.activeMode = old; spot ||= { x: stand.x + 6, z: stand.z };
     const h = Math.atan2(P.x - spot.x, P.z - spot.z);
     out(spot.x, spot.z, h);
     person.speed = 0;
@@ -162,7 +164,7 @@ export function createLightPlane({ scene, cm, selectMode, prompt, gameplay = () 
   };
   window.addEventListener('keydown', (e) => {
     if (e.code !== 'KeyF' || e.repeat || (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT'))) return;
-    if (flying()) { if (!leave()) say(P.air ? 'Land first' : 'Stop first', 1.5); } else if (near()) { e.stopImmediatePropagation(); board(); }
+    if (flying()) { e.stopImmediatePropagation(); if (!leave()) say(P.air ? 'Land first' : 'Stop first', 1.5); } else if (near()) { e.stopImmediatePropagation(); board(); }
   }, true);
 
   // sound: a prop engine, two saws and their beat through a low filter
@@ -177,7 +179,7 @@ export function createLightPlane({ scene, cm, selectMode, prompt, gameplay = () 
     const T = snd.ctx.currentTime, r = 0.35 + P.throttle * 0.55 + Math.min(0.12, P.speed / 600);
     snd.g.gain.setTargetAtTime(on ? 0.035 + P.throttle * 0.05 : 0, T, 0.15);
     if (!on) return;
-    snd.a.frequency.setTargetAtTime(88 * r, T, 0.2); snd.b.frequency.setTargetAtTime(88.9 * r * 1.5, T, 0.2); snd.lp.frequency.setTargetAtTime(260 + 900 * r, T, 0.2);
+    snd.a.frequency.setTargetAtTime((riverfire ? 47 : 88) * r, T, 0.2); snd.b.frequency.setTargetAtTime((riverfire ? 67 : 88.9 * 1.5) * r, T, 0.2); snd.lp.frequency.setTargetAtTime((riverfire ? 650 : 260) + 900 * r, T, 0.2);
   }
   function squeal(v) {
     if (!snd) return;
@@ -193,6 +195,10 @@ export function createLightPlane({ scene, cm, selectMode, prompt, gameplay = () 
     const set = (s, t) => { const el = document.querySelector('#touch-controls ' + s); if (el) el.textContent = t; };
     if (on) { set('[data-touch-label="up"]', 'Climb'); set('[data-touch-label="down"]', 'Dive'); } // (selectMode puts them back)
     set('.touch-caption', on ? 'Power & turn' : 'Move & steer');
+    if (riverfire) {
+      const button = document.querySelector('#touch-controls [data-touch-action="nitro"]');
+      if (button) { button.hidden = !on && cm.activeMode !== 'car'; button.setAttribute('aria-label', on ? 'Dump & Burn' : 'Nitrous boost'); set('[data-touch-label="nitro"]', on ? 'Burn' : 'N₂O'); }
+    }
   }
   let left = 0;
   function update(dt, cam) {
@@ -213,10 +219,11 @@ export function createLightPlane({ scene, cm, selectMode, prompt, gameplay = () 
     name(run);
     if (run && P.air !== wasAir) { wasAir = P.air; say(P.air ? (touch() ? 'Flying. To land: hold Dive near open ground, it levels out for you' : 'Flying. To land: Q or C down to open ground') : 'Down. It stops by itself, then tap Get out', 7); }
     if (!run) wasAir = false;
-    arrow.visible = mesh.visible && !run && onFoot() && Math.hypot(P.x - cam.x, P.z - cam.z) < 400;
+    arrow.visible = !riverfire && mesh.visible && !run && onFoot() && Math.hypot(P.x - cam.x, P.z - cam.z) < 400;
     if (arrow.visible) { bob += dt; arrow.position.set(P.x, P.y + 5 + Math.sin(bob * 3) * 0.35, P.z); arrow.rotation.y = bob * 1.5; }
-    prompt(near() ? ['F', 'Fly the plane', board] : run && !P.air && P.speed < 3 && P.throttle < 0.05 ? ['F', 'Get out', leave] : null);
+    riverFx?.update(dt, P, run && P.air && !document.hidden && !!(cm.keys.nitro || cm.keys.sprint), cam);
+    prompt(near() ? ['F', riverfire ? 'Fly the Riverfire jet' : 'Fly the plane', board] : run && !P.air && P.speed < 3 && P.throttle < 0.05 ? ['F', 'Get out', leave] : null);
   }
   park();
-  return { update, board, leave, park, state: P, ent, flying, near };
+  return { update, board, leave, park, state: P, ent, flying, near, riverFx };
 }
