@@ -24,7 +24,7 @@ FREE
 
 - Claude, v213: tap to play (story films opened by a page load had no sound), getaway car takes the corner to Poplar Road (R7_PR_CAR moved), Little G out of Nan's table, no giver waiting at the next part's start, phone Skip/job box/Skip drive tidied.
 
-- Claude, v214: the last scene. Callum's left arm goes round Tess (they stand at the north glass now); New Year's Eve fireworks over the CBD from the balcony (js/story/nye-fireworks.js, one draw call), 30 s, card over the show. Checked with tools/melbourne/test-ending.cjs and test-memory.cjs (WebGL, software rendering; not on WebGPU or a real phone, sound not heard).
+- Claude, v214: the last scene. Callum's left arm goes round Tess (they stand at the north glass now); New Year's Eve fireworks over the CBD from the balcony (js/story/nye-fireworks.js, one draw call), 30 s, card over the show. Checked with tools/melbourne/test-ending.cjs and test-memory.cjs (WebGL, software rendering; not on WebGPU or a real phone, sound not heard). Then a second look pass: billowing smoke, denser and bigger bursts, thinner lasers, heads up. test-ending (Low, Medium, phone size, Potato) and test-memory pass; Low textures 197.8 of 200 MB. The fireworks alone also draw on software WebGPU without errors; the full game there could not be run (out of memory). Not checked on a real phone or graphics card, nor by ear.
 
 ## Next, in order
 1. Flinders St Station, Princes Bridge and riverside: cafes, umbrellas, railings, green bike lanes, concrete tram-track bed.

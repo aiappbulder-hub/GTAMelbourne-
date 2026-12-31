@@ -36,7 +36,10 @@ const look = (p, from, to) => p.evaluate(([from, to]) => {
   S.camera = () => { cam.position.set(from[0], Y + from[1], from[2]); cam.lookAt(to[0], Y + to[1], to[2]); cam.fov = 40; cam.updateProjectionMatrix(); cam.updateMatrixWorld(); C.cameraSystem.currentPos.copy(cam.position); C.cameraSystem.currentLookAt.set(to[0], Y + to[1], to[2]); return true; };
 }, [from, to]);
 const unlook = (p) => p.evaluate(() => { __city.shots.camera = window.__cam; });
-const gone = (p) => p.evaluate(() => ({ nye: !!__city.nye, mesh: !!__city.scene.getObjectByName('NyeFireworks'), css: document.body.classList.contains('nye') }));
+const gone = async (p) => {
+  await p.waitForFunction(() => !document.body.classList.contains('nye'), null, { timeout: 30000, polling: 500 }).catch(() => {}); // (the card fades first; frames are slow here)
+  return p.evaluate(() => ({ nye: !!__city.nye, mesh: !!__city.scene.getObjectByName('NyeFireworks'), css: document.body.classList.contains('nye') }));
+};
 
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
@@ -91,9 +94,11 @@ const gone = (p) => p.evaluate(() => ({ nye: !!__city.nye, mesh: !!__city.scene.
     await ctx.close();
   }
   // ---- Medium, and a phone lying down ------------------------------------------------------------------------------------
-  for (const [name, quality, view, phone] of [['finale-card-medium', 'medium', { width: 960, height: 540 }], ['finale-card-phone', 'low', { width: 844, height: 390 }, true]]) {
+  for (const [name, quality, view, phone] of [['finale-card-medium', 'medium', { width: 960, height: 540 }], ['finale-card-phone', 'low', { width: 844, height: 390 }, true], ['finale-card-potato', 'potato', { width: 960, height: 540 }]]) {
     const { ctx, p, errors } = await open(b, quality, view, phone);
     await still(p, 2, 6, 23); await shot(p, name);
+    console.log(name, 'quads', await p.evaluate(() => __city.nye.count));
+    check(await p.evaluate(() => __city.nye.alive()) > 0, `bursts alive (${name})`);
     check(!errors.length, `no page errors (${name})`, errors.slice(0, 3).join(' | '));
     await ctx.close();
   }

@@ -128,7 +128,7 @@ const party = () => ({
 
 // ---- the balcony ------------------------------------------------------------------------------------------------------
 // At the north glass, over the river and the city. Tess is on his left; his left arm goes round behind her to her waist.
-const PAIR = { You: { at: L(-399.15, 586.88), face: 180, anim: 'idle', reach: (t, api) => waist(api) }, Tess: { at: L(-399.55, 586.73), face: 180, anim: 'idle', lean: -0.05 } };
+const PAIR = { You: { at: L(-399.15, 586.88), face: 180, anim: 'idle', bow: -0.3, reach: (t, api) => waist(api) }, Tess: { at: L(-399.55, 586.73), face: 180, anim: 'idle', bow: -0.26, lean: -0.05 } };
 const POLE = { x: 0, y: -0.25, z: 1 }; // (the elbow back, clear of her)
 function waist(api) {
   const q = api.person('Tess');
@@ -150,7 +150,7 @@ function startShow() {
     const c = window.__city;
     show = createNyeFireworks({
       scene: c.scene, camera: c.cameraSystem.camera, renderer: c.renderer, colliders: c.controllerManager.colliders, audio: c.audio,
-      origin: { x: -403, y: P().Y + 4, z: 595 }, density: POTATO ? 0.45 : QUALITY === 'low' ? 0.7 : 1,
+      origin: { x: -403, y: P().Y + 4, z: 595 }, density: POTATO ? 0.45 : QUALITY === 'low' ? 0.7 : 0.76,
       calm: !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
     });
     c.nye = show; // (for scripted checks)

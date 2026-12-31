@@ -13,7 +13,7 @@
 //              do: [[t, patch]] (change any of these t seconds in) }]     (someone listed with no `at` carries on from the shot before)
 //   props: [{ key, kind (js/story/props.js), at: [x, y, z], turn: deg }]
 //   lines: [[who, text, t?]]   said one after another (not before t)
-//   bow: rad (in a person, head down)
+//   bow: rad (in a person, head down; negative, up)
 //   glow: 0xrrggbb (in a person: lit by a screen or a lamp of that colour)
 //   hips (in a person): sitting with the hips that high; phone: the lines come down a phone; scene.end(api): tidy up
 //   card: ['TITLE', 'small'] (a black card), html: an overlay, update(t, api, dt), enter(api)
@@ -336,7 +336,7 @@ export function createShots({ scene, cast, cameraSystem, controllerManager, voic
         }
       }
       q.bowK = (q.bowK || 0) + ((q.cfg.bow || 0) - (q.bowK || 0)) * 0.06;
-      if (q.bowK < 0.02) continue;
+      if (Math.abs(q.bowK) < 0.02) continue; // (less than none: chin up)
       const root = cast.actor(keyOf(n))?.root;
       for (const [name, share] of [['Spine2', 0.25], ['Neck', 0.35], ['Head', 0.55]]) {
         const bone = root?.getObjectByName(name) || root?.getObjectByName(`Bip01_${name}`);
