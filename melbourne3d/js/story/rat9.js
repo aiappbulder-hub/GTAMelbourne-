@@ -127,16 +127,23 @@ const party = () => ({
 });
 
 // ---- the balcony ------------------------------------------------------------------------------------------------------
-const PAIR = { You: { at: L(-400.45, 590.4), face: -90, reach: (t, api) => by(api, 'You', 0.46, 1.34, -0.06) }, Tess: { at: L(-400.45, 591.0), face: -90 } };
-const arm = (t, api) => { const q = api.person('Tess'); return q ? { x: q.x, y: q.y + 1.36, z: q.z, w: 1, left: false } : null; };
+// At the north glass, over the river and the city. Tess is on his left; his left arm goes round behind her to her waist.
+const PAIR = { You: { at: L(-399.15, 586.88), face: 180, anim: 'idle', reach: (t, api) => waist(api) }, Tess: { at: L(-399.55, 586.73), face: 180, anim: 'idle', lean: -0.05 } };
+const POLE = { x: 0, y: -0.25, z: 1 }; // (the elbow back, clear of her)
+function waist(api) {
+  const q = api.person('Tess');
+  if (!q) return null;
+  const rx = -Math.cos(q.h), rz = Math.sin(q.h), fx = Math.sin(q.h), fz = Math.cos(q.h); // her right, her front
+  return { x: q.x - rx * 0.19 - fx * 0.11, y: q.y + 1.05, z: q.z - rz * 0.19 - fz * 0.11, w: 1, left: true, pole: POLE, hand: 'relaxed', f: { x: fx, y: -0.25, z: fz }, p: { x: rx, y: 0, z: rz } };
+}
 const balcony = () => ({
   at: { x: O.x, y: P().Y, z: O.z },
   end: () => { K.end(); P().film(false); P().leave(); },
-  shots: cuts({ ...PAIR, You: { ...PAIR.You, reach: arm } }, [
-    { seconds: 4, cam: cam([-398.3, 1.75, 589.2], [-400.5, 1.45, 590.8], { to: bar(-398.0, 1.85, 589.0), fov: 50 }), update: inside },
+  shots: cuts(PAIR, [
+    { seconds: 5, cam: cam([-398.6, 1.75, 589.2], [-399.5, 1.45, 586.6], { to: bar(-398.3, 1.9, 589.1), fov: 50 }), update: inside },
     // back, and up, over the city
-    { seconds: 9, cam: cam([-398.0, 1.85, 589.0], [-400.5, 1.4, 590.8], { to: bar(-372, 26, 566), lookTo: bar(-430, -30, 620), fov: 56 }), update: inside },
-    { seconds: 7, card: ['MELBOURNE', 'You run Melbourne now. The pan is still soaking.'], cam: cam([-372, 26, 566], [-430, -30, 620]), update: inside }
+    { seconds: 12, cam: cam([-398.3, 1.9, 589.1], [-399.5, 1.45, 586.6], { to: bar(-405, 6.5, 599), lookTo: bar(-430, -15, 250), fov: 58 }), update: inside },
+    { seconds: 13, card: ['MELBOURNE', 'You run Melbourne now. The pan is still soaking.'], cam: cam([-405, 6.5, 599], [-430, -15, 250], { to: bar(-406, 7.2, 601), fov: 58 }), update: inside }
   ])
 });
 
