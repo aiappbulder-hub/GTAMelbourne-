@@ -217,6 +217,7 @@ export function createNyeFireworks({ scene, camera, renderer, colliders = [], de
   });
 
   const mat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide });
+  mat.forceSinglePass = true; // (a see-through two-sided quad would be drawn twice)
   mat.vertexNode = vertex();
   mat.colorNode = fragment();
   const mesh = new THREE.Mesh(geo, mat);

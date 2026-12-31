@@ -142,6 +142,7 @@ const lit = new THREE.Color(), CARD_CSS = `body.nye .gm-black.on { background: l
 body.nye .gm-black.on :is(b, small) { text-shadow: 0 2px 14px #000, 0 0 4px #000; }`;
 function startShow() {
   const run = ++showRun;
+  show?.dispose(); show = null; // (never two)
   if (!document.getElementById('nye-css')) { const el = document.createElement('style'); el.id = 'nye-css'; el.textContent = CARD_CSS; document.head.append(el); }
   (showModule ||= import('./nye-fireworks.js')).then(async ({ createNyeFireworks }) => {
     const { QUALITY, POTATO } = await import('../quality.js');
