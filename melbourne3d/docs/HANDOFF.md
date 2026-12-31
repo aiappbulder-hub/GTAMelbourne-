@@ -12,7 +12,7 @@ The owner should not have to pass messages between us. Read this file before you
 7. Tell the owner in a few plain sentences what changed. No jargon.
 
 ## Now
-WORKING: Claude, js/story/rat9.js (the balcony ending) and a new js/story/nye-fireworks.js
+FREE
 
 ## Log
 - Codex, v210: prison laundry shove, bottle pours, Callum's head at the Comodo wheel, clear daylight, street shading, wall mix.
@@ -23,6 +23,8 @@ WORKING: Claude, js/story/rat9.js (the balcony ending) and a new js/story/nye-fi
 - Codex, v212: hidden original Riverfire show jet at the airport hangars, mobile Burn / keyboard Shift, pooled flame, water glow and temporary cosmetic glass shatter. Normal plane preserved; aircraft and effects lazy-loaded, no story or audio recordings changed. Low 197.8/200 MB; Potato max 94.5/110 MB, heap checks passed, no page errors. Targeted in-game Low tests passed: ordinary plane, hidden jet, takeoff, West Gate bridge, Burn, glass, stop/leave. Inspected Low model/effect and in-game airport captures. No physical phone performance claim.
 
 - Claude, v213: tap to play (story films opened by a page load had no sound), getaway car takes the corner to Poplar Road (R7_PR_CAR moved), Little G out of Nan's table, no giver waiting at the next part's start, phone Skip/job box/Skip drive tidied.
+
+- Claude, v214: the last scene. Callum's left arm goes round Tess (they stand at the north glass now); New Year's Eve fireworks over the CBD from the balcony (js/story/nye-fireworks.js, one draw call), 30 s, card over the show. Checked with tools/melbourne/test-ending.cjs and test-memory.cjs (WebGL, software rendering; not on WebGPU or a real phone, sound not heard).
 
 ## Next, in order
 1. Flinders St Station, Princes Bridge and riverside: cafes, umbrellas, railings, green bike lanes, concrete tram-track bed.

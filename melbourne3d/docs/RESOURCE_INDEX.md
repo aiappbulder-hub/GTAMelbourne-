@@ -15,6 +15,7 @@ Rules: free licences only (MIT, CC0, CC BY, GPL-3; CC BY-NC data only in its own
 | Film scenes | `js/story/shots.js` (the header explains the format), examples `js/story/rat1.js` to `rat9.js` |
 | Explosions, smoke, flying parts | `js/blast-fx.js`, `js/car-fire.js` |
 | Road, wall and ground surfaces, props, skies | Poly Haven and ambientCG (CC0), both reachable by script |
+| Fireworks, lasers, lit smoke (one instanced draw) | `js/story/nye-fireworks.js` |
 | Water | `js/water.js` |
 | Sounds | Freesound, CC0 only: `tools/sounds/cut.py` |
 
