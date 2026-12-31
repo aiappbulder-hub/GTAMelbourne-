@@ -136,14 +136,53 @@ function waist(api) {
   const rx = -Math.cos(q.h), rz = Math.sin(q.h), fx = Math.sin(q.h), fz = Math.cos(q.h); // her right, her front
   return { x: q.x - rx * 0.19 - fx * 0.11, y: q.y + 1.05, z: q.z - rz * 0.19 - fz * 0.11, w: 1, left: true, pole: POLE, hand: 'relaxed', f: { x: fx, y: -0.25, z: fz }, p: { x: rx, y: 0, z: rz } };
 }
+// New Year's Eve over the city behind them (js/story/nye-fireworks.js): made when the scene starts, gone when it ends
+let show = null, showModule = null, showRun = 0;
+const lit = new THREE.Color(), CARD_CSS = `body.nye .gm-black.on { background: linear-gradient(rgba(0,0,0,.72), rgba(0,0,0,.45) 24%, rgba(0,0,0,0) 40%); justify-content: flex-start; padding: 14vh 16px 0; transition-duration: 1.4s; }
+body.nye .gm-black.on :is(b, small) { text-shadow: 0 2px 14px #000, 0 0 4px #000; }`;
+function startShow() {
+  const run = ++showRun;
+  if (!document.getElementById('nye-css')) { const el = document.createElement('style'); el.id = 'nye-css'; el.textContent = CARD_CSS; document.head.append(el); }
+  (showModule ||= import('./nye-fireworks.js')).then(async ({ createNyeFireworks }) => {
+    const { QUALITY, POTATO } = await import('../quality.js');
+    if (run !== showRun) return;
+    const c = window.__city;
+    show = createNyeFireworks({
+      scene: c.scene, camera: c.cameraSystem.camera, renderer: c.renderer, colliders: c.controllerManager.colliders, audio: c.audio,
+      origin: { x: -403, y: P().Y + 4, z: 595 }, density: POTATO ? 0.45 : QUALITY === 'low' ? 0.7 : 1,
+      calm: !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    });
+    c.nye = show; // (for scripted checks)
+  }).catch((e) => console.warn('[fireworks]', e));
+}
+function endShow() {
+  showRun++;
+  show?.dispose(); show = null;
+  if (window.__city) delete window.__city.nye;
+  P().flash(0, 0, 0);
+  // (the card fades out first: taken away now, it would flash black)
+  setTimeout(() => { if (!show) document.body.classList.remove('nye'); }, 1500);
+}
+function outside(t, api, dt) {
+  P().inside || P().enter();
+  P().film(true);
+  K.frame(2.5, 0.2);
+  if (!show) return;
+  show.update(Math.min(dt, 0.1));
+  const k = show.level, L = window.__city.lightingSystem;
+  lit.copy(show.light);
+  // the sky's own fill light takes the colour (there all along, so nothing is rebuilt), and the terrace with it
+  if (L?.hemiLight) { L.hemiLight.color.lerp(lit, k * 0.6); L.hemiLight.intensity += k * 0.9; }
+  P().flash(lit.r * k * 0.22, lit.g * k * 0.22, lit.b * k * 0.22);
+}
 const balcony = () => ({
   at: { x: O.x, y: P().Y, z: O.z },
-  end: () => { K.end(); P().film(false); P().leave(); },
+  end: () => { endShow(); K.end(); P().film(false); P().leave(); },
   shots: cuts(PAIR, [
-    { seconds: 5, cam: cam([-398.6, 1.75, 589.2], [-399.5, 1.45, 586.6], { to: bar(-398.3, 1.9, 589.1), fov: 50 }), update: inside },
+    { seconds: 5, enter: () => { document.body.classList.add('nye'); startShow(); }, cam: cam([-398.6, 1.75, 589.2], [-399.5, 1.45, 586.6], { to: bar(-398.3, 1.9, 589.1), fov: 50 }), update: outside },
     // back, and up, over the city
-    { seconds: 12, cam: cam([-398.3, 1.9, 589.1], [-399.5, 1.45, 586.6], { to: bar(-405, 6.5, 599), lookTo: bar(-430, -15, 250), fov: 58 }), update: inside },
-    { seconds: 13, card: ['MELBOURNE', 'You run Melbourne now. The pan is still soaking.'], cam: cam([-405, 6.5, 599], [-430, -15, 250], { to: bar(-406, 7.2, 601), fov: 58 }), update: inside }
+    { seconds: 12, cam: cam([-398.3, 1.9, 589.1], [-399.5, 1.45, 586.6], { to: bar(-403.4, 4.2, 595), lookTo: bar(-432, -24, 250), fov: 58 }), update: outside },
+    { seconds: 13, card: ['MELBOURNE', 'You run Melbourne now. The pan is still soaking.'], cam: cam([-403.4, 4.2, 595], [-432, -24, 250], { to: bar(-403.8, 4.5, 595.8), fov: 58 }), update: outside }
   ])
 });
 

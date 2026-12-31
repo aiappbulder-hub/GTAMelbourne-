@@ -446,8 +446,8 @@ export function createPenthouse({ scene, controllerManager, cameraSystem, lighti
   plain.box([-385.63, MZ + 1.42, 603.72], [-385.6, MZ + 3.18, 607.48], BLACK, { faces: '-x', step: 2 });
 
   // ---- materials -------------------------------------------------------------------------------------------------------
-  const uNight = uniform(0), uGain = uniform(1.2);
-  const bakeLight = mix(attribute('lday', 'vec3'), attribute('lnight', 'vec3'), uNight).mul(uGain);
+  const uNight = uniform(0), uGain = uniform(1.2), uFlash = uniform(new THREE.Color(0, 0, 0)); // (uFlash: fireworks outside, js/story/rat9.js)
+  const bakeLight = mix(attribute('lday', 'vec3'), attribute('lnight', 'vec3'), uNight).mul(uGain).add(uFlash);
   const shellMat = (map = null, opts = {}) => {
     const m = new THREE.MeshBasicNodeMaterial({ fog: false, ...opts });
     const alb = map ? texture(map, uv()).rgb.mul(attribute('color', 'vec3')) : attribute('color', 'vec3');
@@ -838,6 +838,8 @@ export function createPenthouse({ scene, controllerManager, cameraSystem, lighti
     leave() { if (inside) { setInside(false); fade = null; elFade.style.opacity = '0'; } },
     use() { const k = doorNear(); return k ? go(k) : false; },
     setGain(v) { uGain.value = v; },
+    /** Coloured light from outside on the shell (0, 0, 0 for none) */
+    flash(r, g, b) { uFlash.value.setRGB(r, g, b); },
     debug() { return { inside, fade: fade ? fade.to : null, prompt: promptFor, door: doorNear(), tris, verts: meshes.reduce((n, m) => n + m.geometry.attributes.position.count, 0), cut: cutMeshes.length }; }
   };
 }

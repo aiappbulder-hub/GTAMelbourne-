@@ -383,7 +383,7 @@ export function createShots({ scene, cast, cameraSystem, controllerManager, voic
   const skip = () => { if (run) finish(); };
   window.addEventListener('keydown', (e) => { if (run && e.code === 'Escape') { e.preventDefault(); skip(); } });
 
-  const out = { play, update, camera, stop, skip, get active() { return !!run; }, get shot() { return run ? run.k : -1; }, get at() { return run ? run.t : 0; },
+  const out = { play, update, camera, stop, skip, /** (scripted checks: straight to `t` s into shot `k`) */ jump(k, t = 0) { if (run) { enter(k); run.t = t; } }, get active() { return !!run; }, get shot() { return run ? run.k : -1; }, get at() { return run ? run.t : 0; },
     get count() { return run ? run.def.shots.length : 0; }, get seconds() { return run && run.k >= 0 ? run.def.shots[run.k].seconds || 2 : 0; }, get people() { return run ? run.people?.map((p) => p.n) || [] : []; }, api };
   if (window.__city) window.__city.shots = out; // (for scripted checks)
   return out;
