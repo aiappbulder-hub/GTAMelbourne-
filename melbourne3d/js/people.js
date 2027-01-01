@@ -16,7 +16,7 @@ import { Q } from './quality.js';
 import { WEAPON_BY_ID, buildWeaponModel } from './weapons.js';
 import { dressRanger } from './ranger.js';
 import { terrainHeight } from './terrain.js';
-import { holdGun, relaxHands } from './arms.js';
+import { holdGun, relaxHands, handRig, orientHand, wristFor, poseFingers } from './arms.js';
 import { addCurls } from './curls.js';
 import { actFace, faceState, EXPRESSION } from './face-acting.js';
 import { setHand, applyHands, reachWith, placeProps, pinchOf } from './hand-poses.js';
@@ -1293,6 +1293,31 @@ export function createCast({ scene, controllerManager, night = null }) {
     B.R_Hand.quaternion.copy(_qp.invert().multiply(_qw));
     B.R_Hand.updateWorldMatrix(false, true);
   }
+  // Callum's own phone follows his palm, not a point floating by his head. Aim the wrist at the cheek, then place the
+  // handset from the *solved* hand so the fingers can never leave it behind as he turns or raises it.
+  const CALL_GRIP = { thumb: [0.12, 0.24, 0.16], opp: 0.55, index: [0.22, 0.35, 0.24], middle: [0.28, 0.43, 0.26],
+    ring: [0.34, 0.5, 0.3], pinky: [0.41, 0.55, 0.34], spread: 0.025 };
+  function playerCallGrip(a, hold, w) {
+    const h = handRig(a)?.R;
+    if (!h) return false;
+    const y = hold.y, face = hold.face, front = new THREE.Vector3().crossVectors(face, y);
+    const at = hold.phone.clone().addScaledVector(y, -0.024).addScaledVector(face, -0.025);
+    const wrist = wristFor(a, 'R', at.addScaledVector(front, 0.008), y, face, new THREE.Vector3(), 0.58, 0.026);
+    const right = new THREE.Vector3(-Math.cos(a.heading), 0, Math.sin(a.heading));
+    const fwd = new THREE.Vector3(Math.sin(a.heading), 0, Math.cos(a.heading));
+    const pole = new THREE.Vector3(0, -1, 0).addScaledVector(right, 0.28).addScaledVector(fwd, 0.3);
+    reachArm(a, { x: wrist.x, y: wrist.y, z: wrist.z, pole }, w);
+    orientHand(a, 'R', y, face, w, 0.55);
+    poseFingers(a, 'R', CALL_GRIP, w);
+    if (w < 0.55) return true;
+    const ph = a.phone || (a.phone = makePhone()), q = h.hand.getWorldQuaternion(new THREE.Quaternion());
+    const fy = h.f.clone().applyQuaternion(q), fp = h.p.clone().applyQuaternion(q);
+    h.hand.getWorldPosition(ph.position).addScaledVector(fy, h.len * 0.58).addScaledVector(fp, 0.026).addScaledVector(new THREE.Vector3().crossVectors(fp, fy), 0.012);
+    ph.quaternion.setFromRotationMatrix(_pm.makeBasis(_px.crossVectors(fy, fp), fy, fp));
+    ph.visible = a.group.visible;
+    ph.updateMatrixWorld(true);
+    return true;
+  }
   // `on`: the player on a call. Story characters follow their own anim
   function posePhone(a, dt, on = false) {
     const texting = !on && a.logical === 'text';
@@ -1309,6 +1334,7 @@ export function createCast({ scene, controllerManager, night = null }) {
     const L1 = S.distanceTo(E0), L2 = E0.distanceTo(H0);
     const H = head.getWorldPosition(new THREE.Vector3());
     const hold = a.ara && !texting ? earHold(a, head) : null;
+    if (a === playerActor && hold && playerCallGrip(a, hold, a.phoneW)) return;
     // the wrist: below and just in front of the ear (the hand lies up the cheek), or texting, a forearm's length in front of the chest
     const T = texting ? H.clone().addScaledVector(fwd, 0.3).addScaledVector(right, 0.04).add(_e.set(0, -0.3, 0))
       : H.clone().addScaledVector(right, 0.125).addScaledVector(fwd, 0.035).add(_e.set(0, -0.145, 0)); // (at the jaw: any higher lifts the elbow to the shoulder and puts the hand over the forehead)
@@ -1452,6 +1478,39 @@ export function createCast({ scene, controllerManager, night = null }) {
     pointBone(F, H, T.sub(E).normalize(), 1);
   }
 
+  // A short, infrequent idle fidget, layered on the current pose: scratch the side of the neck, then lower the hand.
+  // Only uninterrupted free-roam standing counts towards the next scratch; any input or scene immediately cancels it.
+  const SCRATCH_HAND = { thumb: [0.1, 0.25, 0.2], opp: 0.35, index: [0.25, 0.36, 0.25], middle: [0.34, 0.44, 0.3],
+    ring: [0.55, 0.62, 0.35], pinky: [0.65, 0.72, 0.45] };
+  function resetScratch(a) { if (a) { a.scratchT = 0; a.scratchWait = undefined; } }
+  function idleScratch(a, dt, allowed) {
+    if (!allowed) { resetScratch(a); return false; }
+    a.scratchWait ??= 5 + Math.random() * 6;
+    if (!a.scratchT) {
+      a.scratchWait -= dt;
+      if (a.scratchWait > 0) return false;
+      a.scratchT = dt;
+    } else a.scratchT += dt;
+    const t = a.scratchT;
+    if (t >= 1.95) { a.scratchT = 0; a.scratchWait = 18 + Math.random() * 16; return false; }
+    const w = smoothK(Math.min(t / 0.5, (1.95 - t) / 0.55, 1));
+    const head = skelOf(a).Head;
+    if (!head || !handRig(a)?.R) return false;
+    const fwd = new THREE.Vector3(Math.sin(a.heading), 0, Math.cos(a.heading));
+    const right = new THREE.Vector3(-Math.cos(a.heading), 0, Math.sin(a.heading));
+    const rub = (t > 0.46 && t < 1.42) ? 0.016 * Math.sin((t - 0.46) * Math.PI * 6) : 0;
+    const at = head.getWorldPosition(new THREE.Vector3()).addScaledVector(right, 0.122)
+      .addScaledVector(fwd, -0.065 + rub * 0.4).add(new THREE.Vector3(0, -0.065 + rub, 0));
+    const fingers = new THREE.Vector3(0, 1, 0).addScaledVector(fwd, -0.25).normalize();
+    const palm = right.clone().negate();
+    const wrist = wristFor(a, 'R', at, fingers, palm, new THREE.Vector3(), 1.0, 0.023);
+    const pole = new THREE.Vector3(0, -0.65, 0).addScaledVector(right, 0.8).addScaledVector(fwd, 0.1);
+    reachArm(a, { x: wrist.x, y: wrist.y, z: wrist.z, pole }, w);
+    orientHand(a, 'R', fingers, palm, w, 0.55);
+    poseFingers(a, 'R', SCRATCH_HAND, w);
+    return w > 0.01;
+  }
+
   // ---------------------------------------------------------------------------------------------------------------
   // The player
   let playerActor = null, playerAction = null, playerHidden = false;
@@ -1571,6 +1630,7 @@ export function createCast({ scene, controllerManager, night = null }) {
       if (!playerActor) return;
       playerActor.cname = 'You';
     }
+    if (playerSeat || playerPose || controllerManager.activeMode !== 'person') resetScratch(playerActor);
     if (playerSeat) {
       const a = playerActor, s = playerSeat;
       p.castModel = controllerManager.activeMode === 'person';
@@ -1629,6 +1689,7 @@ export function createCast({ scene, controllerManager, night = null }) {
       return;
     }
     if (controllerManager.waterPose?.(playerActor, dt, { play, tickActor, faceLife, setHand, applyHands })) { // (swimming, or on a jetski: js/swim.js, js/jetski.js)
+      resetScratch(playerActor);
       p.castModel = controllerManager.activeMode === 'person';
       hideGuns(weapon);
       return;
@@ -1772,10 +1833,13 @@ export function createCast({ scene, controllerManager, night = null }) {
     poseGun(a, weapon, dt);
     earPhone(a, null);
       if (playerReach) { a.group.updateMatrixWorld(true); for (const r of playerReach) if (r.w > 0.01) reachArm(a, r, Math.min(1, r.w)); }
-    easeArms(a, !!playerReach?.some((r) => r.w > 0.5) || (gs.armed && !spec?.melee), dt);
+    const scratching = idleScratch(a, dt, standing && sp < 0.1 && a.vs < 0.15 && a.still > 3 && !a.turnT && !playerAction && !playerReach
+      && !playerHidden && !playerPhone && !(a.phoneW > 0.02) && !p.move && !p.stumble && !gs.armed && !gs.aiming
+      && !(gs.punch > 0) && !a.layerAct && !(a.landT > 0) && !(a.flinchK > 0.01) && !convo);
+    easeArms(a, scratching || !!playerReach?.some((r) => r.w > 0.5) || (gs.armed && !spec?.melee) || playerPhone, dt);
     posePhone(a, dt, playerPhone && !gs.aiming && !(gs.punch > 0) && !playerHidden && !p.move);
     if (a.phoneW > 0.02) hideGuns(weapon); // (the gun is put away for the call)
-    if (playerHidden) { a.group.visible = false; for (const g of Object.values(weapon.models)) g.visible = false; } // (seen from their own eyes)
+    if (playerHidden) { a.group.visible = false; if (a.phone) a.phone.visible = false; for (const g of Object.values(weapon.models)) g.visible = false; } // (seen from their own eyes)
   }
   // The player's arms kept out of their body (the captured clips are on a slimmer body): where an elbow, forearm or hand comes inside
   // an elliptical torso (half widths CLEAR.side and CLEAR.front) or a thigh, the upper arm is swung out by as much as it takes, eased

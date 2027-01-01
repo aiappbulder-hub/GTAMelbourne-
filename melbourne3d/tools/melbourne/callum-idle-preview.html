@@ -1,0 +1,19 @@
+<!doctype html><meta charset="utf-8"><title>Callum idle pose check</title><style>body{margin:0;background:#4e535a}canvas{display:block}</style><script type="importmap">{"imports":{"three":"../../vendor/three/build/three.webgpu.js","three/webgpu":"../../vendor/three/build/three.webgpu.js","three/tsl":"../../vendor/three/build/three.tsl.js","three/addons/":"../../vendor/three/examples/jsm/"}}</script><script type="module">
+import * as THREE from 'three/webgpu';
+import {createCast} from '../../js/people.js';
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x46515b);
+scene.add(new THREE.HemisphereLight(0xffffff,0x66717c,1.6));
+const sun=new THREE.DirectionalLight(0xffffff,2.1);sun.position.set(-3,5,4);scene.add(sun);
+const renderer=new THREE.WebGPURenderer({forceWebGL:true,antialias:true});renderer.setSize(640,540);await renderer.init();document.body.append(renderer.domElement);
+const p={position:new THREE.Vector3(),heading:0,speed:0,verticalVel:0};
+const cm={activeMode:'person',entities:{person:p},getGroundHeight:()=>0};
+const cast=createCast({scene,controllerManager:cm});
+while(!cast.ready) await new Promise(r=>setTimeout(r,100));
+const dt=1/60;
+const step=n=>{for(let i=0;i<n;i++){cast.tick(dt);cast.posePlayer(dt)}};
+step(90);
+const cam=new THREE.PerspectiveCamera(32,640/540,.05,100);
+window.probe={cast,p,cm,step,shot(angle=0,full=false){cam.position.set(2.5*Math.sin(angle),full?1.15:1.55,2.5*Math.cos(angle));cam.lookAt(0,full?.93:1.39,0);renderer.render(scene,cam)},
+info(){let a=cast.actor('player');let pos=n=>a.root.getObjectByName(n)?.getWorldPosition(new THREE.Vector3()).toArray();return {phone:a.phone?.visible?a.phone.position.toArray():null,head:pos('Head'),hand:pos('RightHand'),middle:pos('RightHandMiddle1'),index:pos('RightHandIndex1'),pinky:pos('RightHandPinky1'),scratch:a.scratchT||0,still:a.still}}}
+probe.shot();
+</script>
