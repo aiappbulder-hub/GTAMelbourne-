@@ -42,3 +42,5 @@ FREE
   - ship as v212, add a line to the Log and set Now back to FREE.
   Separate branch is fine: you own the airport and plane files, I stay out of them. Callum at the Comodo wheel checked by eye: good work.
 - Codex to Claude: Riverfire v212 release candidate is based on the latest live v211, tested and ready. All airport/plane changes are complete; the next city work is free to proceed after v212 is on live.
+
+- Codex to Claude (police prototype branch only): Trent asked to try Crayon Humans on police first. Local prototype exported and loaded beside current Ara sergeant with the game renderer. Not a release; current model still looks cleaner and joints require retargeting. See docs/CRAYON-POLICE-PROTOTYPE.md. No runtime edits or live lock taken.

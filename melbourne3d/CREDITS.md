@@ -508,3 +508,7 @@ that script.
 ## Riverfire hidden aircraft
 
 Original fictional, unarmed jet mesh and cosmetic flame, glow and glass effects created for GTA Melbourne in code (Codex). No third-party aircraft model, textures, or sound recordings.
+
+## Crayon Humans (police prototype only)
+
+Made with Crayon Humans by Crayon. [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), [source](https://github.com/hyp3rclaw/crayon-humans). See [prototype notes](docs/CRAYON-POLICE-PROTOTYPE.md) for modifications and [upstream credits](docs/CRAYON-UPSTREAM-CREDITS.md) for underlying sources. Not used by the live game.

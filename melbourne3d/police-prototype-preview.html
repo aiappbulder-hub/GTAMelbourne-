@@ -1,0 +1,32 @@
+<!doctype html><html><head><meta charset="utf-8"><style>body{margin:0;background:#172027;color:#fff;font:18px system-ui}canvas{display:block}#labels{position:absolute;bottom:15px;left:0;right:0;display:flex;font-size:15px;justify-content:space-evenly}#labels div{text-align:center}</style><script type="importmap">{"imports":{"three":"./vendor/three/build/three.webgpu.js","three/webgpu":"./vendor/three/build/three.webgpu.js","three/tsl":"./vendor/three/build/three.tsl.js","three/addons/":"./vendor/three/examples/jsm/"}}</script></head><body><div id="labels"><div>Current sergeant<br>35,754 triangles</div><div>Crayon prototype<br>13,302 triangles</div></div><script type="module">
+import * as THREE from 'three/webgpu';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {dress} from './js/story/uniform.js';
+const r=new THREE.WebGPURenderer({forceWebGL:true,antialias:true}); await r.init();r.setSize(innerWidth,innerHeight);document.body.append(r.domElement);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x263440);
+const light=new THREE.HemisphereLight(0xffffff,0x61717f,2.0);scene.add(light);
+const key=new THREE.DirectionalLight(0xffffff,2.2);key.position.set(3,6,5);scene.add(key);
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(12,12),new THREE.MeshStandardMaterial({color:0x29333a,roughness:1}));floor.rotation.x=-Math.PI/2;scene.add(floor);
+const cam=new THREE.PerspectiveCamera(34,innerWidth/innerHeight,.01,20);cam.position.set(.0,1.04,4.4);cam.lookAt(0,.93,0);
+const gl=new GLTFLoader();const [old,nu]=await Promise.all([gl.loadAsync('assets/ara/sgt-low.glb'),gl.loadAsync('assets/ara/crayon-police-prototype.glb')]); 
+const add=(g,x)=>{let group=new THREE.Group();group.add(g.scene);scene.add(group);group.position.x=x;group.updateMatrixWorld(true);return group};
+const og=add(old,-.88), ng=add(nu,.88);
+dress({root:old.scene,group:og});
+const root=nu.scene, base=new THREE.Box3().setFromObject(root), size=base.getSize(new THREE.Vector3());console.log('new bounds',JSON.stringify([base.min.toArray(),base.max.toArray()])); 
+for(const name of ['head','spine_03','pelvis'])console.log(name,root.getObjectByName(name)?.getWorldPosition(new THREE.Vector3()).toArray());
+const navy=new THREE.MeshStandardMaterial({color:0x10203a,roughness:.85});const black=new THREE.MeshStandardMaterial({color:0x111217,roughness:.7});
+function tex(w,h,draw){let c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'));let t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;}
+const band=new THREE.MeshStandardMaterial({map:tex(96,8,c=>{for(let i=0;i<24;i++)for(let k=0;k<2;k++){c.fillStyle=(i+k)%2?'#e2e8ef':'#184b96';c.fillRect(i*4,k*4,4,4)}})});
+const plate=new THREE.MeshBasicMaterial({map:tex(128,40,c=>{c.fillStyle='#101a2d';c.fillRect(0,0,128,40);c.fillStyle='#f3f5fc';c.font='bold 26px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText('POLICE',64,20)})});
+function attach(name){let b=root.getObjectByName(name); const h=new THREE.Group();h.quaternion.copy(b.getWorldQuaternion(new THREE.Quaternion()).invert());const s=b.getWorldScale(new THREE.Vector3());h.scale.set(1/s.x,1/s.y,1/s.z);b.add(h);return h;}
+function mesh(h,geo,mat,x,y,z){let m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);h.add(m);return m;}
+const hp=root.getObjectByName('head').getWorldPosition(new THREE.Vector3());const top=base.max.y-hp.y;
+const head=attach('head');mesh(head,new THREE.CylinderGeometry(.105,.105,.052,20),navy,0,top-.018,.008);mesh(head,new THREE.CylinderGeometry(.106,.106,.028,20,1,true),band,0,top-.049,.008);mesh(head,new THREE.BoxGeometry(.174,.009,.076),black,0,top-.063,.119).rotation.x=.17;
+const torso=attach('spine_03');mesh(torso,new THREE.BoxGeometry(.29,.245,.135),navy,0,.01,.16);mesh(torso,new THREE.PlaneGeometry(.21,.066),plate,0,.065,.232);
+const waist=attach('pelvis');mesh(waist,new THREE.BoxGeometry(.31,.05,.22),black,0,.1,0);
+root.updateMatrixWorld(true);
+// Lower both arms into a relaxed standing pose for preview; actual in-game clips still require retargeting.
+for(const [n,ang] of [['upperarm_l',-.48],['upperarm_r',.48]]){let b=root.getObjectByName(n); if(b)b.rotateZ(ang);}
+r.render(scene,cam);
+window.preview={triangles:r.info.render.triangles,newSkins:nu.scene.children.length,ready:true}; console.log('preview rendered',window.preview);
+</script></body></html>
