@@ -144,7 +144,7 @@ export function probe(cm, p, dx, dz, allowClimb) {
     }
     return null;
   };
-  PLAN.dx = dx; PLAN.dz = dz; PLAN.x0 = x0; PLAN.y0 = feet; PLAN.z0 = z0; PLAN.top = runTop; PLAN.over = false;
+  PLAN.dx = dx; PLAN.dz = dz; PLAN.x0 = x0; PLAN.y0 = feet; PLAN.z0 = z0; PLAN.top = runTop; PLAN.front = dist(f); PLAN.over = false;
   if (H <= PARKOUR.vaultMax || carVault) {
     if (depth > (carVault ? 2.6 : PARKOUR.vaultDepth)) return null;
     const L = landing();
@@ -177,7 +177,7 @@ export function probe(cm, p, dx, dz, allowClimb) {
 
 const sstep = (t) => t * t * (3 - 2 * t);
 export function startMove(p, plan) {
-  p.move = { kind: plan.kind, over: plan.over, t: 0, dur: plan.dur, x0: plan.x0, y0: plan.y0, z0: plan.z0, x1: plan.x1, y1: plan.y1, z1: plan.z1, top: plan.top,
+  p.move = { kind: plan.kind, over: plan.over, t: 0, dur: plan.dur, x0: plan.x0, y0: plan.y0, z0: plan.z0, x1: plan.x1, y1: plan.y1, z1: plan.z1, top: plan.top, front: plan.front,
     dx: plan.dx, dz: plan.dz, speed: plan.kind === 'vault' ? Math.max(Math.abs(p.speed), 4) : 0 };
   p.heading = Math.atan2(plan.dx, plan.dz);
   p.verticalVel = 0;

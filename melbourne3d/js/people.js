@@ -846,7 +846,7 @@ export function createCast({ scene, controllerManager, night = null }) {
         k.fwd = (k.fwd || 0) + 0.6 * w;
         k.crouch = (k.crouch || 0) + 0.12 * w;
       } else {
-        const reach = ss(0, 0.15, t) * (1 - ss(0.55, 0.8, t));
+        const reach = ss(0, 0.15, t) * (1 - (m.ledge ? ss(0.24, 0.53, t) : ss(0.55, 0.8, t)));
         const pull = ss(0.2, 0.55, t);
         const knee = ss(0.45, 0.65, t) * (1 - ss(0.82, 1, t));
         swing(a, S.LeftArm, L, -(2.6 * reach - 0.6 * pull * reach)); swing(a, S.RightArm, L, -(2.6 * reach - 0.6 * pull * reach));
@@ -1511,6 +1511,33 @@ export function createCast({ scene, controllerManager, night = null }) {
     return w > 0.01;
   }
 
+  // Cosmetic contact for a real climb: reach towards the actual collider's top rather than waving above it.
+  // Never changes controller movement; the ledge plant releases as the body rises beyond arm's reach.
+  function climbHands(a, m) {
+    if (!m || m.kind !== 'climb' || !Number.isFinite(m.front) || m.t > 0.58) return false;
+    const rig = handRig(a);
+    if (!rig) return false;
+    const fwd = new THREE.Vector3(m.dx, 0, m.dz).normalize(), right = new THREE.Vector3(-m.dz, 0, m.dx).normalize();
+    const palm = new THREE.Vector3(0, -1, 0);
+    const base = new THREE.Vector3(m.x0 + m.dx * (m.front + 0.045), m.top + 0.026, m.z0 + m.dz * (m.front + 0.045));
+    const phase = smoothK((m.t - 0.04) / 0.11) * (1 - smoothK((m.t - 0.31) / 0.24));
+    let active = false;
+    for (const [side, sign] of [['R', 1], ['L', -1]]) {
+      const h = rig[side], target = base.clone().addScaledVector(right, sign * 0.23);
+      const wrist = wristFor(a, side, target, fwd, palm, new THREE.Vector3(), 0.85, 0.015);
+      const shoulder = h.upper.getWorldPosition(new THREE.Vector3()), elbow = h.fore.getWorldPosition(new THREE.Vector3());
+      const palmAt = h.hand.getWorldPosition(new THREE.Vector3()), reach = shoulder.distanceTo(elbow) + elbow.distanceTo(palmAt);
+      const w = phase * (1 - smoothK((shoulder.distanceTo(wrist) - reach + 0.015) / 0.17));
+      if (w <= 0.01) continue;
+      const pole = new THREE.Vector3(0, -0.6, 0).addScaledVector(right, sign * 0.6);
+      reachArm(a, { x: wrist.x, y: wrist.y, z: wrist.z, left: side === 'L', pole }, w);
+      orientHand(a, side, fwd, palm, w, 0.5);
+      poseFingers(a, side, 'flat', w);
+      active = true;
+    }
+    return active;
+  }
+
   // ---------------------------------------------------------------------------------------------------------------
   // The player
   let playerActor = null, playerAction = null, playerHidden = false;
@@ -1785,7 +1812,9 @@ export function createCast({ scene, controllerManager, night = null }) {
       // standing a while, they look about, then wait
       gait(a, a.vs, a.still > 14 ? 'wait' : a.still > 5 ? 'look' : 'idle');
     }
-    place(a, p.position.x, p.position.y, p.position.z, a.vh + a.legOff, dt, false);
+    const ledge = p.move?.kind === 'climb' && Number.isFinite(p.move.front) && !weapon.armed;
+    const leanOn = ledge ? 0.13 * Math.sin(Math.PI * Math.min(1, p.move.t / 0.66)) : 0;
+    place(a, p.position.x + (ledge ? p.move.dx * leanOn : 0), p.position.y, p.position.z + (ledge ? p.move.dz * leanOn : 0), a.vh + a.legOff, dt, false);
     // a punch plays its clip on the upper body, over whatever the legs are doing
     const fistsOut = weapon.armed && WEAPON_BY_ID[weapon.id]?.melee;
     // standing a few seconds: they look about and shift a little (two slow waves that never quite repeat), eased in, gone as they move
@@ -1824,7 +1853,7 @@ export function createCast({ scene, controllerManager, night = null }) {
       fwd: runLean * (1 - 0.6 * gs.raise) - pitchUp * 0.55 - (gun ? (gs.recoil || 0) * rec.torso : 0) - fl * 0.3 + punchW * 0.08 + (turning ? 0 : 0),
       head: -pitchUp * 0.5 - fl * 0.35,
       twist: (turning ? THREE.MathUtils.clamp(resid * 0.4, -0.5, 0.5) : 0) - blade + (punchW ? (gs.punchLeft ? -1 : 1) * punchW * (gs.punchLeft ? 0.25 : 0.55) : 0) + fl * (a.flinchSide || 1) * 0.28 + shift,
-      headTwist: (STANCE[gs.shownId] || 0) * gs.raise * 0.8 * (gun ? 1 : 0) + (gs.raise > 0.1 ? 0 : THREE.MathUtils.clamp(resid * 0.45, -0.55, 0.55)) + look, bank, protract: a.acts.jog ? runW * 0.15 * (1 - gs.raise) : 0, airK: p.move ? 0 : a.airK * (a.jumpClips ? 0.7 : 1), vy: p.verticalVel, mantle: p.move ? { kind: p.move.kind, t: p.move.t, over: p.move.over } : null, land: a.jumpClips && a.landT > 0 ? 0 : a.landS, crouch: a.landS * 0.1 + fl * 0.03 + (a.airK > 0.1 ? 0.03 * a.airK : 0)
+      headTwist: (STANCE[gs.shownId] || 0) * gs.raise * 0.8 * (gun ? 1 : 0) + (gs.raise > 0.1 ? 0 : THREE.MathUtils.clamp(resid * 0.45, -0.55, 0.55)) + look, bank, protract: a.acts.jog ? runW * 0.15 * (1 - gs.raise) : 0, airK: p.move ? 0 : a.airK * (a.jumpClips ? 0.7 : 1), vy: p.verticalVel, mantle: p.move ? { kind: p.move.kind, t: p.move.t, over: p.move.over, ledge } : null, land: a.jumpClips && a.landT > 0 ? 0 : a.landS, crouch: a.landS * 0.1 + fl * 0.03 + (a.airK > 0.1 ? 0.03 * a.airK : 0)
     });
     groundFeet(a, dt, 1 - a.airK);
     convoLayer(a, dt, false);
@@ -1832,6 +1861,7 @@ export function createCast({ scene, controllerManager, night = null }) {
     if (!p.move) clearArms(a, dt, playerPose?.anim === 'sit');
     poseGun(a, weapon, dt);
     earPhone(a, null);
+    const climbingContact = !gs.armed && ledge && climbHands(a, p.move);
     if (playerReach) { a.group.updateMatrixWorld(true); for (const r of playerReach) if (r.w > 0.01) {
       const w = Math.min(1, r.w);
       if (r.gift && r.hand) { poseFingers(a, r.left ? 'L' : 'R', r.hand, w); reachWith(a, r, w, (t, k) => reachArm(a, t, k)); }
@@ -1840,7 +1870,7 @@ export function createCast({ scene, controllerManager, night = null }) {
     const scratching = idleScratch(a, dt, standing && sp < 0.1 && a.vs < 0.15 && a.still > 3 && !a.turnT && !playerAction && !playerReach
       && !playerHidden && !playerPhone && !(a.phoneW > 0.02) && !p.move && !p.stumble && !gs.armed && !gs.aiming
       && !(gs.punch > 0) && !a.layerAct && !(a.landT > 0) && !(a.flinchK > 0.01) && !convo);
-    easeArms(a, scratching || !!playerReach?.some((r) => r.w > 0.5) || (gs.armed && !spec?.melee) || playerPhone, dt);
+    easeArms(a, climbingContact || scratching || !!playerReach?.some((r) => r.w > 0.5) || (gs.armed && !spec?.melee) || playerPhone, dt);
     posePhone(a, dt, playerPhone && !gs.aiming && !(gs.punch > 0) && !playerHidden && !p.move);
     if (a.phoneW > 0.02) hideGuns(weapon); // (the gun is put away for the call)
     if (playerHidden) { a.group.visible = false; if (a.phone) a.phone.visible = false; for (const g of Object.values(weapon.models)) g.visible = false; } // (seen from their own eyes)
