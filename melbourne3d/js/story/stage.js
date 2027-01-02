@@ -52,8 +52,8 @@ export function handToMouth(who, period = 3, dip = null) {
     return { x: mouth.x, y: mouth.y - 0.06, z: mouth.z, w: ease(u / 0.38) * ease((1 - u) / 0.38), left: false, out: true };
   };
 }
-/** What stands about a front door: a wheelie bin, a couch left on the nature strip and a bit of hedge (props for a scene) */
-export const FRONT_YARD = [{ key: 'bin', kind: 'bin', at: [-1.75, 0, 0.45] }, { key: 'couch', kind: 'couch', at: [-3.1, 0, 0.75], turn: 12 }, { key: 'hedge', kind: 'hedge', at: [2.1, 0, 0.25] }];
+/** What stands about a front door: a wheelie bin and a bit of hedge (props for a scene) */
+export const FRONT_YARD = [{ key: 'bin', kind: 'bin', at: [-1.75, 0, 0.45] }, { key: 'hedge', kind: 'hedge', at: [2.1, 0, 0.25] }];
 /** The nearest spot to (x, z), at least `off` m from it, with `r` m clear all round (beside a car that has just pulled up) */
 export function clearSpot(x, z, off = 3, r = 1.5) {
   const A = window.__city.missions.staging.around(x, z, off + 12);

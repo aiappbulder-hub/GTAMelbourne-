@@ -1,6 +1,7 @@
 // tools/melbourne/test-rat3.cjs: parts 3 (The Tip), 4 (The Casino) and 5 (The Yacht) of the new story (?rat), each from start to
 // passed by teleporting: no page errors, people on clear ground, everyone in a filmed shot seen in the picture, two or three
-// pictures a shot. Serve the repo root: python3 -m http.server 8765. PORT=, OUT=/dir, PART=3|4|5 (one part).
+// pictures a shot. Part 3's scene is indoors (Brayden's lounge, hung high up): no couch in the street, the player back on the
+// ground afterwards, and the room gone, whether the scene played out or was skipped. Serve the repo root: python3 -m http.server 8765. PORT=, OUT=/dir, PART=3|4|5 (one part).
 const { chromium } = require('playwright');
 const fs = require('fs');
 const OUT = process.env.OUT || '/tmp', PART = +process.env.PART || 0;
@@ -49,6 +50,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
       if (h.z < 1 && Math.abs(h.x) < 1 && Math.abs(h.y) < 1) seen.push(n);
       if (q.y < 1000 && n !== 'man' && !S.around(q.x, q.z, 3).clear(q.x, q.z, 0.1)) bad.push(`${n} at ${q.x.toFixed(1)},${q.z.toFixed(1)}`);
     }
+    __city.scene.traverse((o) => { if (o.name === 'Prop:couch' && o.getWorldPosition(new V()).y < 1000) bad.push('a couch outdoors'); });
     const c = cam.position;
     if (c.y < 1000 && !S.around(c.x, c.z, 3).clear(c.x, c.z, 0)) bad.push(`camera in a wall or car at ${c.x.toFixed(1)},${c.z.toFixed(1)}`);
     return { bad, seen, people: __city.shots.people, card: !!document.querySelector('.gm-black.on') };
@@ -160,8 +162,39 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
     const unseen = Object.entries(listed).flatMap(([k, who]) => who.filter((w) => !inShot[k].has(w)).map((w) => `${k}:${w}`));
     ok(!unseen.length, `${id} everyone in a shot is in its picture ${unseen.join(' ')}`);
     ok(!dark.length, `${id} no shot is all but black ${dark.splice(0).join(', ')}`);
+    if (part === 3) {
+      await p.waitForFunction(() => !__city.shots.active, null, { timeout: 120000, polling: 200 });
+      await back('after the scene');
+    }
   }
-  // the player's car left right where the doorstep scene's camera stands: it is moved off, and the speaker's head is in sight
+  // the room is taken away, no couch is left about and the player stands on the street
+  async function back(when) {
+    await p.waitForTimeout(1500);
+    const r = await p.evaluate(() => {
+      let room = 0, couch = 0;
+      __city.scene.traverse((o) => { if (o.name === 'BraydensLounge') room++; if (o.name === 'Prop:couch') couch++; });
+      const q = __city.controllerManager.getActiveEntity().position;
+      return { room, couch, up: q.y - __city.controllerManager.getGroundHeight(q.x, q.z, 'person'), y: q.y };
+    });
+    ok(!r.room && !r.couch && r.y < 1000 && Math.abs(r.up) < 2, `${when}: room gone, no couch, player on the ground ${JSON.stringify(r)}`);
+  }
+  // the lounge scene skipped half way (Esc), from Brayden's door
+  async function skipped() {
+    await p.evaluate(async () => {
+      const { findDoorstep } = await import('./js/story/stage.js');
+      const d = findDoorstep(965, -853), a = d.turn * Math.PI / 180;
+      __city.gameplay.leaveCarNow(); __city.selectMode('person');
+      __city.teleportTo(d.x + Math.sin(a) * 2.6, d.z + Math.cos(a) * 2.6, 0);
+      __city.shots.play(__city.missions.missions.find((m) => m.id === 'R3').steps[3].shots, () => {});
+    });
+    await p.waitForFunction(() => __city.shots.active && __city.shots.at > 1, null, { timeout: 120000, polling: 100 });
+    const inside = await p.evaluate(() => { const o = __city.scene.getObjectByName('BraydensLounge'); return !!o && o.position.y > 1000 && __city.cameraSystem.camera.position.y > 1000; });
+    ok(inside, "the scene is indoors: Brayden's lounge is built and the camera is in it");
+    await p.keyboard.press('Escape');
+    await p.waitForFunction(() => !__city.shots.active, null, { timeout: 60000, polling: 100 });
+    await back('skipped');
+  }
+  // the player's car left right where a doorstep scene's camera stands: it is moved off, and the speaker's head is in sight
   async function parked() {
     await p.reload({ timeout: 200000 }); // (a fresh city: after a part has played, the story goes on to the next by itself)
     await p.waitForFunction(() => window.__city && __city.missions && __city.gameplay && __city.cast?.ready && document.getElementById('loading-overlay')?.classList.contains('hidden') !== false, null, { timeout: 420000, polling: 500 });
@@ -172,7 +205,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
       __city.gameplay.leaveCarNow();
       await __city.gameplay.placeCar('territorial', x, z, a + Math.PI / 2);
       __city.teleportTo(x + 3, z + 3, 0);
-      __city.shots.play(__city.missions.missions.find((m) => m.id === 'R3').steps[3].shots, () => {});
+      __city.shots.play({ at: { x: d.x, z: d.z }, turn: d.turn, shots: [{ seconds: 20, cam: { from: [2.25, 1.65, 1.95], look: [0, 1.2, 1.5] }, people: [{ who: 'Brayden', at: [0.12, 0.6] }] }] }, () => {});
     });
     await p.waitForFunction(() => __city.shots.active && __city.shots.at > 1 && __city.cast.actor('cut_Brayden')?.group.visible, null, { timeout: 120000, polling: 100 });
     const r = await p.evaluate(async () => {
@@ -185,7 +218,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
     await p.evaluate(() => __city.shots.stop());
     ok(!r.inside && r.sees, `a car parked on the camera spot: camera outside every car, speaker in sight ${JSON.stringify(r)}`);
   }
-  for (const part of PART ? [PART] : [3, 4, 5]) { await play(part); if (part === 3) await parked(); }
+  for (const part of PART ? [PART] : [3, 4, 5]) { await play(part); if (part === 3) { await parked(); await skipped(); } }
   ok(!errs.length, `no page errors ${errs.slice(0, 6).join(' | ')}`);
   if (warn.length) log('warnings', warn.slice(0, 6).join(' | '));
   await b.close();
