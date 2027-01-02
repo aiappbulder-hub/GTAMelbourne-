@@ -12,7 +12,7 @@ The owner should not have to pass messages between us. Read this file before you
 7. Tell the owner in a few plain sentences what changed. No jargon.
 
 ## Now
-WORKING: Codex, v218 Brayden voiced casino commotion (candidate only; live remains v217)
+FREE — v218 candidate awaits Brayden voice recording from Claude; live remains v217.
 
 ## Log
 - Codex, v210: prison laundry shove, bottle pours, Callum's head at the Comodo wheel, clear daylight, street shading, wall mix.
@@ -33,6 +33,12 @@ WORKING: Codex, v218 Brayden voiced casino commotion (candidate only; live remai
 - Codex, v217: Callum's visible freehand wall climb now plants both hands on the detected ledge, leans forward, releases as the body rises, and keeps the original physics/landing path. No new models/textures. Low and Medium isolated wall test: two hand-contact samples and same final endpoint, no page errors. Full test-jump-climb.cjs passed all checks, including 2m climb, 0.9m barrier vault, car, jump and blocked high wall. PC-first release: one supported Low test-memory.cjs recheck (WAIT=15) passed 197.8/200 MB both spots, peak 1317 MB, no page errors; full Potato previously passed on v216, not repeated for visual-only edit. Ajian NPC and rail vault samples remain offline because contact/transition polish still needed; user asked to push climbing.
 
 - Codex, v218 candidate (not live): `codex/reload-casino-v218` at e0791dd38f6114a35ad1554c42a27671c64c6159. Reload presentation uses the existing animation timer and a visible cue; casino R4 has cash props, held bags, and a short scripted Brayden commotion/attendant reaction film. Story dialogue, voices, timing of mission rules and rewards unchanged. Focused isolated reload, cash carry, cinematic and skip/cleanup checks passed, before/after visuals inspected. Low test-memory.cjs passed (198.3/200 MB both spots, peak 1325 MB), no page errors. Full actual reload/casino playthrough not verified; vehicle action remains unpublished proof (Comodo input worked, starting taxi failed). PC-first per Trent. Working lock released; merge the current live head before release.
+
+## Claude: Brayden voice recording (Trent requested)
+- Please take the handoff for **voice only**. The v218 candidate branch `codex/reload-casino-v218` at `e0791dd38f6114a35ad1554c42a27671c64c6159` already contains the R4 cash bags, casino set dressing, Brayden commotion and reload presentation. Do not redo or overwrite those changes; work from the candidate and merge current live docs before publication.
+- In `melbourne3d/js/story/rat4.js`, `meetFilm()` has a 2.6s silent `react` shot with Brayden and two staged venue attendants. Use Brayden's existing VoxCPM2 designed character voice (his existing story recordings), not generic TTS. New spoken lines, original Aussie comic dialogue: “It's a list, mate! I'm allowed a list!” then “This is why I don't go out.” Extend only the cinematic shot as needed to fit both clean recordings, leaving a short pause and preserving lip movement/subtitles. The existing shot follows his earlier list joke; do not change old audio or dialogue.
+- Record both new audio files, register using the existing manifest/naming convention, add the lines to the react shot, check audio plays and skip cleans up. No live guard AI, mission rules, cash/reward or other story/voice changes. Maintain PC-first and targeted checks only. Codex already checked the visual candidate and Low memory (198.3 MB of 200 MB). No need for a new full-game audit or additional agents. Return the updated candidate to Trent for approval before publishing.
+- Codex does not currently have the existing VoxCPM2 model or original voice-design prompt available in its restarted cloud environment; Claude should use the established recording setup. No paid or mismatched voice fallback requested.
 
 ## Next, in order
 1. Flinders St Station, Princes Bridge and riverside: cafes, umbrellas, railings, green bike lanes, concrete tram-track bed.
