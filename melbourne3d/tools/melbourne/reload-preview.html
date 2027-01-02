@@ -1,0 +1,15 @@
+<!doctype html><meta charset="utf-8"><title>Callum reload presentation</title><style>body{margin:0;background:#4e535a}canvas{display:block}</style><script type="importmap">{"imports":{"three":"../../vendor/three/build/three.webgpu.js","three/webgpu":"../../vendor/three/build/three.webgpu.js","three/tsl":"../../vendor/three/build/three.tsl.js","three/addons/":"../../vendor/three/examples/jsm/"}}</script><script type="module">
+import * as THREE from 'three/webgpu';import {createCast} from '../../js/people.js';import {createReloadCue} from '../../js/reload-cue.js';const cue=createReloadCue();
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x46515b);scene.add(new THREE.HemisphereLight(0xffffff,0x66717c,1.6));
+const sun=new THREE.DirectionalLight(0xffffff,2.1);sun.position.set(-3,5,4);scene.add(sun);
+const renderer=new THREE.WebGPURenderer({forceWebGL:true,antialias:true});renderer.setSize(720,580);await renderer.init();document.body.append(renderer.domElement);
+const p={position:new THREE.Vector3(),heading:0,speed:0,verticalVel:0};
+const cm={activeMode:'person',entities:{person:p},getGroundHeight:()=>0};
+const cast=createCast({scene,controllerManager:cm});const dt=1/60;
+while(!cast.ready) await new Promise(r=>setTimeout(r,100));
+const state={id:'pistol',armed:true,aiming:false,yaw:0,pitch:0,reload:0};
+const step=(n,r=0)=>{state.reload=r;cue.update(state.armed,r>0?r:null);for(let i=0;i<n;i++){cast.setPlayerWeapon(state);cast.tick(dt);cast.posePlayer(dt)}};
+const cam=new THREE.PerspectiveCamera(32,720/580,.05,100);cam.position.set(-2.5,1.32,2);cam.lookAt(0,1.12,0);
+const sample=()=>{const a=cast.actor('player');return {head:a.root.getObjectByName('Head').getWorldQuaternion(new THREE.Quaternion()).toArray(),hip:a.root.getObjectByName('Hips').getWorldPosition(new THREE.Vector3()).toArray(),reload:state.reload,cueHidden:document.querySelector('.gp-reload-cue').hidden,progress:document.querySelector('.gp-reload-cue').style.getPropertyValue('--reload-progress')}};
+window.probe={cast,step,sample,cue,shot(){renderer.render(scene,cam)}};step(90);probe.shot();
+</script>

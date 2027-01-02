@@ -23,6 +23,7 @@ import { setHand, applyHands, reachWith, placeProps, pinchOf } from './hand-pose
 import { applyMocap, MOCAP_URL } from './mocap-clips.js';
 import { stepAct, poseAct } from './acts.js';
 import { standClips, unpackStands, STANDS_URL, TALK_TWH_URL } from './stands.js';
+import { makeProp } from './story/props.js';
 
 const BASE = new URL('../assets/people/', import.meta.url);
 
@@ -1546,6 +1547,26 @@ export function createCast({ scene, controllerManager, night = null }) {
   // getting into or out of a car: { x, y, z, heading, anim, timeScale, reach: { x, y, z, w, left } } or null
   let playerPose = null;
   let playerPhone = false; // on a call on foot (js/phone.js)
+  let playerCargo = false, carriedDuffel = null;
+  const cargoGrip = {};
+  // A stage-owned cosmetic duffel. No pickup, inventory, reward or other game mechanics here.
+  function carryDuffel(a) {
+    const h = a.heading, fwd = new THREE.Vector3(Math.sin(h), 0, Math.cos(h));
+    const left = new THREE.Vector3(Math.cos(h), 0, -Math.sin(h));
+    const t = a.group.position.clone().addScaledVector(left, 0.36).addScaledVector(fwd, 0.04);
+    t.y += 0.91 + 0.012 * Math.sin(clock * 3);
+    reachArm(a, { x: t.x, y: t.y, z: t.z, left: true }, 0.92);
+    orientHand(a, 'L', new THREE.Vector3(0, -1, 0), left.clone().negate(), 0.85);
+    poseFingers(a, 'L', 'fist', 1);
+    const grip = pinchOf(a, 'L', cargoGrip);
+    if (!grip) return false;
+    if (!carriedDuffel) { carriedDuffel = makeProp('duffel'); carriedDuffel.name = 'R4:CarriedDuffel'; }
+    if (!carriedDuffel.parent) scene.add(carriedDuffel);
+    carriedDuffel.position.copy(grip.at);
+    carriedDuffel.rotation.set(0, a.heading + Math.PI / 2, 0.04 * Math.sin(clock * 3));
+    carriedDuffel.visible = a.group.visible;
+    return true;
+  }
   /** What the player does while standing (a cut scene's listen, talk or nod; a cheer): null hands back to the gait */
   function setPlayerAction(name) {
     playerAction = name;
@@ -1648,6 +1669,7 @@ export function createCast({ scene, controllerManager, night = null }) {
     bike.castModel = true;
   }
   function posePlayer(dt) {
+    if (carriedDuffel) carriedDuffel.visible = false;
     if (playerActor?.phone) playerActor.phone.visible = false; // (posePhone shows it again; a sequence, a seat or a car mid-call mustn't leave it hanging in the air)
     const p = controllerManager?.entities?.person;
     if (!p) return;
@@ -1818,7 +1840,7 @@ export function createCast({ scene, controllerManager, night = null }) {
     // a punch plays its clip on the upper body, over whatever the legs are doing
     const fistsOut = weapon.armed && WEAPON_BY_ID[weapon.id]?.melee;
     // standing a few seconds: they look about and shift a little (two slow waves that never quite repeat), eased in, gone as they move
-    const idling = standing && !playerAction && !p.move && !weapon.aiming && !(weapon.raise > 0.1) && a.still > 3;
+    const idling = standing && !playerAction && !p.move && !weapon.aiming && !weapon.reload && !(weapon.raise > 0.1) && a.still > 3;
     a.lookK = (a.lookK || 0) + ((idling ? 1 : 0) - (a.lookK || 0)) * Math.min(1, dt * (idling ? 1.2 : 6));
     const look = a.lookK * (0.3 * Math.sin(clock * 0.47) + 0.14 * Math.sin(clock * 0.19 + 2)), shift = a.lookK * 0.035 * Math.sin(clock * 0.31 + 1);
     if (fistsOut && weapon.punch > 0 && !a.prevPunch) startLayer(a, weapon.punchLeft ? 'punch_jab' : 'punch_cross', 0.55);
@@ -1848,10 +1870,14 @@ export function createCast({ scene, controllerManager, night = null }) {
     a.flinchK = Math.max(0, (a.flinchK || 0) - dt * 3.2);
     const fl = a.layerHit ? 0 : a.flinchK * a.flinchK * (a.flinchK > 0.7 ? 1 : 0.7); // (a hit clip, when there is one, does the flinch)
     const punchW = !a.layerAct && gs.armed && spec?.melee && gs.punch > 0 ? Math.sin(Math.PI * Math.min(1, gs.punch)) : 0;
+    // Expressive character acting only: briefly glance down and draw the shoulders in
+    // during the existing reload beat. No changes to the game action or its timing.
+    const reloadLook = gun && gs.reload > 0 && !p.move && !airborne
+      ? smoothK(Math.min(1, gs.reload * 5, (1 - gs.reload) * 5)) : 0;
     bodyLayer(a, {
       yaw: gun && gs.raise > 0.5 ? gs.yaw : undefined,
-      fwd: runLean * (1 - 0.6 * gs.raise) - pitchUp * 0.55 - (gun ? (gs.recoil || 0) * rec.torso : 0) - fl * 0.3 + punchW * 0.08 + (turning ? 0 : 0),
-      head: -pitchUp * 0.5 - fl * 0.35,
+      fwd: runLean * (1 - 0.6 * gs.raise) - pitchUp * 0.55 - (gun ? (gs.recoil || 0) * rec.torso : 0) - fl * 0.3 + punchW * 0.08 + reloadLook * 0.12 + (turning ? 0 : 0),
+      head: -pitchUp * 0.5 - fl * 0.35 + reloadLook * 0.45,
       twist: (turning ? THREE.MathUtils.clamp(resid * 0.4, -0.5, 0.5) : 0) - blade + (punchW ? (gs.punchLeft ? -1 : 1) * punchW * (gs.punchLeft ? 0.25 : 0.55) : 0) + fl * (a.flinchSide || 1) * 0.28 + shift,
       headTwist: (STANCE[gs.shownId] || 0) * gs.raise * 0.8 * (gun ? 1 : 0) + (gs.raise > 0.1 ? 0 : THREE.MathUtils.clamp(resid * 0.45, -0.55, 0.55)) + look, bank, protract: a.acts.jog ? runW * 0.15 * (1 - gs.raise) : 0, airK: p.move ? 0 : a.airK * (a.jumpClips ? 0.7 : 1), vy: p.verticalVel, mantle: p.move ? { kind: p.move.kind, t: p.move.t, over: p.move.over, ledge } : null, land: a.jumpClips && a.landT > 0 ? 0 : a.landS, crouch: a.landS * 0.1 + fl * 0.03 + (a.airK > 0.1 ? 0.03 * a.airK : 0)
     });
@@ -1867,10 +1893,11 @@ export function createCast({ scene, controllerManager, night = null }) {
       if (r.gift && r.hand) { poseFingers(a, r.left ? 'L' : 'R', r.hand, w); reachWith(a, r, w, (t, k) => reachArm(a, t, k)); }
       else reachArm(a, r, w);
     } }
-    const scratching = idleScratch(a, dt, standing && sp < 0.1 && a.vs < 0.15 && a.still > 3 && !a.turnT && !playerAction && !playerReach
+    const carrying = playerCargo && (!gs.armed || spec?.melee || !spec?.twoHanded) && !gs.aiming && !gs.reload && !gs.punch && !playerPhone && !playerHidden && !p.move && !playerAction && !playerReach && carryDuffel(a);
+    const scratching = idleScratch(a, dt, !playerCargo && standing && sp < 0.1 && a.vs < 0.15 && a.still > 3 && !a.turnT && !playerAction && !playerReach
       && !playerHidden && !playerPhone && !(a.phoneW > 0.02) && !p.move && !p.stumble && !gs.armed && !gs.aiming
       && !(gs.punch > 0) && !a.layerAct && !(a.landT > 0) && !(a.flinchK > 0.01) && !convo);
-    easeArms(a, climbingContact || scratching || !!playerReach?.some((r) => r.w > 0.5) || (gs.armed && !spec?.melee) || playerPhone, dt);
+    easeArms(a, carrying || climbingContact || scratching || !!playerReach?.some((r) => r.w > 0.5) || (gs.armed && !spec?.melee) || playerPhone, dt);
     posePhone(a, dt, playerPhone && !gs.aiming && !(gs.punch > 0) && !playerHidden && !p.move);
     if (a.phoneW > 0.02) hideGuns(weapon); // (the gun is put away for the call)
     if (playerHidden) { a.group.visible = false; if (a.phone) a.phone.visible = false; for (const g of Object.values(weapon.models)) g.visible = false; } // (seen from their own eyes)
@@ -2468,6 +2495,7 @@ export function createCast({ scene, controllerManager, night = null }) {
     /** Has whoever this is (a story key, or 'player') got that clip? */
     hasClip(key, name) { const a = key === 'player' ? playerActor : extras.get(key); return !!a && has(a, name); },
     setPlayerPhone(on) { playerPhone = !!on; },
+    setPlayerCargo(on) { playerCargo = !!on; if (!playerCargo && carriedDuffel) { carriedDuffel.visible = false; carriedDuffel.removeFromParent(); } },
     /** for checks: a body's actor (the player's, a story character's, an extra's or a gunman's by key) */
     actor(who) { return who === 'player' ? playerActor : story[who] || extras.get(who) || gunmen.get(who) || null; },
     /** for checks: the player's gun state */
