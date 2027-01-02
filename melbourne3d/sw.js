@@ -1,12 +1,12 @@
 // Service worker: caches the game for fast repeat loads and offline start. Relative URLs only (works under /<repo>/melbourne3d/).
 // Bump VERSION on each deploy; only explicitly compatible assets survive. The new worker claims clients at once.
-const VERSION = 'v223';
+const VERSION = 'v224';
 const CACHE = `gta-melb-${VERSION}-callum`;
 const CDN = 'https://cdn.jsdelivr.net/';
 // v221 -> v222 changed no assets, models, textures, characters or vendor files.
 // Explicit version guard: a future release MUST verify the directory diff and set a new pair;
 // simply bumping VERSION safely disables reuse rather than serving stale assets.
-const REUSE_FROM = VERSION === 'v223' ? 'gta-melb-v222-callum' : null;
+const REUSE_FROM = VERSION === 'v224' ? 'gta-melb-v223-callum' : null;
 const scope = new URL(self.registration.scope);
 const repo = new URL('../', scope);
 const assetPrefixes = ['assets/', 'vendor/'].map(p => new URL(p, scope).href)

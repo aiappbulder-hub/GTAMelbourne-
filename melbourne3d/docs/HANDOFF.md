@@ -12,7 +12,7 @@ The owner should not have to pass messages between us. Read this file before you
 7. Tell the owner in a few plain sentences what changed. No jargon.
 
 ## Now
-WORKING: Claude — js/story/rat4.js (the casino's new order: crew in while Callum orders a drink, cut to Brayden outside, vault cutscene) and its casino tests. Live is v223.
+FREE — live is v224.
 
 ## Log
 - Codex, v210: prison laundry shove, bottle pours, Callum's head at the Comodo wheel, clear daylight, street shading, wall mix.
@@ -51,6 +51,8 @@ WORKING: Claude — js/story/rat4.js (the casino's new order: crew in while Call
 - Claude, v222 live (Trent: "game won't load"): Codex's v222 startup candidate plus recovery. Live v221 loaded here (fresh, update from v219, update mid-load, the public site), so Trent's exact cause is NOT confirmed. What was reproduced: on v221 one startup file that fails or never answers froze the loading screen for good at "Adding road markings..." with no message. Now sw.js asks again (3 tries, 20 s limit on the first two), main.js reloads by itself up to twice when a module is lost, and a Retry button shows after 45 s on one stage (index.html covers the time before main.js runs). Tested with injected 503s and stalls, and v221 -> v222 update. WebGPU can't be tested in the cloud (software GPU runs out of memory, v219 the same). Please avoid several releases in a row: each one makes every player fetch the game again.
 
 - Claude, v223 live: The Tip's fryer scene is inside Brayden's lounge (js/story/braydens-lounge.js), no couch on any front strip; recorded the lines nobody had voiced: brayden_n130-n133 and player_n152 in that scene, brayden_n134-n151 in the side jobs (same VoxCPM2 voice, words unchanged). test-update-cache.cjs now follows VERSION itself; REUSE_FROM in sw.js still has to name the version before, and only when the big asset folders haven't changed.
+
+- Claude, v224 live (Trent's order for the casino, js/story/rat4.js): Callum orders at the bar -> Davo and Little G stroll in with flat bags and through the cage door -> cut to Brayden outside with the attendants -> the player walks Callum through the cage door -> the vault film (box empties, bag fills) -> ham, alarm, shootout, chase as before. The stray cash insert on the promenade and the stand-in-the-marker box step are gone. test-rat3.cjs PART=4 plays the whole job again; its one FAIL (an officer within 0.1 m of something solid in the shootout film, step 12 shot 2) was already there on v223.
 
 ## Next, in order
 1. Flinders St Station, Princes Bridge and riverside: cafes, umbrellas, railings, green bike lanes, concrete tram-track bed.

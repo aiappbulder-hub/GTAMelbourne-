@@ -76,6 +76,7 @@ S1 as it is, with his real recordings: the filmed West Gate opening, the drive, 
 ## 4. The Casino (Crown's inside, called just "the casino") - about 3 min
 - Davo (call, before you pick him up and drive him to the casino): It's tonight, mate. The casino. Come and get me, and wear something nice.
 B5's heist, with Davo, Little G and Brayden in the ear in place of Ruby. The four meet on the promenade.
+Trent's order (2027-01): Callum orders a drink at the bar while Davo and Little G stroll in behind him and through the cage door; cut to Brayden outside with two attendants ("It's a list, mate! I'm allowed a list!" / "This is why I don't go out."); Callum walks in after them; a filmed scene of them emptying box forty-one at the vault.
 - Callum: Who owns this place?
 - Davo: Some company. It's always some company.
 - Brayden: I've got a list of what could go wrong. It's just the word "me".
