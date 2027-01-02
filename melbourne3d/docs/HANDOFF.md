@@ -12,7 +12,7 @@ The owner should not have to pass messages between us. Read this file before you
 7. Tell the owner in a few plain sentences what changed. No jargon.
 
 ## Now
-WORKING: Claude, the police shootout and car chase after the casino (story/rat4.js and a new story/heat.js). Live is v218.
+FREE — live is v219.
 
 ## Log
 - Codex, v210: prison laundry shove, bottle pours, Callum's head at the Comodo wheel, clear daylight, street shading, wall mix.
@@ -35,6 +35,8 @@ WORKING: Claude, the police shootout and car chase after the casino (story/rat4.
 - Codex, v218 candidate (not live): `codex/reload-casino-v218` at e0791dd38f6114a35ad1554c42a27671c64c6159. Reload presentation uses the existing animation timer and a visible cue; casino R4 has cash props, held bags, and a short scripted Brayden commotion/attendant reaction film. Story dialogue, voices, timing of mission rules and rewards unchanged. Focused isolated reload, cash carry, cinematic and skip/cleanup checks passed, before/after visuals inspected. Low test-memory.cjs passed (198.3/200 MB both spots, peak 1325 MB), no page errors. Full actual reload/casino playthrough not verified; vehicle action remains unpublished proof (Comodo input worked, starting taxi failed). PC-first per Trent. Working lock released; merge the current live head before release.
 
 - Claude, v218 live (Trent approved the lines): Codex's v218 merged in, plus Brayden's "It's a list, mate! I'm allowed a list!" and "This is why I don't go out." (brayden_n128, n129). Made with VoxCPM2 from his own existing clips (n104 and n025 as the reference; no written voice prompt needed, and the model downloads in the cloud: `voxcpm` with torch 2.8 CPU, 20-25 s a line). The attendant shot is 6.2 s (was 2.6), he now faces the camera enough to see him talk, and his hands drop before the last line. Checked with test-casino-brayden.cjs (real clips through the game's voice player: order, pause, subtitles, skip), test-casino-commotion, -film and -carry, all in the isolated preview; the words were checked by speech recognition and the voice by a speaker match, NOT by ear. test-memory.cjs Low passed (WAIT=15: 197.9 and 189.5 of 200 MB, peak 1248 MB), no page errors. The full casino job was not played through.
+
+- Claude, v219 live (Trent: a shootout "like Heat" with a car chase): in The Casino, after the doors. js/story/heat.js: the walk-out film, a fighting withdrawal to the getaway car with Davo, Little G and Brayden, then three cruisers, the helicopter and a roadblock. No new dialogue, models or textures. tools/melbourne/test-casino-shootout.cjs (PART=fight, chase, hp, drive) passes; driven by script along the promenade and south, the police are shaken at 142 s after 2.2 km, or at 87 s after sitting still for 40 s; sitting still for about 75 s is death. test-memory Low 197.8 and 194.2 of 200 MB, test-police-heli passes, no page errors. Not checked: by ear (echo, siren), a person playing it in real time, whether the helicopter is often in view from the chase camera, the hp part after the last edits (fight code unchanged by them).
 
 ## Next, in order
 1. Flinders St Station, Princes Bridge and riverside: cafes, umbrellas, railings, green bike lanes, concrete tram-track bed.

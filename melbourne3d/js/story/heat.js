@@ -260,7 +260,12 @@ function unit(role, side) {
   // on the road you took, 30 m back (or just behind you, if you have hardly moved)
   let k = G.trail.length - 1;
   while (k > 0 && Math.hypot(G.trail[k].x - car.position.x, G.trail[k].z - car.position.z) < 30) k--;
-  const from = G.trail[k] || world(CAR.x - 30, CAR.z + side * 3);
+  let from = G.trail[k];
+  if (!from || Math.hypot(from.x - car.position.x, from.z - car.position.z) < 28) { // (still by the promenade: from back along it, clear of what is parked there)
+    const at = film(car.position), free = (q) => [...G.cars, ...G.chase, G.tail].every((c) => !c?.active || Math.hypot(c.position.x - q.x, c.position.z - q.z) > 6);
+    const spots = [32, 38, 44, 50].flatMap((back) => [side * 3, -side * 3, side * 7].map((out) => world(at.x - back, at.z + out))).filter((q) => Math.hypot(q.x - car.position.x, q.z - car.position.z) > 28);
+    from = spots.find(free) || spots[0]; k = -1;
+  }
   p.start({ x: from.x, z: from.z, heading: Math.atan2(car.position.x - from.x, car.position.z - from.z), file: 'police', color: 0xf4f6f8, speed: 29, stopGap: role === 'side' ? 12 : 16, seed: G.trail.slice(k + 1) });
   p.setRole(role, side, 0.4);
   p.unit = role;
@@ -300,5 +305,5 @@ export function aftermath() { // (what was left on the promenade goes once it is
   G.cars = []; G.cops = [];
 }
 /** (scripted checks) */
-export const debug = () => G && { t: G.t, ct: G.ct, block: G.block, units: G.chase.map((p) => ({ role: p.unit, d: Math.round(p.distance()), flat: p.flat })), wave: G.wave, cars: G.cars.length, cops: G.cops.length, alive: G.cops.filter((g) => !g.dead).length, crew: G.crew.map((q) => ({ name: q.name, x: +q.x.toFixed(1), z: +q.z.toFixed(1) })) };
+export const debug = () => G && { t: G.t, ct: G.ct, tail: G.tail && Math.round(G.tail.distance()), block: G.block, units: G.chase.map((p) => ({ role: p.unit, d: Math.round(p.distance()), flat: p.flat })), wave: G.wave, cars: G.cars.length, cops: G.cops.length, alive: G.cops.filter((g) => !g.dead).length, crew: G.crew.map((q) => ({ name: q.name, x: +q.x.toFixed(1), z: +q.z.toFixed(1) })) };
 export const toWorld = world;

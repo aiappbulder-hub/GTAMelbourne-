@@ -1,7 +1,8 @@
-// R4 "The Casino" after the alarm (js/story/heat.js). Three independent parts, PART=fight | chase | hp:
+// R4 "The Casino" after the alarm (js/story/heat.js). Four independent parts, PART=fight | chase | hp | drive:
 //   fight  the walk-out film, the gunfight (waves, the crew), die + retry, into the car
 //   chase  in the car: three cruisers, the helicopter, the roadblock, fail + retry, lose them, Clarendon Street, the notes film
 //   hp     health over time: standing in the open, and jogging for the car while shooting
+//   drive  the chase really driven along the way out (IDLE=40: it goes nowhere for that many seconds first; past about 70 they shoot you dead; PACE: m/s it keeps to, 17)
 // Serve the repo root (python3 -m http.server 8102), then: PART=chase node melbourne3d/tools/melbourne/test-casino-shootout.cjs [shots-dir]
 // QUALITY=medium for a medium set.
 const { chromium } = require('playwright');
@@ -52,6 +53,42 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
     await p.evaluate(() => __city.gameplay.tryEnter());
     await until(() => __city.controllerManager.activeMode === 'car' && /Lose them/.test(__city.missions.step?.text || ''));
     ok(true, 'in the car: the chase step');
+    return done();
+  }
+  // really driven with the keys' own inputs: west along the promenade, left into Clarendon Street and away south, all three after it
+  if (PART === 'drive') {
+    await goto('Get to the car'); await fightOn(); await walk(49, 9); await fwd(3); await p.waitForTimeout(3000);
+    await p.evaluate(() => __city.gameplay.tryEnter());
+    await until(() => __city.controllerManager.activeMode === 'car' && window.__heat.debug()?.ct >= 0);
+    await p.evaluate(() => { window.__raf = window.requestAnimationFrame; window.requestAnimationFrame = () => 0; }); // (the clock is ours now)
+    await p.waitForTimeout(1500);
+    const r = await p.evaluate(async ([idle, pace]) => {
+      const C = __city, cm = C.controllerManager, h = window.__heat, way = [[-985, 520], [-1060, 540], [-1120, 556], [-1148, 590], [-1148, 700]], out = [], car = cm.entities.car;
+      let moved = 0, lx = car.position.x, lz = car.position.z, near = 99, k = 0, stuck = 0, back = 0;
+      const gps = (await import('./js/gps.js')).createGps(), on = gps.route(-1148, 720, -1150, 2600); // (then the streets, as the map would send you)
+      for (const q of on?.pts || []) way.push([q.x ?? q[0], q.z ?? q[1]]);
+      for (let n = 0; n < 4300; n++) {
+        const t = n * 0.05;
+        if (n % 10 === 0) await new Promise((r) => setTimeout(r, 0)); // (models load)
+        while (k < way.length - 1 && Math.hypot(way[k][0] - car.position.x, way[k][1] - car.position.z) < 14) k++;
+        const off = Math.atan2(way[k][0] - car.position.x, way[k][1] - car.position.z) - car.heading, turn = Math.atan2(Math.sin(off), Math.cos(off)), v = car.speed || 0, top = Math.abs(turn) > 0.35 ? 9 : pace;
+        // (held up against something for a second: back off with the wheel over, as anyone would)
+        stuck = t > idle + 2 && Math.abs(v) < 1 && back <= 0 ? stuck + 0.05 : 0; if (stuck > 1) { back = 1.4; stuck = 0; } back -= 0.05;
+        const K = cm.keys, go = t >= idle, st = Math.max(-1, Math.min(1, turn * 2.5)) * (back > 0 ? -1 : 1);
+        K.forward = go && back <= 0 && v < top ? 1 : false; K.backward = go && (back > 0 || v > top + 3) ? 1 : false;
+        K.left = go && st > 0.05 ? st : false; K.right = go && st < -0.05 ? -st : false;
+        cm.update(0.05, t, null);
+        C.missions.update(0.05, t); C.gameplay.combat.update(0.05); C.police?.update(0.05); C.roadblocks?.update(0.05);
+        moved += Math.hypot(car.position.x - lx, car.position.z - lz); lx = car.position.x; lz = car.position.z;
+        const d = h.debug(), text = C.missions.step?.text || '';
+        if (d?.units?.length && n < 200) near = Math.min(near, ...d.units.map((u) => u.d));
+        if (n % 200 === 0) out.push([Math.round(t), Math.round(car.position.x), Math.round(car.position.z), Math.round(car.speed || 0), k, d?.tail ?? '', d?.units?.map((u) => `${u.role}:${u.d}${u.flat ? 'F' : ''}`).join(' '), d?.block ? 'B' : '', cm.activeMode, Math.round(C.gameplay.debug?.()?.hp ?? C.gameplay.state?.hp ?? -1), 'fire' + C.gameplay.carFire.stage(car), car.flat || 0, Math.round(car.drive?.speed ?? -1)]);
+        if (!/Lose them/.test(text)) return { end: +t.toFixed(1), text, mission: C.missions.debug().mission, moved: Math.round(moved), near, out };
+      }
+      return { end: null, moved: Math.round(moved), near, out };
+    }, [+(process.env.IDLE || 0), +(process.env.PACE || 17)]);
+    log(JSON.stringify(r).replace(/\],/g, '],\n  '));
+    ok(r.end && /Clarendon/.test(r.text), `driven away from the police${process.env.IDLE ? ` after ${process.env.IDLE} s going nowhere` : ''} (${r.end} s)`);
     return done();
   }
   if (PART === 'hp') {

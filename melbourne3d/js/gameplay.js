@@ -1317,6 +1317,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     const sb = api.sportsBox();
     if (sb && near(sb.x, sb.z, 3.5)) {
       pseudo.x = sb.x; pseudo.z = sb.z; pseudo.yaw = sb.yaw;
+      pseudo.bodyType = 'sedan';
       const t = rayCar(pseudo, cm.getGroundHeight(sb.x, sb.z, 'person') ?? 0, sb.halfL, sb.halfW, ox, oy, oz, dx, dy, dz, s0, best);
       if (t !== null) { best = t; hit = { kind: 'owncar', sb }; }
     }
