@@ -318,7 +318,7 @@ const SCENES = {
       const W = world;
       W.P.setGate('east', false, true);
       W.P.setGate('east', true);
-      putCar(ctx, 10);
+      putCar(ctx, 10, true);
       ctx.cast.preload?.([STORY_CAST['Little G'], STORY_CAST.Brayden]);
     },
     update(ctx, q) {
@@ -339,7 +339,7 @@ const SCENES = {
     start(ctx, q) {
       const W = world;
       W.P.setGate('east', true, true);
-      putCar(ctx, 10);
+      putCar(ctx, 10, true);
       q.phase = 'talk'; q.pt = 0; q.gone = 0;
       q.me = { ...W.at(40.2, 8.4), heading: 0.9 };
       movePlayer(ctx, W.at(33, 10), Math.PI / 2);
@@ -408,11 +408,12 @@ function lane(s) {
   const a = Math.min(Math.PI / 2, (s - 26) / TURN), on = Math.max(0, s - 26 - TURN * Math.PI / 2);
   return { x: 44.5 - TURN * (1 - Math.cos(a)) - on, z: 36 + TURN * Math.sin(a), h: -a };
 }
-function putCar(ctx, c) {
+function putCar(ctx, c, fresh = false) {
   if (typeof c === 'number') c = { x: 44.5, z: c, h: 0 };
   const a = world.at(c.x, c.z);
   world.car = a;
-  Promise.resolve(ctx.gameplay?.placeCar?.('comodo', a.x, a.z, c.h)).catch(() => {});
+  const place = fresh ? ctx.gameplay?.placeMissionCar : ctx.gameplay?.placeCar;
+  Promise.resolve(place?.call(ctx.gameplay, 'comodo', a.x, a.z, c.h)).catch((err) => console.warn('[Breakout] mission car placement failed', err));
 }
 /** Brayden at the wheel (the right-hand seat, the gate's side), fighting his seatbelt; Little G leaning out of the back window */
 function crew(ctx, q, c, waiting) {

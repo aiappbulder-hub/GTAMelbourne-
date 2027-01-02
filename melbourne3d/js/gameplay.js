@@ -2830,6 +2830,14 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
       return h.kind === 'none';
     },
     summonSports, summon, cycleCar, pickCar, placeCar, leaveCarNow, showcase,
+    // A scripted replacement belongs to the new scene, not the damaged car previously in the shared sports slot.
+    async placeMissionCar(id, x, z, heading) {
+      carSubs.delete(sports);
+      for (let i = blastQ.length - 1; i >= 0; i--) if (blastQ[i].s.o === sports) blastQ.splice(i, 1);
+      const def = await placeCar(id, x, z, heading);
+      if (sports.mesh) sports.mesh.visible = true;
+      return def;
+    },
     /** Which of the player's own cars is being driven (CUSTOM_CARS id), or null */
     get sportsId() { return riding === 'sports' && cm.activeMode === 'car' ? sports.def.id : null; },
     /** Someone (a person id, js/people.js) in the passenger seat of the car `car` while the player drives it; null: nobody */
