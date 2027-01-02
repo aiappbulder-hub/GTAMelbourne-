@@ -2493,8 +2493,8 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     }
     let done = false;
     if (s.evade) {
-      s.during?.(dt, m.stepT);
-      const d = pursuer.distance();
+      s.during?.(dt, m.stepT, pursuer);
+      const d = s.evade.dist ? s.evade.dist(pursuer) : pursuer.distance();
       if (d > s.evade.lose) m.clear += dt; else m.clear = Math.max(0, m.clear - dt * 2);
       elObjective.textContent = m.clear > 0 ? `${s.text} Clear: ${m.clear.toFixed(1)} / ${s.evade.hold} s` : `${s.text} (${Math.round(d)} m)`;
       if (m.clear >= s.evade.hold) {

@@ -133,6 +133,7 @@ export function createPoliceHeli({ scene, controllerManager, wanted, lightingSys
   const tgt = new THREE.Vector3();
   const aim = new THREE.Vector3();
 
+  let job = false;
   let roof = -Infinity, roofT = 0; // the highest roof just round it (looked up a few times a second): it goes over, not through
   let hp = T.hp, down = 0, hover = null; // hover: { x, y, z } set by js/swat.js while officers rope down
 
@@ -158,11 +159,11 @@ export function createPoliceHeli({ scene, controllerManager, wanted, lightingSys
     clock += dt;
     const stars = wanted.stars;
     down = Math.max(0, down - dt);
-    if (!stars) down = 0;
-    const want = down <= 0 && stars > 0 && settings.get('police') ? dispatchFor(stars).heli : 0;
+    if (!stars && !job) down = 0;
+    const want = down <= 0 && (job || (stars > 0 && settings.get('police'))) ? (job ? 1 : dispatchFor(stars).heli) : 0;
     // (the wanted level dipping to two stars does not send it home: it goes when the stars are gone)
     if (want && !present) spawn();
-    if (!want && present && !leaving && (!stars || !settings.get('police'))) leaving = 0.001;
+    if (!want && present && !leaving && !job && (!stars || !settings.get('police'))) leaving = 0.001;
     if (!present) return;
     const P = player().position;
     const circle = wanted.searchCircle();
@@ -180,7 +181,8 @@ export function createPoliceHeli({ scene, controllerManager, wanted, lightingSys
       tgt.set(circle.x + Math.cos(angle) * r, P.y + T.altitude, circle.z + Math.sin(angle) * r);
     } else {
       angle += T.orbitSpeed * dt;
-      tgt.set(P.x + Math.cos(angle) * T.orbitRadius, P.y + T.altitude, P.z + Math.sin(angle) * T.orbitRadius);
+      const r = job ? 40 : T.orbitRadius; // (closer in on a job, so it is seen)
+      tgt.set(P.x + Math.cos(angle) * r, P.y + T.altitude, P.z + Math.sin(angle) * r);
     }
     roofT -= dt;
     if (roofT <= 0) {
@@ -260,6 +262,8 @@ export function createPoliceHeli({ scene, controllerManager, wanted, lightingSys
     rayHit,
     damage,
     get hp() { return hp; },
+    /** A story job's own chase (js/story/heat.js): overhead with no wanted level */
+    set job(v) { job = !!v; if (job) down = 0; },
     set hover(h) { hover = h; },
     get hover() { return hover; },
     get heading() { return heading; },

@@ -191,10 +191,10 @@ export const JOBS = [{
         { ...alarm, carryCash: true, lines: [[0.4, 'Davo', "That's the alarm. Is that the alarm? Callum, that's the alarm!"]] },
         { ...out, carryCash: true, lines: [] },
         { text: 'Outside.', shots: heat.FILM },
-        { text: 'Get to the car.', at: { place: 'R4_GETAWAY' }, r: 5, car: true, onFoot: true, carryCash: true, give: 'm4', retry: { at: 'CZ_DOOR' }, onStart: heat.fightStart, during: heat.fightTick },
-        { ...evade, evade: { ...evade.evade, from: { ...heat.toWorld(24, 9), heading: heat.GETAWAY.heading } }, onStart: heat.fightOver, during: heat.aftermath, retry: { at: 'R4_GETAWAY', car: 'territorial', heading: heat.GETAWAY.heading }, lines: [[1.5, 'Little G', 'Left, bro! Left! Your other fucking left!']] },
-        { text: 'Pull up on Clarendon Street.', at: { place: 'R4_CLEAR' }, r: 14, car: true },
-        { text: 'Two hundred grand each.', shots: notes },
+        { text: 'Get to the car.', at: { place: 'R4_GETAWAY' }, r: 5, car: true, onFoot: true, noDrive: true, carryCash: true, give: 'm4', retry: { at: 'CZ_DOOR' }, onStart: heat.fightStart, during: heat.fightTick },
+        { ...evade, text: 'The police are on you. Lose them: get 200 m clear and stay clear.', time: 210, evade: { ...evade.evade, lose: 200, dist: heat.chaseDist, from: { ...heat.toWorld(24, 9), heading: heat.GETAWAY.heading } }, noDrive: true, onStart: heat.chaseStart, during: heat.chaseTick, retry: { at: 'R4_GETAWAY', car: 'territorial', heading: heat.GETAWAY.heading }, lines: [[1.5, 'Little G', 'Left, bro! Left! Your other fucking left!']] },
+        { text: 'Pull up on Clarendon Street.', at: { place: 'R4_CLEAR' }, r: 14, car: true, onStart: heat.chaseOver },
+        { text: 'Two hundred grand each.', shots: notes, onStart: heat.tidy },
         { text: 'Get back in and take Davo home.', at: { place: 'CLAR_WHITE' }, r: 14, car: true, passenger: 'Davo',
           lines: [[1, 'You', 'Nobody spends it. Nobody says a word.'], [4, 'Brayden', 'Yep. Not a word. Who would I even tell?']] }
       ]

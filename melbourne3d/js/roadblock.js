@@ -52,7 +52,7 @@ export function createRoadblocks({ scene, controllerManager, trafficSystem, want
   }
 
   /** Find a road ahead and build a block on it. Returns the block (or null) */
-  function place() {
+  function place(job = false) { // (job: a story's own roadblock: no strip, and it stands whatever the stars are)
     if (!roads) return null;
     const e = player(), P = e.position, h = e.heading || 0;
     const f = { x: Math.sin(h), z: Math.cos(h) };
@@ -80,7 +80,8 @@ export function createRoadblocks({ scene, controllerManager, trafficSystem, want
     const sx = cc.x + dir.x * appr * 6, sz = cc.z + dir.z * appr * 6;
     b.stripX = sx; b.stripZ = sz;
     b.appr = appr;
-    b.strip = makeStrip(sx, sz, r, half);
+    b.job = job;
+    if (job) b.popped = true; else b.strip = makeStrip(sx, sz, r, half);
     // officers behind the cars (the far side), standing, facing the player
     for (let i = 0; i < officersPer; i++) {
       const lat = (i ? 1 : -1) * 2.2, ox = cc.x - dir.x * appr * 3.5 + r.x * lat, oz = cc.z - dir.z * appr * 3.5 + r.z * lat;
@@ -120,14 +121,15 @@ export function createRoadblocks({ scene, controllerManager, trafficSystem, want
       const b = blocks[i];
       b.t += dt;
       const d = Math.hypot(P.x - b.x, P.z - b.z);
-      if (stars < T.minStars || d > T.stale) { remove(b); continue; }
+      if ((!b.job && stars < T.minStars) || d > T.stale) { remove(b); continue; }
       for (const p of b.cars) { p.update(dt); police?.dress?.(p); }
       checkStrip(b);
       const near = d < 60;
       for (const g of b.officers) {
-        if (g.dead && !g.reported) { g.reported = true; wanted.crime('cop', g.x, g.z); }
+        if (g.dead && !g.reported && !b.job) { g.reported = true; wanted.crime('cop', g.x, g.z); }
         if (g.dead || !g.cop) continue;
-        g.cop.fire = near && stars >= 3 && !P.dead;
+        g.cop.fire = near && (b.job || stars >= 3) && !P.dead;
+        if (b.job) g.dmgScale = 0.2;
         g.cop.face = Math.atan2(P.x - g.x, P.z - g.z);
         g.cop.move = 0;
       }
@@ -155,9 +157,9 @@ export function createRoadblocks({ scene, controllerManager, trafficSystem, want
     boxes() { return blocks.flatMap((b) => b.cars.map((p) => p.box())).filter(Boolean); },
     get blocks() { return blocks; },
     /** For checks: place one now (needs a road ahead); returns where the strip is and the road's direction */
-    force() {
+    force(job = false) {
       let b = blocks[0] || null;
-      for (let i = 0; i < 12 && !b; i++) b = place();
+      for (let i = 0; i < 12 && !b; i++) b = place(job);
       return b ? { x: b.x, z: b.z, stripX: b.stripX, stripZ: b.stripZ, dx: -b.dx * b.appr, dz: -b.dz * b.appr, half: b.half, cars: b.cars.length, officers: b.officers.length } : null;
     },
     pop: popTyres,

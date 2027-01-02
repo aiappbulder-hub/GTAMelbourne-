@@ -491,6 +491,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
   const besideCar = (c, along, out) => ({ x: c.x + Math.sin(c.h) * along - Math.cos(c.h) * out, z: c.z + Math.cos(c.h) * along + Math.sin(c.h) * out });
   let seq = null; // getting in: turning to the car, opening the door, (dragging the driver out,) sitting down
   let passenger = null, passengerShown = false; // (setPassenger)
+  let crew = null, crewShown = 0; // (setCrew: a whole carload, the driver too, js/story/heat.js)
   // where a passenger's hips go: Kirra's ute sits high; a sedan's seat is half that height (with the ute's, they stood out of the roof)
   const PASSENGER_SEAT = { strainger: { x: 0.42, y: 0.92, z: 0.15 }, sedan: { x: 0.4, y: 0.45, z: 0.12 } };
   let driverShown = false; // the player's rig drawn at the wheel of an open car
@@ -2635,6 +2636,12 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
       passengerShown = true;
     } else if (passengerShown) { cast?.setRider('passenger', null, null); passengerShown = false; }
 
+    if (crew && riding === 'sports' && sports.def.id === crew.car && cm.activeMode === 'car' && sports.mesh && cast?.setRider) {
+      sports.mesh.updateMatrixWorld(true);
+      crew.list.forEach((q, i) => cast.setRider(`crew${i}`, q.id, { parent: sports.mesh, seat: q.seat, inCar: true, dt, plain: true }));
+      crewShown = crew.list.length;
+    } else if (crewShown) { for (let i = 0; i < crewShown; i++) cast?.setRider(`crew${i}`, null, null); crewShown = 0; }
+
     // the speedo, while driving
     const drivingNow = cm.activeMode === 'car';
     speedo.classList.toggle('on', drivingNow);
@@ -2798,6 +2805,19 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     fxCollision(ev) { if (cm.activeMode === 'car' && (ev.a === car || ev.b === car)) skyFx.collision(ev, car); },
     get topSpeedKmh() { return cm.activeMode === 'car' ? Math.round(((car.drive && car.drive.speed) || 50) * 3.6 / DISPLAY_DIV / 10) * 10 + 20 : 0; },
     setEcho(on) { echoOn = !!on; },
+    /** Everyone in car `car` while the player drives it: [{ id, seat: { x, y, z } }] (seats in the car's frame); null: as usual.
+     *  Its tinted glass is thinned while they are aboard, so they are seen */
+    setCrew(list, car) {
+      for (const [m, was] of crew?.glass || []) m.material = was;
+      crew = list ? { list, car, glass: [] } : null;
+      if (!crew) return;
+      const thin = () => {
+        if (!crew) return;
+        if (sports.def?.id !== crew.car || !sports.mesh) return void setTimeout(thin, 300); // (still loading)
+        sports.mesh.traverse((o) => { if (o.isMesh && o.material?.name === 'Glass') { crew.glass.push([o, o.material]); o.material = o.material.clone(); o.material.opacity = 0.25; } });
+      };
+      thin();
+    },
     /** A shot by somebody on the player's side (js/story/heat.js): tracer, flash, sound, marks on a police car; no damage.
      *  from the muzzle towards `to`; returns what it met */
     npcShot(from, to, sound = 'm4', dist = 0) {

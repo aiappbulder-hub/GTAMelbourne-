@@ -8,6 +8,7 @@ import * as THREE from 'three/webgpu';
 import { CASINO_PLACES } from '../casino.js';
 import { STORY_CAST } from '../people.js';
 import { buildPoliceCruiser } from '../rcc-police.js';
+import { createPursuer } from '../pursuit.js';
 import { makeProp, giveProp } from './props.js';
 import { polygonContains } from '../building-collision.js';
 
@@ -76,8 +77,9 @@ function bag(key, x, y, z, h, shift = 0) {
 // ---- set up and put away ----------------------------------------------------------------------------------------------------
 function setup() {
   tidy();
-  G = { cars: [], cops: [], bags: new Map(), crew: [], flee: [], t: 0, wave: 1, turn: 0, turnT: 0, scare: 0, over: false };
-  W().police?.setJob?.({ cars: () => G?.cars || [], siren: 0 });
+  G = { cars: [], cops: [], bags: new Map(), crew: [], chase: [], trail: [], ct: 0, block: false, blockT: 0, t: 0, wave: 1, turn: 0, turnT: 0, scare: 0, over: false };
+  G.job = { cars: () => (G ? [...G.cars, ...G.chase, ...(G.tail ? [G.tail] : [])] : []), siren: 0 };
+  W().police?.setJob?.(G.job);
 }
 export function tidy() {
   if (!G) return;
@@ -89,11 +91,12 @@ export function tidy() {
   w.cast?.setGunman('heat_me', w.cast.playerModel, null);
   for (const g of G.cops) w.gameplay?.combat.remove(g);
   w.police?.setJob?.(null);
-  w.gameplay?.setPassenger?.(null);
+  w.gameplay?.setCrew?.(null);
+  chaseOver();
   G = null;
 }
-export const boxes = () => (G ? G.cars.map((c) => c.box()).filter(Boolean) : []);
-export const cars = () => (G ? G.cars.filter((c) => c.active && c.root.parent) : []);
+export const boxes = () => (G ? [...G.cars, ...G.chase].map((c) => c.box()).filter(Boolean) : []);
+export const cars = () => (G ? [...G.cars, ...G.chase, ...(G.tail ? [G.tail] : [])].filter((c) => c.active && c.root?.parent) : []);
 function quiet(on) { // no score or radio under the gunfire, and the shots slap back off the buildings
   if (W().music) W().music.hush = on;
   W().gameplay?.setEcho?.(on);
@@ -114,7 +117,7 @@ export const FILM = {
   end: () => { W().cast?.setGunman('heat_me', W().cast.playerModel, null); if (G) { for (const c of G.cars) { c.t = c.secs; roll(c, 0); } const o = G.bags.get('me'); if (o) o.visible = false; } },
   shots: [
     // out of the doors, calm, the car waiting down the promenade
-    { seconds: 3.2, cam: { free: true, from: [-8.5, 2.8, 2.5], look: [14, 0.8, 7], to: [-7.6, 2.65, 2.8], fov: 52 }, people: OUT(), enter: () => { setup(); parkIt(); }, update: step },
+    { seconds: 3.2, cam: { free: true, from: [-8.5, 2.8, 1.5], look: [14, 0.8, 2], to: [-7.6, 2.65, 1.8], fov: 55 }, people: OUT(), enter: () => { setup(); parkIt(); }, update: step },
     { seconds: 2.2, cam: { free: true, from: [7.6, 1.55, 6.2], look: [2, 1.25, 3.5], to: [8.4, 1.55, 6.5], fov: 42 }, people: [walker('You', [2.2, 3.8], [[7, 5.4]], 1.35), walker('Davo', [0.6, 4.4], [[5.5, 7.5]], 1.35), walker('Little G', [1.2, 6.2], [[6, 9.5]], 1.35), walker('Brayden', [0.4, 2.2], [[5, 2.9]], 1.35)], update: step },
     // across the way a cruiser pulls up, and an officer gets out behind its door
     { seconds: 3, cam: { free: true, from: [9, 1.75, 6.4], look: [23, 0.9, 12], to: [10, 1.72, 6.8], fov: 28 },
@@ -153,6 +156,12 @@ const free = (x, z) => {
   return W().controllerManager.nearColliders(p.x, p.z, 0.5).every((c) => !(p.x > c.minX - 0.4 && p.x < c.maxX + 0.4 && p.z > c.minZ - 0.4 && p.z < c.maxZ + 0.4
     && (c.minY ?? 0) - (c.groundY ?? 0) < 2 && (c.maxY === undefined || c.maxY > 0.3) && (!c.polygon || polygonContains(c.polygon, p.x, p.z))));
 };
+// where one of the crew may stop: back from any police car (2 m clear of it) and well short of any officer
+function cover(x, z) {
+  const bad = (x) => { const p = world(x, z); return G.cops.some((g) => !g.dead && Math.hypot(g.x - p.x, g.z - p.z) < 7) || boxes().some((b) => Math.hypot(b.x - p.x, b.z - p.z) < 4.5); };
+  for (let i = 0; i < 8 && x > 5 && bad(x); i++) x -= 2;
+  return { x, z };
+}
 // one of the crew: runs to where he has been sent, otherwise stands and shoots
 function crewMan(q, dt, me) {
   const w = W(), combat = w.gameplay.combat;
@@ -214,24 +223,69 @@ export function fightTick(dt) {
     G.turnT = 2.1;
     const q = G.crew[G.turn++ % G.crew.length], x = at.x > 38 ? CAR.x - 2.5 + q.i * 2 : head + [6, 8, 3][q.i];
     const z = at.x > 38 ? CAR.z + [2.1, -2.1, 2.3][q.i] : q.lane + (Math.random() - 0.5) * 2;
-    if (Math.abs(x - q.x) > 1.5) q.goal = { x, z };
+    if (Math.abs(x - q.x) > 1.5) q.goal = at.x > 38 ? { x, z } : cover(x, z);
   }
-  for (const q of G.crew) { if (!q.goal && head - q.x > 9) q.goal = { x: head - 2, z: q.lane }; crewMan(q, dt, me); }
+  for (const q of G.crew) { if (!q.goal && head - q.x > 9) q.goal = cover(head - 2, q.lane); crewMan(q, dt, me); }
   bag('me', me.x, ground(me.x, me.z), me.z, w.controllerManager.entities.person.heading || 0);
   if (w.controllerManager.activeMode !== 'person') G.bags.get('me').visible = false;
   G.scare -= dt;
   if (G.scare <= 0) { G.scare = 1.5; w.trafficSystem?.scarePeds?.(me.x, me.z, 70, 10); }
 }
-// ---- in the car: the crew with you, the promenade left behind ---------------------------------------------------------------------
-export function fightOver() {
-  if (!G) return;
+// ---- beat 3: the chase ----------------------------------------------------------------------------------------------------
+// Three cars as js/wanted.js boxes you in: the mission's own pursuer tails, one draws level, one gets ahead and brake-checks,
+// with the helicopter over you and one roadblock across the road. It is winnable by design: as it goes on they wreck a
+// tyre one at a time (front, side, then the tail), limp and stop.
+const DROP = { front: 45, side: 75, tail: 110 }; // s into the chase
+// who sits where in the Territorial (metres in the car's own frame: +x its left, +z its nose; hips)
+const SEATS = [['You', -0.4, 0.8, 0.25], ['Davo', 0.4, 0.8, 0.25], ['Little G', -0.4, 0.86, -0.75], ['Brayden', 0.4, 0.86, -0.75]];
+export function chaseStart() {
+  if (!G) setup(); // (a retry: straight to the car)
   const w = W();
   quiet(false);
   G.over = true;
   for (const q of G.crew) w.cast?.setGunman(q.key, q.id, null);
   for (const o of G.bags.values()) o.removeFromParent();
   G.crew = []; G.bags.clear();
-  w.gameplay?.setPassenger?.(STORY_CAST.Davo, 'territorial');
+  w.gameplay?.setCrew?.(SEATS.map(([n, x, y, z]) => ({ id: n === 'You' ? w.cast.playerModel : STORY_CAST[n], seat: { x, y, z } })), 'territorial');
+  G.ct = 0; G.job.siren = 1;
+  if (w.policeHeli) w.policeHeli.job = true;
+}
+function unit(role, side) {
+  const w = W(), car = w.controllerManager.entities.car;
+  const p = createPursuer({ scene: w.scene, controllerManager: w.controllerManager, traffic: () => w.trafficSystem, overtake: true, solidCars: true });
+  // on the road you took, 30 m back (or just behind you, if you have hardly moved)
+  let k = G.trail.length - 1;
+  while (k > 0 && Math.hypot(G.trail[k].x - car.position.x, G.trail[k].z - car.position.z) < 30) k--;
+  const from = G.trail[k] || world(CAR.x - 30, CAR.z + side * 3);
+  p.start({ x: from.x, z: from.z, heading: Math.atan2(car.position.x - from.x, car.position.z - from.z), file: 'police', color: 0xf4f6f8, speed: 29, stopGap: role === 'side' ? 12 : 16, seed: G.trail.slice(k + 1) });
+  p.setRole(role, side, 0.4);
+  p.unit = role;
+  G.chase.push(p);
+}
+export function chaseTick(dt, t, tail) {
+  if (!G) return;
+  const w = W(), car = w.controllerManager.entities.car, at = car.position;
+  G.ct += dt; G.tail = tail;
+  const last = G.trail[G.trail.length - 1];
+  if (!last || Math.hypot(at.x - last.x, at.z - last.z) >= 3) { G.trail.push({ x: at.x, y: at.y, z: at.z }); if (G.trail.length > 60) G.trail.shift(); }
+  if (G.ct > 2.5 && !G.chase.length) unit('side', -1);
+  if (G.ct > 5 && G.chase.length === 1) unit('front', 1);
+  for (const p of G.chase) { p.update(dt); w.police?.dress(p); }
+  w.police?.dress(tail);
+  for (const p of [tail, ...G.chase]) if (!p.out && G.ct > DROP[p.unit || 'tail'] && p.active) { p.out = true; p.blowTyre(0); }
+  // one roadblock, once you are out on a road and moving (js/roadblock.js picks the spot ahead)
+  G.blockT -= dt;
+  if (!G.block && G.ct > 6 && G.blockT <= 0 && Math.abs(car.speed || 0) > 6) { G.blockT = 1.5; G.block = !!w.roadblocks?.force(true); }
+  aftermath();
+}
+export const chaseDist = (tail) => Math.min(tail.distance(), ...(G?.chase.length ? G.chase.map((p) => p.distance()) : []));
+export function chaseOver() {
+  if (!G) return;
+  const w = W();
+  for (const p of G.chase) p.stop();
+  G.chase = []; G.tail = null; G.job.siren = 0;
+  if (w.policeHeli) w.policeHeli.job = false;
+  w.roadblocks?.reset();
 }
 export function aftermath() { // (what was left on the promenade goes once it is well behind you)
   if (!G?.over || !G.cars.length) return;
@@ -242,5 +296,5 @@ export function aftermath() { // (what was left on the promenade goes once it is
   G.cars = []; G.cops = [];
 }
 /** (scripted checks) */
-export const debug = () => G && { t: G.t, wave: G.wave, cars: G.cars.length, cops: G.cops.length, alive: G.cops.filter((g) => !g.dead).length, crew: G.crew.map((q) => ({ name: q.name, x: +q.x.toFixed(1), z: +q.z.toFixed(1) })) };
+export const debug = () => G && { t: G.t, ct: G.ct, block: G.block, units: G.chase.map((p) => ({ role: p.unit, d: Math.round(p.distance()), flat: p.flat })), wave: G.wave, cars: G.cars.length, cops: G.cops.length, alive: G.cops.filter((g) => !g.dead).length, crew: G.crew.map((q) => ({ name: q.name, x: +q.x.toFixed(1), z: +q.z.toFixed(1) })) };
 export const toWorld = world;
