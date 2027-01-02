@@ -87,12 +87,13 @@ function barFilm() {
       { seconds: 5.6, cam: { from: [-1.85, 1.68, -2.32], look: [-0.85, 1.2, 0.6], to: [-1.75, 1.66, -2.2], fov: 50, free: true },
         enter: () => { indoors(); filming(true); },
         people: [you,
-          { ...flat('Davo'), at: [-3.1, 1.7], path: [[2.6, 1.9]], speed: 1.0 },
-          { ...flat('Little G'), at: [-4.2, 2.5], path: [[1.6, 2.7]], speed: 1.05 }] },
-      { seconds: 3.2, cam: { from: [dx + 1.0, 1.7, dz - 2.2], look: [dx - 1.25, 1.1, dz + 0.15], to: [dx + 0.85, 1.66, dz - 2.05], fov: 48, free: true },
+          { ...flat('Davo'), at: [-1.5, 1.4], path: [[4.6, 1.5]], speed: 1.15 },
+          { ...flat('Little G'), at: [-2.9, 1.8], path: [[3.4, 1.85]], speed: 1.15 }] },
+      // from inside the cage: they come through the door towards the lens
+      { seconds: 3.2, cam: { from: [dx - 4.3, 1.68, dz - 0.95], look: [dx - 0.9, 1.15, dz + 0.15], to: [dx - 4.45, 1.66, dz - 1.0], fov: 50, free: true },
         enter: () => stand(spotOf('CZ_CAGEDOOR').x, spotOf('CZ_CAGEDOOR').z, -Math.PI / 2),
-        people: [{ ...flat('Davo'), at: [dx + 0.3, dz + 0.1], path: [[dx - 3.4, dz + 0.15]], speed: 1.15 },
-          { ...flat('Little G'), at: [dx + 1.4, dz - 0.1], path: [[dx - 2.4, dz + 0.05]], speed: 1.15 }] },
+        people: [{ ...flat('Davo'), at: [dx + 0.1, dz + 0.1], path: [[dx - 2.7, dz + 0.15]], speed: 0.95 },
+          { ...flat('Little G'), at: [dx + 1.3, dz - 0.15], path: [[dx - 1.5, dz - 0.15]], speed: 0.95 }] },
       react
     ]
   };
@@ -165,7 +166,7 @@ function vaultFilm() {
   return {
     at: { place: 'CZ_CAGE' }, turn: 0, end,
     shots: [
-      { seconds: 3.2, cam: { from: [-2.5, 1.9, -0.35], look: [0.8, 1.12, 0.45], to: [-2.2, 1.85, -0.25], fov: 55, free: true },
+      { seconds: 3.2, cam: { from: [-1.4, 1.95, -1.42], look: [1.0, 1.08, 0.45], to: [-1.15, 1.9, -1.35], fov: 55, free: true },
         enter: () => { indoors(); filming(true); stand(spotOf('CZ_CAGE').x + dx, spotOf('CZ_CAGE').z + dz, -Math.PI / 2); },
         props: [...box, ...table, ...bag, { key: 'c_Davo', kind: 'notes', at: [0, -5, 0] }, { key: 'c_Little G', kind: 'notes', at: [0, -5, 0] }],
         update: (t, api) => { staff(true); show(api, 0, 0); },
@@ -184,13 +185,13 @@ function vaultFilm() {
         update: carried,
         people: [{ who: 'Davo', at: [-0.52, 0.86], face: [DRAWER[0], 0.8], bow: 0.2, hold: null, reach: haul('Davo', 0, -1) },
           { who: 'Little G', at: [0.85, 0.86], face: [DRAWER[0], 0.8], bow: 0.2, reach: haul('Little G', 0.5, 1) }] },
-      { seconds: 4.4, cam: { from: [2.95, 1.78, -0.9], look: [-0.4, 1.08, 0.4], to: [2.8, 1.72, -0.85], fov: 52, free: true },
+      { seconds: 4.4, cam: { from: [2.55, 1.82, -1.4], look: [0.0, 1.05, 0.35], to: [2.75, 1.78, -1.4], fov: 55, free: true },
         props: [...box, ...table, { key: 'bagA', kind: 'duffel', at: [-0.2, 1.43, 0.42] }, { key: 'bagB', kind: 'duffel', at: [0.22, 1.43, 0.46] }],
         update: (t, api) => { show(api, STACKS.length, 0); for (const k of ['bagA', 'bagB']) { const o = api.prop(k); if (o) o.visible = t < 1.2; } },
         people: [
-          { who: 'You', at: [-0.62, 0.12], face: [0, 0.42], reach: handle(-0.2), do: [[1.2, { ...full('You'), face: 90, path: [[0.1, -0.35], [2.0, -0.4]], speed: 0.75 }]] },
-          { who: 'Davo', at: [0.68, 0.24], face: [0, 0.42], reach: handle(0.22), do: [[1.2, { ...full('Davo'), face: 90, path: [[1.9, 0.35]], speed: 0.55 }]] },
-          { who: 'Little G', at: [-1.3, 0.75], face: -90, wait: 1.6, path: [[-3.6, 0.2]], speed: 0.8 }] }
+          { who: 'You', at: [-0.62, 0.15], face: [0, 0.42], reach: handle(-0.2), do: [[1.2, { ...full('You'), face: 90, path: [[0.0, -0.35], [1.5, -0.45]], speed: 0.7 }]] },
+          { who: 'Davo', at: [0.2, 0.95], face: [0.2, 0], reach: handle(0.22), do: [[1.2, { ...full('Davo'), face: 90, path: [[0.75, 0.75], [1.4, 0.35]], speed: 0.55 }]] },
+          { who: 'Little G', at: [-1.35, 0.45], face: -90, wait: 1.4, path: [[-3.6, 0.5]], speed: 0.85 }] }
     ]
   };
 }
