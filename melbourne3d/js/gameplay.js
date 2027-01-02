@@ -1,12 +1,12 @@
 import { sharedAudioContext } from './audio-context.js';
-import { furnishPlayerCar, fitCallum } from './occupants.js';
+import { furnishPlayerCar, fitCallum, closedDriverPose } from './occupants.js';
 import { createCarFire } from './car-fire.js';
 import { createWrecks } from './car-wreck.js';
 import { kidsMode } from './kids-mode.js';
 const BODY_KINDS = new Set(['taxi', 'sedan', 'suv', 'minivan', 'pickup', 'van']);
 import { peopleSources, scarePeople } from './shootables.js';
 import { carPart, createShotMarks } from './car-shots.js';
-import { QUALITY } from './quality.js';
+import { QUALITY, IS_MOBILE } from './quality.js';
 import { LIGHT_AUDIO } from './audio-context.js';
 import * as THREE from 'three/webgpu';
 import { ALBERT_PARK, OPEN_PARK_LAWN_Y } from './race-track.js';
@@ -465,6 +465,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
 
   function parkTaxiCopy() {
     if (taxiClone) return;
+    if (driverShown) { cast?.setRider('player-car', null, null); driverShown = false; }
     taxiClone = carMesh.clone(true);
     { const d = taxiClone.getObjectByName('CabinDriver'); if (d) d.visible = false; } // (nobody in it)
     taxiClone.traverse((o) => { if (o.isLight) o.visible = false; });
@@ -2618,17 +2619,25 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     const me = sports.mesh?.userData.atWheel;
     if (me) {
       me.visible = riding === 'sports' && cm.activeMode === 'car' && !seq;
-      if (me.visible && sports.def.id === 'comodo' && !me.userData.fitted && cast?.driverSource) {
+      if (me.visible && !me.userData.fitted && cast?.driverSource) {
         fitCallum(me, cast.driverSource);
         me.userData.fitted = true;
       }
     }
     const dv = riding === 'sports' && cm.activeMode === 'car' && sports.mesh && !seq && sports.mesh.userData.driver;
+    const taxiDriver = carMesh.getObjectByName('CabinDriver');
+    if (taxiDriver) taxiDriver.visible = riding === 'taxi' && cm.activeMode === 'car' && !seq;
+    const closed = !dv && cm.activeMode === 'car' && !seq && (riding === 'sports' ? me : riding === 'taxi' ? taxiDriver : null);
     if (dv && cast?.setRider) {
       dv.spin.rotation.z = -(car.steerAngle || 0) * 4;
       sports.mesh.updateMatrixWorld(true);
       cast.setRider('player-car', cast.playerModel, { parent: dv.seat, seat: dv.hip, grips: dv.grips, dt, plain: true });
       driverShown = true;
+    } else if (closed && QUALITY !== 'low' && !IS_MOBILE && cast?.setRider) {
+      const pose = closedDriverPose(closed, dt);
+      driverShown = !!(pose && cast.setRider('player-car', cast.playerModel, pose));
+      // Leave the cheap occupant in place until the actual rig is available.
+      if (driverShown) closed.visible = false;
     } else if (driverShown) { cast?.setRider('player-car', null, null); driverShown = false; }
     // a mission's passenger, in the left seat
     if (passenger && riding === 'sports' && sports.def.id === passenger.car && cm.activeMode === 'car' && sports.mesh && cast?.setRider) {
