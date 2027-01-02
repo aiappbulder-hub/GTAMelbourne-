@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { pinchOf } from './hand-poses.js';
 
 // Talking to someone on the street (and holding them up): a short film-style scene instead of a speech bubble.
 //
@@ -181,6 +182,11 @@ export function createStreetTalk({ scene, cm, cameraSystem, cast, trafficSystem,
     cast.setStreetConversation(null);
     cast.setPlayerAction(null);
     cast.setPlayerReach(null);
+    if (s.giftPinch) {
+      // Remove the old reach before the next cast tick; otherwise it can reapply the pinch after a skip.
+      cast.setActor(KEY, p.castId, { x: p.x, y: s.py, z: p.z, heading: Math.atan2(person().position.x - p.x, person().position.z - p.z), ease: 6 }, 'idle');
+      cast.setHand(KEY, 'right', null);
+    }
     cast.setSpeaking('player', false);
     cast.setSpeaking(KEY, false);
     elCut.hidden = true;
@@ -224,10 +230,36 @@ export function createStreetTalk({ scene, cm, cameraSystem, cast, trafficSystem,
     out.recv = rw > 0.01 ? { ...rp, w: rw, left: recvLeft } : null;
     out.holder = holder;
     out.meet = meet;
+    // Paper gifts are passed edge-to-edge, between thumb and fingers rather than on a wrist.
+    // Keep the existing wallet/aimed scene and timing unchanged.
+    out.gift = !b.aim && ['flyer', 'note', 'card'].includes(g.item);
+    if (out.gift) {
+      const axis = out.axis.set(fx, 0, fz), up = out.up.set(0, 1, 0);
+      out.normal.crossVectors(axis, up);
+      const half = out.half = g.item === 'card' ? 0.035 : 0.055;
+      const grip = (r, offset, dir) => {
+        if (!r) return;
+        r.x += fx * offset; r.z += fz * offset;
+        r.gift = true; r.hand = r.grip = 'pinch';
+        r.f = axis.clone().multiplyScalar(dir).addScaledVector(up, 0.12).normalize();
+        r.p = out.normal.clone().multiplyScalar(-dir);
+        r.along = up;
+      };
+      grip(out.giver, -half, 1);
+      grip(out.recv, half - 0.07, -1);
+    }
     if (t >= 1.4 && !s.paid) pay();
   }
 
-  const _give = { recvLeft: false };
+  const _give = { recvLeft: false, axis: new THREE.Vector3(), up: new THREE.Vector3(), normal: new THREE.Vector3() };
+  const _giftBasis = new THREE.Matrix4(), _giftH = new THREE.Vector3(), _giftR = new THREE.Vector3(), _gp = {}, _rp = {};
+  function giftCenter(who, out, side, grip) {
+    const a = cast.actor(who);
+    const pin = a?.group.visible && pinchOf(a, 'R', grip);
+    if (!pin) return false;
+    out.copy(pin.at).addScaledVector(_give.axis, side * _give.half);
+    return true;
+  }
   function update(dt) {
     // the passer-by after the scene: still their cast model while they're near, walking as they walk
     if (linger) {
@@ -268,6 +300,10 @@ export function createStreetTalk({ scene, cm, cameraSystem, cast, trafficSystem,
     if (bb.give) {
       _give.recvLeft = !!bb.aim; // (gun in the right hand: the left takes it)
       handOver(bb, Math.min(s.t, GIVE_T), P, Y, _give);
+      if (_give.gift) {
+        s.giftPinch = true;
+        if (!_give.giver) cast.setHand(KEY, 'right', null);
+      }
       if (_give.giver) (_give.giverKey === KEY ? reach : (playerReach ||= [])).push(_give.giver);
       if (_give.recv) (_give.recvKey === KEY ? reach : (playerReach ||= [])).push(_give.recv);
       // their other hand stays up a while in a hold-up (they hand it over with one hand, the other still raised)
@@ -276,7 +312,16 @@ export function createStreetTalk({ scene, cm, cameraSystem, cast, trafficSystem,
         const who = _give.holder === 'giver' ? _give.giverKey : _give.recvKey;
         const left = _give.holder === 'giver' ? false : _give.recvKey === 'player' && _give.recvLeft;
         const prop = props[bb.give.item];
-        if (cast.handPos(who, left, _h, _q)) {
+        if (_give.gift && giftCenter(who, _h, _give.holder === 'giver' ? 1 : -1, _gp)) {
+          // The two pinches meet at opposite edges. Blend only through the exchange
+          // so the paper cannot pop abruptly between hands.
+          if (s.t >= 1.36 && s.t < 1.46 && giftCenter(_give.giverKey, _giftH, 1, _gp) && giftCenter(_give.recvKey, _giftR, -1, _rp)) {
+            _h.copy(_giftH).lerp(_giftR, smooth((s.t - 1.36) / 0.10));
+          }
+          prop.position.copy(_h);
+          prop.quaternion.setFromRotationMatrix(_giftBasis.makeBasis(_give.axis, _give.up, _give.normal));
+          prop.visible = true;
+        } else if (cast.handPos(who, left, _h, _q)) {
           prop.position.copy(_h);
           prop.quaternion.copy(_q);
           prop.visible = true;

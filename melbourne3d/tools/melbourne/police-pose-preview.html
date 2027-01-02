@@ -1,0 +1,18 @@
+<!doctype html><meta charset="utf-8"><title>Police character pose check</title><style>body{margin:0;background:#4e535a}canvas{display:block}</style><script type="importmap">{"imports":{"three":"../../vendor/three/build/three.webgpu.js","three/webgpu":"../../vendor/three/build/three.webgpu.js","three/tsl":"../../vendor/three/build/three.tsl.js","three/addons/":"../../vendor/three/examples/jsm/"}}</script><script type="module">
+import * as THREE from 'three/webgpu';
+import {createCast} from '../../js/people.js';
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x46515b);
+scene.add(new THREE.HemisphereLight(0xffffff,0x66717c,1.6));
+const sun=new THREE.DirectionalLight(0xffffff,2.1);sun.position.set(-3,5,4);scene.add(sun);
+const renderer=new THREE.WebGPURenderer({forceWebGL:true,antialias:true});renderer.setSize(720,580);await renderer.init();document.body.append(renderer.domElement);
+const p={position:new THREE.Vector3(),heading:0,speed:0,verticalVel:0};
+const cm={activeMode:'person',entities:{person:p},getGroundHeight:()=>0};
+const cast=createCast({scene,controllerManager:cm});
+const dt=1/60;
+const o={x:0,y:0,z:0,heading:0,speed:0,officer:true,weapon:'pistol',armed:true,aiming:false,dt};
+while(!cast.ready) await new Promise(r=>setTimeout(r,100));while(!cast.setGunman('police','ara:sgt',o))await new Promise(r=>setTimeout(r,100));
+const step=n=>{for(let i=0;i<n;i++){cast.tick(dt);cast.setGunman('police','ara:sgt',o);}};
+const cam=new THREE.PerspectiveCamera(32,720/580,.05,100);
+window.probe={cast,o,step,shot(angle=-.7,dist=2.5){cam.position.set(dist*Math.sin(angle),1.35,dist*Math.cos(angle));cam.lookAt(0,1.12,.08);renderer.render(scene,cam)}};
+step(90);probe.shot();
+</script>

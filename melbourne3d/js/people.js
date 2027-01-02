@@ -1832,7 +1832,11 @@ export function createCast({ scene, controllerManager, night = null }) {
     if (!p.move) clearArms(a, dt, playerPose?.anim === 'sit');
     poseGun(a, weapon, dt);
     earPhone(a, null);
-      if (playerReach) { a.group.updateMatrixWorld(true); for (const r of playerReach) if (r.w > 0.01) reachArm(a, r, Math.min(1, r.w)); }
+    if (playerReach) { a.group.updateMatrixWorld(true); for (const r of playerReach) if (r.w > 0.01) {
+      const w = Math.min(1, r.w);
+      if (r.gift && r.hand) { poseFingers(a, r.left ? 'L' : 'R', r.hand, w); reachWith(a, r, w, (t, k) => reachArm(a, t, k)); }
+      else reachArm(a, r, w);
+    } }
     const scratching = idleScratch(a, dt, standing && sp < 0.1 && a.vs < 0.15 && a.still > 3 && !a.turnT && !playerAction && !playerReach
       && !playerHidden && !playerPhone && !(a.phoneW > 0.02) && !p.move && !p.stumble && !gs.armed && !gs.aiming
       && !(gs.punch > 0) && !a.layerAct && !(a.landT > 0) && !(a.flinchK > 0.01) && !convo);
@@ -2085,7 +2089,9 @@ export function createCast({ scene, controllerManager, night = null }) {
       if (o.step && o.speed > 0.3 && has(a, o.step)) play(a, o.step, THREE.MathUtils.clamp(o.speed / (o.step === 'back' ? 1.05 : a.gaitSpeed?.walk || 1.4), 0.5, 2.8), 0.16); // (sideways or backwards, facing the aim)
       else if (o.speed > 0.3) gait(a, o.speed);
       else if (o.aiming && has(a, 'aim')) play(a, 'aim');
-      else if (o.armed && has(a, 'ready')) play(a, 'ready');
+      // On-foot police keep their normal idle pose until a scene calls for another stance. The prop
+      // is still placed by the existing renderer; this only stops the unused hand floating by the waist.
+      else if (o.armed && !o.officer && has(a, 'ready')) play(a, 'ready');
       else play(a, 'idle');
     }
     place(a, o.x, o.y, o.z, o.dead ? a.heading : o.heading, dt, a.group.visible);
@@ -2111,6 +2117,12 @@ export function createCast({ scene, controllerManager, night = null }) {
     }
     a.group.updateMatrixWorld(true);
     poseGun(a, gs, dt);
+    // Cosmetic free-hand animation for the officer's character: a relaxed hand at rest, a naturally
+    // curling hand as the officer runs. Do not change the held prop, other characters, or game logic.
+    if (o.officer && !o.dead && !o.aiming && (o.weapon === 'pistol' || !o.armed)) {
+      poseFingers(a, 'L', 'relaxed', 1);
+      poseFingers(a, 'L', 'fist', smoothK((a.vs - 0.6) / 2.8) * 0.48);
+    }
     return { muzzle: gs.muzzleValid ? gs.muzzle : null, held: Object.entries(gs.models).find(([, g]) => g.visible)?.[0] || null };
   }
   // A darker outfit (the rival's gunman, js/rival.js): this one's body material (clothes and hands; the head keeps its own)

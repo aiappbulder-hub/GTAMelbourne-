@@ -1,0 +1,27 @@
+<!doctype html><meta charset="utf-8"><title>Normal street gift pose check</title><style>body{margin:0;background:#4e535a}canvas{display:block}.st-cut,.st-skip{display:none!important}</style><script type="importmap">{"imports":{"three":"../../vendor/three/build/three.webgpu.js","three/webgpu":"../../vendor/three/build/three.webgpu.js","three/tsl":"../../vendor/three/build/three.tsl.js","three/addons/":"../../vendor/three/examples/jsm/"}}</script><script type="module">
+import * as THREE from 'three/webgpu';
+import {createCast} from '../../js/people.js';
+import {createStreetTalk} from '../../js/street-talk.js';
+import {pinchOf} from '../../js/hand-poses.js';
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x46515b);scene.add(new THREE.HemisphereLight(0xffffff,0x66717c,1.6));
+const sun=new THREE.DirectionalLight(0xffffff,2.1);sun.position.set(-3,5,4);scene.add(sun);
+const renderer=new THREE.WebGPURenderer({forceWebGL:true,antialias:true});renderer.setSize(860,570);await renderer.init();document.body.append(renderer.domElement);
+const p={position:new THREE.Vector3(0,0,1.2),heading:Math.PI,speed:0,verticalVel:0};
+const cm={activeMode:'person',entities:{person:p},getGroundHeight:()=>0};
+const cast=createCast({scene,controllerManager:cm});
+const local={x:0,z:0,placed:true,castId:'Male_Adult_03'};
+const cam=new THREE.PerspectiveCamera(30,860/570,.05,100),cameraSystem={camera:cam,currentPos:new THREE.Vector3(),currentLookAt:new THREE.Vector3()};
+let cash=0;
+const street=createStreetTalk({scene,cm,cameraSystem,cast,trafficSystem:{talkToPed(){}},voices:{talkLine:()=>null},missionSystem:{addMoney:n=>cash+=n}});
+const dt=1/60;
+while(!cast.ready)await new Promise(r=>setTimeout(r,100));
+cast.preload([local.castId]);while(!cast.isLoaded(local.castId))await new Promise(r=>setTimeout(r,100));
+const step=n=>{for(let i=0;i<n;i++){cast.tick(dt);cast.posePlayer(dt);street.update(dt)}};
+const shot=()=>{cam.position.set(-2.7,1.28,.64);cam.lookAt(0,1.16,.60);renderer.render(scene,cam)};
+const start=(kind=0)=>{if(street.state)document.querySelector('.st-skip').click();local.held=false;p.position.set(0,0,1.2);const r=Math.random;let ix=0;Math.random=()=>ix++===0?.1:(kind+.2)/3;try{if(!street.start(local,{line:'Hello'}))throw Error('never started')}finally{Math.random=r}street.seek(2,0);return street.state?.beat?.give?.item};
+const props=scene.children.filter(o=>o.isGroup&&o.children.length===2&&o.children.every(m=>m.isMesh&&m.geometry?.type==='BoxGeometry'));
+const grip=(who)=>cast.actor(who)?pinchOf(cast.actor(who),'R',{}):null;
+const sample=()=>{const q=props.find(x=>x.visible),g=grip('cut_Local'),r=grip('player');return {item:street.state?.beat?.give?.item,t:street.state?.t,cash,visible:!!q,pos:q?.position.toArray(),gripG:g?.at.toArray(),gripR:r?.at.toArray(),poses:[cast.actor('cut_Local')?.handPose?.R?.pose,cast.actor('player')?.handPose?.R?.pose]}};
+window.probe={cast,street,start,step,shot,sample,skip(){document.querySelector('.st-skip').click();step(5)}};
+step(1);shot();
+</script>
