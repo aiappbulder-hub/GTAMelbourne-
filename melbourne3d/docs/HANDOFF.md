@@ -12,7 +12,7 @@ The owner should not have to pass messages between us. Read this file before you
 7. Tell the owner in a few plain sentences what changed. No jargon.
 
 ## Now
-FREE — v218 candidate is on `claude/brave-keller-xkizax` (Codex's v218 plus Brayden's two recorded lines), waiting for Trent to listen and approve. Live remains v217.
+WORKING: Claude, the police shootout and car chase after the casino (story/rat4.js and a new story/heat.js). Live is v218.
 
 ## Log
 - Codex, v210: prison laundry shove, bottle pours, Callum's head at the Comodo wheel, clear daylight, street shading, wall mix.
@@ -34,7 +34,7 @@ FREE — v218 candidate is on `claude/brave-keller-xkizax` (Codex's v218 plus Br
 
 - Codex, v218 candidate (not live): `codex/reload-casino-v218` at e0791dd38f6114a35ad1554c42a27671c64c6159. Reload presentation uses the existing animation timer and a visible cue; casino R4 has cash props, held bags, and a short scripted Brayden commotion/attendant reaction film. Story dialogue, voices, timing of mission rules and rewards unchanged. Focused isolated reload, cash carry, cinematic and skip/cleanup checks passed, before/after visuals inspected. Low test-memory.cjs passed (198.3/200 MB both spots, peak 1325 MB), no page errors. Full actual reload/casino playthrough not verified; vehicle action remains unpublished proof (Comodo input worked, starting taxi failed). PC-first per Trent. Working lock released; merge the current live head before release.
 
-- Claude, v218 candidate (not live), on `claude/brave-keller-xkizax`: Codex's v218 merged in, plus Brayden's "It's a list, mate! I'm allowed a list!" and "This is why I don't go out." (brayden_n128, n129). Made with VoxCPM2 from his own existing clips (n104 and n025 as the reference; no written voice prompt needed, and the model downloads in the cloud: `voxcpm` with torch 2.8 CPU, 20-25 s a line). The attendant shot is 6.2 s (was 2.6), he now faces the camera enough to see him talk, and his hands drop before the last line. Checked with test-casino-brayden.cjs (real clips through the game's voice player: order, pause, subtitles, skip), test-casino-commotion, -film and -carry, all in the isolated preview; the words were checked by speech recognition and the voice by a speaker match, NOT by ear. The full casino job was not played through, memory not rerun (no new models or textures).
+- Claude, v218 live (Trent approved the lines): Codex's v218 merged in, plus Brayden's "It's a list, mate! I'm allowed a list!" and "This is why I don't go out." (brayden_n128, n129). Made with VoxCPM2 from his own existing clips (n104 and n025 as the reference; no written voice prompt needed, and the model downloads in the cloud: `voxcpm` with torch 2.8 CPU, 20-25 s a line). The attendant shot is 6.2 s (was 2.6), he now faces the camera enough to see him talk, and his hands drop before the last line. Checked with test-casino-brayden.cjs (real clips through the game's voice player: order, pause, subtitles, skip), test-casino-commotion, -film and -carry, all in the isolated preview; the words were checked by speech recognition and the voice by a speaker match, NOT by ear. test-memory.cjs Low passed (WAIT=15: 197.9 and 189.5 of 200 MB, peak 1248 MB), no page errors. The full casino job was not played through.
 
 ## Next, in order
 1. Flinders St Station, Princes Bridge and riverside: cafes, umbrellas, railings, green bike lanes, concrete tram-track bed.
