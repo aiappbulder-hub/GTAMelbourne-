@@ -38,6 +38,22 @@ async function networkFirst(req) {
     return (await cache.match(req, { ignoreSearch: true })) || (await cache.match('./index.html')) || Response.error();
   }
 }
+// A file that fails or never answers would stop the game loading for good (one lost module is enough), so it is asked for
+// again: a server error, a dropped connection, or no answer in 20 s. The last try has no time limit (a very slow line).
+const TRIES = 3, WAIT = 20000;
+async function fetchRetry(req, init) {
+  for (let i = 1; ; i++) {
+    const last = i === TRIES, stop = new AbortController();
+    const timer = last ? 0 : setTimeout(() => stop.abort(), WAIT);
+    try {
+      const res = await fetch(req, { ...init, signal: stop.signal });
+      if (last || (res.status < 500 && res.status !== 429)) return res;
+    } catch (err) {
+      if (last) throw err;
+    } finally { clearTimeout(timer); }
+    await new Promise((r) => setTimeout(r, 400 * i));
+  }
+}
 async function cacheFirst(req, event) {
   const cache = await caches.open(CACHE);
   const hit = await cache.match(req);
@@ -56,7 +72,7 @@ async function cacheFirst(req, event) {
   }
   // (ask the server whether the browser's own copy is still good: for ten minutes after an update that copy may be the last version's,
   // and would otherwise be kept here until the next one: new voices silent, old scenes.)
-  const res = await fetch(req, req.url.startsWith(self.location.origin) ? { cache: 'no-cache' } : undefined);
+  const res = await fetchRetry(req, req.url.startsWith(self.location.origin) ? { cache: 'no-cache' } : undefined);
   if (res.ok && res.status === 200) cache.put(req, res.clone());
   return res;
 }

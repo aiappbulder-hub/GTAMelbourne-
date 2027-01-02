@@ -78,6 +78,22 @@
   <link rel="modulepreload" href="./js/audio-acoustics.js" />
   <link rel="modulepreload" href="./js/audio-system.js" />
   <link rel="modulepreload" href="./js/main.js" />
+  <script>
+    // Until js/main.js runs (it watches the loading itself from there on): code that fails to arrive, or takes over 45 s, gets a way out
+    (function () {
+      function offer() {
+        var s = document.getElementById('loading-status');
+        if (window.__loadWatched || !s || document.getElementById('loading-retry')) return;
+        var b = document.createElement('button');
+        b.type = 'button'; b.id = 'loading-retry'; b.textContent = 'Retry loading';
+        b.style.cssText = 'display:block;margin:12px auto;padding:10px 18px;background:#f5c518;color:#111;border:0;border-radius:6px;font-weight:bold;cursor:pointer;pointer-events:auto';
+        b.onclick = function () { location.reload(); };
+        s.insertAdjacentElement('afterend', b);
+      }
+      window.addEventListener('error', function (e) { if (e.target && e.target.tagName === 'SCRIPT') offer(); }, true);
+      setTimeout(offer, 45000);
+    })();
+  </script>
   <script type="module" src="./js/main.js"></script>
   <script type="module" src="./js/pwa.js"></script>
   <!-- Inter (UI) & Overpass (street-name signs: modelled on Highway Gothic, the US road sign typeface) -->
@@ -365,7 +381,7 @@
       }
       var running = 0, latest = 0;
       var p1 = ('caches' in window) && navigator.serviceWorker && navigator.serviceWorker.controller
-        ? caches.keys().then(function (k) { k.forEach(function (c) { var m = /^gta-melb-v(\d+)$/.exec(c); if (m) running = Math.max(running, +m[1]); }); })
+        ? caches.keys().then(function (k) { k.forEach(function (c) { var m = /^gta-melb-v(\d+)/.exec(c); if (m) running = Math.max(running, +m[1]); }); })
         : Promise.resolve();
       var p2 = fetch('./sw.js', { cache: 'no-store' }).then(function (r) { return r.text(); })
         .then(function (t) { var m = /VERSION = 'v(\d+)'/.exec(t); if (m) latest = +m[1]; }).catch(function () {});

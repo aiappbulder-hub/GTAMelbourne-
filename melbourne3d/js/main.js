@@ -2242,16 +2242,38 @@ async function initApp() {
   });
 }
 
-initApp().catch((error) => {
-  console.error('[startup]', error);
+// Loading that fails or stops says so, with a way out. A file the network lost is got again by a reload (twice at most, by itself).
+const RETRIES = 'gta-melb-load-retries';
+const retries = (v) => { try { if (v === undefined) return +sessionStorage.getItem(RETRIES) || 0; sessionStorage.setItem(RETRIES, v); } catch { /* storage unavailable */ } return 9; };
+const stillLoading = () => { const o = document.getElementById('loading-overlay'); return !!o && !o.classList.contains('hidden'); };
+function offerRetry(text) {
   const status = document.getElementById('loading-status');
-  const overlay = document.getElementById('loading-overlay');
-  if (!status || !overlay || overlay.classList.contains('hidden')) return;
-  status.textContent = 'Loading failed. Tap to retry.';
+  if (!status || !stillLoading()) return;
+  if (text) status.textContent = text;
+  if (document.getElementById('loading-retry')) return;
   const retry = document.createElement('button');
   retry.type = 'button';
+  retry.id = 'loading-retry';
   retry.textContent = 'Retry loading';
-  retry.style.cssText = 'display:block;margin:12px auto;padding:10px 18px;background:#f5c518;color:#111;border:0;border-radius:6px;font-weight:bold;cursor:pointer';
-  retry.addEventListener('click', () => location.reload(), { once: true });
+  retry.style.cssText = 'display:block;margin:12px auto;padding:10px 18px;background:#f5c518;color:#111;border:0;border-radius:6px;font-weight:bold;cursor:pointer;pointer-events:auto';
+  retry.addEventListener('click', () => { retries(0); location.reload(); }, { once: true });
   status.after(retry);
+}
+window.__loadWatched = true; // (index.html watches until here)
+{ // the same stage for 45 s: it may only be slow, so it carries on, with the button under it
+  let was = '', since = performance.now(), seen = since;
+  const watch = setInterval(() => {
+    if (!stillLoading()) { clearInterval(watch); retries(0); return; }
+    const now = performance.now(), text = document.getElementById('loading-status')?.textContent;
+    if (now - seen > 8000) since += now - seen; // (the page was busy or in the background: not time spent waiting)
+    seen = now;
+    if (text !== was) { was = text; since = now; document.getElementById('loading-retry')?.remove(); } else if (now - since > 45000) offerRetry();
+  }, 2000);
+}
+initApp().catch((error) => {
+  console.error('[startup]', error);
+  if (!stillLoading()) return;
+  const lost = /dynamically imported module|importing a module script|failed to fetch|load failed|networkerror/i.test(String(error?.message || error));
+  if (lost && retries() < 2) { const n = retries() + 1; retries(n); setTimeout(() => location.reload(), 1200 * n); return; }
+  offerRetry('Loading failed. Tap to retry.');
 });
