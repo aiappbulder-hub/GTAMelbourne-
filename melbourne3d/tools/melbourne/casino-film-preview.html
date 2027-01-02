@@ -26,5 +26,16 @@ const plan={room:{x0:-1000,x1:-944,z0:560,z1:596,y:1600,h:6.5},tables:[],pokies:
 let look;
 const prepMeet=()=>{const l=buildLook(plan,{low:true});const root=new THREE.Group();root.visible=false;root.add(l.group);scene.add(root);window.__city.casino={look:l};return root;};
 const room=async(before)=>{shots.stop();cast.posePlayer(dt);cast.actor('player').group.visible=false;if(look){look.group.removeFromParent();look.dispose()}look=buildLook(plan,{low:true});scene.add(look.group);cam.position.set(-964.6,1601.5,593.7);cam.lookAt(-967,1600.8,595.8);cam.fov=55;cam.updateProjectionMatrix();renderer.render(scene,cam);return look.stats};
-window.probe={show,voices,tick(){const t=performance.now(),d=Math.min(.1,(t-(probe.last||t))/1000);probe.last=t;shots.update(d);cast.tick(d);cast.posePlayer(d);shots.camera();voices?.update(d)},step,shots,room,bags,prepMeet,shot(){renderer.render(scene,cam)},stop(){shots.stop();step(3)}};
+let blocker=null, boxInfo=null;
+const addOccluder=()=>{const v=probe.shots.api.world(0,0,1.65), h=-166*Math.PI/180;
+  blocker=new THREE.Group();const body=new THREE.Mesh(new THREE.BoxGeometry(4.5,1.42,1.9),new THREE.MeshStandardMaterial({color:0xa4372d}));
+  body.position.y=.71;blocker.add(body);blocker.position.copy(v);blocker.rotation.y=h;scene.add(blocker);
+  boxInfo={x:v.x,y:v.y,z:v.z,yaw:h+Math.PI/2,halfL:2.25,halfW:.95,key:'test'};
+  window.__city.gameplay={sportsBoxes:()=>[boxInfo],moveParked:()=>false};
+};
+const info=()=>({camera:cam.position.toArray(),look:cameraSystem.currentLookAt.toArray(),people:probe.shots.people,
+  inFrame:probe.shots.people.map(n=>{const a=probe.shots.api.person(n),p=new THREE.Vector3(a.x,a.y+1.25,a.z).project(cam);return [n,p.x,p.y,p.z]}),
+  notes:scene.children.filter(o=>o.name==='Prop:notes').map(o=>({visible:o.visible,p:o.position.toArray()})),
+  bag:scene.children.filter(o=>o.name==='Prop:duffelOpen').map(o=>({visible:o.visible,p:o.position.toArray()}))});
+window.probe={show,voices,addOccluder,info,tick(){const t=performance.now(),d=Math.min(.1,(t-(probe.last||t))/1000);probe.last=t;shots.update(d);cast.tick(d);cast.posePlayer(d);shots.camera();voices?.update(d)},step,shots,room,bags,prepMeet,shot(){renderer.render(scene,cam)},stop(){shots.stop();step(3)}};
 </script>

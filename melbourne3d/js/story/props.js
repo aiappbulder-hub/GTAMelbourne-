@@ -98,6 +98,21 @@ const KINDS = {
   envelope(g) { box(g, 0.22, 0.012, 0.115, mat(0xc9a86a, { roughness: 0.9 })); box(g, 0.032, 0.002, 0.032, mat(0xa3231f), 0, 0.007, 0); },
   // Full duffel for the casino films: origin at the grab handle, body hanging below.
   // Primitive geometry only, no textures or real game pickup.
+  // Open film prop for a visible cash-loading montage; origin on the surface.
+  duffelOpen(g) {
+    const cloth = mat(0x343e45, { roughness: .96 }), web = mat(0x161a1e, { roughness: .98 });
+    box(g, .64, .055, .30, web, 0, .028, 0);
+    for (const z of [-.13,.13]) {
+      const panel = new THREE.Mesh(new THREE.CapsuleGeometry(.075,.48,5,12),cloth);
+      panel.rotation.z=Math.PI/2;panel.position.set(0,.126,z);panel.scale.z=.60;g.add(panel);
+    }
+    for (const x of [-.29,.29]) box(g,.065,.16,.27,cloth,x,.10,0);
+    for (const z of [-.13,.13]) box(g,.52,.018,.065,web,0,.202,z);
+    const h = new THREE.Mesh(new THREE.TorusGeometry(.10,.012,5,14,Math.PI),web);h.position.set(-.17,.20,.13);g.add(h);
+    // Dark interior and a few stylised paper bundles already visible inside.
+    box(g,.50,.018,.18,web,0,.064,0);
+    for (const x of [-.17,.11]) { box(g,.14,.055,.075,mat(0x6aab92),x,.093,0); box(g,.034,.058,.078,mat(0xf2efe4),x,.093,0); }
+  },
   duffel(g) {
     const canvas = mat(0x343e45, { roughness: 0.96 }), web = mat(0x161a1e, { roughness: 0.98 });
     const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.15, 0.34, 5, 12), canvas);

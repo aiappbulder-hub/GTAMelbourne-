@@ -23,7 +23,7 @@ import * as THREE from 'three/webgpu';
 import { STORY_CAST } from '../people.js';
 import { makeProp, giveProp, dropProps, stopPours } from './props.js';
 import { dress } from './uniform.js';
-import { clearSet, safeCamera } from './clear-set.js';
+import { clearSet, safeCamera, sees } from './clear-set.js';
 
 // how each of them walks (js/people.js M2M_WALK; `walk` on a person in a shot says otherwise)
 const WALKS = { Vince: 'formal', Marsh: 'formal', 'Little G': 'relaxed', Brayden: 'happy', Tess: 'female' };
@@ -193,7 +193,7 @@ export function createShots({ scene, cast, cameraSystem, controllerManager, voic
     // the lines, one after another
     const lines = s.lines || [];
     if (run.line && !run.busy) { run.gap += dt; }
-    if (run.line && run.busy) { run.lineT += dt; if (run.lineT > run.dur * 1.5 + 1.5) run.busy = false; }
+    if (run.line && run.busy && !voices?.pendingStory) { run.lineT += dt; if (run.lineT > run.dur * 1.5 + 1.5) run.busy = false; }
     if (run.said < lines.length && !run.busy && (!run.line || run.gap > 0.3) && run.t >= (lines[run.said][2] ?? 0.3)) {
       const [who, text] = lines[run.said++];
       const line = run.line = { who, text, k: run.said };
@@ -306,13 +306,20 @@ export function createShots({ scene, cast, cameraSystem, controllerManager, voic
     // the net under it all: never from inside a car or a wall, and whoever speaks is in sight (decided once a line, so it holds still)
     const who = run.people.find((p) => p.n === run.line?.who) || run.people[0];
     if (who && !c.free) { // (free: a camera put exactly, close to or inside a car)
-      const key = `${run.k}|${who.n}|${near}`;
+      const key = c.group ? `${run.k}|group` : `${run.k}|${who.n}|${near}`;
       if (run.safeKey !== key) {
         run.safeKey = key;
         const head = new THREE.Vector3(who.q.x, who.q.y + (who.q.cfg.hips !== undefined ? 0.68 : 1.56), who.q.z);
         const from = near ? _a.clone() : world(...c.from), to = near || !c.to ? from : world(...c.to);
-        run.safe = safeCamera(from, to, head, run.origin.y === undefined);
-        run.safeLook = run.safe && head.setY(head.y - 0.25);
+        const walls = run.origin.y === undefined;
+        const visibleGroup = p => run.people.every(({q}) =>
+          [1.56, 0.95].every(y => sees(p, new THREE.Vector3(q.x, q.y + y, q.z), walls)));
+        // An optional ensemble shot keeps its authored composition; if the parked
+        // traffic blocks a torso or a face, choose a clear wider camera once.
+        const alt = c.group && (!visibleGroup(from) || !visibleGroup(to))
+          ? (c.alternates || []).map(p => world(...p)).find(visibleGroup) : null;
+        run.safe = alt || (c.group && visibleGroup(from) && visibleGroup(to) ? null : safeCamera(from, to, head, walls));
+        run.safeLook = run.safe && (alt ? world(...c.look) : head.setY(head.y - 0.25));
       }
       if (run.safe) { _a.copy(run.safe); _b.copy(run.safeLook); }
     }

@@ -1,0 +1,15 @@
+<!doctype html><meta charset="utf-8"><button id="start">Tap to play First Job recordings</button><script type="module">
+import {createVoiceManager} from '../../js/voice-manager.js';
+import {sharedAudioContext} from '../../js/audio-context.js';
+const lines=[['Davo',"Whatever he says, just nod. And don't touch the bread till he does."],['Vince',"So this is the one who doesn't talk."],['You',"I talk. I just don't rat."],['Vince',"Good. A man in Fitzroy has an envelope of mine. He's had it since Tuesday. It's Thursday."],['Davo',"I've done jobs for Vince six years. He's never once asked how my mum is. She's crook, too."],['Davo',"He owns half this street. The other half just thinks it doesn't owe him."],['Vince',"You brought it all back. Most people count it first."],['You',"I counted it. I just brought it back."]];
+window.audioStarts=[];
+const start=AudioBufferSourceNode.prototype.start;AudioBufferSourceNode.prototype.start=function(...a){audioStarts.push({offset:a[1]||0,duration:this.buffer?.duration});return start.apply(this,a)};
+document.querySelector('#start').addEventListener('click',async()=>{
+ const c=sharedAudioContext({force:true});await c.resume();const master=c.createGain();master.gain.value=0;master.connect(c.destination);
+ const manager=await createVoiceManager({audioSystem:{supported:true,enabled:true,context:c,master},isCinematic:()=>true});
+ window.probe={ready:manager.ready,played:[],done:false};let interval,last=performance.now();
+ const playNext=i=>{if(i===lines.length){probe.done=true;clearInterval(interval);return};const [who,text]=lines[i];const r=manager.sayText(text,{who,onEnd:()=>setTimeout(()=>playNext(i+1),30)});if(!r){probe.error='missing '+text;probe.done=true;clearInterval(interval);return};probe.played.push(r.line?.id)};
+ interval=setInterval(()=>{const now=performance.now();manager.update(Math.min(.1,(now-last)/1000));last=now},16);
+ playNext(0);
+});
+</script>

@@ -194,3 +194,20 @@ export function addOccupants(body, n = 2) {
   body.add(people);
   return people;
 }
+
+// Fit the existing animated rig using the exact head and steering-wheel datum of the fitted cabin.
+const closedGrips = new WeakMap();
+export function closedDriverPose(figure, dt) {
+  if (!figure?.parent) return null;
+  const seat = figure.position;
+  if (!closedGrips.has(figure)) {
+    closedGrips.set(figure, [0.15, -0.15].map(x => {
+      const g = new THREE.Object3D();
+      g.position.set(seat.x + x, seat.y - 0.27, seat.z + 0.42);
+      figure.parent.add(g);
+      return g;
+    }));
+  }
+  return { parent: figure.parent, seat: { x: seat.x, y: seat.y - 0.66, z: seat.z }, headSeat: seat,
+    grips: closedGrips.get(figure), inCar: true, plain: true, dt };
+}

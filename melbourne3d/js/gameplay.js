@@ -1,12 +1,12 @@
 import { sharedAudioContext } from './audio-context.js';
-import { furnishPlayerCar, fitCallum } from './occupants.js';
+import { furnishPlayerCar, fitCallum, closedDriverPose } from './occupants.js';
 import { createCarFire } from './car-fire.js';
 import { createWrecks } from './car-wreck.js';
 import { kidsMode } from './kids-mode.js';
 const BODY_KINDS = new Set(['taxi', 'sedan', 'suv', 'minivan', 'pickup', 'van']);
 import { peopleSources, scarePeople } from './shootables.js';
 import { carPart, createShotMarks } from './car-shots.js';
-import { QUALITY } from './quality.js';
+import { QUALITY, IS_MOBILE } from './quality.js';
 import { LIGHT_AUDIO } from './audio-context.js';
 import * as THREE from 'three/webgpu';
 import { ALBERT_PARK, OPEN_PARK_LAWN_Y } from './race-track.js';
@@ -465,6 +465,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
 
   function parkTaxiCopy() {
     if (taxiClone) return;
+    if (driverShown) { cast?.setRider('player-car', null, null); driverShown = false; }
     taxiClone = carMesh.clone(true);
     { const d = taxiClone.getObjectByName('CabinDriver'); if (d) d.visible = false; } // (nobody in it)
     taxiClone.traverse((o) => { if (o.isLight) o.visible = false; });
@@ -2168,7 +2169,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
   elWasted.innerHTML = '<b>WASTED</b><small></small>';
   const document_ = document.body.classList;
   function hurtPlayer(dmg, fromX, fromZ) {
-    if (dying || dmg <= 0 || document_.contains('cinematic') || document_.contains('in-room')) return;
+    if (dying || dmg <= 0 || missionSystem?.combatGrace > 0 || document_.contains('cinematic') || document_.contains('in-room')) return;
     const soak = Math.min(shield, dmg);
     shield -= soak;
     hp = Math.max(0, hp - (dmg - soak));
@@ -2257,7 +2258,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
       return { x: e.position.x, y: e.position.y, z: e.position.z, speed: Math.abs(e.speed || 0), inCar, dead: !!dying };
     },
     // no shooting at you in a cut scene or with a choice up, in the intro, or indoors
-    holdFire: () => !!missionSystem?.busy || document_.contains('cutscene') || document_.contains('cinematic') || document_.contains('in-room') || !!dying || testHooks.calm,
+    holdFire: () => !!missionSystem?.busy || missionSystem?.combatGrace > 0 || document_.contains('cutscene') || document_.contains('cinematic') || document_.contains('in-room') || !!dying || testHooks.calm,
     hurtPlayer,
     // a hostile's bullet that hit the player's car (js/combat.js): the car takes it
     playerCarShot(h) { hurtPlayersCar(8); const root = api.activeBody?.(); if (root) api.carHit?.({ root, pos: car.position, heading: car.heading, x: h.x, y: h.y, z: h.z }); }
@@ -2618,28 +2619,45 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     const me = sports.mesh?.userData.atWheel;
     if (me) {
       me.visible = riding === 'sports' && cm.activeMode === 'car' && !seq;
-      if (me.visible && sports.def.id === 'comodo' && !me.userData.fitted && cast?.driverSource) {
+      if (me.visible && !me.userData.fitted && cast?.driverSource) {
         fitCallum(me, cast.driverSource);
         me.userData.fitted = true;
       }
     }
     const dv = riding === 'sports' && cm.activeMode === 'car' && sports.mesh && !seq && sports.mesh.userData.driver;
+    const taxiDriver = carMesh.getObjectByName('CabinDriver');
+    if (taxiDriver) taxiDriver.visible = riding === 'taxi' && cm.activeMode === 'car' && !seq;
+    const closed = !dv && cm.activeMode === 'car' && !seq && (riding === 'sports' ? me : riding === 'taxi' ? taxiDriver : null);
+    const crewActive = !!(crew && riding === 'sports' && sports.def.id === crew.car && cm.activeMode === 'car' && sports.mesh && cast?.setRider);
     if (dv && cast?.setRider) {
       dv.spin.rotation.z = -(car.steerAngle || 0) * 4;
       sports.mesh.updateMatrixWorld(true);
       cast.setRider('player-car', cast.playerModel, { parent: dv.seat, seat: dv.hip, grips: dv.grips, dt, plain: true });
       driverShown = true;
+    } else if (closed && QUALITY !== 'low' && !IS_MOBILE && cast?.setRider) {
+      const pose = closedDriverPose(closed, dt);
+      const fitted = !!(pose && cast.setRider('player-car', cast.playerModel, pose));
+      if (!fitted && driverShown) cast.setRider('player-car', null, null);
+      driverShown = fitted;
+      // Leave the cheap occupant in place until the actual rig is available.
+      if (driverShown) closed.visible = false;
     } else if (driverShown) { cast?.setRider('player-car', null, null); driverShown = false; }
     // a mission's passenger, in the left seat
-    if (passenger && riding === 'sports' && sports.def.id === passenger.car && cm.activeMode === 'car' && sports.mesh && cast?.setRider) {
+    if (!crewActive && passenger && riding === 'sports' && sports.def.id === passenger.car && cm.activeMode === 'car' && sports.mesh && cast?.setRider) {
       sports.mesh.updateMatrixWorld(true);
       cast.setRider('passenger', passenger.id, { parent: sports.mesh, seat: PASSENGER_SEAT[passenger.car] || PASSENGER_SEAT.sedan, inCar: passenger.car !== 'strainger', dt, plain: true });
       passengerShown = true;
     } else if (passengerShown) { cast?.setRider('passenger', null, null); passengerShown = false; }
 
-    if (crew && riding === 'sports' && sports.def.id === crew.car && cm.activeMode === 'car' && sports.mesh && cast?.setRider) {
+    if (crewActive) {
       sports.mesh.updateMatrixWorld(true);
-      crew.list.forEach((q, i) => cast.setRider(`crew${i}`, q.id, { parent: sports.mesh, seat: q.seat, inCar: true, dt, plain: true }));
+      crew.list.forEach((q, i) => {
+        const key = `crew${i}`, isDriver = q.id === cast.playerModel;
+        // There is only one Callum: use the fitted wheel rig if ready, else the crew's seated actor.
+        if (isDriver && driverShown) { cast.setRider(key, null, null); return; }
+        const ready = cast.setRider(key, q.id, { parent: sports.mesh, seat: q.seat, inCar: true, dt, plain: true });
+        if (isDriver && ready && me) me.visible = false;
+      });
       crewShown = crew.list.length;
     } else if (crewShown) { for (let i = 0; i < crewShown; i++) cast?.setRider(`crew${i}`, null, null); crewShown = 0; }
 
@@ -2812,6 +2830,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
       for (const [m, was] of crew?.glass || []) m.material = was;
       crew = list ? { list, car, glass: [] } : null;
       if (!crew) return;
+      cast?.preload?.(crew.list.map(q => q.id));
       const thin = () => {
         if (!crew) return;
         if (sports.def?.id !== crew.car || !sports.mesh) return void setTimeout(thin, 300); // (still loading)
@@ -2830,10 +2849,18 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
       return h.kind === 'none';
     },
     summonSports, summon, cycleCar, pickCar, placeCar, leaveCarNow, showcase,
+    // A scripted replacement belongs to the new scene, not the damaged car previously in the shared sports slot.
+    async placeMissionCar(id, x, z, heading) {
+      carSubs.delete(sports);
+      for (let i = blastQ.length - 1; i >= 0; i--) if (blastQ[i].s.o === sports) blastQ.splice(i, 1);
+      const def = await placeCar(id, x, z, heading);
+      if (sports.mesh) sports.mesh.visible = true;
+      return def;
+    },
     /** Which of the player's own cars is being driven (CUSTOM_CARS id), or null */
     get sportsId() { return riding === 'sports' && cm.activeMode === 'car' ? sports.def.id : null; },
     /** Someone (a person id, js/people.js) in the passenger seat of the car `car` while the player drives it; null: nobody */
-    setPassenger(id, carId = 'strainger') { passenger = id ? { id, car: carId } : null; },
+    setPassenger(id, carId = 'strainger') { passenger = id ? { id, car: carId } : null; if (id) cast?.preload?.([id]); },
     /** Straight into the driver's seat of one of the player's cars, put at (x, z) */
     async boardCar(id, x, z, heading) { leaveCarNow(); await placeCar(id, x, z, heading); enterSports(); },
     /** Every one of the player's parked cars as a box (sportsBox and each showcased car), for the player on foot */

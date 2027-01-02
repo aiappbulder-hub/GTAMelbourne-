@@ -1310,7 +1310,7 @@ export function createCast({ scene, controllerManager, night = null }) {
     reachArm(a, { x: wrist.x, y: wrist.y, z: wrist.z, pole }, w);
     orientHand(a, 'R', y, face, w, 0.55);
     poseFingers(a, 'R', CALL_GRIP, w);
-    if (w < 0.55) return true;
+    if (w < 0.16) return true;
     const ph = a.phone || (a.phone = makePhone()), q = h.hand.getWorldQuaternion(new THREE.Quaternion());
     const fy = h.f.clone().applyQuaternion(q), fp = h.p.clone().applyQuaternion(q);
     h.hand.getWorldPosition(ph.position).addScaledVector(fy, h.len * 0.58).addScaledVector(fp, 0.026).addScaledVector(new THREE.Vector3().crossVectors(fp, fy), 0.012);
@@ -1822,6 +1822,7 @@ export function createCast({ scene, controllerManager, night = null }) {
       if (rising) play(a, 'jump_start', a.acts.jump_start ? a.acts.jump_start.getClip().duration / 0.5 : 1.8, 0.06);
       else play(a, 'jump_air', 1, 0.15);
     } else if (dJ && a.landT > 0) play(a, 'jump_land', a.acts.jump_land ? a.acts.jump_land.getClip().duration / 0.62 : 1.9, 0.08);
+    else if (playerPhone && standing && !weapon.aiming && !(weapon.punch > 0) && !playerHidden && !playerReach && !playerAction && (has(a, 'm_idle_talkingphone') || has(a, 'phone'))) play(a, has(a, 'm_idle_talkingphone') ? 'm_idle_talkingphone' : 'phone', 1, 0.45);
     else if (playerAction && standing) { const m = has(a, playerAction) ? playerAction : 'idle'; play(a, m, talkRate(m), 0.55); } // (a slow blend: a quick one takes the hands through the chest)
     else if (standing && weapon.armed && weapon.aiming && has(a, 'aim')) play(a, 'aim'); // the pistol stance (the arms then point it)
     else if (weapon.aiming && !standing && has(a, 'strafe_left') && p._strafeX !== undefined) {
@@ -2378,6 +2379,21 @@ export function createCast({ scene, controllerManager, night = null }) {
       a.upright = 0.05; sitUp(a);
       if (hips) { const p = hips.getWorldPosition(new THREE.Vector3()); o.parent.worldToLocal(p); a.group.position.x += (o.seat.x || 0) - p.x; a.group.position.y += o.seat.y - p.y; a.group.position.z += o.seat.z - p.z; }
       a.group.updateMatrixWorld(true);
+    }
+    if (!o.inCar && a.shins) { for (const b of a.shins) b.scale.setScalar(1); a.upright = null; }
+    if (o.headSeat) {
+      const H = a.root.getObjectByName('Head');
+      if (H) {
+        a.cabinHeadTop ??= headTop(a, H);
+        const p = H.getWorldPosition(new THREE.Vector3());
+        p.addScaledVector(new THREE.Vector3(0, 1, 0).applyQuaternion(H.getWorldQuaternion(new THREE.Quaternion())), a.cabinHeadTop * 0.46);
+        o.parent.worldToLocal(p);
+        a.group.position.add(new THREE.Vector3(o.headSeat.x - p.x, o.headSeat.y - p.y, o.headSeat.z - p.z));
+        a.group.updateMatrixWorld(true);
+      }
+      // Grip orientations stay relaxed rather than the chair idle's open palms.
+      setHand(a, 'right', 'wheel'); setHand(a, 'left', 'wheel');
+      applyHands(a, dt);
     }
     if (o.grips) for (let i = 0; i < 2; i++) {
       const w = o.grips[i].getWorldPosition(new THREE.Vector3());

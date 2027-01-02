@@ -12,7 +12,7 @@ The owner should not have to pass messages between us. Read this file before you
 7. Tell the owner in a few plain sentences what changed. No jargon.
 
 ## Now
-FREE — v221 candidate (including tested v220 voice/prison fixes) awaits Trent's publication approval; live remains v219.
+FREE — v221 published with Trent's approval.
 
 ## Log
 - Codex, v210: prison laundry shove, bottle pours, Callum's head at the Comodo wheel, clear daylight, street shading, wall mix.
@@ -43,6 +43,8 @@ FREE — v221 candidate (including tested v220 voice/prison fixes) awaits Trent'
 - Codex, extended v220 check after Trent requested more testing: candidate `codex/voice-prison-v220` now `32c16aa1ac3db2ca8185a77a1009fb0a4753a8eb` (only test script updated). Actual Low game entry loaded; advanced the real mission clock between rendered frames to avoid the earlier software-render title timeout. Simulated stale previous car state; R6 gate Comodo visible with parked collision box, retained through the lift scene; actual R6 mission update advanced into R7 Nan's Place with the visible car and player in the driver's seat (sportsId comodo). No page errors; screenshot timed out, no real-time mission playthrough or physical phone claim. `test-prison-car-recovery.cjs` now contains the passing test. Live remains v219 pending approval; lock released.
 
 - Codex, v221 candidate (not live): `codex/presentation-v221` at `67b85db37a4a5f0ee9a0eda592c8d9d639f7628c`, contains tested v220. Callum uses existing recorded Mesh2Motion talking-phone motion with original handset grip. Desktop Medium/High shows full seated Callum in owned enclosed cars; Low/mobile uses fitted lightweight occupant fallback. All four mission crew models preloaded; actual Low game showed exactly one of each in the Territorial and cleared them on scene exit. R4 Brayden commotion chooses an unobstructed group camera; the existing insert shows Callum and Davo placing visible prop cash into an open bag, no dialogue/mission changes. Isolated before/after camera obstruction, prop cleanup, character and phone tests passed and reviewed visually. Exact R7 Marsh/Little G flashback and R1 First Job (8 lines each) passed real recorded-audio tests with a simulated first manifest failure and delayed clip; all start offsets zero, no new recordings. R8 Vince meeting now has 3.5s playable-clock grace, staggered gameplay NPC activation and reduced encounter damage; deterministic production combat test and actual Low R8 step grace/HP check passed, no full real-time fight playthrough. Actual Low memory measurements passed (197.8/200 MB both, peak 1343 MB, no page errors); extra crew test initially timed out because test used nonexistent Little G ID, corrected actual full game crew/R8 test passed with no errors. No physical phone claim. The attempted harder/longer R4 chase did not complete the standard game drive simulation, so **excluded** from v221; leave the prior chase tuning unchanged pending a separate balance test. Crowd collision fix remains queued, both flag/scarf types are same event. Candidate ready for approval; merge latest live docs before release.
+
+- Codex, v221 live branch release: Trent approved publishing the tested candidate 67b85db37a4a5f0ee9a0eda592c8d9d639f7628c. Includes v220 fixes, preserves v219 chase tuning and current live handoff. Public Pages verification follows.
 
 ## Next, in order
 1. Flinders St Station, Princes Bridge and riverside: cafes, umbrellas, railings, green bike lanes, concrete tram-track bed.

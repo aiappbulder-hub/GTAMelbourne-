@@ -12,6 +12,7 @@ import { signTexture } from '../interiors.js';
 import { furnish } from '../occupants.js';
 import { STORY_CAST } from '../people.js';
 import { ROADS } from '../city-config.js';
+import { PEACE_TALKS_GRACE, preparePeaceTalksCast } from './combat-handoff.js';
 
 export const ROUTES = {};
 const VINCE = { x: 470, z: -1320 }; // Lygon Street, by Argyle Square
@@ -535,7 +536,7 @@ function men(gameplay) {
     list.push(c.spawn({ x: q.x, z: q.z, weapon: guns[list.length], heading: Math.atan2(me.x - q.x, me.z - q.z), aggro: true }));
   }
   if (list.length < 5) list.push(...c.spawnGroup(me, 5 - list.length, guns));
-  return list;
+  return preparePeaceTalksCast(list);
 }
 function chase(dt, stepT) {
   if (stepT < 8) hush();
@@ -687,7 +688,7 @@ export const JOBS = [{
     { text: "Vince's table.", shots: TABLE },
     { text: 'In your ear.', shots: EARS },
     { text: 'The money.', shots: WALK },
-    { text: 'Vince is getting away. Get through his men.', targets: 5, spawn: men, during: chase, enough: { after: 60, left: 2 }, noDrive: true, keepOut, give: 'pistol', ally: 'Tess', retry: { at: 'R8_VINCE' } },
+    { text: 'Vince is getting away. Get through his men.', targets: 5, controlGrace: PEACE_TALKS_GRACE, spawn: men, during: chase, enough: { after: 60, left: 2 }, noDrive: true, keepOut, give: 'pistol', ally: 'Tess', retry: { at: 'R8_VINCE' } },
     { text: 'Newspaper.', shots: BOOM },
     { text: 'Smoke.', shots: AFTER }
   ]
