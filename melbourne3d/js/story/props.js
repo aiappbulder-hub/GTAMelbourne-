@@ -96,6 +96,27 @@ const KINDS = {
     g.userData.mouth = 0.1; g.userData.spout = new THREE.Vector3(0, 0.1, 0.13); g.userData.stream = 0x8a4a18;
   },
   envelope(g) { box(g, 0.22, 0.012, 0.115, mat(0xc9a86a, { roughness: 0.9 })); box(g, 0.032, 0.002, 0.032, mat(0xa3231f), 0, 0.007, 0); },
+  // Full duffel for the casino films: origin at the grab handle, body hanging below.
+  // Primitive geometry only, no textures or real game pickup.
+  duffel(g) {
+    const canvas = mat(0x343e45, { roughness: 0.96 }), web = mat(0x161a1e, { roughness: 0.98 });
+    const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.15, 0.34, 5, 12), canvas);
+    body.rotation.z = Math.PI / 2; body.position.y = -0.25; body.scale.z = 0.86; g.add(body);
+    box(g, 0.51, 0.045, 0.21, web, 0, -0.38, 0);
+    for (const x of [-0.14, 0.14]) {
+      const strap = new THREE.Mesh(new THREE.TorusGeometry(0.145, 0.012, 5, 14), web);
+      strap.position.set(x, -0.25, 0); strap.rotation.y = Math.PI / 2; g.add(strap);
+    }
+    const handle = new THREE.Mesh(new THREE.TorusGeometry(0.10, 0.012, 6, 14, Math.PI), web);
+    handle.position.y = -0.10; g.add(handle);
+    box(g, 0.46, 0.012, 0.028, mat(0x9d8c6a), 0, -0.096, 0);
+    box(g, 0.045, 0.025, 0.035, web, 0.12, -0.083, 0);
+    // Bright fictional banknote bundles peeking out of the stuffed top.
+    for (const [i, x] of [-0.08, 0.055].entries()) {
+      box(g, 0.145, .034, .073, mat(i ? 0xb688bc : 0x6aab92), x, -0.08, 0.012);
+      box(g, .035, .037, .075, mat(0xf2efe4), x, -0.08, 0.012);
+    }
+  },
   bag(g) { box(g, 0.34, 0.2, 0.16, mat(0x23262b, { roughness: 0.8 })); const h = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.01, 6, 12, Math.PI), mat(0x23262b)); h.position.y = 0.1; g.add(h); },
   bread(g) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.065, 12, 8), mat(0xb9772f, { roughness: 0.9 })); b.scale.set(1, 0.6, 0.75); g.add(b); box(g, 0.012, 0.055, 0.075, mat(0xecd9a8), 0.06, 0, 0); },
   plate(g) { cyl(g, 0.125, 0.09, 0.016, mat(0xf0eee8, { roughness: 0.3 })); cyl(g, 0.085, 0.085, 0.002, mat(0xdcd8ce), 0, 0.009, 0); },
@@ -183,7 +204,7 @@ export function makeProp(kind) {
 export const propMesh = makeProp;
 
 const held = new Map(); // 'person:side' (or the actor's uuid) -> { kind, obj, person, side }
-const POSE = { glass: 'cup', wine: 'pinch', tumbler: 'cup', cup: 'cup', bottle: 'cup', teapot: 'fist', bag: 'fist', broom: 'fist', stool: 'fist', phone: 'phone', vape: 'vape', cigarette: 'pinch', torch: 'cup', nugget: 'pinch', note: 'pinch', list: 'pinch', paper: 'pinch', envelope: 'pinch', plate: 'pinch', bread: 'cup' };
+const POSE = { glass: 'cup', wine: 'pinch', tumbler: 'cup', cup: 'cup', bottle: 'cup', teapot: 'fist', duffel: 'fist', bag: 'fist', broom: 'fist', stool: 'fist', phone: 'phone', vape: 'vape', cigarette: 'pinch', torch: 'cup', nugget: 'pinch', note: 'pinch', list: 'pinch', paper: 'pinch', envelope: 'pinch', plate: 'pinch', bread: 'cup' };
 // how far up from its origin the fingers close (0: at the origin)
 const GRIP = { bottle: -0.01, wine: -0.04, broom: -0.1, stool: 0.74, bag: 0.14 };
 const setOn = (person, side, pose, opts) => {
@@ -199,6 +220,13 @@ export function giveProp(person, kind, opts = 'right') {
   if (h && h.kind !== kind) { h.obj.visible = false; h.obj.removeFromParent(); held.delete(key); h = null; }
   if (!kind) { setOn(person, side, null); return null; }
   if (!h) held.set(key, h = { kind, obj: makeProp(kind), person, side });
+  if (kind === 'duffel' && !h.obj.userData.afterPlacement) {
+    // The handle follows the solved fingers; gravity keeps the full bag upright.
+    h.obj.userData.afterPlacement = () => {
+      const a = typeof person === 'string' ? window.__city?.cast?.actor(person) : person;
+      if (a) h.obj.rotation.set(0, (a.heading ?? a.group.rotation.y) + Math.PI / 2, 0);
+    };
+  }
   if (!h.obj.parent) (typeof person === 'string' ? window.__city?.scene : person.group.parent)?.add(h.obj);
   if (!setOn(person, side, o.pose || POSE[kind] || 'cup', { prop: h.obj, lean: o.lean || 0, grip: o.grip ?? GRIP[kind] ?? null })) h.obj.visible = false;
   return h.obj;

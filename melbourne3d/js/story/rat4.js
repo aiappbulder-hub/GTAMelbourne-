@@ -2,7 +2,7 @@
 // steps (the casino, the table, the cage, the alarm, the police), with Davo, Little G and Brayden in place of Ruby.
 import * as THREE from 'three/webgpu';
 import { handToMouth, clearSpot } from './stage.js';
-import { makeProp } from './props.js';
+import { makeProp, giveProp } from './props.js';
 
 export const PLACES = {
   R4_PARK: { x: -806, z: 478, label: 'Southbank, by the casino' },
@@ -30,6 +30,44 @@ const MEET = {
       } }
   ]
 };
+// A silent comic reaction for the film only. These two venue attendants are cast
+// extras, not the game's security or patrol NPCs, and the room insert is a camera cut.
+function meetFilm() {
+  const room = window.__city?.casino?.look?.group?.parent;
+  let oldVisible;
+  const fuss = (t, api) => {
+    const b = api.person('Brayden'); if (!b) return null;
+    const k = Math.sin(Math.min(1, t / 1.3) * Math.PI), y = 1.16 + k * 0.45;
+    return [false, true].map(left => {
+      const d = left ? 1 : -1;
+      return { x: b.x + Math.cos(b.h) * d * (0.26 + k * 0.14) + Math.sin(b.h) * 0.22,
+        y: b.y + y, z: b.z - Math.sin(b.h) * d * (0.26 + k * 0.14) + Math.cos(b.h) * 0.22, w: 1, left, hand: 'open' };
+    });
+  };
+  const react = {
+    seconds: 2.6,
+    cam: { from: [0.4, 1.62, 3.55], look: [0.25, 1.05, -0.1], to: [0.5, 1.62, 3.3], fov: 48 },
+    enter: () => { giveProp('cut_Little G', null); giveProp('cut_Davo', null); giveProp('player', null); },
+    people: [
+      { who: 'Brayden', at: [0.15, 0.05], face: 'Venue attendant A', reach: fuss, do: [[0.8, { bow: 0.24 }], [1.7, { bow: 0 }]] },
+      { who: 'Venue attendant A', id: 'Business_Male_02', at: [-1.8, -0.65], face: 'Brayden', path: [[-0.7, -0.12]], speed: 2.1, wait: 0.22, do: [[1.25, { anim: 'listen' }]] },
+      { who: 'Venue attendant B', id: 'Business_Male_02', at: [1.9, -0.72], face: 'Brayden', path: [[0.98, -0.2]], speed: 2.0, wait: 0.35, do: [[1.3, { anim: 'look', bow: 0.15 }]] }
+    ],
+    props: [{ key: 'list', kind: 'list', at: [0.25, 0.02, 0.45] }],
+    lines: []
+  };
+  const insert = {
+    seconds: 1.45, at: { place: 'CZ_CAGE' }, turn: 0,
+    cam: { from: [0.8, 1.25, -0.65], look: [-1.4, 0.46, 1.10], to: [0.45, 1.11, -0.35], fov: 39, free: true },
+    enter: () => { if (room) { if (oldVisible === undefined) oldVisible = room.visible; room.visible = true; } },
+    people: [], lines: []
+  };
+  // If the lazy arcade scenery isn't in memory yet, omit the insert rather than load
+  // another room or move the player. The original gameplay sequence is unchanged.
+  return { ...MEET, shots: [...MEET.shots, react, ...(room ? [insert] : [])], end: () => {
+    if (room && oldVisible !== undefined) room.visible = oldVisible;
+  } };
+}
 function meet(drop = false) {
   const count = (t, api) => { // fingers, one after another, out in front of his chest
     const b = api.person('Brayden');
@@ -56,14 +94,21 @@ const withHam = (t, api) => {
 };
 const armsFull = (t, api) => [false, true].map((left) => { const g = api.person('Little G'), s = left ? 1 : -1; return { x: g.x + Math.sin(g.h) * 0.3 + Math.cos(g.h) * 0.15 * s, y: g.y + 1.08, z: g.z + Math.cos(g.h) * 0.3 - Math.sin(g.h) * 0.15 * s, w: 1, left }; });
 const inFridge = (t, api) => ({ x: api.world(-1.25, 1.25, -0.3).x, y: api.world(-1.25, 1.25, -0.3).y, z: api.world(-1.25, 1.25, -0.3).z, w: Math.min(1, t), left: false });
+// The full bag hangs beside the character, with a steady shoulder and lowered hand.
+const carryBag = (who) => (t, api) => {
+  const a = api.person(who); if (!a) return null;
+  const sx = -Math.cos(a.h), sz = Math.sin(a.h);
+  return { x: a.x + sx * 0.34 + Math.sin(a.h) * 0.06, y: a.y + 0.91, z: a.z + sz * 0.34 + Math.cos(a.h) * 0.06,
+    w: 1, left: false };
+};
 const HAM_SCENE = {
   at: atFridge,
   shots: [
-    { seconds: 2.2, cam: { from: [1.7, 1.7, 1.6], look: [-0.9, 1.2, -0.2], to: [1.3, 1.65, 1.5] },
+    { seconds: 2.2, cam: { from: [1.7, 1.7, 2.5], look: [-0.25, 0.95, -0.2], to: [1.3, 1.65, 2.35], fov: 52 },
       enter: () => window.__city.controllerManager.placePerson(-989.4, 1600, 594.2, 0), // (the fridge opens for whoever is at it)
-      people: [{ who: 'Little G', at: [-0.55, -0.15], face: -100, reach: inFridge }, { who: 'You', at: [1.1, 0.2], face: 'Little G' }] },
-    { seconds: 4.5, cam: { from: [1.9, 1.72, 1.2], look: [-0.4, 1.2, -0.05], to: [1.7, 1.68, 1.15], fov: 46 }, props: HAM, update: withHam,
-      people: [{ who: 'Little G', face: 'You', reach: armsFull }, { who: 'You', face: 'Little G' }],
+      people: [{ who: 'Little G', at: [-0.55, -0.15], face: -100, reach: inFridge }, { who: 'You', at: [1.1, 0.2], face: 'Little G', hold: 'duffel', reach: carryBag('You') }] },
+    { seconds: 4.5, cam: { from: [1.9, 1.72, 2.4], look: [-0.25, 0.98, -0.05], to: [1.7, 1.68, 2.25], fov: 48 }, props: HAM, update: withHam,
+      people: [{ who: 'Little G', face: 'You', reach: armsFull }, { who: 'You', face: 'Little G', hold: 'duffel', reach: carryBag('You'), do: [[2.3, { bow: 0.28 }]] }],
       lines: [['Little G', "Bro, there's a fucking ham in the staff fridge. Do we want a ham?"]] }
   ]
 };
@@ -103,19 +148,22 @@ function notes() {
     return { x: d.x + Math.cos(d.h) * 0.3 * s + Math.sin(d.h) * 0.2, y: d.y + 0.9 + k * 1.15, z: d.z - Math.sin(d.h) * 0.3 * s + Math.cos(d.h) * 0.2, w: k, left };
   };
   const grab = (t, api) => { const d = api.person('Davo'), k = Math.abs(Math.sin(t * 3)); return { x: d.x + Math.sin(d.h) * 0.45, y: d.y + 0.35 + 0.4 * (1 - k), z: d.z + Math.cos(d.h) * 0.45, w: 1, left: false }; };
+  const floorBag = [{ key: 'fullBag', kind: 'duffel', at: [0.47, 0.405, -0.45], turn: 18 }];
+  const crew = [{ who: 'Little G', at: [-1.25, -0.18], face: 'Davo', hold: 'duffel', reach: carryBag('Little G') },
+    { who: 'Brayden', at: [2.35, -0.35], face: 'Davo', hold: 'duffel', reach: carryBag('Brayden') }];
   // beside the car he has just got out of, the camera on the far side of him from it
   const car = window.__city.controllerManager.entities.car.position, spot = clearSpot(car.x, car.z, 3.2);
   return {
     at: spot, turn: Math.atan2(spot.x - car.x, spot.z - car.z) * 180 / Math.PI, end: clear,
     shots: [
-      { seconds: 4.5, cam: { from: [-0.9, 1.5, 4.0], look: [0.2, 1.35, 0], to: [-0.8, 1.4, 3.5] }, enter: make, update: fly,
+      { seconds: 4.5, cam: { from: [-0.2, 1.55, 4.6], look: [0.45, 0.95, 0], to: [-0.1, 1.45, 4.35], fov: 52 }, props: floorBag, enter: make, update: fly,
         people: [{ who: 'Davo', at: [0, 0], face: 0, reach: [throwUp(false), throwUp(true)].reduce((a, b) => (t, api) => [a(t, api), b(t, api)].filter(Boolean)) },
-          { who: 'You', at: [1.35, 0.3], face: 'Davo' }],
+          { who: 'You', at: [1.45, 0.2], face: 'Davo', hold: 'duffel', reach: carryBag('You') }, ...crew],
         lines: [['Davo', "Two hundred grand each. I'm going to buy Mum a recliner."]] },
       { seconds: 4, cam: { from: [-1.8, 2.1, 2.6], look: [0.1, 0.5, 0], to: [-1.4, 1.9, 2.2] },
-        enter: () => { t0 = 6; }, update: fly,
+        props: floorBag, enter: () => { t0 = 6; }, update: fly,
         people: [{ who: 'Davo', bow: 0.9, hold: 'notes', path: [[0.6, 0.5], [-0.3, 0.7], [-0.6, -0.2]], speed: 0.45, reach: grab },
-          { who: 'You', face: 'Davo' }] }
+          { who: 'You', face: 'Davo', hold: 'duffel', reach: carryBag('You') }, ...crew] }
     ]
   };
 }
@@ -132,16 +180,16 @@ export const JOBS = [{
         { text: 'Get in (F) and drive Davo to the casino.', at: { place: 'R4_PARK' }, r: 14, car: true, passenger: 'Davo',
           lines: [[2, 'You', 'Who owns this place?'], [5, 'Davo', "Some company. It's always some company."]] },
         { text: 'Meet Little G and Brayden on the promenade.', at: { place: 'CZ_MEET' }, r: 6, foot: true },
-        { text: 'The promenade.', shots: MEET },
+        { text: 'The promenade.', shots: meetFilm },
         { ...enter, retry: { at: 'CZ_MEET' }, lines: [] },
         { ...sit, text: 'Order a drink at the bar and look like money while the cameras swing.', at: { place: 'CZ_BAR' }, r: 1.6, lines: [] },
         { text: "The cashier's cage: that door at its east end never shuts.", at: { place: 'CZ_CAGEDOOR' }, r: 1.1, foot: true, inside: true, room: 'casino', lines: [] },
         { ...cage, text: 'Open box forty-one. Stay in the marker.', lines: [] },
-        { text: 'Little G has wandered off: through to the staff fridge.', at: { place: 'CZ_FRIDGE' }, r: 1.4, foot: true, inside: true, room: 'casino', lines: [] },
+        { text: 'Little G has wandered off: through to the staff fridge.', carryCash: true, at: { place: 'CZ_FRIDGE' }, r: 1.4, foot: true, inside: true, room: 'casino', lines: [] },
         { text: 'The ham.', shots: HAM_SCENE },
-        { ...alarm, lines: [[0.4, 'Davo', "That's the alarm. Is that the alarm? Callum, that's the alarm!"]] },
-        { ...out, lines: [] },
-        { ...car, text: 'A police car is coming down Southbank. Get a car, any car (F by one).', lines: [] },
+        { ...alarm, carryCash: true, lines: [[0.4, 'Davo', "That's the alarm. Is that the alarm? Callum, that's the alarm!"]] },
+        { ...out, carryCash: true, lines: [] },
+        { ...car, carryCash: true, text: 'A police car is coming down Southbank. Get a car, any car (F by one).', lines: [] },
         { ...evade, retry: { at: 'R4_GETAWAY', car: 'territorial', heading: -Math.PI / 2 }, lines: [[1.5, 'Little G', 'Left, bro! Left! Your other fucking left!']] },
         { text: 'Pull up on Clarendon Street.', at: { place: 'R4_CLEAR' }, r: 14, car: true },
         { text: 'Two hundred grand each.', shots: notes },

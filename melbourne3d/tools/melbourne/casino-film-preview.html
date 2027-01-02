@@ -1,0 +1,27 @@
+<!doctype html><meta charset="utf-8"><title>Casino film and set preview</title><style>body{margin:0;background:#4e535a}canvas{display:block}.gm-cut,.gm-black,.gm-shot-overlay{display:none!important}</style><script type="importmap">{"imports":{"three":"../../vendor/three/build/three.webgpu.js","three/webgpu":"../../vendor/three/build/three.webgpu.js","three/tsl":"../../vendor/three/build/three.tsl.js","three/addons/":"../../vendor/three/examples/jsm/"}}</script><script type="module">
+import * as THREE from 'three/webgpu';
+import {createCast,STORY_CAST,NEW_CAST} from '../../js/people.js';
+import {createShots} from '../../js/story/shots.js';
+import {JOBS} from '../../js/story/rat4.js';
+import {buildLook} from '../../js/casino-look.js';
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x46515b);scene.add(new THREE.HemisphereLight(0xffffff,0x66717c,1.6));const sun=new THREE.DirectionalLight(0xffffff,2.1);sun.position.set(-3,5,4);scene.add(sun);
+const renderer=new THREE.WebGPURenderer({forceWebGL:true,antialias:true});renderer.setSize(900,580);await renderer.init();document.body.append(renderer.domElement);
+const p={position:new THREE.Vector3(),heading:0,speed:0,verticalVel:0};
+const cm={activeMode:'person',entities:{person:p,car:{position:new THREE.Vector3(0,0,0)}},getGroundHeight:()=>0,resetInput(){},placePerson(){}};
+const cam=new THREE.PerspectiveCamera(48,900/580,.05,100);const cameraSystem={camera:cam,currentPos:new THREE.Vector3(),currentLookAt:new THREE.Vector3()};
+Object.assign(STORY_CAST,NEW_CAST);
+const cast=createCast({scene,controllerManager:cm});window.__city={scene,controllerManager:cm,cast,missions:{staging:{around:()=>({clear:()=>true,wall:()=>false})}}};
+while(!cast.ready)await new Promise(r=>setTimeout(r,100));
+cast.preload([STORY_CAST.Davo,STORY_CAST.Brayden,STORY_CAST['Little G']]);while(![STORY_CAST.Davo,STORY_CAST.Brayden,STORY_CAST['Little G']].every(id=>cast.isLoaded(id)))await new Promise(r=>setTimeout(r,100));
+const shots=createShots({scene,cast,cameraSystem,controllerManager:cm,resolve:o=>o.place==='CZ_CAGE'?{x:-965.5,y:1600,z:594.6}:o.place?{x:0,y:0,z:0}:o});
+const job=JOBS[0].build([{id:'B5',steps:Array.from({length:7},()=>({}))}]);
+const dt=1/60;
+const step=n=>{for(let i=0;i<n;i++){shots.update(dt);cast.tick(dt);cast.posePlayer(dt);shots.camera()}};
+const bags=()=>scene.children.filter(o=>o.name==='Prop:duffel'&&o.visible).map(o=>({pos:o.position.toArray(),rot:o.rotation.toArray()}));
+const show=(k)=>{shots.stop();shots.play(job.steps[k].shots,()=>{});step(1)};
+const plan={room:{x0:-1000,x1:-944,z0:560,z1:596,y:1600,h:6.5},tables:[],pokies:[],pillars:[],wheel:{x:-953.5,z:593.9,y:2.35,r:1.45},cage:{x0:-982,x1:-962,z0:592.2,z1:596},doorX:-972};
+let look;
+const prepMeet=()=>{const l=buildLook(plan,{low:true});const root=new THREE.Group();root.visible=false;root.add(l.group);scene.add(root);window.__city.casino={look:l};return root;};
+const room=async(before)=>{shots.stop();cast.posePlayer(dt);cast.actor('player').group.visible=false;if(look){look.group.removeFromParent();look.dispose()}look=buildLook(plan,{low:true});scene.add(look.group);cam.position.set(-964.6,1601.5,593.7);cam.lookAt(-967,1600.8,595.8);cam.fov=55;cam.updateProjectionMatrix();renderer.render(scene,cam);return look.stats};
+window.probe={show,step,shots,room,bags,prepMeet,shot(){renderer.render(scene,cam)},stop(){shots.stop();step(3)}};
+</script>

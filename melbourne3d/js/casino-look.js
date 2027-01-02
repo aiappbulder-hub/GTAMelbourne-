@@ -521,6 +521,28 @@ export function buildLook(plan, { low = true } = {}) {
       S.box([x, y, z1 - 0.16], [x + 0.54, y + 0.44, z1 - 0.06], hot ? [0.9, 0.7, 0.3] : STEEL, { faces: '-z+y', emit: hot });
       S.box([x + 0.23, y + 0.18, z1 - 0.18], [x + 0.31, y + 0.26, z1 - 0.16], GOLD, { faces: '-z' });
     }
+    // Decorative workbench trim and colourful film-prop money bundles, all on the
+    // existing wall footprint: no navigation, collision, marker, or interactive changes.
+    S.box([-970.3, Y + 0.24, z1 - 0.44], [-963.6, Y + 0.31, z1 - 0.10], BLACK);
+    S.box([-970.3, Y + 0.31, z1 - 0.43], [-963.6, Y + 0.38, z1 - 0.10], STEEL);
+    for (let i = 0; i < 13; i++) {
+      const bx = -968.15 + (i % 7) * 0.24, bz = z1 - 0.34 + Math.floor(i / 7) * 0.115;
+      const h = .04 + (i % 3) * .035, tone = [C(0x68a58a), C(0xb582bb), C(0x729fb9)][i % 3];
+      S.box([bx, Y + .38, bz], [bx + .18, Y + .38 + h, bz + .09], tone);
+      S.box([bx + .07, Y + .38 + h, bz - .002], [bx + .111, Y + .385 + h, bz + .092], WHITE);
+    }
+    // Shallow high wall shelf, neutral office binders and labelled drawers give
+    // the film set some lived-in detail without occupying walking space.
+    S.box([-980.3, Y + 2.45, z1 - 0.36], [-977.5, Y + 2.51, z1 - 0.03], WOOD);
+    for (let i = 0; i < 11; i++) {
+      const x = -980.18 + i * 0.22, h = 0.32 + .04 * (i % 3);
+      S.box([x, Y + 2.51, z1 - .23], [x + .16, Y + 2.51 + h, z1 - .05], [BLACK, C(0x55656c), C(0x61432f)][i % 3]);
+      S.box([x + .025, Y + 2.63, z1 - .235], [x + .135, Y + 2.69, z1 - .23], CREAM);
+    }
+    for (const x of [-970, -964.1]) {
+      S.box([x, Y + .38, z1 - .42], [x + .29, Y + .58, z1 - .12], WOOD);
+      S.box([x + .02, Y + .46, z1 - .43], [x + .27, Y + .50, z1 - .42], CREAM);
+    }
     S.add(new THREE.CylinderGeometry(1.05, 1.05, 0.18, 20), at(-976, Y + 1.35, z1 - 0.14, 0, Math.PI / 2), STEEL);
     S.add(new THREE.TorusGeometry(1.1, 0.1, 5, 22), at(-976, Y + 1.35, z1 - 0.2), GOLD);
     for (let k = 0; k < 3; k++) S.add(new THREE.BoxGeometry(0.95, 0.07, 0.07), at(-976, Y + 1.35, z1 - 0.3, 0, 0, k * Math.PI / 3), GOLD);

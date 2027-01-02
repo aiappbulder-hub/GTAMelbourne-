@@ -23,6 +23,7 @@ import { setHand, applyHands, reachWith, placeProps, pinchOf } from './hand-pose
 import { applyMocap, MOCAP_URL } from './mocap-clips.js';
 import { stepAct, poseAct } from './acts.js';
 import { standClips, unpackStands, STANDS_URL, TALK_TWH_URL } from './stands.js';
+import { makeProp } from './story/props.js';
 
 const BASE = new URL('../assets/people/', import.meta.url);
 
@@ -1546,6 +1547,26 @@ export function createCast({ scene, controllerManager, night = null }) {
   // getting into or out of a car: { x, y, z, heading, anim, timeScale, reach: { x, y, z, w, left } } or null
   let playerPose = null;
   let playerPhone = false; // on a call on foot (js/phone.js)
+  let playerCargo = false, carriedDuffel = null;
+  const cargoGrip = {};
+  // A stage-owned cosmetic duffel. No pickup, inventory, reward or other game mechanics here.
+  function carryDuffel(a) {
+    const h = a.heading, fwd = new THREE.Vector3(Math.sin(h), 0, Math.cos(h));
+    const left = new THREE.Vector3(Math.cos(h), 0, -Math.sin(h));
+    const t = a.group.position.clone().addScaledVector(left, 0.36).addScaledVector(fwd, 0.04);
+    t.y += 0.91 + 0.012 * Math.sin(clock * 3);
+    reachArm(a, { x: t.x, y: t.y, z: t.z, left: true }, 0.92);
+    orientHand(a, 'L', new THREE.Vector3(0, -1, 0), left.clone().negate(), 0.85);
+    poseFingers(a, 'L', 'fist', 1);
+    const grip = pinchOf(a, 'L', cargoGrip);
+    if (!grip) return false;
+    if (!carriedDuffel) { carriedDuffel = makeProp('duffel'); carriedDuffel.name = 'R4:CarriedDuffel'; }
+    if (!carriedDuffel.parent) scene.add(carriedDuffel);
+    carriedDuffel.position.copy(grip.at);
+    carriedDuffel.rotation.set(0, a.heading + Math.PI / 2, 0.04 * Math.sin(clock * 3));
+    carriedDuffel.visible = a.group.visible;
+    return true;
+  }
   /** What the player does while standing (a cut scene's listen, talk or nod; a cheer): null hands back to the gait */
   function setPlayerAction(name) {
     playerAction = name;
@@ -1648,6 +1669,7 @@ export function createCast({ scene, controllerManager, night = null }) {
     bike.castModel = true;
   }
   function posePlayer(dt) {
+    if (carriedDuffel) carriedDuffel.visible = false;
     if (playerActor?.phone) playerActor.phone.visible = false; // (posePhone shows it again; a sequence, a seat or a car mid-call mustn't leave it hanging in the air)
     const p = controllerManager?.entities?.person;
     if (!p) return;
@@ -1871,10 +1893,11 @@ export function createCast({ scene, controllerManager, night = null }) {
       if (r.gift && r.hand) { poseFingers(a, r.left ? 'L' : 'R', r.hand, w); reachWith(a, r, w, (t, k) => reachArm(a, t, k)); }
       else reachArm(a, r, w);
     } }
-    const scratching = idleScratch(a, dt, standing && sp < 0.1 && a.vs < 0.15 && a.still > 3 && !a.turnT && !playerAction && !playerReach
+    const carrying = playerCargo && (!gs.armed || spec?.melee || !spec?.twoHanded) && !gs.aiming && !gs.reload && !gs.punch && !playerPhone && !playerHidden && !p.move && !playerAction && !playerReach && carryDuffel(a);
+    const scratching = idleScratch(a, dt, !playerCargo && standing && sp < 0.1 && a.vs < 0.15 && a.still > 3 && !a.turnT && !playerAction && !playerReach
       && !playerHidden && !playerPhone && !(a.phoneW > 0.02) && !p.move && !p.stumble && !gs.armed && !gs.aiming
       && !(gs.punch > 0) && !a.layerAct && !(a.landT > 0) && !(a.flinchK > 0.01) && !convo);
-    easeArms(a, climbingContact || scratching || !!playerReach?.some((r) => r.w > 0.5) || (gs.armed && !spec?.melee) || playerPhone, dt);
+    easeArms(a, carrying || climbingContact || scratching || !!playerReach?.some((r) => r.w > 0.5) || (gs.armed && !spec?.melee) || playerPhone, dt);
     posePhone(a, dt, playerPhone && !gs.aiming && !(gs.punch > 0) && !playerHidden && !p.move);
     if (a.phoneW > 0.02) hideGuns(weapon); // (the gun is put away for the call)
     if (playerHidden) { a.group.visible = false; if (a.phone) a.phone.visible = false; for (const g of Object.values(weapon.models)) g.visible = false; } // (seen from their own eyes)
@@ -2472,6 +2495,7 @@ export function createCast({ scene, controllerManager, night = null }) {
     /** Has whoever this is (a story key, or 'player') got that clip? */
     hasClip(key, name) { const a = key === 'player' ? playerActor : extras.get(key); return !!a && has(a, name); },
     setPlayerPhone(on) { playerPhone = !!on; },
+    setPlayerCargo(on) { playerCargo = !!on; if (!playerCargo && carriedDuffel) { carriedDuffel.visible = false; carriedDuffel.removeFromParent(); } },
     /** for checks: a body's actor (the player's, a story character's, an extra's or a gunman's by key) */
     actor(who) { return who === 'player' ? playerActor : story[who] || extras.get(who) || gunmen.get(who) || null; },
     /** for checks: the player's gun state */

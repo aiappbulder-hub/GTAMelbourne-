@@ -1964,6 +1964,8 @@ async function initApp() {
     castSystem?.tick(dt);
     doorScene?.update(dt); // (a walk through a door: where the player is, before the cast poses them)
     bustScene?.update(dt); // (the arrest scene poses the player and the officers the same way)
+    // R4's marked free-roam escape beats visibly carry a duffel; films manage their own props.
+    castSystem?.setPlayerCargo?.(!!missionSystem?.step?.carryCash && !missionSystem?.busy);
     castSystem?.posePlayer(dt);
     if (gameplay) gameplay.update(dt);
     cameraSystem.update(dt, elapsed);
