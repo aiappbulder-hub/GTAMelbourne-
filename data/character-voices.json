@@ -6483,6 +6483,236 @@
       "file": "dialogue/brayden/brayden_n129.mp3",
       "duration": 1.83,
       "take": "designed"
+    },
+    {
+      "id": "player_n152",
+      "character": "player",
+      "category": "story",
+      "folder": "dialogue/player",
+      "text": "The air fryer. Now.",
+      "file": "dialogue/player/player_n152.mp3",
+      "duration": 1.52,
+      "take": "designed"
+    },
+    {
+      "id": "brayden_n134",
+      "character": "brayden",
+      "category": "story",
+      "folder": "dialogue/brayden",
+      "text": "Is that the tin? I was just going to put it somewhere safe. In my pocket.",
+      "file": "dialogue/brayden/brayden_n134.mp3",
+      "duration": 5.28,
+      "take": "designed"
+    },
+    {
+      "id": "brayden_n135",
+      "character": "brayden",
+      "category": "story",
+      "folder": "dialogue/brayden",
+      "text": "She does my washing, bro. She folds it. I did not know it folded.",
+      "file": "dialogue/brayden/brayden_n135.mp3",
+      "duration": 4.78,
+      "take": "designed"
+    },
+    {
+      "id": "brayden_n136",
+      "character": "brayden",
+      "category": "story",
+      "folder": "dialogue/brayden",
+      "text": "Till Friday.",
+      "file": "dialogue/brayden/brayden_n136.mp3",
+      "duration": 1.1,
+      "take": "designed"
+    },
+    {
+      "id": "brayden_n137",
+      "character": "brayden",
+      "category": "story",
+      "folder": "dialogue/brayden",
+      "text": "And through here we have a lovely open plan, with a feature pan.",
+      "file": "dialogue/brayden/brayden_n137.mp3",
+      "duration": 3.84,
+      "take": "designed"
+    },
+    {
+      "id": "brayden_n138",
+      "character": "brayden",
+      "category": "story",
+      "folder": "dialogue/brayden",
+      "text": "Heritage pan. Adds value.",
+      "file": "dialogue/brayden/brayden_n138.mp3",
+      "duration": 2.22,
+      "take": "designed"
+    },
+    {
+      "id": "brayden_n139",
+      "character": "brayden",
+      "category": "story",
+      "folder": "dialogue/brayden",
+      "text": "Funny you should ask. The bond is six hundred.",
+      "file": "dialogue/brayden/brayden_n139.mp3",
+      "duration": 3.29,
+      "take": "designed"
+    },
+    {
+      "id": "brayden_n140",
+      "character": "brayden",
+      "category": "story",
+      "folder": "dialogue/brayden",
+      "text": "Okay. I borrowed it again. Technically I only returned it temporarily.",
+      "file": "dialogue/brayden/brayden_n140.mp3",
+      "duration": 5.38,
+      "take": "designed"
+    },
+    {
+      "id": "brayden_n141",
+      "character": "brayden",
+      "category": "story",
+      "folder": "dialogue/brayden",
+      "text": "Some would call that a loan.",
+      "file": "dialogue/brayden/brayden_n141.mp3",
+      "duration": 1.57,
+      "take": "designed"
+    },
+    {
+      "id": "brayden_n142",
+      "character": "brayden",
+      "category": "story",
+      "folder": "dialogue/brayden",
+      "text": "Funny you say that. The neighbour has.",
+      "file": "dialogue/brayden/brayden_n142.mp3",
+      "duration": 2.98,
+      "take": "designed"
+    },
+    {
+      "id": "brayden_n143",
+      "character": "brayden",
+      "category": "story",
+      "folder": "dialogue/brayden",
+      "text": "I spent your six hundred buying your air fryer back. Then I kept it. For safety.",
+      "file": "dialogue/brayden/brayden_n143.mp3",
+      "duration": 6.22,
+      "take": "designed"
+    },
+    {
+      "id": "brayden_n144",
+      "character": "brayden",
+      "category": "story",
+      "folder": "dialogue/brayden",
+      "text": "Also the pan is in the boot. He missed you.",
+      "file": "dialogue/brayden/brayden_n144.mp3",
+      "duration": 3.0,
+      "take": "designed"
+    },
+    {
+      "id": "brayden_n145",
+      "character": "brayden",
+      "category": "story",
+      "folder": "dialogue/brayden",
+      "text": "The neighbour. She did not care for the lanyard.",
+      "file": "dialogue/brayden/brayden_n145.mp3",
+      "duration": 3.08,
+      "take": "designed"
+    },
+    {
+      "id": "brayden_n146",
+      "character": "brayden",
+      "category": "story",
+      "folder": "dialogue/brayden",
+      "text": "I washed the pan. It took an hour. I found a fork I thought was dead.",
+      "file": "dialogue/brayden/brayden_n146.mp3",
+      "duration": 5.12,
+      "take": "designed"
+    },
+    {
+      "id": "brayden_n147",
+      "character": "brayden",
+      "category": "story",
+      "folder": "dialogue/brayden",
+      "text": "Rent is Friday. This Friday. Today. Here.",
+      "file": "dialogue/brayden/brayden_n147.mp3",
+      "duration": 4.15,
+      "take": "designed"
+    },
+    {
+      "id": "brayden_n148",
+      "character": "brayden",
+      "category": "story",
+      "folder": "dialogue/brayden",
+      "text": "Nan says I have to give you this. It is six hundred dollars in bingo vouchers.",
+      "file": "dialogue/brayden/brayden_n148.mp3",
+      "duration": 4.91,
+      "take": "designed"
+    },
+    {
+      "id": "brayden_n149",
+      "character": "brayden",
+      "category": "story",
+      "folder": "dialogue/brayden",
+      "text": "It is at bingo.",
+      "file": "dialogue/brayden/brayden_n149.mp3",
+      "duration": 1.12,
+      "take": "designed"
+    },
+    {
+      "id": "brayden_n150",
+      "character": "brayden",
+      "category": "story",
+      "folder": "dialogue/brayden",
+      "text": "Before I go. I put something in your freezer. It is for you.",
+      "file": "dialogue/brayden/brayden_n150.mp3",
+      "duration": 4.6,
+      "take": "designed"
+    },
+    {
+      "id": "brayden_n151",
+      "character": "brayden",
+      "category": "story",
+      "folder": "dialogue/brayden",
+      "text": "It is a Cornetto. From the servo. I did not even eat the chocolate end.",
+      "file": "dialogue/brayden/brayden_n151.mp3",
+      "duration": 5.43,
+      "take": "designed"
+    },
+    {
+      "id": "brayden_n130",
+      "character": "brayden",
+      "category": "story",
+      "folder": "dialogue/brayden",
+      "text": "G! Bro! I was literally about to call you.",
+      "file": "dialogue/brayden/brayden_n130.mp3",
+      "duration": 3.32,
+      "take": "designed"
+    },
+    {
+      "id": "brayden_n131",
+      "character": "brayden",
+      "category": "story",
+      "folder": "dialogue/brayden",
+      "text": "Yeah, a hundred per cent. Friday, bro.",
+      "file": "dialogue/brayden/brayden_n131.mp3",
+      "duration": 3.0,
+      "take": "designed"
+    },
+    {
+      "id": "brayden_n132",
+      "character": "brayden",
+      "category": "story",
+      "folder": "dialogue/brayden",
+      "text": "Okay. Okay. I've got the cash or I've got the air fryer. I can't do both today.",
+      "file": "dialogue/brayden/brayden_n132.mp3",
+      "duration": 6.48,
+      "take": "designed"
+    },
+    {
+      "id": "brayden_n133",
+      "character": "brayden",
+      "category": "story",
+      "folder": "dialogue/brayden",
+      "text": "It's still warm. Take it. I'll never eat a nugget again.",
+      "file": "dialogue/brayden/brayden_n133.mp3",
+      "duration": 3.97,
+      "take": "designed"
     }
   ]
 }
