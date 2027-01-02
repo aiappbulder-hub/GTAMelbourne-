@@ -9,6 +9,7 @@ import { CASINO_PLACES } from '../casino.js';
 import { STORY_CAST } from '../people.js';
 import { buildPoliceCruiser } from '../rcc-police.js';
 import { makeProp } from './props.js';
+import { polygonContains } from '../building-collision.js';
 
 const DOOR = CASINO_PLACES.CZ_DOOR;
 const TURN = -166.5, T = (TURN * Math.PI) / 180, C = Math.cos(T), S = Math.sin(T);
@@ -118,7 +119,7 @@ export const FILM = {
     // across the way a cruiser pulls up, and an officer gets out behind its door
     { seconds: 3, cam: { free: true, from: [9, 1.75, 6.4], look: [23, 0.9, 12], to: [10, 1.72, 6.8], fov: 36 },
       people: [{ who: 'Officer', id: 'ara:sgt', at: [23.8, 13.2], y: -9, face: [6, 5], do: [[1.9, { y: 0, path: [[24, 11.6]], speed: 1.2 }]] }],
-      enter: () => { cruiser([34, 19], [22, 13], 0.35, 1.9); cruiser([37, 1], [25.5, 3.8], -0.4, 2.1, 0.3); }, update: step },
+      enter: () => { if (G?.cars.length !== 0) return; cruiser([34, 19], [22, 13], 0.35, 1.9); cruiser([37, 1], [25.5, 3.8], -0.4, 2.1, 0.3); }, update: step },
     // he sees it: the bag shifts, the rifle comes up
     { seconds: 1.9, cam: { free: true, from: [8.2, 1.62, 5.6], look: [5.5, 1.38, 4.6], to: [7.7, 1.6, 5.4], fov: 40 }, people: [],
       update: (t, api, dt) => {
@@ -145,7 +146,12 @@ export function fightStart() {
   officers(G.cars[0], 2, 5); officers(G.cars[1], 1, 5);
   quiet(true);
 }
-const free = (x, z) => { const p = world(x, z); return W().gameplay.combat.free(p.x, p.z, 0.4); };
+// (not combat.free: it takes a collider's bounding box, and the casino's slanted footprint has one over the whole promenade)
+const free = (x, z) => {
+  const p = world(x, z);
+  return W().controllerManager.nearColliders(p.x, p.z, 0.5).every((c) => !(p.x > c.minX - 0.4 && p.x < c.maxX + 0.4 && p.z > c.minZ - 0.4 && p.z < c.maxZ + 0.4
+    && (c.minY ?? 0) - (c.groundY ?? 0) < 2 && (c.maxY === undefined || c.maxY > 0.3) && (!c.polygon || polygonContains(c.polygon, p.x, p.z))));
+};
 // one of the crew: runs to where he has been sent, otherwise stands and shoots
 function crewMan(q, dt, me) {
   const w = W(), combat = w.gameplay.combat;
