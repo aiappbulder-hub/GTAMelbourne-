@@ -57,6 +57,19 @@ function pushOutOfBoxes(p, r, boxes) {
   }
 }
 
+// Fetch (but do not execute) the modules that startup will need soon, while the CPU builds the city.
+// This removes serial HTTP round trips without creating the scene earlier or changing its quality.
+function preloadStartupModules(names) {
+  if (!IS_MELBOURNE) return;
+  for (const name of names) {
+    const link = document.createElement('link');
+    if (!link.relList?.supports?.('modulepreload')) return;
+    link.rel = 'modulepreload';
+    link.href = new URL('./' + name + '.js', import.meta.url).href;
+    document.head.append(link);
+  }
+}
+
 // Application setup, shader warm-up and frame loop.
 
 async function initApp() {
@@ -71,7 +84,7 @@ async function initApp() {
   // stage's synchronous work blocks the main thread, at the pace the earlier stages ran at on this machine.
   const STAGE_MS = {
     data: 1800, renderer: 50, lighting: 60, cityGrid: 1800, landmarks: 200, blocks: 2100,
-    streetDetails: 2200, traffic: 860, roadPaint: 170, controllers: 50, culling: 730, ui: 50, postFX: 60,
+    streetDetails: 2200, traffic: 860, roadPaint: 170, bridges: 650, rail: 850, controllers: 50, culling: 730, ui: 50, postFX: 60,
     compile: 3900, warmup: 1950, gpu: 300
   };
   const stageNames = Object.keys(STAGE_MS);
@@ -113,6 +126,9 @@ async function initApp() {
     });
   }
 
+  preloadStartupModules(['melbourne-landmarks', 'young-jackson', 'music-bowl', 'freeways', 'gps', 'trams',
+    'street-furniture', 'bridges', 'landmark-bridges', 'crown-complex', 'rail-overpasses',
+    'station-platforms', 'flinders-concourse', 'trains', 'city-clutter', 'artworks']);
   await showLoadingStage('Initializing graphics...', 'renderer');
 
   // 1. Initialize Three.js WebGPURenderer with 32-bit float reversedDepthBuffer.
@@ -222,6 +238,11 @@ async function initApp() {
   streetDetails.clearLanes?.(createRoadMiddle(trafficSystem.network), scene);
   buildRoadPaint(scene, trafficSystem.network, cityGrid.roadPaint);
   markInit('roadPaint');
+  await showLoadingStage('Building bridges and riverside landmarks...', 'bridges');
+  preloadStartupModules(['melb-night', 'street-art', 'people', 'stkilda', 'voice-manager', 'arbory-afloat',
+    'river-boats', 'citylink-rave', 'balloons', 'river-path', 'river-path-line', 'bicycle', 'dogs',
+    'wildlife', 'delivery-scooters', 'door-scene', 'interiors', 'pub', 'casino', 'penthouse',
+    'westgate-scene', 'missions', 'stashes', 'empire', 'wanted', 'shops', 'gameplay']);
   // Melbourne: the Yarra's bridge decks (js/bridges.js). Their railings join the player's colliders (after traffic
   // has taken its obstacles, so AI lanes are unaffected) and their decks the ground height, below.
   const bridges = IS_MELBOURNE ? (await import('./bridges.js')).createBridges({ scene }) : null;
@@ -235,6 +256,7 @@ async function initApp() {
   if (crownComplex) allColliders.push(...crownComplex.colliders);
   if (freeways) allColliders.push(...freeways.colliders);
   if (surroundings) allColliders.push(...surroundings.colliders);
+  await showLoadingStage('Loading railway stations and trains...', 'rail');
   // the railway's bridges over the streets (js/rail-overpasses.js): kept clear of the buildings, solid for the player
   const railOverpasses = IS_MELBOURNE ? (await import('./rail-overpasses.js')).createRailOverpasses({ scene, colliders: allColliders }) : null;
   if (railOverpasses) allColliders.push(...railOverpasses.colliders);
@@ -2220,4 +2242,16 @@ async function initApp() {
   });
 }
 
-initApp();
+initApp().catch((error) => {
+  console.error('[startup]', error);
+  const status = document.getElementById('loading-status');
+  const overlay = document.getElementById('loading-overlay');
+  if (!status || !overlay || overlay.classList.contains('hidden')) return;
+  status.textContent = 'Loading failed. Tap to retry.';
+  const retry = document.createElement('button');
+  retry.type = 'button';
+  retry.textContent = 'Retry loading';
+  retry.style.cssText = 'display:block;margin:12px auto;padding:10px 18px;background:#f5c518;color:#111;border:0;border-radius:6px;font-weight:bold;cursor:pointer';
+  retry.addEventListener('click', () => location.reload(), { once: true });
+  status.after(retry);
+});
