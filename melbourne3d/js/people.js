@@ -1818,7 +1818,7 @@ export function createCast({ scene, controllerManager, night = null }) {
     // a punch plays its clip on the upper body, over whatever the legs are doing
     const fistsOut = weapon.armed && WEAPON_BY_ID[weapon.id]?.melee;
     // standing a few seconds: they look about and shift a little (two slow waves that never quite repeat), eased in, gone as they move
-    const idling = standing && !playerAction && !p.move && !weapon.aiming && !(weapon.raise > 0.1) && a.still > 3;
+    const idling = standing && !playerAction && !p.move && !weapon.aiming && !weapon.reload && !(weapon.raise > 0.1) && a.still > 3;
     a.lookK = (a.lookK || 0) + ((idling ? 1 : 0) - (a.lookK || 0)) * Math.min(1, dt * (idling ? 1.2 : 6));
     const look = a.lookK * (0.3 * Math.sin(clock * 0.47) + 0.14 * Math.sin(clock * 0.19 + 2)), shift = a.lookK * 0.035 * Math.sin(clock * 0.31 + 1);
     if (fistsOut && weapon.punch > 0 && !a.prevPunch) startLayer(a, weapon.punchLeft ? 'punch_jab' : 'punch_cross', 0.55);
@@ -1848,10 +1848,14 @@ export function createCast({ scene, controllerManager, night = null }) {
     a.flinchK = Math.max(0, (a.flinchK || 0) - dt * 3.2);
     const fl = a.layerHit ? 0 : a.flinchK * a.flinchK * (a.flinchK > 0.7 ? 1 : 0.7); // (a hit clip, when there is one, does the flinch)
     const punchW = !a.layerAct && gs.armed && spec?.melee && gs.punch > 0 ? Math.sin(Math.PI * Math.min(1, gs.punch)) : 0;
+    // Expressive character acting only: briefly glance down and draw the shoulders in
+    // during the existing reload beat. No changes to the game action or its timing.
+    const reloadLook = gun && gs.reload > 0 && !p.move && !airborne
+      ? smoothK(Math.min(1, gs.reload * 5, (1 - gs.reload) * 5)) : 0;
     bodyLayer(a, {
       yaw: gun && gs.raise > 0.5 ? gs.yaw : undefined,
-      fwd: runLean * (1 - 0.6 * gs.raise) - pitchUp * 0.55 - (gun ? (gs.recoil || 0) * rec.torso : 0) - fl * 0.3 + punchW * 0.08 + (turning ? 0 : 0),
-      head: -pitchUp * 0.5 - fl * 0.35,
+      fwd: runLean * (1 - 0.6 * gs.raise) - pitchUp * 0.55 - (gun ? (gs.recoil || 0) * rec.torso : 0) - fl * 0.3 + punchW * 0.08 + reloadLook * 0.12 + (turning ? 0 : 0),
+      head: -pitchUp * 0.5 - fl * 0.35 + reloadLook * 0.45,
       twist: (turning ? THREE.MathUtils.clamp(resid * 0.4, -0.5, 0.5) : 0) - blade + (punchW ? (gs.punchLeft ? -1 : 1) * punchW * (gs.punchLeft ? 0.25 : 0.55) : 0) + fl * (a.flinchSide || 1) * 0.28 + shift,
       headTwist: (STANCE[gs.shownId] || 0) * gs.raise * 0.8 * (gun ? 1 : 0) + (gs.raise > 0.1 ? 0 : THREE.MathUtils.clamp(resid * 0.45, -0.55, 0.55)) + look, bank, protract: a.acts.jog ? runW * 0.15 * (1 - gs.raise) : 0, airK: p.move ? 0 : a.airK * (a.jumpClips ? 0.7 : 1), vy: p.verticalVel, mantle: p.move ? { kind: p.move.kind, t: p.move.t, over: p.move.over, ledge } : null, land: a.jumpClips && a.landT > 0 ? 0 : a.landS, crouch: a.landS * 0.1 + fl * 0.03 + (a.airK > 0.1 ? 0.03 * a.airK : 0)
     });

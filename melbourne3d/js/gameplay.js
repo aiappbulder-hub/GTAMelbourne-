@@ -22,6 +22,7 @@ import { WEAPONS, WEAPON_BY_ID, weaponIconSVG } from './weapons.js';
 import { createCombat } from './combat.js';
 import { createGunAim } from './gun-aim.js';
 import { createViewmodel } from './viewmodel.js';
+import { createReloadCue } from './reload-cue.js';
 import { createNavigation } from './navmesh.js';
 import { terrainHeight } from './terrain.js';
 import { settings } from './settings.js';
@@ -208,6 +209,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
   const div = (cls) => { const e = document.createElement('div'); e.className = cls; document.body.append(e); return e; };
   const elPrompt = div('gp-prompt');
   const elWeapon = div('gp-weapon');
+  const reloadCue = createReloadCue();
   const elCross = div('gp-cross');
   elCross.hidden = true;
   elCross.innerHTML = '<i></i><i></i><i></i><i></i>';
@@ -2471,6 +2473,9 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     } else shakeT = 0;
     viewmodel.update(dt, { on: V.on && V.first && !V.scoped && armed && !w.melee && looking(), id: w.id, k: V.k, yaw: V.yaw, pitch: V.pitch, speed: Math.abs(person.speed), sprint: !!cm.keys.sprint && Math.abs(person.speed) > 5 && raisedT <= 0,
       air: !!person.airborne, reload: reloading > 0 && w.reload > 0 ? 1 - reloading / w.reload : 0, fired: firedNow });
+    // Read-only presentation of the existing reload timer (no new input or gameplay).
+    reloadCue.update(freeOnFoot() && !menuUp() && armed && !w.melee && w.reload > 0,
+      reloading > 0 && w.reload > 0 ? 1 - reloading / w.reload : null);
     firedNow = false;
     const cross = V.on && armed && looking() && !V.scoped;
     const tip = !looking() ? '' : gun.locked ? 'Press <b>Esc</b> for the menus' : menuUp() ? '' : 'Click the game to play. The menus are at the top';
