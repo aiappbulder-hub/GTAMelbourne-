@@ -4,6 +4,7 @@ import {createCast,STORY_CAST,NEW_CAST} from '../../js/people.js';
 import {createShots} from '../../js/story/shots.js';
 import {JOBS} from '../../js/story/rat4.js';
 import {buildLook} from '../../js/casino-look.js';
+import {CASINO_PLACES} from '../../js/casino.js';
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x46515b);scene.add(new THREE.HemisphereLight(0xffffff,0x66717c,1.6));const sun=new THREE.DirectionalLight(0xffffff,2.1);sun.position.set(-3,5,4);scene.add(sun);
 const renderer=new THREE.WebGPURenderer({forceWebGL:true,antialias:true});renderer.setSize(900,580);await renderer.init();document.body.append(renderer.domElement);
 const p={position:new THREE.Vector3(),heading:0,speed:0,verticalVel:0};
@@ -16,7 +17,7 @@ cast.preload([STORY_CAST.Davo,STORY_CAST.Brayden,STORY_CAST['Little G']]);while(
 let voices=null; // ?voices: the game's own voice player, so lines play and the film waits for them
 if(new URLSearchParams(location.search).has('voices')){const c=new AudioContext();await c.resume();const master=c.createGain();master.connect(c.destination);
 voices=await(await import('../../js/voice-manager.js')).createVoiceManager({audioSystem:{supported:true,enabled:true,context:c,master},cameraSystem,controllerManager:cm,isCinematic:()=>true});}
-const shots=createShots({scene,cast,cameraSystem,controllerManager:cm,voices,resolve:o=>o.place==='CZ_CAGE'?{x:-965.5,y:1600,z:594.6}:o.place?{x:0,y:0,z:0}:o});
+const shots=createShots({scene,cast,cameraSystem,controllerManager:cm,voices,resolve:o=>CASINO_PLACES[o.place]?.y?CASINO_PLACES[o.place]:o.place?{x:0,y:0,z:0}:o});
 const job=JOBS[0].build([{id:'B5',steps:Array.from({length:7},()=>({}))}]);
 const dt=1/60;
 const step=n=>{for(let i=0;i<n;i++){shots.update(dt);cast.tick(dt);cast.posePlayer(dt);shots.camera()}};
@@ -35,7 +36,7 @@ const addOccluder=()=>{const v=probe.shots.api.world(0,0,1.65), h=-166*Math.PI/1
 };
 const info=()=>({camera:cam.position.toArray(),look:cameraSystem.currentLookAt.toArray(),people:probe.shots.people,
   inFrame:probe.shots.people.map(n=>{const a=probe.shots.api.person(n),p=new THREE.Vector3(a.x,a.y+1.25,a.z).project(cam);return [n,p.x,p.y,p.z]}),
-  notes:scene.children.filter(o=>o.name==='Prop:notes').map(o=>({visible:o.visible,p:o.position.toArray()})),
+  notes:['cashA','cashB','cashAIn','cashBIn'].map(k=>probe.shots.api.prop(k)).filter(Boolean).map(o=>({visible:o.visible,p:o.position.toArray()})),
   bag:scene.children.filter(o=>o.name==='Prop:duffelOpen').map(o=>({visible:o.visible,p:o.position.toArray()}))});
-window.probe={show,voices,addOccluder,info,tick(){const t=performance.now(),d=Math.min(.1,(t-(probe.last||t))/1000);probe.last=t;shots.update(d);cast.tick(d);cast.posePlayer(d);shots.camera();voices?.update(d)},step,shots,room,bags,prepMeet,shot(){renderer.render(scene,cam)},stop(){shots.stop();step(3)}};
+window.probe={find:(text,nth=0)=>job.steps.map((s,i)=>[s,i]).filter(([s])=>s.text===text&&s.shots)[nth][1],show,voices,addOccluder,info,tick(){const t=performance.now(),d=Math.min(.1,(t-(probe.last||t))/1000);probe.last=t;shots.update(d);cast.tick(d);cast.posePlayer(d);shots.camera();voices?.update(d)},step,shots,room,bags,prepMeet,shot(){renderer.render(scene,cam)},stop(){shots.stop();step(3)}};
 </script>

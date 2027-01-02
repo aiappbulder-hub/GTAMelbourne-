@@ -691,7 +691,7 @@ export function createCasino({ scene, controllerManager, cameraSystem, lightingS
   const _head = new THREE.Vector3();
   const TALL = [...extraSolids().filter((s) => s[4] >= 2.5), [-962.1, 593.3, -961.9, 595.55, 2.85]];
   function postCamera(camera) {
-    if (!inside) return;
+    if (!inside || document.body.classList.contains('film-free')) return; // (a story's film places its own camera: js/story/rat4.js)
     const q = person().position;
     _head.set(q.x, q.y + 1.5, q.z);
     const c = camera.position;

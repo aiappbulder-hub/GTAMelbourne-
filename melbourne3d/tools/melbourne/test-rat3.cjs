@@ -167,6 +167,51 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
       await back('after the scene');
     }
   }
+  // part 4's two films, each played out and skipped: the player is left inside, where and at the step they should be, and the
+  // money is really taken (box forty-one empties, the bags are full)
+  async function casinoFilms() {
+    await p.reload({ timeout: 200000 });
+    await p.waitForFunction(() => window.__city && __city.missions && __city.gameplay && __city.cast?.ready && document.getElementById('loading-overlay')?.classList.contains('hidden') !== false, null, { timeout: 420000, polling: 500 });
+    await p.evaluate(() => __city.missions.startNow(__city.missions.missions.findIndex((m) => m.id === 'R4')));
+    await p.waitForFunction(() => __city.missions.step && !__city.missions.debug().blackout, null, { timeout: 120000, polling: 500 });
+    const at = (text) => p.evaluate((text) => __city.missions.missions.find((m) => m.id === 'R4').steps.findIndex((s) => s.text === text), text);
+    const film = async (text) => {
+      const i = await at(text);
+      await p.evaluate(() => { __city.casino.enter(); __city.controllerManager.placePerson(-952.5, 1600, 564.8, 1.2); });
+      await p.evaluate((i) => __city.missions.debugGotoStep(i), i);
+      await p.waitForFunction(() => __city.shots.active && __city.shots.shot >= 0, null, { timeout: 120000, polling: 100 });
+    };
+    const after = async (when, x, z, next) => {
+      await p.waitForFunction(() => !__city.shots.active, null, { timeout: 240000, polling: 100 });
+      await p.waitForTimeout(1500);
+      const r = await p.evaluate(() => { const q = __city.controllerManager.entities.person.position; return { x: +q.x.toFixed(1), y: +q.y.toFixed(1), z: +q.z.toFixed(1), inside: __city.casino.inside, shown: !!__city.scene.getObjectByName('CasinoLook')?.parent.visible, film: document.body.classList.contains('film-free'), away: __city.casino.life.people.filter((f) => f.gone).length, step: __city.missions.step?.text }; });
+      ok(r.inside && r.shown && !r.film && !r.away && Math.hypot(r.x - x, r.z - z) < 0.6 && r.y > 1550 && r.step === next, `${when}: inside at the right spot and step ${JSON.stringify(r)}`);
+    };
+    const DOOR = 'The others are in. Through the door at the east end of the cage.', FRIDGE = 'Little G has wandered off: through to the staff fridge.';
+    const outside = () => p.evaluate(() => !__city.casino.inside && __city.cameraSystem.camera.position.y < 1000 && __city.shots.people.includes('Brayden'));
+    for (const how of ['played out', 'skipped at the bar', 'skipped outside']) {
+      await film('At the bar.');
+      if (how !== 'skipped at the bar') {
+        await p.evaluate(() => __city.shots.jump(2, 0));
+        await p.waitForFunction(() => __city.shots.at > 1, null, { timeout: 60000, polling: 100 });
+        ok(await outside(), `bar film (${how}): the cut to Brayden is out on the promenade`);
+      }
+      if (how !== 'played out') await p.keyboard.press('Escape');
+      await after(`bar film ${how}`, -952.5, 564.8, DOOR);
+    }
+    const money = () => p.evaluate(() => { const o = (k) => __city.shots.api.prop(k); return { box: [...Array(10).keys()].filter((i) => o(`s${i}`)?.visible).length, bag: [...Array(6).keys()].filter((i) => o(`in${i}`)?.visible).length }; });
+    await film('Box forty-one.');
+    await p.waitForTimeout(500);
+    const full = await money();
+    await p.evaluate(() => __city.shots.jump(2, 0));
+    await p.waitForFunction(() => __city.shots.shot !== 2 || __city.shots.at > 3.9, null, { timeout: 120000, polling: 100 });
+    const empty = await money();
+    ok(full.box === 10 && full.bag === 0 && empty.box <= 2 && empty.bag === 6, `the money goes from the box into the bag ${JSON.stringify([full, empty])}`);
+    await after('vault film played out', -965.5, 594.6, FRIDGE);
+    await film('Box forty-one.');
+    await p.keyboard.press('Escape');
+    await after('vault film skipped', -965.5, 594.6, FRIDGE);
+  }
   // the room is taken away, no couch is left about and the player stands on the street
   async function back(when) {
     await p.waitForTimeout(1500);
@@ -218,7 +263,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
     await p.evaluate(() => __city.shots.stop());
     ok(!r.inside && r.sees, `a car parked on the camera spot: camera outside every car, speaker in sight ${JSON.stringify(r)}`);
   }
-  for (const part of PART ? [PART] : [3, 4, 5]) { await play(part); if (part === 3) { await parked(); await skipped(); } }
+  for (const part of PART ? [PART] : [3, 4, 5]) { await play(part); if (part === 3) { await parked(); await skipped(); } if (part === 4) await casinoFilms(); }
   ok(!errs.length, `no page errors ${errs.slice(0, 6).join(' | ')}`);
   if (warn.length) log('warnings', warn.slice(0, 6).join(' | '));
   await b.close();

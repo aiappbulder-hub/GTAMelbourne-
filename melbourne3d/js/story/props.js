@@ -113,6 +113,19 @@ const KINDS = {
     box(g,.50,.018,.18,web,0,.064,0);
     for (const x of [-.17,.11]) { box(g,.14,.055,.075,mat(0x6aab92),x,.093,0); box(g,.034,.058,.078,mat(0xf2efe4),x,.093,0); }
   },
+  // the same bag before it is filled: flat, hanging from the same grab handle
+  duffelFlat(g) {
+    const canvas = mat(0x343e45, { roughness: 0.96 }), web = mat(0x161a1e, { roughness: 0.98 });
+    box(g, 0.46, 0.26, 0.045, canvas, 0, -0.2, 0); box(g, 0.5, 0.05, 0.06, canvas, 0, -0.34, 0);
+    for (const x of [-0.08, 0.08]) box(g, 0.022, 0.09, 0.02, web, x, -0.04, 0); box(g, 0.18, 0.022, 0.03, web);
+  },
+  // a safety deposit drawer pulled out, its little door swung open: origin at the middle of its floor, the wall towards +z
+  strongbox(g) {
+    const steel = mat(0x9aa1a8, { metalness: 0.75, roughness: 0.35 }), dark = mat(0x3a3e44, { metalness: 0.6, roughness: 0.5 }), gold = mat(0xd4a94e, { metalness: 0.8, roughness: 0.3 });
+    box(g, 0.54, 0.02, 0.44, dark); for (const x of [-0.27, 0.27]) box(g, 0.02, 0.08, 0.44, steel, x, 0.04, 0);
+    box(g, 0.56, 0.08, 0.02, steel, 0, 0.04, -0.22); box(g, 0.08, 0.025, 0.025, gold, 0, 0.045, -0.24);
+    box(g, 0.02, 0.44, 0.52, steel, 0.31, 0.2, -0.04); box(g, 0.025, 0.06, 0.06, gold, 0.29, 0.2, -0.22);
+  },
   duffel(g) {
     const canvas = mat(0x343e45, { roughness: 0.96 }), web = mat(0x161a1e, { roughness: 0.98 });
     const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.15, 0.34, 5, 12), canvas);
@@ -219,7 +232,7 @@ export function makeProp(kind) {
 export const propMesh = makeProp;
 
 const held = new Map(); // 'person:side' (or the actor's uuid) -> { kind, obj, person, side }
-const POSE = { glass: 'cup', wine: 'pinch', tumbler: 'cup', cup: 'cup', bottle: 'cup', teapot: 'fist', duffel: 'fist', bag: 'fist', broom: 'fist', stool: 'fist', phone: 'phone', vape: 'vape', cigarette: 'pinch', torch: 'cup', nugget: 'pinch', note: 'pinch', list: 'pinch', paper: 'pinch', envelope: 'pinch', plate: 'pinch', bread: 'cup' };
+const POSE = { glass: 'cup', wine: 'pinch', tumbler: 'cup', cup: 'cup', bottle: 'cup', teapot: 'fist', duffel: 'fist', duffelFlat: 'fist', bag: 'fist', broom: 'fist', stool: 'fist', phone: 'phone', vape: 'vape', cigarette: 'pinch', torch: 'cup', nugget: 'pinch', note: 'pinch', list: 'pinch', paper: 'pinch', envelope: 'pinch', plate: 'pinch', bread: 'cup' };
 // how far up from its origin the fingers close (0: at the origin)
 const GRIP = { bottle: -0.01, wine: -0.04, broom: -0.1, stool: 0.74, bag: 0.14 };
 const setOn = (person, side, pose, opts) => {

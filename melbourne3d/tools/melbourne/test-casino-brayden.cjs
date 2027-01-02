@@ -17,7 +17,7 @@ const LINES = [`It's a list, mate! I'm allowed a list!`, `This is why I don't go
     // real time (sound runs on the clock), no drawing
     const play = (stopAt) => p.evaluate((stopAt) => new Promise((done) => {
       const log = []; let was = '', t0 = 0;
-      probe.show(2); probe.shots.jump(2); probe.last = 0; t0 = performance.now();
+      probe.show(probe.find('At the bar.')); probe.shots.jump(2); probe.last = 0; t0 = performance.now();
       const id = setInterval(() => {
         probe.tick();
         const t = (performance.now() - t0) / 1000, el = document.querySelector('.shot-line'), u = probe.voices.utterance;
