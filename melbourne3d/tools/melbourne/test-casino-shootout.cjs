@@ -20,7 +20,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   for (let k = 0; k < 4; k++) {
     await until((k) => __city.shots.active && __city.shots.shot >= k, 180000, k);
     await p.evaluate((k) => __city.shots.jump(k, [2.4, 1.6, 2.4, 1.5][k]), k);
-    if (k === 2) await p.evaluate(() => __city.shots.jump(2, 1.2));
+    if (k === 2) await p.evaluate(() => { __city.shots.jump(2, 0.1); for (let i = 0; i < 23; i++) { __city.shots.update(0.1); __city.cast.tick(0.1); } }); // (software frames are too slow to get there)
     await p.waitForTimeout(k === 2 ? 7000 : 2500);
     await shot(`film${k + 1}`);
   }

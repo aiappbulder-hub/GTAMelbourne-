@@ -117,8 +117,8 @@ export const FILM = {
     { seconds: 3.2, cam: { free: true, from: [-8.5, 2.8, 2.5], look: [14, 0.8, 7], to: [-7.6, 2.65, 2.8], fov: 52 }, people: OUT(), enter: () => { setup(); parkIt(); }, update: step },
     { seconds: 2.2, cam: { free: true, from: [7.6, 1.55, 6.2], look: [2, 1.25, 3.5], to: [8.4, 1.55, 6.5], fov: 42 }, people: [walker('You', [2.2, 3.8], [[7, 5.4]], 1.35), walker('Davo', [0.6, 4.4], [[5.5, 7.5]], 1.35), walker('Little G', [1.2, 6.2], [[6, 9.5]], 1.35), walker('Brayden', [0.4, 2.2], [[5, 2.9]], 1.35)], update: step },
     // across the way a cruiser pulls up, and an officer gets out behind its door
-    { seconds: 3, cam: { free: true, from: [9, 1.75, 6.4], look: [23, 0.9, 12], to: [10, 1.72, 6.8], fov: 36 },
-      people: [{ who: 'Officer', id: 'ara:sgt', at: [23.8, 13.2], y: -9, face: [6, 5], do: [[1.3, { y: 0, path: [[24, 11.6]], speed: 1.2 }]] }],
+    { seconds: 3, cam: { free: true, from: [9, 1.75, 6.4], look: [23, 0.9, 12], to: [10, 1.72, 6.8], fov: 28 },
+      people: [{ who: 'Officer', id: 'ara:sgt', at: [23.8, 13.8], y: -9, face: [6, 5], do: [[1, { y: 0, path: [[23.8, 11.8]], speed: 1.5 }]] }],
       enter: () => { if (G?.cars.length !== 0) return; cruiser([34, 19], [22, 13], 0.35, 1.9); cruiser([37, 1], [25.5, 3.8], -0.4, 2.1, 0.3); }, update: step },
     // he sees it: the bag shifts, the rifle comes up
     { seconds: 1.9, cam: { free: true, from: [8.2, 1.62, 5.6], look: [5.5, 1.38, 4.6], to: [7.7, 1.6, 5.4], fov: 40 }, people: [],
