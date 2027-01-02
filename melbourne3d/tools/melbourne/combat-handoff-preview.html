@@ -1,0 +1,16 @@
+<!doctype html><meta charset="utf-8"><script type="importmap">{"imports":{"three":"../../vendor/three/build/three.webgpu.js","three/webgpu":"../../vendor/three/build/three.webgpu.js","three/tsl":"../../vendor/three/build/three.tsl.js","three/addons/":"../../vendor/three/examples/jsm/"}}</script>
+<script type="module">
+import {createCombat} from '../../js/combat.js';
+import {PEACE_TALKS_GRACE,controlGraceLeft,preparePeaceTalksCast} from '../../js/story/combat-handoff.js';
+const step={controlGrace:PEACE_TALKS_GRACE};
+const cm={getGroundHeight(){return 0},nearColliders(){return []}};
+const cast={preload(){},setGunman(){return {held:true}}};
+const fx={tracer(){},flash(){},bang(){},spark(){}};
+let elapsed=0,health=150,damage=[];const world={player(){return {x:0,z:0,y:0,speed:0,inCar:false,dead:health<=0}},
+ holdFire(){return controlGraceLeft(step,elapsed)>0},hurtPlayer(d){if(!world.holdFire()){health-=d;damage.push(elapsed)}}};
+const c=createCombat({cm,cast,trafficSystem:{scarePeds(){}},trace:(x,y,z,dx,dy,dz,d)=>({kind:'none',dist:d,x:x+dx*d,y:y+dy*d,z:z+dz*d}),fx,world});
+preparePeaceTalksCast(Array.from({length:5},(_,i)=>c.spawn({x:8+i,z:2,aggro:true})));
+const firsts=Array(5).fill(null);
+function advance(t){while(elapsed<t-1e-8){c.update(.025);c.list.forEach((g,i)=>{if(g.shotsFired&&firsts[i]===null)firsts[i]=elapsed});elapsed+=.025;}return {health,firsts:[...firsts],damage:[...damage],shots:c.debug().map(g=>g.shots)}}
+window.probe={advance};
+</script>

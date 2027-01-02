@@ -2169,7 +2169,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
   elWasted.innerHTML = '<b>WASTED</b><small></small>';
   const document_ = document.body.classList;
   function hurtPlayer(dmg, fromX, fromZ) {
-    if (dying || dmg <= 0 || document_.contains('cinematic') || document_.contains('in-room')) return;
+    if (dying || dmg <= 0 || missionSystem?.combatGrace > 0 || document_.contains('cinematic') || document_.contains('in-room')) return;
     const soak = Math.min(shield, dmg);
     shield -= soak;
     hp = Math.max(0, hp - (dmg - soak));
@@ -2258,7 +2258,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
       return { x: e.position.x, y: e.position.y, z: e.position.z, speed: Math.abs(e.speed || 0), inCar, dead: !!dying };
     },
     // no shooting at you in a cut scene or with a choice up, in the intro, or indoors
-    holdFire: () => !!missionSystem?.busy || document_.contains('cutscene') || document_.contains('cinematic') || document_.contains('in-room') || !!dying || testHooks.calm,
+    holdFire: () => !!missionSystem?.busy || missionSystem?.combatGrace > 0 || document_.contains('cutscene') || document_.contains('cinematic') || document_.contains('in-room') || !!dying || testHooks.calm,
     hurtPlayer,
     // a hostile's bullet that hit the player's car (js/combat.js): the car takes it
     playerCarShot(h) { hurtPlayersCar(8); const root = api.activeBody?.(); if (root) api.carHit?.({ root, pos: car.position, heading: car.heading, x: h.x, y: h.y, z: h.z }); }

@@ -1,3 +1,4 @@
+import { controlGraceLeft } from './story/combat-handoff.js';
 import * as THREE from 'three/webgpu';
 import { getLocationLabel, ROADS, ALL_AVENUES, ALL_STREETS } from './city-config.js';
 import { circuitPoint } from './race-track.js';
@@ -2581,7 +2582,8 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
         else tm.visible = false;
       });
       if (left[0] && mapSystem) mapSystem.waypoint = { x: left[0].x, z: left[0].z, name: 'Target' };
-      elObjective.textContent = `${s.text} ${left.length} left.`;
+      const grace = controlGraceLeft(s, m.stepT);
+      elObjective.textContent = grace > 0 ? `Get ready — ${Math.ceil(grace)}s. ${left.length} left.` : `${s.text} ${left.length} left.`;
       done = left.length === 0 || (!!s.enough && m.stepT > s.enough.after && left.length <= s.enough.left); // (or long enough, with most of them down)
       if (done) for (const tm of targetMarkers) tm.visible = false;
     } else if (s.talkTo) {
@@ -2754,6 +2756,8 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     debugAdvance(sec) { if (mission) mission.stepT += sec; },
     debugGotoStep(i) { if (mission) { mission.si = i - 1; nextStep(); } },
     get step() { return mission && mission.si >= 0 ? mission.def.steps[mission.si] : null; },
+    /** Short, explicitly requested playable handoff window for a specific mission step. */
+    get combatGrace() { return controlGraceLeft(api.step, mission?.stepT); },
     /** Story mode (phone, pink marker, chained jobs); off is free roam. Saved. */
     get storyMode() { return storyMode; },
     /** The next job is on its way: the marker is up and they ring (story mode, or free roam after a job) */
