@@ -8,7 +8,7 @@ import * as THREE from 'three/webgpu';
 import { CASINO_PLACES } from '../casino.js';
 import { STORY_CAST } from '../people.js';
 import { buildPoliceCruiser } from '../rcc-police.js';
-import { makeProp } from './props.js';
+import { makeProp, giveProp } from './props.js';
 import { polygonContains } from '../building-collision.js';
 
 const DOOR = CASINO_PLACES.CZ_DOOR;
@@ -59,7 +59,7 @@ function officers(c, n, from) {
     const g = W().gameplay.combat.spawn({ x: p.x, z: p.z, weapon: 'pistol', model: 'ara:sgt', hp: 60, heading: dirOf(-far, 0), sight: 60 });
     g.cop = { fire: true, move: 0, face: g.heading };
     g.hold = true; // (js/combat.js: keeps to his car)
-    g.dmgScale = 0.4; // (there are a lot of them, and you are in the open)
+    g.dmgScale = 0.2; // (there are a lot of them, and you are in the open)
     G.cops.push(g);
   }
 }
@@ -69,7 +69,7 @@ function bag(key, x, y, z, h, shift = 0) {
   let o = G.bags.get(key);
   if (!o) { G.bags.set(key, (o = makeProp('duffel'))); W().scene.add(o); }
   o.visible = true;
-  o.position.set(x - Math.sin(h) * 0.24, y + 1.42 + shift, z - Math.cos(h) * 0.24);
+  o.position.set(x - Math.sin(h) * 0.24, y + 1.6 + shift, z - Math.cos(h) * 0.24);
   o.rotation.set(0, h, 0.35);
 }
 
@@ -114,14 +114,15 @@ export const FILM = {
   end: () => { W().cast?.setGunman('heat_me', W().cast.playerModel, null); if (G) { for (const c of G.cars) { c.t = c.secs; roll(c, 0); } const o = G.bags.get('me'); if (o) o.visible = false; } },
   shots: [
     // out of the doors, calm, the car waiting down the promenade
-    { seconds: 3.2, cam: { free: true, from: [-6, 2.5, 0.8], look: [14, 0.9, 8], to: [-5.4, 2.35, 1.2], fov: 50 }, people: OUT(), enter: () => { setup(); parkIt(); }, update: step },
-    { seconds: 2.2, cam: { free: true, from: [7.6, 1.55, 6.2], look: [2, 1.25, 3.5], to: [8.4, 1.55, 6.5], fov: 42 }, people: OUT().map((p) => ({ who: p.who, speed: p.speed, hold: p.hold, reach: p.reach })), update: step },
+    { seconds: 3.2, cam: { free: true, from: [-8.5, 2.8, 2.5], look: [14, 0.8, 7], to: [-7.6, 2.65, 2.8], fov: 52 }, people: OUT(), enter: () => { setup(); parkIt(); }, update: step },
+    { seconds: 2.2, cam: { free: true, from: [7.6, 1.55, 6.2], look: [2, 1.25, 3.5], to: [8.4, 1.55, 6.5], fov: 42 }, people: [walker('You', [2.2, 3.8], [[7, 5.4]], 1.35), walker('Davo', [0.6, 4.4], [[5.5, 7.5]], 1.35), walker('Little G', [1.2, 6.2], [[6, 9.5]], 1.35), walker('Brayden', [0.4, 2.2], [[5, 2.9]], 1.35)], update: step },
     // across the way a cruiser pulls up, and an officer gets out behind its door
     { seconds: 3, cam: { free: true, from: [9, 1.75, 6.4], look: [23, 0.9, 12], to: [10, 1.72, 6.8], fov: 36 },
-      people: [{ who: 'Officer', id: 'ara:sgt', at: [23.8, 13.2], y: -9, face: [6, 5], do: [[1.9, { y: 0, path: [[24, 11.6]], speed: 1.2 }]] }],
+      people: [{ who: 'Officer', id: 'ara:sgt', at: [23.8, 13.2], y: -9, face: [6, 5], do: [[1.3, { y: 0, path: [[24, 11.6]], speed: 1.2 }]] }],
       enter: () => { if (G?.cars.length !== 0) return; cruiser([34, 19], [22, 13], 0.35, 1.9); cruiser([37, 1], [25.5, 3.8], -0.4, 2.1, 0.3); }, update: step },
     // he sees it: the bag shifts, the rifle comes up
     { seconds: 1.9, cam: { free: true, from: [8.2, 1.62, 5.6], look: [5.5, 1.38, 4.6], to: [7.7, 1.6, 5.4], fov: 40 }, people: [],
+      enter: () => { for (const k of ['player', 'cut_Davo', 'cut_Little G', 'cut_Brayden']) giveProp(k, null); }, // (their bags go with them)
       update: (t, api, dt) => {
         step(t, api, dt);
         const p = world(5.5, 4.6), y = ground(p.x, p.z), h = dirOf(1, 0.45), cast = api.cast;
