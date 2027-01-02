@@ -52,15 +52,23 @@ import { hushed } from './kids-mode.js';
 import { createUtterance, analyse } from './lipsync.js';
 export async function createVoiceManager({ audioSystem, cameraSystem, trafficSystem, controllerManager = null, isCinematic = () => false } = {}) {
   if (!audioSystem?.supported) return silent();
-  let data;
-  try {
-    const res = await fetch(DATA_URL);
-    if (!res.ok) throw new Error(res.status);
-    data = await res.json();
-  } catch (e) {
-    console.warn('[voices] no voice data, playing silently', e);
-    return silent();
+  // A transient mobile network failure at startup must not mute the entire session.
+  let data, failure;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const url = new URL(DATA_URL);
+      if (attempt) url.searchParams.set('retry', String(attempt));
+      const res = await fetch(url, attempt ? { cache: 'no-cache' } : undefined);
+      if (!res.ok) throw new Error(res.status);
+      const parsed = await res.json();
+      if (!parsed?.characters || !Array.isArray(parsed.lines)) throw new Error('invalid voice data');
+      data = parsed; break;
+    } catch (e) {
+      failure = e;
+      if (attempt < 2) await new Promise(r => setTimeout(r, 250 + attempt * 400));
+    }
   }
+  if (!data) { console.warn('[voices] no voice data, playing silently', failure); return silent(); }
   const characters = data.characters;
   const lines = data.lines.filter((l) => l.file && characters[l.character]);
   const byText = new Map(lines.map((l) => [key(l.text), l]));
@@ -91,6 +99,8 @@ export async function createVoiceManager({ audioSystem, cameraSystem, trafficSys
 
   // the audio graph: voices → (ambient duck) → bus → the city's master gain
   let ctx = null, bus = null, duck = null, meter = null, meterBuf = null;
+  const waiting = v => v.prio >= PRIORITY.story && !v.src && !v.gaveUp &&
+    audioSystem.enabled && !document.hidden && performance.now() < (v.waitUntil || 0);
   const buffers = new Map(); // file → Promise<AudioBuffer>
   function context() {
     const c = audioSystem.context;
@@ -198,9 +208,9 @@ export async function createVoiceManager({ audioSystem, cameraSystem, trafficSys
     note(line);
 
     const v = { line, ch, channel, prio, follow: opts.at || null, t: 0, dur: (line.duration || 3) / speedOf(line), sub: null, onEnd: opts.onEnd, src: null, gain: null,
-      opts, tag: opts.tag || null, starting: false };
+      opts, tag: opts.tag || null, starting: false, waitUntil: performance.now() + 8000, retryAt: 0, fetchTries: 0 };
     active.push(v);
-    if (channel === 'dialogue') { v.utter = utter = createUtterance(line.text, opts.who || NAME_OF[line.character] || null, v.dur); if (!context()) utter.silent(); }
+    if (channel === 'dialogue') { v.utter = utter = createUtterance(line.text, opts.who || NAME_OF[line.character] || null, v.dur); if (waiting(v) || !context()) utter.silent(); }
     if (subtitles && opts.subtitle !== false) {
       const near = !opts.at || !audioSystem.haveListener || Math.hypot(opts.at.x - listener.x, opts.at.z - listener.z) < ch.refDistance * 4;
       if (near) {
@@ -234,13 +244,13 @@ export async function createVoiceManager({ audioSystem, cameraSystem, trafficSys
   // player's first key or tap, and a cut scene may already be up by then): it then starts where the line has got to
   function startSound(v) {
     const c = context();
-    if (!c || v.starting || v.src) return;
-    v.starting = true;
+    if (!c || v.starting || v.src || v.gaveUp || performance.now() < v.retryAt) return;
+    v.starting = true; v.fetchTries++;
     const { line, ch, channel, opts } = v;
     const t0 = performance.now();
     load(line).then((buffer) => {
       v.starting = false;
-      if (!active.includes(v) || ctx !== c) return;
+      if (!active.includes(v) || ctx !== c || v.gaveUp) return;
       // ambient chatter that took too long to load is no longer worth saying
       if (channel === 'ambient' && performance.now() - t0 > 1500) return stop(v, 0);
       const src = c.createBufferSource();
@@ -278,7 +288,7 @@ export async function createVoiceManager({ audioSystem, cameraSystem, trafficSys
         v.utter.recording(measure(buffer), () => (c.currentTime - t1 - late) * sp + offset);
       }
       src.start(0, offset);
-    }).catch(() => { v.starting = false; v.utter?.silent(); /* a missing clip: the subtitle runs out on its own */ });
+    }).catch(() => { v.starting = false; v.retryAt = performance.now() + 400; if (v.fetchTries >= 3) v.gaveUp = true; v.utter?.silent(); /* retry bounded story fetch; then subtitle-only */ });
   }
 
   /** Fetch and decode the clips for these script lines ahead of their turn, so the next speaker starts the instant it is due */
@@ -477,6 +487,10 @@ export async function createVoiceManager({ audioSystem, cameraSystem, trafficSys
     if (duck && c && (duck !== duckSet.node || duckTo !== duckSet.v)) { duckSet.node = duck; duckSet.v = duckTo; duck.gain.setTargetAtTime(duckTo, c.currentTime, 0.15); }
     if (c && audioSystem.mix && (audioSystem.mix !== mixSet.node || mixTo !== mixSet.v)) { mixSet.node = audioSystem.mix; mixSet.v = mixTo; audioSystem.mix.gain.setTargetAtTime(mixTo, c.currentTime, storyOn ? 0.12 : 0.5); }
     for (const v of [...active]) {
+      // Hold the story timeline during cold audio startup instead of skipping its
+      // opening words. A bounded grace period still lets a missing clip continue silently.
+      if (waiting(v)) { if (c) startSound(v); continue; }
+      if (v.prio >= PRIORITY.story && !v.src && v.waitUntil && performance.now() >= v.waitUntil) { v.gaveUp = true; v.starting = false; }
       v.t += dt;
       if (v.panner && v.follow) {
         const at = v.follow;
@@ -542,6 +556,7 @@ export async function createVoiceManager({ audioSystem, cameraSystem, trafficSys
     stopStory(tag = null) { active.filter((v) => v.prio >= PRIORITY.story && (!tag || v.tag === tag)).forEach((v) => stop(v)); if (!tag && typeof speechSynthesis !== "undefined") { lastUtterance = null; speechSynthesis.cancel(); if (utter && !active.some((v) => v.utter === utter)) utter.end(); } },
     stopAll() { [...active].forEach((v) => stop(v)); if (typeof speechSynthesis !== "undefined") { lastUtterance = null; speechSynthesis.cancel(); if (utter && !active.some((v) => v.utter === utter)) utter.end(); } },
     /** Whether a story line (a cut scene's or the intro's) is being spoken */
+    get pendingStory() { return active.some(waiting); },
     get speaking() { return active.some((v) => v.prio >= PRIORITY.story && v.src); },
     /** The line being said (js/lipsync.js createUtterance), or null: lips follow it */
     get utterance() { if (utter && (utter.done || utter.mode === 'free' && utter.time() > utter.track.dur + 0.3)) utter = null; return utter; },

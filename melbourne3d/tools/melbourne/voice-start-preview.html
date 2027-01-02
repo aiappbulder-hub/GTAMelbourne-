@@ -1,0 +1,17 @@
+<!doctype html><meta charset="utf-8"><button id="start">Tap to play</button><script type="module">
+import {createVoiceManager} from '../../js/voice-manager.js';
+import {sharedAudioContext} from '../../js/audio-context.js';
+const audio={supported:true,enabled:true,context:null,master:null,mix:null,listener:{x:0,z:0}};
+const line="Bro, don't talk, just listen. Snake's in there. He's in there for you.";
+const follow="I get out Friday.";
+let manager, interval, results=[];
+window.probe={line,follow,ready:()=>manager?.ready,play(){return manager.sayText(line,{who:'Little G',subtitle:false,onEnd:ok=>results.push(ok)})},playSecond(){return manager.sayText(follow,{who:'You',subtitle:false,onEnd:ok=>results.push(ok)})},state(){return {ctx:audio.context?.state,ready:manager?.ready,active:manager?.active?.length,speaking:manager?.speaking,pending:manager?.pendingStory,results,level:manager?.level}}};
+document.querySelector('#start').addEventListener('click',async()=>{
+ audio.context=sharedAudioContext({force:true});await audio.context.resume();
+ audio.master=audio.context.createGain();audio.master.gain.value=1;audio.master.connect(audio.context.destination);
+ audio.mix=audio.context.createGain();audio.mix.connect(audio.master);
+ manager=await createVoiceManager({audioSystem:audio,isCinematic:()=>true});
+ const steptime=1/60;
+ interval=setInterval(()=>manager.update(steptime),1000*steptime);
+});
+</script>

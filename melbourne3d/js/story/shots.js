@@ -193,7 +193,7 @@ export function createShots({ scene, cast, cameraSystem, controllerManager, voic
     // the lines, one after another
     const lines = s.lines || [];
     if (run.line && !run.busy) { run.gap += dt; }
-    if (run.line && run.busy) { run.lineT += dt; if (run.lineT > run.dur * 1.5 + 1.5) run.busy = false; }
+    if (run.line && run.busy && !voices?.pendingStory) { run.lineT += dt; if (run.lineT > run.dur * 1.5 + 1.5) run.busy = false; }
     if (run.said < lines.length && !run.busy && (!run.line || run.gap > 0.3) && run.t >= (lines[run.said][2] ?? 0.3)) {
       const [who, text] = lines[run.said++];
       const line = run.line = { who, text, k: run.said };

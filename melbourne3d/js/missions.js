@@ -2236,7 +2236,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     if (cut) cut.lineT = (cut.lineT || 0) + dt;
     const scene3 = mission?.def.act === 'Act III' && (cut || held); // (nobody wanders through the last three jobs' scenes)
     if (scene3?.giver) for (const q of traffic?.peds || []) if (q.placed && !q.dead && Math.hypot(q.x - scene3.giver.x, q.z - scene3.giver.z) < 9) q.placed = false;
-    if (cut && cut.auto > 0) { cut.auto -= dt; if (cut.auto <= 0) advanceCut(); }
+    if (cut && cut.auto > 0 && !voices?.pendingStory) { cut.auto -= dt; if (cut.auto <= 0) advanceCut(); }
     if (bigT > 0) { bigT -= dt; if (bigT <= 0) { elBig.style.opacity = '0'; document.body.classList.remove('gm-titling'); } }
     if (subT > 0) { subT -= dt; if (subT <= 0) elSub.textContent = ''; }
     { // a short screen (a phone on its side): the spoken line goes under the job's box, not over it
