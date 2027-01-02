@@ -67,7 +67,7 @@ function barFilm() {
     seconds: 6.2, // (his two lines, and a short pause either side)
     cam: { group: true, from: [0.35, 1.95, 3.65], look: [0.12, 1.16, 0], to: [0.45, 1.92, 3.5], fov: 50,
       alternates: [[0.2, 3.6, 3.5], [0.2, 3.9, 3.5], [2.8, 3.35, 2.8], [-2.8, 3.35, 2.8], [2.9, 2.15, -2.3], [-2.9, 2.15, -2.3]] },
-    enter: () => { outdoors(); giveProp('cut_Little G', null); giveProp('cut_Davo', null); giveProp('player', null); },
+    enter: () => { barman(false); outdoors(); giveProp('cut_Little G', null); giveProp('cut_Davo', null); giveProp('player', null); },
     people: [
       { who: 'Brayden', at: [0.15, 0.05], face: 'cam', reach: fuss, do: [[0.8, { bow: 0.1 }], [1.7, { bow: 0 }]] },
       { who: 'Venue attendant A', id: 'Business_Male_02', at: [-1.8, -0.65], face: 'Brayden', path: [[-0.7, -0.12]], speed: 2.1, wait: 0.22, do: [[1.25, { anim: 'listen' }]] },
@@ -76,16 +76,37 @@ function barFilm() {
     props: [{ key: 'list', kind: 'list', at: [0.25, 0.02, 0.45] }],
     lines: [['Brayden', `It's a list, mate! I'm allowed a list!`, 0.7], ['Brayden', `This is why I don't go out.`, 4]]
   };
+  // the barman is kept where the order can be seen, pouring, until the cut outside
+  const barman = (here) => {
+    const f = game().casino?.life?.people.find((q) => q.role === 'barman');
+    if (!f) return;
+    if (here) { f.stay = f.x = -953.15; f.job = 0; } else { delete f.stay; delete f.job; }
+  };
+  // his drink comes across the counter to him, and his hand goes to meet it
+  const slid = (t) => -2.12 + 0.56 * ease((t - 0.5) / 1.1);
+  const order = (t, api) => {
+    const o = api.prop('drink');
+    if (!o) return;
+    o.position.copy(api.world(-1.04, 1.175, slid(t)));
+    o.userData.level?.(0.65);
+  };
+  const takes = (t, api) => { const p = api.world(-1.04, 1.19, slid(t) + 0.05); return { x: p.x, y: p.y, z: p.z, w: ease((t - 1.1) / 0.6), left: false }; };
+  const full = (t, api) => giveProp('player', 'tumbler')?.userData.level?.(0.65);
   const drink = (t, api) => by(api, 'You', 0.16, 1.17 + 0.05 * Math.max(0, Math.sin(t * 1.4)), 0.3);
-  const you = { who: 'You', at: [-0.9, -1.05], face: -150, hold: 'glass', reach: drink };
+  const you = { who: 'You', at: [-0.9, -1.05], face: -150, hold: 'tumbler', reach: drink };
   const [dx, dz] = local('CZ_BAR', 'CZ_CAGEDOOR');
   const flat = (who) => ({ who, hold: 'duffelFlat', reach: carryBag(who) });
   return {
     at: { place: 'CZ_BAR' }, turn: 0,
-    end: () => { filming(false); indoors(); if (back) stand(back.x, back.z, back.heading); },
+    end: () => { filming(false); barman(false); indoors(); if (back) stand(back.x, back.z, back.heading); },
     shots: [
+      // along the counter: the back bar, the barman pouring, Callum ordering
+      { seconds: 2.8, cam: { from: [-2.6, 1.72, -2.28], look: [-0.7, 1.26, -2.18], to: [-2.45, 1.68, -2.25], fov: 50, free: true },
+        enter: () => { indoors(); filming(true); barman(true); }, update: order,
+        props: [{ key: 'drink', kind: 'tumbler', at: [-1.04, 1.175, -2.12] }],
+        people: [{ who: 'You', at: [-0.9, -1.15], face: -168, reach: takes }] },
       { seconds: 5.6, cam: { from: [-1.85, 1.68, -2.32], look: [-0.85, 1.2, 0.6], to: [-1.75, 1.66, -2.2], fov: 50, free: true },
-        enter: () => { indoors(); filming(true); },
+        update: full,
         people: [you,
           { ...flat('Davo'), at: [-1.5, 1.4], path: [[4.6, 1.5]], speed: 1.15 },
           { ...flat('Little G'), at: [-2.9, 1.8], path: [[3.4, 1.85]], speed: 1.15 }] },

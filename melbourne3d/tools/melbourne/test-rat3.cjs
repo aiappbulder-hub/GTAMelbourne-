@@ -189,15 +189,17 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
     };
     const DOOR = 'The others are in. Through the door at the east end of the cage.', FRIDGE = 'Little G has wandered off: through to the staff fridge.';
     const outside = () => p.evaluate(() => !__city.casino.inside && __city.cameraSystem.camera.position.y < 1000 && __city.shots.people.includes('Brayden'));
-    for (const how of ['played out', 'skipped at the bar', 'skipped outside']) {
+    // played out, then skipped in each of its shots: ordering at the bar, the walk-in, the cage door, outside with Brayden
+    const parts = ['ordering', 'the walk in', 'the cage door', 'outside'];
+    for (const k of [-1, 0, 1, 2, 3]) {
+      const how = k < 0 ? 'played out' : `skipped: ${parts[k]}`;
       await film('At the bar.');
-      if (how !== 'skipped at the bar') {
-        await p.evaluate(() => __city.shots.jump(2, 0));
-        await p.waitForFunction(() => __city.shots.at > 1, null, { timeout: 60000, polling: 100 });
-        ok(await outside(), `bar film (${how}): the cut to Brayden is out on the promenade`);
-      }
-      if (how !== 'played out') await p.keyboard.press('Escape');
+      await p.evaluate((k) => __city.shots.jump(k < 0 ? 3 : k, 0), k);
+      await p.waitForFunction(() => __city.shots.at > 1, null, { timeout: 60000, polling: 100 });
+      if (k < 0 || k === 3) ok(await outside(), `bar film (${how}): the cut to Brayden is out on the promenade`);
+      if (k >= 0) await p.keyboard.press('Escape');
       await after(`bar film ${how}`, -952.5, 564.8, DOOR);
+      ok(await p.evaluate(() => __city.casino.life.people.every((f) => f.stay === undefined && f.job === undefined)), `bar film ${how}: the barman goes back to his rounds`);
     }
     const money = () => p.evaluate(() => { const o = (k) => __city.shots.api.prop(k); return { box: [...Array(10).keys()].filter((i) => o(`s${i}`)?.visible).length, bag: [...Array(6).keys()].filter((i) => o(`in${i}`)?.visible).length }; });
     await film('Box forty-one.');
@@ -211,6 +213,17 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
     await film('Box forty-one.');
     await p.keyboard.press('Escape');
     await after('vault film skipped', -965.5, 594.6, FRIDGE);
+    // failing later, out on the promenade in the gunfight: the checkpoint starts that fight again
+    const fight = await at('Get to the car.');
+    await p.evaluate(() => __city.casino.leave());
+    await p.evaluate((i) => __city.missions.debugGotoStep(i), fight);
+    await p.waitForTimeout(3000);
+    await p.evaluate(() => __city.missions.failJob('Wasted')); // (?rat: it starts again by itself, from the checkpoint)
+    await p.waitForTimeout(4000);
+    await p.waitForFunction(() => __city.missions.step?.text === 'Get to the car.' && !__city.missions.debug().blackout, null, { timeout: 180000, polling: 500 });
+    await p.waitForTimeout(2000);
+    const r = await p.evaluate(() => ({ step: __city.missions.step?.text, inside: __city.casino.inside, y: +__city.controllerManager.getActiveEntity().position.y.toFixed(1), film: document.body.classList.contains('film-free'), shots: __city.shots.active }));
+    ok(r.step === 'Get to the car.' && !r.inside && !r.film && r.y < 1000, `failing in the gunfight and trying again starts the gunfight again ${JSON.stringify(r)}`);
   }
   // the room is taken away, no couch is left about and the player stands on the street
   async function back(when) {
