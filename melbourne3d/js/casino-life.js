@@ -197,7 +197,7 @@ export function buildLife(plan, { level = 0 } = {}) {
       }
       case 'barman': {
         // up and down the bar: pour, shake, wipe
-        const c = (t * 0.16) % 3, k = c % 1, job = f.job ?? Math.floor(c), want = f.stay ?? [-954, -950.6, -948.6][job]; // (stay, job: a film holds him where its camera is)
+        const c = (t * 0.16) % 3, k = c % 1, job = Math.floor(c), want = [-954, -950.6, -948.6][job];
         const dx = want - f.x;
         if (Math.abs(dx) > 0.06) {
           f.x += Math.sign(dx) * Math.min(Math.abs(dx), dt * 1.4); f.yaw = Math.sign(dx) * Math.PI / 2; o.walk = t * 7;

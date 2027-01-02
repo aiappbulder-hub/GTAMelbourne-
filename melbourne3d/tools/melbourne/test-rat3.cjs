@@ -135,6 +135,10 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
       if (d.s.evade) {
         await p.waitForTimeout(2500);
         if (!done.has('chase')) { done.add('chase'); await snap(part, `${id}-s${d.step}-chase`); }
+        if (/police are on you/.test(d.s.text)) { // (js/story/heat.js: three cruisers that start once the car is rolling. The car is put well ahead of them once, and they have to get there themselves)
+          if (!done.has('ahead')) { done.add('ahead'); await p.waitForTimeout(6000); await p.evaluate(() => { const c = __city.controllerManager.entities.car; c.position.x = -1150; c.position.z = 230; c.speed = 0; }); }
+          continue;
+        }
         const q = await p.evaluate(() => __city.missions.debug().tail);
         if (q && q.dist < 300) { const me = await p.evaluate(() => ({ ...__city.controllerManager.getActiveEntity().position })); await go(me.x + (me.x < -1800 ? 450 : -450), me.z, 'car'); }
         continue;

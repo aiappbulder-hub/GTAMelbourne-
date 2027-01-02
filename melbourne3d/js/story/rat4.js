@@ -76,11 +76,11 @@ function barFilm() {
     props: [{ key: 'list', kind: 'list', at: [0.25, 0.02, 0.45] }],
     lines: [['Brayden', `It's a list, mate! I'm allowed a list!`, 0.7], ['Brayden', `This is why I don't go out.`, 4]]
   };
-  // the barman is kept where the order can be seen, pouring, until the cut outside
+  // the room's own barman (a plain figure, made to be seen from across the floor) is away while the film's one serves
   const barman = (here) => {
     const f = game().casino?.life?.people.find((q) => q.role === 'barman');
     if (!f) return;
-    if (here) { f.stay = f.x = -953.15; f.job = 0; } else { delete f.stay; delete f.job; }
+    f.gone = here;
   };
   // his drink comes across the counter to him, and his hand goes to meet it
   const slid = (t) => -2.12 + 0.56 * ease((t - 0.5) / 1.1);
@@ -91,6 +91,7 @@ function barFilm() {
     o.userData.level?.(0.65);
   };
   const takes = (t, api) => { const p = api.world(-1.04, 1.19, slid(t) + 0.05); return { x: p.x, y: p.y, z: p.z, w: ease((t - 1.1) / 0.6), left: false }; };
+  const serves = (t, api) => { const p = api.world(-1.04, 1.2, slid(t) - 0.06); return { x: p.x, y: p.y, z: p.z, w: 1 - ease((t - 1.5) / 0.6), left: false }; };
   const full = (t, api) => giveProp('player', 'tumbler')?.userData.level?.(0.65);
   const drink = (t, api) => by(api, 'You', 0.16, 1.17 + 0.05 * Math.max(0, Math.sin(t * 1.4)), 0.3);
   const you = { who: 'You', at: [-0.9, -1.05], face: -150, hold: 'tumbler', reach: drink };
@@ -104,7 +105,7 @@ function barFilm() {
       { seconds: 2.8, cam: { from: [-2.6, 1.72, -2.28], look: [-0.7, 1.26, -2.18], to: [-2.45, 1.68, -2.25], fov: 50, free: true },
         enter: () => { indoors(); filming(true); barman(true); }, update: order,
         props: [{ key: 'drink', kind: 'tumbler', at: [-1.04, 1.175, -2.12] }],
-        people: [{ who: 'You', at: [-0.9, -1.15], face: -168, reach: takes }] },
+        people: [{ who: 'You', at: [-0.9, -1.15], face: -168, reach: takes }, { who: 'Barman', id: 'Business_Male_02', at: [-0.95, -2.75], face: 'You', bow: 0.08, reach: serves }] },
       { seconds: 5.6, cam: { from: [-1.85, 1.68, -2.32], look: [-0.85, 1.2, 0.6], to: [-1.75, 1.66, -2.2], fov: 50, free: true },
         update: full,
         people: [you,
