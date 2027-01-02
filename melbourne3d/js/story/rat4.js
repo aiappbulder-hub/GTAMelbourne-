@@ -3,6 +3,7 @@
 import * as THREE from 'three/webgpu';
 import { handToMouth, clearSpot } from './stage.js';
 import { makeProp, giveProp } from './props.js';
+import { pinchOf } from '../hand-poses.js';
 import * as heat from './heat.js';
 
 export const PLACES = {
@@ -47,21 +48,46 @@ function meetFilm() {
   };
   const react = {
     seconds: 6.2, // (his two lines, and a short pause either side)
-    cam: { from: [0.4, 1.62, 3.55], look: [0.25, 1.05, -0.1], to: [0.5, 1.62, 3.3], fov: 48 },
+    cam: { group: true, from: [0.35, 1.95, 3.65], look: [0.12, 1.16, 0], to: [0.45, 1.92, 3.5], fov: 50,
+      alternates: [[0.2, 3.6, 3.5], [0.2, 3.9, 3.5], [2.8, 3.35, 2.8], [-2.8, 3.35, 2.8], [2.9, 2.15, -2.3], [-2.9, 2.15, -2.3]] },
     enter: () => { giveProp('cut_Little G', null); giveProp('cut_Davo', null); giveProp('player', null); },
     people: [
-      { who: 'Brayden', at: [0.15, 0.05], face: -8, reach: fuss, do: [[0.8, { bow: 0.1 }], [1.7, { bow: 0 }], [3.4, { face: 5 }]] },
+      { who: 'Brayden', at: [0.15, 0.05], face: 'cam', reach: fuss, do: [[0.8, { bow: 0.1 }], [1.7, { bow: 0 }]] },
       { who: 'Venue attendant A', id: 'Business_Male_02', at: [-1.8, -0.65], face: 'Brayden', path: [[-0.7, -0.12]], speed: 2.1, wait: 0.22, do: [[1.25, { anim: 'listen' }]] },
       { who: 'Venue attendant B', id: 'Business_Male_02', at: [1.9, -0.72], face: 'Brayden', path: [[0.98, -0.2]], speed: 2.0, wait: 0.35, do: [[1.3, { anim: 'look', bow: 0.15 }]] }
     ],
     props: [{ key: 'list', kind: 'list', at: [0.25, 0.02, 0.45] }],
     lines: [['Brayden', `It's a list, mate! I'm allowed a list!`, 0.7], ['Brayden', `This is why I don't go out.`, 4]]
   };
+  // A camera-only movie insert, filmed on an abstract tabletop within the
+  // existing set. Paper props move with the cast's fingers into the duffel.
+  const ease = k => { k = Math.max(0, Math.min(1,k)); return k*k*(3-2*k); };
+  const loadBeat = (who, side, delay) => (t, api) => {
+    const a = api.person(who); if (!a) return null;
+    const u = t-delay, inK = ease((u-.25)/.65), outK = ease((u-1.16)/.55);
+    const x = side*(.32-.21*inK+.21*outK), y = 1.37 + .10*inK - .16*ease((u-.95)/.28) + .16*outK;
+    const p = api.world(x, y, .42 + .04*side);
+    const f = new THREE.Vector3(Math.sin(a.h), -.20, Math.cos(a.h)).normalize(), palm = new THREE.Vector3(0,-1,0);
+    return { x:p.x,y:p.y,z:p.z,w:1-ease((u-1.3)/.55),left:false,f,p:palm,grip:'pinch',hand:'pinch' };
+  };
+  const fillBeat = (t, api) => {
+    for (const [who, side, delay, key] of [['You',-1,0,'cashA'],['Davo',1,.85,'cashB']]) {
+      const o = api.prop(key), deposited = api.prop(key+'In'), a = api.cast.actor(api.key(who));
+      const pin = a && pinchOf(a,'R',{});
+      if (o && pin) { o.visible = t < delay+1.16; o.position.copy(pin.at); o.position.y -= .022; o.rotation.set(0, api.person(who)?.h || 0, 0); }
+      if (deposited) deposited.visible = t >= delay+1.16;
+    }
+  };
   const insert = {
-    seconds: 1.45, at: { place: 'CZ_CAGE' }, turn: 0,
-    cam: { from: [0.8, 1.25, -0.65], look: [-1.4, 0.46, 1.10], to: [0.45, 1.11, -0.35], fov: 39, free: true },
+    seconds: 3.25, at: { place: 'CZ_CAGE' }, turn: 0,
+    cam: { from: [0, 2.22, -1.34], look: [0, 1.24, .36], to: [.08, 2.12, -1.26], fov: 55, free: true },
     enter: () => { if (room) { if (oldVisible === undefined) oldVisible = room.visible; room.visible = true; } },
-    people: [], lines: []
+    props: [{key:'stageTable',kind:'table',at:[0,0,.42]}, {key:'loadBag',kind:'duffelOpen',at:[0,1.025,.42]},
+      {key:'cashA',kind:'notes',at:[-.23,1.21,.39]}, {key:'cashB',kind:'notes',at:[.23,1.21,.45]},
+      {key:'cashAIn',kind:'notes',at:[-.08,1.20,.39]}, {key:'cashBIn',kind:'notes',at:[.08,1.20,.45]}],
+    people: [{who:'You',at:[-.65,.10],face:[0,.42],bow:.18,reach:loadBeat('You',-1,0)},
+      {who:'Davo',at:[.65,.10],face:[0,.42],bow:.18,reach:loadBeat('Davo',1,.85)}],
+    update: fillBeat, lines: []
   };
   // If the lazy arcade scenery isn't in memory yet, omit the insert rather than load
   // another room or move the player. The original gameplay sequence is unchanged.

@@ -1,0 +1,37 @@
+<!doctype html><meta charset="utf-8"><title>Marsh / Little G voice regression</title><button id="start">Tap to start</button>
+<script type="importmap">{"imports":{"three":"../../vendor/three/build/three.webgpu.js","three/webgpu":"../../vendor/three/build/three.webgpu.js","three/tsl":"../../vendor/three/build/three.tsl.js","three/addons/":"../../vendor/three/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three/webgpu';
+import {createCast, STORY_CAST, NEW_CAST} from '../../js/people.js';
+import {createShots} from '../../js/story/shots.js';
+import {createVoiceManager} from '../../js/voice-manager.js';
+import {JOBS} from '../../js/story/rat7.js';
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x46515b);scene.add(new THREE.HemisphereLight(0xffffff,0x66717c,1.6));
+const p={position:new THREE.Vector3(),heading:0,speed:0,verticalVel:0};
+const cm={activeMode:'person',entities:{person:p,car:{position:new THREE.Vector3()}},getGroundHeight:()=>0,resetInput(){},placePerson(){}};
+const cam=new THREE.PerspectiveCamera(48,900/580,.05,6000), cameraSystem={camera:cam,currentPos:new THREE.Vector3(),currentLookAt:new THREE.Vector3()};
+Object.assign(STORY_CAST,NEW_CAST);
+const cast=createCast({scene,controllerManager:cm});
+window.__city={scene,controllerManager:cm,cast,missions:{staging:{around:()=>({clear:()=>true,wall:()=>false})}}};
+while(!cast.ready)await new Promise(r=>setTimeout(r,100));
+cast.preload(['ara:sgt',STORY_CAST['Little G']]);
+while(!['ara:sgt',STORY_CAST['Little G']].every(id=>cast.isLoaded(id)))await new Promise(r=>setTimeout(r,100));
+window.readyForTap=true;
+let voices, shots, log=[], prev='', last=0, timer;
+window.audioStarts=[];
+const original=AudioBufferSourceNode.prototype.start;
+AudioBufferSourceNode.prototype.start=function(...a){window.audioStarts.push({offset:a[1]||0,duration:this.buffer?.duration});return original.apply(this,a)};
+document.querySelector('#start').addEventListener('click',async()=>{
+ const c=new AudioContext();await c.resume();const master=c.createGain();master.gain.value=0;master.connect(c.destination);
+ voices=await createVoiceManager({audioSystem:{supported:true,enabled:true,context:c,master},cameraSystem,controllerManager:cm,isCinematic:()=>true});
+ shots=createShots({scene,cast,cameraSystem,controllerManager:cm,voices,resolve:o=>o.place?{x:0,y:0,z:0}:o});
+ const def=JOBS[0].steps.find(s=>s.text==='Ten years earlier.').shots();
+ window.probe={expected:def.shots.flatMap(s=>s.lines||[]).map(r=>r[1]),ready:voices.ready,log,done:false,stop(){shots.stop();clearInterval(timer);}};
+ shots.play(def,()=>{probe.done=true;clearInterval(timer)});
+ last=performance.now();
+ timer=setInterval(()=>{const t=performance.now(),d=Math.min(.1,(t-last)/1000);last=t;shots.update(d);cast.tick(d);cast.posePlayer(d);shots.camera();voices.update(d);
+ const el=document.querySelector('.shot-line'),text=el&&!el.hidden?el.querySelector('span')?.textContent||'':'',now=[text,voices.speaking,voices.pendingStory].join('|');
+ if(now!==prev){prev=now;log.push({text,speaking:voices.speaking,pending:voices.pendingStory,shot:shots.shot});}
+ },16);
+});
+</script>
