@@ -1903,7 +1903,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
       // (after a scene, or as a part opens, a drive starts at the wheel: nobody is left on foot looking for the car)
       const before = m.def.steps[m.si - 1];
       let car = driving() ? (s.ride2 || m.def.begin?.car?.id || 'comodo') : null;
-      if (!car && (s.car || s.lead?.file) && !s.shots && !s.trip && (!before || before.shots || before.talk || before.run)) {
+      if (!car && (s.car || s.lead?.file) && !s.shots && !s.trip && !s.onFoot && (!before || before.shots || before.talk || before.run)) {
         car = s.ride2 || m.def.begin?.car?.id || 'comodo';
         const p = playerPos(), c = controllerManager.entities.car, near = Math.hypot(c.position.x - p.x, c.position.z - p.z) < 40;
         const at = m.def.begin?.car && !before ? resolve({ place: m.def.begin.car.place }) : near ? { x: c.position.x, z: c.position.z } : p;
@@ -1955,6 +1955,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     } else leader.stop();
     if (s.roo) rooStart(m, s.roo);
     if (s.give) gameplay?.equip?.(s.give);
+    s.onStart?.(); // (a step's own set-up: R4's gunfight, js/story/heat.js)
     if (s.tail && !pursuer.active) {
       const t = resolve({ place: s.tail.place });
       pursuer.start({ x: t.x, z: t.z, heading: s.tail.heading || 0, wait: true, speed: 29 });
@@ -2492,6 +2493,7 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     }
     let done = false;
     if (s.evade) {
+      s.during?.(dt, m.stepT);
       const d = pursuer.distance();
       if (d > s.evade.lose) m.clear += dt; else m.clear = Math.max(0, m.clear - dt * 2);
       elObjective.textContent = m.clear > 0 ? `${s.text} Clear: ${m.clear.toFixed(1)} / ${s.evade.hold} s` : `${s.text} (${Math.round(d)} m)`;
@@ -2702,6 +2704,8 @@ export function createMissionSystem({ scene, controllerManager, mapSystem, camer
     get plainDrive() { return isPlainDrive(); },
     get beastBody() { return roo?.active ? roo.kangaroo.group : null; },
     get rooState() { return { hits: rooHits, flat: rooFlat }; },
+    /** A job's own police cars that bullets can hit (js/story/heat.js) */
+    pursuitCars() { return mission?.def.cars?.() || []; },
     carBoxes() { return [pursuer.box(), leader.box(), ...(mission?.def.boxes?.() || [])].filter(Boolean); }, // (and a job's own cars: rat8.js)
     /** For scripted checks: where the job is up to */
     get littleG() { return calls; },

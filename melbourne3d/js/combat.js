@@ -189,6 +189,7 @@ export function createCombat({ cm, cast, trafficSystem, trace, fx, world, nav = 
         }
       } else if (g.phase !== 'idle') { g.phase = 'idle'; g.aiming = false; }
       if (g.cop && !engaged) { move = g.cop.move || 0; if (g.phase !== 'idle') { g.phase = 'idle'; g.aiming = false; } }
+      if (g.hold) { move = 0; side = 0; } // (holding his cover: js/story/heat.js)
       // where to go: the navmesh (js/navmesh.js) routes a chase, a close-up or an officer's run round buildings
       let goal = null;
       if (nav) {
@@ -198,7 +199,7 @@ export function createCombat({ cm, cast, trafficSystem, trace, fx, world, nav = 
         else if (engaged && move > 2) goal = P;
         else if (g.cop && !engaged && move > 0 && g.cop.goal) goal = g.cop.goal;
         // hurt badly: once, run to a spot out of the player's sight for a few seconds
-        if (engaged && !g.cover && !g.tookCover && g.hp < g.maxHp * 0.5 && g.sees) {
+        if (engaged && !g.hold && !g.cover && !g.tookCover && g.hp < g.maxHp * 0.5 && g.sees) {
           const c = nav.pointNear(g.x, g.z, 10, (x, z) => !los(x, groundAt(x, z) + 1.3, z, P.x, P.y + 1.2, P.z));
           if (c) { g.cover = c; g.coverT = 4; g.tookCover = true; }
         }

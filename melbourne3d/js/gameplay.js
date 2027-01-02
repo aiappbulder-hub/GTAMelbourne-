@@ -1056,6 +1056,18 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
   const SHOTS = { pistol: ['pistol', 0.5, 1], uzi: ['pistol', 0.42, 1.18], m4: ['m4', 0.5, 1], shotgun: ['shotgun', 0.62, 1], sniper: ['sniper', 0.75, 1] };
   let audio = null, burst = null;
   let boomT = -9;
+  // a short slap off the buildings under the gunfire (js/story/heat.js): dry, plus one damped delay feeding back a little
+  let echoOn = false, echoIn = null;
+  function outlet() {
+    if (!echoOn) return audio.destination;
+    if (!echoIn) {
+      echoIn = audio.createGain();
+      const d = audio.createDelay(0.5), fb = audio.createGain(), lp = audio.createBiquadFilter(), wet = audio.createGain();
+      d.delayTime.value = 0.15; fb.gain.value = 0.28; lp.type = 'lowpass'; lp.frequency.value = 2400; wet.gain.value = 0.45;
+      echoIn.connect(audio.destination); echoIn.connect(d); d.connect(lp); lp.connect(fb); fb.connect(d); lp.connect(wet); wet.connect(audio.destination);
+    }
+    return echoIn;
+  }
   function bang(kind, dist = 0, k = 1) {
     try {
       audio = sharedAudioContext(); // (the game's one context; null until the first gesture)
@@ -1074,7 +1086,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
         filter.frequency.value = freq;
         const g = audio.createGain();
         g.gain.setValueAtTime(gain, t);
-        src.connect(filter).connect(g).connect(audio.destination);
+        src.connect(filter).connect(g).connect(outlet());
         src.start(t + at);
       };
       // a falling tone (the thump of the shot)
@@ -1086,13 +1098,13 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
         osc.frequency.exponentialRampToValueAtTime(f1, t + at + len);
         og.gain.setValueAtTime(gain, t + at);
         og.gain.exponentialRampToValueAtTime(0.001, t + at + len + 0.03);
-        osc.connect(og).connect(audio.destination);
+        osc.connect(og).connect(outlet());
         osc.start(t + at);
         osc.stop(t + at + len + 0.05);
       };
       const far = 1 + dist / 60;
       // recorded guns (js/real-sounds.js), duller and quieter with distance; the synthesised ones below play if they aren't loaded
-      const out = audio.destination, dull = dist > 12 ? Math.max(700, 14000 / (1 + dist / 18)) : 0, vary = 0.97 + Math.random() * 0.06;
+      const out = outlet(), dull = dist > 12 ? Math.max(700, 14000 / (1 + dist / 18)) : 0, vary = 0.97 + Math.random() * 0.06;
       if (kind === 'carland') { playReal(audio, out, 'crash', { gain: 0.55 * k * att, rate: 0.72 + Math.random() * 0.12, lowpass: dull || 5200 }); thump(95, 34, 0.22, 0.45 * k * att); return; } // (a wreck comes down on the road)
       if (kind === 'boom') {
         if (t - boomT < (LIGHT_AUDIO ? 0.3 : 0.12)) return; // (a street going up at once is one bang, not ten)
@@ -1295,9 +1307,9 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
       if (ht != null && ht > s0) { best = ht; hit = { kind: 'heli' }; }
     }
     // the police pursuit cars and the player's parked car (the traffic's cars are above)
-    for (const q of wanted ? wanted.allCars() : []) {
+    for (const q of [...(wanted ? wanted.allCars() : []), ...(missionSystem?.pursuitCars?.() || [])]) {
       if (!q.active || !q.root || !q.root.visible || !near(q.position.x, q.position.z, 3.5)) continue;
-      pseudo.x = q.position.x; pseudo.z = q.position.z; pseudo.yaw = q.heading;
+      pseudo.x = q.position.x; pseudo.z = q.position.z; pseudo.yaw = q.heading; pseudo.bodyType = q.cover ? 'cover' : 'sedan'; // (a car used as cover: fired over)
       const t = rayCar(pseudo, q.position.y, 2.35, 1.0, ox, oy, oz, dx, dy, dz, s0, best);
       if (t !== null) { best = t; hit = { kind: 'pcar', p: q }; }
     }
@@ -1368,7 +1380,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
   }
   const _sr = [0, 0];
   // the ray against a car: a box turned with it, from just over the road to its roof
-  const CAR_TOP = { bus: 3.25, tram: 3.6, taxi: 1.5, sedan: 1.45, suv: 1.72, minivan: 1.75, pickup: 1.85, van: 2.1 };
+  const CAR_TOP = { cover: 1.2, bus: 3.25, tram: 3.6, taxi: 1.5, sedan: 1.45, suv: 1.72, minivan: 1.75, pickup: 1.85, van: 2.1 };
   function rayCar(v, fy, hl, hw, ox, oy, oz, dx, dy, dz, t0, t1) {
     const fx = Math.sin(v.yaw), fz = Math.cos(v.yaw);
     const rx = ox - v.x, rz = oz - v.z;
@@ -2785,6 +2797,17 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     /** A collision event from the controller or traffic (js/main.js chains it): sparks if it involves the player's car */
     fxCollision(ev) { if (cm.activeMode === 'car' && (ev.a === car || ev.b === car)) skyFx.collision(ev, car); },
     get topSpeedKmh() { return cm.activeMode === 'car' ? Math.round(((car.drive && car.drive.speed) || 50) * 3.6 / DISPLAY_DIV / 10) * 10 + 20 : 0; },
+    setEcho(on) { echoOn = !!on; },
+    /** A shot by somebody on the player's side (js/story/heat.js): tracer, flash, sound, marks on a police car; no damage.
+     *  from the muzzle towards `to`; returns what it met */
+    npcShot(from, to, sound = 'm4', dist = 0) {
+      const dx = to.x - from.x, dy = to.y - from.y, dz = to.z - from.z, L = Math.hypot(dx, dy, dz) || 1;
+      const h = trace(from.x, from.y, from.z, dx / L, dy / L, dz / L, L, 0.4, true);
+      fx.tracer(from.x, from.y, from.z, h.x, h.y, h.z); fx.flash(from.x, from.y, from.z); bang(sound, Math.max(4, dist));
+      if (h.kind === 'pcar') glass(h, h.p, pursuerPose, h.y - h.p.position.y > 0.95);
+      if (h.kind !== 'none') fx.spark(h.x, h.y, h.z);
+      return h.kind === 'none';
+    },
     summonSports, summon, cycleCar, pickCar, placeCar, leaveCarNow, showcase,
     /** Which of the player's own cars is being driven (CUSTOM_CARS id), or null */
     get sportsId() { return riding === 'sports' && cm.activeMode === 'car' ? sports.def.id : null; },

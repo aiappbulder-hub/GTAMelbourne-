@@ -3,10 +3,11 @@
 import * as THREE from 'three/webgpu';
 import { handToMouth, clearSpot } from './stage.js';
 import { makeProp, giveProp } from './props.js';
+import * as heat from './heat.js';
 
 export const PLACES = {
   R4_PARK: { x: -806, z: 478, label: 'Southbank, by the casino' },
-  R4_GETAWAY: { x: -862, z: 500, label: 'Southbank promenade, by the casino' }, // (open ground: a retry's car)
+  R4_GETAWAY: { x: heat.GETAWAY.x, z: heat.GETAWAY.z, label: 'Southbank promenade, west of the casino' }, // (the getaway car, js/story/heat.js)
   R4_CLEAR: { x: -1150, z: 700, label: 'Clarendon Street, South Melbourne' }
 };
 export const ROUTES = {};
@@ -171,9 +172,9 @@ function notes() {
 export const JOBS = [{
   id: 'R4',
   build(all) {
-    const [enter, sit, cage, alarm, out, car, evade] = all.find((m) => m.id === 'B5').steps;
+    const [enter, sit, cage, alarm, out, , evade] = all.find((m) => m.id === 'B5').steps;
     return {
-      id: 'R4', act: '2016', name: 'The Casino', giver: 'Davo', crew: 'Callum', start: { place: 'CLAR_WHITE' }, reward: 25000, chain: true,
+      id: 'R4', tidy: heat.tidy, boxes: heat.boxes, cars: heat.cars, act: '2016', name: 'The Casino', giver: 'Davo', crew: 'Callum', start: { place: 'CLAR_WHITE' }, reward: 25000, chain: true,
       call: ['Davo', 'Casino on the river.'],
       begin: { card: ['THE CASINO', 'Southbank'], quick: true, car: { id: 'territorial', place: 'LG_CAR', heading: 0 } },
       steps: [
@@ -189,8 +190,9 @@ export const JOBS = [{
         { text: 'The ham.', shots: HAM_SCENE },
         { ...alarm, carryCash: true, lines: [[0.4, 'Davo', "That's the alarm. Is that the alarm? Callum, that's the alarm!"]] },
         { ...out, carryCash: true, lines: [] },
-        { ...car, carryCash: true, text: 'A police car is coming down Southbank. Get a car, any car (F by one).', lines: [] },
-        { ...evade, retry: { at: 'R4_GETAWAY', car: 'territorial', heading: -Math.PI / 2 }, lines: [[1.5, 'Little G', 'Left, bro! Left! Your other fucking left!']] },
+        { text: 'Outside.', shots: heat.FILM },
+        { text: 'Get to the car.', at: { place: 'R4_GETAWAY' }, r: 5, car: true, onFoot: true, carryCash: true, give: 'm4', retry: { at: 'CZ_DOOR' }, onStart: heat.fightStart, during: heat.fightTick },
+        { ...evade, evade: { ...evade.evade, from: { ...heat.toWorld(24, 9), heading: heat.GETAWAY.heading } }, onStart: heat.fightOver, during: heat.aftermath, retry: { at: 'R4_GETAWAY', car: 'territorial', heading: heat.GETAWAY.heading }, lines: [[1.5, 'Little G', 'Left, bro! Left! Your other fucking left!']] },
         { text: 'Pull up on Clarendon Street.', at: { place: 'R4_CLEAR' }, r: 14, car: true },
         { text: 'Two hundred grand each.', shots: notes },
         { text: 'Get back in and take Davo home.', at: { place: 'CLAR_WHITE' }, r: 14, car: true, passenger: 'Davo',

@@ -568,6 +568,7 @@ export function createMusic({ audioSystem = null, controllerManager, voices = nu
   const silent = () => settings.muted || (audioSystem && audioSystem.supported && audioSystem.enabled === false) || document.hidden;
   const wantedScene = () => {
     const mode = controllerManager?.activeMode;
+    if (api.hush) return 'none'; // (a gunfight: js/story/heat.js)
     if (mode === 'car' && station !== null && station >= 0) return `radio:${station}`;
     // a venue's own deck on foot (api.venue: a RADIO style, e.g. Arbory Afloat plays house, js/arbory-afloat.js): synthesised, in place.
     // Otherwise no music on foot at all (no bed, no tense track): only the world's sound.

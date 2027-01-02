@@ -261,13 +261,14 @@ export function createPolice({ scene, controllerManager, wanted, gameplay, missi
     for (const p of leavers.splice(0)) p.stop();
     for (const p of empties.splice(0)) p.stop();
   }
+  let job = null; // { cars: () => [...], siren: 0..1 }: a story job's own police (js/story/heat.js)
   function update(dt) {
     dt = Math.min(dt, 0.1);
     flashT += dt;
     if (onJob() || cinematic()) {
       if (crews.size) dropAll();
-      siren(0);
-      lightbars(dt, false);
+      siren(job?.siren || 0);
+      lightbars(dt, !!job);
       return;
     }
     const e = player(), P = e.position, inCar = controllerManager.activeMode === 'car';
@@ -306,7 +307,7 @@ export function createPolice({ scene, controllerManager, wanted, gameplay, missi
     // the nearest pursuit car lights the street
     let best = null, bd = 70;
     const cam = player().position;
-    const cars = [...wanted.units.map((u) => u.p), ...[...crews.values()].map((c) => c.p), ...leavers, ...empties];
+    const cars = [...wanted.units.map((u) => u.p), ...[...crews.values()].map((c) => c.p), ...leavers, ...empties, ...(job?.cars() || [])];
     for (const p of cars) {
       if (!p.active || !p.root || !p.root.visible) continue;
       const d = Math.hypot(p.position.x - cam.x, p.position.z - cam.z);
@@ -321,6 +322,7 @@ export function createPolice({ scene, controllerManager, wanted, gameplay, missi
 
   return {
     update,
+    setJob(j) { job = j; },
     dress, // (for checks: fit the light bar to a pursuit car's root)
     siren,
     tuning,
