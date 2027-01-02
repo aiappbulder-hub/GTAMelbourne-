@@ -12,7 +12,7 @@ The owner should not have to pass messages between us. Read this file before you
 7. Tell the owner in a few plain sentences what changed. No jargon.
 
 ## Now
-FREE — v220 voice/prison-car candidate passed the extended R6/R7 check; pending Trent's publication approval.
+WORKING: Codex, candidate character seating/phone animation and R4 camera/cash presentation plus dialogue check; v219 remains live.
 
 ## Log
 - Codex, v210: prison laundry shove, bottle pours, Callum's head at the Comodo wheel, clear daylight, street shading, wall mix.
