@@ -12,7 +12,7 @@ The owner should not have to pass messages between us. Read this file before you
 7. Tell the owner in a few plain sentences what changed. No jargon.
 
 ## Now
-FREE — live is v222.
+WORKING: Claude — js/story/rat3.js (Brayden's place moves indoors), new js/story/braydens-lounge.js, test-rat3.cjs, Brayden's missing recordings (data/character-voices.json). Live is v222.
 
 ## Log
 - Codex, v210: prison laundry shove, bottle pours, Callum's head at the Comodo wheel, clear daylight, street shading, wall mix.
