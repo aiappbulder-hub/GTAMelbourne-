@@ -12,7 +12,7 @@ The owner should not have to pass messages between us. Read this file before you
 7. Tell the owner in a few plain sentences what changed. No jargon.
 
 ## Now
-WORKING: Codex, cosmetic police poses and normal street gift handover (people.js/street-talk.js/hand poses; candidate only)
+FREE
 
 ## Log
 - Codex, v210: prison laundry shove, bottle pours, Callum's head at the Comodo wheel, clear daylight, street shading, wall mix.
@@ -27,6 +27,8 @@ WORKING: Codex, cosmetic police poses and normal street gift handover (people.js
 - Claude, v214: the last scene. Callum's left arm goes round Tess (they stand at the north glass now); New Year's Eve fireworks over the CBD from the balcony (js/story/nye-fireworks.js, one draw call), 30 s, card over the show. Checked with tools/melbourne/test-ending.cjs and test-memory.cjs (WebGL, software rendering; not on WebGPU or a real phone, sound not heard). Then a second look pass: billowing smoke, denser and bigger bursts, thinner lasers, heads up. test-ending (Low, Medium, phone size, Potato) and test-memory pass; Low textures 197.8 of 200 MB. The fireworks alone also draw on software WebGPU without errors; the full game there could not be run (out of memory). Not checked on a real phone or graphics card, nor by ear.
 
 - Codex, v215: Callum's free-roam phone now stays in his solved palm during the raise and turn, with curled fingers and a lower natural grip. Added an occasional neck scratch only after quiet standing; stops for walking, calls, vehicle entry, other animation, or a scene. Original model, story, dialogue and voices unchanged. Compared Low before/after screenshots. All 11 targeted test-callum-idle.cjs checks passed. test-memory.cjs passed Low (197.8/200 MB twice, peak 1335 MB) and Potato (94.5/110 MB max, peak 1230 MB), no page errors; software rendering, not a physical phone. Trent approved push.
+
+- Codex, v216: normal street flyer/note/card pass uses fingertips, opposite-edge grip and smooth hand-off, payment/dialogue/skip unchanged. Police resting animation and free-hand run pose visually polished; no combat/gameplay change. Low before/after portraits and the three gift tests passed. test-memory.cjs: first Low run 197.8/200 MB and 200.9/200 MB, recheck passed 199.9/200 MB at both spots (peak 1314 MB); Potato passed 95.5/110 MB max (peak 1316 MB), no page errors. Trent approved push and clarified the game is primarily PC with phone used for testing; prioritize desktop visual quality, keep Low functional rather than over-optimizing for phone. Ajian run/jump/vault are exploratory retarget previews only, not shipped; wall contact is a separate animation task.
 
 ## Next, in order
 1. Flinders St Station, Princes Bridge and riverside: cafes, umbrellas, railings, green bike lanes, concrete tram-track bed.
