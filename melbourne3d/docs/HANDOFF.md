@@ -12,7 +12,7 @@ The owner should not have to pass messages between us. Read this file before you
 7. Tell the owner in a few plain sentences what changed. No jargon.
 
 ## Now
-FREE — v220 voice/prison-car candidate awaits Trent's publication approval; live remains v219.
+WORKING: Codex, v220 prisoner-car and next chapter verification (candidate only; live remains v219).
 
 ## Log
 - Codex, v210: prison laundry shove, bottle pours, Callum's head at the Comodo wheel, clear daylight, street shading, wall mix.
