@@ -209,6 +209,10 @@ export function fightTick(dt) {
   if (!G) return;
   const w = W(), me = w.controllerManager.getActiveEntity().position, at = film(me);
   G.t += dt;
+  // stood still, you are picked off: their aim settles on a man who doesn't move (about 20 s to live), a moving one they mostly miss
+  const m = (G.mark ||= { x: me.x, z: me.z, still: 0 });
+  if (Math.hypot(me.x - m.x, me.z - m.z) > 3) Object.assign(m, { x: me.x, z: me.z, still: 0 }); else m.still += dt;
+  for (const g of G.cops) g.dmgScale = m.still > 4 ? 0.9 : 0.2;
   for (const c of G.cars) if (!c.done) { roll(c, dt); if (c.done && c.crew) officers(c, c.crew, film(me).x); }
   // more of them as you push on (or if you don't)
   const alive = G.cops.filter((g) => !g.dead).length;
