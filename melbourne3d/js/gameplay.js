@@ -2628,6 +2628,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     const taxiDriver = carMesh.getObjectByName('CabinDriver');
     if (taxiDriver) taxiDriver.visible = riding === 'taxi' && cm.activeMode === 'car' && !seq;
     const closed = !dv && cm.activeMode === 'car' && !seq && (riding === 'sports' ? me : riding === 'taxi' ? taxiDriver : null);
+    const crewActive = !!(crew && riding === 'sports' && sports.def.id === crew.car && cm.activeMode === 'car' && sports.mesh && cast?.setRider);
     if (dv && cast?.setRider) {
       dv.spin.rotation.z = -(car.steerAngle || 0) * 4;
       sports.mesh.updateMatrixWorld(true);
@@ -2635,20 +2636,28 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
       driverShown = true;
     } else if (closed && QUALITY !== 'low' && !IS_MOBILE && cast?.setRider) {
       const pose = closedDriverPose(closed, dt);
-      driverShown = !!(pose && cast.setRider('player-car', cast.playerModel, pose));
+      const fitted = !!(pose && cast.setRider('player-car', cast.playerModel, pose));
+      if (!fitted && driverShown) cast.setRider('player-car', null, null);
+      driverShown = fitted;
       // Leave the cheap occupant in place until the actual rig is available.
       if (driverShown) closed.visible = false;
     } else if (driverShown) { cast?.setRider('player-car', null, null); driverShown = false; }
     // a mission's passenger, in the left seat
-    if (passenger && riding === 'sports' && sports.def.id === passenger.car && cm.activeMode === 'car' && sports.mesh && cast?.setRider) {
+    if (!crewActive && passenger && riding === 'sports' && sports.def.id === passenger.car && cm.activeMode === 'car' && sports.mesh && cast?.setRider) {
       sports.mesh.updateMatrixWorld(true);
       cast.setRider('passenger', passenger.id, { parent: sports.mesh, seat: PASSENGER_SEAT[passenger.car] || PASSENGER_SEAT.sedan, inCar: passenger.car !== 'strainger', dt, plain: true });
       passengerShown = true;
     } else if (passengerShown) { cast?.setRider('passenger', null, null); passengerShown = false; }
 
-    if (crew && riding === 'sports' && sports.def.id === crew.car && cm.activeMode === 'car' && sports.mesh && cast?.setRider) {
+    if (crewActive) {
       sports.mesh.updateMatrixWorld(true);
-      crew.list.forEach((q, i) => cast.setRider(`crew${i}`, q.id, { parent: sports.mesh, seat: q.seat, inCar: true, dt, plain: true }));
+      crew.list.forEach((q, i) => {
+        const key = `crew${i}`, isDriver = q.id === cast.playerModel;
+        // There is only one Callum: use the fitted wheel rig if ready, else the crew's seated actor.
+        if (isDriver && driverShown) { cast.setRider(key, null, null); return; }
+        const ready = cast.setRider(key, q.id, { parent: sports.mesh, seat: q.seat, inCar: true, dt, plain: true });
+        if (isDriver && ready && me) me.visible = false;
+      });
       crewShown = crew.list.length;
     } else if (crewShown) { for (let i = 0; i < crewShown; i++) cast?.setRider(`crew${i}`, null, null); crewShown = 0; }
 
@@ -2821,6 +2830,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
       for (const [m, was] of crew?.glass || []) m.material = was;
       crew = list ? { list, car, glass: [] } : null;
       if (!crew) return;
+      cast?.preload?.(crew.list.map(q => q.id));
       const thin = () => {
         if (!crew) return;
         if (sports.def?.id !== crew.car || !sports.mesh) return void setTimeout(thin, 300); // (still loading)
@@ -2850,7 +2860,7 @@ export function createGameplay({ scene, renderer, controllerManager, cameraSyste
     /** Which of the player's own cars is being driven (CUSTOM_CARS id), or null */
     get sportsId() { return riding === 'sports' && cm.activeMode === 'car' ? sports.def.id : null; },
     /** Someone (a person id, js/people.js) in the passenger seat of the car `car` while the player drives it; null: nobody */
-    setPassenger(id, carId = 'strainger') { passenger = id ? { id, car: carId } : null; },
+    setPassenger(id, carId = 'strainger') { passenger = id ? { id, car: carId } : null; if (id) cast?.preload?.([id]); },
     /** Straight into the driver's seat of one of the player's cars, put at (x, z) */
     async boardCar(id, x, z, heading) { leaveCarNow(); await placeCar(id, x, z, heading); enterSports(); },
     /** Every one of the player's parked cars as a box (sportsBox and each showcased car), for the player on foot */
