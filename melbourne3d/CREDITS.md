@@ -449,6 +449,7 @@ grouped into ten shapes, thinned; `tools/melbourne/build-council-trees.py`).
 Ten lines each, made offline with **VoxCPM2** (OpenBMB, Apache-2.0) from two invented voices, designed from written
 descriptions with VoxCPM2 (Tess) and **Qwen3-TTS VoiceDesign** (Alibaba Qwen, Apache-2.0; the player). No real person's voice.
 Clips: `assets/audio/dialogue/tess/` and `assets/audio/dialogue/player/`.
+Brayden's two lines in the casino commotion (`brayden_n128`, `brayden_n129`) are also VoxCPM2, voiced from his own earlier designed clips.
 
 ## Motion-captured actions (`assets/mocap/acts.json`)
 

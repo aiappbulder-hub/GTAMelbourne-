@@ -13,7 +13,10 @@ Object.assign(STORY_CAST,NEW_CAST);
 const cast=createCast({scene,controllerManager:cm});window.__city={scene,controllerManager:cm,cast,missions:{staging:{around:()=>({clear:()=>true,wall:()=>false})}}};
 while(!cast.ready)await new Promise(r=>setTimeout(r,100));
 cast.preload([STORY_CAST.Davo,STORY_CAST.Brayden,STORY_CAST['Little G']]);while(![STORY_CAST.Davo,STORY_CAST.Brayden,STORY_CAST['Little G']].every(id=>cast.isLoaded(id)))await new Promise(r=>setTimeout(r,100));
-const shots=createShots({scene,cast,cameraSystem,controllerManager:cm,resolve:o=>o.place==='CZ_CAGE'?{x:-965.5,y:1600,z:594.6}:o.place?{x:0,y:0,z:0}:o});
+let voices=null; // ?voices: the game's own voice player, so lines play and the film waits for them
+if(new URLSearchParams(location.search).has('voices')){const c=new AudioContext();await c.resume();const master=c.createGain();master.connect(c.destination);
+voices=await(await import('../../js/voice-manager.js')).createVoiceManager({audioSystem:{supported:true,enabled:true,context:c,master},cameraSystem,controllerManager:cm,isCinematic:()=>true});}
+const shots=createShots({scene,cast,cameraSystem,controllerManager:cm,voices,resolve:o=>o.place==='CZ_CAGE'?{x:-965.5,y:1600,z:594.6}:o.place?{x:0,y:0,z:0}:o});
 const job=JOBS[0].build([{id:'B5',steps:Array.from({length:7},()=>({}))}]);
 const dt=1/60;
 const step=n=>{for(let i=0;i<n;i++){shots.update(dt);cast.tick(dt);cast.posePlayer(dt);shots.camera()}};
@@ -23,5 +26,5 @@ const plan={room:{x0:-1000,x1:-944,z0:560,z1:596,y:1600,h:6.5},tables:[],pokies:
 let look;
 const prepMeet=()=>{const l=buildLook(plan,{low:true});const root=new THREE.Group();root.visible=false;root.add(l.group);scene.add(root);window.__city.casino={look:l};return root;};
 const room=async(before)=>{shots.stop();cast.posePlayer(dt);cast.actor('player').group.visible=false;if(look){look.group.removeFromParent();look.dispose()}look=buildLook(plan,{low:true});scene.add(look.group);cam.position.set(-964.6,1601.5,593.7);cam.lookAt(-967,1600.8,595.8);cam.fov=55;cam.updateProjectionMatrix();renderer.render(scene,cam);return look.stats};
-window.probe={show,step,shots,room,bags,prepMeet,shot(){renderer.render(scene,cam)},stop(){shots.stop();step(3)}};
+window.probe={show,voices,tick(){const t=performance.now(),d=Math.min(.1,(t-(probe.last||t))/1000);probe.last=t;shots.update(d);cast.tick(d);cast.posePlayer(d);shots.camera();voices?.update(d)},step,shots,room,bags,prepMeet,shot(){renderer.render(scene,cam)},stop(){shots.stop();step(3)}};
 </script>

@@ -6463,6 +6463,26 @@
       "file": "dialogue/brayden/brayden_n127.mp3",
       "duration": 5.8,
       "take": "designed"
+    },
+    {
+      "id": "brayden_n128",
+      "character": "brayden",
+      "category": "story",
+      "folder": "dialogue/brayden",
+      "text": "It's a list, mate! I'm allowed a list!",
+      "file": "dialogue/brayden/brayden_n128.mp3",
+      "duration": 2.64,
+      "take": "designed"
+    },
+    {
+      "id": "brayden_n129",
+      "character": "brayden",
+      "category": "story",
+      "folder": "dialogue/brayden",
+      "text": "This is why I don't go out.",
+      "file": "dialogue/brayden/brayden_n129.mp3",
+      "duration": 1.83,
+      "take": "designed"
     }
   ]
 }

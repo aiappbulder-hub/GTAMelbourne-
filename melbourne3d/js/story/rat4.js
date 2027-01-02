@@ -30,7 +30,7 @@ const MEET = {
       } }
   ]
 };
-// A silent comic reaction for the film only. These two venue attendants are cast
+// A comic reaction for the film only. These two venue attendants are cast
 // extras, not the game's security or patrol NPCs, and the room insert is a camera cut.
 function meetFilm() {
   const room = window.__city?.casino?.look?.group?.parent;
@@ -41,20 +41,20 @@ function meetFilm() {
     return [false, true].map(left => {
       const d = left ? 1 : -1;
       return { x: b.x + Math.cos(b.h) * d * (0.26 + k * 0.14) + Math.sin(b.h) * 0.22,
-        y: b.y + y, z: b.z - Math.sin(b.h) * d * (0.26 + k * 0.14) + Math.cos(b.h) * 0.22, w: 1, left, hand: 'open' };
+        y: b.y + y, z: b.z - Math.sin(b.h) * d * (0.26 + k * 0.14) + Math.cos(b.h) * 0.22, w: Math.max(0, Math.min(1, (3.9 - t) / 0.6)), left, hand: 'open' }; // (the hands drop before his last line)
     });
   };
   const react = {
-    seconds: 2.6,
+    seconds: 6.2, // (his two lines, and a short pause either side)
     cam: { from: [0.4, 1.62, 3.55], look: [0.25, 1.05, -0.1], to: [0.5, 1.62, 3.3], fov: 48 },
     enter: () => { giveProp('cut_Little G', null); giveProp('cut_Davo', null); giveProp('player', null); },
     people: [
-      { who: 'Brayden', at: [0.15, 0.05], face: 'Venue attendant A', reach: fuss, do: [[0.8, { bow: 0.24 }], [1.7, { bow: 0 }]] },
+      { who: 'Brayden', at: [0.15, 0.05], face: -8, reach: fuss, do: [[0.8, { bow: 0.1 }], [1.7, { bow: 0 }], [3.4, { face: 5 }]] },
       { who: 'Venue attendant A', id: 'Business_Male_02', at: [-1.8, -0.65], face: 'Brayden', path: [[-0.7, -0.12]], speed: 2.1, wait: 0.22, do: [[1.25, { anim: 'listen' }]] },
       { who: 'Venue attendant B', id: 'Business_Male_02', at: [1.9, -0.72], face: 'Brayden', path: [[0.98, -0.2]], speed: 2.0, wait: 0.35, do: [[1.3, { anim: 'look', bow: 0.15 }]] }
     ],
     props: [{ key: 'list', kind: 'list', at: [0.25, 0.02, 0.45] }],
-    lines: []
+    lines: [['Brayden', `It's a list, mate! I'm allowed a list!`, 0.7], ['Brayden', `This is why I don't go out.`, 4]]
   };
   const insert = {
     seconds: 1.45, at: { place: 'CZ_CAGE' }, turn: 0,
