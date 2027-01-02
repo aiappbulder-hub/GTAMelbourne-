@@ -12,7 +12,7 @@ The owner should not have to pass messages between us. Read this file before you
 7. Tell the owner in a few plain sentences what changed. No jargon.
 
 ## Now
-WORKING: Codex, reload presentation and casino set-piece visuals (separate candidate; vehicle-action proof isolated)
+FREE — v218 candidate pending Trent's publication approval; live remains v217.
 
 ## Log
 - Codex, v210: prison laundry shove, bottle pours, Callum's head at the Comodo wheel, clear daylight, street shading, wall mix.
@@ -31,6 +31,8 @@ WORKING: Codex, reload presentation and casino set-piece visuals (separate candi
 - Codex, v216: normal street flyer/note/card pass uses fingertips, opposite-edge grip and smooth hand-off, payment/dialogue/skip unchanged. Police resting animation and free-hand run pose visually polished; no combat/gameplay change. Low before/after portraits and the three gift tests passed. test-memory.cjs: first Low run 197.8/200 MB and 200.9/200 MB, recheck passed 199.9/200 MB at both spots (peak 1314 MB); Potato passed 95.5/110 MB max (peak 1316 MB), no page errors. Trent approved push and clarified the game is primarily PC with phone used for testing; prioritize desktop visual quality, keep Low functional rather than over-optimizing for phone. Ajian run/jump/vault are exploratory retarget previews only, not shipped; wall contact is a separate animation task.
 
 - Codex, v217: Callum's visible freehand wall climb now plants both hands on the detected ledge, leans forward, releases as the body rises, and keeps the original physics/landing path. No new models/textures. Low and Medium isolated wall test: two hand-contact samples and same final endpoint, no page errors. Full test-jump-climb.cjs passed all checks, including 2m climb, 0.9m barrier vault, car, jump and blocked high wall. PC-first release: one supported Low test-memory.cjs recheck (WAIT=15) passed 197.8/200 MB both spots, peak 1317 MB, no page errors; full Potato previously passed on v216, not repeated for visual-only edit. Ajian NPC and rail vault samples remain offline because contact/transition polish still needed; user asked to push climbing.
+
+- Codex, v218 candidate (not live): `codex/reload-casino-v218` at e0791dd38f6114a35ad1554c42a27671c64c6159. Reload presentation uses the existing animation timer and a visible cue; casino R4 has cash props, held bags, and a short scripted Brayden commotion/attendant reaction film. Story dialogue, voices, timing of mission rules and rewards unchanged. Focused isolated reload, cash carry, cinematic and skip/cleanup checks passed, before/after visuals inspected. Low test-memory.cjs passed (198.3/200 MB both spots, peak 1325 MB), no page errors. Full actual reload/casino playthrough not verified; vehicle action remains unpublished proof (Comodo input worked, starting taxi failed). PC-first per Trent. Working lock released; merge the current live head before release.
 
 ## Next, in order
 1. Flinders St Station, Princes Bridge and riverside: cafes, umbrellas, railings, green bike lanes, concrete tram-track bed.
